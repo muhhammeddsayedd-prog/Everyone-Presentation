@@ -206,7 +206,7 @@ test('folder selection in the project list starts uploading at once and never cl
   const queue = panel.locator('.upload-queue'); await expect(queue.getByRole('listitem')).toHaveCount(2);
   // Both files start without a second click; the synthetic server refuses the reservation, so each row says so.
   await expect(queue.getByText('Synthetic route unavailable.', { exact: true })).toHaveCount(2);
-  await expect(queue.getByText(/0 \/ .* bytes confirmed · Ready to resume/)).toHaveCount(2);
+  await expect(queue.getByText(/0\.0 \/ .* MB confirmed · Ready to resume/)).toHaveCount(2);
   await expect(queue.getByText(/Processing|Supporting file saved/)).toHaveCount(0);
   expect(state.mutations).toEqual(['/api/v1/uploads', '/api/v1/uploads']);
   await expect(panel.getByRole('button', { name: 'Upload / resume pending files', exact: true })).toBeEnabled();
