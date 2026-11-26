@@ -12,7 +12,7 @@ const castingNames = ['list_assignments', 'create_assignment', 'update_assignmen
 const assignment = (patch: Partial<Assignment> = {}): Assignment => ({ id: 'assignment', workspace_id: 'workspace', slot_id: 'slot',
   workspace_candidate_id: 'participation', position: 'option', shortlist_included: false, presentation_notes: null,
   internal_notes: null, slide_wording: {}, sort_order: 0, row_version: 1, archived: false, ...patch });
-const workspace: Workspace = { id: 'workspace', project_id: 'project', module: 'casting', title: 'Synthetic project', logo_asset_id: null,
+const workspace: Workspace = { id: 'workspace', project_id: 'project', module: 'casting', title: 'Synthetic project', logo_asset_id: null, agency_logo_asset_id: null,
   logo_placement: 'cover', active_output: 'selection', row_version: 4, draft_revision: 3, has_unpublished_changes: true,
   created_at: '2026-10-29T00:00:00Z', updated_at: '2026-10-29T00:00:00Z' };
 const slot = { id: 'slot', role_id: 'role', label: 'Synthetic slot', sort_order: 0, row_version: 2, archived: false };

@@ -39,6 +39,8 @@ export interface PresentationManifest {
   schema_version: '1.0'; version_id: string; series_id: string; output_type: CastingOutput; audience_snapshot: AudiencePreset;
   template_version: string; template_content_hash: string; asset_inventory: ManifestAsset[];
   project_name: string; client_name: string | null; logo_asset_id: string | null; logo_placement: 'cover' | 'every_slide';
+  /** Present only when an agency logo was captured (m25). */
+  agency_logo_asset_id?: string;
   input_draft_revision: number; input_fingerprint: string; slides: VersionSlide[]; created_at: string;
   presentation?: PresentationContext;
 }

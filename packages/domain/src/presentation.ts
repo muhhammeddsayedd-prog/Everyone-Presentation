@@ -91,17 +91,19 @@ function templateIdentity(value: unknown, fonts = false) {
   if (fonts) {
     const hashes = row.font_hashes;
     if (!hashes || typeof hashes !== 'object' || Array.isArray(hashes) || ![Object.prototype, null].includes(Object.getPrototypeOf(hashes))) invalid();
-    // 1.0/1.1 pin six IBM Plex faces; editorial 1.2.0/1.3.0/1.4.0/1.4.1 pin six General Sans plus three Plex Arabic faces.
-    const editorial = row.version === '1.2.0' || row.version === '1.3.0' || row.version === '1.4.0' || row.version === '1.4.1'; const count = editorial ? 9 : 6;
+    // 1.0/1.1 pin six IBM Plex faces; editorial 1.2.0/1.3.0/1.4.0/1.4.1/1.4.2 pin six General Sans plus three Plex Arabic faces.
+    const editorial = row.version === '1.2.0' || row.version === '1.3.0' || row.version === '1.4.0' || row.version === '1.4.1' || row.version === '1.4.2'; const count = editorial ? 9 : 6;
     const allowed = editorial ? /^apps\/web\/public\/fonts\/(?:GeneralSans-(?:Extralight|Light|Regular|Medium|Semibold|Bold)\.ttf|IBMPlexSansArabic-(?:Regular|Medium|SemiBold)\.woff2)$/u : /^apps\/web\/public\/fonts\/IBMPlexSans(?:Arabic)?-(?:Regular|Medium|SemiBold)\.woff2$/u;
     const entries = Object.entries(hashes); if (entries.length !== count || new Set(entries.map(([key]) => key)).size !== count) invalid();
     for (const [key, hash] of entries) { if (!allowed.test(key)) invalid(); digest(hash); }
   }
   return structuredClone(row);
 }
+/** The agency logo (m25) is captured only when one is selected, so every earlier cover keeps its exact shape. */
 function cover(value: unknown) {
-  const row = object(value, ['project_name', 'client_name', 'title', 'output_type', 'logo_asset_id', 'logo_placement']);
+  const row = object(value, ['project_name', 'client_name', 'title', 'output_type', 'logo_asset_id', 'logo_placement', 'agency_logo_asset_id'], ['project_name', 'client_name', 'title', 'output_type', 'logo_asset_id', 'logo_placement']);
   text(row.project_name); nullableText(row.client_name); text(row.title); nullableId(row.logo_asset_id);
+  if (Object.hasOwn(row, 'agency_logo_asset_id')) identifier(row.agency_logo_asset_id);
   if (!['selection', 'shortlist'].includes(row.output_type as string) || !['cover', 'every_slide'].includes(row.logo_placement as string)) invalid();
   return structuredClone(row) as unknown as RenderSnapshot['cover'];
 }
@@ -163,7 +165,7 @@ function frozenAsset(value: unknown): FrozenAsset {
   } else if (row.asset_kind === 'client_logo') {
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(row.mime_type as string) || row.duration_ms !== null || row.source_asset_id !== null || row.timestamp_ms !== null || (row.byte_size as number) > 20971520) invalid();
   } else if (row.asset_kind === 'candidate_photo') {
-    // Archive/portfolio portrait (templates 1.4.0 and 1.4.1 only; the snapshot checks the template).
+    // Archive/portfolio portrait (templates 1.4.0, 1.4.1 and 1.4.2 only; the snapshot checks the template).
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(row.mime_type as string) || row.bucket !== 'eps-candidate-photos' || row.duration_ms !== null || row.source_asset_id !== null || row.timestamp_ms !== null || (row.byte_size as number) > 20971520) invalid();
   } else invalid();
   return structuredClone(row) as unknown as FrozenAsset;
@@ -195,6 +197,7 @@ export function parseRenderSnapshot(value: unknown): RenderSnapshot {
   const assets = array(row.asset_inventory, PRESENTATION_MAXIMUM_SLIDES * 4 + 1).map(frozenAsset);
   if (new Set(assets.map(item => item.asset_id)).size !== assets.length || assets.some((item, n) => n > 0 && item.asset_id <= assets[n - 1].asset_id)) invalid();
   const byId = new Map(assets.map(item => [item.asset_id, item])); const referenced = new Set<string>();
+  if (capturedCover.agency_logo_asset_id) { if (byId.get(capturedCover.agency_logo_asset_id)?.asset_kind !== 'client_logo') invalid(); referenced.add(capturedCover.agency_logo_asset_id); }
   for (const item of slides) {
     if (item.logo_asset_id) { if (byId.get(item.logo_asset_id)?.asset_kind !== 'client_logo') invalid(); referenced.add(item.logo_asset_id); }
     if (item.video_asset_id) { if (byId.get(item.video_asset_id)?.asset_kind !== 'candidate_video') invalid(); referenced.add(item.video_asset_id); }
@@ -224,6 +227,7 @@ export function manifestFromSnapshot(snapshot: RenderSnapshot): PresentationMani
     audience_snapshot: structuredClone(snapshot.audience_snapshot), template_version: snapshot.template.version, template_content_hash: snapshot.template.content_sha256,
     asset_inventory: snapshot.asset_inventory.map(asset => ({ asset_id: asset.asset_id, sha256: asset.sha256, asset_kind: asset.asset_kind, mime_type: asset.mime_type, byte_size: asset.byte_size })),
     project_name: snapshot.cover.project_name, client_name: snapshot.cover.client_name, logo_asset_id: snapshot.cover.logo_asset_id, logo_placement: snapshot.cover.logo_placement,
+    ...(snapshot.cover.agency_logo_asset_id ? { agency_logo_asset_id: snapshot.cover.agency_logo_asset_id } : {}),
     input_draft_revision: snapshot.input_draft_revision, input_fingerprint: snapshot.input_fingerprint, slides: snapshot.slides.map(publishedSlide), created_at: snapshot.created_at, ...withContext(snapshot.presentation) };
 }
 export function renderContextFromSnapshot(snapshot: RenderSnapshot): PresentationRenderContext {
@@ -306,8 +310,8 @@ export function parsePresentationManifest(value: unknown): PresentationManifest 
   const manifestKeys = ['schema_version', 'version_id', 'series_id', 'output_type', 'audience_snapshot', 'template_version', 'template_content_hash',
     'asset_inventory', 'project_name', 'client_name', 'logo_asset_id', 'logo_placement', 'input_draft_revision', 'input_fingerprint', 'slides', 'created_at'];
   const contextual = hasPresentationContext((value as { template_version?: unknown } | null)?.template_version);
-  const row = object(value, contextual ? [...manifestKeys, 'presentation'] : manifestKeys);
-  presentationCanonicalJson(row);
+  const row = object(value, [...manifestKeys, ...contextual ? ['presentation'] : [], 'agency_logo_asset_id'], manifestKeys.concat(contextual ? ['presentation'] : []));
+  presentationCanonicalJson(row); if (Object.hasOwn(row, 'agency_logo_asset_id')) identifier(row.agency_logo_asset_id);
   if (row.schema_version !== '1.0' || !['selection', 'shortlist'].includes(row.output_type as string) || !['cover', 'every_slide'].includes(row.logo_placement as string)) invalid();
   identifier(row.version_id); identifier(row.series_id); identifier(row.template_version); digest(row.template_content_hash); audience(row.audience_snapshot);
   text(row.project_name); nullableText(row.client_name); nullableId(row.logo_asset_id); integer(row.input_draft_revision); digest(row.input_fingerprint); timestamp(row.created_at);
@@ -320,6 +324,7 @@ export function parsePresentationManifest(value: unknown): PresentationManifest 
   });
   if (new Set(assets.map(asset => asset.asset_id)).size !== assets.length || assets.some((asset, n) => n > 0 && (asset.asset_id as string) <= (assets[n - 1].asset_id as string))) invalid();
   const byId = new Map(assets.map(asset => [asset.asset_id, asset])); const used = new Set<string>();
+  if (typeof row.agency_logo_asset_id === 'string') { if (byId.get(row.agency_logo_asset_id)?.asset_kind !== 'client_logo') invalid(); used.add(row.agency_logo_asset_id); }
   for (const [n, slide] of slides.entries()) {
     if (slide.logo_asset_id !== (n === 0 || row.logo_placement === 'every_slide' ? row.logo_asset_id : null)) invalid();
     if (slide.logo_asset_id) { if (byId.get(slide.logo_asset_id)?.asset_kind !== 'client_logo') invalid(); used.add(slide.logo_asset_id); }

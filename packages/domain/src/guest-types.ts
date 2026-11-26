@@ -21,7 +21,7 @@ export interface GuestIdentity { display_name: string; company?: string | null }
 export interface ExternalPresentationVersion {
   id: string; series_id: string; version_no: number; title: string; output_type: 'selection' | 'shortlist';
   status: 'ready'; slides: VersionSlide[]; created_at: string; download_enabled: boolean;
-  cover: { project_name: string; client_name: string | null; title: string; output_type: 'selection' | 'shortlist'; logo_asset_id: string | null; logo_placement: 'cover' | 'every_slide' };
+  cover: { project_name: string; client_name: string | null; title: string; output_type: 'selection' | 'shortlist'; logo_asset_id: string | null; logo_placement: 'cover' | 'every_slide'; agency_logo_asset_id?: string };
   template_version: string; template_content_hash: string;
   /** Template 1.4.0 only: the frozen presentation context with per-version role keys (no internal identities). */
   presentation?: import('./review-types.ts').PresentationContext; presentation_role_keys?: string[];

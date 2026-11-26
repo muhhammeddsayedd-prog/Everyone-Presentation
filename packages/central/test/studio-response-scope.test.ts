@@ -80,8 +80,10 @@ test('matching resource responses and stable mutation replays remain usable with
     createWorkspace: workspace, updateAudiencePreset: preset, archiveAudiencePreset: { success: true, affected_ids: [presetId] } };
   for (const name of Object.keys(invoke) as (keyof typeof invoke)[]) {
     const fixture = await service(replies[name]);
-    assert.deepEqual(await invoke[name](fixture.studio), replies[name]);
-    assert.deepEqual(await invoke[name](fixture.studio), replies[name]);
+    // Workspace responses without a selected agency logo omit the key; the DTO reports it as null (m25).
+    const expected = replies[name] === workspace ? { ...workspace, agency_logo_asset_id: null } : replies[name];
+    assert.deepEqual(await invoke[name](fixture.studio), expected);
+    assert.deepEqual(await invoke[name](fixture.studio), expected);
     assert.deepEqual(fixture.calls[0], fixture.calls[1]);
     if (!name.startsWith('get')) assert.equal(fixture.calls[0].input.p_idempotency_key, context.idempotencyKey);
   }

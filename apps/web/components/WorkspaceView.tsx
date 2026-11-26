@@ -123,7 +123,7 @@ function WorkspaceScope({ projectId, workspaceId, step, actor, storageOrigin, on
   const seriesQuery = (path: string) => contextSeries && ['presentations', 'share'].includes(path) ? `?series_id=${contextSeries}` : '';
   const stepBody = step === 'project' ? <div className="project-step">
       <ProjectDetails key={project.id} project={project} onSaved={projectSaved} onDirtyChange={detailsChanged} />
-      <LogoPanel key={workspace.id} actorId={actor.id} workspace={workspace} clientLogoAssetId={project.client_logo_asset_id} canWrite={canWrite} canUpload={canUpload} onSaved={next => { setWorkspace(next); draftRefresh.current?.(); }} onDirtyChange={logoChanged} projectName={project.name} clientName={project.client_name} />
+      <LogoPanel key={workspace.id} actorId={actor.id} workspace={workspace} clientLogoAssetId={project.client_logo_asset_id} canWrite={canWrite} canUpload={canUpload} onSaved={next => { setWorkspace(next); draftRefresh.current?.(); }} onDirtyChange={logoChanged} />
       <NextSteps base={base} summary={summary} output={workspace.active_output} unpublished={workspace.has_unpublished_changes} />
       {central && <StepFooter next={{ href: `${base}/specs`, label: 'Specs' }} />}
     </div>

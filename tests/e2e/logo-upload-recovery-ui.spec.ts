@@ -50,7 +50,7 @@ async function choose(page: Page) {
 }
 for (const mode of ['complete-error', 'lost-completion', 'patch-error', 'lost-patch', 'unknown-put'] as const) test(`logo ${mode} retains one upload and reconciles without cancelling or retransferring`, async ({ page }) => {
   const state = await model(page, mode); await choose(page);
-  await expect(page.getByRole('region', { name: 'Client branding', exact: true }).getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Client & agency branding', exact: true }).getByRole('alert')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reload saved branding', exact: true })).toBeEnabled();
   expect(state.calls.filter(row => row.path.endsWith('/cancel'))).toHaveLength(0);
   page.on('dialog', dialog => dialog.accept());
@@ -72,15 +72,15 @@ for (const mode of ['complete-error', 'lost-completion', 'patch-error', 'lost-pa
 });
 
 test('a concurrent branding change survives until the user reviews and explicitly applies the verified logo', async ({ page }) => {
-  const state = await model(page, 'complete-error'); await choose(page); await expect(page.getByRole('region', { name: 'Client branding', exact: true }).getByRole('alert')).toBeVisible();
+  const state = await model(page, 'complete-error'); await choose(page); await expect(page.getByRole('region', { name: 'Client & agency branding', exact: true }).getByRole('alert')).toBeVisible();
   state.concurrentLogo(); page.on('dialog', dialog => dialog.accept()); await page.reload();
   await page.getByRole('button', { name: 'Check and resume logo', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Client branding', exact: true }).getByRole('alert')).toContainText('Saved branding changed');
+  await expect(page.getByRole('region', { name: 'Client & agency branding', exact: true }).getByRole('alert')).toContainText('Saved branding changed');
   expect(state.calls.filter(row => row.method === 'PATCH')).toHaveLength(0);
   await page.getByRole('button', { name: 'Reload saved branding', exact: true }).click();
   state.concurrentLogo();
   await page.getByRole('button', { name: 'Use verified logo with current branding', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Client branding', exact: true }).getByRole('alert')).toContainText('Saved branding changed');
+  await expect(page.getByRole('region', { name: 'Client & agency branding', exact: true }).getByRole('alert')).toContainText('Saved branding changed');
   expect(state.calls.filter(row => row.method === 'PATCH')).toHaveLength(0);
   await page.getByRole('button', { name: 'Reload saved branding', exact: true }).click();
   await page.getByRole('button', { name: 'Use verified logo with current branding', exact: true }).click();
@@ -92,10 +92,10 @@ test('a concurrent branding change survives until the user reviews and explicitl
 
 for (const status of ['expired', 'cancelled'] as const) test(`a ${status} stored logo cannot be revived after reload`, async ({ page }) => {
   const state = await model(page, 'complete-error'); await choose(page);
-  await expect(page.getByRole('region', { name: 'Client branding', exact: true }).getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Client & agency branding', exact: true }).getByRole('alert')).toBeVisible();
   state.close(status); page.on('dialog', dialog => dialog.accept()); await page.reload();
   await page.getByRole('button', { name: 'Check and resume logo', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Client branding', exact: true }).getByRole('alert')).toContainText('cancelled or expired');
+  await expect(page.getByRole('region', { name: 'Client & agency branding', exact: true }).getByRole('alert')).toContainText('cancelled or expired');
   await expect(page.getByRole('button', { name: 'Check and resume logo', exact: true })).toHaveCount(0);
   expect(state.calls.filter(row => row.path.endsWith('/complete'))).toHaveLength(1);
   expect(state.calls.filter(row => row.method === 'PATCH')).toHaveLength(0);

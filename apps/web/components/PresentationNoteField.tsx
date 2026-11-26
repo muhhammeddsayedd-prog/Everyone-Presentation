@@ -23,7 +23,7 @@ export function PresentationNoteField<T extends { id: string; row_version: numbe
   return <form className="field presentation-note-field" onSubmit={event => { event.preventDefault(); void save(shown.trim() || null); }}>
     <label htmlFor={id}>{label}</label>
     <input id={id} type="text" maxLength={500} value={shown} readOnly={!canWrite || busy} placeholder="No note" dir="auto" onChange={event => setValue(event.target.value)} />
-    <span className="small muted">Printed highlighted on the presentation page (templates 1.4.0 and 1.4.1). Leave empty for no note.</span>
+    <span className="small muted">Printed highlighted on the presentation page (templates 1.4.0 and later). Leave empty for no note.</span>
     {canWrite && <span className="button-row"><button className="button button-small" type="submit" disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save note'}</button>
       {saved && <button className="button button-small button-quiet" type="button" disabled={busy} onClick={() => { setValue(''); void save(null); }}>Remove note</button>}</span>}
     {error && <span className="small" role="alert">{error}</span>}

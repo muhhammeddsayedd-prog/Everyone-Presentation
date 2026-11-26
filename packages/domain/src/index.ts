@@ -149,7 +149,8 @@ export function createStudio(options: StudioOptions) {
   }
   function workspaceDto(state: State, actor: Actor, item: StoredWorkspace): Workspace {
     const { outputs, ...rest } = item;
-    return { ...rest, title: project(state, actor, item.project_id).name, active_output: outputs[actor.principal_id] ?? 'selection' };
+    // Workspaces stored before the agency logo existed have no such field: none is selected.
+    return { ...rest, agency_logo_asset_id: rest.agency_logo_asset_id ?? null, title: project(state, actor, item.project_id).name, active_output: outputs[actor.principal_id] ?? 'selection' };
   }
   async function mutate<R>(actor: Actor, operation: string, input: unknown, context: MutationContext | undefined, requiredKey: boolean, action: (state: State) => Promise<R> | R, authorize?: (state: State) => void): Promise<R> {
     principal(actor);
@@ -265,7 +266,7 @@ export function createStudio(options: StudioOptions) {
         let found = state.workspaces.find(item => item.project_id === central.id);
         if (!found) {
           const now = new Date().toISOString();
-          found = { id: randomUUID(), project_id: central.id, module: 'casting', logo_asset_id: null, logo_placement: 'cover', row_version: 1, draft_revision: 0, has_unpublished_changes: false, created_at: now, updated_at: now, outputs: {} };
+          found = { id: randomUUID(), project_id: central.id, module: 'casting', logo_asset_id: null, agency_logo_asset_id: null, logo_placement: 'cover', row_version: 1, draft_revision: 0, has_unpublished_changes: false, created_at: now, updated_at: now, outputs: {} };
           state.workspaces.push(found);
         }
         found.outputs[actor.principal_id] ??= input.initial_output;
@@ -278,7 +279,7 @@ export function createStudio(options: StudioOptions) {
       throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Workspace summaries require the central business connection.', 503);
     },
     async updateWorkspace(actor: Actor, id: string, input: WorkspacePatch, context?: MutationContext) {
-      requireCapability(actor, 'workspaces.write'); checkObject(input, ['row_version', 'logo_asset_id', 'logo_placement', 'active_output']); version(input.row_version);
+      requireCapability(actor, 'workspaces.write'); checkObject(input, ['row_version', 'logo_asset_id', 'agency_logo_asset_id', 'logo_placement', 'active_output']); version(input.row_version);
       if (input.logo_placement !== undefined && !['cover', 'every_slide'].includes(input.logo_placement)) invalid('Unsupported logo placement.');
       if (input.active_output !== undefined && !['selection', 'shortlist'].includes(input.active_output)) invalid('Unsupported output.');
       return mutate(actor, 'update_workspace', { id, input }, context, false, state => {
@@ -287,9 +288,13 @@ export function createStudio(options: StudioOptions) {
           if (input.logo_asset_id !== null) permittedLogo(state, actor, input.logo_asset_id);
           found.logo_asset_id = input.logo_asset_id;
         }
+        if (input.agency_logo_asset_id !== undefined) {
+          if (input.agency_logo_asset_id !== null) permittedLogo(state, actor, input.agency_logo_asset_id);
+          found.agency_logo_asset_id = input.agency_logo_asset_id;
+        }
         if (input.logo_placement !== undefined) found.logo_placement = input.logo_placement;
         if (input.active_output !== undefined) found.outputs[actor.principal_id] = input.active_output;
-        if (input.logo_asset_id !== undefined || input.logo_placement !== undefined) { found.row_version++; found.draft_revision++; found.has_unpublished_changes = true; found.updated_at = new Date().toISOString(); }
+        if (input.logo_asset_id !== undefined || input.agency_logo_asset_id !== undefined || input.logo_placement !== undefined) { found.row_version++; found.draft_revision++; found.has_unpublished_changes = true; found.updated_at = new Date().toISOString(); }
         return workspaceDto(state, actor, found);
       });
     },

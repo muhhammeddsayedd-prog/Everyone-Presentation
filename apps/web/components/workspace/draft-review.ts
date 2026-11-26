@@ -10,17 +10,18 @@ import editorialRegistry from '../../../../packages/templates/versions/1.2.0/reg
 import slotRegistry from '../../../../packages/templates/versions/1.3.0/registry.json';
 import referenceRegistry from '../../../../packages/templates/versions/1.4.0/registry.json';
 import captionedRegistry from '../../../../packages/templates/versions/1.4.1/registry.json';
+import agencyRegistry from '../../../../packages/templates/versions/1.4.2/registry.json';
 
 /** Saved workspace records the live preview is projected from. Every value comes from the API; nothing is invented. */
 export interface DraftSource {
-  workspace: { id: string; logo_asset_id: string | null; logo_placement: 'cover' | 'every_slide'; draft_revision: number };
+  workspace: { id: string; logo_asset_id: string | null; agency_logo_asset_id?: string | null; logo_placement: 'cover' | 'every_slide'; draft_revision: number };
   project: { name: string; client_name: string | null };
   roles: Role[]; slots: Slot[]; pool: WorkspaceCandidate[]; assignments: Assignment[];
   /** Shared profiles by candidate id. A missing profile pauses the preview rather than inventing facts. */
   candidates: Record<string, Candidate>;
   /** Introductions by candidate id. Only people whose selected material is needed are loaded. */
   media: Record<string, CandidateMedia[]>;
-  /** Confirmed scenes in order (templates 1.4.0 and 1.4.1), when the scene API provides them. */
+  /** Confirmed scenes in order (templates 1.4.0 and later), when the scene API provides them. */
   scenes?: PresentationScene[];
 }
 /** A scene as the scenes API lists it. `status` may also read 'rejected' (always archived) on newer databases. */
@@ -60,7 +61,7 @@ export const draftKey = {
 };
 export interface DraftMaterial { mediaId: string | null; frames: string[] }
 
-export const TEMPLATE_REGISTRY: Record<string, TemplateIdentity> = Object.fromEntries([legacyRegistry, completeRegistry, editorialRegistry, slotRegistry, referenceRegistry, captionedRegistry]
+export const TEMPLATE_REGISTRY: Record<string, TemplateIdentity> = Object.fromEntries([legacyRegistry, completeRegistry, editorialRegistry, slotRegistry, referenceRegistry, captionedRegistry, agencyRegistry]
   .map(row => [row.version, { key: row.key, version: row.version, content_sha256: row.content_sha256, font_key: row.font_key }]));
 export const supportedTemplate = (version: string) => Object.hasOwn(TEMPLATE_REGISTRY, version);
 
@@ -132,10 +133,12 @@ export function buildDraftReview(source: DraftSource, overlay: DraftOverlay, con
     slide.fields = fields;
   }
   const output = context.output;
-  const presentation = template.version === '1.4.0' || template.version === '1.4.1' ? { presentation: draftPresentation(source, context, slides) } : {};
+  const presentation = template.version === '1.4.0' || template.version === '1.4.1' || template.version === '1.4.2' ? { presentation: draftPresentation(source, context, slides) } : {};
   return { notes: [...new Set(notes)], review: { ...presentation, output_type: output, template, slides, candidate_slide_count: slides.filter(slide => slide.kind === 'candidate').length, pending_slide_count: slides.filter(slide => slide.kind === 'pending').length,
     cover: { project_name: textOr(overlay, draftKey.projectName, source.project.name) ?? source.project.name, client_name: textOr(overlay, draftKey.clientName, source.project.client_name), title: context.title, output_type: output,
-      logo_asset_id: source.workspace.logo_asset_id, logo_placement: (has(overlay, draftKey.logoPlacement) ? overlay[draftKey.logoPlacement] : source.workspace.logo_placement) as 'cover' | 'every_slide' } } };
+      logo_asset_id: source.workspace.logo_asset_id, logo_placement: (has(overlay, draftKey.logoPlacement) ? overlay[draftKey.logoPlacement] : source.workspace.logo_placement) as 'cover' | 'every_slide',
+      // Like the server (m25), the agency logo is part of the cover only when one is selected.
+      ...(source.workspace.agency_logo_asset_id ? { agency_logo_asset_id: source.workspace.agency_logo_asset_id } : {}) } } };
 }
 
 /** Where a slide sits in the workspace, so the panel and the stage can select each other. */

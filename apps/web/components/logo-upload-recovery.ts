@@ -3,6 +3,8 @@ import { logoTransferDestination } from '../lib/logo-transfer';
 
 type Request = { key: string; body: string };
 type Stage = 'reserving' | 'uploading' | 'verifying' | 'selecting' | 'closed';
+/** Which cover logo an upload is applied to: the client logo or (m25) the agency logo. Both are private brand assets. */
+export type LogoTarget = 'logo_asset_id' | 'agency_logo_asset_id';
 export type LogoUploadIntent = {
   version: 1; actorId: string; workspaceId: string; projectId: string; workspaceVersion: number; previousLogo: string | null;
   file: { name: string; type: string; size: number; sha256: string };
@@ -18,22 +20,23 @@ const positive = (v: unknown): v is number => Number.isSafeInteger(v) && Number(
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const exact = (v: unknown, fields: string[]) => record(v) && Object.keys(v).sort().join(',') === [...fields].sort().join(',');
 function fail(): never { throw new Error('The saved logo upload could not be confirmed. No new upload was sent.'); }
-export function logoRecoveryKey(actorId: string, workspaceId: string) {
+export function logoRecoveryKey(actorId: string, workspaceId: string, target: LogoTarget = 'logo_asset_id') {
   if (!id(actorId) || !id(workspaceId)) fail();
-  return `eps.logo-upload.v1:${actorId}:${workspaceId}`;
+  return `${target === 'agency_logo_asset_id' ? 'eps.agency-logo-upload.v1' : 'eps.logo-upload.v1'}:${actorId}:${workspaceId}`;
 }
-export async function captureLogoUpload(actorId: string, workspace: Workspace, file: File): Promise<LogoUploadIntent> {
-  logoRecoveryKey(actorId, workspace.id);
+const selected = (workspace: Record<string, unknown>, target: LogoTarget) => (workspace[target] ?? null) as string | null;
+export async function captureLogoUpload(actorId: string, workspace: Workspace, file: File, target: LogoTarget = 'logo_asset_id'): Promise<LogoUploadIntent> {
+  logoRecoveryKey(actorId, workspace.id, target);
   if (!positive(workspace.row_version) || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || !positive(file.size) || file.size > 5 * 1024 * 1024) fail();
   const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())), x => x.toString(16).padStart(2, '0')).join('');
-  return { version: 1, actorId, workspaceId: workspace.id, projectId: workspace.project_id, workspaceVersion: workspace.row_version, previousLogo: workspace.logo_asset_id,
+  return { version: 1, actorId, workspaceId: workspace.id, projectId: workspace.project_id, workspaceVersion: workspace.row_version, previousLogo: selected(workspace as unknown as Record<string, unknown>, target),
     file: { name: file.name, type: file.type, size: file.size, sha256 },
     reserve: { key: crypto.randomUUID(), body: JSON.stringify({ workspace_id: workspace.id, purpose: 'client_logo', filename: file.name, mime_type: file.type, size_bytes: file.size, sha256 }) },
     complete: { key: crypto.randomUUID(), body: JSON.stringify({ actual_size_bytes: file.size, start_processing: false, sha256 }) },
     patch: null, session: null, transferAttempted: false, readyAssetId: null, stage: 'reserving' };
 }
 /** Tab-local recovery holds no file bytes, bearer, signed URL or Storage headers. */
-export function parseLogoUpload(raw: string | null, actorId: string, workspaceId: string): LogoUploadIntent | null {
+export function parseLogoUpload(raw: string | null, actorId: string, workspaceId: string, target: LogoTarget = 'logo_asset_id'): LogoUploadIntent | null {
   if (raw === null) return null;
   try {
     if (raw.length > 16_384) fail();
@@ -52,7 +55,7 @@ export function parseLogoUpload(raw: string | null, actorId: string, workspaceId
     if ((intent.transferAttempted || intent.readyAssetId !== null) && !intent.session || intent.readyAssetId !== null && intent.readyAssetId !== intent.session?.assetId) fail();
     if (intent.patch) {
       const body: unknown = JSON.parse(intent.patch.body);
-      if (!exact(body, ['row_version','logo_asset_id']) || !record(body) || !positive(body.row_version) || body.logo_asset_id !== intent.readyAssetId || !intent.readyAssetId) fail();
+      if (!exact(body, ['row_version', target]) || !record(body) || !positive(body.row_version) || body[target] !== intent.readyAssetId || !intent.readyAssetId) fail();
     }
     return intent;
   } catch { return fail(); }
@@ -61,7 +64,7 @@ export interface LogoUploadPorts {
   json: (path: string, init?: RequestInit) => Promise<Envelope<unknown>>; put: typeof fetch; origin: string;
   checkpoint: (intent: LogoUploadIntent) => void; active: () => boolean; stage?: (stage: Stage) => void;
 }
-export async function finishLogoUpload(intent: LogoUploadIntent, ports: LogoUploadPorts, file?: File, acceptedBranding?: Workspace): Promise<Workspace> {
+export async function finishLogoUpload(intent: LogoUploadIntent, ports: LogoUploadPorts, file?: File, acceptedBranding?: Workspace, target: LogoTarget = 'logo_asset_id'): Promise<Workspace> {
   const move = (stage: Stage) => { intent.stage = stage; ports.checkpoint(intent); ports.stage?.(stage); };
   const active = () => { if (!ports.active()) throw new Error('The stored logo is kept. Return to branding to finish it.'); };
   const send = async (path: string, request: Request, method = 'POST') => {
@@ -100,16 +103,16 @@ export async function finishLogoUpload(intent: LogoUploadIntent, ports: LogoUplo
   active();
   const path = `/api/v1/workspaces/${encodeURIComponent(intent.workspaceId)}`;
   const current = (await ports.json(path)).data;
-  if (!record(current) || current.id !== intent.workspaceId || current.project_id !== intent.projectId || !positive(current.row_version) || !(current.logo_asset_id === null || id(current.logo_asset_id))) fail();
-  if (current.logo_asset_id === intent.readyAssetId) return current as unknown as Workspace;
+  if (!record(current) || current.id !== intent.workspaceId || current.project_id !== intent.projectId || !positive(current.row_version) || !(selected(current, target) === null || id(selected(current, target)))) fail();
+  if (selected(current, target) === intent.readyAssetId) return current as unknown as Workspace;
   if (acceptedBranding) {
-    if (acceptedBranding.id !== intent.workspaceId || acceptedBranding.project_id !== intent.projectId || acceptedBranding.row_version !== current.row_version || acceptedBranding.logo_asset_id !== current.logo_asset_id) throw new LogoSelectionConflict();
-    intent.workspaceVersion = current.row_version; intent.previousLogo = current.logo_asset_id; intent.patch = null;
+    if (acceptedBranding.id !== intent.workspaceId || acceptedBranding.project_id !== intent.projectId || acceptedBranding.row_version !== current.row_version || selected(acceptedBranding as unknown as Record<string, unknown>, target) !== selected(current, target)) throw new LogoSelectionConflict();
+    intent.workspaceVersion = current.row_version; intent.previousLogo = selected(current, target); intent.patch = null;
   }
-  if (current.row_version !== intent.workspaceVersion || current.logo_asset_id !== intent.previousLogo) throw new LogoSelectionConflict();
-  intent.patch ??= { key: crypto.randomUUID(), body: JSON.stringify({ row_version: intent.workspaceVersion, logo_asset_id: intent.readyAssetId }) };
+  if (current.row_version !== intent.workspaceVersion || selected(current, target) !== intent.previousLogo) throw new LogoSelectionConflict();
+  intent.patch ??= { key: crypto.randomUUID(), body: JSON.stringify({ row_version: intent.workspaceVersion, [target]: intent.readyAssetId }) };
   move('selecting');
   const saved = await send(path, intent.patch, 'PATCH');
-  if (!record(saved) || saved.id !== intent.workspaceId || saved.project_id !== intent.projectId || saved.logo_asset_id !== intent.readyAssetId || !positive(saved.row_version) || saved.row_version <= intent.workspaceVersion) fail();
+  if (!record(saved) || saved.id !== intent.workspaceId || saved.project_id !== intent.projectId || selected(saved, target) !== intent.readyAssetId || !positive(saved.row_version) || saved.row_version <= intent.workspaceVersion) fail();
   return saved as unknown as Workspace;
 }

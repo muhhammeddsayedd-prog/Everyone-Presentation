@@ -48,7 +48,9 @@ export interface WorkspaceReview {
   workspace_id: string; series_id: string; input_fingerprint: string; draft_revision: number; output_type: CastingOutput;
   candidate_slide_count: number; pending_slide_count: number; issues: ReviewIssue[]; can_generate: boolean; unreviewed_candidate_ids: string[];
   template: TemplateIdentity;
-  cover: { project_name: string; client_name: string | null; title: string; output_type: CastingOutput; logo_asset_id: string | null; logo_placement: 'cover' | 'every_slide' };
+  cover: { project_name: string; client_name: string | null; title: string; output_type: CastingOutput; logo_asset_id: string | null; logo_placement: 'cover' | 'every_slide';
+    /** Agency logo, lower left on the 1.4.2 cover; present only when one is selected (m25). */
+    agency_logo_asset_id?: string | null };
   slides: ReviewSlide[]; fit: ReviewFit;
   /** Present exactly when the series template is 1.4.0 or later. */
   presentation?: PresentationContext;

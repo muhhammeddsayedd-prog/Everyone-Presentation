@@ -131,7 +131,7 @@ export function SavedSlideList({ version, index, onIndex, badges }: { version: P
   </li>)}</ol></nav>;
 }
 
-/** Everyone Film editorial (1.2.0 / 1.3.0 / 1.4.0 / 1.4.1): the same composed pages and markup as the saved PDF.
+/** Everyone Film editorial (1.2.0 / 1.3.0 / 1.4.0 / 1.4.1 / 1.4.2): the same composed pages and markup as the saved PDF.
  * App view shows the page this slide is on (in 1.3.0 a slot page shows its people side by side);
  * PDF preview shows every page in print order. */
 function SavedEditorial({ version, slide, layout }: { version: PresentationVersion; slide: VersionSlide; layout: 'app' | 'pdf' }) {
@@ -144,7 +144,10 @@ function SavedEditorial({ version, slide, layout }: { version: PresentationVersi
   const { assets, failed } = useEditorialAssets(useMemo(() => deckAssetIds(base, pages), [base, pages]), fetchAsset);
   // The worker lays the client logo out from its retained pixel size (editorialSnapshotOptions); the decoded logo has the same size.
   const logo = version.render_context.cover.logo_asset_id; const width = logo ? assets[logo]?.width : undefined; const height = logo ? assets[logo]?.height : undefined;
-  const deck = useMemo(() => width && height ? template.compose(review, { ...options, logoNatural: [width, height] as const }) : base, [template, base, review, options, width, height]);
+  const agencyId = version.render_context.cover.agency_logo_asset_id; const agency = agencyId ? assets[agencyId] : undefined;
+  const agencyNatural = agency?.width && agency.height ? [agency.width, agency.height] as const : undefined;
+  const deck = useMemo(() => width && height || agencyNatural ? template.compose(review, { ...options, ...(width && height ? { logoNatural: [width, height] as const } : {}), ...(agencyNatural ? { agencyNatural } : {}) }) : base,
+    [template, base, review, options, width, height, agencyNatural?.[0], agencyNatural?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
   const videoHrefs = useMemo(() => Object.fromEntries(version.slides.flatMap(item => item.video_asset_id ? [[item.video_asset_id, `/presentations/versions/${version.id}/media/${item.video_asset_id}`]] : [])), [version]);
   return <div className="stack">{failed.length > 0 && <ErrorNotice message={`${failed.length} saved image${failed.length === 1 ? '' : 's'} could not be opened. The saved PDF is unchanged; refresh to retry.`} />}<EditorialDeck deck={deck} assets={assets} videoHrefs={videoHrefs} pages={pages} template={template.version} /></div>;
 }

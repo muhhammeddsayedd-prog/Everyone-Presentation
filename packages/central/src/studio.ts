@@ -258,7 +258,7 @@ export async function createCentralStudio(client: SupabaseClient, options: Centr
       return rpc(actor, 'eps_get_workspace_summary', { p_workspace_id: workspaceId }, value => parseWorkspaceSummary(value, workspaceId));
     },
     async updateWorkspace(actor: Actor, id: string, input: WorkspacePatch, context?: MutationContext) {
-      strictInput(input, ['row_version', 'logo_asset_id', 'logo_placement', 'active_output'], ['row_version']);
+      strictInput(input, ['row_version', 'logo_asset_id', 'agency_logo_asset_id', 'logo_placement', 'active_output'], ['row_version']);
       return rpc(actor, 'eps_update_workspace', { p_workspace_id: identifier(id), p_input: input, p_idempotency_key: key(context) }, value => scopedDto(value, workspaceDto, row => row.id === id), context);
     },
     async listAudiencePresets(actor: Actor, options: ListOptions = {}) { return rpc(actor, 'eps_list_audience_presets', listArguments(options), value => listDto(value, audienceDto)); },

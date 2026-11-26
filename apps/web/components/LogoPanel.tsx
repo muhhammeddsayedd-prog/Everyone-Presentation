@@ -1,15 +1,37 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDraftValue } from './workspace/WorkspaceDraftProvider';
 import { draftKey } from './workspace/draft-review';
 import { ApiError, api, errorMessage, mutation, type Workspace } from './api';
 import { ErrorNotice } from './Feedback';
 import { Icon } from './Icon';
-import { captureLogoUpload, finishLogoUpload, logoRecoveryKey, parseLogoUpload, LogoSelectionConflict, type LogoUploadIntent } from './logo-upload-recovery';
+import { captureLogoUpload, finishLogoUpload, logoRecoveryKey, parseLogoUpload, LogoSelectionConflict, type LogoTarget, type LogoUploadIntent } from './logo-upload-recovery';
 import { SegmentIndicator } from './motion/SegmentIndicator';
 
-export function LogoPanel({ actorId, workspace, clientLogoAssetId, canWrite, canUpload, onSaved, onDirtyChange, projectName, clientName }: { actorId: string; workspace: Workspace; clientLogoAssetId: string | null; canWrite: boolean; canUpload: boolean; onSaved: (workspace: Workspace) => void; onDirtyChange: (dirty: boolean) => void; projectName?: string; clientName?: string | null }) {
+type LogoFieldProps = { actorId: string; workspace: Workspace; canWrite: boolean; canUpload: boolean; onSaved: (workspace: Workspace) => void; onDirtyChange: (dirty: boolean) => void };
+
+/** Cover branding: the client logo (lower right, optionally on every slide) and the agency logo (lower left on the
+ * cover, template 1.4.2). Both are private brand assets uploaded and verified the same way. */
+export function LogoPanel({ clientLogoAssetId, onDirtyChange, ...props }: LogoFieldProps & { clientLogoAssetId: string | null }) {
+  const [dirty, setDirty] = useState({ client: false, agency: false });
+  const clientDirty = useCallback((value: boolean) => setDirty(current => current.client === value ? current : { ...current, client: value }), []);
+  const agencyDirty = useCallback((value: boolean) => setDirty(current => current.agency === value ? current : { ...current, agency: value }), []);
+  useEffect(() => { onDirtyChange(dirty.client || dirty.agency); }, [dirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
+  return <section className="panel" aria-labelledby="client-branding-heading" data-draft-focus="cover">
+    <header className="panel-header"><h2 id="client-branding-heading">Client &amp; agency branding</h2><span className="small muted">Optional</span></header>
+    <div className="panel-body stack-lg">
+      <LogoUploadField {...props} target="logo_asset_id" clientLogoAssetId={clientLogoAssetId} onDirtyChange={clientDirty} />
+      <LogoUploadField {...props} target="agency_logo_asset_id" clientLogoAssetId={null} onDirtyChange={agencyDirty} />
+    </div>
+  </section>;
+}
+
+function LogoUploadField({ actorId, workspace, clientLogoAssetId, canWrite, canUpload, onSaved, onDirtyChange, target }: LogoFieldProps & { clientLogoAssetId: string | null; target: LogoTarget }) {
+  const client = target === 'logo_asset_id';
+  const selectedLogo = client ? workspace.logo_asset_id : workspace.agency_logo_asset_id ?? null;
+  const noun = client ? 'logo' : 'agency logo';
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -23,27 +45,27 @@ export function LogoPanel({ actorId, workspace, clientLogoAssetId, canWrite, can
   const request = useRef<LogoUploadIntent | null>(null);
   const selectedFile = useRef<File | undefined>(undefined);
   const running = useRef(false);
-  const recoveryKey = logoRecoveryKey(actorId, workspace.id);
+  const recoveryKey = logoRecoveryKey(actorId, workspace.id, target);
   const mounted = useRef(true);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
     try {
-      request.current = parseLogoUpload(sessionStorage.getItem(recoveryKey), actorId, workspace.id);
+      request.current = parseLogoUpload(sessionStorage.getItem(recoveryKey), actorId, workspace.id, target);
       setUploadProgress(request.current ? { stage: request.current.stage, transferAttempted: request.current.transferAttempted } : null);
       if (request.current) setStatus('A stored logo upload is kept in this tab. Check and resume to finish it.');
       setRecoveryReady(true);
     } catch (reason) { setError(errorMessage(reason)); }
-  }, [recoveryKey, actorId, workspace.id]);
+  }, [recoveryKey, actorId, workspace.id, target]);
   useEffect(() => { onDirtyChange(busy || hasUpload); return () => onDirtyChange(false); }, [busy, hasUpload, onDirtyChange]);
   useEffect(() => {
-    if (!clientLogoAssetId || clientLogoAssetId === workspace.logo_asset_id) return;
+    if (!client || !clientLogoAssetId || clientLogoAssetId === workspace.logo_asset_id) return;
     let current = true;
     api<{ status: string }>(`/api/v1/media/${clientLogoAssetId}`).then(result => {
       if (current) setAvailableClientLogo(result.data.status === 'ready' ? clientLogoAssetId : null);
     }).catch(() => { if (current) setAvailableClientLogo(null); });
     return () => { current = false; };
-  }, [clientLogoAssetId, workspace.logo_asset_id]);
+  }, [client, clientLogoAssetId, workspace.logo_asset_id]);
 
   async function patch(values: Partial<Workspace>) {
     const result = await api<Workspace>(`/api/v1/workspaces/${workspace.id}`, mutation('PATCH', { row_version: workspace.row_version, ...values }));
@@ -51,16 +73,16 @@ export function LogoPanel({ actorId, workspace, clientLogoAssetId, canWrite, can
   }
 
   function checkpoint(intent: LogoUploadIntent) {
-    const previous = parseLogoUpload(sessionStorage.getItem(recoveryKey), actorId, workspace.id);
+    const previous = parseLogoUpload(sessionStorage.getItem(recoveryKey), actorId, workspace.id, target);
     if (previous && previous.reserve.key !== intent.reserve.key) throw new Error('Another stored logo upload needs to be resolved first.');
-    const serialized = JSON.stringify(intent); parseLogoUpload(serialized, actorId, workspace.id);
+    const serialized = JSON.stringify(intent); parseLogoUpload(serialized, actorId, workspace.id, target);
     sessionStorage.setItem(recoveryKey, serialized);
     if (sessionStorage.getItem(recoveryKey) !== serialized) throw new Error('Logo progress could not be kept in this tab. No further request was sent.');
     request.current = intent;
     if (mounted.current) { setUploadProgress({ stage: intent.stage, transferAttempted: intent.transferAttempted }); }
   }
   function clearUpload() {
-    const saved = parseLogoUpload(sessionStorage.getItem(recoveryKey), actorId, workspace.id);
+    const saved = parseLogoUpload(sessionStorage.getItem(recoveryKey), actorId, workspace.id, target);
     if (saved && saved.reserve.key !== request.current?.reserve.key) throw new Error('Another stored logo upload needs to be resolved first.');
     sessionStorage.removeItem(recoveryKey);
     if (sessionStorage.getItem(recoveryKey) !== null) throw new Error('The saved logo progress could not be cleared.');
@@ -73,15 +95,15 @@ export function LogoPanel({ actorId, workspace, clientLogoAssetId, canWrite, can
     try {
       if (!request.current) {
         if (!file) return;
-        request.current = await captureLogoUpload(actorId, workspace, file); checkpoint(request.current);
+        request.current = await captureLogoUpload(actorId, workspace, file, target); checkpoint(request.current);
       }
       if (file) selectedFile.current = file;
       const saved = await finishLogoUpload(request.current, { json: api<unknown>, put: (url, init) => fetch(url, init), origin: location.origin, checkpoint,
         active: () => mounted.current,
         stage: stage => { if (mounted.current) setStatus({ reserving: 'Creating a private upload.', uploading: 'Uploading logo.', verifying: 'Checking stored logo.', selecting: 'Applying verified logo.', closed: 'This stored upload is closed.' }[stage]); }
-      }, selectedFile.current, useCurrentBranding ? workspace : undefined);
+      }, selectedFile.current, useCurrentBranding ? workspace : undefined, target);
       clearUpload();
-      if (mounted.current) { onSaved(saved); setStatus('Logo saved'); }
+      if (mounted.current) { onSaved(saved); setStatus(client ? 'Logo saved' : 'Agency logo saved'); }
     } catch (reason) {
       if (mounted.current) {
         setError(errorMessage(reason));
@@ -118,30 +140,26 @@ export function LogoPanel({ actorId, workspace, clientLogoAssetId, canWrite, can
   }
 
   const placement = pendingPlacement ?? workspace.logo_placement;
-  useDraftValue(draftKey.logoPlacement, placement, placement !== workspace.logo_placement);
-  const offerClientLogo = clientLogoAssetId && availableClientLogo === clientLogoAssetId && clientLogoAssetId !== workspace.logo_asset_id;
-  return <section className="panel" aria-labelledby="client-branding-heading" data-draft-focus="cover">
-    <header className="panel-header"><h2 id="client-branding-heading">Client branding</h2><span className="small muted">Optional</span></header>
-    <div className="panel-body stack-lg">
-      <figure className="cover-preview" aria-label="Live cover preview">
-        <div className="cover-preview-top">{workspace.logo_asset_id ? <img className="cover-preview-logo" src={`/api/v1/media/${workspace.logo_asset_id}/content`} alt="Selected client logo" /> : <div className="logo-missing"><Icon name="image" /><span>No client logo selected</span></div>}<img className="cover-preview-brand" src="/brand/everyone-logotype.svg" alt="" /></div>
-        <div className="cover-preview-title"><span>{workspace.active_output === 'shortlist' ? 'Cast Shortlist' : 'Cast Selection'}{clientName ? ` · ${clientName}` : ''}</span><strong>{projectName ?? 'Casting presentation'}</strong></div>
-        <figcaption className="preview-label">Live cover preview</figcaption>
-      </figure>
-      <div className="logo-file-row"><div><label className="field-label" htmlFor="client-logo">Client logo</label><p className="small muted">PNG, JPEG or WebP · up to 5 MB. Aspect ratio and transparency are preserved.</p></div>
-        <input ref={input} id="client-logo" className="file-input" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy || !canUpload || !recoveryReady || Boolean(uploadProgress?.transferAttempted)} onChange={event => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
-        <div className="button-row"><button className="button" disabled={busy || !canUpload || !recoveryReady || Boolean(uploadProgress?.transferAttempted)} onClick={() => input.current?.click()}><Icon name="upload" />{hasUpload ? 'Select original logo' : workspace.logo_asset_id ? 'Replace logo' : 'Upload logo'}</button>{workspace.logo_asset_id && !hasUpload && <button className="button button-quiet" disabled={busy || !canWrite} onClick={() => change({ logo_asset_id: null })}>Remove</button>}</div></div>
-      {hasUpload && <div className="notice notice-info"><p>The stored file is kept while you finish checking and applying this logo.</p><div className="button-row">
-        {!closedUpload && !selectionConflict && <button className="button" disabled={busy || !canUpload} onClick={() => void finish()}>Check and resume logo</button>}
+  // Only the client logo has a placement; the agency logo keeps a separate (never active) draft key.
+  useDraftValue(client ? draftKey.logoPlacement : 'workspace:agency_logo', placement, client && placement !== workspace.logo_placement);
+  const offerClientLogo = client && clientLogoAssetId && availableClientLogo === clientLogoAssetId && clientLogoAssetId !== workspace.logo_asset_id;
+  const inputId = client ? 'client-logo' : 'agency-logo';
+  return <div className="stack" data-logo-target={client ? 'client' : 'agency'}>
+      <div className="logo-file-row"><div><label className="field-label" htmlFor={inputId}>{client ? 'Client logo' : 'Agency logo'}</label><p className="small muted">{client ? 'Lower right on the cover. ' : 'Lower left on the cover (template 1.4.2). '}PNG, JPEG or WebP · up to 5 MB. Aspect ratio and transparency are preserved.</p></div>
+        <input ref={input} id={inputId} className="file-input" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy || !canUpload || !recoveryReady || Boolean(uploadProgress?.transferAttempted)} onChange={event => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
+        {selectedLogo ? <img className="logo-thumb" src={`/api/v1/media/${selectedLogo}/content`} alt={client ? 'Selected client logo' : 'Selected agency logo'} />
+          : <p className="small muted logo-none">{client ? 'No client logo selected' : 'No agency logo selected'}</p>}
+        <div className="button-row"><button className="button" disabled={busy || !canUpload || !recoveryReady || Boolean(uploadProgress?.transferAttempted)} onClick={() => input.current?.click()}><Icon name="upload" />{hasUpload ? `Select original ${noun}` : selectedLogo ? `Replace ${noun}` : `Upload ${noun}`}</button>{selectedLogo && !hasUpload && <button className="button button-quiet" disabled={busy || !canWrite} onClick={() => change({ [target]: null })}>{client ? 'Remove' : 'Remove agency logo'}</button>}</div></div>
+      {hasUpload && <div className="notice notice-info"><p>The stored file is kept while you finish checking and applying this {noun}.</p><div className="button-row">
+        {!closedUpload && !selectionConflict && <button className="button" disabled={busy || !canUpload} onClick={() => void finish()}>Check and resume {noun}</button>}
         {selectionConflict === 'choose' && <button className="button" disabled={busy || !canUpload} onClick={() => void finish(undefined, true)}>Use verified logo with current branding</button>}
-        {closedUpload && <button className="button" disabled={busy} onClick={forgetClosedUpload}>Choose another logo</button>}
+        {closedUpload && <button className="button" disabled={busy} onClick={forgetClosedUpload}>Choose another {noun}</button>}
       </div></div>}
-      {canWrite && !canUpload && <p className="permission-note"><Icon name="lock" />Logo uploads are not available yet. You can continue without a logo.</p>}
-      <fieldset className="logo-placement" disabled={busy || hasUpload || !canWrite}><legend>Logo appears on</legend><div className="segmented"><SegmentIndicator /><label><input type="radio" name="logo-placement" checked={placement === 'cover'} onChange={() => change({ logo_placement: 'cover' })} />Cover only</label><label><input type="radio" name="logo-placement" checked={placement === 'every_slide'} onChange={() => change({ logo_placement: 'every_slide' })} />Every slide</label></div></fieldset>
+      {client && canWrite && !canUpload && <p className="permission-note"><Icon name="lock" />Logo uploads are not available yet. You can continue without a logo.</p>}
+      {client && <fieldset className="logo-placement" disabled={busy || hasUpload || !canWrite}><legend>Logo appears on</legend><div className="segmented"><SegmentIndicator /><label><input type="radio" name="logo-placement" checked={placement === 'cover'} onChange={() => change({ logo_placement: 'cover' })} />Cover only</label><label><input type="radio" name="logo-placement" checked={placement === 'every_slide'} onChange={() => change({ logo_placement: 'every_slide' })} />Every slide</label></div></fieldset>}
       {offerClientLogo && <div className="notice notice-info"><p>The client already has a shared logo in Everyone. Use it instead of a separate upload.</p><button className="button button-small" disabled={busy || hasUpload || !canWrite} onClick={() => change({ logo_asset_id: clientLogoAssetId })}>Use client logo</button></div>}
-      <p className="small muted">Removing the selection keeps the original asset. This does not replace a shared client logo.</p>
+      {client ? <p className="small muted">Removing the selection keeps the original asset. This does not replace a shared client logo.</p> : <p className="small muted">The agency logo belongs to this presentation only. Removing it keeps the original asset.</p>}
       {status && <p className="save-state" data-state="saved" role="status" aria-live="polite">{status}</p>}
       {error && <><ErrorNotice message={error} /><div className="button-row">{pendingPlacement && <button className="button" disabled={busy || !canWrite} onClick={() => change({ logo_placement: pendingPlacement })}>Retry branding</button>}<button className="button button-quiet" disabled={busy} onClick={reloadBranding}>Reload saved branding</button></div></>}
-    </div>
-  </section>;
+  </div>;
 }

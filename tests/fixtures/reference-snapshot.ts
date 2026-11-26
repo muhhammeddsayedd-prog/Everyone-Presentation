@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { createCanvas } from '@napi-rs/canvas';
 import referenceRegistry from '../../packages/templates/versions/1.4.0/registry.json';
 import captionedRegistry from '../../packages/templates/versions/1.4.1/registry.json';
+import agencyRegistry from '../../packages/templates/versions/1.4.2/registry.json';
 import type { FrozenAsset, FrozenSlide, RenderSnapshot } from '../../packages/domain/src/presentation-types.ts';
 import type { WorkspaceReview } from '../../packages/domain/src/review-types.ts';
 import { refId } from './reference-review.ts';
@@ -30,13 +31,15 @@ function syntheticLogo() {
   return canvas.toBuffer('image/png');
 }
 
-/** Freezes a synthetic 1.4.0 or 1.4.1 review (tests/fixtures/reference-review.ts) into a render snapshot with real image bytes. */
+/** Freezes a synthetic 1.4.0, 1.4.1 or 1.4.2 review (tests/fixtures/reference-review.ts) into a render snapshot with real image bytes. */
 export function referenceSnapshot(review: WorkspaceReview, versionNo = 3) {
-  const registry = review.template.version === '1.4.1' ? captionedRegistry : referenceRegistry;
+  const registry = review.template.version === '1.4.2' ? agencyRegistry : review.template.version === '1.4.1' ? captionedRegistry : referenceRegistry;
   const images = new Map<string, Uint8Array>(); const inventory: FrozenAsset[] = []; const slides: FrozenSlide[] = [];
   const version = refId(20001); const logo = review.cover.logo_asset_id;
   const add = (asset: FrozenAsset, bytes?: Uint8Array) => { if (inventory.some(item => item.asset_id === asset.asset_id)) return; inventory.push(asset); if (bytes) images.set(asset.asset_id, bytes); };
   if (logo) { const bytes = syntheticLogo(); add({ asset_id: logo, sha256: hash(bytes), asset_kind: 'client_logo', mime_type: 'image/png', byte_size: bytes.length, bucket: 'eps-brand-assets', object_key: `assets/${logo}/original.png`, width: 808, height: 236, duration_ms: null, source_asset_id: null, timestamp_ms: null }, bytes); }
+  const agency = review.cover.agency_logo_asset_id;
+  if (agency) { const bytes = syntheticLogo(); add({ asset_id: agency, sha256: hash(bytes), asset_kind: 'client_logo', mime_type: 'image/png', byte_size: bytes.length, bucket: 'eps-brand-assets', object_key: `assets/${agency}/original.png`, width: 808, height: 236, duration_ms: null, source_asset_id: null, timestamp_ms: null }, bytes); }
   const presentation = structuredClone(review.presentation!);
   slides.push({ id: refId(20100), version_id: version, order: 0, kind: 'cover', assignment_id: null, candidate_id: null, role_label: null, role_category: null, slot_label: null, position: null, fields: null, requirements: null,
     frame_asset_ids: [], video_asset_id: null, logo_asset_id: logo, role_id: null, slot_id: null, candidate_media_id: null, provisional: false, review_status: null, frames: [] });

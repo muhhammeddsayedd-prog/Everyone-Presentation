@@ -118,7 +118,8 @@ test('full reorder transports only the published scoped ID maps; output must rem
     logo_placement: 'cover', active_output: 'selection', row_version: 2, draft_revision: 2, has_unpublished_changes: true,
     created_at: '2026-10-29T00:00:00Z', updated_at: '2026-10-29T00:00:00Z' };
   h.set(value); const body = { row_version: 1, role_ids: [role], slot_ids_by_role: { [role]: [slot] }, assignment_ids_by_slot: { [slot]: [assignmentId] } };
-  assert.deepEqual(await h.api.reorderWorkspace(actor, workspace, body, trace), value);
+  // A database without a selected agency logo omits the key; the DTO reports it as null.
+  assert.deepEqual(await h.api.reorderWorkspace(actor, workspace, body, trace), { ...value, agency_logo_asset_id: null });
   assert.deepEqual(h.calls[0].args, { p_workspace_id: workspace, p_input: body, p_idempotency_key: trace.idempotencyKey });
   h.set({ ...value, id: 'foreign' }); await assert.rejects(h.api.reorderWorkspace(actor, workspace, body, trace), code('CENTRAL_RESPONSE_INVALID'));
 });

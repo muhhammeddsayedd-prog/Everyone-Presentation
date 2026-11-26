@@ -30,21 +30,13 @@
   .technical-details { color: var(--color-text-muted); font-size: var(--text-micro); }
   .technical-details summary { width: fit-content; }
   .technical-details .record-reference { margin-top: var(--space-2); }
-  .cover-preview { position: relative; margin: 0; aspect-ratio: 16 / 9; display: flex; flex-direction: column; justify-content: space-between; padding: 6% 7%; border-radius: var(--radius-sm); background: #f6f4ef; color: #111; overflow: hidden; }
-  .cover-preview-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
-  .cover-preview-logo { max-height: 48px; max-width: 45%; width: auto; height: auto; object-fit: contain; }
-  .cover-preview-brand { width: 96px; height: auto; }
-  .cover-preview .logo-missing { display: inline-flex; align-items: center; gap: var(--space-2); padding: 6px 10px; border: 1px dashed #b9b6ad; border-radius: var(--radius-sm); color: #4b4a46; font-size: var(--text-micro); }
-  .cover-preview .logo-missing svg { width: 16px; height: 16px; }
-  .cover-preview-title { display: grid; gap: 4px; }
-  .cover-preview-title span { color: #55534d; font-size: var(--text-micro); }
-  .cover-preview-title strong { font-size: clamp(18px, 2.2vw, 26px); line-height: 1.1; font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
-  .cover-preview .preview-label { position: absolute; right: 10px; bottom: 8px; left: auto; color: #6b6963; font-size: 11px; }
   .logo-file-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
   .logo-file-row .field-label { color: var(--color-text-primary); font-size: var(--text-body); margin-bottom: 4px; }
+  .logo-file-row > div:first-child { flex: 1 1 100%; }
+  .logo-thumb { display: block; max-width: 140px; max-height: 56px; width: auto; height: auto; object-fit: contain; padding: 6px; border: 1px solid var(--color-border, #d9d6cf); border-radius: 10px; background: #f1f1f1; }
   .logo-placement { margin: 0; }
   @media (max-width: 1279px) { .project-step { grid-template-columns: minmax(0, 1fr); } }
-  @media (max-width: 767px) { .next-steps li { grid-template-columns: minmax(0, 1fr); } .next-steps .button { justify-self: start; } .cover-preview .preview-label { display: none; } }
+  @media (max-width: 767px) { .next-steps li { grid-template-columns: minmax(0, 1fr); } .next-steps .button { justify-self: start; } }
 
   /* Workspace › Specs */
   .specs-view { max-width: none; }

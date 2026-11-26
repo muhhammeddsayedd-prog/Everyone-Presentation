@@ -162,7 +162,7 @@ test('configured central logo journey verifies actual streamed bytes, updates wo
   let finalized = 0;
   let downloads = 0;
   let decoded = 0;
-  const currentWorkspace: Workspace = { ...workspace, module: 'casting', logo_placement: 'cover', active_output: 'selection' };
+  const currentWorkspace: Workspace = { ...workspace, module: 'casting', logo_placement: 'cover', active_output: 'selection', agency_logo_asset_id: null };
   const fetcher: typeof fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     const headers = new Headers(init?.headers);
@@ -273,7 +273,7 @@ test('read-only logo configuration preserves Ready reads, reuse, cancel and comp
   const open: LogoReservation = { ...completed, upload_id: openUploadId, asset: { ...asset, id: openAssetId, status: 'uploading', sha256: null, width: null, height: null },
     verification_id: '70000000-0000-4000-8000-000000000012', object_key: `assets/${openAssetId}/original.png`, status: 'open' };
   const calls: RecordedRequest[] = [];
-  const currentWorkspace: Workspace = { ...workspace, module: 'casting', logo_placement: 'cover', active_output: 'selection' };
+  const currentWorkspace: Workspace = { ...workspace, module: 'casting', logo_placement: 'cover', active_output: 'selection', agency_logo_asset_id: null };
   let storageBytes = png; let scopeAllowed = true; let downloads = 0; let minted = 0; let reserved = 0; let finalized = 0; let decoded = 0; let signed = 0;
   const fetcher: typeof fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));

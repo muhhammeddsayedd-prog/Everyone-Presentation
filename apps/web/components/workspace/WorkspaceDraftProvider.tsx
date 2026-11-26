@@ -209,8 +209,8 @@ export function WorkspaceDraftProvider({ enabled, workspaceId, projectId, canRea
     }
   }, [selection]);
 
-  const source = useMemo<DraftSource | null>(() => loaded && { ...loaded, project, workspace: { id: workspace.id, logo_asset_id: workspace.logo_asset_id, logo_placement: workspace.logo_placement, draft_revision: loaded.revision } },
-    [loaded, project, workspace.id, workspace.logo_asset_id, workspace.logo_placement]);
+  const source = useMemo<DraftSource | null>(() => loaded && { ...loaded, project, workspace: { id: workspace.id, logo_asset_id: workspace.logo_asset_id, agency_logo_asset_id: workspace.agency_logo_asset_id ?? null, logo_placement: workspace.logo_placement, draft_revision: loaded.revision } },
+    [loaded, project, workspace.id, workspace.logo_asset_id, workspace.agency_logo_asset_id, workspace.logo_placement]);
   const value = useMemo<DraftContextValue>(() => ({ enabled, status, error, stale, refreshing, source, series, defaultTemplate, profilesReadable: canReadProfiles, output: workspace.active_output, overlay, selection, setDraft, clearDraft, refresh, select, sceneFocus, setSceneFocus }),
     [enabled, status, error, stale, refreshing, source, series, defaultTemplate, canReadProfiles, workspace.active_output, overlay, selection, setDraft, clearDraft, refresh, select, sceneFocus]);
   return <Context.Provider value={value}>{children}</Context.Provider>;

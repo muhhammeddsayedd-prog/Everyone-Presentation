@@ -10,7 +10,8 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const requirements = (age: string | null) => ({ age_range: age, gender_requirement: null, appearance_performance: null, languages: [], accents: [], skills: [], scene_references: [], shoot_dates: [], location: null, availability_requirements: null, other_instructions: null });
 const facts = (name: string, casting: string) => ({ name, casting_id: casting, age_or_range: '41', stated_gender: null, height_measurements: '182 cm', languages: ['Arabic'], accents: [], skills_experience: 'Commercials', city: 'Cairo', previous_projects_roles: null, classification: null });
 
-interface Options { failRoles?: number; failProfile?: number; strict?: boolean; noEditorialSeries?: boolean; captioned?: boolean }
+interface Options { failRoles?: number; failProfile?: number; strict?: boolean; noEditorialSeries?: boolean; captioned?: boolean; agency?: boolean }
+const LOGO = id(40), AGENCY = id(41);
 async function workspace(page: Page, options: Options = {}) {
   let revision = 3; let rowVersion = 4; let failRoles = options.failRoles ?? 0; let failProfile = options.failProfile ?? 0;
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message)); const reads = { roles: 0 };
@@ -20,7 +21,8 @@ async function workspace(page: Page, options: Options = {}) {
   const writes: { path: string; body: Record<string, unknown> }[] = [];
   const series = (sid: string, title: string, version: string) => ({ id: sid, workspace_id: W, title, output_type: 'selection', audience_preset_id: id(30), audience_snapshot: { id: id(30), key: 'client', label: 'Client', scope: 'external', archived: false, settings: {}, row_version: 1 },
     template_key: 'everyone-casting', template_version: version, template_content_sha256: 'x', font_key: 'x', latest_ready_version_id: null, latest_ready_version_no: null, archived: false, row_version: 1 });
-  const current = () => ({ id: W, project_id: P, module: 'casting', title: 'Synthetic Spring Campaign', active_output: 'selection', row_version: rowVersion, draft_revision: revision, has_unpublished_changes: true, logo_asset_id: null, logo_placement: 'cover', created_at: stamp, updated_at: stamp });
+  const current = () => ({ id: W, project_id: P, module: 'casting', title: 'Synthetic Spring Campaign', active_output: 'selection', row_version: rowVersion, draft_revision: revision, has_unpublished_changes: true, logo_asset_id: null, logo_placement: 'cover', created_at: stamp, updated_at: stamp,
+    ...(options.agency ? { logo_asset_id: LOGO, agency_logo_asset_id: AGENCY } : {}) });
   await page.route('**/api/**', async route => {
     const request = route.request(); const path = new URL(request.url()).pathname; const method = request.method();
     const ok = (data: unknown) => route.fulfill({ json: { request_id: 'synthetic-stage', data } });
@@ -40,8 +42,8 @@ async function workspace(page: Page, options: Options = {}) {
       { id: PL2, workspace_id: W, candidate_id: C2, selected_candidate_media_id: null, selected_frame_asset_ids: [], availability: null, fresh_material_required: false, media_confirmed: false, internal_notes: null, row_version: 1 }]);
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/assignments`) return list(assignments);
     // A 1.3.0 series and an earlier-template one: the stage offers 1.3.0/1.4.0 series and draws each in its own template.
-    if (method === 'GET' && path === '/api/v1/presentation-series') return list(options.captioned ? [series(id(19), 'Captioned selection', '1.4.1'), series(SER12, 'Editorial selection', '1.3.0')] : options.noEditorialSeries ? [series(SER11, 'Client selection', '1.1.0')] : [series(SER12, 'Editorial selection', '1.3.0'), series(SER11, 'Client selection', '1.1.0')]);
-    if (method === 'GET' && path === '/api/v1/settings') return ok({ template_version: options.captioned ? '1.4.1' : options.noEditorialSeries ? '1.1.0' : '1.3.0', default_timezone: 'Africa/Cairo', row_version: 1 });
+    if (method === 'GET' && path === '/api/v1/presentation-series') return list(options.agency ? [series(id(20), 'Agency selection', '1.4.2')] : options.captioned ? [series(id(19), 'Captioned selection', '1.4.1'), series(SER12, 'Editorial selection', '1.3.0')] : options.noEditorialSeries ? [series(SER11, 'Client selection', '1.1.0')] : [series(SER12, 'Editorial selection', '1.3.0'), series(SER11, 'Client selection', '1.1.0')]);
+    if (method === 'GET' && path === '/api/v1/settings') return ok({ template_version: options.agency ? '1.4.2' : options.captioned ? '1.4.1' : options.noEditorialSeries ? '1.1.0' : '1.3.0', default_timezone: 'Africa/Cairo', row_version: 1 });
     if (method === 'GET' && path === `/api/v1/candidates/${C1}/media`) return list([{ id: M1, candidate_id: C1, source_asset_id: V1, preview_asset_id: null, transcript_asset_id: null, original_transcript: null, languages: ['ar'],
       available_frames: [F1, F2].map((asset_id, n) => ({ asset_id, source_asset_id: V1, timestamp_ms: 1000 * (n + 1), width: 1080, height: 1350, quality_flags: [] })), selected_frame_asset_ids: [F1, F2], processing_issues: [], row_version: 1 }]);
     if (method === 'GET' && path.startsWith('/api/v1/candidates/') && path.endsWith('/media')) return list([]);
@@ -218,12 +220,12 @@ test('a remote change to another record appears on its slide while an unsaved ed
   expect(model.writes).toEqual([]); expect(model.errors).toEqual([]);
 });
 
-test('with an earlier Studio default and no editorial series the stage draws 1.4.1 and says generation waits for Settings', async ({ page }) => {
+test('with an earlier Studio default and no editorial series the stage draws 1.4.2 and says generation waits for Settings', async ({ page }) => {
   const model = await workspace(page, { noEditorialSeries: true }); await page.goto(`${base}/organize`);
   await expect(strip(page).getByRole('button')).toHaveCount(5);
   await expect(page.locator('.stage-frame .ef-slide[data-layout="cover_floward"]')).toHaveCount(1);
-  await expect(page.getByLabel('Preview as').locator('option')).toHaveText(['No saved series · Everyone Film Editorial 1.4.1']);
-  await expect(stage(page).getByText(/^The Studio default is still Everyone Casting 1\.1\.0 \(earlier template\)\. Generating with Everyone Film Editorial 1\.4\.1 starts once a Studio manager selects it in Settings\./u)).toBeVisible();
+  await expect(page.getByLabel('Preview as').locator('option')).toHaveText(['No saved series · Everyone Film Editorial 1.4.2']);
+  await expect(stage(page).getByText(/^The Studio default is still Everyone Casting 1\.1\.0 \(earlier template\)\. Generating with Everyone Film Editorial 1\.4\.2 starts once a Studio manager selects it in Settings\./u)).toBeVisible();
   expect(model.errors).toEqual([]);
 });
 
@@ -275,5 +277,24 @@ test('a 1.4.1 series draws the Floward portrait pages with only each person\'s n
   await expect(shown.locator('[data-fit-field="presentation.caption_name"]')).toHaveText(['Synthetic Actor One']);
   await expect(shown.locator('[data-fit-field="presentation.caption_details"]')).toHaveText(['41 | 182 cm']);
   for (const absent of ['Cairo', 'Commercials', 'Arabic', 'Not provided']) await expect(shown.getByText(absent)).toHaveCount(0);
+  expect(model.errors).toEqual([]);
+});
+
+test('a 1.4.2 series draws the client logo lower right and the agency logo lower left on the live cover', async ({ page }, testInfo) => {
+  const model = await workspace(page, { agency: true }); await page.goto(`${base}/organize`);
+  await expect(page.getByLabel('Preview as')).toHaveValue(id(20));
+  await expect(stage(page).getByText(/Draft preview in Everyone Film Editorial 1\.4\.2/)).toBeVisible();
+  const cover = page.locator('.stage-frame .ef-slide[data-layout="cover_floward"]');
+  await expect(cover).toHaveCount(1);
+  const agency = cover.getByAltText('Agency logo'); const client = cover.getByAltText('Client logo');
+  await expect(agency).toBeVisible(); await expect(client).toBeVisible();
+  const [a, c] = [await agency.boundingBox(), await client.boundingBox()];
+  expect(a!.x + a!.width).toBeLessThan(c!.x);
+  expect(Math.abs(a!.y - c!.y)).toBeLessThan(2);
+  await cover.screenshot({ path: testInfo.outputPath('agency-cover.png') });
+  await page.goto(`${base}/project`); const branding = page.getByRole('region', { name: 'Client & agency branding' });
+  await expect(branding).toBeVisible(); await expect(branding.getByAltText('Selected agency logo')).toBeVisible();
+  await expect(branding.getByRole('button', { name: 'Replace agency logo' })).toBeVisible(); await expect(branding.getByRole('button', { name: 'Remove agency logo' })).toBeVisible();
+  await branding.scrollIntoViewIfNeeded(); await branding.screenshot({ path: testInfo.outputPath('agency-branding.png') });
   expect(model.errors).toEqual([]);
 });

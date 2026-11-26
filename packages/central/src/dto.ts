@@ -27,8 +27,15 @@ export function projectDto(value: unknown): Project {
 export function clientSummaryDto(value: unknown): ClientSummary {
   return structuredClone(shape(value, { id, name: text, row_version: version })) as unknown as ClientSummary;
 }
+/** m25 sends `agency_logo_asset_id` only when an agency logo is selected; absent means none. */
 export function workspaceDto(value: unknown): Workspace {
-  return structuredClone(shape(value, { id, project_id: id, module: choice('casting'), title: text, logo_asset_id: nullable(id), logo_placement: choice('cover', 'every_slide'), active_output: choice('selection', 'shortlist'), row_version: version, draft_revision: count, has_unpublished_changes: boolean, created_at: date, updated_at: date })) as unknown as Workspace;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return invalid();
+  const { agency_logo_asset_id: agency, ...rest } = value as Record<string, unknown>;
+  if (Object.hasOwn(value, 'agency_logo_asset_id') && !nullable(id)(agency)) return invalid();
+  return { ...workspaceShape(rest), agency_logo_asset_id: (agency as string | null | undefined) ?? null };
+}
+function workspaceShape(value: unknown): Omit<Workspace, 'agency_logo_asset_id'> {
+  return structuredClone(shape(value, { id, project_id: id, module: choice('casting'), title: text, logo_asset_id: nullable(id), logo_placement: choice('cover', 'every_slide'), active_output: choice('selection', 'shortlist'), row_version: version, draft_revision: count, has_unpublished_changes: boolean, created_at: date, updated_at: date })) as unknown as Omit<Workspace, 'agency_logo_asset_id'>;
 }
 export function audienceDto(value: unknown): AudiencePreset {
   const object = shape(value, { id, key: text, label: text, scope: choice('internal', 'external'), settings: field => { shape(field, {}); return true; }, archived: boolean, row_version: version });

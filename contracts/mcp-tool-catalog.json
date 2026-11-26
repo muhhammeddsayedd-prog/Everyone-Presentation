@@ -966,6 +966,17 @@
                   }
                 ]
               },
+              "agency_logo_asset_id": {
+                "description": "Agency logo shown lower left on the cover (template 1.4.2); null when none is selected",
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "logo_placement": {
                 "type": "string",
                 "enum": [
@@ -1003,6 +1014,7 @@
               "module",
               "title",
               "logo_asset_id",
+              "agency_logo_asset_id",
               "logo_placement",
               "active_output",
               "row_version",
@@ -1168,6 +1180,17 @@
                   }
                 ]
               },
+              "agency_logo_asset_id": {
+                "description": "Agency logo shown lower left on the cover (template 1.4.2); null when none is selected",
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "logo_placement": {
                 "type": "string",
                 "enum": [
@@ -1205,6 +1228,7 @@
               "module",
               "title",
               "logo_asset_id",
+              "agency_logo_asset_id",
               "logo_placement",
               "active_output",
               "row_version",
@@ -1344,6 +1368,17 @@
                   }
                 ]
               },
+              "agency_logo_asset_id": {
+                "description": "Agency logo shown lower left on the cover (template 1.4.2); null when none is selected",
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "logo_placement": {
                 "type": "string",
                 "enum": [
@@ -1381,6 +1416,7 @@
               "module",
               "title",
               "logo_asset_id",
+              "agency_logo_asset_id",
               "logo_placement",
               "active_output",
               "row_version",
@@ -1443,6 +1479,17 @@
                 "$ref": "#/$defs/RowVersion"
               },
               "logo_asset_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "agency_logo_asset_id": {
+                "description": "Select (asset id of a ready logo upload) or clear (null) the agency logo",
                 "anyOf": [
                   {
                     "$ref": "#/$defs/Id"
@@ -1565,6 +1612,17 @@
                   }
                 ]
               },
+              "agency_logo_asset_id": {
+                "description": "Agency logo shown lower left on the cover (template 1.4.2); null when none is selected",
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "logo_placement": {
                 "type": "string",
                 "enum": [
@@ -1602,6 +1660,7 @@
               "module",
               "title",
               "logo_asset_id",
+              "agency_logo_asset_id",
               "logo_placement",
               "active_output",
               "row_version",
@@ -12850,6 +12909,17 @@
                   }
                 ]
               },
+              "agency_logo_asset_id": {
+                "description": "Agency logo shown lower left on the cover (template 1.4.2); null when none is selected",
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "logo_placement": {
                 "type": "string",
                 "enum": [
@@ -12887,6 +12957,7 @@
               "module",
               "title",
               "logo_asset_id",
+              "agency_logo_asset_id",
               "logo_placement",
               "active_output",
               "row_version",
@@ -13021,6 +13092,14 @@
                   },
                   {
                     "type": "null"
+                  }
+                ]
+              },
+              "agency_logo_asset_id": {
+                "description": "Agency logo (template 1.4.2 cover, lower left); present only when one is selected",
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/Id"
                   }
                 ]
               },
@@ -16243,6 +16322,14 @@
                   }
                 ]
               },
+              "agency_logo_asset_id": {
+                "description": "Agency logo (template 1.4.2 cover, lower left); present only when one is selected",
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  }
+                ]
+              },
               "logo_placement": {
                 "type": "string",
                 "enum": [
@@ -17107,6 +17194,14 @@
                   },
                   {
                     "type": "null"
+                  }
+                ]
+              },
+              "agency_logo_asset_id": {
+                "description": "Agency logo (template 1.4.2 cover, lower left); present only when one is selected",
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/Id"
                   }
                 ]
               },
@@ -24106,7 +24201,7 @@
     },
     {
       "name": "download_version_pptx",
-      "description": "Build the editable PowerPoint of a Ready version saved with the Everyone Film editorial template (1.2.0, 1.3.0, 1.4.0 or 1.4.1), from the same frozen content as its PDF, using only the caller's own version and media access. Returns the slide count, size and filename of the verified build and download_url: the in-app content route that requires the same signed-in user (no bearer or public URL). Open it in a browser signed in to the app; it is rebuilt from the same frozen content on download. Retained 1.0.0/1.1.0 versions return PPTX_TEMPLATE_UNSUPPORTED; unfinished versions return PRESENTATION_NOT_READY. Nothing is stored or shared.",
+      "description": "Build the editable PowerPoint of a Ready version saved with the Everyone Film editorial template (1.2.0, 1.3.0, 1.4.0, 1.4.1 or 1.4.2), from the same frozen content as its PDF, using only the caller's own version and media access. Returns the slide count, size and filename of the verified build and download_url: the in-app content route that requires the same signed-in user (no bearer or public URL). Open it in a browser signed in to the app; it is rebuilt from the same frozen content on download. Retained 1.0.0/1.1.0 versions return PPTX_TEMPLATE_UNSUPPORTED; unfinished versions return PRESENTATION_NOT_READY. Nothing is stored or shared.",
       "operationId": "download_version_pptx",
       "http": {
         "method": "POST",
@@ -24199,7 +24294,8 @@
                   "1.2.0",
                   "1.3.0",
                   "1.4.0",
-                  "1.4.1"
+                  "1.4.1",
+                  "1.4.2"
                 ]
               }
             },
