@@ -137,8 +137,8 @@ export function buildDraftReview(source: DraftSource, overlay: DraftOverlay, con
   return { notes: [...new Set(notes)], review: { ...presentation, output_type: output, template, slides, candidate_slide_count: slides.filter(slide => slide.kind === 'candidate').length, pending_slide_count: slides.filter(slide => slide.kind === 'pending').length,
     cover: { project_name: textOr(overlay, draftKey.projectName, source.project.name) ?? source.project.name, client_name: textOr(overlay, draftKey.clientName, source.project.client_name), title: context.title, output_type: output,
       logo_asset_id: source.workspace.logo_asset_id, logo_placement: (has(overlay, draftKey.logoPlacement) ? overlay[draftKey.logoPlacement] : source.workspace.logo_placement) as 'cover' | 'every_slide',
-      // Like the server (m25), the agency logo is part of the cover only when one is selected.
-      ...(source.workspace.agency_logo_asset_id ? { agency_logo_asset_id: source.workspace.agency_logo_asset_id } : {}) } } };
+      // Like the server (m25/m25b), the cover carries the agency logo only when one is selected and the template (1.4.2) draws it.
+      ...(source.workspace.agency_logo_asset_id && template.version === '1.4.2' ? { agency_logo_asset_id: source.workspace.agency_logo_asset_id } : {}) } } };
 }
 
 /** Where a slide sits in the workspace, so the panel and the stage can select each other. */
