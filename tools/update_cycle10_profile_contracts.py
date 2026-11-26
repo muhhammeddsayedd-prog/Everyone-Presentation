@@ -118,6 +118,12 @@ api = yaml.safe_load(path.read_text(encoding='utf-8'))
 schemas = api['components']['schemas']
 plain = lambda value: json.loads(json.dumps(value))  # no shared objects, so the YAML dump adds no anchors
 schemas.update(plain(SCHEMAS))
+# Library facets (m27): the taxonomy's facet list now includes the profile facets; keep both facet schemas in step.
+FACETS = [f['key'] for f in json.loads((ROOT / 'contracts/appearance-taxonomy.json').read_text(encoding='utf-8'))['facets']]
+facet_props = schemas['FacetFilters']['properties']['facets']['properties']
+template_values = next(iter(facet_props.values()))
+schemas['FacetFilters']['properties']['facets']['properties'] = {f: copy.deepcopy(facet_props.get(f, template_values)) for f in FACETS}
+schemas['CandidateFacets']['properties']['facets']['items']['properties']['key']['enum'] = list(FACETS)
 template_patch = api['paths']['/candidates/{candidate_id}']['patch']
 template_get = api['paths']['/candidates/{candidate_id}/photos']['get']
 for name, method, route, capability, param, body, data, summary, description, _annotations, _symbol in OPS:
@@ -155,6 +161,12 @@ path = ROOT / 'contracts/mcp-tool-catalog.json'
 catalog = json.loads(path.read_text(encoding='utf-8'))
 names = {op[0] for op in OPS}
 catalog['tools'] = [t for t in catalog['tools'] if t['name'] not in names]
+for tool in catalog['tools']:
+    for side in ('inputSchema', 'outputSchema'):
+        defs = tool[side].get('$defs', {})
+        for name in ('FacetFilters', 'CandidateFacets'):
+            if name in defs:
+                defs[name] = converted(copy.deepcopy(schemas[name]))
 for name, method, route, capability, param, body, data, summary, description, annotations, _symbol in OPS:
     properties, required = {}, []
     if param:

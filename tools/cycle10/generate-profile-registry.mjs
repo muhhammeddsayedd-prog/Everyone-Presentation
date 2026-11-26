@@ -20,3 +20,25 @@ update('supabase/migrations/20261127120000_m26_candidate_profile.sql', sql => {
   if (!pattern.test(sql)) throw new Error('m26 registry literal not found');
   return sql.replace(pattern, (_, start, _old, end) => `${start}${literal}${end}`);
 });
+// Lookups as PL/pgSQL CASE expressions: the plan (and its literals) is cached per session, so a lookup never re-parses
+// the registry. A plain SQL function with SET search_path is re-planned on every call (measured: 0.5 ms per lookup).
+const quote = value => `'${JSON.stringify(value).replace(/'/gu, "''")}'::jsonb`;
+export function lookupBlock() {
+  const lines = ['-- <generated:profile-lookups> written by tools/cycle10/generate-profile-registry.mjs; one small literal per branch so a', '-- lookup never re-parses the whole registry.'];
+  lines.push(`create function eps.profile_field(p_key text) returns jsonb language plpgsql immutable set search_path='' as $$begin return case p_key`);
+  for (const field of registry.fields) lines.push(` when '${field.key}' then ${quote(field)}`);
+  lines.push(' end;end$$;');
+  lines.push(`create function eps.profile_source_rank(p_source text) returns integer language plpgsql immutable set search_path='' as $$begin return case p_source`);
+  for (const source of registry.sources) lines.push(` when '${source.key}' then ${source.rank}`);
+  lines.push(' end;end$$;');
+  lines.push(`create function eps.profile_size_system(p_system text) returns jsonb language plpgsql immutable set search_path='' as $$begin return case p_system`);
+  for (const [key, system] of Object.entries(registry.size_systems)) lines.push(` when '${key}' then ${quote(system)}`);
+  lines.push(' end;end$$;');
+  lines.push('-- </generated:profile-lookups>');
+  return lines.join('\n');
+}
+update('supabase/migrations/20261127120000_m26_candidate_profile.sql', sql => {
+  const pattern = /-- <generated:profile-lookups>[\s\S]*?-- <\/generated:profile-lookups>/u;
+  if (!pattern.test(sql)) throw new Error('m26 lookup block not found');
+  return sql.replace(pattern, () => lookupBlock());
+});

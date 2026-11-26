@@ -157,3 +157,15 @@ test('the migration embeds the registry contract unchanged', () => {
   assert.ok(match);
   assert.deepEqual(JSON.parse(match[1].replace(/''/gu, "'")), JSON.parse(readFileSync(new URL('../../contracts/candidate-profile-fields.json', import.meta.url), 'utf8')));
 });
+test('the migration lookup block (profile_field, profile_source_rank, profile_size_system) equals the registry', () => {
+  const migration = readFileSync(new URL('../../supabase/migrations/20261127120000_m26_candidate_profile.sql', import.meta.url), 'utf8');
+  const block = /-- <generated:profile-lookups>[\s\S]*?-- <\/generated:profile-lookups>/u.exec(migration)?.[0] ?? '';
+  const branches = (fn: string) => {
+    const body = new RegExp(String.raw`create function eps\.${fn}\([^)]*\)[^\n]*\n([\s\S]*?)\n end;end\$\$;`, 'u').exec(block)?.[1] ?? '';
+    return Object.fromEntries([...body.matchAll(/^ when '([^']+)' then (.+)$/gmu)].map(([, key, value]) => [key, value.endsWith('::jsonb') ? JSON.parse(value.slice(1, -8).replace(/''/gu, "'")) : Number(value)]));
+  };
+  const contract = JSON.parse(readFileSync(new URL('../../contracts/candidate-profile-fields.json', import.meta.url), 'utf8'));
+  assert.deepEqual(branches('profile_field'), Object.fromEntries(contract.fields.map((field: { key: string }) => [field.key, field])));
+  assert.deepEqual(branches('profile_source_rank'), Object.fromEntries(contract.sources.map((source: { key: string; rank: number }) => [source.key, source.rank])));
+  assert.deepEqual(branches('profile_size_system'), contract.size_systems);
+});

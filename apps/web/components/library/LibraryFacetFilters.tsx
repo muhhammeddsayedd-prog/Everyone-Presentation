@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useId, useState } from 'react';
 import { APPEARANCE_TAXONOMY, appearanceValueLabel, type CandidateFacets, type FacetCounts, type FacetFilters } from '../../../../packages/domain/src/appearance';
+import { PROFILE_SIZE_SYSTEMS, profileField } from '../../../../packages/domain/src/profile';
 import { api, errorMessage } from '../api';
 import { ErrorNotice } from '../Feedback';
 import { APPEARANCE_STYLES as styles } from '../candidate/appearance-styles';
@@ -18,7 +19,21 @@ const ARABIC = /[؀-ۿ]/u;
 export function facetValueLabel(facet: string, value: string) {
   if (value === 'unknown') return 'Unknown';
   if (APPEARANCE_TAXONOMY.attributes[facet] || APPEARANCE_TAXONOMY.supplied_values[facet]) return appearanceValueLabel(facet, value);
-  return value;
+  return profileFacetValueLabel(facet, value);
+}
+/** Profile facets (m27): listed values by label, yes/no, sizes as "<system>_<value>", skill categories, 10-unit bands. */
+export function profileFacetValueLabel(facet: string, value: string) {
+  const band = /^(\d+)_(\d+)$/u.exec(value);
+  if (band && facet.endsWith('_band')) return `${band[1]}–${band[2]} ${facet === 'height_band' ? 'cm' : facet === 'weight_band' ? 'kg' : 'years'}`;
+  if (facet === 'skills') return profileField('skills')?.item?.find(part => part.key === 'category')?.values?.find(option => option.key === value)?.label ?? value;
+  const field = profileField(facet); if (!field) return value;
+  if (field.type === 'boolean3') return value === 'yes' ? 'Yes' : value === 'no' ? 'No' : value;
+  if (field.type === 'size') {
+    const system = field.systems?.find(key => value.startsWith(`${key}_`)); if (!system) return value;
+    const size = value.slice(system.length + 1);
+    return ['letter', 'waist_length', 'kids_age'].includes(system) ? size : system === 'kids_height' ? `${size} cm (kids)` : `${PROFILE_SIZE_SYSTEMS[system].label} ${size}`;
+  }
+  return field.values?.find(option => option.key === value)?.label ?? value;
 }
 export const EMPTY_FACET_FILTERS: FacetFilters = { facets: {}, include_unknown: false };
 
