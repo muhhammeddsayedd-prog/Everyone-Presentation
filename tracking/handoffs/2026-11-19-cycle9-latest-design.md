@@ -109,3 +109,12 @@ Commit 48e59308 (pushed on `cycle9/latest-design`).
   - **Deploy blocked:** the Vercel CLI is now signed in as another account (no access to project `everyone-presentation-pilot`, "Not authorized").
   - Next action: the owner signs the CLI back into the owning account, then `vercel deploy --yes --env APP_BASE_URL=https://everyone-presentation-staging.vercel.app` from `.local/m07-pilot/web-source-2026-11-19T10-17-15-665Z-7c7c62d2`, then `vercel alias set <deployment> everyone-presentation-staging.vercel.app`.
   - Staging still serves `dpl_2s8AapuKSc8qgUVDPtEa4M9afqRz` (round 1).
+
+## 2026-11-26: upload sizes in MB, staging redeploy
+
+- Commit e09fd5c9: the Candidates upload queue shows `x.x / y.y MB confirmed` instead of raw bytes, and the size-limit error says MB.
+- Staged from a clean detached worktree at e09fd5c9, so uncommitted work in this worktree (template 1.4.2, agency logo, cover preview) was **not** shipped. Receipt `tracking/evidence/m07/controlled-pilot/2026-11-26T12-56-55-026Z-e3149c00-web-source.json` (0 private hits).
+- Staging alias → `dpl_3GNqR5Kd3VoBQUFjHMxVdhT4Xjzw`. This build includes round 2 (Review removed, Generate fix), which had never reached staging.
+- Smoke checks: `/api/session` returns `mode: supabase`; `/projects` returns 200.
+- Rollback: `vc alias set everyone-presentation-pilot-h9u02hwxr-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app` (round 1, dpl_2s8Aap…).
+- Not run: e2e (drive D: is too full for a second node_modules). typecheck is clean on the committed tree.
