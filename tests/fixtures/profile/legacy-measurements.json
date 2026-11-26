@@ -1,0 +1,344 @@
+{
+ "description": "Shared corpus: parseLegacyMeasurements (TypeScript) and eps.profile_parse_measurements (SQL) must agree on every case.",
+ "cases": [
+  {
+   "text": "Height: 173; weight: 77. Units not stated.",
+   "expected": {
+    "height_cm": {
+     "value": 173,
+     "raw": "173"
+    },
+    "weight_kg": {
+     "value": 77,
+     "raw": "weight: 77"
+    }
+   }
+  },
+  {
+   "text": "180 cm",
+   "expected": {
+    "height_cm": {
+     "value": 180,
+     "raw": "180 cm"
+    }
+   }
+  },
+  {
+   "text": "Chest 90, height 182 cm",
+   "expected": {
+    "height_cm": {
+     "value": 182,
+     "raw": "182 cm"
+    },
+    "chest_cm": {
+     "value": 90,
+     "raw": "Chest 90"
+    }
+   }
+  },
+  {
+   "text": "1.73m",
+   "expected": {
+    "height_cm": {
+     "value": 173,
+     "raw": "1.73m"
+    }
+   }
+  },
+  {
+   "text": "1.73",
+   "expected": {
+    "height_cm": {
+     "value": 173,
+     "raw": "1.73"
+    }
+   }
+  },
+  {
+   "text": "5'11\"",
+   "expected": {
+    "height_cm": {
+     "value": 180.3,
+     "raw": "5'11\""
+    }
+   }
+  },
+  {
+   "text": "5 ft 7",
+   "expected": {
+    "height_cm": {
+     "value": 170.2,
+     "raw": "5 ft 7"
+    }
+   }
+  },
+  {
+   "text": "6 feet tall",
+   "expected": {
+    "height_cm": {
+     "value": 182.9,
+     "raw": "6 feet"
+    }
+   }
+  },
+  {
+   "text": "180 cm, 75 kg",
+   "expected": {
+    "height_cm": {
+     "value": 180,
+     "raw": "180 cm"
+    },
+    "weight_kg": {
+     "value": 75,
+     "raw": "75 kg"
+    }
+   }
+  },
+  {
+   "text": "173",
+   "expected": {
+    "height_cm": {
+     "value": 173,
+     "raw": "173"
+    }
+   }
+  },
+  {
+   "text": "173.",
+   "expected": {
+    "height_cm": {
+     "value": 173,
+     "raw": "173"
+    }
+   }
+  },
+  {
+   "text": "173, 70",
+   "expected": {
+    "height_cm": {
+     "value": 173,
+     "raw": "173"
+    }
+   }
+  },
+  {
+   "text": "weight 70 kg",
+   "expected": {
+    "weight_kg": {
+     "value": 70,
+     "raw": "weight 70 kg"
+    }
+   }
+  },
+  {
+   "text": "77 kg",
+   "expected": {
+    "weight_kg": {
+     "value": 77,
+     "raw": "77 kg"
+    }
+   }
+  },
+  {
+   "text": "Height: unknown",
+   "expected": {}
+  },
+  {
+   "text": "Height / Measurements",
+   "expected": {}
+  },
+  {
+   "text": "",
+   "expected": {}
+  },
+  {
+   "text": "Not provided",
+   "expected": {}
+  },
+  {
+   "text": "Pending",
+   "expected": {}
+  },
+  {
+   "text": "Weight 160 lbs",
+   "expected": {
+    "weight_kg": {
+     "value": 72.6,
+     "raw": "Weight 160 lbs"
+    }
+   }
+  },
+  {
+   "text": "weighs 68kg",
+   "expected": {
+    "weight_kg": {
+     "value": 68,
+     "raw": "weighs 68kg"
+    }
+   }
+  },
+  {
+   "text": "173 in the archive",
+   "expected": {}
+  },
+  {
+   "text": "Height 173 in the archive",
+   "expected": {
+    "height_cm": {
+     "value": 173,
+     "raw": "173"
+    }
+   }
+  },
+  {
+   "text": "Chest 36, waist 30",
+   "expected": {}
+  },
+  {
+   "text": "Chest 36 in, waist 30\"",
+   "expected": {
+    "chest_cm": {
+     "value": 91.4,
+     "raw": "Chest 36 in"
+    },
+    "waist_cm": {
+     "value": 76.2,
+     "raw": "waist 30\""
+    }
+   }
+  },
+  {
+   "text": "waist 76 cm, hips 98",
+   "expected": {
+    "waist_cm": {
+     "value": 76,
+     "raw": "waist 76 cm"
+    },
+    "hips_cm": {
+     "value": 98,
+     "raw": "hips 98"
+    }
+   }
+  },
+  {
+   "text": "bust 88cm waist 64cm hips 92cm",
+   "expected": {
+    "chest_cm": {
+     "value": 88,
+     "raw": "bust 88cm"
+    },
+    "waist_cm": {
+     "value": 64,
+     "raw": "waist 64cm"
+    },
+    "hips_cm": {
+     "value": 92,
+     "raw": "hips 92cm"
+    }
+   }
+  },
+  {
+   "text": "الطول ١٧٥ الوزن ٧٠",
+   "expected": {
+    "height_cm": {
+     "value": 175,
+     "raw": "175"
+    },
+    "weight_kg": {
+     "value": 70,
+     "raw": "الوزن 70"
+    }
+   }
+  },
+  {
+   "text": "الطول: 168 سم",
+   "expected": {
+    "height_cm": {
+     "value": 168,
+     "raw": "168"
+    }
+   }
+  },
+  {
+   "text": "height is 1.80 m",
+   "expected": {
+    "height_cm": {
+     "value": 180,
+     "raw": "1.80 m"
+    }
+   }
+  },
+  {
+   "text": "Height 70 in",
+   "expected": {
+    "height_cm": {
+     "value": 177.8,
+     "raw": "70 in"
+    }
+   }
+  },
+  {
+   "text": "Height: 300",
+   "expected": {}
+  },
+  {
+   "text": "height 5'4\"",
+   "expected": {
+    "height_cm": {
+     "value": 162.6,
+     "raw": "5'4\""
+    }
+   }
+  },
+  {
+   "text": "1800",
+   "expected": {}
+  },
+  {
+   "text": "tall 190cm, 85 kilograms",
+   "expected": {
+    "height_cm": {
+     "value": 190,
+     "raw": "190cm"
+    },
+    "weight_kg": {
+     "value": 85,
+     "raw": "85 kilograms"
+    }
+   }
+  },
+  {
+   "text": "Height 172 cm / Weight 64 kg / Chest 94 / Waist 78 / Hips 96",
+   "expected": {
+    "height_cm": {
+     "value": 172,
+     "raw": "172 cm"
+    },
+    "weight_kg": {
+     "value": 64,
+     "raw": "Weight 64 kg"
+    },
+    "chest_cm": {
+     "value": 94,
+     "raw": "Chest 94"
+    },
+    "waist_cm": {
+     "value": 78,
+     "raw": "Waist 78"
+    },
+    "hips_cm": {
+     "value": 96,
+     "raw": "Hips 96"
+    }
+   }
+  },
+  {
+   "text": "H 175 W 70",
+   "expected": {}
+  },
+  {
+   "text": "Shoe 42",
+   "expected": {}
+  }
+ ]
+}

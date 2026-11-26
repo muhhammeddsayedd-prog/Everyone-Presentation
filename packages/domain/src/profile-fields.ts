@@ -807,7 +807,8 @@ export const PROFILE_FIELDS_SOURCE = {
    "visibility": "internal",
    "sources": [
     "staff",
-    "appearance"
+    "appearance",
+    "archive"
    ],
    "filter": "none"
   },
@@ -820,7 +821,8 @@ export const PROFILE_FIELDS_SOURCE = {
    "visibility": "internal",
    "sources": [
     "staff",
-    "appearance"
+    "appearance",
+    "archive"
    ],
    "filter": "facet"
   },

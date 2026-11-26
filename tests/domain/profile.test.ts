@@ -146,3 +146,14 @@ test('legacy text: ambiguous unitless circumferences are not guessed; Arabic lab
   const arabic = parseLegacyMeasurements('الطول ١٧٥ الوزن ٧٠');
   assert.equal(arabic.height_cm?.value, 175); assert.equal(arabic.weight_kg?.value, 70);
 });
+test('legacy text: shared corpus (the SQL mirror eps.profile_parse_measurements is checked against the same file)', () => {
+  const corpus = JSON.parse(readFileSync(new URL('../fixtures/profile/legacy-measurements.json', import.meta.url), 'utf8')) as { cases: { text: string; expected: unknown }[] };
+  assert.ok(corpus.cases.length >= 30);
+  for (const item of corpus.cases) assert.deepEqual(parseLegacyMeasurements(item.text), item.expected, item.text);
+});
+test('the migration embeds the registry contract unchanged', () => {
+  const migration = readFileSync(new URL('../../supabase/migrations/20261127120000_m26_candidate_profile.sql', import.meta.url), 'utf8');
+  const match = /create function eps\.profile_field_registry\(\) returns jsonb language sql immutable set search_path='' as \$\$select '([\s\S]*?)'::jsonb\$\$;/u.exec(migration);
+  assert.ok(match);
+  assert.deepEqual(JSON.parse(match[1].replace(/''/gu, "'")), JSON.parse(readFileSync(new URL('../../contracts/candidate-profile-fields.json', import.meta.url), 'utf8')));
+});

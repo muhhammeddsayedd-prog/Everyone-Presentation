@@ -92,8 +92,8 @@
       { "key": "dark_brown", "label": "Dark brown" }, { "key": "brown", "label": "Brown" }, { "key": "hazel", "label": "Hazel" }, { "key": "amber", "label": "Amber" },
       { "key": "green", "label": "Green" }, { "key": "blue", "label": "Blue" }, { "key": "grey", "label": "Grey" }
     ], "visibility": "internal", "sources": ["staff", "appearance"], "filter": "facet" },
-    { "key": "head_covering", "group": "appearance", "label": "Head covering", "type": "enum", "appearance_attribute": "head_covering", "visibility": "internal", "sources": ["staff", "appearance"], "filter": "none" },
-    { "key": "visible_tattoos", "group": "appearance", "label": "Visible tattoos", "type": "enum", "appearance_attribute": "visible_tattoos", "visibility": "internal", "sources": ["staff", "appearance"], "filter": "facet" },
+    { "key": "head_covering", "group": "appearance", "label": "Head covering", "type": "enum", "appearance_attribute": "head_covering", "visibility": "internal", "sources": ["staff", "appearance", "archive"], "filter": "none" },
+    { "key": "visible_tattoos", "group": "appearance", "label": "Visible tattoos", "type": "enum", "appearance_attribute": "visible_tattoos", "visibility": "internal", "sources": ["staff", "appearance", "archive"], "filter": "facet" },
     { "key": "piercings", "group": "appearance", "label": "Visible piercings", "type": "enum", "values": [
       { "key": "none", "label": "None" }, { "key": "present", "label": "Present" }
     ], "visibility": "internal", "sources": ["staff", "appearance"], "filter": "facet" },
