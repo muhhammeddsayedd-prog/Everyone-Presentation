@@ -118,3 +118,13 @@ Commit 48e59308 (pushed on `cycle9/latest-design`).
 - Smoke checks: `/api/session` returns `mode: supabase`; `/projects` returns 200.
 - Rollback: `vc alias set everyone-presentation-pilot-h9u02hwxr-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app` (round 1, dpl_2s8Aap…).
 - Not run: e2e (drive D: is too full for a second node_modules). typecheck is clean on the committed tree.
+
+## 2026-11-26: agency logo (template 1.4.2, m25/m25b), sidebar cover preview removed
+
+- Owner request: remove the small cover preview from the Project sidebar; add an agency logo shown lower left on the cover (mirror of the client logo box, aligned with the title) and in the live preview.
+- Commits dc1c7c07 (template 1.4.2, m25, web/worker/API/MCP, tests) and d4d3be3e (m25b: the agency logo is captured only for 1.4.2 series). Not pushed.
+- Gates at dc1c7c07/d4d3be3e: typecheck + lint clean; unit 555, central 220, contracts 13, worker 297 (incl. a real Chromium 1.4.2 PDF render/validate with both logos), jobs 19, integrations 92; e2e full suite 214/218, the 4 failures fixed and re-run green (plus a new live-stage 1.4.2 cover test).
+- Live DB (owner-approved in session, `apply-migration.mjs --step=c9_m25` then `--step=c9_m25b`, pinned sha256): history 65. Both dry-run applied and rolled back on live first. Studio default still 1.4.1.
+- Staging: receipt `tracking/evidence/m07/controlled-pilot/2026-11-26T14-11-08-942Z-eb8b177f-web-source.json` (0 private hits); preview `dpl_BxstPDYyM6tvP89tubFvgsPM1tpF` aliased to https://everyone-presentation-staging.vercel.app (`/api/session` mode supabase, `/projects` 200). Rollback: `vc alias set everyone-presentation-pilot-hvqq3vdkm-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app` (dpl_3GNqR5Kd…).
+- NOT DONE: worker release with 1.4.2 (needs a native + daemon rebuild; D: has ~1.7 GB free, C: ~4.9 GB — not enough). Until it ships, do NOT switch the Studio default to 1.4.2 (owner approved the switch once the worker is out): the live worker cannot render 1.4.2 versions. Agency logos on 1.3.0/1.4.1 series are safe (m25b keeps them out of those snapshots).
+- Production web domain unchanged; previous-release requests never receive the agency key (m21 contract header).
