@@ -30,6 +30,8 @@ import { handleSettingsRequest, isSettingsRoute } from '../../../../lib/settings
 import { handleWorkspaceSummaryRequest, isWorkspaceSummaryRoute } from '../../../../lib/workspace-summary-http';
 import { getAppearanceService } from '../../../../lib/appearance';
 import { handleAppearanceRequest, isAppearanceRoute } from '../../../../lib/appearance-http';
+import { getProfileService } from '../../../../lib/profile';
+import { handleProfileRequest, isProfileRoute } from '../../../../lib/profile-http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -81,6 +83,7 @@ async function handle(request: Request, context: Context) {
     if (isCastingRoute(s)) return await handleCastingRequest(request, s, actor, await getCastingService(), mutation);
     if (isManualSpecsRoute(s)) return await handleSpecsRequest(request, s, actor, await getSpecsService(), mutation);
     if (isAppearanceRoute(s)) return await handleAppearanceRequest(request, s, actor, await getAppearanceService(), mutation);
+    if (isProfileRoute(s)) return await handleProfileRequest(request, s, actor, await getProfileService(), mutation);
     if (isCandidatesRoute(s)) return await handleCandidatesRequest(request, s, actor, await getCandidatesService(), mutation);
     const studio = await getStudio();
     if (isWorkspaceSummaryRoute(s)) return await handleWorkspaceSummaryRequest(request, s, actor, studio, requestId);

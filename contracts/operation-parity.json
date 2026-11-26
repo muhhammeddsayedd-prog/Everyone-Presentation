@@ -837,6 +837,33 @@
           "http_source": "apps/web/lib/appearance-http.ts"
         }
       ]
+    },
+    {
+      "id": "profile",
+      "label": "Candidate profile (measurements, sizes, appearance, languages, skills, experience, willingness)",
+      "ui_sources": [
+        "apps/web/components/candidate/CandidateProfile.tsx"
+      ],
+      "operations": [
+        {
+          "operation": "get_candidate_profile",
+          "domain_symbol": "getCandidateProfile",
+          "domain_source": "packages/central/src/profile.ts",
+          "http_source": "apps/web/lib/profile-http.ts"
+        },
+        {
+          "operation": "update_candidate_profile",
+          "domain_symbol": "updateCandidateProfile",
+          "domain_source": "packages/central/src/profile.ts",
+          "http_source": "apps/web/lib/profile-http.ts"
+        },
+        {
+          "operation": "list_candidate_profile_fields",
+          "domain_symbol": "PROFILE_FIELDS",
+          "domain_source": "packages/domain/src/profile.ts",
+          "http_source": "apps/web/lib/profile-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {

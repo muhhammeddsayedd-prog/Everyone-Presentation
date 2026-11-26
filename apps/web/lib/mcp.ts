@@ -28,6 +28,8 @@ import type { SettingsOperations } from '@eps/domain';
 import { handleWorkspaceSummaryRequest, isWorkspaceSummaryRoute } from './workspace-summary-http';
 import { handleAppearanceRequest, isAppearanceRoute } from './appearance-http';
 import type { AppearanceOperations } from './appearance';
+import { handleProfileRequest, isProfileRoute } from './profile-http';
+import type { ProfileOperations } from './profile';
 
 const IMPLEMENTED = new Set(['get_capabilities','list_projects','list_clients','list_presentation_types','create_project','get_project','update_project','list_workspaces','create_workspace',
   'get_workspace','get_workspace_summary','update_workspace','get_specs','submit_specs','update_specs','list_roles','create_role','update_role',
@@ -38,6 +40,7 @@ const IMPLEMENTED = new Set(['get_capabilities','list_projects','list_clients','
   'get_candidate_media','update_candidate_frames','list_duplicate_matches','resolve_duplicate','suggest_candidate_filters','extract_candidate_frames',
   'list_candidate_support','archive_candidate_support','list_candidate_photos',
   'list_candidate_observations','review_candidate_observation','start_enrichment_batch','get_enrichment_batch','get_candidate_facets',
+  'get_candidate_profile','update_candidate_profile','list_candidate_profile_fields',
   'list_workspace_candidates','add_workspace_candidate','update_workspace_candidate','remove_workspace_candidate',
   'list_workspace_uploads','suggest_media_repairs','apply_media_repairs']);
 const CASTING_TOOLS = new Set(['list_assignments','create_assignment','update_assignment','set_slot_main','undo_slot_main','remove_assignment']);
@@ -51,7 +54,7 @@ const SCENE_TOOLS = new Set(['list_scenes', 'create_scene', 'update_scene', 'reo
 const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
 const ajv = new Ajv2020({ allErrors: true, strict: false }); addFormats(ajv);
 const checks = new Map(entries.map(tool => [tool.name, ajv.compile(tool.inputSchema)]));
-export interface McpServices { studio: Awaited<ReturnType<typeof createCentralStudio>>; specs: SpecsOperations; jobs: JobOperations; candidates: CandidatesOperations; casting?: CastingOperations; review?: ReviewOperations; presentation?: PresentationOperations; sharing?: ReviewLinkOperations; settings?: SettingsOperations; scenes?: ScenesOperations; appearance?: AppearanceOperations }
+export interface McpServices { studio: Awaited<ReturnType<typeof createCentralStudio>>; specs: SpecsOperations; jobs: JobOperations; candidates: CandidatesOperations; casting?: CastingOperations; review?: ReviewOperations; presentation?: PresentationOperations; sharing?: ReviewLinkOperations; settings?: SettingsOperations; scenes?: ScenesOperations; appearance?: AppearanceOperations; profile?: ProfileOperations }
 export interface McpToolCompleted { operation: string; result: Record<string, unknown> }
 export interface McpAuthority { allowedCapabilities?: readonly string[];
   onToolCompleted?(event: McpToolCompleted): void | Promise<void> }
@@ -125,6 +128,10 @@ export async function invokeMcpTool(name: string, supplied: unknown, actor: Acto
     else if (isAppearanceRoute(s)) {
       if (!services.appearance) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Appearance observations are not available in this server composition.', 503);
       response = await handleAppearanceRequest(request, s, actor, services.appearance, context);
+    }
+    else if (isProfileRoute(s)) {
+      if (!services.profile) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Candidate profiles are not available in this server composition.', 503);
+      response = await handleProfileRequest(request, s, actor, services.profile, context);
     }
     else if (isCandidatesRoute(s)) response = await handleCandidatesRequest(request, s, actor, services.candidates, context);
     else if (isMediaPlaybackRoute(s)) response = await handleMediaPlaybackRequest(request, s, actor, services.studio, requestId);

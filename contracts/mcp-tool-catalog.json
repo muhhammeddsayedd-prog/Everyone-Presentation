@@ -31941,6 +31941,1629 @@
         "idempotentHint": true,
         "openWorldHint": false
       }
+    },
+    {
+      "name": "get_candidate_profile",
+      "description": "Every structured profile field (identity, body measurements in cm/kg, clothing sizes with their system, appearance, languages and dialects, skills, experience, internal willingness) with the effective value and every source behind it: staff entry, said on video (with the quote), slate, confirmed appearance, cast archive, or read from the height/measurements text. Precedence: staff > stated > confirmed appearance > archive > parsed text. Measurements and sizes are never estimated from appearance. Willingness and every value except height are internal and never reach slides or guests.",
+      "operationId": "get_candidate_profile",
+      "http": {
+        "method": "GET",
+        "path": "/candidates/{candidate_id}/profile"
+      },
+      "capability": "cast.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "candidate_id": {
+            "$ref": "#/$defs/Id"
+          }
+        },
+        "required": [
+          "candidate_id"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/CandidateProfile"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "CandidateProfile": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "candidate_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "row_version": {
+                "$ref": "#/$defs/RowVersion"
+              },
+              "registry_version": {
+                "type": "string"
+              },
+              "fields": {
+                "type": "array",
+                "minItems": 53,
+                "maxItems": 53,
+                "items": {
+                  "$ref": "#/$defs/ProfileFieldState"
+                }
+              }
+            },
+            "required": [
+              "candidate_id",
+              "row_version",
+              "registry_version",
+              "fields"
+            ]
+          },
+          "DateTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "ProfileEntry": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": [
+                  "staff",
+                  "video",
+                  "slate",
+                  "appearance",
+                  "archive",
+                  "facts_parse"
+                ]
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ProfileValue"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "raw": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "as_of": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "evidence": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ProfileEvidence"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "set_by": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "set_at": {
+                "$ref": "#/$defs/DateTime"
+              }
+            },
+            "required": [
+              "source",
+              "value",
+              "raw",
+              "as_of",
+              "evidence",
+              "set_by",
+              "set_at"
+            ]
+          },
+          "ProfileEvidence": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "transcript"
+                    ]
+                  },
+                  "candidate_media_id": {
+                    "$ref": "#/$defs/Id"
+                  },
+                  "segment_index": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "quote": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "candidate_media_id",
+                  "segment_index",
+                  "quote"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "frame"
+                    ]
+                  },
+                  "asset_id": {
+                    "$ref": "#/$defs/Id"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "asset_id",
+                  "text"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "archive"
+                    ]
+                  },
+                  "source_project": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "source_id": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "source_project",
+                  "source_id"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "observation"
+                    ]
+                  },
+                  "observation_id": {
+                    "$ref": "#/$defs/Id"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "observation_id"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "facts"
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "text"
+                ]
+              }
+            ]
+          },
+          "ProfileFieldState": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "type": "string",
+                "enum": [
+                  "name_ar",
+                  "date_of_birth",
+                  "age_years",
+                  "nationality",
+                  "country_of_residence",
+                  "talent_type",
+                  "guardian_consent",
+                  "height_cm",
+                  "weight_kg",
+                  "chest_cm",
+                  "waist_cm",
+                  "hips_cm",
+                  "inseam_cm",
+                  "neck_cm",
+                  "head_cm",
+                  "top_size",
+                  "trousers_size",
+                  "dress_size",
+                  "suit_size",
+                  "shoe_size",
+                  "kids_size",
+                  "abaya_length_cm",
+                  "hair_length",
+                  "hair_colour",
+                  "hair_texture",
+                  "hair_style",
+                  "hair_colouring",
+                  "facial_hair",
+                  "glasses",
+                  "skin_tone",
+                  "build",
+                  "playing_age",
+                  "eye_colour",
+                  "head_covering",
+                  "visible_tattoos",
+                  "piercings",
+                  "distinguishing_marks",
+                  "language_levels",
+                  "dialects",
+                  "voice_over",
+                  "singing",
+                  "skills",
+                  "driving",
+                  "occupation",
+                  "acting_training",
+                  "projects",
+                  "agency",
+                  "will_cut_hair",
+                  "will_shave",
+                  "will_travel",
+                  "water_scenes",
+                  "stunt_scenes",
+                  "hijab_on_camera"
+                ]
+              },
+              "effective": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ProfileEntry"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "entries": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "$ref": "#/$defs/ProfileEntry"
+                }
+              }
+            },
+            "required": [
+              "key",
+              "effective",
+              "entries"
+            ]
+          },
+          "ProfileValue": {
+            "description": "A value in the unit or size system of its field (registry): number (cm, kg or years), text, listed key, list of listed keys, yes/no, date, {system, value} size, or a list of typed items.",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 100,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "system": {
+                    "type": "string",
+                    "enum": [
+                      "eu",
+                      "kids_age",
+                      "kids_height",
+                      "letter",
+                      "uk",
+                      "us",
+                      "waist_length"
+                    ]
+                  },
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "system",
+                  "value"
+                ]
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 100,
+                "items": {
+                  "type": "object",
+                  "minProperties": 1,
+                  "maxProperties": 10,
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "RowVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optimistic version from the last read of the mutated resource; stale write returns 409."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "update_candidate_profile",
+      "description": "Staff entries only, for one or more fields: set a value (in the field unit: cm, kg, years; sizes as {system, value}; with optional original wording in raw and the date it was true in as_of, required for age), mark a field Not provided (hides every other source), or clear the staff entry so the stated, archive, appearance or parsed value shows again. Archive data is corrected this way; the import record is kept. row_version is the profile version; a stale version returns 409. Unchanged changes do not bump the version. The same Idempotency-Key and body returns the first response.",
+      "operationId": "update_candidate_profile",
+      "http": {
+        "method": "PATCH",
+        "path": "/candidates/{candidate_id}/profile"
+      },
+      "capability": "cast.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "candidate_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          },
+          "body": {
+            "$ref": "#/$defs/ProfileUpdate"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "idempotency_key",
+          "body"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "ProfileChange": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "key",
+                  "action",
+                  "value"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "enum": [
+                      "name_ar",
+                      "date_of_birth",
+                      "age_years",
+                      "nationality",
+                      "country_of_residence",
+                      "talent_type",
+                      "guardian_consent",
+                      "height_cm",
+                      "weight_kg",
+                      "chest_cm",
+                      "waist_cm",
+                      "hips_cm",
+                      "inseam_cm",
+                      "neck_cm",
+                      "head_cm",
+                      "top_size",
+                      "trousers_size",
+                      "dress_size",
+                      "suit_size",
+                      "shoe_size",
+                      "kids_size",
+                      "abaya_length_cm",
+                      "hair_length",
+                      "hair_colour",
+                      "hair_texture",
+                      "hair_style",
+                      "hair_colouring",
+                      "facial_hair",
+                      "glasses",
+                      "skin_tone",
+                      "build",
+                      "playing_age",
+                      "eye_colour",
+                      "head_covering",
+                      "visible_tattoos",
+                      "piercings",
+                      "distinguishing_marks",
+                      "language_levels",
+                      "dialects",
+                      "voice_over",
+                      "singing",
+                      "skills",
+                      "driving",
+                      "occupation",
+                      "acting_training",
+                      "projects",
+                      "agency",
+                      "will_cut_hair",
+                      "will_shave",
+                      "will_travel",
+                      "water_scenes",
+                      "stunt_scenes",
+                      "hijab_on_camera"
+                    ]
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "set"
+                    ]
+                  },
+                  "value": {
+                    "$ref": "#/$defs/ProfileValue"
+                  },
+                  "raw": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "as_of": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "enum": [
+                      "name_ar",
+                      "date_of_birth",
+                      "age_years",
+                      "nationality",
+                      "country_of_residence",
+                      "talent_type",
+                      "guardian_consent",
+                      "height_cm",
+                      "weight_kg",
+                      "chest_cm",
+                      "waist_cm",
+                      "hips_cm",
+                      "inseam_cm",
+                      "neck_cm",
+                      "head_cm",
+                      "top_size",
+                      "trousers_size",
+                      "dress_size",
+                      "suit_size",
+                      "shoe_size",
+                      "kids_size",
+                      "abaya_length_cm",
+                      "hair_length",
+                      "hair_colour",
+                      "hair_texture",
+                      "hair_style",
+                      "hair_colouring",
+                      "facial_hair",
+                      "glasses",
+                      "skin_tone",
+                      "build",
+                      "playing_age",
+                      "eye_colour",
+                      "head_covering",
+                      "visible_tattoos",
+                      "piercings",
+                      "distinguishing_marks",
+                      "language_levels",
+                      "dialects",
+                      "voice_over",
+                      "singing",
+                      "skills",
+                      "driving",
+                      "occupation",
+                      "acting_training",
+                      "projects",
+                      "agency",
+                      "will_cut_hair",
+                      "will_shave",
+                      "will_travel",
+                      "water_scenes",
+                      "stunt_scenes",
+                      "hijab_on_camera"
+                    ]
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "not_provided",
+                      "clear"
+                    ]
+                  }
+                },
+                "required": [
+                  "key",
+                  "action"
+                ]
+              }
+            ]
+          },
+          "ProfileUpdate": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "row_version": {
+                "$ref": "#/$defs/RowVersion"
+              },
+              "changes": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 100,
+                "items": {
+                  "$ref": "#/$defs/ProfileChange"
+                }
+              }
+            },
+            "required": [
+              "row_version",
+              "changes"
+            ]
+          },
+          "ProfileValue": {
+            "description": "A value in the unit or size system of its field (registry): number (cm, kg or years), text, listed key, list of listed keys, yes/no, date, {system, value} size, or a list of typed items.",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 100,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "system": {
+                    "type": "string",
+                    "enum": [
+                      "eu",
+                      "kids_age",
+                      "kids_height",
+                      "letter",
+                      "uk",
+                      "us",
+                      "waist_length"
+                    ]
+                  },
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "system",
+                  "value"
+                ]
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 100,
+                "items": {
+                  "type": "object",
+                  "minProperties": 1,
+                  "maxProperties": 10,
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "RowVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optimistic version from the last read of the mutated resource; stale write returns 409."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/CandidateProfile"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "CandidateProfile": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "candidate_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "row_version": {
+                "$ref": "#/$defs/RowVersion"
+              },
+              "registry_version": {
+                "type": "string"
+              },
+              "fields": {
+                "type": "array",
+                "minItems": 53,
+                "maxItems": 53,
+                "items": {
+                  "$ref": "#/$defs/ProfileFieldState"
+                }
+              }
+            },
+            "required": [
+              "candidate_id",
+              "row_version",
+              "registry_version",
+              "fields"
+            ]
+          },
+          "DateTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "ProfileEntry": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": [
+                  "staff",
+                  "video",
+                  "slate",
+                  "appearance",
+                  "archive",
+                  "facts_parse"
+                ]
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ProfileValue"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "raw": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "as_of": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "evidence": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ProfileEvidence"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "set_by": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "set_at": {
+                "$ref": "#/$defs/DateTime"
+              }
+            },
+            "required": [
+              "source",
+              "value",
+              "raw",
+              "as_of",
+              "evidence",
+              "set_by",
+              "set_at"
+            ]
+          },
+          "ProfileEvidence": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "transcript"
+                    ]
+                  },
+                  "candidate_media_id": {
+                    "$ref": "#/$defs/Id"
+                  },
+                  "segment_index": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "quote": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "candidate_media_id",
+                  "segment_index",
+                  "quote"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "frame"
+                    ]
+                  },
+                  "asset_id": {
+                    "$ref": "#/$defs/Id"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "asset_id",
+                  "text"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "archive"
+                    ]
+                  },
+                  "source_project": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "source_id": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "source_project",
+                  "source_id"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "observation"
+                    ]
+                  },
+                  "observation_id": {
+                    "$ref": "#/$defs/Id"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "observation_id"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "facts"
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "text"
+                ]
+              }
+            ]
+          },
+          "ProfileFieldState": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "type": "string",
+                "enum": [
+                  "name_ar",
+                  "date_of_birth",
+                  "age_years",
+                  "nationality",
+                  "country_of_residence",
+                  "talent_type",
+                  "guardian_consent",
+                  "height_cm",
+                  "weight_kg",
+                  "chest_cm",
+                  "waist_cm",
+                  "hips_cm",
+                  "inseam_cm",
+                  "neck_cm",
+                  "head_cm",
+                  "top_size",
+                  "trousers_size",
+                  "dress_size",
+                  "suit_size",
+                  "shoe_size",
+                  "kids_size",
+                  "abaya_length_cm",
+                  "hair_length",
+                  "hair_colour",
+                  "hair_texture",
+                  "hair_style",
+                  "hair_colouring",
+                  "facial_hair",
+                  "glasses",
+                  "skin_tone",
+                  "build",
+                  "playing_age",
+                  "eye_colour",
+                  "head_covering",
+                  "visible_tattoos",
+                  "piercings",
+                  "distinguishing_marks",
+                  "language_levels",
+                  "dialects",
+                  "voice_over",
+                  "singing",
+                  "skills",
+                  "driving",
+                  "occupation",
+                  "acting_training",
+                  "projects",
+                  "agency",
+                  "will_cut_hair",
+                  "will_shave",
+                  "will_travel",
+                  "water_scenes",
+                  "stunt_scenes",
+                  "hijab_on_camera"
+                ]
+              },
+              "effective": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ProfileEntry"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "entries": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "$ref": "#/$defs/ProfileEntry"
+                }
+              }
+            },
+            "required": [
+              "key",
+              "effective",
+              "entries"
+            ]
+          },
+          "ProfileValue": {
+            "description": "A value in the unit or size system of its field (registry): number (cm, kg or years), text, listed key, list of listed keys, yes/no, date, {system, value} size, or a list of typed items.",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 100,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "system": {
+                    "type": "string",
+                    "enum": [
+                      "eu",
+                      "kids_age",
+                      "kids_height",
+                      "letter",
+                      "uk",
+                      "us",
+                      "waist_length"
+                    ]
+                  },
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "system",
+                  "value"
+                ]
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 100,
+                "items": {
+                  "type": "object",
+                  "minProperties": 1,
+                  "maxProperties": 10,
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "RowVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optimistic version from the last read of the mutated resource; stale write returns 409."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_candidate_profile_fields",
+      "description": "The profile field registry: groups, each field with its type, unit (cm, kg or years) or size systems, bounds, allowed values, visibility (only height is client-visible), allowed sources and filter kind, plus the rules (no estimation from appearance; staff entries win). Read-only and static per release.",
+      "operationId": "list_candidate_profile_fields",
+      "http": {
+        "method": "GET",
+        "path": "/candidate-profile-fields"
+      },
+      "capability": "cast.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/ProfileFieldRegistry"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "ProfileFieldRegistry": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "version": {
+                "type": "string"
+              },
+              "rules": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "enum": [
+                        "staff",
+                        "video",
+                        "slate",
+                        "appearance",
+                        "archive",
+                        "facts_parse"
+                      ]
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "rank": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "label",
+                    "rank"
+                  ]
+                }
+              },
+              "groups": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "key",
+                    "label"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "internal_note": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "size_systems": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "required": [
+                    "label",
+                    "kind"
+                  ],
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "list",
+                        "number",
+                        "pattern"
+                      ]
+                    }
+                  }
+                }
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "key",
+                    "group",
+                    "label",
+                    "type",
+                    "visibility",
+                    "sources",
+                    "filter"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "enum": [
+                        "name_ar",
+                        "date_of_birth",
+                        "age_years",
+                        "nationality",
+                        "country_of_residence",
+                        "talent_type",
+                        "guardian_consent",
+                        "height_cm",
+                        "weight_kg",
+                        "chest_cm",
+                        "waist_cm",
+                        "hips_cm",
+                        "inseam_cm",
+                        "neck_cm",
+                        "head_cm",
+                        "top_size",
+                        "trousers_size",
+                        "dress_size",
+                        "suit_size",
+                        "shoe_size",
+                        "kids_size",
+                        "abaya_length_cm",
+                        "hair_length",
+                        "hair_colour",
+                        "hair_texture",
+                        "hair_style",
+                        "hair_colouring",
+                        "facial_hair",
+                        "glasses",
+                        "skin_tone",
+                        "build",
+                        "playing_age",
+                        "eye_colour",
+                        "head_covering",
+                        "visible_tattoos",
+                        "piercings",
+                        "distinguishing_marks",
+                        "language_levels",
+                        "dialects",
+                        "voice_over",
+                        "singing",
+                        "skills",
+                        "driving",
+                        "occupation",
+                        "acting_training",
+                        "projects",
+                        "agency",
+                        "will_cut_hair",
+                        "will_shave",
+                        "will_travel",
+                        "water_scenes",
+                        "stunt_scenes",
+                        "hijab_on_camera"
+                      ]
+                    },
+                    "group": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "number",
+                        "text",
+                        "enum",
+                        "multi_enum",
+                        "boolean3",
+                        "date",
+                        "size",
+                        "list"
+                      ]
+                    },
+                    "visibility": {
+                      "type": "string",
+                      "enum": [
+                        "client",
+                        "internal"
+                      ]
+                    },
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "staff",
+                          "video",
+                          "slate",
+                          "appearance",
+                          "archive",
+                          "facts_parse"
+                        ]
+                      }
+                    },
+                    "filter": {
+                      "type": "string",
+                      "enum": [
+                        "facet",
+                        "range",
+                        "none"
+                      ]
+                    },
+                    "unit": {
+                      "type": "string",
+                      "enum": [
+                        "cm",
+                        "kg",
+                        "years"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "required": [
+              "version",
+              "rules",
+              "sources",
+              "groups",
+              "size_systems",
+              "fields"
+            ]
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
     }
   ],
   "excluded_operations": [

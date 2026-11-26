@@ -263,9 +263,10 @@ declare entries jsonb:=eps.profile_entries(p_candidate);version bigint;begin
 end$$;
 -- Effective values only, keyed by field (for search projection, snapshot seeding and other server-side readers).
 create function eps.profile_effective_values(p_candidate uuid) returns jsonb language sql stable security definer set search_path='' as $$
+ with all_entries as materialized(select eps.profile_entries(p_candidate) entries)
  select coalesce(jsonb_object_agg(k,e->'value'),'{}'::jsonb) from(
-  select f->>'key' k,eps.profile_effective((select jsonb_agg(x) from jsonb_array_elements(eps.profile_entries(p_candidate)) x where x->>'key'=f->>'key')) e
-  from jsonb_array_elements(eps.profile_field_registry()->'fields') f)s where e is not null and e->'value'<>'null'::jsonb$$;
+  select x->>'key' k,eps.profile_effective(jsonb_agg(x-'key')) e from all_entries a cross join jsonb_array_elements(a.entries) x group by x->>'key')s
+ where e is not null and e->'value'<>'null'::jsonb$$;
 
 -- 6. Read and write.
 create function public.eps_get_candidate_profile(p_candidate_id uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$begin
