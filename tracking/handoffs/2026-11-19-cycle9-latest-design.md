@@ -128,3 +128,12 @@ Commit 48e59308 (pushed on `cycle9/latest-design`).
 - Staging: receipt `tracking/evidence/m07/controlled-pilot/2026-11-26T14-11-08-942Z-eb8b177f-web-source.json` (0 private hits); preview `dpl_BxstPDYyM6tvP89tubFvgsPM1tpF` aliased to https://everyone-presentation-staging.vercel.app (`/api/session` mode supabase, `/projects` 200). Rollback: `vc alias set everyone-presentation-pilot-hvqq3vdkm-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app` (dpl_3GNqR5Kd…).
 - NOT DONE: worker release with 1.4.2 (needs a native + daemon rebuild; D: has ~1.7 GB free, C: ~4.9 GB — not enough). Until it ships, do NOT switch the Studio default to 1.4.2 (owner approved the switch once the worker is out): the live worker cannot render 1.4.2 versions. Agency logos on 1.3.0/1.4.1 series are safe (m25b keeps them out of those snapshots).
 - Production web domain unchanged; previous-release requests never receive the agency key (m21 contract header).
+
+## 2026-11-27: worker released with template 1.4.2; Studio default 1.4.2
+
+- Owner approved freeing space (node_modules deleted in 23 idle merged worktrees) and the default switch.
+- Built from a clean detached worktree `EPS-c9-worker` at b40c2b53: run fc00ae54, source 415370a9…; native `sha256:58901bb7…` (tag native:agency142-fc00ae54), daemon `sha256:5de212c3…` (tag daemon:agency142-fc00ae54); pushed with regctl 0.11.7, registry digests read back equal.
+- Rollout (worker_rollout.py with EPS_ROLLOUT_SQL = owner's run-sql.mjs): pause 14:50:52Z (queues empty) → env (three seal hashes) → deploy `dpl_9JfdZzVxH1bpRDVBsgh3UNEuJvT4` → ready (1 instance, new image, alive) → native pinned 58901bb7 → resumed 14:52:07Z (~1.5 min paused). Receipts: tracking/evidence/cycle9/worker-release/.
+- Previous worker for rollback: dpl_FxwaeT3q… (run b6aee335, native a9cb812b…, seals aae43721…/d09aa946…/afa1f500…).
+- Studio default set to 1.4.2 via MCP update_settings (row_version 13 → 14).
+- Not yet exercised: a real live 1.4.2 generation with an agency logo (verified locally through the same worker code in Chromium).
