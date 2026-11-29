@@ -1,12 +1,11 @@
-/** The template new series use once a Studio manager selects it in Settings (release step, never a migration):
- * Everyone Film Editorial 1.4.2, the 1.4.1 layout (name, age and height under each portrait) with an optional agency
- * logo lower left on the cover. Series and saved versions made with earlier templates (1.4.1, 1.4.0, 1.3.0...) keep
- * them and stay readable. 1.4.3: 1.4.2 with every portrait framed to the same face size and eye line (selectable for a
- * series; not yet the Studio default). */
-export const CURRENT_TEMPLATE = '1.4.2';
+/** The only layout the app offers (owner decision 2026-11-29): Everyone Film Editorial 1.4.3 — the 1.4.2 layout (name,
+ * age and height under each portrait; client logo and optional agency logo on the cover) with every portrait framed
+ * to the same face size and eye line. New series use it (Studio default); series and saved versions made with earlier
+ * templates keep them and stay readable, and new versions are made in a 1.4.3 series. */
+export const CURRENT_TEMPLATE = '1.4.3';
 export const isCurrentTemplate = (version: string | null | undefined) => version === CURRENT_TEMPLATE;
-/** Templates an existing series can still generate new versions with: 1.4.3, 1.4.2, 1.4.1, 1.4.0 and the frame-based 1.3.0 (no conversion). */
-export const GENERATION_TEMPLATES: readonly string[] = ['1.4.3', '1.4.2', '1.4.1', '1.4.0', '1.3.0'];
+/** Series that can still generate new versions: 1.4.3 only. Earlier series stay readable (no conversion). */
+export const GENERATION_TEMPLATES: readonly string[] = ['1.4.3'];
 /** Templates that draw the agency logo (lower left on the cover). */
 export const drawsAgencyLogo = (version: string | null | undefined) => version === '1.4.2' || version === '1.4.3';
 export const isGenerationTemplate = (version: string | null | undefined) => typeof version === 'string' && GENERATION_TEMPLATES.includes(version);
