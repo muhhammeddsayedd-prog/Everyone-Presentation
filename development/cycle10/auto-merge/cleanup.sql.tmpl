@@ -1,0 +1,24 @@
+-- m30 cleanup (owner-approved 2026-11-29): hide repeat copies of one file on one person, then merge the safe pairs
+-- (same file on exactly two same-named profiles) through the normal Merge action, recorded under __ACTOR__.
+-- One transaction; a pair that fails is skipped and reported, never forced.
+set local search_path='';
+select set_config('m30.hidden',eps.merge_hide_existing_repeats()::text,true),
+ set_config('m30.pairs',coalesce((select jsonb_agg(jsonb_build_object('source',source_id,'target',target_id,'reason',reason) order by target_id,source_id) from eps.merge_backfill_pairs()),'[]')::text,true);
+set local role authenticated;
+select set_config('request.jwt.claims',jsonb_build_object('sub','__ACTOR__','role','authenticated','is_anonymous',false)::text,true),set_config('request.jwt.claim.sub','__ACTOR__',true);
+do $m30_cleanup$declare p jsonb;s jsonb;t jsonb;merged jsonb:='[]';skipped jsonb:='[]';begin
+ for p in select value from jsonb_array_elements(current_setting('m30.pairs')::jsonb) loop
+  begin
+   s:=public.eps_get_candidate((p->>'source')::uuid);t:=public.eps_get_candidate((p->>'target')::uuid);
+   if (s->>'merged_into_candidate_id') is not null or (t->>'merged_into_candidate_id') is not null or (s->>'archived')::boolean or (t->>'archived')::boolean then
+    skipped:=skipped||jsonb_build_array(p||'{"error":"already merged or archived"}');continue;end if;
+   perform public.eps_resolve_candidate_duplicate((p->>'source')::uuid,jsonb_build_object('row_version',(s->>'row_version')::bigint,'action','link_existing',
+    'existing_candidate_id',p->>'target','existing_candidate_row_version',(t->>'row_version')::bigint),'m30-cleanup-'||(p->>'source'));
+   merged:=merged||jsonb_build_array(p);
+  exception when others then skipped:=skipped||jsonb_build_array(p||jsonb_build_object('error',sqlerrm));
+  end;
+ end loop;
+ perform set_config('m30.result',jsonb_build_object('hidden',current_setting('m30.hidden')::jsonb,'merged',jsonb_array_length(merged),'skipped',skipped)::text,true);
+end$m30_cleanup$;
+reset role;
+select current_setting('m30.result')::jsonb as cleanup;

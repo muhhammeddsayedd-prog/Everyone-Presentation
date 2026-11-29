@@ -85,6 +85,8 @@ select pg_temp.person('c3000000-0000-4000-8000-0000000e000d','2026-01-06','{"nam
 select set_config('m30.fa',(select array_to_string(pg_temp.tape('c3000000-0000-4000-8000-0000000e000a','c3000000-0000-4000-8000-0000000b000a','c3000000-0000-4000-8000-0000000a000a',repeat('a',64),'2026-01-01',array[100,200],array[2,1]),',')),true);
 select set_config('m30.fc',(select array_to_string(pg_temp.tape('c3000000-0000-4000-8000-0000000e000c','c3000000-0000-4000-8000-0000000b000c','c3000000-0000-4000-8000-0000000a000c',repeat('9',64),'2026-01-02',array[100,300],array[1]),',')),true);
 select set_config('m30.fb',(select array_to_string(pg_temp.tape('c3000000-0000-4000-8000-0000000e000b','c3000000-0000-4000-8000-0000000b000b','c3000000-0000-4000-8000-0000000a000b',repeat('9',64),'2026-01-05',array[100,300],array[1]),',')),true);
+-- Archive positions: B and C both have their video at position 1 (as every archive import does).
+update eps.candidate_media set source_position=1 where id in('c3000000-0000-4000-8000-0000000b000b','c3000000-0000-4000-8000-0000000b000c');
 -- D already carries the same file twice (pre-m30 state, e.g. an earlier link).
 select pg_temp.tape('c3000000-0000-4000-8000-0000000e000d','c3000000-0000-4000-8000-0000000b00d1','c3000000-0000-4000-8000-0000000a00d1',repeat('8',64),'2026-01-06',array[100],array[1]);
 select pg_temp.tape('c3000000-0000-4000-8000-0000000e000d','c3000000-0000-4000-8000-0000000b00d2','c3000000-0000-4000-8000-0000000a00d2',repeat('8',64),'2026-01-07',array[100],array[1]);
@@ -196,6 +198,7 @@ do $$declare pool eps.workspace_candidates;attr eps.candidate_attributes;begin
   or exists(select 1 from eps.candidate_attributes where candidate_id='c3000000-0000-4000-8000-0000000e000b') then raise exception 'M30_FAIL link labels %',to_jsonb(attr);end if;
  if (select merged_into_candidate_id from eps.candidates where id='c3000000-0000-4000-8000-0000000e000b')<>'c3000000-0000-4000-8000-0000000e000c' then raise exception 'M30_FAIL link source';end if;
  if eps.candidate_dedupe_media('c3000000-0000-4000-8000-0000000e000c')<>0 then raise exception 'M30_FAIL dedupe not idempotent';end if;
+ if (select source_position from eps.candidate_media where id='c3000000-0000-4000-8000-0000000b000b')<>2 then raise exception 'M30_FAIL archive position not shifted';end if;
 end$$;
 
 -- 7. Backfill: preview counts, then hide D's existing repeat once.
@@ -218,5 +221,5 @@ end$$;
 select json_build_object('result','passed','file','m30-auto-merge','checks',json_build_array('same_video_joins_existing','repeat_hidden','project_uses_first_copy','manual_value_wins',
  'gap_filled','languages_combined_case_insensitive','casting_id_joins_existing','newest_wins','casting_id_kept','name_only_not_merged','reviewed_value_wins','reviewed_gap_filled',
  'explicit_tape_repeat_hidden','profile_lists_each_video_once','link_combines_facts','link_hides_repeat','link_moves_project_pick_and_picture','link_moves_photos_in_order',
- 'link_moves_labels_and_cover','dedupe_idempotent','shared_file_never_merges','backfill_pairs_safe_only','backfill_preview','backfill_hides_once','backfill_rerun_noop','privileges'))::text;
+ 'link_moves_labels_and_cover','link_shifts_archive_positions','dedupe_idempotent','shared_file_never_merges','backfill_pairs_safe_only','backfill_preview','backfill_hides_once','backfill_rerun_noop','privileges'))::text;
 rollback;
