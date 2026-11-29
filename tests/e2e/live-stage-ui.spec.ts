@@ -10,10 +10,13 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const requirements = (age: string | null) => ({ age_range: age, gender_requirement: null, appearance_performance: null, languages: [], accents: [], skills: [], scene_references: [], shoot_dates: [], location: null, availability_requirements: null, other_instructions: null });
 const facts = (name: string, casting: string) => ({ name, casting_id: casting, age_or_range: '41', stated_gender: null, height_measurements: '182 cm', languages: ['Arabic'], accents: [], skills_experience: 'Commercials', city: 'Cairo', previous_projects_roles: null, classification: null });
 
-interface Options { failRoles?: number; failProfile?: number; strict?: boolean; noEditorialSeries?: boolean; captioned?: boolean; agency?: boolean; framed?: boolean }
+interface Options { failRoles?: number; failProfile?: number; strict?: boolean; olderSeries?: boolean; olderDefault?: string; agency?: boolean; framed?: boolean; projectEditable?: boolean; failProject?: number }
 const LOGO = id(40), AGENCY = id(41);
 async function workspace(page: Page, options: Options = {}) {
-  let revision = 3; let rowVersion = 4; let failRoles = options.failRoles ?? 0; let failProfile = options.failProfile ?? 0;
+  let revision = 3; let rowVersion = 4; let failRoles = options.failRoles ?? 0; let failProfile = options.failProfile ?? 0; let failProject = options.failProject ?? 0;
+  let projectName = 'Synthetic Spring Campaign'; let projectRow = 1; let roleName = 'Father';
+  // A project save is held until the test releases it, so "before saving" is observable on the stage.
+  const projectWrites: Record<string, unknown>[] = []; let release: () => void = () => undefined; const held = new Promise<void>(resolve => { release = resolve; });
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message)); const reads = { roles: 0 };
   const assignments = [
     { id: A1, workspace_id: W, slot_id: S1, workspace_candidate_id: PL1, position: 'main', shortlist_included: true, presentation_notes: 'Saved note', internal_notes: null, slide_wording: {}, sort_order: 0, row_version: 1, archived: false },
@@ -29,11 +32,18 @@ async function workspace(page: Page, options: Options = {}) {
     const list = (data: unknown[]) => route.fulfill({ json: { request_id: 'synthetic-stage', data, page: { next_cursor: null } } });
     const fail = (status: number) => route.fulfill({ status, json: { request_id: 'synthetic-stage', error: { code: status === 404 ? 'NOT_FOUND' : 'DEPENDENCY_UNAVAILABLE', message: 'Synthetic failure.', details: {}, retryable: status >= 500 } } });
     if (path === '/api/session') return ok({ mode: 'supabase', actor: { id: 'synthetic-stage-producer', name: 'Synthetic Producer', capabilities: ['projects.read', 'workspaces.read', 'workspaces.write', 'cast.read'], upload_purposes: [] }, actors: [] });
-    if (method === 'GET' && path === `/api/v1/projects/${P}`) return ok({ id: P, name: 'Synthetic Spring Campaign', client_id: null, client_name: 'Synthetic Client', client_logo_asset_id: null, row_version: 1, client_row_version: 1, casting_workspace_id: W, can_edit: false, presentation_type: 'casting' });
+    const project = () => ({ id: P, name: projectName, client_id: null, client_name: 'Synthetic Client', client_logo_asset_id: null, row_version: projectRow, client_row_version: 1, casting_workspace_id: W, can_edit: options.projectEditable ?? false, presentation_type: 'casting' });
+    if (method === 'GET' && path === `/api/v1/projects/${P}`) return ok(project());
+    if (method === 'PATCH' && path === `/api/v1/projects/${P}`) {
+      const body = request.postDataJSON() as Record<string, unknown>; projectWrites.push(body);
+      if (failProject > 0) { failProject--; return fail(503); }
+      await held; if (typeof body.name === 'string') projectName = body.name; projectRow++; revision++; rowVersion++;
+      return ok(project());
+    }
     if (method === 'GET' && path === `/api/v1/workspaces/${W}`) return ok(current());
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/summary`) return fail(404);
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/roles`) { reads.roles++; if (failRoles > 0) { failRoles--; return fail(503); }
-      return list([{ id: R1, workspace_id: W, name: 'Father', headcount: 1, category: 'Lead', requirements: requirements('38-45'), clarifications: [], sort_order: 0, row_version: 1, archived: false },
+      return list([{ id: R1, workspace_id: W, name: roleName, headcount: 1, category: 'Lead', requirements: requirements('38-45'), clarifications: [], sort_order: 0, row_version: 1, archived: false },
         { id: R2, workspace_id: W, name: 'Kids', headcount: 1, category: null, requirements: requirements('8-11'), clarifications: [], sort_order: 1, row_version: 1, archived: false }]); }
     if (method === 'GET' && path === `/api/v1/roles/${R1}/slots`) return list([{ id: S1, role_id: R1, label: 'Father', sort_order: 0, row_version: 1, archived: false }]);
     if (method === 'GET' && path === `/api/v1/roles/${R2}/slots`) return list([{ id: S2, role_id: R2, label: 'Kid 1', sort_order: 0, row_version: 1, archived: false }]);
@@ -42,13 +52,18 @@ async function workspace(page: Page, options: Options = {}) {
         ...(options.framed ? { portrait_asset_id: F1, portrait_source: 'frame', portrait_crop: null, media_selection_state: 'pinned' } : {}) },
       { id: PL2, workspace_id: W, candidate_id: C2, selected_candidate_media_id: null, selected_frame_asset_ids: [], availability: null, fresh_material_required: false, media_confirmed: false, internal_notes: null, row_version: 1 }]);
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/assignments`) return list(assignments);
-    // A 1.3.0 series and an earlier-template one: the stage offers 1.3.0/1.4.0 series and draws each in its own template.
-    // 1.4.3: Actor One's pinned frame has a detected face; the stage frames it like the deck (house face size and eye line).
+    // Every 1.4.3 workspace asks for portrait framing. Only the framed fixture has a detected face (Actor One's pinned
+    // frame); otherwise the server reports nothing to frame.
     if (method === 'POST' && path === `/api/v1/workspaces/${W}/portrait-framing`) { framingCalls.push(path);
-      return ok({ enabled: true, detector_version: 'portrait-subject.v1', portraits: 1, framed: 1, no_face: 0, pending: 0, queued_jobs: 0,
-        subjects: [{ asset_id: F1, status: 'found', width: 1080, height: 1350, face: [430, 180, 140, 112], eyes: [[470, 225], [530, 225]] }] }); }
-    if (method === 'GET' && path === '/api/v1/presentation-series') return list(options.framed ? [series(id(21), 'Framed selection', '1.4.3')] : options.agency ? [series(id(20), 'Agency selection', '1.4.2')] : options.captioned ? [series(id(19), 'Captioned selection', '1.4.1'), series(SER12, 'Editorial selection', '1.3.0')] : options.noEditorialSeries ? [series(SER11, 'Client selection', '1.1.0')] : [series(SER12, 'Editorial selection', '1.3.0'), series(SER11, 'Client selection', '1.1.0')]);
-    if (method === 'GET' && path === '/api/v1/settings') return ok({ template_version: options.agency ? '1.4.2' : options.captioned ? '1.4.1' : options.noEditorialSeries ? '1.1.0' : '1.3.0', default_timezone: 'Africa/Cairo', row_version: 1 });
+      return ok(options.framed ? { enabled: true, detector_version: 'portrait-subject.v1', portraits: 1, framed: 1, no_face: 0, pending: 0, queued_jobs: 0,
+        subjects: [{ asset_id: F1, status: 'found', width: 1080, height: 1350, face: [430, 180, 140, 112], eyes: [[470, 225], [530, 225]] }] }
+        : { enabled: true, detector_version: 'portrait-subject.v1', portraits: 0, framed: 0, no_face: 0, pending: 0, queued_jobs: 0, subjects: [] }); }
+    // 1.4.3 is the only layout offered: a 1.4.3 series plus an earlier 1.1.0 one by default; `olderSeries` has only
+    // earlier editorial series (1.4.2, 1.3.0, 1.1.0) and `olderDefault` has no series and an earlier Studio default.
+    if (method === 'GET' && path === '/api/v1/presentation-series') return list(options.framed ? [series(id(21), 'Framed selection', '1.4.3')] : options.agency ? [series(id(20), 'Agency selection', '1.4.3')]
+      : options.olderSeries ? [series(id(19), 'Agency selection', '1.4.2'), series(SER12, 'Editorial selection', '1.3.0'), series(SER11, 'Client selection', '1.1.0')] : options.olderDefault ? []
+      : [series(SER12, 'Editorial selection', '1.4.3'), series(SER11, 'Client selection', '1.1.0')]);
+    if (method === 'GET' && path === '/api/v1/settings') return ok({ template_version: options.olderSeries ? '1.4.2' : options.olderDefault ?? '1.4.3', default_timezone: 'Africa/Cairo', row_version: 1 });
     if (method === 'GET' && path === `/api/v1/candidates/${C1}/media`) return list([{ id: M1, candidate_id: C1, source_asset_id: V1, preview_asset_id: null, transcript_asset_id: null, original_transcript: null, languages: ['ar'],
       available_frames: [F1, F2].map((asset_id, n) => ({ asset_id, source_asset_id: V1, timestamp_ms: 1000 * (n + 1), width: 1080, height: 1350, quality_flags: [] })), selected_frame_asset_ids: [F1, F2], processing_issues: [], row_version: 1 }]);
     if (method === 'GET' && path.startsWith('/api/v1/candidates/') && path.endsWith('/media')) return list([]);
@@ -69,59 +84,65 @@ async function workspace(page: Page, options: Options = {}) {
     return fail(404);
   });
   const remote = (index: number, notes: string) => { assignments[index].presentation_notes = notes; assignments[index].row_version++; revision++; rowVersion++; };
-  return { errors, writes, framingCalls, assignments, reads, bump: (notes: string) => remote(0, notes), bumpOther: (notes: string) => remote(1, notes) };
+  return { errors, writes, framingCalls, projectWrites, assignments, reads, release: () => release(), project: () => projectName,
+    bump: (notes: string) => remote(0, notes), bumpRole: (name: string) => { roleName = name; revision++; rowVersion++; } };
 }
 const base = `/projects/${P}/casting/${W}`;
 const stage = (page: Page) => page.getByRole('region', { name: 'Slide preview' });
 const slide = (page: Page) => page.locator('.stage-frame .stage-slide');
 const strip = (page: Page) => page.getByRole('navigation', { name: 'Slides' });
-// Template 1.3.0: the Father slot is one page with both people; each fact names its own captured slide (1 = Actor One, 2 = Actor Two).
-const notes = (page: Page, source = 1) => slide(page).locator(`[data-fit-field="presentation_notes"][data-fit-source="${source}"]`);
-const FATHER = 'Slide 3 of 5: Father · Synthetic Actor One, Synthetic Actor Two';
+// Template 1.4.3 (the only layout offered): cover, Father's Main | Backup page (Actor One), Actor Two's option page,
+// the Kids role's Pending page, THANK YOU!. Pages print only the role subtitle, each person's name, age and height,
+// and role/slot notes — never assignment presentation notes or other facts (they stay in the app).
+const ACTOR_ONE = 'Slide 2 of 5: Synthetic Actor One', ACTOR_TWO = 'Slide 3 of 5: Synthetic Actor Two', KIDS = 'Slide 4 of 5: Kid 1 · Pending';
+const coverTitle = (page: Page) => slide(page).locator('.ef-slide[data-layout="cover_floward"] [data-fit-field="project_name"]');
+const subtitle = (page: Page) => slide(page).locator('[data-fit-field="presentation.subtitle"]');
 
-test('typing presentation notes updates the slide before saving; the saved value stays after the refresh', async ({ page }) => {
-  const model = await workspace(page); await page.goto(`${base}/organize`);
+test('typing the project name updates the live cover before saving; the saved value stays after the refresh', async ({ page }) => {
+  const model = await workspace(page, { projectEditable: true }); await page.goto(`${base}/project`);
   await expect(strip(page).getByRole('button')).toHaveCount(5);
   await expect(stage(page).getByText('Live preview · updates as you edit')).toBeVisible();
-  // Selecting the assignment in the panel brings its slide onto the stage.
-  await page.locator(`[data-draft-focus="assignment:${A1}"]`).getByRole('heading', { name: 'Synthetic Actor One' }).click();
-  await expect(slide(page)).toHaveAttribute('aria-label', FATHER);
-  await expect(notes(page)).toHaveText('Saved note');
-  await page.getByRole('button', { name: /^Assignment actions for Synthetic Actor One/ }).click();
-  await page.getByRole('menuitem', { name: 'Edit assignment notes' }).click();
-  await page.getByLabel('Presentation notes').fill('Typed live note');
-  await expect(notes(page)).toHaveText('Typed live note');
+  await expect(slide(page)).toHaveAttribute('aria-label', 'Slide 1 of 5: Cover');
+  await expect(coverTitle(page)).toHaveText('Synthetic Spring Campaign | Cast Selection.');
+  await page.getByLabel('Project name').fill('Synthetic Autumn Campaign');
+  await expect(coverTitle(page)).toHaveText('Synthetic Autumn Campaign | Cast Selection.');
   await expect(stage(page).getByText('Live preview · includes unsaved edits')).toBeVisible();
-  expect(model.writes).toEqual([]);
-  await page.getByRole('button', { name: 'Save assignment notes' }).click();
-  await expect.poll(() => model.writes.length).toBe(1);
-  expect(model.writes[0].body).toMatchObject({ presentation_notes: 'Typed live note' });
+  // The autosave is sent but held by the server: nothing is saved yet while the cover already shows the typed name.
+  await expect.poll(() => model.projectWrites.length).toBe(1);
+  expect(model.projectWrites[0]).toMatchObject({ name: 'Synthetic Autumn Campaign', row_version: 1 }); expect(model.project()).toBe('Synthetic Spring Campaign');
+  await expect(coverTitle(page)).toHaveText('Synthetic Autumn Campaign | Cast Selection.');
+  model.release();
+  await expect(page.getByText('Saved to the shared project')).toBeVisible();
   await expect(stage(page).getByText('Live preview · updates as you edit')).toBeVisible();
-  await expect(notes(page)).toHaveText('Typed live note');
+  await expect(coverTitle(page)).toHaveText('Synthetic Autumn Campaign | Cast Selection.');
   await page.reload();
-  await page.locator(`[data-draft-focus="assignment:${A1}"]`).getByRole('heading', { name: 'Synthetic Actor One' }).click();
-  await expect(notes(page)).toHaveText('Typed live note');
-  expect(model.errors).toEqual([]);
+  await expect(coverTitle(page)).toHaveText('Synthetic Autumn Campaign | Cast Selection.');
+  expect(model.projectWrites).toHaveLength(1); expect(model.errors).toEqual([]);
 });
 
 test('discarding an unsaved edit restores the saved slide immediately', async ({ page }) => {
-  const model = await workspace(page); await page.goto(`${base}/organize`);
-  await page.getByRole('button', { name: /^Assignment actions for Synthetic Actor One/ }).click();
-  await page.getByRole('menuitem', { name: 'Edit assignment notes' }).click();
-  await page.getByLabel('Presentation notes').fill('Not kept');
-  await expect(notes(page)).toHaveText('Not kept');
-  await page.getByRole('button', { name: 'Discard note edits' }).click();
-  await expect(notes(page)).toHaveText('Saved note');
-  expect(model.writes).toEqual([]); expect(model.errors).toEqual([]);
+  // The project save fails, so the typed name stays an unsaved edit until it is discarded.
+  const model = await workspace(page, { projectEditable: true, failProject: 1 }); await page.goto(`${base}/project`);
+  await page.getByLabel('Project name').fill('Not kept');
+  await expect(coverTitle(page)).toHaveText('Not kept | Cast Selection.');
+  await expect(page.getByRole('button', { name: 'Reload saved details' })).toBeVisible();
+  await expect(coverTitle(page)).toHaveText('Not kept | Cast Selection.');
+  await page.getByRole('button', { name: 'Reload saved details' }).click();
+  await page.getByRole('button', { name: 'Discard edits and reload' }).click();
+  await expect(page.getByLabel('Project name')).toHaveValue('Synthetic Spring Campaign');
+  await expect(coverTitle(page)).toHaveText('Synthetic Spring Campaign | Cast Selection.');
+  await expect(stage(page).getByText('Live preview · updates as you edit')).toBeVisible();
+  expect(model.project()).toBe('Synthetic Spring Campaign'); expect(model.projectWrites).toHaveLength(1); expect(model.errors).toEqual([]);
 });
 
 test('a change made elsewhere (another user or Claude) appears once the draft revision moves', async ({ page }) => {
   const model = await workspace(page); await page.goto(`${base}/organize`);
   await page.locator(`[data-draft-focus="assignment:${A1}"]`).getByRole('heading', { name: 'Synthetic Actor One' }).click();
-  await expect(notes(page)).toHaveText('Saved note');
-  model.bump('Changed by Claude');
+  await expect(slide(page)).toHaveAttribute('aria-label', ACTOR_ONE);
+  await expect(subtitle(page)).toHaveText('Father.');
+  model.bumpRole('Lead father');
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect(notes(page)).toHaveText('Changed by Claude');
+  await expect(subtitle(page)).toHaveText('Lead father.');
   expect(model.errors).toEqual([]);
 });
 
@@ -136,35 +157,68 @@ test('a failed preview read reports the problem and recovers on retry; an unread
   await expect(stage(page).getByRole('alert')).toContainText('Preview paused. A profile on this draft could not be read.');
   await stage(page).getByRole('button', { name: 'Try again' }).click();
   await expect(strip(page).getByRole('button')).toHaveCount(5);
-  await expect(strip(page).getByRole('button', { name: FATHER })).toBeVisible();
+  await expect(strip(page).getByRole('button', { name: ACTOR_TWO })).toBeVisible();
   expect(paused.errors).toEqual([]);
 });
 
 test('stage and panel select each other: a thumbnail marks its row, a row brings its slide', async ({ page }) => {
   const model = await workspace(page); await page.goto(`${base}/organize`);
-  await strip(page).getByRole('button', { name: FATHER }).click();
+  await strip(page).getByRole('button', { name: ACTOR_ONE }).click();
   await expect(page.locator(`[data-draft-focus="assignment:${A1}"]`)).toHaveAttribute('data-draft-selected', '');
-  await expect(strip(page).getByRole('button', { name: FATHER })).toHaveAttribute('aria-current', 'true');
+  await expect(strip(page).getByRole('button', { name: ACTOR_ONE })).toHaveAttribute('aria-current', 'true');
   await page.locator(`[data-draft-focus="slot:${S2}"]`).getByRole('heading', { name: 'Kid 1' }).click();
-  await expect(slide(page)).toHaveAttribute('aria-label', 'Slide 4 of 5: Kid 1 · Pending');
+  await expect(slide(page)).toHaveAttribute('aria-label', KIDS);
   // Keyboard: the stage moves with the arrow keys.
   await page.getByRole('region', { name: /Use the arrow keys to change slides/ }).focus();
   await page.keyboard.press('ArrowLeft');
-  await expect(slide(page)).toHaveAttribute('aria-label', FATHER);
+  await expect(slide(page)).toHaveAttribute('aria-label', ACTOR_TWO);
   await page.keyboard.press('Home');
   await expect(slide(page)).toHaveAttribute('aria-label', 'Slide 1 of 5: Cover');
   expect(model.errors).toEqual([]);
 });
 
-test('the stage draws the chosen series in its own template; a 1.1.0 series is not a preview choice', async ({ page }) => {
+test('only a 1.4.3 series is a preview choice; an earlier-template series is not offered', async ({ page }) => {
   const model = await workspace(page); await page.goto(`${base}/organize`);
   await expect(page.getByLabel('Preview as')).toHaveValue(SER12);
-  await expect(page.getByLabel('Preview as').locator('option')).toHaveText(['Editorial selection · Client · 1.3.0', 'No saved series · Everyone Film Editorial 1.3.0']);
+  await expect(page.getByLabel('Preview as').locator('option')).toHaveText(['Editorial selection · Client', 'No saved series · Everyone Film Editorial 1.4.3']);
   await expect(slide(page).locator('.ef-slide')).toHaveCount(1);
-  await expect(stage(page).getByText(/Draft preview in Everyone Film Editorial 1\.3\.0/)).toBeVisible();
+  await expect(stage(page).getByText(/Draft preview in Everyone Film Editorial 1\.4\.3/)).toBeVisible();
+  await expect(stage(page).getByText(/The Studio default is still/u)).toHaveCount(0);
   await page.getByRole('button', { name: 'All pages' }).click();
   await expect(page.getByRole('list', { name: 'All pages in print order' }).getByRole('button')).toHaveCount(5);
   expect(model.errors).toEqual([]);
+});
+
+test('with only earlier-template series (1.4.2, 1.3.0, 1.1.0) none is offered; the stage draws 1.4.3 and reports the earlier Studio default', async ({ page }) => {
+  const model = await workspace(page, { olderSeries: true }); await page.goto(`${base}/organize`);
+  await expect(strip(page).getByRole('button')).toHaveCount(5);
+  await expect(page.getByLabel('Preview as').locator('option')).toHaveText(['No saved series · Everyone Film Editorial 1.4.3']);
+  await expect(stage(page).getByText(/Draft preview in Everyone Film Editorial 1\.4\.3/)).toBeVisible();
+  // 1.4.3 pages, not the 1.3.0 slot page that put a slot's people together.
+  await expect(page.locator('.stage-frame .ef-slide[data-layout="cover_floward"]')).toHaveCount(1);
+  await strip(page).getByRole('button', { name: ACTOR_ONE }).click();
+  await expect(page.locator('.stage-frame .ef-slide[data-layout="cast_main_backup"]')).toHaveCount(1);
+  await expect(page.locator('.stage-frame .ef-slide').getByText('Synthetic Actor Two', { exact: true })).toHaveCount(0);
+  await expect(stage(page).getByText(/^The Studio default is still Everyone Film Editorial 1\.4\.2\. Generating with Everyone Film Editorial 1\.4\.3 starts once a Studio manager selects it in Settings\./u)).toBeVisible();
+  expect(model.errors).toEqual([]);
+});
+
+test('with an earlier Studio default and no series the stage draws 1.4.3 and says generation waits for Settings', async ({ page }) => {
+  for (const [version, name] of [['1.1.0', 'Everyone Casting 1\\.1\\.0 \\(earlier template\\)'], ['1.4.2', 'Everyone Film Editorial 1\\.4\\.2']]) {
+    const model = await workspace(page, { olderDefault: version }); await page.goto(`${base}/organize`);
+    await expect(strip(page).getByRole('button')).toHaveCount(5);
+    await expect(page.locator('.stage-frame .ef-slide[data-layout="cover_floward"]')).toHaveCount(1);
+    await expect(page.getByLabel('Preview as').locator('option')).toHaveText(['No saved series · Everyone Film Editorial 1.4.3']);
+    await expect(stage(page).getByText(/Draft preview in Everyone Film Editorial 1\.4\.3/)).toBeVisible();
+    await expect(stage(page).getByText(new RegExp(`^The Studio default is still ${name}\\. Generating with Everyone Film Editorial 1\\.4\\.3 starts once a Studio manager selects it in Settings\\.`, 'u'))).toBeVisible();
+    expect(model.errors).toEqual([]);
+  }
+  // A 1.4.3 Studio default with no series is current: nothing waits for Settings.
+  const current = await workspace(page, { olderDefault: '1.4.3' }); await page.goto(`${base}/organize`);
+  await expect(page.getByLabel('Preview as').locator('option')).toHaveText(['No saved series · Everyone Film Editorial 1.4.3']);
+  await expect(stage(page).getByText(/Draft preview in Everyone Film Editorial 1\.4\.3/)).toBeVisible();
+  await expect(stage(page).getByText(/The Studio default is still/u)).toHaveCount(0);
+  expect(current.errors).toEqual([]);
 });
 
 test('the workspace editor passes axe and fits a phone without sideways scrolling', async ({ page }) => {
@@ -179,12 +233,13 @@ test('the workspace editor passes axe and fits a phone without sideways scrollin
 });
 
 // P2 follow-up: unsaved edits and remote updates. A refresh brought by someone else's change never silently replaces
-// what is being typed — not in the field and not on the slide; saving it is then checked against the server's row version.
+// what is being typed; saving it is then checked against the server's row version. 1.4.3 does not print assignment
+// presentation notes, so the slide shows the same pages with or without the unsaved note.
 async function openNotes(page: Page, text: string) {
   await page.getByRole('button', { name: /^Assignment actions for Synthetic Actor One/ }).click();
   await page.getByRole('menuitem', { name: 'Edit assignment notes' }).click();
   await page.getByLabel('Presentation notes').fill(text);
-  await expect(notes(page)).toHaveText(text);
+  await expect(stage(page).getByText('Live preview · includes unsaved edits')).toBeVisible();
 }
 async function remoteRefresh(page: Page, model: Awaited<ReturnType<typeof workspace>>) {
   const before = model.reads.roles;
@@ -198,40 +253,35 @@ test('a remote change to the record being edited never overwrites the unsaved te
   await openNotes(page, 'My unsaved note');
   model.bump('Changed by Claude');
   await remoteRefresh(page, model);
-  // The field and the slide keep what was typed, and the stage says it includes unsaved edits.
+  // The field keeps what was typed, and the stage says it includes unsaved edits; neither note is printed on 1.4.3.
   await expect(page.getByLabel('Presentation notes')).toHaveValue('My unsaved note');
-  await expect(notes(page)).toHaveText('My unsaved note');
   await expect(stage(page).getByText('Live preview · includes unsaved edits')).toBeVisible();
+  // The notes drawer covers the strip; the stage already shows the edited person's page (panel → stage).
+  await expect(slide(page)).toHaveAttribute('aria-label', ACTOR_ONE);
+  for (const text of ['My unsaved note', 'Changed by Claude']) await expect(slide(page).getByText(text)).toHaveCount(0);
   // Saving is based on the version that was opened, so the server refuses it instead of overwriting Claude's change.
   await page.getByRole('button', { name: 'Save assignment notes' }).click();
   await expect(page.getByText(/This record changed since you opened it\./u).first()).toBeVisible();
   expect(model.writes).toEqual([]); expect(model.assignments[0].presentation_notes).toBe('Changed by Claude');
   await expect(page.getByLabel('Presentation notes')).toHaveValue('My unsaved note');
-  // Discarding shows the other person's saved change on the slide.
   await page.getByRole('button', { name: 'Discard note edits' }).click();
-  await expect(notes(page)).toHaveText('Changed by Claude');
+  await expect(stage(page).getByText('Live preview · updates as you edit')).toBeVisible();
   expect(model.errors).toEqual([]);
 });
 
 test('a remote change to another record appears on its slide while an unsaved edit elsewhere is kept', async ({ page }) => {
   const model = await workspace(page); await page.goto(`${base}/organize`);
   await openNotes(page, 'Still typing');
-  model.bumpOther('Note added by a colleague');
+  model.bumpRole('Lead father');
   await remoteRefresh(page, model);
   await expect(page.getByLabel('Presentation notes')).toHaveValue('Still typing');
-  // Both people share the slot page: the colleague's note appears under Actor Two, the unsaved text stays under Actor One.
-  await expect(notes(page)).toHaveText('Still typing');
-  await expect(notes(page, 2)).toHaveText('Note added by a colleague');
+  await expect(stage(page).getByText('Live preview · includes unsaved edits')).toBeVisible();
+  // The colleague's role rename appears on Father's page (the stage already shows it); the unsaved note is kept in the panel.
+  await expect(slide(page)).toHaveAttribute('aria-label', ACTOR_ONE);
+  await expect(subtitle(page)).toHaveText('Lead father.');
+  await expect(strip(page).getByRole('button', { name: ACTOR_TWO })).toBeVisible();
+  await expect(page.getByLabel('Presentation notes')).toHaveValue('Still typing');
   expect(model.writes).toEqual([]); expect(model.errors).toEqual([]);
-});
-
-test('with an earlier Studio default and no editorial series the stage draws 1.4.2 and says generation waits for Settings', async ({ page }) => {
-  const model = await workspace(page, { noEditorialSeries: true }); await page.goto(`${base}/organize`);
-  await expect(strip(page).getByRole('button')).toHaveCount(5);
-  await expect(page.locator('.stage-frame .ef-slide[data-layout="cover_floward"]')).toHaveCount(1);
-  await expect(page.getByLabel('Preview as').locator('option')).toHaveText(['No saved series · Everyone Film Editorial 1.4.2']);
-  await expect(stage(page).getByText(/^The Studio default is still Everyone Casting 1\.1\.0 \(earlier template\)\. Generating with Everyone Film Editorial 1\.4\.2 starts once a Studio manager selects it in Settings\./u)).toBeVisible();
-  expect(model.errors).toEqual([]);
 });
 
 test('the config panel can be resized by keyboard and pointer; the stage and slides follow and the width is remembered', async ({ page }) => {
@@ -262,33 +312,28 @@ test('the config panel can be resized by keyboard and pointer; the stage and sli
   expect(model.errors).toEqual([]);
 });
 
-test('the 1.3.0 slot page shows a slot\'s people together and draws no missing fact', async ({ page }) => {
+test('a 1.4.3 series draws the Floward portrait pages with only each person\'s name, age and height under the portrait', async ({ page }) => {
   const model = await workspace(page); await page.goto(`${base}/organize`);
-  await strip(page).getByRole('button', { name: FATHER }).click();
-  await expect(page.locator('.stage-frame .ef-slide[data-layout="cast_group_detail"]')).toHaveCount(1);
-  await expect(page.locator('.stage-frame .ef-slide').getByText('Not provided')).toHaveCount(0);
-  await expect(page.locator('.stage-frame .ef-slide').getByText('Synthetic Actor Two', { exact: true })).toHaveCount(1);
-  expect(model.errors).toEqual([]);
-});
-
-test('a 1.4.1 series draws the Floward portrait pages with only each person\'s name, age and height under the portrait', async ({ page }) => {
-  const model = await workspace(page, { captioned: true }); await page.goto(`${base}/organize`);
-  await expect(page.getByLabel('Preview as')).toHaveValue(id(19));
-  await expect(stage(page).getByText(/Draft preview in Everyone Film Editorial 1\.4\.1/)).toBeVisible();
+  await expect(page.getByLabel('Preview as')).toHaveValue(SER12);
+  await expect(stage(page).getByText(/Draft preview in Everyone Film Editorial 1\.4\.3/)).toBeVisible();
   // Father: a Main | Backup page (Actor One, Backup silhouette without a caption), then Actor Two's option page.
-  await strip(page).getByRole('button', { name: 'Slide 2 of 5: Synthetic Actor One' }).click();
+  await strip(page).getByRole('button', { name: ACTOR_ONE }).click();
   const shown = page.locator('.stage-frame .ef-slide[data-layout="cast_main_backup"]');
   await expect(shown).toHaveCount(1);
   await expect(shown.locator('[data-fit-field="presentation.caption_name"]')).toHaveText(['Synthetic Actor One']);
   await expect(shown.locator('[data-fit-field="presentation.caption_details"]')).toHaveText(['41 | 182 cm']);
-  for (const absent of ['Cairo', 'Commercials', 'Arabic', 'Not provided']) await expect(shown.getByText(absent)).toHaveCount(0);
+  for (const absent of ['Cairo', 'Commercials', 'Arabic', 'Not provided', 'Saved note']) await expect(shown.getByText(absent)).toHaveCount(0);
+  await strip(page).getByRole('button', { name: ACTOR_TWO }).click();
+  const option = page.locator('.stage-frame .ef-slide[data-layout="cast_single"]');
+  await expect(option.locator('[data-fit-field="presentation.caption_name"]')).toHaveText(['Synthetic Actor Two']);
+  await expect(option.locator('[data-fit-field="presentation.caption_details"]')).toHaveText(['41 | 182 cm']);
   expect(model.errors).toEqual([]);
 });
 
-test('a 1.4.2 series draws the client logo lower right and the agency logo lower left on the live cover', async ({ page }, testInfo) => {
+test('a 1.4.3 series draws the client logo lower right and the agency logo lower left on the live cover', async ({ page }, testInfo) => {
   const model = await workspace(page, { agency: true }); await page.goto(`${base}/organize`);
   await expect(page.getByLabel('Preview as')).toHaveValue(id(20));
-  await expect(stage(page).getByText(/Draft preview in Everyone Film Editorial 1\.4\.2/)).toBeVisible();
+  await expect(stage(page).getByText(/Draft preview in Everyone Film Editorial 1\.4\.3/)).toBeVisible();
   const cover = page.locator('.stage-frame .ef-slide[data-layout="cover_floward"]');
   await expect(cover).toHaveCount(1);
   const agency = cover.getByAltText('Agency logo'); const client = cover.getByAltText('Client logo');
@@ -304,18 +349,20 @@ test('a 1.4.2 series draws the client logo lower right and the agency logo lower
   expect(model.errors).toEqual([]);
 });
 
-test('a 1.4.3 series frames the pinned portrait to the house face size on the live stage; other templates never ask for framing', async ({ page }) => {
+test('a 1.4.3 series frames the pinned portrait to the house face size on the live stage; a workspace without 1.4.3 never asks for framing', async ({ page }) => {
   const model = await workspace(page, { framed: true }); await page.goto(`${base}/organize`);
   await expect(page.getByLabel('Preview as')).toHaveValue(id(21));
   await expect(stage(page).getByText(/Draft preview in Everyone Film Editorial 1\.4\.3/)).toBeVisible();
-  await strip(page).getByRole('button', { name: 'Slide 2 of 5: Synthetic Actor One' }).click();
+  await strip(page).getByRole('button', { name: ACTOR_ONE }).click();
   // The zoomed crop is drawn as the exact source rectangle (absolute img larger than its slot), not object-fit.
   const portrait = page.locator('.stage-frame .ef-slide[data-layout="cast_main_backup"] .ef-role-frame img').first();
   await expect(portrait).toHaveAttribute('style', /position:absolute/u);
   const scale = await portrait.evaluate(img => img.getBoundingClientRect().height / img.parentElement!.getBoundingClientRect().height);
   expect(scale).toBeGreaterThan(1.5);
   expect(model.framingCalls.length).toBeGreaterThan(0); expect(model.errors).toEqual([]);
-  const other = await workspace(page, { captioned: true }); await page.goto(`${base}/organize`);
-  await expect(stage(page).getByText(/Draft preview in Everyone Film Editorial 1\.4\.1/)).toBeVisible();
+  // Framing queues detection, so it is asked only where a 1.4.3 series (or a 1.4.3 Studio default without series) exists.
+  const other = await workspace(page, { olderSeries: true }); await page.goto(`${base}/organize`);
+  await expect(strip(page).getByRole('button')).toHaveCount(5);
+  await expect(stage(page).getByText(/The Studio default is still Everyone Film Editorial 1\.4\.2/u)).toBeVisible();
   expect(other.framingCalls).toEqual([]);
 });

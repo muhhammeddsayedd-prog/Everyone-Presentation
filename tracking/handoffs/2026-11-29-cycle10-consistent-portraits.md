@@ -82,3 +82,55 @@ keep their frozen crops. Worker rollback = previous deployment `dpl_9JfdZzVx…`
 Replica `eps-c8-int-replica`: databases `m26_base65`, `m26_rehearsal`; roles `eps_framing_owner`, `eps_profile_owner`
 (created by rehearsals; cluster-wide). Docker images `eps-portrait-subject:local-*`. Scratch evidence in the session
 scratchpad (contains real faces; never commit).
+
+## 2026-11-29 release (owner approved: commit, push, all Phase 6 steps)
+
+Done:
+- **Git**: branch `cycle10/consistent-portraits` rebased on cycle9/latest-design cff5080a and pushed (cd49c35c feature,
+  bb0edead docs, 6fd470ee hosted-runtime fix: the hosted daemon now derives `EPS_PORTRAIT_IMAGE_ID` from the manifest and
+  enables framing; the live switch stays `eps.portrait_framing_config.enabled`).
+- **Live DB**: dry run (apply + rollback, readback passed), then owner tool step `c10_m29` (pinned sha256 1a6034d6…,
+  backup `apply-migration.mjs.bak-2026-11-29`) → **history 66**. Readback: 1.4.3 registered (0051035a…), default still
+  1.4.2, framing config **disabled** (native_image_id null), five dispatchers route detect_subjects, request granted to
+  authenticated only.
+- **n8n Cloud WF02** (`gfhxzvSkprS2CI4o`): `provision-candidate-n8n.mjs update` → version `ae83a582…`, active, graph
+  verified (live matched the 2026-10-29 export first; the published graph now also carries the appearance branch, which
+  stays unused while appearance is off). Journal synced back to the main checkout's `.local/candidate-runtime`.
+- **Staging web**: stage receipt `tracking/evidence/m07/controlled-pilot/2026-11-29T08-56-17-823Z-6b101c0f-web-source.json`
+  (471 files, 0 private hits); preview `dpl_ABQ23TdF3s25H9qHXiLdVahxPVrV` aliased to
+  https://everyone-presentation-staging.vercel.app (`/api/session` mode supabase; framing route present). Rollback:
+  `vc alias set <dpl_28UjJVsr… url> everyone-presentation-staging.vercel.app`.
+- **Worker images built and pushed** (not deployed): run `1edd7aee-7e07-4ecd-ae6d-af47eaa4498a`, source 6a874d15…,
+  native `sha256:d6086c34…` (tag native:portraits143-1edd7aee), daemon `sha256:02b26dd8…` (tag daemon:portraits143-1edd7aee),
+  registry digests read back equal; seals: daemon source 6a874d15…, compatibility de21b083…, manifest b47949da…;
+  plan `.local/editorial-release/worker-portraits/plan.json`; `state` receipt in tracking/evidence/cycle10/worker-release.
+
+**Blocked — production worker down since 2026-11-28 00:07 UTC (pre-existing, not caused by this release):** the worker DB
+login `eps_specs_runtime` passed its `VALID UNTIL` 2026-11-27T23:49:28Z (30-day window from provisioning; never renewed).
+Since then the live daemon `dpl_9JfdZzVx…` is crash-looping (`RUNTIME_UNAVAILABLE` at connect; restarts on start-up
+verification). One `review_fit` job (88d76b64…, queued 2026-11-29 07:26) is waiting. Extending the login
+(`alter role eps_specs_runtime valid until now()+30 days`, password unchanged) was refused by the session's permission
+guard and needs the owner's explicit approval (or a password rotation + `EPS_SPECS_PG_PASSWORD` update).
+
+Next exact actions after approval: renew the login → confirm the current daemon recovers and drains the queued job →
+`worker_rollout.py pause → env → deploy → ready → pin → resume` with the plan above (EPS_ROLLOUT_SQL = owner run-sql.mjs) →
+`update eps.portrait_framing_config set enabled=true, native_image_id='sha256:d6086c34…'` → on staging open a project, set a
+series to 1.4.3, check framing and generate.
+
+## 2026-11-29 (later): production worker fixed, worker released, framing on, 1.4.3 the only layout
+
+- **Production worker fixed** (owner: "Fix the production worker"): `alter role eps_specs_runtime valid until now()+30 days`
+  (password unchanged; same 30-day window as tools/sql/provision-specs-runtime.sql) → valid until 2026-12-29T09:25Z.
+  The crash-looping daemon reconnected on its next restart and processed the waiting review_fit job (88d76b64…, succeeded
+  09:30Z). **Renew again before 2026-12-29** (or rotate the password and update `EPS_SPECS_PG_PASSWORD`).
+- **Worker released** (receipts tracking/evidence/cycle10/worker-release): state (queue drained) → pause 09:31:16Z → env →
+  deploy `dpl_J1j8rNZbegc6hggjyQ6mbaABRCx5` → ready (daemon image 02b26dd8…, alive, `specs_worker_started`) → pin native
+  sha256:d6086c34… → resume 09:32:29Z (~1 min paused). Rollback: previous `dpl_9JfdZzVx…` (native 58901bb7…).
+- **Framing enabled**: `eps.portrait_framing_config` enabled=true, native_image_id sha256:d6086c34… (equal to the pinned
+  frame-extraction image). A test request impersonating a real user was refused by the session guard; the first real
+  request happens when someone opens/pins pictures in a 1.4.3 project.
+- **1.4.3 only**: web CURRENT_TEMPLATE / GENERATION_TEMPLATES / STAGE_TEMPLATES = 1.4.3 (earlier series and saved versions
+  stay readable; new versions go into a 1.4.3 series). Parity proof: tests/domain/template-1-4-3-parity.test.ts (1.4.3 =
+  1.4.2 deck, elements, HTML and counts for plain, client+agency logos, logo on every slide, cover note/version; only
+  portrait crops differ with faces; every app file handling 1.4.2 handles 1.4.3). Live DB read-only parity: no function
+  admits 1.4.2 without 1.4.3; agency logo captured for 1.4.3; photo pins admit 1.4.3; deck counts equal.
