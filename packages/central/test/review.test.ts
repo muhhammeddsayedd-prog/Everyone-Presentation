@@ -79,3 +79,44 @@ test('retirement inverse is typed and bound to workspace/resource/event, with sa
   h.error({ code: 'P0001', message: 'STALE_RESOURCE_VERSION', details: '{"current_row_version":7}' });
   await assert.rejects(h.api.undoCastingRetirement(actor, 'workspace', 'event', { expected_workspace_row_version: 5 }, trace), code('STALE_RESOURCE_VERSION'));
 });
+
+test('portrait framing is a key-free repeatable request whose geometry, counts and statuses are strictly validated', async () => {
+  const h = await fixture(); const asset = (n: number) => `40000000-0000-4000-8000-00000000000${n}`;
+  const found = { asset_id: asset(1), status: 'found', width: 1080, height: 1350, face: [380, 220, 240, 300], eyes: [[440, 340], [560, 342]] };
+  const framing = () => ({ enabled: true, detector_version: 'portrait-subject.v1', portraits: 4, framed: 2, no_face: 1, pending: 1, queued_jobs: 1, subjects: [
+    found, { ...found, asset_id: asset(2), eyes: null }, { asset_id: asset(3), status: 'none', width: 800, height: 800, face: null, eyes: null },
+    { asset_id: asset(4), status: 'pending', width: 4096, height: 1, face: null, eyes: null }] });
+  h.set({ data: framing() });
+  assert.deepEqual(await h.api.requestPortraitFraming(actor, 'workspace', { requestId: 'framing-request', clientType: 'browser' }), framing());
+  assert.equal(h.calls.at(-1)?.name, 'eps_request_portrait_framing'); assert.deepEqual(h.calls.at(-1)?.args, { p_workspace_id: 'workspace' });
+  assert.equal(h.calls.at(-1)?.headers.get('X-EPS-Request-ID'), 'framing-request'); assert.equal(h.calls.at(-1)?.headers.get('X-EPS-Client-Type'), 'browser');
+  const disabled = { enabled: false, detector_version: 'portrait-subject.v1', portraits: 0, framed: 0, no_face: 0, pending: 0, queued_jobs: 0, subjects: [] };
+  h.set({ data: disabled }); assert.deepEqual(await h.api.requestPortraitFraming(actor, 'workspace'), disabled);
+  h.set({ data: { ...disabled, detector_version: null } }); assert.equal((await h.api.requestPortraitFraming(actor, 'workspace')).detector_version, null);
+  const subject = (patch: Record<string, unknown>) => ({ ...framing(), subjects: [{ ...found, ...patch }, ...framing().subjects.slice(1)] });
+  for (const bad of [
+    { ...framing(), extra: true }, { ...framing(), framed: 3 }, { ...framing(), portraits: 3 }, { ...framing(), queued_jobs: -1 }, { ...framing(), pending: 1.5 },
+    { ...disabled, queued_jobs: 1 }, { ...framing(), detector_version: 'other-detector' }, { ...framing(), enabled: 'yes' },
+    { ...framing(), subjects: [found, found, ...framing().subjects.slice(2)] },
+    { ...disabled, portraits: 1001 }, { ...disabled, portraits: 1000, pending: 1001, subjects: Array.from({ length: 1001 }, (_, i) => ({ asset_id: `40000000-0000-4000-8000-${String(i).padStart(12, '0')}`, status: 'pending', width: 10, height: 10, face: null, eyes: null })) },
+    subject({ status: 'maybe' }), subject({ asset_id: 'not-a-uuid' }), subject({ width: 0 }), subject({ height: 4097 }), subject({ width: 10.5 }),
+    subject({ face: null }), subject({ face: [0, 0, 0, 10] }), subject({ face: [0, 0, 10, 1001] }), subject({ face: [0, 0, 10] }), subject({ face: ['0', 0, 10, 10] }),
+    subject({ eyes: [[440, 340]] }), subject({ eyes: [[440, 340], [560, -1]] }), subject({ eyes: { 0: [1, 1], 1: [2, 2] } }), subject({ extra: 1 }),
+    subject({ status: 'none', face: null, eyes: [[1, 1], [2, 2]] }),
+  ]) {
+    h.set({ data: bad });
+    await assert.rejects(h.api.requestPortraitFraming(actor, 'workspace'), code('CENTRAL_RESPONSE_INVALID'));
+  }
+  h.set(framing()); await assert.rejects(h.api.requestPortraitFraming(actor, 'workspace'), code('CENTRAL_RESPONSE_INVALID'));
+  h.set({ data: framing(), extra: 1 }); await assert.rejects(h.api.requestPortraitFraming(actor, 'workspace'), code('CENTRAL_RESPONSE_INVALID'));
+  h.set({ data: subject({ status: 'none', face: null, eyes: null }) }); await assert.rejects(h.api.requestPortraitFraming(actor, 'workspace'), code('CENTRAL_RESPONSE_INVALID'));
+  const before = h.calls.length;
+  await assert.rejects(h.api.requestPortraitFraming({ principal_id: 'forged' }, 'workspace'), code('ACCESS_DENIED'));
+  await assert.rejects(h.api.requestPortraitFraming(actor, ' workspace'), code('VALIDATION_FAILED'));
+  await assert.rejects(h.api.requestPortraitFraming(actor, 'workspace', { requestId: 'bad id with spaces' }), code('VALIDATION_FAILED'));
+  assert.equal(h.calls.length, before);
+  h.error({ code: 'P0001', message: 'ACCESS_DENIED', details: '{"message":"You cannot request framing in this project.","status":403}' });
+  await assert.rejects(h.api.requestPortraitFraming(actor, 'workspace'), (error: unknown) => error instanceof DomainError && error.code === 'ACCESS_DENIED' && error.status === 403);
+  h.error({ code: 'P0001', message: 'AUTH_REQUIRED', details: '{"status":401}' });
+  await assert.rejects(h.api.requestPortraitFraming(actor, 'workspace'), (error: unknown) => error instanceof DomainError && error.code === 'AUTH_REQUIRED' && error.status === 401);
+});

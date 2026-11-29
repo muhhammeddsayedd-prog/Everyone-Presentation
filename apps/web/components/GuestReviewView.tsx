@@ -181,7 +181,7 @@ function GuestSlide({ slide, version, context }: { slide: VersionSlide; version:
 }
 
 const guestTemplate = (version: ExternalPresentationVersion) => editorialTemplateOf({ key: 'everyone-casting', version: version.template_version, content_sha256: version.template_content_hash });
-/** Everyone Film editorial (1.2.0 / 1.3.0 / 1.4.0 / 1.4.1 / 1.4.2) page for one shared slide. Guest versions carry no
+/** Everyone Film editorial (1.2.0 / 1.3.0 / 1.4.0 / 1.4.1 / 1.4.2 / 1.4.3) page for one shared slide. Guest versions carry no
  * internal role/slot identities, so grouping uses the saved labels and frame sizes
  * come from the opened images; the downloadable PDF remains the exact artifact. */
 function guestDeckReview(version: ExternalPresentationVersion, assets: Record<string, LoadedAsset>) {
@@ -201,8 +201,8 @@ function GuestEditorial({ slide, version, context }: { slide: VersionSlide; vers
   const fetchAsset = useCallback<AssetFetch>((id, signal) => fetch(`/api/v1/review/versions/${version.id}/media/${id}/content`, { cache: 'no-store', signal, headers: { 'X-Review-Context': context, Accept: 'image/*' } }), [version.id, context]);
   const ids = useMemo(() => [...slide.logo_asset_id ? [slide.logo_asset_id] : [], ...slide.kind === 'cover' && version.cover.agency_logo_asset_id ? [version.cover.agency_logo_asset_id] : [], ...slide.frame_asset_ids,
     ...guestTemplate(version)?.version === '1.3.0' && slide.kind === 'candidate' ? version.slides.filter(item => item.kind === 'candidate' && item.role_label === slide.role_label && item.slot_label === slide.slot_label).flatMap(item => item.frame_asset_ids.slice(0, 1)) : [],
-    // 1.4.0/1.4.1/1.4.2: the portraits of everyone in this role (a portrait page shows up to three of them).
-    ...['1.4.0', '1.4.1', '1.4.2'].includes(guestTemplate(version)?.version ?? '') ? version.slides.flatMap((item, n) => n > 0 && version.presentation_role_keys?.[n - 1] === version.presentation_role_keys?.[slide.order - 1] ? [version.presentation?.slides[n - 1]?.portrait?.asset_id ?? item.frame_asset_ids[0]].filter((id): id is string => Boolean(id)) : []) : []], [slide, version]);
+    // 1.4.0/1.4.1/1.4.2/1.4.3: the portraits of everyone in this role (a portrait page shows up to three of them).
+    ...['1.4.0', '1.4.1', '1.4.2', '1.4.3'].includes(guestTemplate(version)?.version ?? '') ? version.slides.flatMap((item, n) => n > 0 && version.presentation_role_keys?.[n - 1] === version.presentation_role_keys?.[slide.order - 1] ? [version.presentation?.slides[n - 1]?.portrait?.asset_id ?? item.frame_asset_ids[0]].filter((id): id is string => Boolean(id)) : []) : []], [slide, version]);
   const { assets, failed } = useEditorialAssets(ids, fetchAsset);
   const template = guestTemplate(version)!;
   const agency = version.cover.agency_logo_asset_id ? assets[version.cover.agency_logo_asset_id] : undefined;

@@ -148,3 +148,29 @@ test('editable PowerPoint for template 1.4.1: 1.4.0 pages plus each person\'s na
   assert.equal(xml.reduce((sum, page) => sum + (page.match(/<p:pic>/gu)?.length ?? 0), 0), deck.pages.flatMap(page => page.elements).filter(element => element.kind === 'image').length);
   if (process.env.EPS_TEMPLATE_EVIDENCE_DIR) { mkdirSync(process.env.EPS_TEMPLATE_EVIDENCE_DIR, { recursive: true }); writeFileSync(`${process.env.EPS_TEMPLATE_EVIDENCE_DIR}/deck-1.4.1.pptx`, built.bytes); }
 });
+
+test('editable PowerPoint for template 1.4.3: a framed portrait is the same source rectangle as the HTML/PDF crop', async () => {
+  const { composeCastingDeck: composeFramed } = await import('../../packages/templates/versions/1.4.3/compose-casting.ts');
+  const { cropRect } = await import('../../packages/templates/versions/1.4.3/framing.ts');
+  const { framedTemplate, referenceReview } = await import('../fixtures/reference-review.ts'); const { referenceSnapshot } = await import('../fixtures/reference-snapshot.ts');
+  const review = referenceReview([{ name: 'Lead', slots: [[{ position: 'main', portrait: 'frame', name: 'Synthetic Lead' }]] }, { name: 'Friend', slots: [[{ position: 'main', portrait: 'frame', name: 'Synthetic Friend' }]] }], { template: framedTemplate, logo: true });
+  review.presentation!.slides[0].portrait = { ...review.presentation!.slides[0].portrait!, framing: 'manual', zoom: 1500, focal: [300, 200] };
+  review.presentation!.slides[1].portrait = { ...review.presentation!.slides[1].portrait!, framing: 'auto', subject: { face: [400, 250, 200, 120], eyes: [[450, 300], [550, 300]] } };
+  const { snapshot, images } = referenceSnapshot(review, 3); const version = { ...presentationVersionFixture(snapshot), status: 'ready' as const };
+  const mimes = new Map(snapshot.asset_inventory.map(asset => [asset.asset_id, asset.mime_type]));
+  const built = await versionPptx(actor, version.id, service(version, images, mimes), 'https://studio.example.invalid');
+  assert.equal(built.template_version, '1.4.3');
+  const deck = composeFramed(reviewFromRenderSnapshot(snapshot), { versionNumber: 3 });
+  const files = unzipSync(built.bytes); const xml = Object.keys(files).filter(name => /^ppt\/slides\/slide\d+\.xml$/u.test(name)).map(name => strFromU8(files[name])).join('');
+  for (const name of ['Synthetic Lead', 'Synthetic Friend']) {
+    const element = deck.pages.flatMap(page => page.elements).find(item => item.kind === 'image' && item.alt === `${name}, presentation picture`);
+    assert.ok(element && element.kind === 'image' && element.zoom !== undefined && element.zoom > 1 && element.natural);
+    const crop = cropRect(element.natural, element.box[2] / element.box[3], element.focal, element.zoom); const [width, height] = element.natural;
+    const pic = new RegExp(`<p:pic>(?:(?!</p:pic>).)*descr="${name}, presentation picture"(?:(?!</p:pic>).)*</p:pic>`, 'su').exec(xml)?.[0];
+    const rect = /<a:srcRect l="(-?\d+)" r="(-?\d+)" t="(-?\d+)" b="(-?\d+)"\/>/u.exec(pic ?? '');
+    assert.ok(rect, `${name}: picture with a source rectangle`);
+    const [l, r, t, b] = rect.slice(1).map(Number);
+    assert.ok(Math.abs(l - crop.x / width * 1e5) <= 2 && Math.abs(t - crop.y / height * 1e5) <= 2, `${name}: crop origin`);
+    assert.ok(Math.abs(1e5 - l - r - crop.w / width * 1e5) <= 3 && Math.abs(1e5 - t - b - crop.h / height * 1e5) <= 3, `${name}: crop size`);
+  }
+});

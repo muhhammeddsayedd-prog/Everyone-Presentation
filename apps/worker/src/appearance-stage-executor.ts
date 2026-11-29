@@ -45,8 +45,9 @@ export function parseAppearanceStageInput(value: unknown, lease: StageLease): { 
   });
   return { model: value.configuration.model as string, candidate_id: value.candidate_id as string, media };
 }
-class ReadError extends Error { constructor() { super('A stored image could not be read or failed verification.'); } }
-async function readImage(access: Awaited<ReturnType<AppearanceFilesPort['getAssetAccess']>>, expected: FrozenMedia, fetcher: typeof fetch, signal: AbortSignal): Promise<Uint8Array> {
+export class ReadError extends Error { constructor() { super('A stored image could not be read or failed verification.'); } }
+/** One stored candidate image through its one-minute grant, verified by size, SHA-256 and JPEG signature (also used by portrait framing). */
+export async function readImage(access: Awaited<ReturnType<AppearanceFilesPort['getAssetAccess']>>, expected: Pick<FrozenMedia, 'asset_id' | 'size_bytes' | 'sha256'>, fetcher: typeof fetch, signal: AbortSignal): Promise<Uint8Array> {
   if (access.asset_id !== expected.asset_id || access.method !== 'GET' || access.mime_type !== 'image/jpeg' || access.size_bytes !== expected.size_bytes || access.sha256 !== expected.sha256
     || !access.url.startsWith('https://pyibofyctwnqpvktepse.supabase.co/storage/v1/object/authenticated/eps-candidate-')) throw new ReadError();
   const response = await fetcher(access.url, { method: 'GET', headers: { ...access.headers, 'Accept-Encoding': 'identity' }, redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]) });

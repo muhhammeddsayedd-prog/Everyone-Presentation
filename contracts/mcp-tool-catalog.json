@@ -9845,7 +9845,7 @@
           "PortraitCrop": {
             "type": "object",
             "additionalProperties": false,
-            "description": "Focus point (0..1 of width/height), used identically by preview, PDF and PowerPoint. No other keys (no crop rectangle).",
+            "description": "Focus point (0..1 of width/height) and optional zoom, used identically by preview, PDF and PowerPoint. No other keys (no crop rectangle).",
             "properties": {
               "focal_x": {
                 "type": "number",
@@ -9856,6 +9856,12 @@
                 "type": "number",
                 "minimum": 0,
                 "maximum": 1
+              },
+              "zoom": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 4,
+                "description": "Optional zoom of the person-specific crop: 1 = the plain cover crop, up to 4. Drawn by template 1.4.3 and later."
               }
             },
             "required": [
@@ -10062,7 +10068,7 @@
           "PortraitCrop": {
             "type": "object",
             "additionalProperties": false,
-            "description": "Focus point (0..1 of width/height), used identically by preview, PDF and PowerPoint. No other keys (no crop rectangle).",
+            "description": "Focus point (0..1 of width/height) and optional zoom, used identically by preview, PDF and PowerPoint. No other keys (no crop rectangle).",
             "properties": {
               "focal_x": {
                 "type": "number",
@@ -10073,6 +10079,12 @@
                 "type": "number",
                 "minimum": 0,
                 "maximum": 1
+              },
+              "zoom": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 4,
+                "description": "Optional zoom of the person-specific crop: 1 = the plain cover crop, up to 4. Drawn by template 1.4.3 and later."
               }
             },
             "required": [
@@ -10192,7 +10204,7 @@
           "PortraitCrop": {
             "type": "object",
             "additionalProperties": false,
-            "description": "Focus point (0..1 of width/height), used identically by preview, PDF and PowerPoint. No other keys (no crop rectangle).",
+            "description": "Focus point (0..1 of width/height) and optional zoom, used identically by preview, PDF and PowerPoint. No other keys (no crop rectangle).",
             "properties": {
               "focal_x": {
                 "type": "number",
@@ -10203,6 +10215,12 @@
                 "type": "number",
                 "minimum": 0,
                 "maximum": 1
+              },
+              "zoom": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 4,
+                "description": "Optional zoom of the person-specific crop: 1 = the plain cover crop, up to 4. Drawn by template 1.4.3 and later."
               }
             },
             "required": [
@@ -10414,7 +10432,7 @@
           "PortraitCrop": {
             "type": "object",
             "additionalProperties": false,
-            "description": "Focus point (0..1 of width/height), used identically by preview, PDF and PowerPoint. No other keys (no crop rectangle).",
+            "description": "Focus point (0..1 of width/height) and optional zoom, used identically by preview, PDF and PowerPoint. No other keys (no crop rectangle).",
             "properties": {
               "focal_x": {
                 "type": "number",
@@ -10425,6 +10443,12 @@
                 "type": "number",
                 "minimum": 0,
                 "maximum": 1
+              },
+              "zoom": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 4,
+                "description": "Optional zoom of the person-specific crop: 1 = the plain cover crop, up to 4. Drawn by template 1.4.3 and later."
               }
             },
             "required": [
@@ -10563,7 +10587,7 @@
           "PortraitCrop": {
             "type": "object",
             "additionalProperties": false,
-            "description": "Focus point (0..1 of width/height), used identically by preview, PDF and PowerPoint. No other keys (no crop rectangle).",
+            "description": "Focus point (0..1 of width/height) and optional zoom, used identically by preview, PDF and PowerPoint. No other keys (no crop rectangle).",
             "properties": {
               "focal_x": {
                 "type": "number",
@@ -10574,6 +10598,12 @@
                 "type": "number",
                 "minimum": 0,
                 "maximum": 1
+              },
+              "zoom": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 4,
+                "description": "Optional zoom of the person-specific crop: 1 = the plain cover crop, up to 4. Drawn by template 1.4.3 and later."
               }
             },
             "required": [
@@ -19898,7 +19928,8 @@
                   "presentation_render",
                   "presentation_export",
                   "review_fit",
-                  "candidate_appearance"
+                  "candidate_appearance",
+                  "portrait_framing"
                 ]
               },
               "status": {
@@ -20330,7 +20361,8 @@
                   "presentation_render",
                   "presentation_export",
                   "review_fit",
-                  "candidate_appearance"
+                  "candidate_appearance",
+                  "portrait_framing"
                 ]
               },
               "status": {
@@ -20956,7 +20988,8 @@
                   "presentation_render",
                   "presentation_export",
                   "review_fit",
-                  "candidate_appearance"
+                  "candidate_appearance",
+                  "portrait_framing"
                 ]
               },
               "status": {
@@ -22650,6 +22683,243 @@
       }
     },
     {
+      "name": "request_portrait_framing",
+      "description": "Find the face in every pinned project portrait so template 1.4.3 frames them all to one face size and eye line. Queues detection only where it is missing; safe to repeat. Returns counts and each picture's face geometry.",
+      "operationId": "request_portrait_framing",
+      "http": {
+        "method": "POST",
+        "path": "/workspaces/{workspace_id}/portrait-framing"
+      },
+      "capability": "workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace_id": {
+            "$ref": "#/$defs/Id"
+          }
+        },
+        "required": [
+          "workspace_id"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/PortraitFraming"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "PortraitFraming": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Portrait framing state of a project's pinned portraits (active cast). framed + no_face + pending equals the number of subjects; queued_jobs counts detection jobs created by this call (0 when detection is disabled).",
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "description": "Whether face detection is switched on; when false nothing is queued and pictures use their plain cover crop."
+              },
+              "detector_version": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^portrait-subject\\.v[1-9][0-9]{0,3}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "portraits": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "framed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "no_face": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "pending": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "queued_jobs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "subjects": {
+                "type": "array",
+                "maxItems": 1000,
+                "items": {
+                  "$ref": "#/$defs/PortraitSubject"
+                }
+              }
+            },
+            "required": [
+              "enabled",
+              "detector_version",
+              "portraits",
+              "framed",
+              "no_face",
+              "pending",
+              "queued_jobs",
+              "subjects"
+            ]
+          },
+          "PortraitSubject": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Where the face is in one pinned project portrait (technical cropping geometry, never identity). face and eyes are in thousandths (0..1000) of the picture's width/height; both are null unless status is found, and eyes may be null even then.",
+            "properties": {
+              "asset_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "found",
+                  "none",
+                  "pending"
+                ],
+                "description": "found = a face was detected; none = no face (plain cover crop); pending = detection queued, running or not available."
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4096,
+                "description": "Picture width in pixels"
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4096,
+                "description": "Picture height in pixels"
+              },
+              "face": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "description": "[x, y, width, height] of the face box",
+                    "minItems": 4,
+                    "maxItems": 4,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "eyes": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "description": "[[x, y], [x, y]] eye points",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "asset_id",
+              "status",
+              "width",
+              "height",
+              "face",
+              "eyes"
+            ]
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "get_casting_retirement",
       "description": "Read the latest typed restoration choice for a retired resource",
       "operationId": "get_casting_retirement",
@@ -24201,7 +24471,7 @@
     },
     {
       "name": "download_version_pptx",
-      "description": "Build the editable PowerPoint of a Ready version saved with the Everyone Film editorial template (1.2.0, 1.3.0, 1.4.0, 1.4.1 or 1.4.2), from the same frozen content as its PDF, using only the caller's own version and media access. Returns the slide count, size and filename of the verified build and download_url: the in-app content route that requires the same signed-in user (no bearer or public URL). Open it in a browser signed in to the app; it is rebuilt from the same frozen content on download. Retained 1.0.0/1.1.0 versions return PPTX_TEMPLATE_UNSUPPORTED; unfinished versions return PRESENTATION_NOT_READY. Nothing is stored or shared.",
+      "description": "Build the editable PowerPoint of a Ready version saved with the Everyone Film editorial template (1.2.0, 1.3.0, 1.4.0, 1.4.1, 1.4.2 or 1.4.3), from the same frozen content as its PDF, using only the caller's own version and media access. Returns the slide count, size and filename of the verified build and download_url: the in-app content route that requires the same signed-in user (no bearer or public URL). Open it in a browser signed in to the app; it is rebuilt from the same frozen content on download. Retained 1.0.0/1.1.0 versions return PPTX_TEMPLATE_UNSUPPORTED; unfinished versions return PRESENTATION_NOT_READY. Nothing is stored or shared.",
       "operationId": "download_version_pptx",
       "http": {
         "method": "POST",
@@ -24295,7 +24565,8 @@
                   "1.3.0",
                   "1.4.0",
                   "1.4.1",
-                  "1.4.2"
+                  "1.4.2",
+                  "1.4.3"
                 ]
               }
             },
@@ -25325,7 +25596,7 @@
           "PortraitCrop": {
             "type": "object",
             "additionalProperties": false,
-            "description": "Focus point (0..1 of width/height), used identically by preview, PDF and PowerPoint. No other keys (no crop rectangle).",
+            "description": "Focus point (0..1 of width/height) and optional zoom, used identically by preview, PDF and PowerPoint. No other keys (no crop rectangle).",
             "properties": {
               "focal_x": {
                 "type": "number",
@@ -25336,6 +25607,12 @@
                 "type": "number",
                 "minimum": 0,
                 "maximum": 1
+              },
+              "zoom": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 4,
+                "description": "Optional zoom of the person-specific crop: 1 = the plain cover crop, up to 4. Drawn by template 1.4.3 and later."
               }
             },
             "required": [

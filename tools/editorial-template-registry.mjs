@@ -8,9 +8,10 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION = process.argv.find(arg => arg.startsWith('--version='))?.slice('--version='.length) ?? '1.2.0';
-if (!['1.2.0', '1.3.0', '1.4.0', '1.4.1', '1.4.2'].includes(VERSION)) throw new Error(`Unknown editorial template version ${VERSION}`);
+if (!['1.2.0', '1.3.0', '1.4.0', '1.4.1', '1.4.2', '1.4.3'].includes(VERSION)) throw new Error(`Unknown editorial template version ${VERSION}`);
 const REGISTRY = `packages/templates/versions/${VERSION}/registry.json`;
-const RENDERER_FILES = ['tokens.ts', 'deck.ts', 'layouts.ts', 'compose-casting.ts', 'html.ts', 'render.ts', 'pptx.ts', 'static-images.ts'].map(file => `packages/templates/versions/${VERSION}/${file}`);
+// 1.4.3 adds its portrait framing rule (framing.ts); earlier versions keep their exact pinned file list.
+const RENDERER_FILES = ['tokens.ts', 'deck.ts', 'layouts.ts', 'compose-casting.ts', 'html.ts', 'render.ts', 'pptx.ts', 'static-images.ts', ...(VERSION === '1.4.3' ? ['framing.ts'] : [])].map(file => `packages/templates/versions/${VERSION}/${file}`);
 const STATIC_IMAGES = { everyone_wordmark: 'apps/web/public/brand/everyone-logotype.svg', casting_placeholder: 'apps/web/public/templates/everyone-film/casting-placeholder.png', everyone_wordmark_raster: 'apps/web/public/templates/everyone-film/everyone-wordmark.png' };
 const LATIN = [[200, 'Extralight'], [300, 'Light'], [400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold']];
 const ARABIC = [[400, 'Regular'], [500, 'Medium'], [600, 'SemiBold']];

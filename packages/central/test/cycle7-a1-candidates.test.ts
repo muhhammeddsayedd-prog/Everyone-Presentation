@@ -75,6 +75,24 @@ test('add returns already_member without a conflict; picture fields are validate
   await assert.rejects(inconsistent.updateWorkspaceCandidate(actor, 'pool', { row_version: 1 }, { idempotencyKey: 'synthetic-upd-a1-0001' }), code('CENTRAL_RESPONSE_INVALID'));
 });
 
+test('person-specific crop accepts an optional zoom 1..4 on write and read, and still refuses any other key', async () => {
+  const zoomed = { ...pool, portrait_crop: { focal_x: 0.5, focal_y: 0.4, zoom: 1.75 } };
+  const value = fixture(zoomed); const service = await createCentralCandidates(value.client);
+  const updated = await service.updateWorkspaceCandidate(actor, 'pool', { row_version: 1, portrait_crop: { focal_x: 0.5, focal_y: 0.4, zoom: 1.75 } }, { idempotencyKey: 'synthetic-zoom-a1-0001' });
+  assert.deepEqual(updated.portrait_crop, { focal_x: 0.5, focal_y: 0.4, zoom: 1.75 });
+  for (const zoom of [1, 4]) await service.updateWorkspaceCandidate(actor, 'pool', { row_version: 1, portrait_crop: { focal_x: 0, focal_y: 1, zoom } }, { idempotencyKey: 'synthetic-zoom-a1-0002' });
+  const calls = value.calls.length;
+  for (const crop of [{ focal_x: 0.5, focal_y: 0.5, zoom: 0.99 }, { focal_x: 0.5, focal_y: 0.5, zoom: 4.01 }, { focal_x: 0.5, focal_y: 0.5, zoom: '2' },
+    { focal_x: 0.5, focal_y: 0.5, zoom: Number.NaN }, { focal_x: 0.5, focal_y: 0.5, zoom: null }, { focal_x: 0.5, focal_y: 0.5, zoom: 2, scale: 2 }]) {
+    await assert.rejects(service.updateWorkspaceCandidate(actor, 'pool', { row_version: 1, portrait_crop: crop } as never, { idempotencyKey: 'synthetic-zoom-a1-0003' }), code('VALIDATION_FAILED'));
+  }
+  assert.equal(value.calls.length, calls);
+  for (const crop of [{ focal_x: 0.5, focal_y: 0.4, zoom: 5 }, { focal_x: 0.5, focal_y: 0.4, zoom: 2, rect: {} }]) {
+    const broken = await createCentralCandidates(fixture({ ...pool, portrait_crop: crop }).client);
+    await assert.rejects(broken.updateWorkspaceCandidate(actor, 'pool', { row_version: 1 }, { idempotencyKey: 'synthetic-zoom-a1-0004' }), code('CENTRAL_RESPONSE_INVALID'));
+  }
+});
+
 test('project list accepts the versioned base64 cursor and rejects other shapes before the call', async () => {
   const value = fixture({ data: [pool], page: { next_cursor: null } });
   const service = await createCentralCandidates(value.client);
