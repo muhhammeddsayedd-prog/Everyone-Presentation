@@ -18,3 +18,11 @@ Branch `cycle10/org-domain-access` (worktree `D:/Everyone/Presentation/EPS-c10-o
 
 ## Next exact action
 Have one more staff member sign in with Google, then confirm a row in `eps.org_members` and the projects list.
+
+## Staging release (2026-11-29, owner asked: push and release to staging)
+- Pushed `origin/cycle10/org-domain-access`; merged `cycle9/latest-design` (93444543) into it (311776dd) and fast-forwarded `origin/cycle9/latest-design` to 311776dd, so the staging line now carries m36 plus every cycle-10 line and the candidate profile.
+- Gates in EPS-c9-worker: typecheck clean, eslint clean on the changed file, unit 596/596.
+- Receipt `tracking/evidence/m07/controlled-pilot/2026-11-29T15-06-58-630Z-88a334fe-web-source.json` (483 files, 0 private hits; private scan inputs copied in from the main checkout and deleted after).
+- Preview `dpl_CgZZMXTFZDnUHpV9haTS2u6kngms` (pilot-902ddjdei) aliased to https://everyone-presentation-staging.vercel.app. `/api/session` 200 mode supabase; /projects and /library/cast 200 (`vercel curl`, site behind Vercel SSO); sign-in sentence present in the served bundle.
+- Rollback: `vercel alias set everyone-presentation-pilot-hwrg4gi5u-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app` (dpl_Cpz9baBt…, without the sentence; m36 is database-side and stays).
+- Production web unchanged.
