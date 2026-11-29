@@ -116,6 +116,7 @@
 | `list_candidate_support` | `GET /candidates/{candidate_id}/supporting-files` | cast.read | Yes |
 | `archive_candidate_support` | `POST /candidate-support/{candidate_support_id}/archive` | cast.write | Yes |
 | `request_workspace_review_fit` | `POST /workspaces/{workspace_id}/review/fit` | workspaces.write | Yes |
+| `request_portrait_framing` | `POST /workspaces/{workspace_id}/portrait-framing` | workspaces.write; safe to repeat (queues only missing face detection) | Yes |
 | `get_casting_retirement` | `GET /workspaces/{workspace_id}/retirements/{resource_id}` | workspaces.write | Yes |
 | `undo_casting_retirement` | `POST /workspaces/{workspace_id}/retirements/{event_id}/undo` | workspaces.write | Yes |
 | `play_version_media` | `POST /versions/{version_id}/media/{asset_id}/playback` | workspaces.read | Yes |

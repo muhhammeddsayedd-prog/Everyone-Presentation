@@ -3,6 +3,7 @@ import { createCanvas } from '@napi-rs/canvas';
 import referenceRegistry from '../../packages/templates/versions/1.4.0/registry.json';
 import captionedRegistry from '../../packages/templates/versions/1.4.1/registry.json';
 import agencyRegistry from '../../packages/templates/versions/1.4.2/registry.json';
+import framedRegistry from '../../packages/templates/versions/1.4.3/registry.json';
 import type { FrozenAsset, FrozenSlide, RenderSnapshot } from '../../packages/domain/src/presentation-types.ts';
 import type { WorkspaceReview } from '../../packages/domain/src/review-types.ts';
 import { refId } from './reference-review.ts';
@@ -31,9 +32,9 @@ function syntheticLogo() {
   return canvas.toBuffer('image/png');
 }
 
-/** Freezes a synthetic 1.4.0, 1.4.1 or 1.4.2 review (tests/fixtures/reference-review.ts) into a render snapshot with real image bytes. */
+/** Freezes a synthetic 1.4.0, 1.4.1, 1.4.2 or 1.4.3 review (tests/fixtures/reference-review.ts) into a render snapshot with real image bytes. */
 export function referenceSnapshot(review: WorkspaceReview, versionNo = 3) {
-  const registry = review.template.version === '1.4.2' ? agencyRegistry : review.template.version === '1.4.1' ? captionedRegistry : referenceRegistry;
+  const registry = review.template.version === '1.4.3' ? framedRegistry : review.template.version === '1.4.2' ? agencyRegistry : review.template.version === '1.4.1' ? captionedRegistry : referenceRegistry;
   const images = new Map<string, Uint8Array>(); const inventory: FrozenAsset[] = []; const slides: FrozenSlide[] = [];
   const version = refId(20001); const logo = review.cover.logo_asset_id;
   const add = (asset: FrozenAsset, bytes?: Uint8Array) => { if (inventory.some(item => item.asset_id === asset.asset_id)) return; inventory.push(asset); if (bytes) images.set(asset.asset_id, bytes); };

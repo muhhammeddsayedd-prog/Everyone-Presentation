@@ -11,7 +11,7 @@ export const SPECS_RUNTIME_ROLE = 'eps_specs_runtime';
 export const SPECS_RUNTIME_PROJECT = 'pyibofyctwnqpvktepse';
 export const SPECS_RUNTIME_HOST = 'aws-0-eu-west-1.pooler.supabase.com';
 const PRESENTATION_STAGES = ['prepare_presentation', 'render_presentation', 'validate_presentation', 'publish_presentation'];
-const STAGES = ['prepare_document', 'extract_specs', 'apply_specs','prepare_candidate','transcribe_candidate','extract_candidate','select_frames','apply_candidate','extract_frames','apply_frames','prepare_suggestion','generate_suggestion','validate_suggestion','measure_review_fit', ...PRESENTATION_STAGES, 'render_export', 'analyze_appearance'];
+const STAGES = ['prepare_document', 'extract_specs', 'apply_specs','prepare_candidate','transcribe_candidate','extract_candidate','select_frames','apply_candidate','extract_frames','apply_frames','prepare_suggestion','generate_suggestion','validate_suggestion','measure_review_fit', ...PRESENTATION_STAGES, 'render_export', 'analyze_appearance','detect_subjects'];
 const KIND_STAGES: Readonly<Record<string, readonly string[]>> = {
   specs_extract: ['prepare_document', 'extract_specs', 'apply_specs'],
   candidate_scan: ['prepare_candidate', 'transcribe_candidate', 'extract_candidate', 'select_frames', 'apply_candidate'],
@@ -21,6 +21,7 @@ const KIND_STAGES: Readonly<Record<string, readonly string[]>> = {
   presentation_render: PRESENTATION_STAGES,
   presentation_export: ['render_export'],
   candidate_appearance: ['analyze_appearance'],
+  portrait_framing: ['detect_subjects'],
 };
 const STATUSES = ['queued', 'running', 'waiting_for_input', 'succeeded', 'failed', 'cancelled'];
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/u;

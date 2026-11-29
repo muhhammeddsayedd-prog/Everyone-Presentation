@@ -92,7 +92,7 @@ export async function prepareVideoIsolated(input: VideoInput, options: { imageId
 }
 /** Internal fixed-protocol seam shared by native video and PDF raster images.
  * Only locally built, immutable EPS-owned image IDs are accepted. */
-export async function runOwnedNativeMedia(payload: string, options: { imageId: string; signal?: AbortSignal; operation?: 'video' | 'pdf_raster' }): Promise<string> {
+export async function runOwnedNativeMedia(payload: string, options: { imageId: string; signal?: AbortSignal; operation?: 'video' | 'pdf_raster' | 'portrait_subject' }): Promise<string> {
   if (typeof payload !== 'string' || Buffer.byteLength(payload) > Math.ceil(VIDEO_LIMITS.maximumBytes * 4 / 3) + 4096) fail('VIDEO_LIMIT_EXCEEDED');
   const sandbox = nativeSandboxConfiguration();
   if (sandbox) {

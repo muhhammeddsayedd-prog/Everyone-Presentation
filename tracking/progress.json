@@ -1,6 +1,6 @@
 {
   "pack_version": "1.0",
-  "updated_at": "2026-11-19T09:00:00Z",
+  "updated_at": "2026-11-29T00:00:00Z",
   "implementation_started": true,
   "current_milestone": "M07",
   "current_pilot": {
@@ -16553,5 +16553,37 @@
       "20261116140000_m20_appearance_observations"
     ],
     "updated_at": "2026-11-17"
+  },
+  "consistent_portraits_1_4_3": {
+    "status": "implemented_unverified_hosted",
+    "date": "2026-11-29",
+    "branch": "cycle10/consistent-portraits",
+    "worktree": "D:/Everyone/Presentation/EPS-c9-verify",
+    "base": "d4d3be3e",
+    "committed": false,
+    "migration": "supabase/migrations/20261128120000_m29_portrait_framing.sql",
+    "template": {
+      "version": "1.4.3",
+      "content_sha256": "0051035af63207beb07ad8b8b9cb28b8a9ee98cb92e4feb448aee92c85a4b3f5"
+    },
+    "detector": {
+      "model": "face_detection_yunet_2023mar.onnx",
+      "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
+      "runtime": "onnxruntime-node 1.31.1"
+    },
+    "local_gates": {
+      "typecheck": "clean",
+      "lint": "clean",
+      "unit": "562/562",
+      "central": "222/222",
+      "contracts": "13/13",
+      "jobs": "19/19",
+      "integrations": "92/92",
+      "worker": "308 pass, 6 skipped",
+      "e2e": "222/222",
+      "db_m29": "31 checks pass (private replica copy, history 65); both orders with profile m26-m28"
+    },
+    "hosted": "none applied; Phase 6 awaits owner approval",
+    "handoff": "tracking/handoffs/2026-11-29-cycle10-consistent-portraits.md"
   }
 }

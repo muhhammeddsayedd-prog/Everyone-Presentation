@@ -107,12 +107,12 @@
   .workspace-frame .config-panel .candidate-row-summary > .candidate-availability { grid-area: availability; }
   .workspace-frame .config-panel .candidate-row-summary > .cluster { grid-area: attention; }
   .workspace-frame .config-panel .candidate-row-summary > .button { grid-area: edit; align-self: start; }
-  .workspace-frame .config-panel .tabs { overflow-x: auto; }
+  /* Tabs wrap onto a second row in a narrow panel instead of clipping the last tab */
+  .workspace-frame .config-panel .tabs { flex-wrap: wrap; overflow-x: visible; }
   .workspace-frame .config-panel-body { container: workspace-panel / inline-size; }
   @container workspace-panel (max-width: 720px) {
     .cast-library-embedded .facet-layout { grid-template-columns: minmax(0, 1fr); }
-    .cast-library-embedded .facet-panel { position: static; max-height: none; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
-    .cast-library-embedded .facet-panel > :is(.facet-head, .facet-group, .facet-toggle) { grid-column: 1 / -1; }
+    .cast-library-embedded .facet-panel { position: static; max-height: none; }
   }
   .workspace-frame .config-panel .drawer-inline { margin-inline: 0; }
 
@@ -140,7 +140,10 @@
 
   /* Casting: roles → slots → assignment rows, project candidates underneath */
   .workspace-frame .config-panel .casting-heading > div > p { display: none; }
-  .workspace-frame .config-panel .casting-board .board-tray { display: flex; flex-direction: column; gap: var(--space-5); }
+  /* One column in the panel; stretch so the roles use the panel's full width (the base grid aligns to start) */
+  .workspace-frame .config-panel .casting-board .board-tray { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-5); }
+  /* A wide panel shows the role cards side by side instead of one narrow column */
+  @container workspace-panel (min-width: 780px) { .workspace-frame .config-panel .casting-board .role-groups { grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); align-items: start; } }
   .workspace-frame .config-panel .casting-board .board-tray > aside { position: static; }
   .workspace-frame .config-panel .role-strip li { padding: 6px 6px 6px 10px; }
   .workspace-frame .config-panel .role-chip-meta { display: none; }

@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError, type Actor } from '../../domain/src/types.ts';
 import { parseAiSuggestionCreate, parseCastingRetirementUndo, parseReviewFitRequest, parseReviewOptions, parseSeriesCreate, parseSeriesListOptions, parseSeriesPatch } from '../../domain/src/review.ts';
 import { parseCastingMutationContext } from '../../domain/src/casting.ts';
+import { readPortraitFraming } from '../../domain/src/portrait-framing.ts';
 import type { ReviewMutationContext, ReviewOperations } from '../../domain/src/review-types.ts';
 import { verifyCentralUser } from './client.ts';
 import { centralRpcError } from './errors.ts';
@@ -88,6 +89,17 @@ export async function createCentralReview(client: SupabaseClient): Promise<Revie
       actorRequired(actor); const workspace = identifier(workspaceId); const input = parseReviewFitRequest(value); const trace = context(metadata);
       const result = await rpc(actor, 'eps_request_workspace_review_fit', { p_workspace_id: workspace, p_series_id: input.series_id, p_input: { expected_input_fingerprint: input.expected_input_fingerprint }, p_idempotency_key: trace.idempotencyKey }, trace);
       return checked(() => reviewJobDto(result));
+    },
+    async requestPortraitFraming(actor, workspaceId, metadata) {
+      // Safe to repeat: SQL queues detection only for pinned portraits that lack geometry, so no idempotency key is taken.
+      actorRequired(actor); const workspace = identifier(workspaceId);
+      const requestId = metadata?.requestId; const clientType = metadata?.clientType;
+      if (requestId !== undefined && (typeof requestId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/u.test(requestId))
+        || clientType !== undefined && !['browser', 'api', 'mcp'].includes(clientType)) invalid();
+      // The RPC wrapper reads only the trace headers; there is no idempotency key for this operation.
+      const trace = { idempotencyKey: '', ...(requestId ? { requestId } : {}), ...(clientType ? { clientType } : {}) } as ReviewMutationContext;
+      const result = await rpc(actor, 'eps_request_portrait_framing', { p_workspace_id: workspace }, trace);
+      return checked(() => readPortraitFraming(reviewRecord(result, ['data']).data));
     },
     async createAiSuggestion(actor, value, metadata) {
       actorRequired(actor); const input = parseAiSuggestionCreate(value); const trace = context(metadata);
