@@ -10,8 +10,10 @@
 --    still point at it) but hidden from the profile, and project selections move to the first copy.
 --  * "Link to this profile" combines the same way and also moves archive photos, archive labels and appearance
 --    observations, which it used to leave behind.
+--  * Live data (2026-11-29): 124 video files sit on more than one profile (group/family tapes, up to 14 people), so a
+--    file only identifies a person when it belongs to exactly one active profile. A shared file never merges anyone.
 --
--- Requires m25b (current live history). Exact-once seams against the live post-images; a second run is refused.
+-- Requires m29 (current live history). Exact-once seams against the live post-images; a second run is refused.
 set local search_path='';set local lock_timeout='5s';set local statement_timeout='120s';
 
 do $m30_target$begin
@@ -203,6 +205,20 @@ declare person uuid;people integer:=0;hidden integer:=0;n integer;begin
  end loop;
  return jsonb_build_object('people',people,'hidden_copies',hidden);
 end$$;
+-- Existing profile pairs that are safe to merge without a person: the same video file is on exactly these two active
+-- profiles and nobody else, and their names agree (ignoring case and spaces). The older profile is kept. Pairs by
+-- stated casting ID are included the same way (none on live 2026-11-29).
+create function eps.merge_backfill_pairs() returns table(source_id uuid,target_id uuid,reason text) language sql stable security definer set search_path='' as $$
+ with active as(select * from eps.candidates where archived_at is null and merged_into_candidate_id is null),
+ files as(select video.sha256,array_agg(distinct media.candidate_id) people from eps.candidate_media media join eps.media_assets video on video.id=media.source_asset_id
+   join active c on c.id=media.candidate_id where video.sha256 is not null and video.purpose='candidate_video' group by 1 having count(distinct media.candidate_id)=2),
+ pairs as(select distinct people[1] a,people[2] b,'same_video' reason from files
+  union select distinct least(x.id,y.id),greatest(x.id,y.id),'same_casting_id' from active x join active y on x.id<>y.id and lower(x.source_casting_id)=lower(y.casting_id))
+ select case when (ca.created_at,ca.id)>(cb.created_at,cb.id) then ca.id else cb.id end,case when (ca.created_at,ca.id)>(cb.created_at,cb.id) then cb.id else ca.id end,min(p.reason)
+ from pairs p join active ca on ca.id=p.a join active cb on cb.id=p.b
+ where nullif(regexp_replace(lower(btrim(ca.facts->>'name')),'\s+',' ','g'),'')=regexp_replace(lower(btrim(cb.facts->>'name')),'\s+',' ','g')
+ group by 1,2
+$$;
 -- Read-only counts for the owner before any backfill.
 create function eps.merge_backfill_preview() returns jsonb language sql stable security definer set search_path='' as $$
  with active as(select * from eps.candidates where archived_at is null and merged_into_candidate_id is null),
@@ -216,13 +232,14 @@ create function eps.merge_backfill_preview() returns jsonb language sql stable s
    and nullif(lower(a.facts->>'name'),'')=lower(b.facts->>'name'))
  select jsonb_build_object('people_with_repeat_videos',(select count(distinct candidate_id) from repeats),'repeat_copies_to_hide',(select coalesce(sum(n-1),0) from repeats),
   'pairs_same_video',(select count(*) from same_video),'pairs_same_casting_id',(select count(*) from same_casting),
-  'pairs_name_only',(select count(*) from same_name where (x,y) not in(select x,y from same_video union select x,y from same_casting)))
+  'pairs_name_only',(select count(*) from same_name where (x,y) not in(select x,y from same_video union select x,y from same_casting)),
+ 'pairs_safe_to_merge',(select count(*) from eps.merge_backfill_pairs()))
 $$;
 
 do $m30_owners$declare f text;begin
  grant create on schema eps to eps_merge_owner;
  foreach f in array array['eps.merge_fact_empty(jsonb)','eps.cast_merge_facts(jsonb,jsonb,boolean,jsonb,jsonb,boolean,boolean)','eps.candidate_take_facts(uuid,jsonb,jsonb,boolean)',
-   'eps.merge_map_frame(uuid,uuid,uuid)','eps.candidate_dedupe_media(uuid)','eps.candidate_absorb(uuid,uuid)','eps.merge_hide_existing_repeats()','eps.merge_backfill_preview()'] loop
+   'eps.merge_map_frame(uuid,uuid,uuid)','eps.merge_backfill_pairs()','eps.candidate_dedupe_media(uuid)','eps.candidate_absorb(uuid,uuid)','eps.merge_hide_existing_repeats()','eps.merge_backfill_preview()'] loop
   execute format('alter function %s owner to eps_merge_owner',f);
   execute format('revoke all on function %s from public,anon,authenticated,service_role',f);
  end loop;
@@ -249,10 +266,11 @@ select pg_temp.m30_patch('eps.apply_candidate_scan(uuid,uuid,text,text,jsonb)',
  -- m30: an upload for no chosen person joins the person who already has this exact video file, else the person whose
  -- casting ID the video states. The earliest such person wins; archived and merged profiles never match.
  if candidate_id is null and rescan_id is null then
-  select media_row.candidate_id into candidate_id from eps.candidate_media media_row join eps.media_assets video on video.id=media_row.source_asset_id
+  -- Only a file that belongs to exactly one active person identifies them (group and family tapes never merge).
+  select (array_agg(distinct media_row.candidate_id))[1] into candidate_id from eps.candidate_media media_row join eps.media_assets video on video.id=media_row.source_asset_id
    join eps.candidates person on person.id=media_row.candidate_id
    where video.sha256=source.sha256 and video.purpose=''candidate_video'' and video.id<>source.id and person.archived_at is null and person.merged_into_candidate_id is null
-   order by person.created_at,person.id limit 1;
+   having count(distinct media_row.candidate_id)=1;
   if candidate_id is not null then matched_by:=''same_video'';
   elsif nullif(btrim(facts->>''casting_id''),'''') is not null then
    select person.id into candidate_id from eps.candidates person where lower(person.casting_id)=lower(btrim(facts->>''casting_id''))

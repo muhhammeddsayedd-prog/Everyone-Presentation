@@ -21,6 +21,11 @@ Duplicates must not be shown side by side with a "Duplicate" label; they must be
 - typecheck clean; lint clean on changed files; unit 558/558; central 220/220; related e2e 30/30 + new merged-upload e2e. Full e2e 219/219 passed (port 3317).
 - Not proven: real uploads through the hosted worker/n8n; live data counts.
 
+## Live read-only findings (2026-11-29, Supabase CLI, aggregates only)
+- Live history ends at `20261128120000 m29_portrait_framing` (cycle10/consistent-portraits); m29 copied byte-identical (sha256 1a6034d6…) into this branch; replica now m25b+m29+m30.
+- 25 people carry repeat copies of one file (26 copies to hide). 124 files sit on more than one profile (94 on two, up to 14): group/family tapes, 114 from the archive import. Only 9 files have every holder with the same name (8 pairs + one 9-profile cluster).
+- Rule tightened: a file identifies a person only when exactly one active profile has it. Cleanup merges only `eps.merge_backfill_pairs()` (same file on exactly two profiles, same name): 8 pairs, none Reviewed, none in a project. Same casting ID pairs: 0. Name-only pairs: 148.
+
 ## Release order (needs owner approval)
 1. Read-only on live: `select eps.merge_backfill_preview();` is only available after m30; before m30, run its body as a plain query to report counts (people with repeat videos, copies to hide, pairs by same video / casting ID / name only).
 2. Deploy web first (it tolerates old and new DB), then apply m30 with the usual `apply-migration.mjs` step.

@@ -112,6 +112,13 @@ select pg_temp.stage_job('c3000000-0000-4000-8000-000000040004','c3000000-0000-4
  '{"casting_id":"SYN-A","city":"Alexandria","skills_experience":"Dance"}',array[100]);
 select pg_temp.stage_job('c3000000-0000-4000-8000-000000040005','c3000000-0000-4000-8000-00000000d002','c3000000-0000-4000-8000-00000000c002','c3000000-0000-4000-8000-0000000a0005',repeat('a',64),'c3000000-0000-4000-8000-0000000e000a',
  null,array[100]);
+-- A family tape on two different people (live has 124 such files); uploading it again must not merge anyone.
+select pg_temp.person('c3000000-0000-4000-8000-0000000e00f1','2026-01-08','{"name":"Synthetic Family One","casting_id":"SYN-F1"}','{}');
+select pg_temp.person('c3000000-0000-4000-8000-0000000e00f2','2026-01-09','{"name":"Synthetic Family Two","casting_id":"SYN-F2"}','{}');
+select pg_temp.tape('c3000000-0000-4000-8000-0000000e00f1','c3000000-0000-4000-8000-0000000b00f1','c3000000-0000-4000-8000-0000000a00f1',repeat('7',64),'2026-01-08',array[100],array[1]);
+select pg_temp.tape('c3000000-0000-4000-8000-0000000e00f2','c3000000-0000-4000-8000-0000000b00f2','c3000000-0000-4000-8000-0000000a00f2',repeat('7',64),'2026-01-09',array[100],array[1]);
+select pg_temp.stage_job('c3000000-0000-4000-8000-000000040006','c3000000-0000-4000-8000-00000000d001','c3000000-0000-4000-8000-00000000c001','c3000000-0000-4000-8000-0000000a0006',repeat('7',64),null,
+ '{"name":"Synthetic Family One"}',array[100]);
 set local session_replication_role=origin;
 
 do $$declare r jsonb;a eps.candidates;pool eps.workspace_candidates;n int;begin
@@ -128,6 +135,14 @@ do $$declare r jsonb;a eps.candidates;pool eps.workspace_candidates;n int;begin
  if a.facts->>'age_or_range'<>'13' or a.facts->>'city'<>'Cairo' or a.facts->'languages'<>'["Arabic","English"]'::jsonb or a.field_sources#>>'{city,kind}'<>'transcript'
   or a.field_sources#>>'{age_or_range,kind}'<>'manual' then raise exception 'M30_FAIL facts after same video %',a.facts;end if;
  if (select count(*) from eps.candidates where facts->>'name'='Synthetic Atef')<>1 then raise exception 'M30_FAIL a second profile was created';end if;
+
+ -- 1b. A file shared by several people identifies nobody: a new profile, even with a matching name.
+ r:=pg_temp.apply('c3000000-0000-4000-8000-000000040006','c3000000-0000-4000-8000-0000000a0006');
+ if r->>'candidate_outcome'<>'created' or r->>'candidate_id' in('c3000000-0000-4000-8000-0000000e00f1','c3000000-0000-4000-8000-0000000e00f2') then raise exception 'M30_FAIL shared file merged %',r;end if;
+ -- Cleanup candidates: only B/C (same file on exactly the two of them, same name). The family file has three holders now.
+ if (select jsonb_agg(jsonb_build_array(source_id,target_id,reason)) from eps.merge_backfill_pairs())
+   <>'[["c3000000-0000-4000-8000-0000000e000b","c3000000-0000-4000-8000-0000000e000c","same_video"]]'::jsonb
+ then raise exception 'M30_FAIL backfill pairs %',(select jsonb_agg(to_jsonb(p)) from eps.merge_backfill_pairs() p);end if;
 
  -- 2. A stated casting ID (any case) joins A; the newest unprotected value wins.
  r:=pg_temp.apply('c3000000-0000-4000-8000-000000040002','c3000000-0000-4000-8000-0000000a0002');
@@ -203,5 +218,5 @@ end$$;
 select json_build_object('result','passed','file','m30-auto-merge','checks',json_build_array('same_video_joins_existing','repeat_hidden','project_uses_first_copy','manual_value_wins',
  'gap_filled','languages_combined_case_insensitive','casting_id_joins_existing','newest_wins','casting_id_kept','name_only_not_merged','reviewed_value_wins','reviewed_gap_filled',
  'explicit_tape_repeat_hidden','profile_lists_each_video_once','link_combines_facts','link_hides_repeat','link_moves_project_pick_and_picture','link_moves_photos_in_order',
- 'link_moves_labels_and_cover','dedupe_idempotent','backfill_preview','backfill_hides_once','backfill_rerun_noop','privileges'))::text;
+ 'link_moves_labels_and_cover','dedupe_idempotent','shared_file_never_merges','backfill_pairs_safe_only','backfill_preview','backfill_hides_once','backfill_rerun_noop','privileges'))::text;
 rollback;
