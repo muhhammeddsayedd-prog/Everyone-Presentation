@@ -220,7 +220,45 @@
      (save state, Open scene breakdown) drops under the title so the title is never broken letter by letter */
   @container workspace-panel (max-width: 360px) {
     .workspace-frame .config-panel .specs-view .section-jump .segmented { display: grid; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: var(--ui-radius-18); }
-    .workspace-frame .config-panel .specs-view .chapter-head { grid-template-areas: "mark title title" ". desc desc" ". aside aside"; }
-    .workspace-frame .config-panel .specs-view .chapter-head > :is(.chapter-actions, .save-state) { justify-self: start; }
+  }
+
+  /* ---------- Panel width: every chapter follows the drag width (2026-11-29 audit) ---------- */
+  /* The full-page layout's align-items: start made the brief and the editor column shrink to their content
+     (about 72ch) inside the panel's flex column, so wide panels left a ragged right edge. */
+  .workspace-frame .config-panel .specs-view .specs-layout { align-items: stretch; }
+  .workspace-frame .config-panel .specs-view :is(.specs-source, .specs-editor) { width: 100%; min-width: 0; }
+  /* Boxed paragraphs (dashed empty notes, notices) span the chapter; the 72ch reading measure is for plain prose only. */
+  .workspace-frame .config-panel .specs-view p:is(.specs-scenes-empty, .specs-scenes-unavailable, .notice) { max-width: none; }
+  /* Notices: the message keeps a readable width and the action wraps under it instead of squeezing the text. */
+  .workspace-frame .config-panel .specs-view .notice { flex-wrap: wrap; row-gap: 10px; }
+  .workspace-frame .config-panel .specs-view .notice > :first-child { flex: 1 1 14rem; min-width: 0; }
+  /* Empty roles: the icon tile carries grid-area: mark from the chapter heads, which gave this box an implicit
+     two-column grid (title beside text, icon stranded below). Here it is one centred column. */
+  .workspace-frame .config-panel .specs-view .requirements-empty { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .workspace-frame .config-panel .specs-view .requirements-empty > .chapter-mark { grid-area: auto; margin-bottom: 4px; }
+  .workspace-frame .config-panel .specs-view .requirements-empty > p { max-width: 48ch; margin: 0; }
+  /* Roles with a single action (the reload button) keep it beside the title like the other chapters. */
+  .workspace-frame .config-panel .specs-view .roles-panel .chapter-head:not(:has(.chapter-actions > :nth-child(2))) { grid-template-areas: "mark title aside" ". desc desc"; }
+  .workspace-frame .config-panel .specs-view .roles-panel .chapter-head:not(:has(.chapter-actions > :nth-child(2))) > .chapter-actions { justify-self: end; margin-top: 0; }
+  /* New-role fields: two columns only while each can show its placeholder in full. */
+  .workspace-frame .config-panel .specs-view .add-role { container: add-role / inline-size; }
+  @container add-role (max-width: 460px) { .workspace-frame .config-panel .specs-view .add-role .add-role-grid { grid-template-columns: minmax(0, 1fr); } }
+  /* Role requirement fields: one column in a narrow card (pairs stay at two columns when wide, so no field is orphaned). */
+  @container role-card (max-width: 380px) { .workspace-frame .config-panel .specs-view .requirements-details > .role-fields { grid-template-columns: minmax(0, 1fr); } }
+  /* Slot count line and its save state sit on one row, wrapping when narrow. */
+  .workspace-frame .config-panel .specs-view .role-slots .presentation-read-lock > .section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; }
+  .workspace-frame .config-panel .specs-view .role-slots .presentation-read-lock > .section-heading p { margin: 0; }
+
+  /* Narrow panel: each chapter's aside drops under the title so the title is never broken letter by letter, and the
+     description uses the full width instead of staying indented under the icon. */
+  @container workspace-panel (max-width: 360px) {
+    .workspace-frame .config-panel .specs-view .chapter-head,
+    .workspace-frame .config-panel .specs-view .roles-panel .chapter-head:not(:has(.chapter-actions > :nth-child(2))) { grid-template-areas: "mark title title" "desc desc desc" "aside aside aside"; }
+    .workspace-frame .config-panel .specs-view .chapter-head > :is(.chapter-actions, .save-state),
+    .workspace-frame .config-panel .specs-view .roles-panel .chapter-head:not(:has(.chapter-actions > :nth-child(2))) > .chapter-actions { justify-self: start; }
+    .workspace-frame .config-panel .specs-view .chapter-head > div > p { margin-top: 4px; }
+    .workspace-frame .config-panel .specs-view .requirements-empty { padding: var(--space-5) var(--space-3); }
+    /* Processing card: no 38 px indent when every pixel counts. */
+    .workspace-frame .config-panel .specs-view .specs-processing :is(.specs-processing-body, .button-row, > p.small.muted) { padding-left: 0; }
   }
 }

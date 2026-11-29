@@ -15,7 +15,8 @@ const library = names.map((name, n) => ({ id: n === 0 ? C1 : n === 1 ? C2 : id(1
   search_match: null, tape_count: 1, portrait_photo: null, portrait_frame_asset_id: F1, created_at: stamp, updated_at: stamp,
   facts: { ...facts(name === 'Name not provided' ? null as unknown as string : name, `EPS-${n + 1}`), age_or_range: String(13 + n), height_measurements: n % 2 ? null : 'Height: 173 (unit not stated); weight: 77 (unit not stated)' } }));
 
-export async function workspace(page: Page) {
+/** `emptySpecs`: a new workspace with no brief, general instructions, roles or scenes. */
+export async function workspace(page: Page, { emptySpecs = false }: { emptySpecs?: boolean } = {}) {
   const errors: string[] = []; const missing = new Set<string>();
   page.on('pageerror', error => errors.push(error.message));
   const assignments = [
@@ -33,6 +34,7 @@ export async function workspace(page: Page) {
     if (method === 'GET' && path === `/api/v1/projects/${P}`) return ok({ id: P, name: 'Test', client_id: null, client_name: null, client_logo_asset_id: null, row_version: 1, client_row_version: 1, casting_workspace_id: W, can_edit: true, presentation_type: 'casting', shoot_dates: null, agency_name: null });
     if (method === 'GET' && path === `/api/v1/workspaces/${W}`) return ok(current());
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/summary`) return fail(404);
+    if (emptySpecs && method === 'GET' && path === `/api/v1/workspaces/${W}/roles`) return list([]);
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/roles`) return list([
       { id: R1, workspace_id: W, name: 'Father', headcount: 1, category: 'Lead', requirements: requirements('38-45'), clarifications: [], sort_order: 0, row_version: 1, archived: false },
       { id: R2, workspace_id: W, name: 'Kids', headcount: 2, category: 'Supporting', requirements: requirements('8-11'), clarifications: [], sort_order: 1, row_version: 1, archived: false }]);
@@ -42,6 +44,7 @@ export async function workspace(page: Page) {
       { id: PL1, workspace_id: W, candidate_id: C1, selected_candidate_media_id: M1, selected_frame_asset_ids: [F1, F2], availability: 'Available 12–14 Dec', fresh_material_required: false, media_confirmed: true, internal_notes: null, row_version: 1 },
       { id: PL2, workspace_id: W, candidate_id: C2, selected_candidate_media_id: null, selected_frame_asset_ids: [], availability: null, fresh_material_required: false, media_confirmed: false, internal_notes: null, row_version: 1 }]);
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/assignments`) return list(assignments);
+    if (emptySpecs && method === 'GET' && path === `/api/v1/workspaces/${W}/specs`) return ok({ id: id(70), workspace_id: W, source_asset_id: null, source_text: null, normalized_instructions: null, clarifications: [], row_version: 1, processing_job_id: null });
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/specs`) return ok({ id: id(70), workspace_id: W, source_asset_id: null, source_text: 'Synthetic brief: a family breakfast commercial in Cairo. Father 38–45, two kids 8–11. Shoot 12–14 December. Clean shaven preferred, natural delivery.', normalized_instructions: 'All talent must be available for three full shoot days. Wardrobe fitting the day before.', clarifications: [{ question: 'Is the mother role still needed?', resolved: false }], row_version: 1, processing_job_id: null });
     if (method === 'GET' && path === '/api/v1/presentation-series') return list([series]);
     if (method === 'GET' && path === '/api/v1/settings') return ok({ template_version: '1.4.2', default_timezone: 'Africa/Cairo', row_version: 1 });
@@ -55,6 +58,7 @@ export async function workspace(page: Page) {
     }
     if (method === 'GET' && /^\/api\/v1\/media\/[^/]+\/content$/u.test(path)) return route.fulfill({ status: 200, contentType: 'image/png', body: png });
     if (method === 'GET' && path === `/api/v1/presentation-series/${SER}`) return ok(series);
+    if (emptySpecs && method === 'GET' && path === `/api/v1/workspaces/${W}/scenes`) return list([]);
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/scenes`) return list([{ id: id(80), workspace_id: W, scene_number: '1', title: 'Breakfast kitchen', sequence_label: null, setting: 'Interior, morning', notes: null, requirements: { items: ['Father pours tea'] }, source_refs: [], status: 'confirmed', sort_order: 0, row_version: 1, archived: false, occurrences: [{ id: id(81), scene_id: id(80), role_id: R1, role_name: 'Father', slot_ids: [], display_title: null, setting_override: null, presentation_note: null, deck_placement: 'role', status: 'confirmed', source_refs: [], row_version: 1 }] }]);
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/review`) { const snap = { ...presentationFixture({ frames: 0 }), workspace_id: W, series_id: SER, input_draft_revision: 3, input_workspace_row_version: 4 }; const base = reviewFromRenderSnapshot(snap as never);
       return ok({ ...base, can_generate: false, issues: [{ code: 'LAYOUT_OVERFLOW', severity: 'blocking', entity_id: base.slides[0]?.assignment_id ?? A1, field: 'name', message: 'Text exceeds the selected slide layout.', repair_action: null }, { code: 'MISSING_FRAME', severity: 'warning', entity_id: A1, field: null, message: 'Ahmed Essam El-Sharqawi has fewer frames than the template shows. The slide will show the frames that exist.', repair_action: 'Choose frames in Candidates.' }],
