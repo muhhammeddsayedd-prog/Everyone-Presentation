@@ -264,7 +264,7 @@ test.describe('Save your changes?', () => {
   test('tab change from an unsaved manual Library entry asks first', async ({ page }) => {
     await fixture(page);
     await page.goto(cast);
-    await page.getByRole('tab', { name: 'Cast Library' }).click();
+    await page.getByRole('button', { name: 'Choose from Library', exact: true }).first().click();
     await page.getByRole('button', { name: 'Add manually', exact: true }).click();
     await page.getByRole('textbox', { name: /Name/ }).first().fill('Synthetic manual entry');
     await page.getByRole('tab', { name: /In this project/ }).click();
@@ -312,7 +312,7 @@ test('Upload new candidates uploads in place: the file is a row at the top of th
     return route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND', message: 'Synthetic route unavailable.' } } });
   });
   await page.goto(cast);
-  await expect(page.getByRole('tab')).toHaveText([/In this project/, 'Cast Library']);
+  await expect(page.getByRole('tab')).toHaveText([/In this project/]);
   await expect(projectList(page).getByRole('heading', { name: names[people[0]] })).toBeVisible();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Upload new candidates', exact: true }).first().click();

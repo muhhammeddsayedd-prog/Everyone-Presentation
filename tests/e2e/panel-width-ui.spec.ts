@@ -7,7 +7,7 @@ test.use({ actionTimeout: 10000 });
 const base = `/projects/${P}/casting/${W}`;
 const handle = (page: Page) => page.getByRole('separator', { name: /^Resize / });
 async function panelTo(page: Page, edge: 'Home' | 'End') { await handle(page).focus(); await page.keyboard.press(edge); await page.waitForTimeout(200); }
-async function openLibrary(page: Page) { await page.getByRole('tab', { name: 'Cast Library' }).click(); await expect(page.getByRole('list', { name: 'Cast Library results' })).toBeVisible(); }
+async function openLibrary(page: Page) { await page.getByRole('button', { name: 'Choose from Library', exact: true }).first().click(); await expect(page.getByRole('list', { name: 'Cast Library results' })).toBeVisible(); }
 
 function layoutProblems() {
   const body = document.querySelector('.config-panel-body')!; const b = body.getBoundingClientRect(); const problems: string[] = [];
