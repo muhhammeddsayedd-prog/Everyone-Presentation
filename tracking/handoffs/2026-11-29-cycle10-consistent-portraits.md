@@ -116,3 +116,21 @@ Next exact actions after approval: renew the login → confirm the current daemo
 `worker_rollout.py pause → env → deploy → ready → pin → resume` with the plan above (EPS_ROLLOUT_SQL = owner run-sql.mjs) →
 `update eps.portrait_framing_config set enabled=true, native_image_id='sha256:d6086c34…'` → on staging open a project, set a
 series to 1.4.3, check framing and generate.
+
+## 2026-11-29 (later): production worker fixed, worker released, framing on, 1.4.3 the only layout
+
+- **Production worker fixed** (owner: "Fix the production worker"): `alter role eps_specs_runtime valid until now()+30 days`
+  (password unchanged; same 30-day window as tools/sql/provision-specs-runtime.sql) → valid until 2026-12-29T09:25Z.
+  The crash-looping daemon reconnected on its next restart and processed the waiting review_fit job (88d76b64…, succeeded
+  09:30Z). **Renew again before 2026-12-29** (or rotate the password and update `EPS_SPECS_PG_PASSWORD`).
+- **Worker released** (receipts tracking/evidence/cycle10/worker-release): state (queue drained) → pause 09:31:16Z → env →
+  deploy `dpl_J1j8rNZbegc6hggjyQ6mbaABRCx5` → ready (daemon image 02b26dd8…, alive, `specs_worker_started`) → pin native
+  sha256:d6086c34… → resume 09:32:29Z (~1 min paused). Rollback: previous `dpl_9JfdZzVx…` (native 58901bb7…).
+- **Framing enabled**: `eps.portrait_framing_config` enabled=true, native_image_id sha256:d6086c34… (equal to the pinned
+  frame-extraction image). A test request impersonating a real user was refused by the session guard; the first real
+  request happens when someone opens/pins pictures in a 1.4.3 project.
+- **1.4.3 only**: web CURRENT_TEMPLATE / GENERATION_TEMPLATES / STAGE_TEMPLATES = 1.4.3 (earlier series and saved versions
+  stay readable; new versions go into a 1.4.3 series). Parity proof: tests/domain/template-1-4-3-parity.test.ts (1.4.3 =
+  1.4.2 deck, elements, HTML and counts for plain, client+agency logos, logo on every slide, cover note/version; only
+  portrait crops differ with faces; every app file handling 1.4.2 handles 1.4.3). Live DB read-only parity: no function
+  admits 1.4.2 without 1.4.3; agency logo captured for 1.4.3; photo pins admit 1.4.3; deck counts equal.
