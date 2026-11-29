@@ -134,3 +134,16 @@ series to 1.4.3, check framing and generate.
   1.4.2 deck, elements, HTML and counts for plain, client+agency logos, logo on every slide, cover note/version; only
   portrait crops differ with faces; every app file handling 1.4.2 handles 1.4.3). Live DB read-only parity: no function
   admits 1.4.2 without 1.4.3; agency logo captured for 1.4.3; photo pins admit 1.4.3; deck counts equal.
+
+## 2026-11-29: merged to staging
+
+- Studio default set to **1.4.3** through MCP update_settings (row_version 14 → 15).
+- `cycle9/latest-design` = staging line (cycle10/staging-panel-width: portraits 6fd470ee + cast filter panel + panel width)
+  merged with cycle10/consistent-portraits (1.4.3 only, parity tests, release records, series empty-state overflow fix);
+  pushed (924758db). Merged-tree gates: typecheck, lint, unit 568/568, e2e 224/225 then the one failure (series empty
+  state overflowing the narrowest panel, newly visible because older series are no longer offered) fixed and re-run green.
+- Staging: receipt `tracking/evidence/m07/controlled-pilot/2026-11-29T10-40-25-163Z-a90c2af3-web-source.json` (472 files,
+  0 private hits); preview `dpl_GkJfUCTFPyv9zsZSB51HStskHXMe` aliased to https://everyone-presentation-staging.vercel.app
+  (`/api/session` mode supabase, `/projects` 200, framing route present). Rollback: alias the previous staging
+  `dpl_3WnuGgKD…`.
+- Not merged (other sessions' work, not on staging): cycle10/candidate-profile (needs m26–m28 on live), cycle10/presentation-checks.
