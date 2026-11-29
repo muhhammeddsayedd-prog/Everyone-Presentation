@@ -11,6 +11,7 @@ try {
   if (task === 'document') await import('./prepare-process.mjs');
   else if (task === 'video') await import('./video-process.mjs');
   else if (task === 'pdf_raster') await import('./pdf-raster-process.mjs');
+  else if (task === 'portrait_subject') await import('./portrait-subject-process.mjs');
   else {
     const maximum = task === 'review_fit' ? 8 * 1024 ** 2 : task.endsWith('validate') ? 280 * 1024 ** 2 : 192 * 1024 ** 2;
     let length = 0; const chunks = []; for await (const chunk of process.stdin) { length += chunk.length; if (length > maximum) throw new Error('limit'); chunks.push(chunk); }

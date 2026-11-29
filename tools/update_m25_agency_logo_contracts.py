@@ -61,7 +61,8 @@ schemas = api['components']['schemas']
 assert 'agency_logo_asset_id' in schemas['Workspace']['required']
 assert 'agency_logo_asset_id' in schemas['WorkspacePatch']['properties']
 assert 'agency_logo_asset_id' in schemas['ReviewCover']['properties'] and 'agency_logo_asset_id' not in schemas['ReviewCover']['required']
-assert schemas['PptxDownload']['properties']['template_version']['enum'] == ['1.2.0', '1.3.0', '1.4.0', '1.4.1', '1.4.2']
+# Later releases (1.4.3) extend the list; a re-run keeps them.
+assert schemas['PptxDownload']['properties']['template_version']['enum'][:5] == ['1.2.0', '1.3.0', '1.4.0', '1.4.1', '1.4.2']
 subprocess.run([sys.executable, str(ROOT / 'tools/generate_runtime_contracts.py')], check=True)
 
 

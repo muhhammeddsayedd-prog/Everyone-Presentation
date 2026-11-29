@@ -105,7 +105,7 @@ export function guestAccessDto(value: unknown, accessToken: string): GuestAccess
   });
 }
 function context(row: Record<string, unknown>, count: number) {
-  const presentation = parsePresentationContext(row.presentation, count, invalid); const keys = row.presentation_role_keys;
+  const presentation = parsePresentationContext(row.presentation, count, invalid, row.template_version); const keys = row.presentation_role_keys;
   if (!Array.isArray(keys) || keys.length !== count || keys.some(key => typeof key !== 'string' || !/^[rw][0-9]{1,4}$/u.test(key))) invalid();
   return { presentation, presentation_role_keys: [...keys] as string[] };
 }

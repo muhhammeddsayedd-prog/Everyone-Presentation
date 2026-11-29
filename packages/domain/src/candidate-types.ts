@@ -49,7 +49,8 @@ export interface DuplicateMatch { candidate_id: string; display_name: string | n
 export type DuplicateResolution = { row_version: number; action: 'keep_new' }
   | { row_version: number; action: 'link_existing'; existing_candidate_id: string; existing_candidate_row_version: number };
 /** Focus point as fractions (0..1) of the picture: the only framing preview, PDF and PowerPoint use. */
-export interface PortraitCrop { focal_x: number; focal_y: number }
+/** Focus point (0..1) and optional zoom (1 = the plain cover crop, up to 4; drawn by template 1.4.3 and later). */
+export interface PortraitCrop { focal_x: number; focal_y: number; zoom?: number }
 export type PortraitSource = 'frame' | 'photo';
 /** unset = legacy row with nothing chosen; pinned = chosen; intentionally_empty = deliberately no picture. */
 export type MediaSelectionState = 'unset' | 'pinned' | 'intentionally_empty';

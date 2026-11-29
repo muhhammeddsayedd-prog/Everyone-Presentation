@@ -118,11 +118,7 @@
 
   /* Drawers and dialogs opened from the panel must paint above the (sticky) stage */
   .workspace-frame .config-panel:has(.drawer, .modal, .modal-backdrop) { z-index: var(--z-drawer); }
-  /* With the panel beside the stage, a drawer opened from it covers the panel only, so its slide stays in view */
-  @media (min-width: 1024px) {
-    .workspace-frame .config-panel .drawer, .workspace-frame .config-panel .scrim { top: var(--topbar-height); left: var(--rail-width); right: auto; bottom: 0; width: var(--panel-width-wide); }
-    .workspace-frame .config-panel .drawer { border-left: 0; border-right: 1px solid var(--color-border); box-shadow: none; }
-  }
+  /* Drawers opened from the panel use the standard right-edge drawer (components.css), like every other drawer */
   /* Small frame tiles: the full-size link covers the tile instead of spilling out of it */
   .candidate-row .candidate-portrait, .candidate-row .frame-thumb { position: relative; }
   .candidate-row .candidate-portrait > a, .candidate-row .frame-thumb > a { position: absolute; inset: 0; overflow: hidden; color: transparent; font-size: 0; border-radius: inherit; }

@@ -91,8 +91,8 @@ function templateIdentity(value: unknown, fonts = false) {
   if (fonts) {
     const hashes = row.font_hashes;
     if (!hashes || typeof hashes !== 'object' || Array.isArray(hashes) || ![Object.prototype, null].includes(Object.getPrototypeOf(hashes))) invalid();
-    // 1.0/1.1 pin six IBM Plex faces; editorial 1.2.0/1.3.0/1.4.0/1.4.1/1.4.2 pin six General Sans plus three Plex Arabic faces.
-    const editorial = row.version === '1.2.0' || row.version === '1.3.0' || row.version === '1.4.0' || row.version === '1.4.1' || row.version === '1.4.2'; const count = editorial ? 9 : 6;
+    // 1.0/1.1 pin six IBM Plex faces; editorial 1.2.0/1.3.0/1.4.0/1.4.1/1.4.2/1.4.3 pin six General Sans plus three Plex Arabic faces.
+    const editorial = row.version === '1.2.0' || row.version === '1.3.0' || row.version === '1.4.0' || row.version === '1.4.1' || row.version === '1.4.2' || row.version === '1.4.3'; const count = editorial ? 9 : 6;
     const allowed = editorial ? /^apps\/web\/public\/fonts\/(?:GeneralSans-(?:Extralight|Light|Regular|Medium|Semibold|Bold)\.ttf|IBMPlexSansArabic-(?:Regular|Medium|SemiBold)\.woff2)$/u : /^apps\/web\/public\/fonts\/IBMPlexSans(?:Arabic)?-(?:Regular|Medium|SemiBold)\.woff2$/u;
     const entries = Object.entries(hashes); if (entries.length !== count || new Set(entries.map(([key]) => key)).size !== count) invalid();
     for (const [key, hash] of entries) { if (!allowed.test(key)) invalid(); digest(hash); }
@@ -165,7 +165,7 @@ function frozenAsset(value: unknown): FrozenAsset {
   } else if (row.asset_kind === 'client_logo') {
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(row.mime_type as string) || row.duration_ms !== null || row.source_asset_id !== null || row.timestamp_ms !== null || (row.byte_size as number) > 20971520) invalid();
   } else if (row.asset_kind === 'candidate_photo') {
-    // Archive/portfolio portrait (templates 1.4.0, 1.4.1 and 1.4.2 only; the snapshot checks the template).
+    // Archive/portfolio portrait (templates 1.4.0, 1.4.1, 1.4.2 and 1.4.3 only; the snapshot checks the template).
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(row.mime_type as string) || row.bucket !== 'eps-candidate-photos' || row.duration_ms !== null || row.source_asset_id !== null || row.timestamp_ms !== null || (row.byte_size as number) > 20971520) invalid();
   } else invalid();
   return structuredClone(row) as unknown as FrozenAsset;
@@ -208,7 +208,7 @@ export function parseRenderSnapshot(value: unknown): RenderSnapshot {
       referenced.add(selected.asset_id);
     }
   }
-  if (contextual) for (const portrait of portraits(row.presentation, slides.length - 1)) {
+  if (contextual) for (const portrait of portraits(row.presentation, slides.length - 1, (row.template as { version: unknown }).version)) {
     const asset = byId.get(portrait.asset_id);
     if (!asset || asset.asset_kind !== (portrait.source === 'photo' ? 'candidate_photo' : 'candidate_frame') || asset.sha256 !== portrait.sha256 || asset.width !== portrait.width || asset.height !== portrait.height) invalid();
     referenced.add(portrait.asset_id);
@@ -217,8 +217,8 @@ export function parseRenderSnapshot(value: unknown): RenderSnapshot {
   if (referenced.size !== assets.length || assets.some(item => !referenced.has(item.asset_id)) || new TextEncoder().encode(presentationCanonicalJson(row)).byteLength > PRESENTATION_MAXIMUM_BYTES) invalid();
   return structuredClone(row) as unknown as RenderSnapshot;
 }
-function portraits(value: unknown, slides: number) {
-  return parsePresentationContext(value, slides, invalid).slides.flatMap(slide => slide.portrait ? [slide.portrait] : []);
+function portraits(value: unknown, slides: number, version: unknown) {
+  return parsePresentationContext(value, slides, invalid, version).slides.flatMap(slide => slide.portrait ? [slide.portrait] : []);
 }
 const withContext = (context: PresentationContext | undefined) => context ? { presentation: structuredClone(context) } : {};
 function publishedSlide(slide: FrozenSlide): VersionSlide { return structuredClone(Object.fromEntries(slideKeys.map(key => [key, slide[key]]))) as unknown as VersionSlide; }
@@ -273,7 +273,7 @@ function orderedSlides(value: unknown, versionId: string): VersionSlide[] {
 export function parsePresentationRenderContext(value: unknown, slides: VersionSlide[]): PresentationRenderContext {
   const contextual = hasPresentationContext((value as { template?: { version?: unknown } } | null)?.template?.version);
   const row = object(value, contextual ? ['cover', 'template', 'slide_contexts', 'presentation'] : ['cover', 'template', 'slide_contexts']); const capturedCover = cover(row.cover); templateIdentity(row.template);
-  if (contextual) parsePresentationContext(row.presentation, slides.length - 1, invalid);
+  if (contextual) parsePresentationContext(row.presentation, slides.length - 1, invalid, (row.template as { version: unknown }).version);
   const contexts = array(row.slide_contexts, PRESENTATION_MAXIMUM_SLIDES);
   if (contexts.length !== slides.length) invalid();
   for (let n = 0; n < contexts.length; n++) {
@@ -331,7 +331,7 @@ export function parsePresentationManifest(value: unknown): PresentationManifest 
     if (slide.video_asset_id) { if (byId.get(slide.video_asset_id)?.asset_kind !== 'candidate_video') invalid(); used.add(slide.video_asset_id); }
     for (const frameId of slide.frame_asset_ids) { if (byId.get(frameId)?.asset_kind !== 'candidate_frame') invalid(); used.add(frameId); }
   }
-  if (contextual) for (const portrait of portraits(row.presentation, slides.length - 1)) {
+  if (contextual) for (const portrait of portraits(row.presentation, slides.length - 1, row.template_version)) {
     const asset = byId.get(portrait.asset_id); if (!asset || asset.asset_kind !== (portrait.source === 'photo' ? 'candidate_photo' : 'candidate_frame') || asset.sha256 !== portrait.sha256) invalid(); used.add(portrait.asset_id);
   }
   if (used.size !== assets.length || assets.some(asset => !used.has(asset.asset_id as string)) || new TextEncoder().encode(presentationCanonicalJson(row)).byteLength > PRESENTATION_MAXIMUM_BYTES) invalid();

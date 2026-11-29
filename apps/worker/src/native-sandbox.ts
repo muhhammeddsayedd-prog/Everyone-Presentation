@@ -10,6 +10,7 @@ export const NATIVE_TASKS = Object.freeze({
   document: { input: 28 * 1024 ** 2, output: 24 * 1024 ** 2, timeout: 30_000 },
   video: { input: Math.ceil(256 * 1024 ** 2 * 4 / 3) + 4096, output: 64 * 1024 ** 2, timeout: 190_000 },
   pdf_raster: { input: 28 * 1024 ** 2, output: 64 * 1024 ** 2, timeout: 190_000 },
+  portrait_subject: { input: 88 * 1024 ** 2, output: 1024 ** 2, timeout: 120_000 },
   review_fit: { input: 8 * 1024 ** 2, output: 4 * 1024 ** 2, timeout: 90_000 },
   presentation_render: { input: 192 * 1024 ** 2, output: 96 * 1024 ** 2, timeout: 120_000 },
   presentation_validate: { input: 280 * 1024 ** 2, output: 4 * 1024 ** 2, timeout: 190_000 },

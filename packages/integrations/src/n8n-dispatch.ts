@@ -6,8 +6,8 @@ export interface StageReadyEnvelope {
   event_type: 'job.stage_ready';
   contract_version: '1.0';
   job_id: string;
-  kind: 'specs_extract' | 'candidate_scan' | 'frame_extract' | 'ai_suggestion' | 'review_fit' | 'presentation_render' | 'presentation_export' | 'candidate_appearance';
-  stage: 'prepare_document' | 'extract_specs' | 'apply_specs' | 'prepare_candidate' | 'transcribe_candidate' | 'extract_candidate' | 'select_frames' | 'apply_candidate' | 'extract_frames' | 'apply_frames' | 'prepare_suggestion' | 'generate_suggestion' | 'validate_suggestion' | 'measure_review_fit' | 'prepare_presentation' | 'render_presentation' | 'validate_presentation' | 'publish_presentation' | 'render_export' | 'analyze_appearance';
+  kind: 'specs_extract' | 'candidate_scan' | 'frame_extract' | 'ai_suggestion' | 'review_fit' | 'presentation_render' | 'presentation_export' | 'candidate_appearance' | 'portrait_framing';
+  stage: 'prepare_document' | 'extract_specs' | 'apply_specs' | 'prepare_candidate' | 'transcribe_candidate' | 'extract_candidate' | 'select_frames' | 'apply_candidate' | 'extract_frames' | 'apply_frames' | 'prepare_suggestion' | 'generate_suggestion' | 'validate_suggestion' | 'measure_review_fit' | 'prepare_presentation' | 'render_presentation' | 'validate_presentation' | 'publish_presentation' | 'render_export' | 'analyze_appearance' | 'detect_subjects';
   input_hash: string;
   correlation_id: string;
 }
@@ -58,7 +58,8 @@ export function validateStageReadyEnvelope(value: StageReadyEnvelope): void {
       || value.kind === 'review_fit' && value.stage === 'measure_review_fit'
       || value.kind === 'presentation_render' && ['prepare_presentation', 'render_presentation', 'validate_presentation', 'publish_presentation'].includes(value.stage)
       || value.kind === 'presentation_export' && value.stage === 'render_export'
-      || value.kind === 'candidate_appearance' && value.stage === 'analyze_appearance')
+      || value.kind === 'candidate_appearance' && value.stage === 'analyze_appearance'
+      || value.kind === 'portrait_framing' && value.stage === 'detect_subjects')
     || typeof value.input_hash !== 'string' || !/^[a-f0-9]{64}$/.test(value.input_hash)) {
     throw new IntegrationError('DISPATCH_ENVELOPE_INVALID', 'The outbox dispatch envelope is invalid.');
   }
