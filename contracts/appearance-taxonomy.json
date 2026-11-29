@@ -1,5 +1,5 @@
 {
-  "version": "appearance-taxonomy.v1",
+  "version": "appearance-taxonomy.v2",
   "description": "Closed vocabularies for neutral, observable appearance observations and Cast Library search facets. Model suggestions may only use these attribute keys and value keys (or \"unknown\"). Supplied archive labels (m09) are mapped through the aliases; anything unmapped stays a supplied label and is never re-interpreted.",
   "rules": [
     "Describe only what is visible in the supplied photo or video frame. Unclear means unknown.",
@@ -149,6 +149,40 @@
       "values": [
         { "key": "none", "label": "None visible", "label_ar": "لا يوجد", "aliases": [] },
         { "key": "present", "label": "Tattoo visible", "label_ar": "وشم ظاهر", "aliases": ["tattoo", "tattoos", "tattooed"], "standalone": true }
+      ]
+    },
+    "eye_colour": {
+      "label": "Eye colour", "label_ar": "لون العينين", "changeable": true, "since": "appearance-taxonomy.v2", "phrase_context": ["eye", "eyes"], "note": "Visible colour in this image; lighting and lenses change it.",
+      "values": [
+        { "key": "dark_brown", "label": "Dark brown", "label_ar": "بني داكن", "aliases": ["dark brown eyes"] },
+        { "key": "brown", "label": "Brown", "label_ar": "بني", "aliases": ["brown eyes"] },
+        { "key": "hazel", "label": "Hazel", "label_ar": "عسلي", "aliases": ["hazel eyes"] },
+        { "key": "amber", "label": "Amber", "label_ar": "كهرماني", "aliases": ["amber eyes"] },
+        { "key": "green", "label": "Green", "label_ar": "أخضر", "aliases": ["green eyes"] },
+        { "key": "blue", "label": "Blue", "label_ar": "أزرق", "aliases": ["blue eyes"] },
+        { "key": "grey", "label": "Grey", "label_ar": "رمادي", "aliases": ["grey eyes", "gray eyes"] }
+      ]
+    },
+    "hair_style": {
+      "label": "Hair style", "label_ar": "تسريحة الشعر", "changeable": true, "since": "appearance-taxonomy.v2", "phrase_context": ["hair"],
+      "values": [
+        { "key": "shaved_head", "label": "Shaved head", "label_ar": "رأس محلوق", "aliases": [] },
+        { "key": "receding", "label": "Receding", "label_ar": "انحسار الشعر", "aliases": ["receding"] },
+        { "key": "tied_back", "label": "Tied back", "label_ar": "شعر مربوط", "aliases": ["tied back"] },
+        { "key": "braids", "label": "Braids", "label_ar": "ضفائر", "aliases": ["braids"] },
+        { "key": "fringe", "label": "Fringe", "label_ar": "غرة", "aliases": ["fringe", "bangs"] },
+        { "key": "bob", "label": "Bob", "label_ar": "قصة بوب", "aliases": ["bob cut"] },
+        { "key": "voluminous", "label": "Voluminous", "label_ar": "شعر كثيف", "aliases": ["voluminous"] },
+        { "key": "ponytail", "label": "Ponytail", "label_ar": "ذيل حصان", "aliases": ["ponytail"] },
+        { "key": "bun", "label": "Bun", "label_ar": "كعكة", "aliases": ["bun"] },
+        { "key": "locs", "label": "Locs", "label_ar": "جدائل", "aliases": ["locs", "dreadlocks"] }
+      ]
+    },
+    "piercings": {
+      "label": "Visible piercings", "label_ar": "ثقوب ظاهرة", "changeable": true, "since": "appearance-taxonomy.v2",
+      "values": [
+        { "key": "none", "label": "None visible", "label_ar": "لا يوجد", "aliases": [] },
+        { "key": "present", "label": "Piercing visible", "label_ar": "ثقب ظاهر", "aliases": ["piercing", "piercings", "pierced"] }
       ]
     }
   },

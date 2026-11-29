@@ -18668,6 +18668,9 @@ components:
           - clothing_style
           - head_covering
           - visible_tattoos
+          - eye_colour
+          - hair_style
+          - piercings
         suggested_value:
           type: string
           enum: &id047
@@ -18677,6 +18680,7 @@ components:
           - age_45_54
           - age_55_64
           - age_65_plus
+          - amber
           - athletic
           - auburn
           - average
@@ -18685,8 +18689,12 @@ components:
           - beard
           - black
           - blonde
+          - blue
+          - bob
+          - braids
           - broad
           - brown
+          - bun
           - casual
           - child
           - coily
@@ -18695,19 +18703,26 @@ components:
           - dark
           - dark_brown
           - formal
+          - fringe
           - glasses
           - goatee
+          - green
           - grey
+          - hazel
           - kids
           - larger
           - light
           - light_brown
+          - locs
           - long
           - medium
           - moustache
           - none
+          - ponytail
           - present
+          - receding
           - red
+          - shaved_head
           - short
           - shoulder_length
           - slim
@@ -18718,9 +18733,11 @@ components:
           - sunglasses
           - tan
           - teen_13_17
+          - tied_back
           - uniform
           - unknown
           - very_light
+          - voluminous
           - wavy
           - white
         confidence:
@@ -19019,6 +19036,7 @@ components:
           - age_45_54
           - age_55_64
           - age_65_plus
+          - amber
           - athletic
           - auburn
           - average
@@ -19027,8 +19045,12 @@ components:
           - beard
           - black
           - blonde
+          - blue
+          - bob
+          - braids
           - broad
           - brown
+          - bun
           - casual
           - child
           - coily
@@ -19037,19 +19059,26 @@ components:
           - dark
           - dark_brown
           - formal
+          - fringe
           - glasses
           - goatee
+          - green
           - grey
+          - hazel
           - kids
           - larger
           - light
           - light_brown
+          - locs
           - long
           - medium
           - moustache
           - none
+          - ponytail
           - present
+          - receding
           - red
+          - shaved_head
           - short
           - shoulder_length
           - slim
@@ -19060,8 +19089,10 @@ components:
           - sunglasses
           - tan
           - teen_13_17
+          - tied_back
           - uniform
           - very_light
+          - voluminous
           - wavy
           - white
       required:
