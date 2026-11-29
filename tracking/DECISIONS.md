@@ -474,3 +474,11 @@ Owner brief and plan of 2026-11-16 (endpoint: tested release candidate; hosted s
 - AI frame selection prompt v2 puts the frontal head-and-shoulders view first (the default portrait); v1 stays accepted during rollout.
 - Migration number m29 (not m26): the cycle 10 candidate-profile branch owns m26–m28; m29 checks for m25b by presence and is rehearsed in either order with m26–m28.
 - Studio default is not changed by m29; on staging 1.4.3 is chosen per series because the database is shared with production.
+- Staging: no isolated hosted resource exists and the worker/hosted web are pinned to production; staging evidence comes from a local stack with the real Supabase service images. A hosted staging needs a Supabase branch (or project), a reviewed `EPS_RELEASE_MODE=staging` allow-list, and staging n8n/Vercel deployments.
+
+## 2026-11-29 Cycle 10 — automatic duplicate merging (m30, owner decisions)
+
+- An upload merges into an existing person automatically only on a strong match: the same video file (sha256) is already on that person, or the casting ID stated in the video is that person's casting ID. A name-only match still goes to a person ("Same person?" on the profile); a face check for name matches is phase 2. Reason: names repeat; a wrong merge mixes two people's data.
+- Combined facts: the newest value wins, except a value staff typed by hand or confirmed as Reviewed, which always wins; an empty value never replaces a supplied one; languages/accents combine (unique ignoring case); the casting ID stays the kept person's. Filling a gap on a Reviewed profile changes its facts, so it then needs a fresh confirmation.
+- One copy per video file per person: later copies stay stored (saved versions may reference them) but are hidden from the profile, the Library card and project defaults; project picks move to the first copy (same frame times, else the kept choice). No "duplicate" badge in the Library.
+- "Link to this profile" (now "Merge into this profile") also combines facts, hides repeat videos and moves archive photos, archive labels and appearance observations. The API/MCP contract is unchanged: an upload that names no person but reports `tape_added` was merged automatically.

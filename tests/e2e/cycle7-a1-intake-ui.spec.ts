@@ -111,6 +111,17 @@ test('a finished upload appears in the project without searching, and is still t
   expect(state.pool).toHaveLength(1);
 });
 
+test('an upload of someone already in the Library reads as merged and links to their one profile', async ({ page }) => {
+  // m30: no person was chosen, yet the server added the tape to an existing person (same video or casting ID).
+  await fixture(page, { pool: [poolRow('pool-existing', people[0], { media_selection_state: 'pinned' })], uploads: [
+    { upload_id: 'again', state: 'ready', job: { id: 'job-again', status: 'succeeded' }, candidate_id: people[0], workspace_candidate_id: 'pool-existing', candidate_outcome: 'tape_added', membership_outcome: 'added' },
+  ] });
+  await page.goto(cast);
+  const row = page.getByRole('region', { name: 'Your uploads in this project' }).locator('li').filter({ hasText: 'again.mp4' });
+  await expect(row.getByRole('status')).toHaveText(/^Already in Library: merged into .+ · Added to this project$/u);
+  await expect(row.getByRole('link', { name: 'Open profile' })).toHaveAttribute('href', `/library/cast/${people[0]}`);
+});
+
 test('after a reload an older finished upload without a recorded outcome claims only what is verified now', async ({ page }) => {
   // Two jobs finished before outcomes were recorded: one person is in the project now, the other is not.
   const state = await fixture(page, { pool: [poolRow('pool-old', people[0], { media_selection_state: 'pinned' })], uploads: [
