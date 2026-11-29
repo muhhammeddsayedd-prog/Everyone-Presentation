@@ -21,7 +21,7 @@ test('supervisor selects the closed per-task capacity and retains its64 boundary
   assert(source.includes("'--nofile=256'") && source.includes("'--core=0'") && source.includes('...nativePrivilegeArguments()'));
 });
 test('Chromium file capacity is96MiB independently of unchanged small protocol outputs; parsers retain prior limits', () => {
-  const expectedMiB = { document: 24, video: 64, pdf_raster: 64, review_fit: 96, presentation_render: 96, presentation_validate: 96, presentation_export_render: 96, presentation_export_validate: 96 };
+  const expectedMiB = { document: 24, video: 64, pdf_raster: 64, portrait_subject: 16, review_fit: 96, presentation_render: 96, presentation_validate: 96, presentation_export_render: 96, presentation_export_validate: 96 };
   assert.deepEqual(Object.keys(NATIVE_TASK_FILE_SIZE_LIMITS).sort(), Object.keys(NATIVE_TASKS).sort());
   for (const [task, expected] of Object.entries(expectedMiB)) assert.equal(nativeTaskFileSizeLimit(task), expected * 1024 ** 2, task);
   for (const task of ['review_fit', 'presentation_validate', 'presentation_export_validate']) {

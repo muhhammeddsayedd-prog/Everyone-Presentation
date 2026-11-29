@@ -1,4 +1,5 @@
 import { projectReviewSlides } from '../../../../packages/domain/src/review.ts';
+import type { PortraitSubjectState } from './usePortraitFraming';
 import { slideWordingFields, type Assignment, type CastingOutput } from '../../../../packages/domain/src/casting-types.ts';
 import type { Candidate, CandidateMedia, WorkspaceCandidate } from '../../../../packages/domain/src/candidate-types.ts';
 import type { PresentationContext, PresentationScene, ReviewFields, ReviewProjectionInput, ReviewSlide, TemplateIdentity, WorkspaceReview } from '../../../../packages/domain/src/review-types.ts';
@@ -11,12 +12,16 @@ import slotRegistry from '../../../../packages/templates/versions/1.3.0/registry
 import referenceRegistry from '../../../../packages/templates/versions/1.4.0/registry.json';
 import captionedRegistry from '../../../../packages/templates/versions/1.4.1/registry.json';
 import agencyRegistry from '../../../../packages/templates/versions/1.4.2/registry.json';
+import framedRegistry from '../../../../packages/templates/versions/1.4.3/registry.json';
+import { drawsAgencyLogo } from './template-names.ts';
 
 /** Saved workspace records the live preview is projected from. Every value comes from the API; nothing is invented. */
 export interface DraftSource {
   workspace: { id: string; logo_asset_id: string | null; agency_logo_asset_id?: string | null; logo_placement: 'cover' | 'every_slide'; draft_revision: number };
   project: { name: string; client_name: string | null };
   roles: Role[]; slots: Slot[]; pool: WorkspaceCandidate[]; assignments: Assignment[];
+  /** 1.4.3: face geometry and pixel size of each pinned portrait (request_portrait_framing), so the preview frames like the deck. */
+  portraitSubjects?: PortraitSubjectState[];
   /** Shared profiles by candidate id. A missing profile pauses the preview rather than inventing facts. */
   candidates: Record<string, Candidate>;
   /** Introductions by candidate id. Only people whose selected material is needed are loaded. */
@@ -61,7 +66,7 @@ export const draftKey = {
 };
 export interface DraftMaterial { mediaId: string | null; frames: string[] }
 
-export const TEMPLATE_REGISTRY: Record<string, TemplateIdentity> = Object.fromEntries([legacyRegistry, completeRegistry, editorialRegistry, slotRegistry, referenceRegistry, captionedRegistry, agencyRegistry]
+export const TEMPLATE_REGISTRY: Record<string, TemplateIdentity> = Object.fromEntries([legacyRegistry, completeRegistry, editorialRegistry, slotRegistry, referenceRegistry, captionedRegistry, agencyRegistry, framedRegistry]
   .map(row => [row.version, { key: row.key, version: row.version, content_sha256: row.content_sha256, font_key: row.font_key }]));
 export const supportedTemplate = (version: string) => Object.hasOwn(TEMPLATE_REGISTRY, version);
 
@@ -82,7 +87,7 @@ export interface DraftResult { review: Pick<WorkspaceReview, 'cover' | 'slides' 
 /** 1.4.0 presentation context for the live preview, from the same saved records the server captures: role/slot notes,
  * the series cover note, scenes when provided, and each person's pinned portrait or deliberately empty picture. The
  * portrait's pixel size and hash are only known to the server; the preview draws the image at the same crop focus. */
-function draftPresentation(source: DraftSource, context: DraftContext, slides: ReviewSlide[]): PresentationContext {
+function draftPresentation(source: DraftSource, context: DraftContext, slides: ReviewSlide[], framed = false): PresentationContext {
   const note = (value: unknown) => typeof value === 'string' && value.trim() ? value : null;
   return { cover_note: note(context.coverNote), scenes: source.scenes ?? [], slides: slides.map(slide => {
     const role = source.roles.find(item => item.id === slide.role_id); const slot = source.slots.find(item => item.id === slide.slot_id);
@@ -90,9 +95,19 @@ function draftPresentation(source: DraftSource, context: DraftContext, slides: R
     const state = slide.kind === 'candidate' ? pool?.media_selection_state ?? 'unset' : null;
     const focal = (value: unknown, fallback: number) => typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(1000, Math.round(value * 1000))) : fallback;
     const portrait = pool?.portrait_asset_id && pool.portrait_source && state !== 'intentionally_empty'
-      ? { asset_id: pool.portrait_asset_id, source: pool.portrait_source, width: 1000, height: 1000, sha256: '0'.repeat(64), focal: [focal(pool.portrait_crop?.focal_x, 500), focal(pool.portrait_crop?.focal_y, 400)] as [number, number] } : null;
+      ? { asset_id: pool.portrait_asset_id, source: pool.portrait_source, width: 1000, height: 1000, sha256: '0'.repeat(64), focal: [focal(pool.portrait_crop?.focal_x, 500), focal(pool.portrait_crop?.focal_y, 400)] as [number, number],
+        // 1.4.3 captures the framing like the server does (m29): the chosen crop, else the detected face, else pending/no face.
+        ...(framed ? draftFraming(source.portraitSubjects?.find(item => item.asset_id === pool.portrait_asset_id), pool.portrait_crop as { zoom?: number } | null | undefined) : {}) } : null;
     return { role_note: note(role?.presentation_note), slot_note: note(slot?.presentation_note), picture_state: portrait ? 'pinned' : state, portrait };
   }) };
+}
+
+/** The 1.4.3 portrait framing keys (and real pixel size when known) for one pinned picture of the draft preview. */
+function draftFraming(subject: PortraitSubjectState | undefined, crop: { zoom?: number } | null | undefined) {
+  const size = subject ? { width: subject.width, height: subject.height } : {};
+  if (crop) return { ...size, framing: 'manual' as const, zoom: Math.max(1000, Math.min(4000, Math.round((typeof crop.zoom === 'number' ? crop.zoom : 1) * 1000))) };
+  if (subject?.status === 'found' && subject.face) return { ...size, framing: 'auto' as const, subject: { face: subject.face, eyes: subject.eyes } };
+  return { ...size, framing: subject?.status === 'none' ? 'no_face' as const : 'pending' as const };
 }
 
 /** Projects the working draft exactly as the server review does (role, slot and assignment order; Pending pages;
@@ -133,12 +148,12 @@ export function buildDraftReview(source: DraftSource, overlay: DraftOverlay, con
     slide.fields = fields;
   }
   const output = context.output;
-  const presentation = template.version === '1.4.0' || template.version === '1.4.1' || template.version === '1.4.2' ? { presentation: draftPresentation(source, context, slides) } : {};
+  const presentation = template.version === '1.4.0' || template.version === '1.4.1' || template.version === '1.4.2' || template.version === '1.4.3' ? { presentation: draftPresentation(source, context, slides, template.version === '1.4.3') } : {};
   return { notes: [...new Set(notes)], review: { ...presentation, output_type: output, template, slides, candidate_slide_count: slides.filter(slide => slide.kind === 'candidate').length, pending_slide_count: slides.filter(slide => slide.kind === 'pending').length,
     cover: { project_name: textOr(overlay, draftKey.projectName, source.project.name) ?? source.project.name, client_name: textOr(overlay, draftKey.clientName, source.project.client_name), title: context.title, output_type: output,
       logo_asset_id: source.workspace.logo_asset_id, logo_placement: (has(overlay, draftKey.logoPlacement) ? overlay[draftKey.logoPlacement] : source.workspace.logo_placement) as 'cover' | 'every_slide',
-      // Like the server (m25/m25b), the cover carries the agency logo only when one is selected and the template (1.4.2) draws it.
-      ...(source.workspace.agency_logo_asset_id && template.version === '1.4.2' ? { agency_logo_asset_id: source.workspace.agency_logo_asset_id } : {}) } } };
+      // Like the server (m25/m25b), the cover carries the agency logo only when one is selected and the template (1.4.2, 1.4.3) draws it.
+      ...(source.workspace.agency_logo_asset_id && drawsAgencyLogo(template.version) ? { agency_logo_asset_id: source.workspace.agency_logo_asset_id } : {}) } } };
 }
 
 /** Where a slide sits in the workspace, so the panel and the stage can select each other. */

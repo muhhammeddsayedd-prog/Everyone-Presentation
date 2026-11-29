@@ -60,6 +60,18 @@ export function mutation(method: string, body?: unknown): RequestInit {
   return { method, headers: { 'Idempotency-Key': crypto.randomUUID() }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) };
 }
 
+/** Where the face is in each pinned project portrait (template 1.4.3 framing). Ints are thousandths of width/height. */
+export type PortraitSubject = { asset_id: string; status: 'found' | 'none' | 'pending'; width: number; height: number;
+  face: [number, number, number, number] | null; eyes: [[number, number], [number, number]] | null };
+export type PortraitFramingResult = { enabled: boolean; detector_version: string | null; portraits: number; framed: number; no_face: number;
+  pending: number; queued_jobs: number; subjects: PortraitSubject[] };
+
+/** Queue face detection for the project's pinned portraits that lack it and read every picture's geometry. Safe to
+ * repeat (call it whenever the presentation opens); takes no body or Idempotency-Key. */
+export async function requestPortraitFraming(workspaceId: string, init: Pick<RequestInit, 'signal'> = {}): Promise<PortraitFramingResult> {
+  return (await api<PortraitFramingResult>(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/portrait-framing`, { method: 'POST', ...init })).data;
+}
+
 export function errorMessage(error: unknown): string {
   if (error instanceof Error && ['AbortError', 'TimeoutError'].includes(error.name)) return 'The request was interrupted. Retry the same change to confirm whether it was saved.';
   if (error instanceof ApiError && error.status === 409 && error.code === 'STALE_RESOURCE_VERSION') return 'This record changed since you opened it. Reload the saved details, then reapply your changes.';

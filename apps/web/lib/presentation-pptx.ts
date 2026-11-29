@@ -24,6 +24,11 @@ import { composeCastingDeck as composeAgencyDeck } from '../../../packages/templ
 import type { Deck as AgencyDeck } from '../../../packages/templates/versions/1.4.2/deck';
 import { renderDeckPptx as renderAgencyPptx } from '../../../packages/templates/versions/1.4.2/pptx';
 import { PPTX_STATIC_IMAGES as AGENCY_STATIC_IMAGES } from '../../../packages/templates/versions/1.4.2/static-images';
+import framedRegistry from '../../../packages/templates/versions/1.4.3/registry.json';
+import { composeCastingDeck as composeFramedDeck } from '../../../packages/templates/versions/1.4.3/compose-casting';
+import type { Deck as FramedDeck } from '../../../packages/templates/versions/1.4.3/deck';
+import { renderDeckPptx as renderFramedPptx } from '../../../packages/templates/versions/1.4.3/pptx';
+import { PPTX_STATIC_IMAGES as FRAMED_STATIC_IMAGES } from '../../../packages/templates/versions/1.4.3/static-images';
 
 type Review = ReturnType<typeof reviewFromPresentationVersion>; type Options = Parameters<typeof composeCastingDeck>[1] & { versionNumber?: number };
 /** Each editorial version builds with its own composer and PowerPoint writer, exactly as its PDF was printed. */
@@ -33,6 +38,7 @@ const EDITORIAL = [
   { registry: referenceRegistry, build: (review: Review, options: Options) => { const deck = composeReferenceDeck(review, options) as unknown as ReturnType<typeof composeSlotDeck>; return { deck, write: (assets: { images: Record<string, PptxImage>; videoHrefs: Record<string, string> }, meta: { subject: string }) => renderReferencePptx(deck as unknown as ReferenceDeck, { ...assets, staticImages: REFERENCE_STATIC_IMAGES }, meta) }; } },
   { registry: captionedRegistry, build: (review: Review, options: Options) => { const deck = composeCaptionedDeck(review, options) as unknown as ReturnType<typeof composeSlotDeck>; return { deck, write: (assets: { images: Record<string, PptxImage>; videoHrefs: Record<string, string> }, meta: { subject: string }) => renderCaptionedPptx(deck as unknown as CaptionedDeck, { ...assets, staticImages: CAPTIONED_STATIC_IMAGES }, meta) }; } },
   { registry: agencyRegistry, build: (review: Review, options: Options) => { const deck = composeAgencyDeck(review, options) as unknown as ReturnType<typeof composeSlotDeck>; return { deck, write: (assets: { images: Record<string, PptxImage>; videoHrefs: Record<string, string> }, meta: { subject: string }) => renderAgencyPptx(deck as unknown as AgencyDeck, { ...assets, staticImages: AGENCY_STATIC_IMAGES }, meta) }; } },
+  { registry: framedRegistry, build: (review: Review, options: Options) => { const deck = composeFramedDeck(review, options) as unknown as ReturnType<typeof composeSlotDeck>; return { deck, write: (assets: { images: Record<string, PptxImage>; videoHrefs: Record<string, string> }, meta: { subject: string }) => renderFramedPptx(deck as unknown as FramedDeck, { ...assets, staticImages: FRAMED_STATIC_IMAGES }, meta) }; } },
 ] as const;
 
 export const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
@@ -44,7 +50,7 @@ export async function versionPptx(actor: Actor, versionId: string, service: Pres
   if (version.status !== 'ready') throw new DomainError('PRESENTATION_NOT_READY', 'The saved version is still processing. Try again when it is Ready.', 409);
   const template = version.render_context.template;
   const editorial = EDITORIAL.find(item => template.key === item.registry.key && template.version === item.registry.version && template.content_sha256 === item.registry.content_sha256);
-  if (!editorial) throw new DomainError('PPTX_TEMPLATE_UNSUPPORTED', 'Editable PowerPoint is available for versions saved with an Everyone Film editorial template (1.2.0, 1.3.0, 1.4.0, 1.4.1 or 1.4.2).', 409);
+  if (!editorial) throw new DomainError('PPTX_TEMPLATE_UNSUPPORTED', 'Editable PowerPoint is available for versions saved with an Everyone Film editorial template (1.2.0, 1.3.0, 1.4.0, 1.4.1, 1.4.2 or 1.4.3).', 409);
   const { deck, write } = editorial.build(reviewFromPresentationVersion(version, 'pptx-export'), { versionLabel: `Version ${version.version_no}`, versionNumber: version.version_no, dateLabel: editorialDateLabel(version.created_at) });
   const ids = [...new Set(deck.pages.flatMap(page => page.elements.flatMap(element => element.kind === 'image' && element.source.type === 'asset' ? [element.source.asset_id] : [])))];
   const images: Record<string, PptxImage> = {}; let total = 0;

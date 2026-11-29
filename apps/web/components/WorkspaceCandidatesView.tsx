@@ -4,7 +4,7 @@ import { readCandidateMedia } from './candidate-pages';
 
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { Candidate, CandidateMedia, CandidateUploadRow, MediaRepairResult, MediaRepairSuggestion, MediaSelectionState, PortraitSource, WorkspaceCandidate, WorkspaceCandidateAdded } from '@eps/domain';
+import type { Candidate, CandidateMedia, CandidateUploadRow, MediaRepairResult, MediaRepairSuggestion, MediaSelectionState, PortraitCrop, PortraitSource, WorkspaceCandidate, WorkspaceCandidateAdded } from '@eps/domain';
 import { api, errorMessage, mutation, type Actor } from './api';
 import { ErrorNotice, Loading } from './Feedback';
 import { CastLibraryView } from './CastLibraryView';
@@ -13,6 +13,8 @@ import { CandidateFrameImage } from './CandidateFrameImage';
 import { CandidateResumableUploads, type UploadControls, type UploadTransfer } from './CandidateResumableUploads';
 import { CandidateUploadStatus } from './CandidateUploadStatus';
 import { ProjectPicture, pictureUrl } from './ProjectPicture';
+import { PortraitFramingEditor } from './PortraitFramingEditor';
+import { framingSubject, usePortraitFraming } from './workspace/usePortraitFraming';
 import { SupportingFiles } from './SupportingFiles';
 import {createCastLibraryRequests as createLatestReadRequests} from '../lib/cast-library-requests';
 import { CastingRetirementReview } from './CastingRetirementReview';
@@ -149,9 +151,12 @@ function ProjectCandidate({item,actor,storageOrigin,canWrite,processing,open,onO
   const [supportBusy,setSupportBusy]=useState(false);const [sourceBusy,setSourceBusy]=useState(false);const [candidate,setCandidate]=useState<Candidate|null>(null);const [media,setMedia]=useState<CandidateMedia[]>([]);const [photos,setPhotos]=useState<CandidatePhoto[]>([]);const [selected,setSelected]=useState(item.selected_candidate_media_id??'');const [frames,setFrames]=useState(item.selected_frame_asset_ids);
   const [availability,setAvailability]=useState(item.availability??'');const [notes,setNotes]=useState(item.internal_notes??'');const [fresh,setFresh]=useState(item.fresh_material_required);const [confirmed,setConfirmed]=useState(item.media_confirmed);const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [removeReview,setRemoveReview]=useState(false);
   const savedPicture:PictureChoice={asset:item.portrait_asset_id,source:item.portrait_source,state:item.media_selection_state};const [picture,setPicture]=useState<PictureChoice>(savedPicture);
+  // 1.4.3 slide framing: null = automatic (face-based); a crop = framed by hand for this project. A new picture starts automatic.
+  const [crop,setCrop]=useState<PortraitCrop|null>(item.portrait_crop??null);const choosePicture=(next:PictureChoice)=>{setPicture(next);setCrop(null);};
+  const framing=usePortraitFraming(item.workspace_id,open&&canWrite&&!!item.portrait_asset_id);
   const formId=useId();
-  const pictureDirty=picture.asset!==item.portrait_asset_id||picture.state!==item.media_selection_state;
-  const intent=useRef<{body:string;init:RequestInit}|null>(null);const dirty=selected!==(item.selected_candidate_media_id??'')||JSON.stringify(frames)!==JSON.stringify(item.selected_frame_asset_ids)||availability!==(item.availability??'')||notes!==(item.internal_notes??'')||fresh!==item.fresh_material_required||confirmed!==item.media_confirmed||pictureDirty;
+  const pictureDirty=picture.asset!==item.portrait_asset_id||picture.state!==item.media_selection_state;const cropDirty=JSON.stringify(crop)!==JSON.stringify(item.portrait_crop??null);
+  const intent=useRef<{body:string;init:RequestInit}|null>(null);const dirty=selected!==(item.selected_candidate_media_id??'')||JSON.stringify(frames)!==JSON.stringify(item.selected_frame_asset_ids)||availability!==(item.availability??'')||notes!==(item.internal_notes??'')||fresh!==item.fresh_material_required||confirmed!==item.media_confirmed||pictureDirty||cropDirty;
   useEffect(()=>{let current=true;Promise.all([api<Candidate>(`/api/v1/candidates/${item.candidate_id}`),readCandidateMedia(item.candidate_id)]).then(([profile,sources])=>{if(current){setCandidate(profile.data);setMedia(sources.data);}}).catch(reason=>{if(current)setError(errorMessage(reason));});return()=>{current=false;};},[item.candidate_id]);
   useEffect(()=>{if(!open)return;let current=true;api<CandidatePhoto[]>(`/api/v1/candidates/${encodeURIComponent(item.candidate_id)}/photos`).then(result=>{if(current)setPhotos(Array.isArray(result.data)?result.data:[]);}).catch(()=>{if(current)setPhotos([]);});return()=>{current=false;};},[open,item.candidate_id]);
   useEffect(()=>{onDirtyChange(item.id,dirty||busy||supportBusy||sourceBusy||removeReview);return()=>onDirtyChange(item.id,false);},[item.id,dirty,busy,supportBusy,sourceBusy,removeReview,onDirtyChange]);
@@ -161,10 +166,11 @@ function ProjectCandidate({item,actor,storageOrigin,canWrite,processing,open,onO
   const name=candidate?.facts.name??'Name not provided';
   /** Resolves only after the server saved; on failure the input stays and the error shows here. */
   async function persist(){setBusy(true);setError('');const body={row_version:item.row_version,selected_candidate_media_id:selected||null,selected_frame_asset_ids:frames,availability:availability||null,internal_notes:notes||null,fresh_material_required:fresh,media_confirmed:confirmed,
-      ...(pictureDirty?picture.state==='intentionally_empty'?{media_selection_state:'intentionally_empty' as const}:{portrait_asset_id:picture.asset,portrait_source:picture.source,media_selection_state:'pinned' as const}:{})};const serialized=JSON.stringify(body);if(intent.current?.body!==serialized)intent.current={body:serialized,init:mutation('PATCH',body)};
-    try{const result=await api<WorkspaceCandidate>(`/api/v1/workspace-candidates/${item.id}`,intent.current.init);intent.current=null;onSaved(result.data);}catch(reason){setError(errorMessage(reason));throw reason;}finally{setBusy(false);}}
+      ...(pictureDirty?picture.state==='intentionally_empty'?{media_selection_state:'intentionally_empty' as const}:{portrait_asset_id:picture.asset,portrait_source:picture.source,media_selection_state:'pinned' as const}:{}),
+      ...((pictureDirty||cropDirty)&&picture.state!=='intentionally_empty'&&picture.asset?{portrait_crop:crop}:{})};const serialized=JSON.stringify(body);if(intent.current?.body!==serialized)intent.current={body:serialized,init:mutation('PATCH',body)};
+    try{const result=await api<WorkspaceCandidate>(`/api/v1/workspace-candidates/${item.id}`,intent.current.init);intent.current=null;onSaved(result.data);if(pictureDirty)framing.refresh();}catch(reason){setError(errorMessage(reason));throw reason;}finally{setBusy(false);}}
   function save(event:React.FormEvent){event.preventDefault();void persist().catch(()=>undefined);}
-  function discard(){setSelected(item.selected_candidate_media_id??'');setFrames(item.selected_frame_asset_ids);setAvailability(item.availability??'');setNotes(item.internal_notes??'');setFresh(item.fresh_material_required);setConfirmed(item.media_confirmed);setPicture(savedPicture);intent.current=null;}
+  function discard(){setSelected(item.selected_candidate_media_id??'');setFrames(item.selected_frame_asset_ids);setAvailability(item.availability??'');setNotes(item.internal_notes??'');setFresh(item.fresh_material_required);setConfirmed(item.media_confirmed);setPicture(savedPicture);setCrop(item.portrait_crop??null);intent.current=null;}
   useUnsavedEditor(`pool:${item.id}`,{scope:`editor:pool:${item.id}`,label:`project choices for ${name}`,dirty,save:persist,discard});
   const requestClose=()=>{void confirmLeave({scope:`editor:pool:${item.id}`}).then(proceed=>{if(proceed)onOpenChange(false);});};
   function removalSaved(value:unknown){const result=value as{success?:unknown;affected_ids?:unknown}|null;if(!result||result.success!==true||!Array.isArray(result.affected_ids)||!result.affected_ids.includes(item.id))throw new Error('The project removal response could not be confirmed. Retry the same removal.');onRemoved(item.id);}
@@ -194,11 +200,14 @@ function ProjectCandidate({item,actor,storageOrigin,canWrite,processing,open,onO
       <form id={formId} onSubmit={save} className="stack-lg"><fieldset className="stack-lg" disabled={!canWrite||busy||supportBusy||sourceBusy||removeReview}>
         <section className="stack" aria-labelledby={`${formId}-picture`}><h3 id={`${formId}-picture`} className="eyebrow">Presentation picture</h3>
           <div className="picture-current"><ProjectPicture item={{portrait_asset_id:picture.asset,portrait_source:picture.source,portrait_crop:pictureDirty?null:item.portrait_crop,media_selection_state:picture.state}} processing={processing&&!pictureDirty}/><p className="small muted">Used on this project’s slides, PDF and PowerPoint. Library edits never change it.</p></div>
+          {picture.asset&&picture.source&&picture.state!=='intentionally_empty'&&(()=>{const state=framing.subjects.find(entry=>entry.asset_id===picture.asset);
+            return <PortraitFramingEditor key={picture.asset} assetId={picture.asset} source={picture.source} crop={crop} subject={framingSubject(state)} disabled={!canWrite||busy}
+              status={!framing.data||!framing.data.enabled?'unavailable':state?state.status:'pending'} natural={state?[state.width,state.height]:null} onChange={setCrop}/>;})()}
           <details className="picture-chooser"><summary>Change picture</summary>
             <fieldset className="picture-choices"><legend className="sr-only">Choose the presentation picture</legend>
-              {photos.map(photo=><label key={photo.id} className="picture-choice"><input type="radio" name={`${formId}-picture-choice`} checked={picture.state!=='intentionally_empty'&&picture.asset===photo.asset_id} onChange={()=>setPicture({asset:photo.asset_id,source:'photo',state:'pinned'})}/><img src={pictureUrl(photo.thumb_asset_id,'photo')} alt="" loading="lazy"/><span>Archive photo {photo.position}{photo.cover?' · cover':''}</span></label>)}
-              {frameChoices.map(choice=><label key={choice.asset} className="picture-choice"><input type="radio" name={`${formId}-picture-choice`} checked={picture.state!=='intentionally_empty'&&picture.asset===choice.asset} onChange={()=>setPicture({asset:choice.asset,source:'frame',state:'pinned'})}/><img src={pictureUrl(choice.asset,'frame')} alt="" loading="lazy"/><span>{choice.label}</span></label>)}
-              <label className="picture-choice picture-choice-none"><input type="radio" name={`${formId}-picture-choice`} checked={picture.state==='intentionally_empty'} onChange={()=>setPicture({asset:null,source:null,state:'intentionally_empty'})}/><span>No picture for this project</span></label>
+              {photos.map(photo=><label key={photo.id} className="picture-choice"><input type="radio" name={`${formId}-picture-choice`} checked={picture.state!=='intentionally_empty'&&picture.asset===photo.asset_id} onChange={()=>choosePicture({asset:photo.asset_id,source:'photo',state:'pinned'})}/><img src={pictureUrl(photo.thumb_asset_id,'photo')} alt="" loading="lazy"/><span>Archive photo {photo.position}{photo.cover?' · cover':''}</span></label>)}
+              {frameChoices.map(choice=><label key={choice.asset} className="picture-choice"><input type="radio" name={`${formId}-picture-choice`} checked={picture.state!=='intentionally_empty'&&picture.asset===choice.asset} onChange={()=>choosePicture({asset:choice.asset,source:'frame',state:'pinned'})}/><img src={pictureUrl(choice.asset,'frame')} alt="" loading="lazy"/><span>{choice.label}</span></label>)}
+              <label className="picture-choice picture-choice-none"><input type="radio" name={`${formId}-picture-choice`} checked={picture.state==='intentionally_empty'} onChange={()=>choosePicture({asset:null,source:null,state:'intentionally_empty'})}/><span>No picture for this project</span></label>
               {!photos.length&&!frameChoices.length&&<p className="small muted">This person has no frames or archive photos yet.</p>}
             </fieldset>
           </details>

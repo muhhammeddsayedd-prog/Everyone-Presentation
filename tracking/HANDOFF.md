@@ -1,6 +1,10 @@
 # Everyone Presentation Studio - current English-output handoff
 
-## Latest — 2026-11-17 Cycle 7 release candidate, staging-verified (feature/cycle-intake-scenes-floward)
+## Latest — 2026-11-29 Cycle 10 consistent portrait framing (cycle10/consistent-portraits, uncommitted)
+
+Template 1.4.3 + m29 + portrait_framing jobs built and verified locally; nothing hosted changed. Next exact action: owner approval of Phase 6, then the release steps in [tracking/handoffs/2026-11-29-cycle10-consistent-portraits.md](handoffs/2026-11-29-cycle10-consistent-portraits.md). Migration number is m29 (cycle10/candidate-profile owns m26–m28).
+
+## Earlier — 2026-11-17 Cycle 7 release candidate, staging-verified (feature/cycle-intake-scenes-floward)
 
 - 2026-11-17: pushed; staging stack `development/cycle7/staging-full/` (run-all.sh) — 13 journeys / 114 checks; fixes 3785cee6, c6bf5cec; m21 added (apply m15→m21). Next exact action: owner approval of §4 of docs/release/cycle7-release-candidate.md (production migrations, worker, web promotion, Settings, template 1.4.0, scene proposals). Appearance stays off pending a budget decision.
 

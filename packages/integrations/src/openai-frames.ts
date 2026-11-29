@@ -4,7 +4,7 @@ import { IntegrationError, record, safeIdentifier } from './errors.ts';
 import { requestMediaResponse, type OpenAIMediaConfig } from './openai-media.ts';
 import { validateFrameSelection } from './media-schema.ts';
 import type { FrameSelection, MediaProviderMetadata } from './media-types.ts';
-import { FRAME_SELECTION_PROMPT, FRAME_SELECTION_PROMPT_VERSION } from './prompts/frame-selection-v1.ts';
+import { FRAME_SELECTION_PROMPT, FRAME_SELECTION_PROMPT_VERSION } from './prompts/frame-selection-v2.ts';
 
 export const FRAME_VISION_LIMITS = Object.freeze({ samples: 12, frameBytes: 2 * 1024 * 1024, totalBytes: 24 * 1024 * 1024, dimension: 1280 });
 export const FRAME_TECHNICAL_REASONS = ['Clear frontal source frame.', 'Clear wider source frame.', 'Clear profile source frame.', 'Clear distinct source framing.'] as const;
