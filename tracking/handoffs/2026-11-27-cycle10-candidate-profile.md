@@ -14,6 +14,7 @@ Nothing is applied to any cloud database. No worker release. No deployment.
 | P7 | cb4d1131 | m29 + worker + provider adapter: stated profile values from introduction videos (quote evidence, never staff rows), tape duration; switch eps.candidate_asset_config.profile_extraction_version (null = off) |
 | P8a | 97d45546 | m30: appearance suggestions after every scan (one-person batch per scan job, no practical cap); switch eps.appearance_config.on_upload (default false) |
 | P8b | 3b95d5b4 | m31 + worker + adapter: appearance taxonomy/prompt v2 (eye colour, hair style, visible piercings); v1 jobs unchanged; switch = set prompt_version/taxonomy_version to the v2 pair |
+| Re-read | ca6a7925 | m32 + tools/cycle10/reread-profiles.mts: owner-run read of already stored transcripts (dry run default, --execute --max-usd, both prices; owner direct connection only) |
 | P5+P6 | 793aceec | m27 Library facets from the profile (25 new facets incl. height/weight/age bands); m28 slide height "178 cm", weight never on slides; lookup speed-up |
 
 ## Evidence (local only)
@@ -32,7 +33,7 @@ Nothing is applied to any cloud database. No worker release. No deployment.
 
 ## Remaining (in order)
 
-1. **P7 follow-ups.** Turn on with `update eps.candidate_asset_config set profile_extraction_version='1.0'` after the worker release. Re-reading already stored transcripts (cheap, text only) needs a small job path of its own; not built.
+1. **P7 follow-ups.** Turn on with `update eps.candidate_asset_config set profile_extraction_version='1.0'` after the worker release. Stored transcripts: run tools/cycle10/reread-profiles.mts (dry run first) after m32 and the extraction model are configured.
 2. **P8 done** (m30, m31). To enable after the worker release: appearance_config enabled + model + prices, on_upload=true, prompt_version='appearance-v2', taxonomy_version='appearance-taxonomy.v2'.
 3. **P9 slate text** behind a setting, off by default.
 4. Browser check of the profile panel and Library filters (needs a worktree with real node_modules, or merge into a
@@ -56,3 +57,5 @@ Nothing is applied to any cloud database. No worker release. No deployment.
 
 - P8a/P8b committed. Replica m15..m31: c10-profile 58, c10-library-facets 13, c10-slide-height 9, c10-video-profile 22, c10-appearance-upload 11, c10-appearance-v2 11; cycle 7/8 suite passes except a5. App gate green.
 - Remaining: P9 slate text (off by default), re-reading stored transcripts (needs a small job path), browser check of the profile panel and Library filters, release.
+
+- Stored-transcript reader committed (ca6a7925); replica c10-profile-reread 14 checks pass. Not run against any real database.
