@@ -151,11 +151,11 @@
   .assignment-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .assignment-frame-empty { display: grid; place-items: center; width: 100%; height: 100%; color: var(--color-text-muted); }
   .assignment-frame-empty svg { width: 20px; height: 20px; }
-  .assignment-body { display: grid; gap: 4px; min-width: 0; align-content: start; }
+  .assignment-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; align-content: start; }
   .assignment-body h5 { margin: 0; padding-right: 24px; font-size: var(--text-body); font-weight: var(--weight-semibold); display: flex; align-items: center; gap: 4px; overflow-wrap: anywhere; }
   .reviewed-mark { color: var(--color-success); display: inline-flex; }
   .reviewed-mark svg { width: 14px; height: 14px; }
-  .assignment-controls { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+  .assignment-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; min-width: 0; }
   .assignment-controls .menu-anchor { margin-left: auto; }
   .assignment-note-mark { color: var(--color-text-muted); display: inline-flex; }
   .assignment-note-mark svg { width: 16px; height: 16px; }
@@ -280,6 +280,8 @@
   .cast-results-list .cast-card-portrait { aspect-ratio: 1; font-size: 18px; }
   .cast-results-list .cast-card-flag { display: none; }
   .cast-library-embedded .facet-layout { grid-template-columns: 220px minmax(0, 1fr); }
+  /* Filters closed: the results take the whole width instead of sitting in the filter column */
+  .cast-library-embedded .facet-layout:has(> .facet-panel[hidden]) { grid-template-columns: minmax(0, 1fr); }
   @media (max-width: 1023px) { .facet-panel { position: static; max-height: none; } .cast-library-embedded .facet-layout { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 767px) { .cast-results-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cast-results-list .cast-card { grid-template-columns: 48px minmax(0, 1fr); } .cast-results-list .cast-card-actions { grid-column: 1 / -1; } }
 

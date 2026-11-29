@@ -107,22 +107,18 @@
   .workspace-frame .config-panel .candidate-row-summary > .candidate-availability { grid-area: availability; }
   .workspace-frame .config-panel .candidate-row-summary > .cluster { grid-area: attention; }
   .workspace-frame .config-panel .candidate-row-summary > .button { grid-area: edit; align-self: start; }
-  .workspace-frame .config-panel .tabs { overflow-x: auto; }
+  /* Tabs wrap onto a second row in a narrow panel instead of clipping the last tab */
+  .workspace-frame .config-panel .tabs { flex-wrap: wrap; overflow-x: visible; }
   .workspace-frame .config-panel-body { container: workspace-panel / inline-size; }
   @container workspace-panel (max-width: 720px) {
     .cast-library-embedded .facet-layout { grid-template-columns: minmax(0, 1fr); }
-    .cast-library-embedded .facet-panel { position: static; max-height: none; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
-    .cast-library-embedded .facet-panel > :is(.facet-head, .facet-group, .facet-toggle) { grid-column: 1 / -1; }
+    .cast-library-embedded .facet-panel { position: static; max-height: none; }
   }
   .workspace-frame .config-panel .drawer-inline { margin-inline: 0; }
 
   /* Drawers and dialogs opened from the panel must paint above the (sticky) stage */
   .workspace-frame .config-panel:has(.drawer, .modal, .modal-backdrop) { z-index: var(--z-drawer); }
-  /* With the panel beside the stage, a drawer opened from it covers the panel only, so its slide stays in view */
-  @media (min-width: 1024px) {
-    .workspace-frame .config-panel .drawer, .workspace-frame .config-panel .scrim { top: var(--topbar-height); left: var(--rail-width); right: auto; bottom: 0; width: var(--panel-width-wide); }
-    .workspace-frame .config-panel .drawer { border-left: 0; border-right: 1px solid var(--color-border); box-shadow: none; }
-  }
+  /* Drawers opened from the panel use the standard right-edge drawer (components.css), like every other drawer */
   /* Small frame tiles: the full-size link covers the tile instead of spilling out of it */
   .candidate-row .candidate-portrait, .candidate-row .frame-thumb { position: relative; }
   .candidate-row .candidate-portrait > a, .candidate-row .frame-thumb > a { position: absolute; inset: 0; overflow: hidden; color: transparent; font-size: 0; border-radius: inherit; }
@@ -144,7 +140,10 @@
 
   /* Casting: roles → slots → assignment rows, project candidates underneath */
   .workspace-frame .config-panel .casting-heading > div > p { display: none; }
-  .workspace-frame .config-panel .casting-board .board-tray { display: flex; flex-direction: column; gap: var(--space-5); }
+  /* One column in the panel; stretch so the roles use the panel's full width (the base grid aligns to start) */
+  .workspace-frame .config-panel .casting-board .board-tray { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-5); }
+  /* A wide panel shows the role cards side by side instead of one narrow column */
+  @container workspace-panel (min-width: 780px) { .workspace-frame .config-panel .casting-board .role-groups { grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); align-items: start; } }
   .workspace-frame .config-panel .casting-board .board-tray > aside { position: static; }
   .workspace-frame .config-panel .role-strip li { padding: 6px 6px 6px 10px; }
   .workspace-frame .config-panel .role-chip-meta { display: none; }

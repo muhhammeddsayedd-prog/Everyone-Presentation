@@ -22,7 +22,9 @@ test('vision request binds actual verified JPEGs to allowlisted IDs, technical r
     return response();
   });
   assert.equal(sent, 1); assert.deepEqual(result.result, selection()); assert.equal(result.metadata.input_sha256, input.input_hash); assert.equal(result.metadata.frame_input_sha256, frameVisionFingerprint(input.frames));
-  assert.equal(result.metadata.prompt_version, 'frame_selection_vision_v1'); assert.equal(result.metadata.sdk_version, '7.45.1'); assert.deepEqual(result.metadata.usage, { input_tokens: 10, output_tokens: 3, total_tokens: 13 }); assert.match(result.metadata.schema_sha256!, /^[a-f0-9]{64}$/u);
+  assert.equal(result.metadata.prompt_version, 'frame_selection_vision_v2');
+  // m29 accepts exactly this prompt (and v1): the database pins the hash, so a wording change needs a migration.
+  assert.equal(result.metadata.prompt_sha256, 'b6d101418c03d64a8d81dae1fcd1a7bd300df465560c03a529a5a6ac2f026a4f'); assert.equal(result.metadata.sdk_version, '7.45.1'); assert.deepEqual(result.metadata.usage, { input_tokens: 10, output_tokens: 3, total_tokens: 13 }); assert.match(result.metadata.schema_sha256!, /^[a-f0-9]{64}$/u);
   assert.doesNotMatch(JSON.stringify(result.metadata), /synthetic-api-key|data:image|bytes/u);
 });
 test('image identity, checksum, content, bounds and forbidden inputs fail before any provider request', async () => {

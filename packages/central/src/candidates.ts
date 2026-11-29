@@ -42,8 +42,9 @@ function candidateDto(value: unknown): Candidate {
 const fractionOk = (value: unknown, positive = false) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1 && (!positive || value > 0);
 function cropOk(value: unknown): boolean {
   if (value === null) return true;
-  const crop = exact(value, ['focal_x', 'focal_y']);
-  return fractionOk(crop.focal_x) && fractionOk(crop.focal_y);
+  const crop = exact(value, ['focal_x', 'focal_y'], ['zoom']);
+  return fractionOk(crop.focal_x) && fractionOk(crop.focal_y)
+    && (!Object.hasOwn(crop, 'zoom') || typeof crop.zoom === 'number' && Number.isFinite(crop.zoom) && crop.zoom >= 1 && crop.zoom <= 4);
 }
 /** Library search row: the profile plus card fields. */
 function libraryDto(value: unknown): LibraryCandidate {

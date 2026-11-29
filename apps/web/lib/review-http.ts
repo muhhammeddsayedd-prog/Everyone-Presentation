@@ -8,7 +8,7 @@ import { validateContract } from './validation';
 export function isReviewRoute(s: string[]): boolean {
   return s[0] === 'presentation-series' && (s.length === 1 || s.length === 2)
     || s[0] === 'ai-suggestions' && (s.length === 1 || s.length === 2)
-    || s[0] === 'workspaces' && (s.length === 3 && s[2] === 'review' || s.length === 4 && s[2] === 'review' && s[3] === 'fit'
+    || s[0] === 'workspaces' && (s.length === 3 && (s[2] === 'review' || s[2] === 'portrait-framing') || s.length === 4 && s[2] === 'review' && s[3] === 'fit'
       || s.length === 4 && s[2] === 'retirements' || s.length === 5 && s[2] === 'retirements' && s[4] === 'undo');
 }
 function invalid(): never { throw new DomainError('INVALID_REQUEST', 'Use the supported review route, method and bounded parameters.', 400); }
@@ -36,6 +36,10 @@ export async function handleReviewRequest(request: Request, s: string[], actor: 
     if (s[0] === 'workspaces' && s[2] === 'retirements' && s.length === 4) return json(await service.getCastingRetirement(actor, s[1], s[3]), metadata.requestId);
   }
   if (url.search) invalid();
+  // Safe to repeat (it queues only missing face detection), so it takes neither a body nor an Idempotency-Key.
+  if (s[0] === 'workspaces' && s[2] === 'portrait-framing' && s.length === 3 && method === 'POST') {
+    return json(await service.requestPortraitFraming(actor, s[1], { requestId: metadata.requestId, ...(metadata.clientType ? { clientType: metadata.clientType } : {}) }), metadata.requestId);
+  }
   const operation = s[0] === 'presentation-series' && s.length === 1 && method === 'POST' ? 'series-create'
     : s[0] === 'presentation-series' && s.length === 2 && method === 'PATCH' ? 'series-update'
     : s[0] === 'ai-suggestions' && s.length === 1 && method === 'POST' ? 'suggestion'

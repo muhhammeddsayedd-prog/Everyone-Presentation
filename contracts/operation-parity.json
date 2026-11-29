@@ -506,7 +506,9 @@
         "apps/web/components/WorkspaceReviewView.tsx",
         "apps/web/components/CastingRetirementReview.tsx",
         "apps/web/components/RetirementUndo.tsx",
-        "apps/web/components/ReviewSharingView.tsx"
+        "apps/web/components/ReviewSharingView.tsx",
+        "apps/web/components/workspace/usePortraitFraming.ts",
+        "apps/web/components/PortraitFramingEditor.tsx"
       ],
       "operations": [
         {
@@ -554,6 +556,12 @@
         {
           "operation": "request_workspace_review_fit",
           "domain_symbol": "requestWorkspaceReviewFit",
+          "domain_source": "packages/central/src/review.ts",
+          "http_source": "apps/web/lib/review-http.ts"
+        },
+        {
+          "operation": "request_portrait_framing",
+          "domain_symbol": "requestPortraitFraming",
           "domain_source": "packages/central/src/review.ts",
           "http_source": "apps/web/lib/review-http.ts"
         },

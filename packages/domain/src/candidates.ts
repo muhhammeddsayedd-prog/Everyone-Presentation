@@ -87,9 +87,14 @@ function fraction(value: unknown, positive = false): number {
 }
 export function parsePortraitCrop(value: unknown): PortraitCrop | null {
   if (value === null) return null;
-  // Only the focus point: any other key (a crop rectangle included) is refused, never silently ignored.
-  const item = object(value, ['focal_x', 'focal_y'], ['focal_x', 'focal_y']);
-  return { focal_x: fraction(item.focal_x), focal_y: fraction(item.focal_y) };
+  // Only the focus point and an optional zoom: any other key (a crop rectangle included) is refused, never silently ignored.
+  const item = object(value, ['focal_x', 'focal_y', 'zoom'], ['focal_x', 'focal_y']);
+  const crop: PortraitCrop = { focal_x: fraction(item.focal_x), focal_y: fraction(item.focal_y) };
+  if (Object.hasOwn(item, 'zoom')) {
+    if (typeof item.zoom !== 'number' || !Number.isFinite(item.zoom) || item.zoom < 1 || item.zoom > 4) invalid();
+    crop.zoom = item.zoom as number;
+  }
+  return crop;
 }
 /** Picture fields shared by add/update. A picture needs its source; intentionally empty names none. */
 function parsePicture(item: Record<string, unknown>): WorkspaceCandidatePicture {

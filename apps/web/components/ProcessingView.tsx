@@ -112,7 +112,7 @@ function WorkspaceDestination({ job }: { job: ProcessingJob }) {
 }
 
 const KIND_ICONS: Record<ProcessingJob['kind'], IconName> = { specs_extract: 'brief', candidate_scan: 'film', frame_extract: 'image', ai_suggestion: 'sparkle',
-  review_fit: 'checklist', presentation_render: 'slides', presentation_export: 'file', candidate_appearance: 'eye' };
+  review_fit: 'checklist', presentation_render: 'slides', presentation_export: 'file', candidate_appearance: 'eye', portrait_framing: 'image' };
 const OVERVIEW: { label: string; statuses: ProcessingStatus[]; tone: string }[] = [
   { label: 'In progress', statuses: ['queued', 'running'], tone: 'running' }, { label: 'Needs input', statuses: ['waiting_for_input'], tone: 'waiting_for_input' },
   { label: 'Failed', statuses: ['failed'], tone: 'failed' }, { label: 'Completed', statuses: ['succeeded'], tone: 'succeeded' }];

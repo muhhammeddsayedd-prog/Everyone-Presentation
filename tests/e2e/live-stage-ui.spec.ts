@@ -10,7 +10,7 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const requirements = (age: string | null) => ({ age_range: age, gender_requirement: null, appearance_performance: null, languages: [], accents: [], skills: [], scene_references: [], shoot_dates: [], location: null, availability_requirements: null, other_instructions: null });
 const facts = (name: string, casting: string) => ({ name, casting_id: casting, age_or_range: '41', stated_gender: null, height_measurements: '182 cm', languages: ['Arabic'], accents: [], skills_experience: 'Commercials', city: 'Cairo', previous_projects_roles: null, classification: null });
 
-interface Options { failRoles?: number; failProfile?: number; strict?: boolean; noEditorialSeries?: boolean; captioned?: boolean; agency?: boolean }
+interface Options { failRoles?: number; failProfile?: number; strict?: boolean; noEditorialSeries?: boolean; captioned?: boolean; agency?: boolean; framed?: boolean }
 const LOGO = id(40), AGENCY = id(41);
 async function workspace(page: Page, options: Options = {}) {
   let revision = 3; let rowVersion = 4; let failRoles = options.failRoles ?? 0; let failProfile = options.failProfile ?? 0;
@@ -18,7 +18,7 @@ async function workspace(page: Page, options: Options = {}) {
   const assignments = [
     { id: A1, workspace_id: W, slot_id: S1, workspace_candidate_id: PL1, position: 'main', shortlist_included: true, presentation_notes: 'Saved note', internal_notes: null, slide_wording: {}, sort_order: 0, row_version: 1, archived: false },
     { id: A2, workspace_id: W, slot_id: S1, workspace_candidate_id: PL2, position: 'option', shortlist_included: false, presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: 1, row_version: 1, archived: false }];
-  const writes: { path: string; body: Record<string, unknown> }[] = [];
+  const writes: { path: string; body: Record<string, unknown> }[] = []; const framingCalls: string[] = [];
   const series = (sid: string, title: string, version: string) => ({ id: sid, workspace_id: W, title, output_type: 'selection', audience_preset_id: id(30), audience_snapshot: { id: id(30), key: 'client', label: 'Client', scope: 'external', archived: false, settings: {}, row_version: 1 },
     template_key: 'everyone-casting', template_version: version, template_content_sha256: 'x', font_key: 'x', latest_ready_version_id: null, latest_ready_version_no: null, archived: false, row_version: 1 });
   const current = () => ({ id: W, project_id: P, module: 'casting', title: 'Synthetic Spring Campaign', active_output: 'selection', row_version: rowVersion, draft_revision: revision, has_unpublished_changes: true, logo_asset_id: null, logo_placement: 'cover', created_at: stamp, updated_at: stamp,
@@ -38,11 +38,16 @@ async function workspace(page: Page, options: Options = {}) {
     if (method === 'GET' && path === `/api/v1/roles/${R1}/slots`) return list([{ id: S1, role_id: R1, label: 'Father', sort_order: 0, row_version: 1, archived: false }]);
     if (method === 'GET' && path === `/api/v1/roles/${R2}/slots`) return list([{ id: S2, role_id: R2, label: 'Kid 1', sort_order: 0, row_version: 1, archived: false }]);
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/candidates`) return list([
-      { id: PL1, workspace_id: W, candidate_id: C1, selected_candidate_media_id: M1, selected_frame_asset_ids: [F1, F2], availability: 'Available 12–14 Dec', fresh_material_required: false, media_confirmed: true, internal_notes: null, row_version: 1 },
+      { id: PL1, workspace_id: W, candidate_id: C1, selected_candidate_media_id: M1, selected_frame_asset_ids: [F1, F2], availability: 'Available 12–14 Dec', fresh_material_required: false, media_confirmed: true, internal_notes: null, row_version: 1,
+        ...(options.framed ? { portrait_asset_id: F1, portrait_source: 'frame', portrait_crop: null, media_selection_state: 'pinned' } : {}) },
       { id: PL2, workspace_id: W, candidate_id: C2, selected_candidate_media_id: null, selected_frame_asset_ids: [], availability: null, fresh_material_required: false, media_confirmed: false, internal_notes: null, row_version: 1 }]);
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/assignments`) return list(assignments);
     // A 1.3.0 series and an earlier-template one: the stage offers 1.3.0/1.4.0 series and draws each in its own template.
-    if (method === 'GET' && path === '/api/v1/presentation-series') return list(options.agency ? [series(id(20), 'Agency selection', '1.4.2')] : options.captioned ? [series(id(19), 'Captioned selection', '1.4.1'), series(SER12, 'Editorial selection', '1.3.0')] : options.noEditorialSeries ? [series(SER11, 'Client selection', '1.1.0')] : [series(SER12, 'Editorial selection', '1.3.0'), series(SER11, 'Client selection', '1.1.0')]);
+    // 1.4.3: Actor One's pinned frame has a detected face; the stage frames it like the deck (house face size and eye line).
+    if (method === 'POST' && path === `/api/v1/workspaces/${W}/portrait-framing`) { framingCalls.push(path);
+      return ok({ enabled: true, detector_version: 'portrait-subject.v1', portraits: 1, framed: 1, no_face: 0, pending: 0, queued_jobs: 0,
+        subjects: [{ asset_id: F1, status: 'found', width: 1080, height: 1350, face: [430, 180, 140, 112], eyes: [[470, 225], [530, 225]] }] }); }
+    if (method === 'GET' && path === '/api/v1/presentation-series') return list(options.framed ? [series(id(21), 'Framed selection', '1.4.3')] : options.agency ? [series(id(20), 'Agency selection', '1.4.2')] : options.captioned ? [series(id(19), 'Captioned selection', '1.4.1'), series(SER12, 'Editorial selection', '1.3.0')] : options.noEditorialSeries ? [series(SER11, 'Client selection', '1.1.0')] : [series(SER12, 'Editorial selection', '1.3.0'), series(SER11, 'Client selection', '1.1.0')]);
     if (method === 'GET' && path === '/api/v1/settings') return ok({ template_version: options.agency ? '1.4.2' : options.captioned ? '1.4.1' : options.noEditorialSeries ? '1.1.0' : '1.3.0', default_timezone: 'Africa/Cairo', row_version: 1 });
     if (method === 'GET' && path === `/api/v1/candidates/${C1}/media`) return list([{ id: M1, candidate_id: C1, source_asset_id: V1, preview_asset_id: null, transcript_asset_id: null, original_transcript: null, languages: ['ar'],
       available_frames: [F1, F2].map((asset_id, n) => ({ asset_id, source_asset_id: V1, timestamp_ms: 1000 * (n + 1), width: 1080, height: 1350, quality_flags: [] })), selected_frame_asset_ids: [F1, F2], processing_issues: [], row_version: 1 }]);
@@ -64,7 +69,7 @@ async function workspace(page: Page, options: Options = {}) {
     return fail(404);
   });
   const remote = (index: number, notes: string) => { assignments[index].presentation_notes = notes; assignments[index].row_version++; revision++; rowVersion++; };
-  return { errors, writes, assignments, reads, bump: (notes: string) => remote(0, notes), bumpOther: (notes: string) => remote(1, notes) };
+  return { errors, writes, framingCalls, assignments, reads, bump: (notes: string) => remote(0, notes), bumpOther: (notes: string) => remote(1, notes) };
 }
 const base = `/projects/${P}/casting/${W}`;
 const stage = (page: Page) => page.getByRole('region', { name: 'Slide preview' });
@@ -297,4 +302,20 @@ test('a 1.4.2 series draws the client logo lower right and the agency logo lower
   await expect(branding.getByRole('button', { name: 'Replace agency logo' })).toBeVisible(); await expect(branding.getByRole('button', { name: 'Remove agency logo' })).toBeVisible();
   await branding.scrollIntoViewIfNeeded(); await branding.screenshot({ path: testInfo.outputPath('agency-branding.png') });
   expect(model.errors).toEqual([]);
+});
+
+test('a 1.4.3 series frames the pinned portrait to the house face size on the live stage; other templates never ask for framing', async ({ page }) => {
+  const model = await workspace(page, { framed: true }); await page.goto(`${base}/organize`);
+  await expect(page.getByLabel('Preview as')).toHaveValue(id(21));
+  await expect(stage(page).getByText(/Draft preview in Everyone Film Editorial 1\.4\.3/)).toBeVisible();
+  await strip(page).getByRole('button', { name: 'Slide 2 of 5: Synthetic Actor One' }).click();
+  // The zoomed crop is drawn as the exact source rectangle (absolute img larger than its slot), not object-fit.
+  const portrait = page.locator('.stage-frame .ef-slide[data-layout="cast_main_backup"] .ef-role-frame img').first();
+  await expect(portrait).toHaveAttribute('style', /position:absolute/u);
+  const scale = await portrait.evaluate(img => img.getBoundingClientRect().height / img.parentElement!.getBoundingClientRect().height);
+  expect(scale).toBeGreaterThan(1.5);
+  expect(model.framingCalls.length).toBeGreaterThan(0); expect(model.errors).toEqual([]);
+  const other = await workspace(page, { captioned: true }); await page.goto(`${base}/organize`);
+  await expect(stage(page).getByText(/Draft preview in Everyone Film Editorial 1\.4\.1/)).toBeVisible();
+  expect(other.framingCalls).toEqual([]);
 });

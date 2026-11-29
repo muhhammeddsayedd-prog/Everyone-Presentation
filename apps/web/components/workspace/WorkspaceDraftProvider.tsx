@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
+import { usePortraitFraming } from './usePortraitFraming';
 import type { Candidate, CandidateMedia, WorkspaceCandidate } from '../../../../packages/domain/src/candidate-types';
 import type { Assignment, CastingOutput } from '../../../../packages/domain/src/casting-types';
 import type { PresentationSeries } from '../../../../packages/domain/src/review-types';
@@ -209,8 +210,14 @@ export function WorkspaceDraftProvider({ enabled, workspaceId, projectId, canRea
     }
   }, [selection]);
 
-  const source = useMemo<DraftSource | null>(() => loaded && { ...loaded, project, workspace: { id: workspace.id, logo_asset_id: workspace.logo_asset_id, agency_logo_asset_id: workspace.agency_logo_asset_id ?? null, logo_placement: workspace.logo_placement, draft_revision: loaded.revision } },
-    [loaded, project, workspace.id, workspace.logo_asset_id, workspace.agency_logo_asset_id, workspace.logo_placement]);
+  // 1.4.3 framing geometry for the preview, only when a 1.4.3 deck can be drawn here (a series on 1.4.3, or the Studio
+  // default for a project without one): the request queues detection, so it is never sent just because a page opened.
+  // Asked again whenever the saved draft changes (a picture may have been pinned).
+  const framed = enabled && (series.some(row => row.template_version === '1.4.3') || !series.length && defaultTemplate === '1.4.3');
+  const framing = usePortraitFraming(workspace.id, framed); const refreshFraming = framing.refresh;
+  useEffect(() => { if (framed) refreshFraming(); }, [framed, workspace.draft_revision, refreshFraming]);
+  const source = useMemo<DraftSource | null>(() => loaded && { ...loaded, project, portraitSubjects: framing.subjects, workspace: { id: workspace.id, logo_asset_id: workspace.logo_asset_id, agency_logo_asset_id: workspace.agency_logo_asset_id ?? null, logo_placement: workspace.logo_placement, draft_revision: loaded.revision } },
+    [loaded, project, framing.subjects, workspace.id, workspace.logo_asset_id, workspace.agency_logo_asset_id, workspace.logo_placement]);
   const value = useMemo<DraftContextValue>(() => ({ enabled, status, error, stale, refreshing, source, series, defaultTemplate, profilesReadable: canReadProfiles, output: workspace.active_output, overlay, selection, setDraft, clearDraft, refresh, select, sceneFocus, setSceneFocus }),
     [enabled, status, error, stale, refreshing, source, series, defaultTemplate, canReadProfiles, workspace.active_output, overlay, selection, setDraft, clearDraft, refresh, select, sceneFocus]);
   return <Context.Provider value={value}>{children}</Context.Provider>;

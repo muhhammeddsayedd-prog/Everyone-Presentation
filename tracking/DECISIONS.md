@@ -465,6 +465,17 @@ Owner brief and plan of 2026-11-16 (endpoint: tested release candidate; hosted s
 - Worker runtime login surface must stay exactly the 12 hosted operations: no function in `eps` may be granted to PUBLIC (m20 helpers granted to their owner roles; test `z-compat-runtime`).
 - Staging: no isolated hosted resource exists and the worker/hosted web are pinned to production; staging evidence comes from a local stack with the real Supabase service images. A hosted staging needs a Supabase branch (or project), a reviewed `EPS_RELEASE_MODE=staging` allow-list, and staging n8n/Vercel deployments.
 
+## 2026-11-29 Cycle 10 — consistent portrait framing (template 1.4.3, m29)
+
+- Owner request (2026-11-26): every portrait in a casting deck at the same face size and eye line, matching the supplied reference sheets; owner chose the recommended defaults (local face detector in the worker, standard measured from the references, archive photos in the deck left as today).
+- House standard: detected face box = 0.34 of the portrait slot height, eye line 0.32 from the top, eyes centred (reference sheets measured 0.30–0.39 and 0.24–0.37). Enlargement up to 3x source pixels onto the 1920x1080 canvas (real introductions are often 800x480 full-length). Limits beyond tolerance are named (close / low_resolution / edge), never hidden by padding or invented pixels.
+- Framing is computed by the template (1.4.3 framing.ts) from stored face geometry, so preview, PDF and PowerPoint share one rule; saved versions keep their frozen crops. A person-specific crop (focal + zoom 1–4) always wins over automatic framing; a new picture starts automatic.
+- Detector: OpenCV Zoo YuNet 2023mar (MIT), pinned by size and SHA-256, run natively in the sandbox with onnxruntime-node 1.31.1. Technical geometry only: no identity, comparison or appearance attributes. No AI provider or per-image cost.
+- AI frame selection prompt v2 puts the frontal head-and-shoulders view first (the default portrait); v1 stays accepted during rollout.
+- Migration number m29 (not m26): the cycle 10 candidate-profile branch owns m26–m28; m29 checks for m25b by presence and is rehearsed in either order with m26–m28.
+- Studio default is not changed by m29; on staging 1.4.3 is chosen per series because the database is shared with production.
+- Staging: no isolated hosted resource exists and the worker/hosted web are pinned to production; staging evidence comes from a local stack with the real Supabase service images. A hosted staging needs a Supabase branch (or project), a reviewed `EPS_RELEASE_MODE=staging` allow-list, and staging n8n/Vercel deployments.
+
 ## 2026-11-26 Cycle 10 — candidate profile (C10-001)
 
 Owner decisions; plan in `development/cycle10/candidate-profile/PLAN.md`.
@@ -475,3 +486,10 @@ Owner decisions; plan in `development/cycle10/candidate-profile/PLAN.md`.
 - **Inference rule unchanged:** measurements, sizes, weight and age are never guessed from appearance. They come from what the person says, slate text, or staff. Appearance observations stay suggestions until confirmed.
 - **AI:** wider transcript extraction on new uploads; appearance analysis on every upload with an open budget (no spend cap); slate text reading allowed (off by default; the owner expects none in the tapes).
 - **Deferred:** the first-time scan of the 8,192 archive videos (6,286 people, estimated $170–400) waits until the owner asks.
+
+## 2026-11-29 Cycle 10 — automatic duplicate merging (m30, owner decisions)
+
+- An upload merges into an existing person automatically only on a strong match: the same video file (sha256) is already on that person, or the casting ID stated in the video is that person's casting ID. A name-only match still goes to a person ("Same person?" on the profile); a face check for name matches is phase 2. Reason: names repeat; a wrong merge mixes two people's data.
+- Combined facts: the newest value wins, except a value staff typed by hand or confirmed as Reviewed, which always wins; an empty value never replaces a supplied one; languages/accents combine (unique ignoring case); the casting ID stays the kept person's. Filling a gap on a Reviewed profile changes its facts, so it then needs a fresh confirmation.
+- One copy per video file per person: later copies stay stored (saved versions may reference them) but are hidden from the profile, the Library card and project defaults; project picks move to the first copy (same frame times, else the kept choice). No "duplicate" badge in the Library.
+- "Link to this profile" (now "Merge into this profile") also combines facts, hides repeat videos and moves archive photos, archive labels and appearance observations. The API/MCP contract is unchanged: an upload that names no person but reports `tape_added` was merged automatically.

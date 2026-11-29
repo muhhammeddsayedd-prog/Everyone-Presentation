@@ -137,6 +137,8 @@ export async function workerContextFiles() {
   for (const weight of ['Extralight', 'Light', 'Regular', 'Medium', 'Semibold', 'Bold']) files.push(`apps/web/public/fonts/GeneralSans-${weight}.ttf`);
   files.push('apps/web/public/fonts/GeneralSans-LICENSE.txt');
   for (const name of ['casting-placeholder.png', 'everyone-wordmark.png']) files.push(`apps/web/public/templates/everyone-film/${name}`);
+  // Portrait framing: the pinned YuNet face detector (MIT) and its licence; the task verifies the model's SHA-256 before use.
+  for (const name of ['face_detection_yunet_2023mar.onnx', 'face_detection_yunet-LICENSE.txt']) files.push(`apps/worker/models/${name}`);
   const results = [];
   for (const relative of [...new Set(files)].sort()) {
     const target = path.join(ROOT, relative); const info = await lstat(target);

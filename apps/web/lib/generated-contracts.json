@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "acb3c79b46c779526a10920908bc456255b6a8db51aac38d12f5a34f21ed145e",
+  "x-source-sha256": "6a248894c1d3bacefb178ceb87cf0a9ad9c0bad0b4c8312d8f3f17dc064ec1df",
   "$defs": {
     "Id": {
       "type": "string",
@@ -4429,7 +4429,8 @@
             "presentation_render",
             "presentation_export",
             "review_fit",
-            "candidate_appearance"
+            "candidate_appearance",
+            "portrait_framing"
           ]
         },
         "status": {
@@ -6587,7 +6588,8 @@
             "1.3.0",
             "1.4.0",
             "1.4.1",
-            "1.4.2"
+            "1.4.2",
+            "1.4.3"
           ]
         }
       },
@@ -6645,7 +6647,7 @@
     "PortraitCrop": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Focus point (0..1 of width/height), used identically by preview, PDF and PowerPoint. No other keys (no crop rectangle).",
+      "description": "Focus point (0..1 of width/height) and optional zoom, used identically by preview, PDF and PowerPoint. No other keys (no crop rectangle).",
       "properties": {
         "focal_x": {
           "type": "number",
@@ -6656,11 +6658,161 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "zoom": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 4,
+          "description": "Optional zoom of the person-specific crop: 1 = the plain cover crop, up to 4. Drawn by template 1.4.3 and later."
         }
       },
       "required": [
         "focal_x",
         "focal_y"
+      ]
+    },
+    "PortraitSubject": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where the face is in one pinned project portrait (technical cropping geometry, never identity). face and eyes are in thousandths (0..1000) of the picture's width/height; both are null unless status is found, and eyes may be null even then.",
+      "properties": {
+        "asset_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "found",
+            "none",
+            "pending"
+          ],
+          "description": "found = a face was detected; none = no face (plain cover crop); pending = detection queued, running or not available."
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096,
+          "description": "Picture width in pixels"
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096,
+          "description": "Picture height in pixels"
+        },
+        "face": {
+          "anyOf": [
+            {
+              "type": "array",
+              "description": "[x, y, width, height] of the face box",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "eyes": {
+          "anyOf": [
+            {
+              "type": "array",
+              "description": "[[x, y], [x, y]] eye points",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "asset_id",
+        "status",
+        "width",
+        "height",
+        "face",
+        "eyes"
+      ]
+    },
+    "PortraitFraming": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Portrait framing state of a project's pinned portraits (active cast). framed + no_face + pending equals the number of subjects; queued_jobs counts detection jobs created by this call (0 when detection is disabled).",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether face detection is switched on; when false nothing is queued and pictures use their plain cover crop."
+        },
+        "detector_version": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^portrait-subject\\.v[1-9][0-9]{0,3}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "portraits": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "framed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "no_face": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "pending": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "queued_jobs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "subjects": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/PortraitSubject"
+          }
+        }
+      },
+      "required": [
+        "enabled",
+        "detector_version",
+        "portraits",
+        "framed",
+        "no_face",
+        "pending",
+        "queued_jobs",
+        "subjects"
       ]
     },
     "WorkspaceCandidateAdded": {

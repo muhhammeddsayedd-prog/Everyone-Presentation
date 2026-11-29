@@ -9637,6 +9637,81 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ReviewFitRequest'
+  /workspaces/{workspace_id}/portrait-framing:
+    post:
+      operationId: request_portrait_framing
+      summary: Find the face in every pinned project portrait for consistent framing
+      description: Find the face in every pinned project portrait so template 1.4.3 frames them all to one face size and eye line. Queues detection
+        only where it is missing; safe to repeat. Returns counts and each picture's face geometry.
+      tags:
+      - review
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/PortraitFraming'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.write
+      x-mcp-exposed: true
+      x-shared-service-operation: request_portrait_framing
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
   /workspaces/{workspace_id}/retirements/{resource_id}:
     get:
       operationId: get_casting_retirement
@@ -10068,8 +10143,8 @@ paths:
   /versions/{version_id}/pptx/content:
     get:
       operationId: get_version_pptx_content
-      summary: Compose an editable PowerPoint of a Ready Everyone Film editorial (template 1.2.0, 1.3.0, 1.4.0, 1.4.1 or 1.4.2) version from its
-        frozen content, using the caller's own version and media access
+      summary: Compose an editable PowerPoint of a Ready Everyone Film editorial (template 1.2.0, 1.3.0, 1.4.0, 1.4.1, 1.4.2 or 1.4.3) version
+        from its frozen content, using the caller's own version and media access
       tags:
       - versions
       responses:
@@ -11364,10 +11439,10 @@ paths:
         required: true
         schema:
           $ref: '#/components/schemas/Id'
-      description: 'Build the editable PowerPoint of a Ready version saved with the Everyone Film editorial template (1.2.0, 1.3.0, 1.4.0, 1.4.1
-        or 1.4.2), from the same frozen content as its PDF, using only the caller''s own version and media access. Returns the slide count, size
-        and filename of the verified build and download_url: the in-app content route that requires the same signed-in user (no bearer or public
-        URL). Open it in a browser signed in to the app; it is rebuilt from the same frozen content on download. Retained 1.0.0/1.1.0 versions
+      description: 'Build the editable PowerPoint of a Ready version saved with the Everyone Film editorial template (1.2.0, 1.3.0, 1.4.0, 1.4.1,
+        1.4.2 or 1.4.3), from the same frozen content as its PDF, using only the caller''s own version and media access. Returns the slide count,
+        size and filename of the verified build and download_url: the in-app content route that requires the same signed-in user (no bearer or
+        public URL). Open it in a browser signed in to the app; it is rebuilt from the same frozen content on download. Retained 1.0.0/1.1.0 versions
         return PPTX_TEMPLATE_UNSUPPORTED; unfinished versions return PRESENTATION_NOT_READY. Nothing is stored or shared.'
   /candidates/{candidate_id}/photos:
     get:
@@ -16308,6 +16383,7 @@ components:
           - presentation_export
           - review_fit
           - candidate_appearance
+          - portrait_framing
         status:
           type: string
           enum:
@@ -17683,6 +17759,7 @@ components:
           - 1.4.0
           - 1.4.1
           - 1.4.2
+          - 1.4.3
       required:
       - version_id
       - download_url
@@ -17725,7 +17802,8 @@ components:
     PortraitCrop:
       type: object
       additionalProperties: false
-      description: Focus point (0..1 of width/height), used identically by preview, PDF and PowerPoint. No other keys (no crop rectangle).
+      description: Focus point (0..1 of width/height) and optional zoom, used identically by preview, PDF and PowerPoint. No other keys (no crop
+        rectangle).
       properties:
         focal_x:
           type: number
@@ -17735,9 +17813,120 @@ components:
           type: number
           minimum: 0
           maximum: 1
+        zoom:
+          type: number
+          minimum: 1
+          maximum: 4
+          description: 'Optional zoom of the person-specific crop: 1 = the plain cover crop, up to 4. Drawn by template 1.4.3 and later.'
       required:
       - focal_x
       - focal_y
+    PortraitSubject:
+      type: object
+      additionalProperties: false
+      description: Where the face is in one pinned project portrait (technical cropping geometry, never identity). face and eyes are in thousandths
+        (0..1000) of the picture's width/height; both are null unless status is found, and eyes may be null even then.
+      properties:
+        asset_id:
+          $ref: '#/components/schemas/Id'
+        status:
+          type: string
+          enum:
+          - found
+          - none
+          - pending
+          description: found = a face was detected; none = no face (plain cover crop); pending = detection queued, running or not available.
+        width:
+          type: integer
+          minimum: 1
+          maximum: 4096
+          description: Picture width in pixels
+        height:
+          type: integer
+          minimum: 1
+          maximum: 4096
+          description: Picture height in pixels
+        face:
+          anyOf:
+          - type: array
+            description: '[x, y, width, height] of the face box'
+            minItems: 4
+            maxItems: 4
+            items:
+              type: integer
+              minimum: 0
+              maximum: 1000
+          - type: 'null'
+        eyes:
+          anyOf:
+          - type: array
+            description: '[[x, y], [x, y]] eye points'
+            minItems: 2
+            maxItems: 2
+            items:
+              type: array
+              minItems: 2
+              maxItems: 2
+              items:
+                type: integer
+                minimum: 0
+                maximum: 1000
+          - type: 'null'
+      required:
+      - asset_id
+      - status
+      - width
+      - height
+      - face
+      - eyes
+    PortraitFraming:
+      type: object
+      additionalProperties: false
+      description: Portrait framing state of a project's pinned portraits (active cast). framed + no_face + pending equals the number of subjects;
+        queued_jobs counts detection jobs created by this call (0 when detection is disabled).
+      properties:
+        enabled:
+          type: boolean
+          description: Whether face detection is switched on; when false nothing is queued and pictures use their plain cover crop.
+        detector_version:
+          anyOf:
+          - type: string
+            pattern: ^portrait-subject\.v[1-9][0-9]{0,3}$
+          - type: 'null'
+        portraits:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        framed:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        no_face:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        pending:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        queued_jobs:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        subjects:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/PortraitSubject'
+      required:
+      - enabled
+      - detector_version
+      - portraits
+      - framed
+      - no_face
+      - pending
+      - queued_jobs
+      - subjects
     WorkspaceCandidateAdded:
       type: object
       additionalProperties: false

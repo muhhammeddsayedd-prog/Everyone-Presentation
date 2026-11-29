@@ -2,6 +2,7 @@ import type { Actor, AudiencePreset, MutationContext, Page } from './types.ts';
 import type { Assignment, AssignmentPosition, CastingOutput, SlideWordingField } from './casting-types.ts';
 import type { CandidateFacts } from './candidate-types.ts';
 import type { RoleRequirements } from './specs-types.ts';
+import type { PortraitFramingResult } from './portrait-framing.ts';
 
 export interface TemplateIdentity { key: string; version: string; content_sha256: string; font_key: string }
 export interface PresentationSeries {
@@ -31,7 +32,13 @@ export interface ReviewSlide {
  * `slides[n]` belongs to `slides[n]` of the review (cover excluded). */
 export type PictureState = 'unset' | 'pinned' | 'intentionally_empty';
 /** `focal` is the crop focus in thousandths of width/height (integers keep canonical hashing exact). */
-export interface PresentationPortrait { asset_id: string; source: 'frame' | 'photo'; width: number; height: number; sha256: string; focal: [number, number] }
+/** 1.4.3 series only (absent from every earlier snapshot): how the portrait is framed. `manual` = the person-specific
+ * crop (`focal` + `zoom`), `auto` = house framing from the detected face (`subject`), `pending` = face detection not
+ * finished, `no_face` = no face found (both drawn with the default focus). Integers in thousandths. */
+export type PortraitFraming = 'manual' | 'auto' | 'pending' | 'no_face';
+export interface PortraitSubjectGeometry { face: [number, number, number, number]; eyes: [[number, number], [number, number]] | null }
+export interface PresentationPortrait { asset_id: string; source: 'frame' | 'photo'; width: number; height: number; sha256: string; focal: [number, number];
+  framing?: PortraitFraming; zoom?: number; subject?: PortraitSubjectGeometry }
 export interface PresentationSlideContext { role_note: string | null; slot_note: string | null; picture_state: PictureState | null; portrait: PresentationPortrait | null }
 export interface PresentationOccurrence {
   occurrence_id: string; role_id: string; display_title: string | null; setting_override: string | null; presentation_note: string | null;
@@ -82,6 +89,9 @@ export interface ReviewOperations {
   updatePresentationSeries(actor: Actor, seriesId: string, input: SeriesPatch, context: ReviewMutationContext): Promise<PresentationSeries>;
   getWorkspaceReview(actor: Actor, workspaceId: string, options: ReviewOptions): Promise<WorkspaceReview>;
   requestWorkspaceReviewFit(actor: Actor, workspaceId: string, input: ReviewFitRequest, context: ReviewMutationContext): Promise<ReviewJobAccepted>;
+  /** Queue face detection for the project's pinned portraits that lack it (safe to repeat; no idempotency key) and
+   * report every picture's geometry for template 1.4.3 framing. */
+  requestPortraitFraming(actor: Actor, workspaceId: string, context?: MutationContext): Promise<PortraitFramingResult>;
   createAiSuggestion(actor: Actor, input: AiSuggestionCreate, context: ReviewMutationContext): Promise<ReviewJobAccepted>;
   getAiSuggestion(actor: Actor, suggestionId: string): Promise<AiSuggestion>;
   getCastingRetirement(actor: Actor, workspaceId: string, resourceId: string): Promise<CastingRetirement>;

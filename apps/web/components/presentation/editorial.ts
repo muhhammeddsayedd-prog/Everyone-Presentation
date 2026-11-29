@@ -4,15 +4,17 @@ import slotRegistry from '../../../../packages/templates/versions/1.3.0/registry
 import referenceRegistry from '../../../../packages/templates/versions/1.4.0/registry.json';
 import captionedRegistry from '../../../../packages/templates/versions/1.4.1/registry.json';
 import agencyRegistry from '../../../../packages/templates/versions/1.4.2/registry.json';
+import framedRegistry from '../../../../packages/templates/versions/1.4.3/registry.json';
 import { composeCastingDeck as composeEditorial } from '../../../../packages/templates/versions/1.2.0/compose-casting';
 import { composeCastingDeck as composeSlots } from '../../../../packages/templates/versions/1.3.0/compose-casting';
 import { composeCastingDeck as composeReference } from '../../../../packages/templates/versions/1.4.0/compose-casting';
 import { composeCastingDeck as composeCaptioned } from '../../../../packages/templates/versions/1.4.1/compose-casting';
 import { composeCastingDeck as composeAgency } from '../../../../packages/templates/versions/1.4.2/compose-casting';
+import { composeCastingDeck as composeFramed } from '../../../../packages/templates/versions/1.4.3/compose-casting';
 import type { Deck, EditorialTemplate } from '../EditorialSlide';
 
 type DeckInput = Pick<WorkspaceReview, 'cover' | 'slides' | 'output_type' | 'presentation'>;
-/** Each composer ignores options it does not use (1.4.0 and later add the version number to the cover title; 1.4.2 sizes the agency logo). */
+/** Each composer ignores options it does not use (1.4.0 and later add the version number to the cover title; 1.4.2 and 1.4.3 size the agency logo). */
 type Options = Parameters<typeof composeEditorial>[1] & { versionNumber?: number; agencyNatural?: readonly [number, number] };
 /** Registered Everyone Film editorial templates a saved version can carry, each with its own composer. */
 const TEMPLATES: { registry: typeof editorialRegistry; version: EditorialTemplate; compose: (review: DeckInput, options?: Options) => Deck }[] = [
@@ -21,6 +23,7 @@ const TEMPLATES: { registry: typeof editorialRegistry; version: EditorialTemplat
   { registry: referenceRegistry, version: '1.4.0', compose: (review, options) => composeReference(review, options) as unknown as Deck },
   { registry: captionedRegistry, version: '1.4.1', compose: (review, options) => composeCaptioned(review, options) as unknown as Deck },
   { registry: agencyRegistry, version: '1.4.2', compose: (review, options) => composeAgency(review, options) as unknown as Deck },
+  { registry: framedRegistry, version: '1.4.3', compose: (review, options) => composeFramed(review, options) as unknown as Deck },
 ];
 /** The editorial template matching a saved identity exactly (key, version and content hash), if any. */
 export function editorialTemplateOf(identity: { key?: string; version?: string; content_sha256?: string } | null | undefined) {
@@ -28,7 +31,7 @@ export function editorialTemplateOf(identity: { key?: string; version?: string; 
 }
 /** Layouts that show a captured slide (the cover, a person or a Pending page), as opposed to dividers and the closing page. */
 const SLIDE_LAYOUTS = ['cover_floward', 'cast_detail', 'cast_group_detail', 'cast_pending'];
-/** 1.4.0/1.4.1/1.4.2 portrait pages (they always name their sources; 1.2.0 overview pages of the same layout names do not). */
+/** 1.4.0/1.4.1/1.4.2/1.4.3 portrait pages (they always name their sources; 1.2.0 overview pages of the same layout names do not). */
 const PORTRAIT_LAYOUTS = ['cast_main_backup', 'cast_group_strip', 'cast_single'];
 /** Pages that show captured slide `order` (0 = cover). In 1.3.0 a slot page shows up to three slides. */
 export function pagesForSlide(deck: Deck, order: number) {

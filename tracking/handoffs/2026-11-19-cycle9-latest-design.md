@@ -125,6 +125,30 @@ Commit 48e59308 (pushed on `cycle9/latest-design`).
 - Commits dc1c7c07 (template 1.4.2, m25, web/worker/API/MCP, tests) and d4d3be3e (m25b: the agency logo is captured only for 1.4.2 series). Not pushed.
 - Gates at dc1c7c07/d4d3be3e: typecheck + lint clean; unit 555, central 220, contracts 13, worker 297 (incl. a real Chromium 1.4.2 PDF render/validate with both logos), jobs 19, integrations 92; e2e full suite 214/218, the 4 failures fixed and re-run green (plus a new live-stage 1.4.2 cover test).
 - Live DB (owner-approved in session, `apply-migration.mjs --step=c9_m25` then `--step=c9_m25b`, pinned sha256): history 65. Both dry-run applied and rolled back on live first. Studio default still 1.4.1.
-- Staging: receipt `tracking/evidence/m07/controlled-pilot/2026-11-26T14-11-08-942Z-eb8b177f-web-source.json` (0 private hits); preview `dpl_BxstPDYyM6tvP89tubFvgsPM1tpF` aliased to https://everyone-presentation-staging.vercel.app (`/api/session` mode supabase, `/projects` 200). Rollback: `vc alias set everyone-presentation-pilot-hvqq3vdkm-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app` (dpl_3GNqR5Kd…).
+- Staging: receipt `tracking/evidence/m07/controlled-pilot/2026-11-26T14-11-08-942Z-eb8b177f-web-source.json` (0 private hits); preview `dpl_BxstPDYyM6tvP89tubFvgsPM1tpF` aliased to https://everyone-presentation-staging.vercel.app (`/api/session` mode supabase, `/projects` 200). Rollback (previous staging dpl_BxstPDYy…): `vc alias set everyone-presentation-pilot-xquzb5j04-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app`.
 - NOT DONE: worker release with 1.4.2 (needs a native + daemon rebuild; D: has ~1.7 GB free, C: ~4.9 GB — not enough). Until it ships, do NOT switch the Studio default to 1.4.2 (owner approved the switch once the worker is out): the live worker cannot render 1.4.2 versions. Agency logos on 1.3.0/1.4.1 series are safe (m25b keeps them out of those snapshots).
 - Production web domain unchanged; previous-release requests never receive the agency key (m21 contract header).
+
+## 2026-11-27: worker released with template 1.4.2; Studio default 1.4.2
+
+- Owner approved freeing space (node_modules deleted in 23 idle merged worktrees) and the default switch.
+- Built from a clean detached worktree `EPS-c9-worker` at b40c2b53: run fc00ae54, source 415370a9…; native `sha256:58901bb7…` (tag native:agency142-fc00ae54), daemon `sha256:5de212c3…` (tag daemon:agency142-fc00ae54); pushed with regctl 0.11.7, registry digests read back equal.
+- Rollout (worker_rollout.py with EPS_ROLLOUT_SQL = owner's run-sql.mjs): pause 14:50:52Z (queues empty) → env (three seal hashes) → deploy `dpl_9JfdZzVxH1bpRDVBsgh3UNEuJvT4` → ready (1 instance, new image, alive) → native pinned 58901bb7 → resumed 14:52:07Z (~1.5 min paused). Receipts: tracking/evidence/cycle9/worker-release/.
+- Previous worker for rollback: dpl_FxwaeT3q… (run b6aee335, native a9cb812b…, seals aae43721…/d09aa946…/afa1f500…).
+- Studio default set to 1.4.2 via MCP update_settings (row_version 13 → 14).
+- Not yet exercised: a real live 1.4.2 generation with an agency logo (verified locally through the same worker code in Chromium).
+
+## 2026-11-29: panel drawers open from the right edge
+
+- Owner request: the candidate profile (opened from the Candidates panel arrow) covered the left panel. Commit ec5cc4b3 removes the >=1024px rule in `workspace.css` that pinned panel drawers left; they now use the standard right-edge drawer.
+- Verified: e2e `candidate-pagination-ui` at 2560x1280 in this worktree, drawer x 1880 to 2560 (flush right).
+- Staging: receipt `tracking/evidence/m07/controlled-pilot/2026-11-29T08-02-16-807Z-9a0138a4-web-source.json` (0 private hits); preview `dpl_28UjJVsrArujBxKVY6EuKfgWey2Z` aliased to https://everyone-presentation-staging.vercel.app. `/api/session` mode supabase; the served CSS has the right-edge `.drawer` and no left-pinning rule. Rollback (previous staging dpl_BxstPDYy…): `vc alias set everyone-presentation-pilot-xquzb5j04-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app`.
+- Same CSS fix applied uncommitted in EPS-c10-profile, EPS-c9-design, EPS-c9-verify and main so later branches keep it.
+
+## 2026-11-29: cast filter panel restyle, staging redeploy
+
+- Branch `cycle10/filters-ui` (03aa093d, on top of cycle9/latest-design cff5080a; pushed). Worktree `D:/Everyone/Presentation/EPS-c10-filters`.
+- Fix: in the narrow Candidates panel the facet panel was a 180px auto-fill grid, squeezing the profile facets into one cell. New `apps/web/app/styles/filters.css`; `CastLibraryView` facets (segmented Fact review, two-up fields, switch cards with described hints) and `LibraryFacetFilters` (classes instead of inline styles, facet groups as cards with one right chevron via `data-own-marker`).
+- Gates: tsc clean, eslint clean on changed files, Playwright 27/27 (appearance-ui, cast-library-ui, cycle7-a1-intake-ui, cycle7-review-fixes-ui) on the rebased commit; screenshots at 1908 and 1280 px with no panel overflow.
+- Staging: receipt `tracking/evidence/m07/controlled-pilot/2026-11-29T08-15-04-407Z-b3e1907c-web-source.json` (458 entries, 0 private hits); preview `dpl_5zYAyJETQaZ1rhnS9aL3cmS2gTYy` aliased to https://everyone-presentation-staging.vercel.app. `/api/session` mode supabase; served CSS has `.facet-fields` and `.lib-facet-group>summary`. Rollback (previous staging dpl_28UjJVsr…): `vc alias set everyone-presentation-pilot-54bbll46b-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app`.
+- Not merged into `cycle9/latest-design`: a later staging deploy from that branch without this commit drops the fix.
