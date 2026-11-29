@@ -47,7 +47,21 @@ The embedded Cast Library grid (`screens.css`) keeps a fixed 220 px filter colum
 - No API, MCP, database, worker or component (TSX) changes.
 - The stage's "Preview as" series select truncates long series titles at every width. That is in the stage, not the panel, and was left as is.
 
+## Staging (2026-11-29)
+
+- Staging had moved to the consistent-portraits build (`dpl_ABQ23TdF…`, 6fd470ee). That build has neither filters-ui nor this fix.
+- So staging was built from the integration branch `cycle10/staging-panel-width`. It is a91e8a80 merged with 6fd470ee: a clean merge giving df36e219, pushed.
+  - It contains the portrait work, the filters-ui restyle and this fix.
+  - `tsc` is clean and e2e passed 225/225 on df36e219.
+- **Receipt:** `tracking/evidence/m07/controlled-pilot/2026-11-29T09-20-19-704Z-506723ea-web-source.json` (472 entries, 0 private hits).
+- **Deployment:** preview `dpl_3WnuGgKDR75SdXuxqLFA6gThdeVQ` is aliased to https://everyone-presentation-staging.vercel.app.
+- **Smoke checks:**
+  - `/api/session` reports mode supabase.
+  - The served CSS has `.facet-panel[hidden]`, `container: cast-filters`, `.lib-facet-group>summary` and the Specs `grid-auto-flow: row`.
+- **Rollback** (to the portraits build): `vc alias set everyone-presentation-pilot-cnxr3k5op-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app`.
+- **For the next deploy:** staging must keep all three lines (consistent-portraits, filters-ui, sidebar-responsive). Build it from `cycle10/staging-panel-width` or a branch that contains it.
+
 ## Next
 
-1. The owner reviews the change.
-2. Commit, then make a staging deploy from a clean worktree, as in `2026-11-19-cycle9-latest-design.md`.
+1. The owner drags the panel on staging while signed in.
+2. Merge `cycle10/sidebar-responsive` and `cycle10/filters-ui` into the main release line, `cycle9/latest-design`.
