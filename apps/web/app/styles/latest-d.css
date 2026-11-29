@@ -4,6 +4,8 @@
   .cast-layout-toggle > button { position: relative; isolation: isolate; }
   .cast-layout-toggle > button[aria-pressed="true"]:has(> .segment-pill) { background: transparent; }
   .cast-layout-toggle .segment-pill { position: absolute; inset: 0; z-index: -1; border-radius: var(--radius-full); background: var(--brand-white); }
+  /* On the paper panel the pressed label is white, so the sliding pill is ink like every other panel segment */
+  :is(.config-panel, .paper-surface) .cast-layout-toggle .segment-pill { background: var(--bi-ink); }
   .cast-results-wrap, .cast-master-detail { position: relative; min-width: 0; }
   .cast-results { position: relative; }
 
