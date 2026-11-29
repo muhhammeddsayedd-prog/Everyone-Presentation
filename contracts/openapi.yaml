@@ -9641,7 +9641,8 @@ paths:
     post:
       operationId: request_portrait_framing
       summary: Find the face in every pinned project portrait for consistent framing
-      description: "Find the face in every pinned project portrait so template 1.4.3 frames them all to one face size and eye line. Queues detection only where it is missing; safe to repeat. Returns counts and each picture's face geometry."
+      description: Find the face in every pinned project portrait so template 1.4.3 frames them all to one face size and eye line. Queues detection
+        only where it is missing; safe to repeat. Returns counts and each picture's face geometry.
       tags:
       - review
       responses:
@@ -10142,8 +10143,8 @@ paths:
   /versions/{version_id}/pptx/content:
     get:
       operationId: get_version_pptx_content
-      summary: Compose an editable PowerPoint of a Ready Everyone Film editorial (template 1.2.0, 1.3.0, 1.4.0, 1.4.1, 1.4.2 or 1.4.3) version from its frozen content,
-        using the caller's own version and media access
+      summary: Compose an editable PowerPoint of a Ready Everyone Film editorial (template 1.2.0, 1.3.0, 1.4.0, 1.4.1, 1.4.2 or 1.4.3) version
+        from its frozen content, using the caller's own version and media access
       tags:
       - versions
       responses:
@@ -11438,11 +11439,11 @@ paths:
         required: true
         schema:
           $ref: '#/components/schemas/Id'
-      description: 'Build the editable PowerPoint of a Ready version saved with the Everyone Film editorial template (1.2.0, 1.3.0, 1.4.0, 1.4.1, 1.4.2 or 1.4.3),
-        from the same frozen content as its PDF, using only the caller''s own version and media access. Returns the slide count, size and filename
-        of the verified build and download_url: the in-app content route that requires the same signed-in user (no bearer or public URL). Open
-        it in a browser signed in to the app; it is rebuilt from the same frozen content on download. Retained 1.0.0/1.1.0 versions return PPTX_TEMPLATE_UNSUPPORTED;
-        unfinished versions return PRESENTATION_NOT_READY. Nothing is stored or shared.'
+      description: 'Build the editable PowerPoint of a Ready version saved with the Everyone Film editorial template (1.2.0, 1.3.0, 1.4.0, 1.4.1,
+        1.4.2 or 1.4.3), from the same frozen content as its PDF, using only the caller''s own version and media access. Returns the slide count,
+        size and filename of the verified build and download_url: the in-app content route that requires the same signed-in user (no bearer or
+        public URL). Open it in a browser signed in to the app; it is rebuilt from the same frozen content on download. Retained 1.0.0/1.1.0 versions
+        return PPTX_TEMPLATE_UNSUPPORTED; unfinished versions return PRESENTATION_NOT_READY. Nothing is stored or shared.'
   /candidates/{candidate_id}/photos:
     get:
       operationId: list_candidate_photos
@@ -13164,6 +13165,275 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/FacetFilters'
+  /candidates/{candidate_id}/profile:
+    get:
+      operationId: get_candidate_profile
+      summary: Read a candidate profile
+      tags:
+      - candidates
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CandidateProfile'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: cast.read
+      x-mcp-exposed: true
+      x-shared-service-operation: get_candidate_profile
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: candidate_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      description: 'Every structured profile field (identity, body measurements in cm/kg, clothing sizes with their system, appearance, languages
+        and dialects, skills, experience, internal willingness) with the effective value and every source behind it: staff entry, said on video
+        (with the quote), slate, confirmed appearance, cast archive, or read from the height/measurements text. Precedence: staff > stated > confirmed
+        appearance > archive > parsed text. Measurements and sizes are never estimated from appearance. Willingness and every value except height
+        are internal and never reach slides or guests.'
+    patch:
+      operationId: update_candidate_profile
+      summary: Edit candidate profile fields
+      tags:
+      - candidates
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CandidateProfile'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: cast.write
+      x-mcp-exposed: true
+      x-shared-service-operation: update_candidate_profile
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: candidate_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdate'
+      description: 'Staff entries only, for one or more fields: set a value (in the field unit: cm, kg, years; sizes as {system, value}; with
+        optional original wording in raw and the date it was true in as_of, required for age), mark a field Not provided (hides every other source),
+        or clear the staff entry so the stated, archive, appearance or parsed value shows again. Archive data is corrected this way; the import
+        record is kept. row_version is the profile version; a stale version returns 409. Unchanged changes do not bump the version. The same Idempotency-Key
+        and body returns the first response.'
+  /candidate-profile-fields:
+    get:
+      operationId: list_candidate_profile_fields
+      summary: List candidate profile fields
+      tags:
+      - candidates
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ProfileFieldRegistry'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: cast.read
+      x-mcp-exposed: true
+      x-shared-service-operation: list_candidate_profile_fields
+      security:
+      - InternalBearer: []
+      parameters: []
+      description: 'The profile field registry: groups, each field with its type, unit (cm, kg or years) or size systems, bounds, allowed values,
+        visibility (only height is client-visible), allowed sources and filter kind, plus the rules (no estimation from appearance; staff entries
+        win). Read-only and static per release.'
 components:
   securitySchemes:
     InternalBearer:
@@ -17532,8 +17802,8 @@ components:
     PortraitCrop:
       type: object
       additionalProperties: false
-      description: Focus point (0..1 of width/height) and optional zoom, used identically by preview, PDF and PowerPoint. No other keys (no
-        crop rectangle).
+      description: Focus point (0..1 of width/height) and optional zoom, used identically by preview, PDF and PowerPoint. No other keys (no crop
+        rectangle).
       properties:
         focal_x:
           type: number
@@ -17554,8 +17824,8 @@ components:
     PortraitSubject:
       type: object
       additionalProperties: false
-      description: Where the face is in one pinned project portrait (technical cropping geometry, never identity). face and eyes are in
-        thousandths (0..1000) of the picture's width/height; both are null unless status is found, and eyes may be null even then.
+      description: Where the face is in one pinned project portrait (technical cropping geometry, never identity). face and eyes are in thousandths
+        (0..1000) of the picture's width/height; both are null unless status is found, and eyes may be null even then.
       properties:
         asset_id:
           $ref: '#/components/schemas/Id'
@@ -17612,8 +17882,8 @@ components:
     PortraitFraming:
       type: object
       additionalProperties: false
-      description: Portrait framing state of a project's pinned portraits (active cast). framed + no_face + pending equals the number of
-        subjects; queued_jobs counts detection jobs created by this call (0 when detection is disabled).
+      description: Portrait framing state of a project's pinned portraits (active cast). framed + no_face + pending equals the number of subjects;
+        queued_jobs counts detection jobs created by this call (0 when detection is disabled).
       properties:
         enabled:
           type: boolean
@@ -17621,7 +17891,7 @@ components:
         detector_version:
           anyOf:
           - type: string
-            pattern: '^portrait-subject\.v[1-9][0-9]{0,3}$'
+            pattern: ^portrait-subject\.v[1-9][0-9]{0,3}$
           - type: 'null'
         portraits:
           type: integer
@@ -18587,6 +18857,9 @@ components:
           - clothing_style
           - head_covering
           - visible_tattoos
+          - eye_colour
+          - hair_style
+          - piercings
         suggested_value:
           type: string
           enum: &id047
@@ -18596,6 +18869,7 @@ components:
           - age_45_54
           - age_55_64
           - age_65_plus
+          - amber
           - athletic
           - auburn
           - average
@@ -18604,8 +18878,12 @@ components:
           - beard
           - black
           - blonde
+          - blue
+          - bob
+          - braids
           - broad
           - brown
+          - bun
           - casual
           - child
           - coily
@@ -18614,19 +18892,26 @@ components:
           - dark
           - dark_brown
           - formal
+          - fringe
           - glasses
           - goatee
+          - green
           - grey
+          - hazel
           - kids
           - larger
           - light
           - light_brown
+          - locs
           - long
           - medium
           - moustache
           - none
+          - ponytail
           - present
+          - receding
           - red
+          - shaved_head
           - short
           - shoulder_length
           - slim
@@ -18637,9 +18922,11 @@ components:
           - sunglasses
           - tan
           - teen_13_17
+          - tied_back
           - uniform
           - unknown
           - very_light
+          - voluminous
           - wavy
           - white
         confidence:
@@ -18938,6 +19225,7 @@ components:
           - age_45_54
           - age_55_64
           - age_65_plus
+          - amber
           - athletic
           - auburn
           - average
@@ -18946,8 +19234,12 @@ components:
           - beard
           - black
           - blonde
+          - blue
+          - bob
+          - braids
           - broad
           - brown
+          - bun
           - casual
           - child
           - coily
@@ -18956,19 +19248,26 @@ components:
           - dark
           - dark_brown
           - formal
+          - fringe
           - glasses
           - goatee
+          - green
           - grey
+          - hazel
           - kids
           - larger
           - light
           - light_brown
+          - locs
           - long
           - medium
           - moustache
           - none
+          - ponytail
           - present
+          - receding
           - red
+          - shaved_head
           - short
           - shoulder_length
           - slim
@@ -18979,8 +19278,10 @@ components:
           - sunglasses
           - tan
           - teen_13_17
+          - tied_back
           - uniform
           - very_light
+          - voluminous
           - wavy
           - white
       required:
@@ -19097,6 +19398,181 @@ components:
                 type: string
                 minLength: 1
                 maxLength: 200
+            height_band:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            weight_band:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            age_band:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            guardian_consent:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            hair_style:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            eye_colour:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            visible_tattoos:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            piercings:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            top_size:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            trousers_size:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            dress_size:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            suit_size:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            shoe_size:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            kids_size:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            dialects:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            voice_over:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            singing:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            skills:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            driving:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            will_cut_hair:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            will_shave:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            will_travel:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            water_scenes:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            stunt_scenes:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
+            hijab_on_camera:
+              type: array
+              maxItems: 50
+              items:
+                type: string
+                minLength: 1
+                maxLength: 200
         include_unknown:
           type: boolean
         q:
@@ -19193,6 +19669,31 @@ components:
                 - build
                 - languages
                 - tags
+                - height_band
+                - weight_band
+                - age_band
+                - guardian_consent
+                - hair_style
+                - eye_colour
+                - visible_tattoos
+                - piercings
+                - top_size
+                - trousers_size
+                - dress_size
+                - suit_size
+                - shoe_size
+                - kids_size
+                - dialects
+                - voice_over
+                - singing
+                - skills
+                - driving
+                - will_cut_hair
+                - will_shave
+                - will_travel
+                - water_scenes
+                - stunt_scenes
+                - hijab_on_camera
               matched: *id048
               unknown: *id048
               values:
@@ -19359,4 +19860,619 @@ components:
       - row_version
       - counts
       - items
+    ProfileValue:
+      description: 'A value in the unit or size system of its field (registry): number (cm, kg or years), text, listed key, list of listed keys,
+        yes/no, date, {system, value} size, or a list of typed items.'
+      anyOf:
+      - type: number
+      - type: string
+        minLength: 1
+        maxLength: 1000
+      - type: boolean
+      - type: array
+        minItems: 1
+        maxItems: 100
+        items:
+          type: string
+          minLength: 1
+          maxLength: 200
+      - type: object
+        additionalProperties: false
+        properties:
+          system:
+            type: string
+            enum:
+            - eu
+            - kids_age
+            - kids_height
+            - letter
+            - uk
+            - us
+            - waist_length
+          value:
+            anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 20
+            - type: number
+        required:
+        - system
+        - value
+      - type: array
+        minItems: 1
+        maxItems: 100
+        items:
+          type: object
+          minProperties: 1
+          maxProperties: 10
+          additionalProperties:
+            anyOf:
+            - type: string
+              maxLength: 1000
+            - type: number
+    ProfileEvidence:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        properties:
+          kind:
+            type: string
+            enum:
+            - transcript
+          candidate_media_id:
+            $ref: '#/components/schemas/Id'
+          segment_index:
+            type: integer
+            minimum: 0
+          quote:
+            type: string
+        required:
+        - kind
+        - candidate_media_id
+        - segment_index
+        - quote
+      - type: object
+        additionalProperties: false
+        properties:
+          kind:
+            type: string
+            enum:
+            - frame
+          asset_id:
+            $ref: '#/components/schemas/Id'
+          text:
+            type: string
+        required:
+        - kind
+        - asset_id
+        - text
+      - type: object
+        additionalProperties: false
+        properties:
+          kind:
+            type: string
+            enum:
+            - archive
+          source_project:
+            anyOf:
+            - type: string
+            - type: 'null'
+          source_id:
+            anyOf:
+            - type: string
+            - type: 'null'
+        required:
+        - kind
+        - source_project
+        - source_id
+      - type: object
+        additionalProperties: false
+        properties:
+          kind:
+            type: string
+            enum:
+            - observation
+          observation_id:
+            $ref: '#/components/schemas/Id'
+        required:
+        - kind
+        - observation_id
+      - type: object
+        additionalProperties: false
+        properties:
+          kind:
+            type: string
+            enum:
+            - facts
+          text:
+            type: string
+        required:
+        - kind
+        - text
+    ProfileEntry:
+      type: object
+      additionalProperties: false
+      properties:
+        source:
+          type: string
+          enum:
+          - staff
+          - video
+          - slate
+          - appearance
+          - archive
+          - facts_parse
+        value:
+          anyOf:
+          - $ref: '#/components/schemas/ProfileValue'
+          - type: 'null'
+        raw:
+          anyOf:
+          - type: string
+          - type: 'null'
+        as_of:
+          anyOf:
+          - type: string
+            pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+          - type: 'null'
+        evidence:
+          anyOf:
+          - $ref: '#/components/schemas/ProfileEvidence'
+          - type: 'null'
+        set_by:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        set_at:
+          $ref: '#/components/schemas/DateTime'
+      required:
+      - source
+      - value
+      - raw
+      - as_of
+      - evidence
+      - set_by
+      - set_at
+    ProfileFieldState:
+      type: object
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+          enum:
+          - name_ar
+          - date_of_birth
+          - age_years
+          - nationality
+          - country_of_residence
+          - talent_type
+          - guardian_consent
+          - height_cm
+          - weight_kg
+          - chest_cm
+          - waist_cm
+          - hips_cm
+          - inseam_cm
+          - neck_cm
+          - head_cm
+          - top_size
+          - trousers_size
+          - dress_size
+          - suit_size
+          - shoe_size
+          - kids_size
+          - abaya_length_cm
+          - hair_length
+          - hair_colour
+          - hair_texture
+          - hair_style
+          - hair_colouring
+          - facial_hair
+          - glasses
+          - skin_tone
+          - build
+          - playing_age
+          - eye_colour
+          - head_covering
+          - visible_tattoos
+          - piercings
+          - distinguishing_marks
+          - language_levels
+          - dialects
+          - voice_over
+          - singing
+          - skills
+          - driving
+          - occupation
+          - acting_training
+          - projects
+          - agency
+          - will_cut_hair
+          - will_shave
+          - will_travel
+          - water_scenes
+          - stunt_scenes
+          - hijab_on_camera
+        effective:
+          anyOf:
+          - $ref: '#/components/schemas/ProfileEntry'
+          - type: 'null'
+        entries:
+          type: array
+          maxItems: 6
+          items:
+            $ref: '#/components/schemas/ProfileEntry'
+      required:
+      - key
+      - effective
+      - entries
+    CandidateProfile:
+      type: object
+      additionalProperties: false
+      properties:
+        candidate_id:
+          $ref: '#/components/schemas/Id'
+        row_version:
+          $ref: '#/components/schemas/RowVersion'
+        registry_version:
+          type: string
+        fields:
+          type: array
+          minItems: 53
+          maxItems: 53
+          items:
+            $ref: '#/components/schemas/ProfileFieldState'
+      required:
+      - candidate_id
+      - row_version
+      - registry_version
+      - fields
+    ProfileChange:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required:
+        - key
+        - action
+        - value
+        properties:
+          key:
+            type: string
+            enum:
+            - name_ar
+            - date_of_birth
+            - age_years
+            - nationality
+            - country_of_residence
+            - talent_type
+            - guardian_consent
+            - height_cm
+            - weight_kg
+            - chest_cm
+            - waist_cm
+            - hips_cm
+            - inseam_cm
+            - neck_cm
+            - head_cm
+            - top_size
+            - trousers_size
+            - dress_size
+            - suit_size
+            - shoe_size
+            - kids_size
+            - abaya_length_cm
+            - hair_length
+            - hair_colour
+            - hair_texture
+            - hair_style
+            - hair_colouring
+            - facial_hair
+            - glasses
+            - skin_tone
+            - build
+            - playing_age
+            - eye_colour
+            - head_covering
+            - visible_tattoos
+            - piercings
+            - distinguishing_marks
+            - language_levels
+            - dialects
+            - voice_over
+            - singing
+            - skills
+            - driving
+            - occupation
+            - acting_training
+            - projects
+            - agency
+            - will_cut_hair
+            - will_shave
+            - will_travel
+            - water_scenes
+            - stunt_scenes
+            - hijab_on_camera
+          action:
+            type: string
+            enum:
+            - set
+          value:
+            $ref: '#/components/schemas/ProfileValue'
+          raw:
+            anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 1000
+            - type: 'null'
+          as_of:
+            anyOf:
+            - type: string
+              pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+            - type: 'null'
+      - type: object
+        additionalProperties: false
+        properties:
+          key:
+            type: string
+            enum:
+            - name_ar
+            - date_of_birth
+            - age_years
+            - nationality
+            - country_of_residence
+            - talent_type
+            - guardian_consent
+            - height_cm
+            - weight_kg
+            - chest_cm
+            - waist_cm
+            - hips_cm
+            - inseam_cm
+            - neck_cm
+            - head_cm
+            - top_size
+            - trousers_size
+            - dress_size
+            - suit_size
+            - shoe_size
+            - kids_size
+            - abaya_length_cm
+            - hair_length
+            - hair_colour
+            - hair_texture
+            - hair_style
+            - hair_colouring
+            - facial_hair
+            - glasses
+            - skin_tone
+            - build
+            - playing_age
+            - eye_colour
+            - head_covering
+            - visible_tattoos
+            - piercings
+            - distinguishing_marks
+            - language_levels
+            - dialects
+            - voice_over
+            - singing
+            - skills
+            - driving
+            - occupation
+            - acting_training
+            - projects
+            - agency
+            - will_cut_hair
+            - will_shave
+            - will_travel
+            - water_scenes
+            - stunt_scenes
+            - hijab_on_camera
+          action:
+            type: string
+            enum:
+            - not_provided
+            - clear
+        required:
+        - key
+        - action
+    ProfileUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        row_version:
+          $ref: '#/components/schemas/RowVersion'
+        changes:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ProfileChange'
+      required:
+      - row_version
+      - changes
+    ProfileFieldRegistry:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: string
+        rules:
+          type: array
+          items:
+            type: string
+        sources:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              key:
+                type: string
+                enum:
+                - staff
+                - video
+                - slate
+                - appearance
+                - archive
+                - facts_parse
+              label:
+                type: string
+              rank:
+                type: integer
+                minimum: 1
+            required:
+            - key
+            - label
+            - rank
+        groups:
+          type: array
+          items:
+            type: object
+            required:
+            - key
+            - label
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+              internal_note:
+                type: string
+            additionalProperties: false
+        size_systems:
+          type: object
+          additionalProperties:
+            type: object
+            required:
+            - label
+            - kind
+            properties:
+              label:
+                type: string
+              kind:
+                type: string
+                enum:
+                - list
+                - number
+                - pattern
+        fields:
+          type: array
+          items:
+            type: object
+            required:
+            - key
+            - group
+            - label
+            - type
+            - visibility
+            - sources
+            - filter
+            properties:
+              key:
+                type: string
+                enum:
+                - name_ar
+                - date_of_birth
+                - age_years
+                - nationality
+                - country_of_residence
+                - talent_type
+                - guardian_consent
+                - height_cm
+                - weight_kg
+                - chest_cm
+                - waist_cm
+                - hips_cm
+                - inseam_cm
+                - neck_cm
+                - head_cm
+                - top_size
+                - trousers_size
+                - dress_size
+                - suit_size
+                - shoe_size
+                - kids_size
+                - abaya_length_cm
+                - hair_length
+                - hair_colour
+                - hair_texture
+                - hair_style
+                - hair_colouring
+                - facial_hair
+                - glasses
+                - skin_tone
+                - build
+                - playing_age
+                - eye_colour
+                - head_covering
+                - visible_tattoos
+                - piercings
+                - distinguishing_marks
+                - language_levels
+                - dialects
+                - voice_over
+                - singing
+                - skills
+                - driving
+                - occupation
+                - acting_training
+                - projects
+                - agency
+                - will_cut_hair
+                - will_shave
+                - will_travel
+                - water_scenes
+                - stunt_scenes
+                - hijab_on_camera
+              group:
+                type: string
+              label:
+                type: string
+              type:
+                type: string
+                enum:
+                - number
+                - text
+                - enum
+                - multi_enum
+                - boolean3
+                - date
+                - size
+                - list
+              visibility:
+                type: string
+                enum:
+                - client
+                - internal
+              sources:
+                type: array
+                items:
+                  type: string
+                  enum:
+                  - staff
+                  - video
+                  - slate
+                  - appearance
+                  - archive
+                  - facts_parse
+              filter:
+                type: string
+                enum:
+                - facet
+                - range
+                - none
+              unit:
+                type: string
+                enum:
+                - cm
+                - kg
+                - years
+      required:
+      - version
+      - rules
+      - sources
+      - groups
+      - size_systems
+      - fields
 x-contract-status: implementation specification; verify with generated routes and contract tests

@@ -12,6 +12,25 @@ import { CandidateCallbackError, deliverCandidateCallback } from './candidate-ca
 import { SpecsRuntimeGatewayError, specsRuntimeFailureDiagnostics } from '@eps/central/specs-runtime';
 import { normalizeTranscriptEnglish } from '../../../packages/integrations/src/openai-transcript-english.ts';
 import { candidateEnglishTranscript, candidateEnglishVersion } from './candidate-english.ts';
+import { extractCandidateProfile } from '../../../packages/integrations/src/openai-profile.ts';
+
+/** Cycle 10: frozen profile extraction version ('1.0' or absent). */
+export function candidateProfileVersion(value: unknown): '1.0' | null {
+  if (value === undefined || value === null) return null;
+  if (value !== '1.0') throw new IntegrationError('OPENAI_CONFIGURATION_INVALID', 'The frozen profile extraction version is not supported.');
+  return value;
+}
+/** Stated profile values from the transcript. Never blocks the scan: a provider failure is recorded as unavailable and
+ * staff entry stays available. Only unexpected programming errors propagate. */
+export async function candidateProfileExtraction(original: (TranscriptSource & { input_hash: string }) | null, configuration: OpenAIMediaConfig,
+  signal?: AbortSignal, extract: typeof extractCandidateProfile = extractCandidateProfile): Promise<JsonObject> {
+  if (!original) return { status: 'not_provided', result: null, metadata: null, failure_code: null };
+  try { const output = await extract(original, configuration, signal); return { status: 'available', result: output.result, metadata: output.metadata } as unknown as JsonObject & { failure_code: null }; }
+  catch (error) {
+    if (error instanceof IntegrationError && error.code !== 'PROCESSING_CANCELLED') return { status: 'unavailable', result: null, metadata: null, failure_code: error.code };
+    throw error;
+  }
+}
 
 export interface CandidateStageScope { job_id: string; attempt_id: string; lease_token: string }
 export interface CandidateStageAsset { asset_id: string; sha256: string; size_bytes: number; mime_type: string }
@@ -36,7 +55,7 @@ export interface CandidateStageGateway {
   getInput(scope: CandidateStageScope, signal: AbortSignal): Promise<unknown>;
   recordEvent(event: JobEvent, signal: AbortSignal): Promise<JobEventReceipt>;
 }
-type CandidateStageOperation = 'validate_stage_input' | 'read_source' | 'prepare_media' | 'write_audio' | 'write_frame' | 'read_audio' | 'transcribe_audio' | 'write_transcript' | 'read_transcript' | 'extract_facts' | 'normalize_transcript' | 'extract_frames' | 'read_frames' | 'select_frames' | 'prepare_application';
+type CandidateStageOperation = 'validate_stage_input' | 'read_source' | 'prepare_media' | 'write_audio' | 'write_frame' | 'read_audio' | 'transcribe_audio' | 'write_transcript' | 'read_transcript' | 'extract_facts' | 'normalize_transcript' | 'extract_profile' | 'extract_frames' | 'read_frames' | 'select_frames' | 'prepare_application';
 export interface CandidateStageDiagnostic {
   job_id: string; attempt_id: string; stage: string; input_hash: string; operation: CandidateStageOperation;
   error_kind: 'native' | 'integration' | 'gateway' | 'javascript' | 'unknown'; code: string;
@@ -45,7 +64,8 @@ export interface CandidateStageDiagnostic {
 export interface CandidateStageOptions { assets: CandidateStageAssets; imageId: string; transcription: OpenAIMediaConfig; extraction: OpenAIMediaConfig;
   signal?: AbortSignal; heartbeatMs?: number; gatewayTimeoutMs?: number;
   onDiagnostic?: (value: CandidateStageDiagnostic) => void;
-  prepare?: typeof prepareVideoIsolated; transcribe?: typeof transcribeAudio; extract?: typeof extractCandidate; selectFrames?: typeof selectVisionFrames; normalizeEnglish?: typeof normalizeTranscriptEnglish }
+  prepare?: typeof prepareVideoIsolated; transcribe?: typeof transcribeAudio; extract?: typeof extractCandidate; selectFrames?: typeof selectVisionFrames; normalizeEnglish?: typeof normalizeTranscriptEnglish;
+  extractProfile?: typeof extractCandidateProfile }
 export class CandidateExecutionError extends Error {
   constructor(readonly code: 'INVALID_STAGE_SCOPE' | 'STAGE_INPUT_INVALID' | 'CALLBACK_UNCONFIRMED' | 'LEASE_STALE' | 'PROCESSING_CANCELLED') { super('The candidate attempt could not be confirmed. Durable state determines recovery.'); this.name = 'CandidateExecutionError'; }
 }
@@ -144,6 +164,9 @@ export async function executeCandidateStage(lease: StageLease, gateway: Candidat
   let englishVersion: '1.0' | null;
   try { englishVersion = candidateEnglishVersion(frozen.english_transcript_version); if (englishVersion !== candidateEnglishVersion(input.configuration.english_transcript_version)) fail('STAGE_INPUT_INVALID'); }
   catch { fail('STAGE_INPUT_INVALID'); }
+  let profileVersion: '1.0' | null = null;
+  try { profileVersion = candidateProfileVersion(frozen.profile_extraction_version); if (profileVersion !== candidateProfileVersion(input.configuration.profile_extraction_version)) fail('STAGE_INPUT_INVALID'); }
+  catch { fail('STAGE_INPUT_INVALID'); }
   let source: CandidateSourceAsset;
   if (lease.stage === 'prepare_candidate' && object(input.source) && input.source.sha256 === null) { const checked = asset({ ...input.source, sha256: '0'.repeat(64) }); source = { ...checked, sha256: null }; }
   else source = asset(input.source);
@@ -203,6 +226,7 @@ export async function executeCandidateStage(lease: StageLease, gateway: Candidat
       if (input.transcript_asset === null) {
         result = { source_asset_id: source.asset_id, result: null, manual_profile_required: true, provider_metadata: null };
         if (englishVersion) result.english_transcript = await candidateEnglishTranscript(null, { configuration: options.extraction, allowPartial: input.allow_partial_extraction === true, signal }) as unknown as JsonObject;
+        if (profileVersion) result.profile_extraction = await candidateProfileExtraction(null, options.extraction, signal, options.extractProfile);
       }
       else { const reference = asset(input.transcript_asset); if (reference.mime_type !== 'application/json') fail('STAGE_INPUT_INVALID'); operation = 'read_transcript'; const original = transcript(await checkedRead(options.assets, scope, reference, signal), source.asset_id, englishVersion !== null);
         try { operation = 'extract_facts'; const output = await (options.extract ?? extractCandidate)({ ...original, input_hash: lease.input.input_hash as string }, options.extraction, undefined, signal); result = { source_asset_id: source.asset_id, ...output } as unknown as JsonObject; }
@@ -214,6 +238,7 @@ export async function executeCandidateStage(lease: StageLease, gateway: Candidat
         }
         if (englishVersion) { operation = 'normalize_transcript'; result.english_transcript = await candidateEnglishTranscript({ source_asset_id: source.asset_id, original_text: original.original_text! },
           { configuration: options.extraction, allowPartial: input.allow_partial_extraction === true, signal, normalize: options.normalizeEnglish }) as unknown as JsonObject; }
+        if (profileVersion) { operation = 'extract_profile'; result.profile_extraction = await candidateProfileExtraction({ ...original, input_hash: lease.input.input_hash as string }, options.extraction, signal, options.extractProfile); }
       }
       schema = englishVersion ? 'candidate-extraction-stage.v2' : 'candidate-extraction-stage.v1';
     } else if (lease.stage === 'select_frames') {

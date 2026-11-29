@@ -13,9 +13,18 @@ function sqlJson(name: string) {
 }
 
 test('SQL vocabulary is exactly the taxonomy contract', () => {
-  assert.deepEqual(sqlJson('appearance_vocabulary'), Object.fromEntries(APPEARANCE_ATTRIBUTES.map(attribute => [attribute, appearanceValues(attribute)])));
-  const facets = /appearance_facet_keys_allowed\(\) returns text\[\] language sql immutable set search_path='' as \$\$\n select array\[([^\]]+)\]/u.exec(migration);
-  assert.deepEqual(facets?.[1].split(',').map(value => value.replace(/'/gu, '')), [...FACET_KEYS]);
+  // m20 holds the v1 vocabulary; m33 (cycle 10) replaces it with the full v2 taxonomy, which only adds attributes.
+  const v1 = APPEARANCE_ATTRIBUTES.filter(attribute => !(APPEARANCE_TAXONOMY.attributes[attribute] as { since?: string }).since);
+  assert.deepEqual(sqlJson('appearance_vocabulary'), Object.fromEntries(v1.map(attribute => [attribute, appearanceValues(attribute)])));
+  const m33 = readFileSync(new URL('../../supabase/migrations/20261130160000_m33_appearance_taxonomy_v2.sql', import.meta.url), 'utf8');
+  const v2 = /create or replace function eps\.appearance_vocabulary\(\) returns jsonb language sql immutable set search_path='' as \$\$select '([\s\S]*?)'::jsonb\$\$;/u.exec(m33);
+  assert.ok(v2); assert.deepEqual(JSON.parse(v2[1]), Object.fromEntries(APPEARANCE_ATTRIBUTES.map(attribute => [attribute, appearanceValues(attribute)])));
+  // m20 defined thirteen facets; m27 (cycle 10) appends the profile facets. The latest definition equals the contract.
+  const pattern = /appearance_facet_keys_allowed\(\) returns text\[\] language sql immutable set search_path='' as \$\$\n select array\[([^\]]+)\]/u;
+  const list = (sql: string) => pattern.exec(sql)?.[1].split(',').map(value => value.replace(/'/gu, ''));
+  const m27 = readFileSync(new URL('../../supabase/migrations/20261130132000_m27_profile_library_facets.sql', import.meta.url), 'utf8');
+  assert.deepEqual(list(m27), [...FACET_KEYS]);
+  assert.deepEqual(list(migration), FACET_KEYS.slice(0, 13));
 });
 test('SQL supplied-label map agrees with taxonomy aliases', () => {
   const map = sqlJson('appearance_supplied_map') as Record<string, Record<string, string>>;
@@ -77,7 +86,8 @@ test('generated TypeScript taxonomy (sealed into worker images) equals the JSON 
   assert.deepEqual(sqlTerms, [...APPEARANCE_TAXONOMY_SOURCE.forbidden_terms]);
 });
 test('look, nationality and country labels are never facets; screened archive tags never become facet keys', async () => {
-  for (const key of FACET_KEYS) assert.equal(isForbiddenAttribute(key) && !['city', 'languages'].includes(key), false, key);
+  // city, languages and (cycle 10) skills are supplied/stated facets, never observed from appearance.
+  for (const key of FACET_KEYS) assert.equal(isForbiddenAttribute(key) && !['city', 'languages', 'skills'].includes(key), false, key);
   for (const key of ['look', 'regional_look', 'nationality', 'country']) assert.equal(FACET_KEYS.includes(key), false, key);
   assert.equal(migration.includes("'look:'"), false, 'the projection never builds look facet keys');
   for (const tag of ['European Look', 'Middle Eastern Look', 'Gulf Look', 'Model Look', 'Saudi Lookalikes', 'Khaleeji', 'Emirati', 'Kuwaiti', 'Arab', 'خليجي', 'مظهر اوروبي', 'look-alike'])

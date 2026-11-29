@@ -42,3 +42,5 @@ export type { SpecsReceipt, SpecsReceiptClaims, SpecsReceiptScope, SpecsReceiptC
 export { createCentralSettings } from './settings.ts';
 export { createCentralAppearance } from './appearance.ts';
 export type { CentralAppearance } from './appearance.ts';
+export { createCentralProfile, candidateProfileDto } from './profile.ts';
+export type { CentralProfile } from './profile.ts';

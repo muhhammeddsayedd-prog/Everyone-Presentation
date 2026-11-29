@@ -476,6 +476,17 @@ Owner brief and plan of 2026-11-16 (endpoint: tested release candidate; hosted s
 - Studio default is not changed by m29; on staging 1.4.3 is chosen per series because the database is shared with production.
 - Staging: no isolated hosted resource exists and the worker/hosted web are pinned to production; staging evidence comes from a local stack with the real Supabase service images. A hosted staging needs a Supabase branch (or project), a reviewed `EPS_RELEASE_MODE=staging` allow-list, and staging n8n/Vercel deployments.
 
+## 2026-11-26 Cycle 10 — candidate profile (C10-001)
+
+Owner decisions; plan in `development/cycle10/candidate-profile/PLAN.md`.
+
+- **Scope:** keep every field group of the profile brainstorm: identity (Arabic name, date of birth or age with an as-of date, nationality, residence, talent type, guardian consent for minors), body measurements (height cm, weight kg, chest/waist/hips/inseam/neck/head cm), clothing sizes with their system (EU and letter by default), appearance, languages with levels and dialects, structured skills and driving, experience, willingness, tape info.
+- **Visibility:** slides, PDFs and guest links show only height (in cm). Weight, the other measurements, sizes and willingness are internal; producers and editors see and filter them.
+- **Editing:** staff can edit every value, including archive attributes (as staff entries over the unchanged import record). Staff entries always win; AI never overwrites them.
+- **Inference rule unchanged:** measurements, sizes, weight and age are never guessed from appearance. They come from what the person says, slate text, or staff. Appearance observations stay suggestions until confirmed.
+- **AI:** wider transcript extraction on new uploads; appearance analysis on every upload with an open budget (no spend cap); slate text reading allowed (off by default; the owner expects none in the tapes).
+- **Deferred:** the first-time scan of the 8,192 archive videos (6,286 people, estimated $170–400) waits until the owner asks.
+
 ## 2026-11-29 Cycle 10 — automatic duplicate merging (m30, owner decisions)
 
 - An upload merges into an existing person automatically only on a strong match: the same video file (sha256) is already on that person, or the casting ID stated in the video is that person's casting ID. A name-only match still goes to a person ("Same person?" on the profile); a face check for name matches is phase 2. Reason: names repeat; a wrong merge mixes two people's data.

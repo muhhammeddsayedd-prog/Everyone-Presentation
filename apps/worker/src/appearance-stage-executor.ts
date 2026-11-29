@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { JobEvent, JobEventReceipt, JsonObject, StageLease } from '@eps/jobs';
-import { analyzeAppearance, type AppearanceImage, type AppearanceDetail } from '../../../packages/integrations/src/openai-appearance.ts';
+import { analyzeAppearance, APPEARANCE_VERSIONS, type AppearanceImage, type AppearanceDetail, type AppearancePromptVersion } from '../../../packages/integrations/src/openai-appearance.ts';
 import { IntegrationError } from '../../../packages/integrations/src/errors.ts';
 import type { OpenAIMediaConfig } from '../../../packages/integrations/src/openai-media.ts';
 import { CandidateCallbackError, deliverCandidateCallback } from './candidate-callback.ts';
@@ -30,11 +30,11 @@ function fail(code: AppearanceExecutionError['code']): never { throw new Appeara
 const INPUT_KEYS = ['schema_version', 'batch_id', 'item_id', 'candidate_id', 'configuration', 'media', 'input_hash', 'job_id', 'attempt_id', 'stage'];
 const MEDIA_KEYS = ['media_ref', 'asset_id', 'source_kind', 'candidate_media_id', 'frame_timestamp_ms', 'mime_type', 'size_bytes', 'sha256', 'width', 'height'];
 interface FrozenMedia { media_ref: string; asset_id: string; source_kind: 'photo' | 'frame'; frame_timestamp_ms: number | null; size_bytes: number; sha256: string }
-export function parseAppearanceStageInput(value: unknown, lease: StageLease): { model: string; candidate_id: string; media: FrozenMedia[] } {
+export function parseAppearanceStageInput(value: unknown, lease: StageLease): { model: string; candidate_id: string; media: FrozenMedia[]; version: AppearancePromptVersion } {
   if (!exact(value, INPUT_KEYS) || value.schema_version !== '1.0' || value.job_id !== lease.job_id || value.attempt_id !== lease.attempt_id || value.stage !== 'analyze_appearance'
     || value.input_hash !== lease.input.input_hash || typeof value.candidate_id !== 'string' || !UUID.test(value.candidate_id)
-    || !exact(value.configuration, ['model', 'prompt_version', 'schema_version', 'taxonomy_version', 'max_images']) || value.configuration.prompt_version !== 'appearance-v1'
-    || value.configuration.taxonomy_version !== 'appearance-taxonomy.v1' || typeof value.configuration.model !== 'string' || !/^[A-Za-z0-9._:-]{1,200}$/u.test(value.configuration.model)
+    || !exact(value.configuration, ['model', 'prompt_version', 'schema_version', 'taxonomy_version', 'max_images']) || !Object.hasOwn(APPEARANCE_VERSIONS, String(value.configuration.prompt_version))
+    || value.configuration.taxonomy_version !== APPEARANCE_VERSIONS[value.configuration.prompt_version as AppearancePromptVersion].taxonomy || typeof value.configuration.model !== 'string' || !/^[A-Za-z0-9._:-]{1,200}$/u.test(value.configuration.model)
     || !Array.isArray(value.media) || !value.media.length || value.media.length > 12) fail('STAGE_INPUT_INVALID');
   const media = (value.media as unknown[]).map((entry, index) => {
     if (!exact(entry, MEDIA_KEYS) || entry.media_ref !== `m${index + 1}` || typeof entry.asset_id !== 'string' || !UUID.test(entry.asset_id) || !['photo', 'frame'].includes(String(entry.source_kind))
@@ -43,7 +43,7 @@ export function parseAppearanceStageInput(value: unknown, lease: StageLease): { 
     return { media_ref: entry.media_ref as string, asset_id: entry.asset_id as string, source_kind: entry.source_kind as 'photo' | 'frame', frame_timestamp_ms: entry.frame_timestamp_ms as number | null,
       size_bytes: Number(entry.size_bytes), sha256: entry.sha256 as string };
   });
-  return { model: value.configuration.model as string, candidate_id: value.candidate_id as string, media };
+  return { model: value.configuration.model as string, candidate_id: value.candidate_id as string, media, version: (value.configuration as { prompt_version: AppearancePromptVersion }).prompt_version };
 }
 export class ReadError extends Error { constructor() { super('A stored image could not be read or failed verification.'); } }
 /** One stored candidate image through its one-minute grant, verified by size, SHA-256 and JPEG signature (also used by portrait framing). */
@@ -100,7 +100,7 @@ export async function executeAppearanceStage(supplied: StageLease, gateway: Appe
       images.push({ media_ref: media.media_ref, asset_id: media.asset_id, source_kind: media.source_kind, frame_timestamp_ms: media.frame_timestamp_ms, sha256: media.sha256,
         bytes: await readImage(access, media, options.fetch ?? fetch, signal) });
     }
-    const { result, metadata } = await (options.analyze ?? analyzeAppearance)({ candidate_ref: input.candidate_id, input_hash: lease.input.input_hash as string, images, ...(options.detail ? { detail: options.detail } : {}) }, options.openAI, signal);
+    const { result, metadata } = await (options.analyze ?? analyzeAppearance)({ candidate_ref: input.candidate_id, input_hash: lease.input.input_hash as string, images, version: input.version, ...(options.detail ? { detail: options.detail } : {}) }, options.openAI, signal);
     try { options.onMetadata?.({ job_id: lease.job_id, ...metadata }); } catch { /* Observability cannot change the result. */ }
     await stop(); if (signal.aborted) return fail(options.signal?.aborted ? 'PROCESSING_CANCELLED' : 'LEASE_STALE');
     return { already_completed: false as const, receipt: await publish({ event_type: 'succeeded', result_schema: 'candidate-appearance-result.v1', result: result as unknown as JsonObject }) };

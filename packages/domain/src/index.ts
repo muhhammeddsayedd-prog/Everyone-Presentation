@@ -29,6 +29,8 @@ export * from './guest.ts';
 export * from './feedback-summary.ts';
 export * from './job-filters.ts';
 export * from './appearance.ts';
+export * from './profile.ts';
+export { createProfileFixture, PROFILE_FIXTURE_PEOPLE } from './profile-fixture.ts';
 export { createAppearanceFixture } from './appearance-fixture.ts';
 
 export const FIXTURE_ACTORS = Object.freeze({ producer: '10000000-0000-4000-8000-000000000001', contributor: '10000000-0000-4000-8000-000000000002', library_viewer: '10000000-0000-4000-8000-000000000003', outsider: '10000000-0000-4000-8000-000000000004' });

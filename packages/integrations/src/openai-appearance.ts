@@ -1,18 +1,27 @@
 import { createHash } from 'node:crypto';
 import type { ResponseCreateParamsNonStreaming, ResponseInputContent } from 'openai/resources/responses/responses';
 import { APPEARANCE_TAXONOMY_SOURCE } from '../../domain/src/appearance-taxonomy.ts';
-const taxonomy = APPEARANCE_TAXONOMY_SOURCE as unknown as { version: string; forbidden_terms: string[]; attributes: Record<string, { values: { key: string }[] }> };
+const taxonomy = APPEARANCE_TAXONOMY_SOURCE as unknown as { version: string; forbidden_terms: string[]; attributes: Record<string, { values: { key: string }[]; since?: string }> };
 import { IntegrationError, record, safeIdentifier } from './errors.ts';
 import { requestMediaResponse, type OpenAIMediaConfig } from './openai-media.ts';
 import { APPEARANCE_PROMPT, APPEARANCE_PROMPT_VERSION } from './prompts/appearance-v1.ts';
+import { APPEARANCE_PROMPT_V2, APPEARANCE_PROMPT_V2_VERSION } from './prompts/appearance-v2.ts';
 
 /** Image inputs follow https://developers.openai.com/api/docs/guides/images-vision (Responses input_image with a
  * Base64 JPEG data URL and detail) and the strict schema https://developers.openai.com/api/docs/guides/structured-outputs.
  * The model comes only from configuration (OPENAI_EXTRACTION_MODEL / frozen job configuration); none is hardcoded here. */
 export const APPEARANCE_LIMITS = Object.freeze({ images: 12, imageBytes: 5 * 1024 * 1024, totalBytes: 40 * 1024 * 1024, people: 10, evidence: 300, positionNote: 200, qualityNote: 300 });
-export const APPEARANCE_TAXONOMY_VERSION = taxonomy.version;
-const ATTRIBUTES = taxonomy.attributes as Record<string, { values: { key: string }[] }>;
-export const APPEARANCE_ATTRIBUTE_KEYS = Object.freeze(Object.keys(ATTRIBUTES));
+const ATTRIBUTES = taxonomy.attributes as Record<string, { values: { key: string }[]; since?: string }>;
+/** Prompt/taxonomy pairs. v1 is the m20 set (11 attributes); v2 (cycle 10) adds eye_colour, hair_style and piercings.
+ * A job's frozen configuration names its pair; the defaults below keep every existing v1 caller unchanged. */
+export type AppearancePromptVersion = 'appearance-v1' | 'appearance-v2';
+export const APPEARANCE_VERSIONS = Object.freeze({
+  'appearance-v1': Object.freeze({ taxonomy: 'appearance-taxonomy.v1', prompt: APPEARANCE_PROMPT, keys: Object.freeze(Object.keys(ATTRIBUTES).filter(key => !ATTRIBUTES[key].since)) }),
+  'appearance-v2': Object.freeze({ taxonomy: 'appearance-taxonomy.v2', prompt: APPEARANCE_PROMPT_V2, keys: Object.freeze(Object.keys(ATTRIBUTES)) }),
+}) as Readonly<Record<AppearancePromptVersion, { taxonomy: string; prompt: string; keys: readonly string[] }>>;
+if (APPEARANCE_PROMPT_VERSION !== 'appearance-v1' || APPEARANCE_PROMPT_V2_VERSION !== 'appearance-v2' || taxonomy.version !== 'appearance-taxonomy.v2') throw new Error('Appearance versions out of step.');
+export const APPEARANCE_TAXONOMY_VERSION = APPEARANCE_VERSIONS['appearance-v1'].taxonomy;
+export const APPEARANCE_ATTRIBUTE_KEYS = APPEARANCE_VERSIONS['appearance-v1'].keys;
 const CATEGORIES = ['portfolio_photo', 'headshot', 'full_body', 'video_frame'] as const;
 const ARABIC_MARK = (code: number) => code === 0x640 || code >= 0x64b && code <= 0x65f || code === 0x670;
 const stripArabicMarks = (text: string) => [...text].filter(char => !ARABIC_MARK(char.codePointAt(0)!)).join('');
@@ -25,7 +34,7 @@ export function forbiddenIdentityTerm(value: string | null): string | null {
 }
 export type AppearanceDetail = 'low' | 'high' | 'auto';
 export interface AppearanceImage { media_ref: string; asset_id: string; source_kind: 'photo' | 'frame'; frame_timestamp_ms: number | null; sha256: string; bytes: Uint8Array }
-export interface AppearanceInput { candidate_ref: string; input_hash: string; images: AppearanceImage[]; detail?: AppearanceDetail }
+export interface AppearanceInput { candidate_ref: string; input_hash: string; images: AppearanceImage[]; detail?: AppearanceDetail; version?: AppearancePromptVersion }
 export interface AppearanceAttributeValue { value: string; confidence: 'low' | 'medium' | 'high'; evidence: string | null }
 export interface AppearancePerson { person_index: number; position_note: string | null; attributes: Record<string, AppearanceAttributeValue> }
 export interface AppearanceMediaResult { media_ref: string; asset_id: string; media_category: typeof CATEGORIES[number]; people_count: number; ambiguous: boolean; quality_note: string | null; people: AppearancePerson[] }
@@ -47,12 +56,12 @@ function inputError(): never { throw new IntegrationError('APPEARANCE_INPUT_INVA
 function stopped(signal?: AbortSignal) { if (signal?.aborted) throw new IntegrationError('PROCESSING_CANCELLED', 'Appearance analysis was cancelled.'); }
 
 /** Strict output schema: every attribute required, closed value enums with an explicit "unknown". */
-export function appearanceSchema(mediaRefs: string[]) {
+export function appearanceSchema(mediaRefs: string[], keys: readonly string[] = APPEARANCE_ATTRIBUTE_KEYS) {
   const attribute = (key: string) => ({ type: 'object', additionalProperties: false, properties: {
     value: { type: 'string', enum: [...ATTRIBUTES[key].values.map(value => value.key), 'unknown'] },
     confidence: { type: 'string', enum: ['low', 'medium', 'high'] }, evidence: { type: ['string', 'null'] } }, required: ['value', 'confidence', 'evidence'] });
   const person = { type: 'object', additionalProperties: false, properties: { person_index: { type: 'integer' }, position_note: { type: ['string', 'null'] },
-    attributes: { type: 'object', additionalProperties: false, properties: Object.fromEntries(APPEARANCE_ATTRIBUTE_KEYS.map(key => [key, attribute(key)])), required: [...APPEARANCE_ATTRIBUTE_KEYS] } },
+    attributes: { type: 'object', additionalProperties: false, properties: Object.fromEntries(keys.map(key => [key, attribute(key)])), required: [...keys] } },
     required: ['person_index', 'position_note', 'attributes'] };
   return { type: 'object', additionalProperties: false, properties: { schema_version: { type: 'string', enum: ['1.0'] },
     media: { type: 'array', items: { type: 'object', additionalProperties: false, properties: {
@@ -64,7 +73,8 @@ export function appearanceImageFingerprint(images: Omit<AppearanceImage, 'bytes'
   return sha(images.map(image => [image.media_ref, image.asset_id, image.source_kind, image.frame_timestamp_ms ?? '', image.sha256].join('\n')).join('\n\n'));
 }
 function validateInput(input: AppearanceInput) {
-  if (!exact(input, input.detail === undefined ? ['candidate_ref', 'input_hash', 'images'] : ['candidate_ref', 'input_hash', 'images', 'detail']) || !safeIdentifier(input.candidate_ref)
+  const keys = ['candidate_ref', 'input_hash', 'images', ...(input.detail === undefined ? [] : ['detail']), ...(input.version === undefined ? [] : ['version'])];
+  if (!exact(input, keys) || !safeIdentifier(input.candidate_ref) || input.version !== undefined && !Object.hasOwn(APPEARANCE_VERSIONS, input.version)
     || !/^[a-f0-9]{64}$/u.test(input.input_hash) || !Array.isArray(input.images) || !input.images.length || input.images.length > APPEARANCE_LIMITS.images
     || input.detail !== undefined && !['low', 'high', 'auto'].includes(input.detail)) inputError();
   let total = 0; const refs = new Set<string>(); const assets = new Set<string>();
@@ -79,7 +89,7 @@ function validateInput(input: AppearanceInput) {
 }
 const text = (value: unknown, maximum: number) => value === null || typeof value === 'string' && value.trim().length >= 1 && value.length <= maximum && !/[\p{Cc}]/u.test(value.replace(/[\n\t]/gu, ' '));
 /** Validates model output against the taxonomy and the supplied media; multi-person media is always ambiguous. */
-export function validateAppearanceOutput(payload: unknown, images: Pick<AppearanceImage, 'media_ref' | 'asset_id' | 'source_kind'>[]): AppearanceMediaResult[] {
+export function validateAppearanceOutput(payload: unknown, images: Pick<AppearanceImage, 'media_ref' | 'asset_id' | 'source_kind'>[], keys: readonly string[] = APPEARANCE_ATTRIBUTE_KEYS): AppearanceMediaResult[] {
   if (!exact(payload, ['schema_version', 'media']) || payload.schema_version !== '1.0' || !Array.isArray(payload.media) || payload.media.length !== images.length) invalidOutput();
   const seen = new Set<string>(); const media: AppearanceMediaResult[] = [];
   for (const entry of (payload as { media: unknown[] }).media) {
@@ -93,10 +103,10 @@ export function validateAppearanceOutput(payload: unknown, images: Pick<Appearan
     for (const person of entry.people as unknown[]) {
       if (!exact(person, ['person_index', 'position_note', 'attributes']) || !Number.isSafeInteger(person.person_index) || Number(person.person_index) < 0
         || Number(person.person_index) >= Number(entry.people_count) || indexes.has(Number(person.person_index)) || !text(person.position_note, APPEARANCE_LIMITS.positionNote)
-        || !exact(person.attributes, APPEARANCE_ATTRIBUTE_KEYS)) invalidOutput();
+        || !exact(person.attributes, keys)) invalidOutput();
       if (forbiddenIdentityTerm(person.position_note as string | null)) forbidden();
       indexes.add(Number(person.person_index)); const attributes: Record<string, AppearanceAttributeValue> = {};
-      for (const key of APPEARANCE_ATTRIBUTE_KEYS) {
+      for (const key of keys) {
         const value = (person.attributes as Record<string, unknown>)[key];
         if (!exact(value, ['value', 'confidence', 'evidence']) || typeof value.value !== 'string' || !(value.value === 'unknown' || ATTRIBUTES[key].values.some(item => item.key === value.value))
           || !['low', 'medium', 'high'].includes(String(value.confidence)) || !text(value.evidence, APPEARANCE_LIMITS.evidence)) invalidOutput();
@@ -124,13 +134,15 @@ export async function analyzeAppearance(input: AppearanceInput, configuration: O
   transport: AppearanceTransport = requestMediaResponse): Promise<{ result: AppearanceResult; metadata: AppearanceMetadata }> {
   stopped(signal); validateInput(input);
   if (!safeIdentifier(configuration.model) || typeof configuration.apiKey !== 'string' || !configuration.apiKey.trim()) throw new IntegrationError('OPENAI_CONFIGURATION_INVALID', 'Configure the evaluated image-capable model.');
-  const detail = input.detail ?? 'high'; const schema = appearanceSchema(input.images.map(image => image.media_ref));
-  const content: ResponseInputContent[] = [{ type: 'input_text', text: JSON.stringify({ taxonomy_version: APPEARANCE_TAXONOMY_VERSION,
+  const version = APPEARANCE_VERSIONS[input.version ?? 'appearance-v1']; if (!version) inputError();
+  const promptVersion: AppearancePromptVersion = input.version ?? 'appearance-v1';
+  const detail = input.detail ?? 'high'; const schema = appearanceSchema(input.images.map(image => image.media_ref), version.keys);
+  const content: ResponseInputContent[] = [{ type: 'input_text', text: JSON.stringify({ taxonomy_version: version.taxonomy,
     media: input.images.map(image => ({ media_ref: image.media_ref, source_kind: image.source_kind === 'frame' ? 'video_frame' : 'photo' })) }) }];
   for (const image of input.images) content.push({ type: 'input_text', text: JSON.stringify({ media_ref: image.media_ref }) },
     { type: 'input_image', image_url: 'data:image/jpeg;base64,' + Buffer.from(image.bytes).toString('base64'), detail });
-  const request: ResponseCreateParamsNonStreaming = { model: configuration.model, stream: false, store: false, tools: [], instructions: APPEARANCE_PROMPT,
-    input: [{ role: 'user', content }], text: { format: { type: 'json_schema', name: 'candidate_appearance_v1', strict: true, schema } },
+  const request: ResponseCreateParamsNonStreaming = { model: configuration.model, stream: false, store: false, tools: [], instructions: version.prompt,
+    input: [{ role: 'user', content }], text: { format: { type: 'json_schema', name: promptVersion === 'appearance-v1' ? 'candidate_appearance_v1' : 'candidate_appearance_v2', strict: true, schema } },
     max_output_tokens: Math.min(configuration.maxOutputTokens ?? 16_384, 32_768) };
   let raw: unknown;
   try { raw = await transport(request, configuration, signal); }
@@ -154,13 +166,13 @@ export async function analyzeAppearance(input: AppearanceInput, configuration: O
   if (texts.length !== 1 || Buffer.byteLength(texts[0]) > 262_144) invalidOutput();
   let payload: unknown; try { payload = JSON.parse(texts[0]); } catch { invalidOutput('Appearance analysis returned invalid JSON.'); }
   let media: AppearanceMediaResult[];
-  try { media = validateAppearanceOutput(payload, input.images); }
+  try { media = validateAppearanceOutput(payload, input.images, version.keys); }
   catch (error) { if (error instanceof IntegrationError) throw new IntegrationError(error.code, error.message, false, { input_tokens: usage.input_tokens, output_tokens: usage.output_tokens }); throw error; }
   const resolved = response.model as string;
-  return { result: { schema_version: '1.0', model: resolved, prompt_version: APPEARANCE_PROMPT_VERSION, taxonomy_version: APPEARANCE_TAXONOMY_VERSION,
+  return { result: { schema_version: '1.0', model: resolved, prompt_version: promptVersion, taxonomy_version: version.taxonomy,
     usage: { input_tokens: usage.input_tokens, output_tokens: usage.output_tokens }, media },
   metadata: { provider: 'openai', sdk_version: '7.45.1', requested_model: configuration.model, resolved_model: resolved, request_id: safeIdentifier(response._request_id), response_id: response.id as string,
-    prompt_version: APPEARANCE_PROMPT_VERSION, prompt_sha256: sha(APPEARANCE_PROMPT), schema_sha256: sha(JSON.stringify(schema)), taxonomy_version: APPEARANCE_TAXONOMY_VERSION,
+    prompt_version: promptVersion, prompt_sha256: sha(version.prompt), schema_sha256: sha(JSON.stringify(schema)), taxonomy_version: version.taxonomy,
     input_sha256: input.input_hash, image_input_sha256: appearanceImageFingerprint(input.images), detail, usage } };
 }
 /** Cost from returned usage and an operator-supplied price table (USD per million tokens). Never a built-in price. */
