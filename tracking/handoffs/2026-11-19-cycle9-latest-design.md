@@ -144,3 +144,11 @@ Commit 48e59308 (pushed on `cycle9/latest-design`).
 - Verified: e2e `candidate-pagination-ui` at 2560x1280 in this worktree, drawer x 1880 to 2560 (flush right).
 - Staging: receipt `tracking/evidence/m07/controlled-pilot/2026-11-29T08-02-16-807Z-9a0138a4-web-source.json` (0 private hits); preview `dpl_28UjJVsrArujBxKVY6EuKfgWey2Z` aliased to https://everyone-presentation-staging.vercel.app. `/api/session` mode supabase; the served CSS has the right-edge `.drawer` and no left-pinning rule. Rollback (previous staging dpl_BxstPDYy…): `vc alias set everyone-presentation-pilot-xquzb5j04-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app`.
 - Same CSS fix applied uncommitted in EPS-c10-profile, EPS-c9-design, EPS-c9-verify and main so later branches keep it.
+
+## 2026-11-29: cast filter panel restyle, staging redeploy
+
+- Branch `cycle10/filters-ui` (03aa093d, on top of cycle9/latest-design cff5080a; pushed). Worktree `D:/Everyone/Presentation/EPS-c10-filters`.
+- Fix: in the narrow Candidates panel the facet panel was a 180px auto-fill grid, squeezing the profile facets into one cell. New `apps/web/app/styles/filters.css`; `CastLibraryView` facets (segmented Fact review, two-up fields, switch cards with described hints) and `LibraryFacetFilters` (classes instead of inline styles, facet groups as cards with one right chevron via `data-own-marker`).
+- Gates: tsc clean, eslint clean on changed files, Playwright 27/27 (appearance-ui, cast-library-ui, cycle7-a1-intake-ui, cycle7-review-fixes-ui) on the rebased commit; screenshots at 1908 and 1280 px with no panel overflow.
+- Staging: receipt `tracking/evidence/m07/controlled-pilot/2026-11-29T08-15-04-407Z-b3e1907c-web-source.json` (458 entries, 0 private hits); preview `dpl_5zYAyJETQaZ1rhnS9aL3cmS2gTYy` aliased to https://everyone-presentation-staging.vercel.app. `/api/session` mode supabase; served CSS has `.facet-fields` and `.lib-facet-group>summary`. Rollback (previous staging dpl_28UjJVsr…): `vc alias set everyone-presentation-pilot-54bbll46b-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app`.
+- Not merged into `cycle9/latest-design`: a later staging deploy from that branch without this commit drops the fix.
