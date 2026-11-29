@@ -26,3 +26,11 @@ Have one more staff member sign in with Google, then confirm a row in `eps.org_m
 - Preview `dpl_CgZZMXTFZDnUHpV9haTS2u6kngms` (pilot-902ddjdei) aliased to https://everyone-presentation-staging.vercel.app. `/api/session` 200 mode supabase; /projects and /library/cast 200 (`vercel curl`, site behind Vercel SSO); sign-in sentence present in the served bundle.
 - Rollback: `vercel alias set everyone-presentation-pilot-hwrg4gi5u-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app` (dpl_Cpz9baBt…, without the sentence; m36 is database-side and stays).
 - Production web unchanged.
+
+## Fix: Google sign-in on staging refused ("Use the configured local app origin for mutations.")
+- Cause: the Vercel variable `APP_BASE_URL` is one record for Production and Preview, set to `https://everyone-presentation-pilot.vercel.app`. Staging is a Preview served at `everyone-presentation-staging.vercel.app`, so `requireSameOrigin` (apps/web/lib/http.ts) refused every browser mutation there, including Google and email-link sign-in. No new Auth user had been created since 2026-10-31.
+- Supabase Auth accepts the staging callback (a test authorize stored referrer `https://everyone-presentation-staging.vercel.app/api/auth/callback`); no Auth config change needed.
+- Fix (deployment only, production variable untouched): redeployed the same staged source (receipt 88a334fe) with `vercel deploy --yes --env APP_BASE_URL=https://everyone-presentation-staging.vercel.app --build-env APP_BASE_URL=https://everyone-presentation-staging.vercel.app` → `dpl_2djsfmmrHPkDWMQodQFgjPW9L7Yu` (pilot-dtde4nal6), aliased to staging. POST /api/auth/google now returns the Supabase authorize URL, which leads to accounts.google.com with return to the staging callback; /api/session and /projects 200. A full Google login was not completed by the agent.
+- **Every later staging deploy must pass the same `--env`/`--build-env APP_BASE_URL=…staging…` flags** (or the owner splits the variable in Vercel so Preview has its own value). Without them staging sign-in breaks again.
+- Rollback: alias to `everyone-presentation-pilot-902ddjdei-muhammed-abdelrahman.vercel.app` (dpl_CgZZMXTF, same code, broken sign-in).
+- Production domain `everyone-presentation-pilot.vercel.app` still serves the 2026-11-04 build `dpl_Et3KieHU…`, which has no Google sign-in route; unchanged.
