@@ -11,6 +11,7 @@ Nothing is applied to any cloud database. No worker release. No deployment.
 | P1 | 0c15c3ba | Registry `contracts/candidate-profile-fields.json` (55 fields, 8 groups, units cm/kg/years, size systems); `packages/domain/src/profile.ts` validation, update parsing, precedence, unit conversion/display, legacy height/measurements reader |
 | P2 | cd3cfe3d | m26: `eps.candidate_profiles`, `eps.candidate_profile_values`, derived archive/appearance/parsed sources, `eps_get_candidate_profile`, `eps_update_candidate_profile`, `candidate_media.duration_ms` |
 | P3+P4 | 260e1178 | Central adapter, fixture, HTTP + MCP (`get_candidate_profile`, `update_candidate_profile`, `list_candidate_profile_fields`; 115 tools), contracts, profile panel on the candidate page |
+| P7 | cb4d1131 | m29 + worker + provider adapter: stated profile values from introduction videos (quote evidence, never staff rows), tape duration; switch eps.candidate_asset_config.profile_extraction_version (null = off) |
 | P5+P6 | 793aceec | m27 Library facets from the profile (25 new facets incl. height/weight/age bands); m28 slide height "178 cm", weight never on slides; lookup speed-up |
 
 ## Evidence (local only)
@@ -29,12 +30,7 @@ Nothing is applied to any cloud database. No worker release. No deployment.
 
 ## Remaining (in order)
 
-1. **P7 extraction v2.** New integration call (prompt `candidate-profile-v1`, strict schema generated from the registry's
-   `video` fields, value as JSON text + raw + quote/segment evidence validated like v1) in `apps/worker/src/candidate-scan.ts`,
-   non-blocking like frame selection. Then a migration patching the stage recorder (`eps.record_candidate_job_event`, payload
-   shape) and `eps.apply_candidate_scan` (20 KB, owner `eps_candidate_apply_owner`) to write `video` rows into
-   `eps.candidate_profile_values` (never staff rows) and `candidate_media.duration_ms` from the probe. Worker release needed.
-   Re-extraction tool for stored transcripts: dry run by default.
+1. **P7 follow-ups.** Turn on with `update eps.candidate_asset_config set profile_extraction_version='1.0'` after the worker release. Re-reading already stored transcripts (cheap, text only) needs a small job path of its own; not built.
 2. **P8 appearance on upload.** Taxonomy v2 (`eye_colour`, `hair_style`, `piercings`), prompt `appearance-v2`; queue
    `candidate_appearance` after a scan applies when a new `appearance_config.on_upload` is true; no spend cap (owner).
 3. **P9 slate text** behind a setting, off by default.
@@ -43,10 +39,14 @@ Nothing is applied to any cloud database. No worker release. No deployment.
 5. Release with owner approval: m26, m27, m28 via the owner's direct-DB tool (pinned preimages), then worker (P7/P8), web.
    The archive first-time video scan (8,192 videos) stays deferred.
 
+## Update 2026-11-29
+
+- Worktree now has its own `npm ci` node_modules; full gate green: tsc, lint, unit 575, contracts 13, jobs 19, integrations 96, worker 299 (5 skipped), central 222.
+- Replica m15..m29: c10-profile 58, c10-library-facets 13, c10-slide-height 9, c10-video-profile 22; cycle 7/8 suite passes except the pre-existing a5 template count.
+- Another session has uncommitted Library-filter restyle edits in this worktree (globals.css, workspace.css, CastLibraryView.tsx, LibraryFacetFilters.tsx, next-env.d.ts). Not mine; left untouched.
+
 ## Worktree notes
 
-- `node_modules` here is a real folder of junctions into `EPS-c9-design/node_modules`, except `@eps/*`, which point at
-  this worktree. Remove with `cmd /c rmdir` per junction, never a recursive delete.
 - `tracking/evidence/` is excluded by sparse checkout (`git sparse-checkout list`).
 - Generators: `node tools/cycle10/generate-profile-registry.mjs`; contracts with the main checkout's
   `.venv-skills` Python: `tools/update_cycle10_profile_contracts.py` then `tools/generate_runtime_contracts.py`.
