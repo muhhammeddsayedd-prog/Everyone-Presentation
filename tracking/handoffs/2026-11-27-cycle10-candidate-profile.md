@@ -36,8 +36,7 @@ Nothing is applied to any cloud database. No worker release. No deployment.
 1. **P7 follow-ups.** Turn on with `update eps.candidate_asset_config set profile_extraction_version='1.0'` after the worker release. Stored transcripts: run tools/cycle10/reread-profiles.mts (dry run first) after m32 and the extraction model are configured.
 2. **P8 done** (m30, m31). To enable after the worker release: appearance_config enabled + model + prices, on_upload=true, prompt_version='appearance-v2', taxonomy_version='appearance-taxonomy.v2'.
 3. **P9 slate text** behind a setting, off by default.
-4. Browser check of the profile panel and Library filters (needs a worktree with real node_modules, or merge into a
-   checkout that can run `npm run dev`), e2e coverage.
+4. Browser check done (00598ad9): tests/e2e/candidate-profile-ui.spec.ts 4/4 (Playwright on the fixture server, EPS_E2E_PORT=3230). Not yet seen against a real database.
 5. Release with owner approval: m26–m31 via the owner's direct-DB tool (pinned preimages), then worker (P7/P8), web.
    The archive first-time video scan (8,192 videos) stays deferred.
 
@@ -59,3 +58,5 @@ Nothing is applied to any cloud database. No worker release. No deployment.
 - Remaining: P9 slate text (off by default), re-reading stored transcripts (needs a small job path), browser check of the profile panel and Library filters, release.
 
 - Stored-transcript reader committed (ca6a7925); replica c10-profile-reread 14 checks pass. Not run against any real database.
+
+- Browser check: profile panel e2e 4/4 + appearance spec 4/4; screenshot reviewed. Another session keeps uncommitted Library-filter restyle edits here (now also apps/web/app/styles/filters.css).
