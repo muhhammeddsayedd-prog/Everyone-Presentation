@@ -12,6 +12,8 @@ Nothing is applied to any cloud database. No worker release. No deployment.
 | P2 | cd3cfe3d | m26: `eps.candidate_profiles`, `eps.candidate_profile_values`, derived archive/appearance/parsed sources, `eps_get_candidate_profile`, `eps_update_candidate_profile`, `candidate_media.duration_ms` |
 | P3+P4 | 260e1178 | Central adapter, fixture, HTTP + MCP (`get_candidate_profile`, `update_candidate_profile`, `list_candidate_profile_fields`; 115 tools), contracts, profile panel on the candidate page |
 | P7 | cb4d1131 | m29 + worker + provider adapter: stated profile values from introduction videos (quote evidence, never staff rows), tape duration; switch eps.candidate_asset_config.profile_extraction_version (null = off) |
+| P8a | 97d45546 | m30: appearance suggestions after every scan (one-person batch per scan job, no practical cap); switch eps.appearance_config.on_upload (default false) |
+| P8b | 3b95d5b4 | m31 + worker + adapter: appearance taxonomy/prompt v2 (eye colour, hair style, visible piercings); v1 jobs unchanged; switch = set prompt_version/taxonomy_version to the v2 pair |
 | P5+P6 | 793aceec | m27 Library facets from the profile (25 new facets incl. height/weight/age bands); m28 slide height "178 cm", weight never on slides; lookup speed-up |
 
 ## Evidence (local only)
@@ -31,12 +33,11 @@ Nothing is applied to any cloud database. No worker release. No deployment.
 ## Remaining (in order)
 
 1. **P7 follow-ups.** Turn on with `update eps.candidate_asset_config set profile_extraction_version='1.0'` after the worker release. Re-reading already stored transcripts (cheap, text only) needs a small job path of its own; not built.
-2. **P8 appearance on upload.** Taxonomy v2 (`eye_colour`, `hair_style`, `piercings`), prompt `appearance-v2`; queue
-   `candidate_appearance` after a scan applies when a new `appearance_config.on_upload` is true; no spend cap (owner).
+2. **P8 done** (m30, m31). To enable after the worker release: appearance_config enabled + model + prices, on_upload=true, prompt_version='appearance-v2', taxonomy_version='appearance-taxonomy.v2'.
 3. **P9 slate text** behind a setting, off by default.
 4. Browser check of the profile panel and Library filters (needs a worktree with real node_modules, or merge into a
    checkout that can run `npm run dev`), e2e coverage.
-5. Release with owner approval: m26, m27, m28 via the owner's direct-DB tool (pinned preimages), then worker (P7/P8), web.
+5. Release with owner approval: m26–m31 via the owner's direct-DB tool (pinned preimages), then worker (P7/P8), web.
    The archive first-time video scan (8,192 videos) stays deferred.
 
 ## Update 2026-11-29
@@ -50,3 +51,8 @@ Nothing is applied to any cloud database. No worker release. No deployment.
 - `tracking/evidence/` is excluded by sparse checkout (`git sparse-checkout list`).
 - Generators: `node tools/cycle10/generate-profile-registry.mjs`; contracts with the main checkout's
   `.venv-skills` Python: `tools/update_cycle10_profile_contracts.py` then `tools/generate_runtime_contracts.py`.
+
+## Update 2026-11-29 (later)
+
+- P8a/P8b committed. Replica m15..m31: c10-profile 58, c10-library-facets 13, c10-slide-height 9, c10-video-profile 22, c10-appearance-upload 11, c10-appearance-v2 11; cycle 7/8 suite passes except a5. App gate green.
+- Remaining: P9 slate text (off by default), re-reading stored transcripts (needs a small job path), browser check of the profile panel and Library filters, release.
