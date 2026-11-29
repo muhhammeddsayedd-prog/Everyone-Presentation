@@ -7,7 +7,7 @@ test.use({ actionTimeout: 10000 });
 const base = `/projects/${P}/casting/${W}`;
 const handle = (page: Page) => page.getByRole('separator', { name: /^Resize / });
 async function panelTo(page: Page, edge: 'Home' | 'End') { await handle(page).focus(); await page.keyboard.press(edge); await page.waitForTimeout(200); }
-async function openLibrary(page: Page) { await page.getByRole('tab', { name: 'Cast Library' }).click(); await expect(page.getByRole('list', { name: 'Cast Library results' })).toBeVisible(); }
+async function openLibrary(page: Page) { await page.getByRole('button', { name: 'Choose from Library', exact: true }).first().click(); await expect(page.getByRole('list', { name: 'Cast Library results' })).toBeVisible(); }
 
 function layoutProblems() {
   const body = document.querySelector('.config-panel-body')!; const b = body.getBoundingClientRect(); const problems: string[] = [];
@@ -67,5 +67,33 @@ test('a wide panel shows casting role cards side by side and stretches the casti
     return { groups: groups.getBoundingClientRect().width, body: body.getBoundingClientRect().width, columns: getComputedStyle(groups).gridTemplateColumns.split(' ').length }; });
   expect(layout.groups).toBeGreaterThan(layout.body * 0.9);
   expect(layout.columns).toBeGreaterThanOrEqual(2);
+  expect(model.errors).toEqual([]);
+});
+
+// Specs: every chapter spans the panel (the brief and the editor column were shrinking to about 72ch), the empty roles
+// box is one centred column, and the new-role fields drop to one column before their placeholders are cut off.
+test('Specs chapters follow the panel width at both ends', async ({ page }) => {
+  const model = await workspace(page, { emptySpecs: true }); await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto(`${base}/specs`); await expect(page.getByRole('heading', { name: 'No casting requirements yet' })).toBeVisible();
+  const read = () => page.evaluate(() => {
+    const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+    const body = box('.config-panel-body'); const empty = document.querySelector('.requirements-empty')!;
+    const [mark, title, text] = [...empty.children].map(child => child.getBoundingClientRect());
+    return { body: body.width, view: box('.specs-view').width, card: box('.source-intake-card').width, editor: box('.specs-editor').width,
+      scenesEmpty: box('.specs-scenes-empty').width, scenesChapter: box('#specs-scenes').width,
+      stacked: mark.bottom <= title.top + 1 && title.bottom <= text.top + 1,
+      addRoleColumns: getComputedStyle(document.querySelector('.add-role-grid')!).gridTemplateColumns.split(' ').length };
+  });
+  await panelTo(page, 'End'); const wide = await read();
+  expect(wide.body).toBeGreaterThan(720);
+  expect(wide.card).toBeGreaterThan(wide.view - 4);
+  expect(wide.editor).toBeGreaterThan(wide.view - 4);
+  expect(wide.scenesEmpty).toBeGreaterThan(wide.scenesChapter - 4);
+  expect(wide.stacked).toBe(true);
+  expect(wide.addRoleColumns).toBe(2);
+  await panelTo(page, 'Home'); const narrow = await read();
+  expect(narrow.stacked).toBe(true);
+  expect(narrow.addRoleColumns).toBe(1);
+  expect(await page.evaluate(layoutProblems)).toEqual([]);
   expect(model.errors).toEqual([]);
 });
