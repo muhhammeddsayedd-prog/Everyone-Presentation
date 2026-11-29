@@ -2,7 +2,9 @@
    Lives on the paper panel, so colour tokens are the ink remap; green text uses --color-accent-text. */
 @layer screens {
   /* Series: empty state and the quiet "New series" disclosure. */
-  .versions-panel .series-empty { display: grid; gap: var(--space-3); padding: 20px; border: 1px dashed var(--bi-card-line, var(--color-border)); border-radius: var(--ui-radius-24); }
+  .versions-panel .series-empty { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; padding: clamp(12px, 4%, 20px); border: 1px dashed var(--bi-card-line, var(--color-border)); border-radius: var(--ui-radius-24); }
+  /* The empty state is common now that only 1.4.3 series are offered: it must fit the narrowest panel. */
+  .versions-panel .series-empty > *, .versions-panel .series-empty select, .versions-panel .series-empty button { min-width: 0; max-width: 100%; }
   .versions-panel .series-empty h4 { margin: 0; font-size: var(--ui-text-sub); font-weight: var(--weight-medium); letter-spacing: -0.01em; }
   .versions-panel .series-empty p { margin: 0; }
   .series-empty-icon { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-full); background: var(--color-accent-soft); color: var(--color-accent-text); }

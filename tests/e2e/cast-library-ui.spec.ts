@@ -21,7 +21,8 @@ test('library facets send supported filters, show removable chips and keep unkno
   await expect(page.getByRole('heading', { name: 'Cast Library', exact: true })).toBeVisible();
   const results = page.getByRole('list', { name: 'Cast Library results' });
   await expect(results.getByRole('listitem')).toHaveCount(3);
-  await expect(page.getByText('Possible duplicate', { exact: true })).toBeVisible();
+  // m30: duplicates merge automatically; a card never carries a duplicate badge.
+  await expect(page.getByText('Possible duplicate', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Unknown: city', { exact: true })).toBeVisible();
 
   // Filters start closed; the filter button opens them and then shows how many apply.

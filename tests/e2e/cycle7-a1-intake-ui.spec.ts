@@ -111,6 +111,17 @@ test('a finished upload appears in the project without searching, and is still t
   expect(state.pool).toHaveLength(1);
 });
 
+test('an upload of someone already in the Library reads as merged and links to their one profile', async ({ page }) => {
+  // m30: no person was chosen, yet the server added the tape to an existing person (same video or casting ID).
+  await fixture(page, { pool: [poolRow('pool-existing', people[0], { media_selection_state: 'pinned' })], uploads: [
+    { upload_id: 'again', state: 'ready', job: { id: 'job-again', status: 'succeeded' }, candidate_id: people[0], workspace_candidate_id: 'pool-existing', candidate_outcome: 'tape_added', membership_outcome: 'added' },
+  ] });
+  await page.goto(cast);
+  const row = page.getByRole('region', { name: 'Your uploads in this project' }).locator('li').filter({ hasText: 'again.mp4' });
+  await expect(row.getByRole('status')).toHaveText(/^Already in Library: merged into .+ · Added to this project$/u);
+  await expect(row.getByRole('link', { name: 'Open profile' })).toHaveAttribute('href', `/library/cast/${people[0]}`);
+});
+
 test('after a reload an older finished upload without a recorded outcome claims only what is verified now', async ({ page }) => {
   // Two jobs finished before outcomes were recorded: one person is in the project now, the other is not.
   const state = await fixture(page, { pool: [poolRow('pool-old', people[0], { media_selection_state: 'pinned' })], uploads: [
@@ -264,7 +275,7 @@ test.describe('Save your changes?', () => {
   test('tab change from an unsaved manual Library entry asks first', async ({ page }) => {
     await fixture(page);
     await page.goto(cast);
-    await page.getByRole('tab', { name: 'Cast Library' }).click();
+    await page.getByRole('button', { name: 'Choose from Library', exact: true }).first().click();
     await page.getByRole('button', { name: 'Add manually', exact: true }).click();
     await page.getByRole('textbox', { name: /Name/ }).first().fill('Synthetic manual entry');
     await page.getByRole('tab', { name: /In this project/ }).click();
@@ -312,7 +323,7 @@ test('Upload new candidates uploads in place: the file is a row at the top of th
     return route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND', message: 'Synthetic route unavailable.' } } });
   });
   await page.goto(cast);
-  await expect(page.getByRole('tab')).toHaveText([/In this project/, 'Cast Library']);
+  await expect(page.getByRole('tab')).toHaveText([/In this project/]);
   await expect(projectList(page).getByRole('heading', { name: names[people[0]] })).toBeVisible();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Upload new candidates', exact: true }).first().click();

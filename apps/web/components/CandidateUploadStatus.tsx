@@ -8,6 +8,7 @@ import { Icon } from './Icon';
 import { m as motion } from 'motion/react';
 import { RevealList } from './motion/Reveal';
 import { listItem } from './motion/presets';
+import { isAutoMatched, uploadOutcomeText } from './upload-outcome';
 
 const ACTIVE = new Set(['uploading', 'processing']);
 const LABEL: Record<CandidateUploadRow['state'], string> = { uploading: 'Uploading', processing: 'Processing', ready: 'Ready', needs_attention: 'Needs attention', failed: 'Failed', cancelled: 'Cancelled', expired: 'Expired' };
@@ -20,19 +21,7 @@ function withJob(row: CandidateUploadRow, job: JobView): CandidateUploadRow {
     candidate_id: job.candidate_result?.candidate_id ?? row.candidate_id, workspace_candidate_id: job.candidate_result?.workspace_candidate_id ?? row.workspace_candidate_id,
     candidate_outcome: job.candidate_result?.candidate_outcome ?? row.candidate_outcome ?? null, membership_outcome: job.candidate_result?.membership_outcome ?? row.membership_outcome ?? null };
 }
-/** A finished upload's copy, from server-recorded outcomes plus current membership only. Nothing is inferred from
- * what this page saw earlier, so the text is the same after a reload. Unknown outcomes (older jobs) claim nothing
- * about what processing did: only "Tape ready" and, when the person is in the project now, "In this project". */
-export function uploadOutcomeText(row: Pick<CandidateUploadRow, 'state' | 'candidate_outcome' | 'membership_outcome'>, member: boolean | null, personName: string | null): string | null {
-  if (row.state !== 'ready') return null;
-  const person = personName?.trim() || 'an existing person';
-  const work = row.candidate_outcome === 'created' ? 'New person saved in Library' : row.candidate_outcome === 'tape_added' ? `New tape ready for ${person}`
-    : row.candidate_outcome === 'tape_rescanned' ? `Tape processed again for ${person}` : 'Tape ready';
-  // "Added" and "Already in" are recorded events (true even if the person was removed later); otherwise only the present is stated.
-  const joined = row.candidate_outcome === null ? null : row.membership_outcome;
-  const membership = joined === 'added' ? 'Added to this project' : joined === 'already_member' ? 'Already in this project' : member === true ? 'In this project' : null;
-  return membership ? `${work} · ${membership}` : work;
-}
+export { isAutoMatched, uploadOutcomeText } from './upload-outcome';
 const TONE: Record<CandidateUploadRow['state'], string> = { uploading: 'info', processing: 'info', ready: 'ok', needs_attention: 'warn', failed: 'bad', cancelled: 'outline', expired: 'outline' };
 
 type Props = {
@@ -127,6 +116,7 @@ export function CandidateUploadStatus({ workspaceId, refreshToken, canRetry, pre
         <span className={`badge badge-${TONE[row.state]}`}>{row.state === 'ready' ? <Icon name="check" /> : null}{LABEL[row.state]}</span>
         {row.state === 'uploading' && transfer && <span className="upload-status-progress"><progress value={transfer.offset} max={transfer.size} aria-label={`${row.filename ?? 'Introduction video'}: confirmed uploaded bytes`} /><span className="small muted">{Math.floor(transfer.offset * 100 / Math.max(transfer.size, 1))}% uploaded</span></span>}
         {outcome && <span className="small" role="status">{outcome}</span>}
+        {row.state === 'ready' && row.candidate_id && isAutoMatched(row) && <Link className="small" href={`/library/cast/${encodeURIComponent(row.candidate_id)}`}>Open profile</Link>}
         {row.state === 'needs_attention' && <span className="small">The source changed while processing. <Link href={`/processing?job=${row.job?.id ?? ''}`}>Open Processing</Link></span>}
         {row.state === 'failed' && <span className="small">Processing failed.{row.job?.error_code ? ` (${row.job.error_code})` : ''}</span>}
         {row.state === 'failed' && row.job?.retryable && canRetry && <button type="button" className="button button-small" disabled={busy} onClick={() => void retry(row)}>{busy ? 'Retrying…' : 'Retry'}</button>}

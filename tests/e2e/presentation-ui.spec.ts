@@ -12,12 +12,13 @@ test('generation retains an unknown request and saved versions never follow late
   const seriesDto = () => ({ id: series, workspace_id: workspace, output_type: 'selection', audience_preset_id: snapshot.audience_snapshot.id,
     audience_snapshot: snapshot.audience_snapshot, title: snapshot.cover.title, latest_ready_version_id: versions.size ? [...versions.keys()].at(-1) : null,
     latest_ready_version_no: versions.size || null, row_version: 1, archived: false, template_key: snapshot.template.key,
-    template_version: '1.3.0', template_content_sha256: snapshot.template.content_sha256, font_key: snapshot.template.font_key });
+    template_version: '1.4.3', template_content_sha256: snapshot.template.content_sha256, font_key: snapshot.template.font_key });
   await page.route('**/api/**', async route => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname;
     const ok = (data: unknown) => route.fulfill({ json: { request_id: 'synthetic-presentation', data } });
     const list = (data: unknown[]) => route.fulfill({ json: { request_id: 'synthetic-presentation', data, page: { next_cursor: null } } });
     if (path === '/api/session') return ok({ mode: 'supabase', actor: { id: presentationId(80), name: 'Synthetic Producer', capabilities: ['projects.read', 'workspaces.read', 'workspaces.write', 'cast.read', 'presentations.generate'], upload_purposes: [] }, actors: [] });
+    if (path === `/api/v1/workspaces/${workspace}/portrait-framing` && req.method() === 'POST') return ok({ enabled: true, detector_version: 'portrait-subject.v1', portraits: 0, framed: 0, no_face: 0, pending: 0, queued_jobs: 0, subjects: [] }); // A 1.4.3 workspace asks for portrait framing; nothing to frame here (not a casting write).
     if (path === `/api/v1/projects/${project}`) return ok({ id: project, name: 'Synthetic Project', client_id: null, client_name: 'Synthetic Client', row_version: 1, can_edit: true });
     if (path === `/api/v1/workspaces/${workspace}`) return ok({ id: workspace, project_id: project, title: 'Synthetic Project', module: 'casting', active_output: 'selection', row_version: draft.input_workspace_row_version, draft_revision: draft.input_draft_revision, has_unpublished_changes: true });
     if (path === '/api/v1/presentation-series') return list([seriesDto()]);
@@ -129,12 +130,13 @@ test('presentation navigation keeps the chosen series and old Review links open 
   const seriesDto = (snapshot: typeof selection) => ({ id: snapshot.series_id, workspace_id: snapshot.workspace_id, output_type: snapshot.cover.output_type,
     audience_preset_id: snapshot.audience_snapshot.id, audience_snapshot: snapshot.audience_snapshot, title: snapshot.cover.title,
     latest_ready_version_id: null, latest_ready_version_no: null, row_version: 1, archived: false,
-    template_key: snapshot.template.key, template_version: '1.3.0', template_content_sha256: snapshot.template.content_sha256, font_key: snapshot.template.font_key });
+    template_key: snapshot.template.key, template_version: '1.4.3', template_content_sha256: snapshot.template.content_sha256, font_key: snapshot.template.font_key });
   await page.route('**/api/**', async route => {
     const url = new URL(route.request().url()), path = url.pathname;
     const ok = (data: unknown) => route.fulfill({ json: { request_id: 'synthetic-context', data } });
     const list = (data: unknown[]) => route.fulfill({ json: { request_id: 'synthetic-context', data, page: { next_cursor: null } } });
     if (path === '/api/session') return ok({ mode: 'supabase', actor: { id: presentationId(80), name: 'Synthetic Producer', capabilities: ['projects.read', 'workspaces.read', 'workspaces.write', 'cast.read', 'presentations.generate'], upload_purposes: [] }, actors: [] });
+    if (path === `/api/v1/workspaces/${selection.workspace_id}/portrait-framing` && route.request().method() === 'POST') return ok({ enabled: true, detector_version: 'portrait-subject.v1', portraits: 0, framed: 0, no_face: 0, pending: 0, queued_jobs: 0, subjects: [] }); // A 1.4.3 workspace asks for portrait framing; nothing to frame here (not a casting write).
     if (path === `/api/v1/projects/${selection.project_id}`) return ok({ id: selection.project_id, name: selection.cover.project_name, client_id: null, client_name: null, row_version: 1, can_edit: true });
     if (path === `/api/v1/workspaces/${selection.workspace_id}`) return ok({ id: selection.workspace_id, project_id: selection.project_id, title: selection.cover.project_name, module: 'casting', active_output: 'selection', row_version: selection.input_workspace_row_version, draft_revision: selection.input_draft_revision, has_unpublished_changes: true });
     if (path === '/api/v1/audience-presets') return list([selection.audience_snapshot]);

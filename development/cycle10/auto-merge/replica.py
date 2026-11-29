@@ -1,0 +1,65 @@
+"""Disposable replica for cycle-10 automatic duplicate merging (m30).
+
+Builds the canonical live state exactly like the cycle-7 replica (m08 + fit fix, m09-m14), applies every later
+migration in order (cycle 7/8 m15-m24, cycle 9 m25/m25b, then m30), and runs the SQL checks under
+tests/db/cycle10-merge/*.sql (each must print a final JSON line {"result":"passed",...}).
+
+Run from the repository root:  python -X utf8 development/cycle10/auto-merge/replica.py live|apply|tests
+Container: EPS_REPLICA_CONTAINER (default eps-c10-merge-replica). Never point this at a shared or cloud database:
+it only talks to its own container.
+"""
+import json
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+os.environ.setdefault('EPS_REPLICA_CONTAINER', 'eps-c10-merge-replica')
+sys.path.insert(0, str(ROOT / 'development/cycle7/staging'))
+import replica as c7  # noqa: E402
+
+MIGRATIONS = ROOT / 'supabase/migrations'
+LATER = sorted(p for p in MIGRATIONS.glob('*_m*.sql') if p.name >= '20261116')
+OUT = ROOT / '.local/cycle10-merge'
+
+
+def tests():
+    results = {}
+    for test in sorted((ROOT / 'tests/db/cycle10-merge').glob('*.sql')):
+        out = c7.base.psql(test.read_bytes(), 'supabase_admin', single=False)
+        line = [x for x in out.splitlines() if x.startswith('{')][-1]
+        results[test.stem] = json.loads(line)
+        assert results[test.stem].get('result') == 'passed', (test.stem, results[test.stem])
+    return results
+
+
+def apply(stop_before=None, run_tests=True):
+    c7.live()
+    before = c7.base.catalogue()
+    applied = []
+    for path in LATER:
+        if stop_before and path.name >= stop_before:
+            break
+        c7.m14.apply(path.stem, path.read_bytes())
+        applied.append(path.name)
+    after = c7.base.catalogue()
+    report = {'result': 'passed', 'migrations': applied,
+              'added': sorted(k for k in after['functions'] if k not in before['functions']),
+              'changed': sorted(k for k in before['functions'] if before['functions'][k] != after['functions'].get(k))}
+    if run_tests:
+        report['tests'] = tests()
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / 'replica-report.json').write_text(json.dumps(report, indent=1), encoding='utf-8')
+    print(json.dumps({k: (list(v) if k == 'tests' else v) for k, v in report.items() if k not in ('added', 'changed')}))
+
+
+if __name__ == '__main__':
+    command = sys.argv[1] if len(sys.argv) > 1 else 'apply'
+    if command == 'live':  # current live state (m25b), no m30 and no checks
+        apply(stop_before='20261130', run_tests=False)
+    elif command == 'apply':
+        apply()
+    elif command == 'tests':
+        print(json.dumps({'result': 'passed', 'tests': list(tests())}))
+    else:
+        raise SystemExit('usage: replica.py live|apply|tests')
