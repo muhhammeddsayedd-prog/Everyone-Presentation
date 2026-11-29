@@ -241,7 +241,7 @@ create table eps.candidate_profile_values(
  job_id uuid references eps.jobs(id) on delete restrict,
  set_at timestamptz not null default clock_timestamp(),
  unique(candidate_id,field_key,source),
- check((source='staff')=(set_by is not null) and (source='staff')=(evidence is null) and (source='staff')=(job_id is null)),
+ check((source='staff')=(set_by is not null) and (source='staff')=(evidence is null) and (source<>'staff' or job_id is null)),
  check(field_key<>'age_years' or value is null or as_of is not null));
 comment on table eps.candidate_profile_values is 'Stored candidate profile values (staff, video statement, slate). Archive, confirmed appearance and parsed legacy text are derived live by eps.profile_entries.';
 alter table eps.candidate_media add column duration_ms bigint check(duration_ms is null or duration_ms between 0 and 86400000);
