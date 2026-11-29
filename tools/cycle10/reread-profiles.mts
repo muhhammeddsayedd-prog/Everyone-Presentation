@@ -1,4 +1,4 @@
-// Cycle 10: read stated profile values from transcripts that are already stored (tapes scanned before m29). Owner-run.
+// Cycle 10: read stated profile values from transcripts that are already stored (tapes scanned before m31). Owner-run.
 //
 //   Dry run (default): counts pending transcripts and estimates cost. No provider call, no write.
 //     DATABASE_URL=... npx tsx tools/cycle10/reread-profiles.mts --input-usd-per-mtok 1.25 --output-usd-per-mtok 10

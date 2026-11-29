@@ -1,4 +1,4 @@
--- m31 (cycle 10): appearance taxonomy v2 and prompt appearance-v2. Additive; v1 jobs and results keep working.
+-- m33 (cycle 10): appearance taxonomy v2 and prompt appearance-v2. Additive; v1 jobs and results keep working.
 --
 --  * eps.appearance_vocabulary() gains eye_colour, hair_style and piercings (contracts/appearance-taxonomy.json, attributes
 --    marked "since": "appearance-taxonomy.v2"). Existing observations stay valid (the vocabulary only grows).
@@ -9,10 +9,10 @@
 --  * Confirmed eye colour, hair style and piercings reach the candidate profile and the Library facets through m26/m27.
 set local search_path='';set local lock_timeout='5s';set local statement_timeout='2min';
 
-do $m31$begin
- if exists(select 1 from pg_constraint where conname='appearance_config_version_pair') then raise exception 'M31_ALREADY_APPLIED';end if;
- if to_regprocedure('eps.appearance_on_scan(eps.jobs,uuid)') is null then raise exception 'M31_REQUIRES_M30';end if;
-end$m31$;
+do $m33$begin
+ if exists(select 1 from pg_constraint where conname='appearance_config_version_pair') then raise exception 'M33_ALREADY_APPLIED';end if;
+ if to_regprocedure('eps.appearance_on_scan(eps.jobs,uuid)') is null then raise exception 'M33_REQUIRES_M32';end if;
+end$m33$;
 
 create or replace function eps.appearance_vocabulary() returns jsonb language sql immutable set search_path='' as $$select '{
  "hair_length":["bald_or_shaved","short","shoulder_length","long"],
@@ -37,7 +37,7 @@ alter table eps.enrichment_batches drop constraint enrichment_batches_prompt_ver
 alter table eps.candidate_observation_media drop constraint candidate_observation_media_prompt_version_check,
  add constraint candidate_observation_media_prompt_version_check check(prompt_version in('appearance-v1','appearance-v2'));
 
-do $m31_patch$declare item record;source text;definition text;found integer;begin
+do $m33_patch$declare item record;source text;definition text;found integer;begin
  for item in select * from(values
   ('eps.appearance_advance(uuid)'::regprocedure,$n1$'taxonomy_version','appearance-taxonomy.v1'$n1$,
    $p1$'taxonomy_version',case b.prompt_version when 'appearance-v2' then 'appearance-taxonomy.v2' else 'appearance-taxonomy.v1' end$p1$),
@@ -45,7 +45,7 @@ do $m31_patch$declare item record;source text;definition text;found integer;begi
    $p2$p_result->>'taxonomy_version'=p_job.input#>>'{configuration,taxonomy_version}'$p2$))v(signature,needle,patch) loop
   select replace(prosrc,E'\r\n',E'\n'),replace(pg_get_functiondef(oid),E'\r\n',E'\n') into source,definition from pg_proc where oid=item.signature;
   found:=(length(source)-length(replace(source,item.needle,'')))/length(item.needle);
-  if found<>1 or position(item.patch in source)>0 then raise exception 'M31_ANCHOR_REQUIRED:%:%',item.signature,found;end if;
+  if found<>1 or position(item.patch in source)>0 then raise exception 'M33_ANCHOR_REQUIRED:%:%',item.signature,found;end if;
   execute replace(definition,source,replace(source,item.needle,item.patch));
  end loop;
-end$m31_patch$;
+end$m33_patch$;

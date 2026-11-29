@@ -1,4 +1,4 @@
--- Cycle 10 (m31) appearance taxonomy v2. Disposable replica only; synthetic people; rolled back. Setup, helpers and seed from the
+-- Cycle 10 (m33) appearance taxonomy v2. Disposable replica only; synthetic people; rolled back. Setup, helpers and seed from the
 -- cycle 7 A4 test; the job driver reports the prompt/taxonomy pair of the job's own configuration (or v1 when forced).
 \set ON_ERROR_STOP on
 begin;

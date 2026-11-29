@@ -13,16 +13,16 @@ function sqlJson(name: string) {
 }
 
 test('SQL vocabulary is exactly the taxonomy contract', () => {
-  // m20 holds the v1 vocabulary; m31 (cycle 10) replaces it with the full v2 taxonomy, which only adds attributes.
+  // m20 holds the v1 vocabulary; m33 (cycle 10) replaces it with the full v2 taxonomy, which only adds attributes.
   const v1 = APPEARANCE_ATTRIBUTES.filter(attribute => !(APPEARANCE_TAXONOMY.attributes[attribute] as { since?: string }).since);
   assert.deepEqual(sqlJson('appearance_vocabulary'), Object.fromEntries(v1.map(attribute => [attribute, appearanceValues(attribute)])));
-  const m31 = readFileSync(new URL('../../supabase/migrations/20261127170000_m31_appearance_taxonomy_v2.sql', import.meta.url), 'utf8');
-  const v2 = /create or replace function eps\.appearance_vocabulary\(\) returns jsonb language sql immutable set search_path='' as \$\$select '([\s\S]*?)'::jsonb\$\$;/u.exec(m31);
+  const m33 = readFileSync(new URL('../../supabase/migrations/20261130160000_m33_appearance_taxonomy_v2.sql', import.meta.url), 'utf8');
+  const v2 = /create or replace function eps\.appearance_vocabulary\(\) returns jsonb language sql immutable set search_path='' as \$\$select '([\s\S]*?)'::jsonb\$\$;/u.exec(m33);
   assert.ok(v2); assert.deepEqual(JSON.parse(v2[1]), Object.fromEntries(APPEARANCE_ATTRIBUTES.map(attribute => [attribute, appearanceValues(attribute)])));
   // m20 defined thirteen facets; m27 (cycle 10) appends the profile facets. The latest definition equals the contract.
   const pattern = /appearance_facet_keys_allowed\(\) returns text\[\] language sql immutable set search_path='' as \$\$\n select array\[([^\]]+)\]/u;
   const list = (sql: string) => pattern.exec(sql)?.[1].split(',').map(value => value.replace(/'/gu, ''));
-  const m27 = readFileSync(new URL('../../supabase/migrations/20261127130000_m27_profile_library_facets.sql', import.meta.url), 'utf8');
+  const m27 = readFileSync(new URL('../../supabase/migrations/20261130132000_m27_profile_library_facets.sql', import.meta.url), 'utf8');
   assert.deepEqual(list(m27), [...FACET_KEYS]);
   assert.deepEqual(list(migration), FACET_KEYS.slice(0, 13));
 });

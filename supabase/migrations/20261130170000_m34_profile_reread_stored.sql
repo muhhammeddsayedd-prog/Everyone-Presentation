@@ -1,4 +1,4 @@
--- m32 (cycle 10): read stated profile values from transcripts that are already stored (tapes scanned before m29).
+-- m34 (cycle 10): read stated profile values from transcripts that are already stored (tapes scanned before m31).
 -- Additive. Nothing runs by itself: the owner runs tools/cycle10/reread-profiles.mts over the direct database connection
 -- (dry run by default, hard --max-usd limit). No audio is read and nothing is transcribed again.
 --
@@ -11,10 +11,10 @@
 -- Execute rights: none for any API role; the owner's direct connection (postgres, a member of eps_profile_owner) only.
 set local search_path='';set local lock_timeout='5s';set local statement_timeout='2min';
 
-do $m32$begin
- if to_regclass('eps.profile_reread_runs') is not null then raise exception 'M32_ALREADY_APPLIED';end if;
- if to_regprocedure('eps.profile_record_scan(uuid,uuid,uuid,jsonb,bigint)') is null then raise exception 'M32_REQUIRES_M29';end if;
-end$m32$;
+do $m34$begin
+ if to_regclass('eps.profile_reread_runs') is not null then raise exception 'M34_ALREADY_APPLIED';end if;
+ if to_regprocedure('eps.profile_record_scan(uuid,uuid,uuid,jsonb,bigint)') is null then raise exception 'M34_REQUIRES_M31';end if;
+end$m34$;
 
 create table eps.profile_reread_runs(
  id uuid primary key default gen_random_uuid(),

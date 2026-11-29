@@ -1,4 +1,4 @@
--- Cycle 10 (m30) appearance suggestions after each scan. Disposable replica only; synthetic metadata, no bytes or providers; rolled back.
+-- Cycle 10 (m32) appearance suggestions after each scan. Disposable replica only; synthetic metadata, no bytes or providers; rolled back.
 -- Reuses the cycle 7 A1 upload driver; then the trigger for a person with a ready photo.
 \set ON_ERROR_STOP on
 begin;

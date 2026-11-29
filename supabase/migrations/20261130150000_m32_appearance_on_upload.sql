@@ -1,4 +1,4 @@
--- m30 (cycle 10): appearance suggestions for every new or re-scanned tape (owner decision 2026-11-26: on every upload,
+-- m32 (cycle 10): appearance suggestions for every new or re-scanned tape (owner decision 2026-11-26: on every upload,
 -- open budget). Additive; off until configured.
 --
 --  * eps.appearance_config.on_upload (default false). When it and appearance enrichment are on, eps.apply_candidate_scan
@@ -10,10 +10,10 @@
 --    person confirms them (m20); only confirmed values reach the profile and the Library.
 set local search_path='';set local lock_timeout='5s';set local statement_timeout='2min';
 
-do $m30$begin
- if exists(select 1 from pg_attribute where attrelid='eps.appearance_config'::regclass and attname='on_upload' and not attisdropped) then raise exception 'M30_ALREADY_APPLIED';end if;
- if to_regprocedure('eps.profile_record_scan(uuid,uuid,uuid,jsonb,bigint)') is null or to_regprocedure('eps.appearance_advance(uuid)') is null then raise exception 'M30_REQUIRES_M20_M29';end if;
-end$m30$;
+do $m32$begin
+ if exists(select 1 from pg_attribute where attrelid='eps.appearance_config'::regclass and attname='on_upload' and not attisdropped) then raise exception 'M32_ALREADY_APPLIED';end if;
+ if to_regprocedure('eps.profile_record_scan(uuid,uuid,uuid,jsonb,bigint)') is null or to_regprocedure('eps.appearance_advance(uuid)') is null then raise exception 'M32_REQUIRES_M20_M31';end if;
+end$m32$;
 
 alter table eps.appearance_config add column on_upload boolean not null default false;
 comment on column eps.appearance_config.on_upload is 'Cycle 10: start appearance suggestions after each candidate scan applies (requires enabled, model and prices).';
@@ -41,12 +41,12 @@ revoke create on schema eps from eps_appearance_owner;
 revoke all on function eps.appearance_on_scan(eps.jobs,uuid) from public,anon,authenticated,service_role;
 grant execute on function eps.appearance_on_scan(eps.jobs,uuid) to eps_candidate_apply_owner;
 
-do $m30_patch$declare source text;definition text;found integer;
+do $m32_patch$declare source text;definition text;found integer;
  needle constant text:=' perform eps.profile_record_scan(candidate_id,media_id,job.id,';
  patch constant text:=' perform eps.appearance_on_scan(job,candidate_id);
  perform eps.profile_record_scan(candidate_id,media_id,job.id,';begin
  select replace(prosrc,E'\r\n',E'\n'),replace(pg_get_functiondef(oid),E'\r\n',E'\n') into source,definition from pg_proc where oid='eps.apply_candidate_scan(uuid,uuid,text,text,jsonb)'::regprocedure;
  found:=(length(source)-length(replace(source,needle,'')))/length(needle);
- if found<>1 or position(patch in source)>0 then raise exception 'M30_ANCHOR_REQUIRED:%',found;end if;
+ if found<>1 or position(patch in source)>0 then raise exception 'M32_ANCHOR_REQUIRED:%',found;end if;
  execute replace(definition,source,replace(source,needle,patch));
-end$m30_patch$;
+end$m32_patch$;

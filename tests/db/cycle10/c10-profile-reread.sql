@@ -1,4 +1,4 @@
--- Cycle 10 (m32) profile reads of stored transcripts. Disposable replica only; synthetic people; rolled back.
+-- Cycle 10 (m34) profile reads of stored transcripts. Disposable replica only; synthetic people; rolled back.
 \set ON_ERROR_STOP on
 begin;
 alter table auth.users add column if not exists is_anonymous boolean not null default false,add column if not exists deleted_at timestamptz,add column if not exists banned_until timestamptz;

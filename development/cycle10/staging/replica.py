@@ -19,7 +19,10 @@ sys.path.insert(0, str(ROOT / 'development/cycle7/staging'))
 import replica as c7  # noqa: E402
 
 MIGRATIONS = ROOT / 'supabase/migrations'
+# Version order is production order: everything already live (through m29 portraits and m30/m30b auto-merge), then
+# this branch's m26-m28 (versions moved after m30b) and m31-m35.
 LATER = sorted(p for p in MIGRATIONS.glob('*_m*.sql') if p.name >= '20261116')
+SUITES = ('tests/db/cycle10', 'tests/db/cycle10-merge')
 OUT = ROOT / '.local/cycle10'
 
 
@@ -42,7 +45,7 @@ def apply(only_tests=False):
             c7.m14.apply(path.stem, path.read_bytes())
         after = c7.base.catalogue()
     results = {}
-    for test in sorted((ROOT / 'tests/db/cycle10').glob('*.sql')):
+    for test in [t for suite in SUITES for t in sorted((ROOT / suite).glob('*.sql'))]:
         out = c7.base.psql(test.read_bytes(), 'supabase_admin', single=False)
         line = [x for x in out.splitlines() if x.startswith('{')][-1]
         results[test.stem] = json.loads(line)

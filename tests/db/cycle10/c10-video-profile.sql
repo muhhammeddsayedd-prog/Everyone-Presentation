@@ -1,4 +1,4 @@
--- Cycle 10 (m29) stated profile values from video. Disposable replica only; synthetic metadata, no bytes or providers; rolled back.
+-- Cycle 10 (m31) stated profile values from video. Disposable replica only; synthetic metadata, no bytes or providers; rolled back.
 -- Part 1 reuses the cycle 7 A1 upload driver with profile_extraction_version on; part 2 checks the validator and recorder.
 \set ON_ERROR_STOP on
 begin;

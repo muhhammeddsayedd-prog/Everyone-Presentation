@@ -1,4 +1,4 @@
--- m29 (cycle 10): stated profile values from introduction videos, plus tape length. Additive; off until configured.
+-- m31 (cycle 10): stated profile values from introduction videos, plus tape length. Additive; off until configured.
 --
 --  * eps.candidate_asset_config.profile_extraction_version ('1.0' or null, default null). When set, new scan jobs carry it in
 --    their frozen configuration (enqueue and re-scan), the worker reads stated profile values from the transcript in the
@@ -14,10 +14,10 @@
 --    frozen configuration and are validated exactly as before.
 set local search_path='';set local lock_timeout='5s';set local statement_timeout='2min';
 
-do $m29$begin
- if exists(select 1 from pg_attribute where attrelid='eps.candidate_asset_config'::regclass and attname='profile_extraction_version' and not attisdropped) then raise exception 'M29_ALREADY_APPLIED';end if;
- if to_regclass('eps.candidate_profile_values') is null or to_regprocedure('eps.profile_value_valid(text,jsonb)') is null then raise exception 'M29_REQUIRES_M26';end if;
-end$m29$;
+do $m31$begin
+ if exists(select 1 from pg_attribute where attrelid='eps.candidate_asset_config'::regclass and attname='profile_extraction_version' and not attisdropped) then raise exception 'M31_ALREADY_APPLIED';end if;
+ if to_regclass('eps.candidate_profile_values') is null or to_regprocedure('eps.profile_value_valid(text,jsonb)') is null then raise exception 'M31_REQUIRES_M26';end if;
+end$m31$;
 
 alter table eps.candidate_asset_config add column profile_extraction_version text check(profile_extraction_version is null or profile_extraction_version='1.0');
 comment on column eps.candidate_asset_config.profile_extraction_version is 'Cycle 10: read stated profile values from the transcript (candidate_profile_v1). Null = off.';
@@ -85,7 +85,7 @@ create policy profile_media_read on eps.candidate_media for select to eps_profil
 create policy profile_media_duration on eps.candidate_media for update to eps_profile_owner using(true) with check(true);
 
 -- Exact-once patches (owners, security and grants of the patched functions are unchanged).
-do $m29_patch$declare item record;source text;definition text;found integer;begin
+do $m31_patch$declare item record;source text;definition text;found integer;begin
  for item in select * from(values
   ('eps.candidate_validate_stage(eps.jobs,text,jsonb)'::regprocedure,
    $n1$'provider_error_code']||case when p_job.input#>>'{configuration,english_transcript_version}'='1.0'then array['english_transcript']else'{}'::text[]end,$n1$,
@@ -109,7 +109,7 @@ do $m29_patch$declare item record;source text;definition text;found integer;begi
  result:=jsonb_build_object('candidate_id',candidate_id,'candidate_media_id',media_id,$p5$))v(signature,needle,patch) loop
   select replace(prosrc,E'\r\n',E'\n'),replace(pg_get_functiondef(oid),E'\r\n',E'\n') into source,definition from pg_proc where oid=item.signature;
   found:=(length(source)-length(replace(source,item.needle,'')))/length(item.needle);
-  if found<>1 or position(item.patch in source)>0 then raise exception 'M29_ANCHOR_REQUIRED:%:%',item.signature,found;end if;
+  if found<>1 or position(item.patch in source)>0 then raise exception 'M31_ANCHOR_REQUIRED:%:%',item.signature,found;end if;
   execute replace(definition,source,replace(source,item.needle,item.patch));
  end loop;
-end$m29_patch$;
+end$m31_patch$;
