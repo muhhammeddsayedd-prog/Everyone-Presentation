@@ -14,24 +14,23 @@ import { LiveStage } from './workspace/LiveStage';
 import { WorkspaceDraftProvider } from './workspace/WorkspaceDraftProvider';
 import { SpecsView } from './SpecsView';
 import { useRuntimeMode } from './RuntimeMode';
-import { WorkspaceCandidatesView } from './WorkspaceCandidatesView';
-import { CastingBoard } from './CastingBoard';
-import { CastingViews } from './workspace/scenes/CastingViews';
 import { WorkspacePresentationView } from './WorkspacePresentationView';
 import { ShareWorkspace } from './share/ShareWorkspace';
 import { rememberWorkspace } from './recent-workspaces';
 import { SegmentIndicator } from './motion/SegmentIndicator';
 import { Reveal } from './motion/Reveal';
 import { StepBar, StepFooter } from './workspace/StepFlow';
+import { CommandProvider } from './slide-editor/commands';
+import { CastMode } from './slide-editor/CastMode';
 import { plural, stepStatus, useWorkspaceSummary, type WorkspaceSummary } from './workspace-summary';
 
 // Steps edited beside the live draft stage. Presentation and Share & feedback lay out their own panel and stage.
 // There is no separate Review step: the Presentation step runs the server checks and the layout measurement itself.
 const staged: Record<string, { title: string; subtitle: string }> = {
   project: { title: 'Project', subtitle: 'Shared details & presentation setup' }, specs: { title: 'Specs', subtitle: 'Brief, roles and individual slots' },
-  cast: { title: 'Candidates', subtitle: 'People in this project' }, organize: { title: 'Casting', subtitle: 'Slots, positions and Shortlist' },
 };
-const steps: { path: string; label: string; icon: IconName }[] = [{ path: 'project', label: 'Project', icon: 'brief' }, { path: 'specs', label: 'Specs', icon: 'file' }, { path: 'cast', label: 'Candidates', icon: 'user-plus' }, { path: 'organize', label: 'Casting', icon: 'board' }, { path: 'presentations', label: 'Presentation', icon: 'history' }, { path: 'share', label: 'Share & feedback', icon: 'share' }];
+// Cycle 11 (C11-001): Cast is edited on the slides themselves (no side panel); Candidates and Casting are one mode.
+const steps: { path: string; label: string; icon: IconName }[] = [{ path: 'project', label: 'Project', icon: 'brief' }, { path: 'specs', label: 'Specs', icon: 'file' }, { path: 'cast', label: 'Cast', icon: 'user-plus' }, { path: 'presentations', label: 'Presentation', icon: 'history' }, { path: 'share', label: 'Share & feedback', icon: 'share' }];
 // Shown only without the central business connection (development fixture mode).
 const connectionNeeded = 'This step uses the central business connection, which this development session does not have. Sign in to the connected Studio to use it.';
 const pending: Record<string, { title: string; body: string }> = {
@@ -46,10 +45,11 @@ interface WorkspaceProps { projectId: string; workspaceId: string; step: string;
 export function WorkspaceView(props: WorkspaceProps) { return <Suspense fallback={<Loading />}><WorkspaceRoute {...props} /></Suspense>; }
 function WorkspaceRoute(props: WorkspaceProps) {
   const params = useSearchParams(); const router = useRouter();
-  // The former Review step: old links and bookmarks open the Presentation step with the same series.
-  const legacyReview = props.step === 'review'; const step = legacyReview ? 'presentations' : props.step;
+  // Former steps: Review opens Presentation (same series); Casting (organize) opens Cast, where casting now happens on the slides.
+  const legacyReview = props.step === 'review'; const legacyCasting = props.step === 'organize';
+  const step = legacyReview ? 'presentations' : legacyCasting ? 'cast' : props.step;
   const query = params.toString();
-  useEffect(() => { if (legacyReview) router.replace(`/projects/${props.projectId}/casting/${props.workspaceId}/presentations${query ? `?${query}` : ''}`); }, [legacyReview, router, props.projectId, props.workspaceId, query]);
+  useEffect(() => { if (legacyReview || legacyCasting) router.replace(`/projects/${props.projectId}/casting/${props.workspaceId}/${legacyReview ? 'presentations' : 'cast'}${query && legacyReview ? `?${query}` : ''}`); }, [legacyReview, legacyCasting, router, props.projectId, props.workspaceId, query]);
   const contextual = ['presentations', 'share'].includes(step);
   const seriesId = contextual ? params.get('series_id') : null;
   if (contextual && (params.getAll('series_id').length > 1 || seriesId !== null && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(seriesId))) return <ErrorNotice message="This presentation context link is invalid. Open the workspace again from Projects." />;
@@ -67,15 +67,11 @@ function WorkspaceScope({ projectId, workspaceId, step, actor, storageOrigin, on
   const [detailsDirty, setDetailsDirty] = useState(false);
   const [logoDirty, setLogoDirty] = useState(false);
   const [specsDirty, setSpecsDirty] = useState(false);
-  const [castDirty, setCastDirty] = useState(false);
-  const [castingDirty, setCastingDirty] = useState(false);
   const [presentationDirty, setPresentationDirty] = useState(false);
   const [shareDirty, setShareDirty] = useState(false);
   const detailsChanged = useCallback((dirty: boolean) => setDetailsDirty(dirty), []);
   const logoChanged = useCallback((dirty: boolean) => setLogoDirty(dirty), []);
   const specsChanged = useCallback((dirty: boolean) => setSpecsDirty(dirty), []);
-  const castChanged = useCallback((dirty: boolean) => setCastDirty(dirty), []);
-  const castingChanged = useCallback((dirty: boolean) => setCastingDirty(dirty), []);
   const presentationChanged = useCallback((dirty: boolean) => setPresentationDirty(dirty), []);
   const shareChanged = useCallback((dirty: boolean) => setShareDirty(dirty), []);
   const workspaceRefresh = useRef(0);
@@ -89,7 +85,7 @@ function WorkspaceScope({ projectId, workspaceId, step, actor, storageOrigin, on
       .catch(reason => { if (request === workspaceRefresh.current) setError(`The change was saved, but workspace status could not be refreshed. ${errorMessage(reason)}`); });
   }, [workspaceId]);
   function reloadData() { setLoading(true); setRefresh(value => value + 1); }
-  useEffect(() => { onDirtyChange(detailsDirty || logoDirty || specsDirty || castDirty || castingDirty || presentationDirty || shareDirty || outputSaving); return () => onDirtyChange(false); }, [detailsDirty, logoDirty, specsDirty, castDirty, castingDirty, presentationDirty, shareDirty, outputSaving, onDirtyChange]);
+  useEffect(() => { onDirtyChange(detailsDirty || logoDirty || specsDirty || presentationDirty || shareDirty || outputSaving); return () => onDirtyChange(false); }, [detailsDirty, logoDirty, specsDirty, presentationDirty, shareDirty, outputSaving, onDirtyChange]);
   useEffect(() => {
     let current = true;
     Promise.all([api<Project>(`/api/v1/projects/${projectId}`), api<Workspace>(`/api/v1/workspaces/${workspaceId}`)]).then(([projectResult, workspaceResult]) => {
@@ -118,7 +114,8 @@ function WorkspaceScope({ projectId, workspaceId, step, actor, storageOrigin, on
   const canUpload = canWrite && (actor.upload_purposes?.includes('client_logo') ?? false);
   const selectedStep = steps.find(item => item.path === step);
   const meta = selectedStep && (central || step === 'project') ? staged[step] : undefined;
-  const ownsOutput = ['organize', 'presentations', 'share'].includes(step) && central;
+  const ownsOutput = ['presentations', 'share'].includes(step) && central;
+  const slides = step === 'cast' && central;
   const canChangeOutput = !outputSaving && Boolean(actor.capabilities?.includes('workspaces.write'));
   const seriesQuery = (path: string) => contextSeries && ['presentations', 'share'].includes(path) ? `?series_id=${contextSeries}` : '';
   const stepBody = step === 'project' ? <div className="project-step">
@@ -128,9 +125,7 @@ function WorkspaceScope({ projectId, workspaceId, step, actor, storageOrigin, on
       {central && <StepFooter next={{ href: `${base}/specs`, label: 'Specs' }} />}
     </div>
     : step === 'specs' && central ? <SpecsView workspaceId={workspaceId} projectId={projectId} canWrite={canWrite} uploadPurposes={actor.upload_purposes ?? []} storageOrigin={storageOrigin} onDirtyChange={specsChanged} onWorkspaceChanged={specsWorkspaceChanged} />
-    : step === 'cast' && central ? <WorkspaceCandidatesView workspaceId={workspaceId} projectId={projectId} actor={actor} storageOrigin={storageOrigin} onDirtyChange={castChanged} onWorkspaceChanged={specsWorkspaceChanged} />
-    : step === 'organize' && central ? <CastingViews workspaceId={workspaceId} canWrite={canWrite} onDirtyChange={castingChanged} onWorkspaceChanged={specsWorkspaceChanged}
-      board={(focusRoleId, boardDirty) => <CastingBoard workspaceId={workspaceId} projectId={projectId} actor={actor} initialOutput={workspace.active_output} focusRoleId={focusRoleId} onDirtyChange={boardDirty} onWorkspaceChanged={specsWorkspaceChanged} />} />
+    : step === 'cast' && central ? <CommandProvider canWrite={canWrite} onChanged={specsWorkspaceChanged}><CastMode workspaceId={workspaceId} projectId={projectId} actor={actor} storageOrigin={storageOrigin} onWorkspaceChanged={specsWorkspaceChanged} /></CommandProvider>
     : step === 'presentations' && central ? <WorkspacePresentationView requestedSeriesId={requestedSeriesId} onSeriesChanged={setContextSeries} workspaceId={workspaceId} projectId={projectId} actor={actor} initialOutput={workspace.active_output} onDirtyChange={presentationChanged} />
     : step === 'share' && central ? <ShareWorkspace workspaceId={workspaceId} requestedSeriesId={requestedSeriesId} onSeriesChanged={setContextSeries} actor={actor} onDirtyChange={shareChanged} />
     : selectedStep && pending[step] ? <div className="empty-state step-empty"><Icon name={step === 'cast' ? 'people' : step === 'presentations' ? 'slides' : 'projects'} /><h2>{pending[step].title}</h2><p>{pending[step].body}</p><span className="badge badge-pending">Implementation pending</span><Link className="button" href={`${base}/project`}>Return to Project</Link></div>
@@ -146,7 +141,9 @@ function WorkspaceScope({ projectId, workspaceId, step, actor, storageOrigin, on
       {!['presentations', 'share'].includes(step) && <Link className="button workspace-shortcut" href={`${base}/presentations${seriesQuery('presentations')}`}><Icon name="sparkle" />Generate presentation</Link>}
     </div>
     <StepBar current={step} steps={steps.map(item => ({ path: item.path, label: item.label, href: `${base}/${item.path}${seriesQuery(item.path)}`, status: stepStatus(summary, item.path, workspace.active_output) }))} /></FramePortal>
-    {meta ? <WorkspaceDraftProvider enabled={central} workspaceId={workspaceId} projectId={projectId} canReadProfiles={actor.capabilities?.includes('cast.read') === true} project={draftProject} workspace={workspace} refreshRef={draftRefresh}>
+    {slides ? <WorkspaceDraftProvider enabled={central} workspaceId={workspaceId} projectId={projectId} canReadProfiles={actor.capabilities?.includes('cast.read') === true} project={draftProject} workspace={workspace} refreshRef={draftRefresh}>
+      {error && <ErrorNotice message={error} retry={reloadData} />}{stepBody}
+    </WorkspaceDraftProvider> : meta ? <WorkspaceDraftProvider enabled={central} workspaceId={workspaceId} projectId={projectId} canReadProfiles={actor.capabilities?.includes('cast.read') === true} project={draftProject} workspace={workspace} refreshRef={draftRefresh}>
       <PageFrame inline className="workspace-frame" panel={{ title: meta.title, subtitle: meta.subtitle, label: `${meta.title} panel`, wide: true, body: <>{error && <ErrorNotice message={error} retry={reloadData} />}<Reveal replay={step} className="step-reveal">{stepBody}</Reveal></> }}>
         <LiveStage />
       </PageFrame>
@@ -154,13 +151,13 @@ function WorkspaceScope({ projectId, workspaceId, step, actor, storageOrigin, on
   </>;
 }
 
-const nextSteps = [{ path: 'specs', tag: 'Specs', body: 'Add or correct roles, requirements and slots from the brief.', action: 'Review specs' }, { path: 'cast', tag: 'Candidates', body: 'Add people from the Cast Library or upload new material.', action: 'Open candidates' }, { path: 'organize', tag: 'Casting', body: 'Assign candidates to slots and choose Main, Option or Backup.', action: 'Open casting' }, { path: 'presentations', tag: 'Presentation', body: 'Generate a saved version and download its PDF.', action: 'Open presentation' }];
+const nextSteps = [{ path: 'specs', tag: 'Specs', body: 'Add or correct roles, requirements and slots from the brief.', action: 'Review specs' }, { path: 'cast', tag: 'Cast', body: 'Add people on each slide and choose Main, Option or Backup.', action: 'Open cast' }, { path: 'presentations', tag: 'Presentation', body: 'Generate a saved version and download its PDF.', action: 'Open presentation' }];
 // Summary-backed wording replaces the generic hint only when its count is known.
 function nextStepBody(path: string, summary: WorkspaceSummary | null, output: 'selection' | 'shortlist', unpublished: boolean): { body: string; tone?: 'warn' | 'ok' } | null {
   if (!summary) return null;
   if (path === 'specs' && summary.roles_needing_clarification) return { body: `${plural(summary.roles_needing_clarification, 'role needs', 'roles need')} clarification or a confirmed headcount.`, tone: 'warn' };
   if (path === 'cast' && summary.unreviewed_candidate_count) return { body: `${plural(summary.unreviewed_candidate_count, 'profile is', 'profiles are')} not yet Reviewed.`, tone: 'warn' };
-  if (path === 'organize' && summary.open_slot_count) return { body: `${plural(summary.open_slot_count, 'slot has', 'slots have')} no candidate yet. Open slots stay Pending in a presentation.`, tone: 'warn' };
+  if (path === 'cast' && summary.open_slot_count) return { body: `${plural(summary.open_slot_count, 'slot has', 'slots have')} no candidate yet. Open slots stay Pending in a presentation.`, tone: 'warn' };
   if (path === 'presentations') {
     const ready = summary.latest_ready_versions.filter(item => item.output_type === output);
     const label = output === 'selection' ? 'Cast Selection' : 'Cast Shortlist';

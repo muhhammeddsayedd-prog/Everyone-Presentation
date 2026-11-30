@@ -213,7 +213,7 @@ export function WorkspaceDraftProvider({ enabled, workspaceId, projectId, canRea
   // 1.4.3 framing geometry for the preview, only when a 1.4.3 deck can be drawn here (a series on 1.4.3, or the Studio
   // default for a project without one): the request queues detection, so it is never sent just because a page opened.
   // Asked again whenever the saved draft changes (a picture may have been pinned).
-  const framed = enabled && (series.some(row => row.template_version === '1.4.3') || !series.length && defaultTemplate === '1.4.3');
+  const framed = enabled && (series.some(row => row.template_version === '1.4.3' || row.template_version === '1.4.4') || !series.length && (defaultTemplate === '1.4.3' || defaultTemplate === '1.4.4'));
   const framing = usePortraitFraming(workspace.id, framed); const refreshFraming = framing.refresh;
   useEffect(() => { if (framed) refreshFraming(); }, [framed, workspace.draft_revision, refreshFraming]);
   const source = useMemo<DraftSource | null>(() => loaded && { ...loaded, project, portraitSubjects: framing.subjects, workspace: { id: workspace.id, logo_asset_id: workspace.logo_asset_id, agency_logo_asset_id: workspace.agency_logo_asset_id ?? null, logo_placement: workspace.logo_placement, draft_revision: loaded.revision } },

@@ -70,7 +70,9 @@ export function renderDeck(deck: StageDeck, assets: Record<string, LoadedAsset>,
 const escapeAttribute = (value: string) => value.replace(/["\\]/gu, '\\$&');
 const TONES: Record<HighlightTone, [string, string]> = { edit: ['#01bd68', 'rgba(1,189,104,.08)'], issue: ['#f5b544', 'rgba(245,181,68,.12)'], overflow: ['#ff6b6b', 'rgba(255,107,107,.12)'] };
 /** Draws one page on a fixed canvas, scaled as one unit. Links are inert: this is a preview, not the shared deck. */
-export function StageSlide({ deck, rendered, index, highlight, tone = 'edit', label, eager = true }: { deck: StageDeck; rendered: RenderedDeck; index: number; highlight?: string | null; tone?: HighlightTone; label?: string; eager?: boolean }) {
+export function StageSlide({ deck, rendered, index, highlight, tone = 'edit', label, eager = true, onRender }: { deck: StageDeck; rendered: RenderedDeck; index: number; highlight?: string | null; tone?: HighlightTone; label?: string; eager?: boolean;
+  /** Called after the page is drawn and whenever its scale changes (the slide editor measures its hit targets here). */
+  onRender?: (root: ShadowRoot) => void }) {
   const [width, height] = canvasOf(deck);
   const frame = useRef<HTMLDivElement>(null); const host = useRef<HTMLDivElement>(null); const [scale, setScale] = useState(0);
   useEffect(() => { ensureFonts(deck.template); }, [deck.template]);
@@ -87,6 +89,7 @@ export function StageSlide({ deck, rendered, index, highlight, tone = 'edit', la
     const root = element.shadowRoot ?? element.attachShadow({ mode: 'open' });
     root.innerHTML = `<style>:host{all:initial;display:block}a{pointer-events:none}${rendered.css}${mark}</style>${markup}`;
   }, [markup, rendered.css, mark, eager]);
+  useEffect(() => { const root = host.current?.shadowRoot; if (root && eager && scale && onRender) onRender(root); }, [markup, rendered.css, mark, eager, scale, onRender]);
   const named = label !== '';
   return <div ref={frame} className="stage-slide" role={named ? 'img' : undefined} aria-hidden={named ? undefined : true} aria-label={named ? label ?? `Slide ${index + 1} of ${rendered.count}` : undefined} style={{ aspectRatio: `${width} / ${height}` }}>
     <div ref={host} className="stage-slide-canvas" aria-hidden="true" style={{ width, height, transform: `scale(${scale})`, visibility: scale && eager ? 'visible' : 'hidden' }} />

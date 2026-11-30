@@ -64,7 +64,9 @@ function slotStageDeck(review: DraftResult['review']): StageDeck {
       const title = reference ? page.elements.find(element => element.kind === 'text')?.text ?? null : null;
       return { index: page.index, key: `d:${reference ? page.index : slide?.role_id ?? page.index}`, label: title ? `${title} · Divider` : slide?.role_category ? `${slide.role_category} · Divider` : 'Divider', kind: 'divider', slide, slides };
     }
-    const label = slides.length > 1 ? `${reference ? slide!.role_name : slide!.slot_label} · ${slides.map(item => item.fields.name_or_id).join(', ')}` : slide ? slideLabel(slide) : `Page ${page.index + 1}`;
+    // 1.4.4 grid pages are one slot each: named by the role (and the slot when the role has several), like the printed title.
+    const slotName = slide && slide.slot_label && slide.slot_label !== slide.role_name ? `${slide.role_name} · ${slide.slot_label}` : slide?.role_name ?? '';
+    const label = (page.layout as string) === 'cast_slot_grid' ? slotName : slides.length > 1 ? `${reference ? slide!.role_name : slide!.slot_label} · ${slides.map(item => item.fields.name_or_id).join(', ')}` : slide ? slideLabel(slide) : `Page ${page.index + 1}`;
     let key = slides.length ? slides.map(slideKey).join('+') : `x:${page.index}`; if (used.has(key)) key = `${key}#${page.index}`; used.add(key);
     return { index: page.index, key, label, kind: slide?.kind === 'pending' ? 'pending' : 'detail', slide, slides };
   });

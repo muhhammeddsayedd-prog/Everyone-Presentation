@@ -1,0 +1,71 @@
+import type { ReviewSlide } from '../../../../packages/domain/src/review-types';
+
+/** A box in stage pixels, relative to the top-left of the drawn slide. */
+export interface Rect { x: number; y: number; w: number; h: number }
+/** One measured element of the drawn page. `source` is the template's 1-based index into review.slides. */
+export interface RawHit { kind: 'text' | 'media' | 'label'; field: string | null; source: number | null; rect: Rect; text?: string }
+/** Everything the editor can point at for one person on the page. */
+export interface PersonTarget { source: number; slide: ReviewSlide; card: Rect; photo: Rect | null; name: Rect | null; details: Rect | null; label: Rect | null }
+export interface FieldTarget { field: string; source: number | null; rect: Rect; text: string }
+/** `pending` is the empty-slot silhouette of a Pending page (a picture with no owner). */
+export interface SlideTargets { people: PersonTarget[]; fields: FieldTarget[]; logos: Rect[]; pending: Rect | null }
+
+const CAPTION_FIELDS = new Set(['presentation.caption_name', 'presentation.caption_details']);
+const number = (value: string | null) => value !== null && /^\d+$/u.test(value) ? Number(value) : null;
+
+/** Reads the drawn page (inside the stage's shadow root) into stage-pixel boxes. Only template markers are used:
+ * `data-fit-field`/`data-fit-source` on text, `.ef-media` (with its `ef-role-*` class and owner) on pictures and the
+ * position-label text style. Nothing in the template is changed for the editor. */
+export function collectHits(root: ShadowRoot, frame: Element): RawHit[] {
+  const base = frame.getBoundingClientRect();
+  const rect = (element: Element): Rect => { const box = element.getBoundingClientRect(); return { x: box.left - base.left, y: box.top - base.top, w: box.width, h: box.height }; };
+  const hits: RawHit[] = [];
+  root.querySelectorAll('[data-fit-field]').forEach(element => hits.push({ kind: 'text', field: element.getAttribute('data-fit-field'), source: number(element.getAttribute('data-fit-source')), rect: rect(element), text: element.textContent ?? '' }));
+  root.querySelectorAll('.ef-media').forEach(element => {
+    const role = [...element.classList].find(name => name.startsWith('ef-role-'))?.slice('ef-role-'.length) ?? null;
+    hits.push({ kind: 'media', field: role, source: number(element.getAttribute('data-fit-source')), rect: rect(element) });
+  });
+  root.querySelectorAll('[class*="ef-s-castStatus"]').forEach(element => hits.push({ kind: 'label', field: null, source: null, rect: rect(element), text: element.textContent ?? '' }));
+  return hits;
+}
+
+const union = (boxes: (Rect | null)[]): Rect => {
+  const kept = boxes.filter((box): box is Rect => box !== null);
+  const left = Math.min(...kept.map(box => box.x)); const top = Math.min(...kept.map(box => box.y));
+  const right = Math.max(...kept.map(box => box.x + box.w)); const bottom = Math.max(...kept.map(box => box.y + box.h));
+  return { x: left, y: top, w: right - left, h: bottom - top };
+};
+const centreX = (box: Rect) => box.x + box.w / 2;
+
+/** Groups the measured page by person: each owned picture with its caption lines and the position label drawn
+ * directly above it. Other measured text (subtitle, note, cover fields, scene title) is listed as fields. */
+export function buildTargets(hits: RawHit[], slides: readonly ReviewSlide[]): SlideTargets {
+  const people: PersonTarget[] = [];
+  const labels = hits.filter(hit => hit.kind === 'label');
+  for (const media of hits.filter(hit => hit.kind === 'media' && hit.source !== null && (hit.field === 'frame' || hit.field === 'placeholder'))) {
+    const source = media.source!; const slide = slides[source - 1]; if (!slide || people.some(person => person.source === source)) continue;
+    const photo = media.rect;
+    const name = hits.find(hit => hit.kind === 'text' && hit.source === source && hit.field === 'presentation.caption_name')?.rect ?? null;
+    const details = hits.find(hit => hit.kind === 'text' && hit.source === source && hit.field === 'presentation.caption_details')?.rect ?? null;
+    // The label of this card: drawn above the picture, centred over it, within 40% of the picture height.
+    const label = labels.filter(hit => Math.abs(centreX(hit.rect) - centreX(photo)) <= photo.w / 2 && hit.rect.y + hit.rect.h <= photo.y + 2 && photo.y - (hit.rect.y + hit.rect.h) <= photo.h * 0.4)
+      .sort((a, b) => b.rect.y - a.rect.y)[0]?.rect ?? null;
+    people.push({ source, slide, photo, name, details, label, card: union([label, photo, name, details]) });
+  }
+  people.sort((a, b) => a.card.y - b.card.y || a.card.x - b.card.x);
+  const fields = hits.filter(hit => hit.kind === 'text' && hit.field && !CAPTION_FIELDS.has(hit.field)).map(hit => ({ field: hit.field!, source: hit.source, rect: hit.rect, text: hit.text ?? '' }));
+  const logos = hits.filter(hit => hit.kind === 'media' && hit.field === 'logo').map(hit => hit.rect);
+  const pending = hits.find(hit => hit.kind === 'media' && hit.field === 'placeholder' && hit.source === null)?.rect ?? null;
+  return { people, fields, logos, pending };
+}
+
+/** Where the edit-only "+" card goes: right after the last card on its row, as wide as a card when there is room and
+ * never narrower than a third of one; otherwise null (the editor then offers "+ Add person" beside the role name).
+ * The printed layout is never reflowed for it. */
+export function plusCell(people: readonly PersonTarget[], pageWidth: number, gap = 6): Rect | null {
+  const last = people.at(-1); if (!last) return null;
+  const x = last.card.x + last.card.w + gap * (pageWidth / 1920);
+  const room = pageWidth * (1 - 46 / 1920) - x; const width = Math.min(last.card.w, room);
+  const height = Math.max(...people.filter(person => Math.abs(person.card.y - last.card.y) < 2).map(person => person.card.h));
+  return width >= last.card.w / 3 ? { x, y: last.card.y, w: width, h: height } : null;
+}

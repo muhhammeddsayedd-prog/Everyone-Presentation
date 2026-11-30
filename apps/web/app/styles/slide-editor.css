@@ -1,0 +1,96 @@
+/* Cycle 11 on-slide editor (C11-001): the deck is the workspace. Vertical slide strip + the live slide with the mode's
+   handles drawn over it. Tokens only; the slide itself is the template's markup inside StageSlide's shadow root. */
+@layer screens {
+  .slide-editor { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: var(--space-4); align-items: start; min-height: calc(100vh - var(--topbar-height) - 140px); }
+  .slide-editor-empty { display: block; padding: var(--space-6); border: 1px solid var(--bi-card-line); border-radius: var(--ui-radius-32); background: var(--bi-card-bg); }
+
+  /* ---------- Slide strip ---------- */
+  .se-rail { position: sticky; top: calc(var(--topbar-height) + var(--space-2)); display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - var(--topbar-height) - var(--space-6)); padding: 12px; border: 1px solid var(--bi-card-line); border-radius: var(--ui-radius-28); background: var(--bi-card-bg); }
+  .se-rail-head { display: flex; justify-content: space-between; color: var(--color-text-muted); font-size: var(--ui-text-meta); }
+  .se-rail-head b { color: var(--color-text-secondary); font-weight: var(--weight-medium); }
+  .se-rail-list { display: grid; gap: 12px; margin: 0; padding: 2px 2px 6px; list-style: none; overflow-y: auto; overscroll-behavior: contain; }
+  .se-thumb { display: grid; gap: 6px; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+  .se-thumb-title { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--color-text-muted); font-size: 12px; }
+  .se-thumb-title b { color: var(--color-text-secondary); font-weight: var(--weight-medium); }
+  .se-thumb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .se-thumb .stage-slide { border-radius: 6px; box-shadow: none; outline: 1px solid var(--color-border); outline-offset: 0; transition: outline-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard); }
+  .se-thumb[aria-current] .stage-slide { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .se-thumb[aria-current] .se-thumb-title, .se-thumb[aria-current] .se-thumb-title b { color: var(--color-text-primary); }
+  .se-thumb:focus-visible { outline: none; }
+  .se-thumb:focus-visible .stage-slide { outline: 3px solid var(--color-accent); outline-offset: 3px; }
+  .se-thumb[data-drop] .stage-slide { outline: 2px dashed var(--color-accent); outline-offset: 3px; box-shadow: 0 0 0 6px rgb(0 205 109 / .16); }
+  .se-badge { margin-inline-start: auto; padding: 1px 7px; border-radius: var(--ui-radius-pill); background: var(--color-warning-soft, rgb(245 181 68 / .16)); color: var(--color-warning, #f5b544); font-size: 10.5px; white-space: nowrap; }
+  .se-rail-action { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; border: 1.5px dashed var(--color-border-strong); border-radius: 12px; background: none; color: var(--color-text-secondary); font: inherit; font-size: 13px; cursor: pointer; }
+  .se-rail-action:hover { border-color: var(--color-accent); color: var(--color-accent); }
+
+  /* ---------- Stage ---------- */
+  .se-main { display: grid; gap: 10px; min-width: 0; padding: 12px 18px 14px; border: 1px solid var(--bi-card-line); border-radius: var(--ui-radius-32); background: var(--bi-card-bg); }
+  .se-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 36px; }
+  .se-bar-spacer { flex: 1; }
+  .se-meta { color: var(--color-text-muted); font-size: var(--ui-text-meta); }
+  .se-hint { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-muted); }
+  .se-status-wrap { display: inline-flex; align-items: center; gap: 8px; }
+  .se-notice { margin: 0; }
+  .se-canvas { display: grid; gap: 10px; padding: 18px 22px 8px; border-radius: var(--ui-radius-20); background: #000; outline: none; }
+  .se-canvas:focus-visible { box-shadow: 0 0 0 3px var(--color-accent); }
+  /* The whole slide fits the window: width follows the height left under the header, bar and pager. */
+  .se-slide { position: relative; width: 100%; max-width: min(1280px, calc((100vh - var(--topbar-height) - 260px) * 16 / 9)); min-width: min(100%, 560px); margin-inline: auto; }
+  .se-layer { position: absolute; inset: 0; pointer-events: none; }
+  .se-layer > * { pointer-events: auto; }
+  .se-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin: 0; padding: 16px; list-style: none; border-radius: var(--ui-radius-20); background: #000; }
+  .se-page { display: grid; gap: 6px; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+  .se-page-label { display: flex; gap: 6px; align-items: center; color: var(--color-text-muted); font-size: 12px; }
+  .se-page[aria-current] .stage-slide { outline: 3px solid var(--color-accent); outline-offset: 4px; }
+
+  /* ---------- Hit areas on the slide (edit-only, never printed) ---------- */
+  .se-hit { position: absolute; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  .se-hit:hover, .se-slide[data-reveal] .se-hit { outline: 1.5px dashed rgb(0 205 109 / .95); outline-offset: 3px; }
+  .se-hit:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
+  .se-card[aria-pressed="true"] { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+  .se-card[data-drop] { outline: 2px solid var(--color-accent); outline-offset: 3px; background: rgb(0 205 109 / .12); }
+  .se-card[draggable="true"] { cursor: grab; }
+  .se-plus { display: grid; place-content: center; justify-items: center; gap: 4px; border: 2px dashed #8b8b87; background: rgb(255 255 255 / .7); color: #3f3f3c; }
+  .se-plus > span[aria-hidden] { font-size: clamp(28px, 4vw, 56px); font-weight: 300; line-height: 1; }
+  .se-plus .se-plus-label { font-size: clamp(11px, 1vw, 14px); }
+  .se-plus:hover, .se-plus[aria-expanded="true"] { border-color: #00a85a; color: #00894a; background: rgb(0 205 109 / .1); outline: none; }
+  .se-plus-pill { display: inline-flex; align-items: center; justify-content: center; gap: 4px; border: 1.5px dashed #6b6b67; border-radius: 8px; background: #fff; color: #1f1f1d; font-size: 13px; }
+  .se-plus-pill > span[aria-hidden] { font-size: 16px; }
+
+  /* ---------- Floating toolbar ---------- */
+  .se-toolbar { position: absolute; z-index: 6; display: inline-flex; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--color-border-strong); border-radius: var(--ui-radius-pill); background: var(--color-surface-1); box-shadow: 0 14px 34px rgb(0 0 0 / .55); white-space: nowrap; }
+  .se-toolbar-group { display: inline-flex; gap: 2px; }
+  .se-toolbar-sep { width: 1px; height: 20px; margin: 0 3px; background: var(--color-border-strong); }
+  .se-tool { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: var(--ui-radius-pill); background: none; color: var(--color-text-secondary); font: inherit; font-size: 12.5px; font-weight: var(--weight-medium); cursor: pointer; }
+  .se-tool:hover:not(:disabled) { background: var(--color-surface-3); color: var(--color-text-primary); }
+  .se-tool[aria-pressed="true"] { background: var(--color-accent); color: #000; }
+  .se-tool:disabled { opacity: .5; cursor: default; }
+  .se-tool-icon { width: 32px; padding: 0; justify-content: center; }
+  .se-tool-icon[aria-pressed="true"] { background: none; color: #ffd84d; }
+  .se-tool-danger:hover:not(:disabled) { color: var(--color-danger); }
+
+  /* ---------- Popovers ---------- */
+  .se-popover { position: absolute; z-index: 7; max-height: min(560px, 80vh); overflow: auto; padding: 18px; border: 1px solid var(--color-border-strong); border-radius: 22px; background: var(--color-surface-1); box-shadow: 0 24px 60px rgb(0 0 0 / .65); color: var(--color-text-primary); }
+  .se-popover-close { position: absolute; top: 10px; right: 10px; }
+  .se-pop-body { display: grid; gap: 12px; }
+  .se-pop-body h3 { margin: 0; padding-right: 36px; font-size: 16px; font-weight: var(--weight-medium); letter-spacing: -.01em; }
+  .se-search { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border: 1px solid var(--color-border-strong); border-radius: 14px; background: var(--color-surface-2); }
+  .se-search input { flex: 1; min-width: 0; border: 0; background: none; color: inherit; font: inherit; outline: none; }
+  .se-search:focus-within { border-color: var(--color-accent); }
+  .se-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+  .se-people { max-height: 280px; overflow: auto; }
+  .se-list-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .se-list-item:hover:not(:disabled), .se-list-item:focus-visible { background: var(--color-surface-3); outline: none; }
+  .se-list-item:disabled { opacity: .5; cursor: default; }
+  .se-list-num { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 99px; background: var(--color-surface-3); font-size: 11px; }
+  .se-person { display: grid; flex: 1; min-width: 0; }
+  .se-person b { font-weight: var(--weight-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .se-add { color: var(--color-accent); font-size: 12.5px; font-weight: var(--weight-semibold); }
+  .se-picker-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--color-border); }
+
+  @media (max-width: 1100px) {
+    .slide-editor { grid-template-columns: minmax(0, 1fr); }
+    .se-rail { position: static; max-height: none; }
+    .se-rail-list { grid-auto-flow: column; grid-auto-columns: 150px; overflow-x: auto; overflow-y: hidden; }
+  }
+  @media (prefers-reduced-motion: reduce) { .se-thumb .stage-slide { transition: none; } }
+}
