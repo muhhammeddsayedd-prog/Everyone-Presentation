@@ -39,6 +39,8 @@ export async function studio(page: Page, options: Options = {}) {
     const list = (data: unknown[]) => route.fulfill({ json: { request_id: 'synthetic-c11', data, page: { next_cursor: null } } });
     const fail = (status: number, code: string) => route.fulfill({ status, json: { request_id: 'synthetic-c11', error: { code, message: 'Synthetic failure.', details: {}, retryable: status >= 500 } } });
     const body = () => (request.postDataJSON() ?? {}) as Record<string, unknown>;
+    // The real API refuses page sizes above 100 (casting-http/review-http/candidates-http).
+    const limit = url.searchParams.get('limit'); if (limit !== null && (!/^[1-9][0-9]*$/u.test(limit) || Number(limit) > 100)) return route.fulfill({ status: 400, json: { request_id: 'synthetic-c11', error: { code: 'VALIDATION_ERROR', message: 'Use bounded resource identifiers and supported cursor/limit parameters.', details: {}, retryable: false } } });
     if (method !== 'GET') writes.push({ method, path, body: body(), key: request.headers()['idempotency-key'] ?? null });
     if (path === '/api/session') return ok({ mode: 'supabase', actor: { id: 'synthetic-c11-producer', name: 'Synthetic Producer', capabilities: options.readOnly ? ['projects.read', 'workspaces.read', 'cast.read'] : ['projects.read', 'workspaces.read', 'workspaces.write', 'cast.read', 'cast.write'], upload_purposes: [] }, actors: [] });
     if (method === 'GET' && path === `/api/v1/projects/${P}`) return ok({ id: P, name: projectName, client_id: null, client_name: 'Synthetic Client', client_logo_asset_id: null, row_version: 1, client_row_version: 1, casting_workspace_id: W, can_edit: !options.readOnly, presentation_type: 'casting' });

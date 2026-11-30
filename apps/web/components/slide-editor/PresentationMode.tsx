@@ -8,7 +8,7 @@ import { Icon } from '../Icon';
 import { Drawer } from '../ui/Overlay';
 import { WorkspacePresentationView } from '../WorkspacePresentationView';
 import { useWorkspaceDraft } from '../workspace/WorkspaceDraftProvider';
-import { freshAssignment, freshSlot } from './casting-ops';
+import { freshAssignment, freshSlot, listAll } from './casting-ops';
 import { useCommands, type Command, type Send } from './commands';
 import type { PersonTarget, Rect } from './hit-map';
 import { Popover } from './Popover';
@@ -56,7 +56,7 @@ function slotNote(roleId: string, slotId: string, from: string | null, to: strin
 }
 function pinFrame(pool: WorkspaceCandidate, assetId: string, name: string): Command {
   const write = (body: Record<string, unknown>, key: string) => async (send: Send) => {
-    const rows = await api<WorkspaceCandidate[]>(`/api/v1/workspaces/${encode(pool.workspace_id)}/candidates?limit=200`); const row = rows.data.find(item => item.id === pool.id) ?? pool;
+    const row = (await listAll<WorkspaceCandidate>(`/api/v1/workspaces/${encode(pool.workspace_id)}/candidates`)).find(item => item.id === pool.id) ?? pool;
     await send(key, `/api/v1/workspace-candidates/${encode(pool.id)}`, 'PATCH', { row_version: row.row_version, ...body });
   };
   return { label: `Picture for ${name}`, done: `Picture chosen for ${name} in this project.`, run: async send => {

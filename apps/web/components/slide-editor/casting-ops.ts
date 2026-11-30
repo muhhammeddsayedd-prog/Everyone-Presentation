@@ -10,11 +10,12 @@ type Position = 'main' | 'option' | 'backup';
 export interface CastingContext { workspaceId: string; output: 'selection' | 'shortlist' }
 interface SetMainResult { slot: Slot; affected_assignments: Assignment[]; undo: { undo_event_id: string; slot_id: string; expected_slot_row_version: number } | null }
 
-async function listAll<T>(path: string): Promise<T[]> {
+/** Every page of a list (the API allows at most 100 rows per page). */
+export async function listAll<T>(path: string): Promise<T[]> {
   const rows: T[] = []; let cursor: string | null = null;
   do {
     const separator = path.includes('?') ? '&' : '?';
-    const result: { data: T[]; page?: { next_cursor: string | null } } = await api<T[]>(`${path}${separator}limit=200${cursor ? `&cursor=${encode(cursor)}` : ''}`);
+    const result: { data: T[]; page?: { next_cursor: string | null } } = await api<T[]>(`${path}${separator}limit=100${cursor ? `&cursor=${encode(cursor)}` : ''}`);
     rows.push(...result.data); cursor = result.page?.next_cursor ?? null;
   } while (cursor);
   return rows;
