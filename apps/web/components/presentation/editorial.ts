@@ -5,12 +5,14 @@ import referenceRegistry from '../../../../packages/templates/versions/1.4.0/reg
 import captionedRegistry from '../../../../packages/templates/versions/1.4.1/registry.json';
 import agencyRegistry from '../../../../packages/templates/versions/1.4.2/registry.json';
 import framedRegistry from '../../../../packages/templates/versions/1.4.3/registry.json';
+import gridRegistry from '../../../../packages/templates/versions/1.4.4/registry.json';
 import { composeCastingDeck as composeEditorial } from '../../../../packages/templates/versions/1.2.0/compose-casting';
 import { composeCastingDeck as composeSlots } from '../../../../packages/templates/versions/1.3.0/compose-casting';
 import { composeCastingDeck as composeReference } from '../../../../packages/templates/versions/1.4.0/compose-casting';
 import { composeCastingDeck as composeCaptioned } from '../../../../packages/templates/versions/1.4.1/compose-casting';
 import { composeCastingDeck as composeAgency } from '../../../../packages/templates/versions/1.4.2/compose-casting';
 import { composeCastingDeck as composeFramed } from '../../../../packages/templates/versions/1.4.3/compose-casting';
+import { composeCastingDeck as composeGrid } from '../../../../packages/templates/versions/1.4.4/compose-casting';
 import type { Deck, EditorialTemplate } from '../EditorialSlide';
 
 type DeckInput = Pick<WorkspaceReview, 'cover' | 'slides' | 'output_type' | 'presentation'>;
@@ -24,6 +26,7 @@ const TEMPLATES: { registry: typeof editorialRegistry; version: EditorialTemplat
   { registry: captionedRegistry, version: '1.4.1', compose: (review, options) => composeCaptioned(review, options) as unknown as Deck },
   { registry: agencyRegistry, version: '1.4.2', compose: (review, options) => composeAgency(review, options) as unknown as Deck },
   { registry: framedRegistry, version: '1.4.3', compose: (review, options) => composeFramed(review, options) as unknown as Deck },
+  { registry: gridRegistry, version: '1.4.4', compose: (review, options) => composeGrid(review, options) as unknown as Deck },
 ];
 /** The editorial template matching a saved identity exactly (key, version and content hash), if any. */
 export function editorialTemplateOf(identity: { key?: string; version?: string; content_sha256?: string } | null | undefined) {
@@ -32,7 +35,7 @@ export function editorialTemplateOf(identity: { key?: string; version?: string; 
 /** Layouts that show a captured slide (the cover, a person or a Pending page), as opposed to dividers and the closing page. */
 const SLIDE_LAYOUTS = ['cover_floward', 'cast_detail', 'cast_group_detail', 'cast_pending'];
 /** 1.4.0/1.4.1/1.4.2/1.4.3 portrait pages (they always name their sources; 1.2.0 overview pages of the same layout names do not). */
-const PORTRAIT_LAYOUTS = ['cast_main_backup', 'cast_group_strip', 'cast_single'];
+const PORTRAIT_LAYOUTS = ['cast_main_backup', 'cast_group_strip', 'cast_single', 'cast_slot_grid'];
 /** Pages that show captured slide `order` (0 = cover). In 1.3.0 a slot page shows up to three slides. */
 export function pagesForSlide(deck: Deck, order: number) {
   return (deck.pages as { index: number; layout: string; source_index: number; sources?: number[] }[])

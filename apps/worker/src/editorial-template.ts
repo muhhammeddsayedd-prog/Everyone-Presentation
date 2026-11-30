@@ -14,13 +14,15 @@ import { composeCastingDeck as composeAgency, deckCounts as countsAgency } from 
 import type { Deck as AgencyDeck } from '../../../packages/templates/versions/1.4.2/deck.ts';
 import { composeCastingDeck as composeFramed, deckCounts as countsFramed } from '../../../packages/templates/versions/1.4.3/compose-casting.ts';
 import type { Deck as FramedDeck } from '../../../packages/templates/versions/1.4.3/deck.ts';
+import { composeCastingDeck as composeGrid, deckCounts as countsGrid } from '../../../packages/templates/versions/1.4.4/compose-casting.ts';
+import type { Deck as GridDeck } from '../../../packages/templates/versions/1.4.4/deck.ts';
 import type { Deck as EditorialDeck } from '../../../packages/templates/versions/1.2.0/deck.ts';
 import type { Deck as SlotDeck } from '../../../packages/templates/versions/1.3.0/deck.ts';
 import type { TemplateAssets as EditorialAssets } from '../../../packages/templates/versions/1.2.0/render.ts';
 import { slideWordingFields } from '../../../packages/domain/src/casting-types.ts';
 
 /** Everyone Film editorial templates (1.2.0, 1.3.0 with one page per slot, 1.4.0 reproducing the
- * Floward cast shortlist, 1.4.1 adding name, age and height under each portrait, 1.4.2 adding an optional agency logo on the cover, 1.4.3 framing every portrait to the same face size and eye line) for the worker. All template-specific expectations come from each version's own composer,
+ * Floward cast shortlist, 1.4.1 adding name, age and height under each portrait, 1.4.2 adding an optional agency logo on the cover, 1.4.3 framing every portrait to the same face size and eye line, 1.4.4 one grid page per slot) for the worker. All template-specific expectations come from each version's own composer,
  * never from constants repeated here, so fit, render, validation and the stage
  * checks cannot drift. Both versions share the canvas and the nine pinned fonts. */
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -37,7 +39,7 @@ function canonical(value: unknown): string {
 export type Deck = SlotDeck;
 type DeckReview = Pick<WorkspaceReview, 'cover' | 'slides' | 'output_type' | 'presentation'> & { template: Pick<TemplateIdentity, 'version'> };
 type DeckOptions = Parameters<typeof composeEditorial>[1];
-export const EDITORIAL_VERSIONS = ['1.2.0', '1.3.0', '1.4.0', '1.4.1', '1.4.2', '1.4.3'] as const;
+export const EDITORIAL_VERSIONS = ['1.2.0', '1.3.0', '1.4.0', '1.4.1', '1.4.2', '1.4.3', '1.4.4'] as const;
 export type EditorialVersion = typeof EDITORIAL_VERSIONS[number];
 const COMPOSERS: Record<EditorialVersion, { compose: (review: Omit<DeckReview, 'template'>, options?: DeckOptions) => Deck; counts: (deck: Deck) => ReturnType<typeof countsEditorial> }> = {
   '1.2.0': { compose: (review, options) => composeEditorial(review, options) as unknown as Deck, counts: deck => countsEditorial(deck as unknown as EditorialDeck) },
@@ -46,12 +48,13 @@ const COMPOSERS: Record<EditorialVersion, { compose: (review: Omit<DeckReview, '
   '1.4.1': { compose: (review, options) => composeCaptioned(review, options) as unknown as Deck, counts: deck => countsCaptioned(deck as unknown as CaptionedDeck) },
   '1.4.2': { compose: (review, options) => composeAgency(review, options) as unknown as Deck, counts: deck => countsAgency(deck as unknown as AgencyDeck) },
   '1.4.3': { compose: (review, options) => composeFramed(review, options) as unknown as Deck, counts: deck => countsFramed(deck as unknown as FramedDeck) },
+  '1.4.4': { compose: (review, options) => composeGrid(review, options) as unknown as Deck, counts: deck => countsGrid(deck as unknown as GridDeck) },
 };
-/** 1.4.0, 1.4.1, 1.4.2 and 1.4.3 (like the reference) draw no original-video links in the PDF; the videos stay linked in the app and
+/** 1.4.0, 1.4.1, 1.4.2, 1.4.3 and 1.4.4 (like the reference) draw no original-video links in the PDF; the videos stay linked in the app and
  * guest view. Earlier editorial versions draw one link per captured slide with a video. */
-export const editorialPdfLinksFollowSlides = (template: Pick<TemplateIdentity, 'version'>) => template.version !== '1.4.0' && template.version !== '1.4.1' && template.version !== '1.4.2' && template.version !== '1.4.3';
-// 1.4.3 adds framing.ts (the one crop rule HTML, PDF and PowerPoint share), registered last.
-const rendererFiles = (version: EditorialVersion) => ['tokens.ts', 'deck.ts', 'layouts.ts', 'compose-casting.ts', 'html.ts', 'render.ts', 'pptx.ts', 'static-images.ts', ...(version === '1.4.3' ? ['framing.ts'] : [])].map(file => `packages/templates/versions/${version}/${file}`);
+export const editorialPdfLinksFollowSlides = (template: Pick<TemplateIdentity, 'version'>) => template.version !== '1.4.0' && template.version !== '1.4.1' && template.version !== '1.4.2' && template.version !== '1.4.3' && template.version !== '1.4.4';
+// 1.4.3 adds framing.ts (the one crop rule HTML, PDF and PowerPoint share), registered last; 1.4.4 keeps it.
+const rendererFiles = (version: EditorialVersion) => ['tokens.ts', 'deck.ts', 'layouts.ts', 'compose-casting.ts', 'html.ts', 'render.ts', 'pptx.ts', 'static-images.ts', ...(version === '1.4.3' || version === '1.4.4' ? ['framing.ts'] : [])].map(file => `packages/templates/versions/${version}/${file}`);
 // Bound to the module bytes loaded by this process; a changed layout needs a fresh worker.
 const LOADED_RENDERER = Object.fromEntries(EDITORIAL_VERSIONS.flatMap(version => rendererFiles(version)).map(file => [file, sha(readFileSync(path.join(ROOT, file)))]));
 export const EDITORIAL_CANVAS = Object.freeze({ width: 1920, height: 1080, width_points: 1440, height_points: 810 });
@@ -109,7 +112,7 @@ export function editorialDeck(review: DeckReview, options: DeckOptions = {}): De
  * 1.4.0/1.4.1/1.4.2/1.4.3: each assignment at least once on a portrait page, counted once). */
 export function editorialPersonSlides(deck: Deck) {
   // 1.4.0/1.4.1 portrait pages always name their sources; 1.2.0 overview pages of the same layout names do not.
-  const portraits = (deck.pages as Deck['pages']).filter(page => ['cast_main_backup', 'cast_group_strip', 'cast_single'].includes(page.layout) && (page as { sources?: number[] }).sources !== undefined);
+  const portraits = (deck.pages as Deck['pages']).filter(page => ['cast_main_backup', 'cast_group_strip', 'cast_single', 'cast_slot_grid'].includes(page.layout) && (page as { sources?: number[] }).sources !== undefined);
   if (portraits.length) return new Set(portraits.flatMap(page => (page as { sources?: number[] }).sources ?? [])).size;
   return (deck.pages as Deck['pages']).filter(page => page.layout === 'cast_detail' || page.layout === 'cast_group_detail').reduce((sum, page) => sum + ((page as { sources?: number[] }).sources?.length ?? 1), 0);
 }

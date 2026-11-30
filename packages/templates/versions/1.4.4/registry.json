@@ -1,0 +1,151 @@
+{
+  "key": "everyone-casting",
+  "version": "1.4.4",
+  "design_system": "everyone-film-editorial-presentation",
+  "design_spec": "everyone_template_design_kit/design.md v1.0",
+  "font_key": "everyone-film-fonts-v1",
+  "width": 1920,
+  "height": 1080,
+  "renderer_version": "everyone-film-html-v1",
+  "renderer_files": [
+    {
+      "path": "packages/templates/versions/1.4.4/tokens.ts",
+      "sha256": "85406841aff86ec11eac704440859879ed2dc475db4abc25e4962b5164ee79a2",
+      "bytes": 5319
+    },
+    {
+      "path": "packages/templates/versions/1.4.4/deck.ts",
+      "sha256": "fc05d494cf344c088d4319f4ad4ea1fdb8c7c009652bfba784ee3d2db252e61d",
+      "bytes": 4277
+    },
+    {
+      "path": "packages/templates/versions/1.4.4/layouts.ts",
+      "sha256": "67f08371bcee43b224f32e984b13ad6f0c3dbfa1864fcf6f542f8aa97845a49d",
+      "bytes": 31125
+    },
+    {
+      "path": "packages/templates/versions/1.4.4/compose-casting.ts",
+      "sha256": "38d2cfd1fdc4b58648a242b54dce0da4fc9f287784efe7e8aa8643572c624807",
+      "bytes": 19071
+    },
+    {
+      "path": "packages/templates/versions/1.4.4/html.ts",
+      "sha256": "9bea1cef658247374465c81d1e42393b11664eed916045d1749d847de99c1982",
+      "bytes": 11933
+    },
+    {
+      "path": "packages/templates/versions/1.4.4/render.ts",
+      "sha256": "38794b9efe8a1eddc07214be36dc984319ceade066b7be3a77f029d55824b148",
+      "bytes": 633
+    },
+    {
+      "path": "packages/templates/versions/1.4.4/pptx.ts",
+      "sha256": "516942c35fa12790c5c52e180ae04121ec760e30f27d671e6af8e6d26eed11f7",
+      "bytes": 7729
+    },
+    {
+      "path": "packages/templates/versions/1.4.4/static-images.ts",
+      "sha256": "b28e27c764a7009b8104534f38b55a4e634de77788166db5a3b0bb5a0b9b3eff",
+      "bytes": 145231
+    },
+    {
+      "path": "packages/templates/versions/1.4.4/framing.ts",
+      "sha256": "5577ecd0b956ba5af577eea7c1a3643bd5f70ba5ade6c44cd4defb57e639b0d6",
+      "bytes": 5343
+    }
+  ],
+  "static_images": {
+    "everyone_wordmark": {
+      "path": "apps/web/public/brand/everyone-logotype.svg",
+      "sha256": "956befb784a4499230bcb2162660665d95e8e00aa7aa0ba95e2a1bc4cf8d1f4d",
+      "bytes": 3803
+    },
+    "casting_placeholder": {
+      "path": "apps/web/public/templates/everyone-film/casting-placeholder.png",
+      "sha256": "c8ea1e1280f2931430ee8fbc6bb211151da01bf16d53176365cfda44bb635dc8",
+      "bytes": 59919
+    },
+    "everyone_wordmark_raster": {
+      "path": "apps/web/public/templates/everyone-film/everyone-wordmark.png",
+      "sha256": "b752ab3e28d2d28849adb12f554a6b6c0b67beaf5159df86ab1eb4a00f741b82",
+      "bytes": 48771
+    }
+  },
+  "fonts": [
+    {
+      "path": "apps/web/public/fonts/GeneralSans-Extralight.ttf",
+      "sha256": "e26c7ded77651217471b2b9d776230092576715990195e4d33a13e51e7f3758e",
+      "bytes": 64592,
+      "family": "Latin",
+      "weight": 200,
+      "source": "Fontshare official General Sans package (GeneralSans_Complete/Fonts/WEB/fonts TrueType), unmodified"
+    },
+    {
+      "path": "apps/web/public/fonts/GeneralSans-Light.ttf",
+      "sha256": "3dafccbe82a8a71b79d78049d65665c3020af89cb960737fabfc0003f87efe1d",
+      "bytes": 66692,
+      "family": "Latin",
+      "weight": 300,
+      "source": "Fontshare official General Sans package (GeneralSans_Complete/Fonts/WEB/fonts TrueType), unmodified"
+    },
+    {
+      "path": "apps/web/public/fonts/GeneralSans-Regular.ttf",
+      "sha256": "2e758fefe5a80a0c910505473de241a74cf6dd914ad6d576d571b610ee8efaf1",
+      "bytes": 66520,
+      "family": "Latin",
+      "weight": 400,
+      "source": "Fontshare official General Sans package (GeneralSans_Complete/Fonts/WEB/fonts TrueType), unmodified"
+    },
+    {
+      "path": "apps/web/public/fonts/GeneralSans-Medium.ttf",
+      "sha256": "21a95d0f3b25dbe4ccbe3d7f45664069249ff1ccd030172878e7f68d85833cea",
+      "bytes": 66128,
+      "family": "Latin",
+      "weight": 500,
+      "source": "Fontshare official General Sans package (GeneralSans_Complete/Fonts/WEB/fonts TrueType), unmodified"
+    },
+    {
+      "path": "apps/web/public/fonts/GeneralSans-Semibold.ttf",
+      "sha256": "48ae5b24f0c1b040cab1e1884ed9a8bca45a4028999bfd2e76184dfe215a0856",
+      "bytes": 65960,
+      "family": "Latin",
+      "weight": 600,
+      "source": "Fontshare official General Sans package (GeneralSans_Complete/Fonts/WEB/fonts TrueType), unmodified"
+    },
+    {
+      "path": "apps/web/public/fonts/GeneralSans-Bold.ttf",
+      "sha256": "fa87dd6422149ef8235b9038db3ee0f0e4addb29971a4d69483211ad7a451ab3",
+      "bytes": 64040,
+      "family": "Latin",
+      "weight": 700,
+      "source": "Fontshare official General Sans package (GeneralSans_Complete/Fonts/WEB/fonts TrueType), unmodified"
+    },
+    {
+      "path": "apps/web/public/fonts/IBMPlexSansArabic-Regular.woff2",
+      "sha256": "74112e1b7bf2e2c547989a4e947a60cba6cd1f9156e0065670134636e717199d",
+      "bytes": 71904,
+      "family": "Arabic",
+      "weight": 400,
+      "source": "ibm-plex-sans-arabic-1.1.0.tgz, unmodified"
+    },
+    {
+      "path": "apps/web/public/fonts/IBMPlexSansArabic-Medium.woff2",
+      "sha256": "c72f6986f50ded745d06e71e508096209c52a55a6b3a81029954e33c52ba1dd2",
+      "bytes": 75936,
+      "family": "Arabic",
+      "weight": 500,
+      "source": "ibm-plex-sans-arabic-1.1.0.tgz, unmodified"
+    },
+    {
+      "path": "apps/web/public/fonts/IBMPlexSansArabic-SemiBold.woff2",
+      "sha256": "869b2acd0a9660607a2025f0fe1c640110bf23d33417509328f07722922b8063",
+      "bytes": 76408,
+      "family": "Arabic",
+      "weight": 600,
+      "source": "ibm-plex-sans-arabic-1.1.0.tgz, unmodified"
+    }
+  ],
+  "font_license": "General Sans: ITF Free Font License 2.0 (apps/web/public/fonts/GeneralSans-LICENSE.txt) — self-hosted in this private application and embedded in its PDFs; files are unmodified and must not be redistributed. IBM Plex Sans Arabic: SIL OFL 1.1.",
+  "font_substitution": "Geeza Pro (source Arabic dialogue face) is an Apple system font that cannot be bundled; IBM Plex Sans Arabic is the declared Arabic fallback. Latin text uses the source General Sans faces.",
+  "content_sha256": "4064483bee03038c293e56375329165fc5a94739fe78136fc1e8f322d11e60c4"
+}

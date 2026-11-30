@@ -2,6 +2,7 @@ import referenceRegistry from '../../packages/templates/versions/1.4.0/registry.
 import captionedRegistry from '../../packages/templates/versions/1.4.1/registry.json';
 import agencyRegistry from '../../packages/templates/versions/1.4.2/registry.json';
 import framedRegistry from '../../packages/templates/versions/1.4.3/registry.json';
+import gridRegistry from '../../packages/templates/versions/1.4.4/registry.json';
 import type { PictureState, PresentationContext, PresentationScene, ReviewSlide, WorkspaceReview } from '../../packages/domain/src/review-types.ts';
 import { slideWordingFields } from '../../packages/domain/src/casting-types.ts';
 
@@ -21,6 +22,8 @@ export const captionedTemplate = { key: captionedRegistry.key, version: captione
 export const agencyTemplate = { key: agencyRegistry.key, version: agencyRegistry.version, content_sha256: agencyRegistry.content_sha256, font_key: agencyRegistry.font_key };
 /** Template 1.4.3: 1.4.2 with every portrait framed to the same face size and eye line. */
 export const framedTemplate = { key: framedRegistry.key, version: framedRegistry.version, content_sha256: framedRegistry.content_sha256, font_key: framedRegistry.font_key };
+/** Template 1.4.4: 1.4.3 portraits with one grid page per slot holding everyone on it. */
+export const gridTemplate = { key: gridRegistry.key, version: gridRegistry.version, content_sha256: gridRegistry.content_sha256, font_key: gridRegistry.font_key };
 
 /** Asset identities: frame of person p = refId(5000 + p), its video refId(6000 + p), photo refId(7000 + p), logo refId(9000). */
 export function referenceReview(roles: RefRole[], options: RefOptions = {}): WorkspaceReview {

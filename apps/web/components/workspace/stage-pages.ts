@@ -7,6 +7,7 @@ import { composeCastingDeck as composeReferenceDeck } from '../../../../packages
 import { composeCastingDeck as composeCaptionedDeck } from '../../../../packages/templates/versions/1.4.1/compose-casting.ts';
 import { composeCastingDeck as composeAgencyDeck } from '../../../../packages/templates/versions/1.4.2/compose-casting.ts';
 import { composeCastingDeck as composeFramedDeck } from '../../../../packages/templates/versions/1.4.3/compose-casting.ts';
+import { composeCastingDeck as composeGridDeck } from '../../../../packages/templates/versions/1.4.4/compose-casting.ts';
 import { focusMatches, type DraftFocus, type DraftResult } from './draft-review.ts';
 
 /** One printed page of the draft, in print order, with the workspace record it shows (if any). */
@@ -19,7 +20,7 @@ export interface StagePage {
 }
 export type StageDeck =
   | { template: '1.2.0'; review: DraftResult['review']; deck: Deck; pages: StagePage[] }
-  | { template: '1.3.0' | '1.4.0' | '1.4.1' | '1.4.2' | '1.4.3'; review: DraftResult['review']; deck: SlotDeck; pages: StagePage[] }
+  | { template: '1.3.0' | '1.4.0' | '1.4.1' | '1.4.2' | '1.4.3' | '1.4.4'; review: DraftResult['review']; deck: SlotDeck; pages: StagePage[] }
   | { template: '1.0.0' | '1.1.0'; review: DraftResult['review']; pages: StagePage[] };
 
 const slideLabel = (slide: ReviewSlide) => slide.kind === 'pending' ? `${slide.slot_id ? slide.slot_label : slide.role_name} · Pending` : slide.fields.name_or_id;
@@ -27,7 +28,7 @@ const slideKey = (slide: ReviewSlide) => slide.assignment_id ? `a:${slide.assign
 
 /** 1.2.0 composes extra pages (category dividers, slot overviews, closing); 1.0/1.1 print a cover plus one page per slide. */
 export function stageDeck(review: DraftResult['review']): StageDeck {
-  if (review.template.version === '1.3.0' || review.template.version === '1.4.0' || review.template.version === '1.4.1' || review.template.version === '1.4.2' || review.template.version === '1.4.3') return slotStageDeck(review);
+  if (review.template.version === '1.3.0' || review.template.version === '1.4.0' || review.template.version === '1.4.1' || review.template.version === '1.4.2' || review.template.version === '1.4.3' || review.template.version === '1.4.4') return slotStageDeck(review);
   if (review.template.version !== '1.2.0') {
     const pages: StagePage[] = [{ index: 0, key: 'cover', label: 'Cover', kind: 'cover', slide: null },
       ...review.slides.map((slide, n) => ({ index: n + 1, key: slideKey(slide), label: slideLabel(slide), kind: slide.kind === 'pending' ? 'pending' as const : 'detail' as const, slide }))];
@@ -52,8 +53,8 @@ export function stageDeck(review: DraftResult['review']): StageDeck {
 /** 1.3.0: one page per slot, its people side by side; 1.4.0/1.4.1/1.4.2/1.4.3: portrait pages of one to three people. A page lists every
  * person it shows; a person a scene repeats keeps one key per page. */
 function slotStageDeck(review: DraftResult['review']): StageDeck {
-  const version = review.template.version as '1.3.0' | '1.4.0' | '1.4.1' | '1.4.2' | '1.4.3'; const reference = version !== '1.3.0';
-  const deck = (version === '1.4.3' ? composeFramedDeck(review as WorkspaceReview) as unknown as SlotDeck : version === '1.4.2' ? composeAgencyDeck(review as WorkspaceReview) as unknown as SlotDeck : version === '1.4.1' ? composeCaptionedDeck(review as WorkspaceReview) : reference ? composeReferenceDeck(review as WorkspaceReview) : composeSlotDeck(review as WorkspaceReview)) as SlotDeck; const used = new Set<string>();
+  const version = review.template.version as '1.3.0' | '1.4.0' | '1.4.1' | '1.4.2' | '1.4.3' | '1.4.4'; const reference = version !== '1.3.0';
+  const deck = (version === '1.4.4' ? composeGridDeck(review as WorkspaceReview) as unknown as SlotDeck : version === '1.4.3' ? composeFramedDeck(review as WorkspaceReview) as unknown as SlotDeck : version === '1.4.2' ? composeAgencyDeck(review as WorkspaceReview) as unknown as SlotDeck : version === '1.4.1' ? composeCaptionedDeck(review as WorkspaceReview) : reference ? composeReferenceDeck(review as WorkspaceReview) : composeSlotDeck(review as WorkspaceReview)) as SlotDeck; const used = new Set<string>();
   const pages = deck.pages.map((page): StagePage => {
     if (page.layout === 'cover_floward') return { index: page.index, key: 'cover', label: 'Cover', kind: 'cover', slide: null };
     if (page.layout === 'closing_thank_you') return { index: page.index, key: 'closing', label: 'Thank you', kind: 'closing', slide: null };
@@ -89,7 +90,7 @@ const cleanText = (value: string | null | undefined) => typeof value === 'string
  * (a proposed scene, or every role printed earlier with no divider), so the stage stays where it is. */
 export function pageForScene(deck: StageDeck, sceneId: string, draftScenes: readonly PresentationScene[] = []): number | null {
   // 1.4.0/1.4.1 print the scenes they captured; earlier templates have none, so the draft's scenes say which roles to look for.
-  const reference = deck.template === '1.4.0' || deck.template === '1.4.1' || deck.template === '1.4.2' || deck.template === '1.4.3';
+  const reference = deck.template === '1.4.0' || deck.template === '1.4.1' || deck.template === '1.4.2' || deck.template === '1.4.3' || deck.template === '1.4.4';
   const scenes = reference ? deck.review.presentation?.scenes ?? [] : draftScenes;
   const scene = scenes.find(item => item.scene_id === sceneId); if (!scene) return null;
   const roleOf = (page: StagePage) => page.slide?.role_id ?? null;

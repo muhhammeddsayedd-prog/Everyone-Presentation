@@ -13,6 +13,7 @@ import referenceRegistry from '../../../../packages/templates/versions/1.4.0/reg
 import captionedRegistry from '../../../../packages/templates/versions/1.4.1/registry.json';
 import agencyRegistry from '../../../../packages/templates/versions/1.4.2/registry.json';
 import framedRegistry from '../../../../packages/templates/versions/1.4.3/registry.json';
+import gridRegistry from '../../../../packages/templates/versions/1.4.4/registry.json';
 import { drawsAgencyLogo } from './template-names.ts';
 
 /** Saved workspace records the live preview is projected from. Every value comes from the API; nothing is invented. */
@@ -66,7 +67,7 @@ export const draftKey = {
 };
 export interface DraftMaterial { mediaId: string | null; frames: string[] }
 
-export const TEMPLATE_REGISTRY: Record<string, TemplateIdentity> = Object.fromEntries([legacyRegistry, completeRegistry, editorialRegistry, slotRegistry, referenceRegistry, captionedRegistry, agencyRegistry, framedRegistry]
+export const TEMPLATE_REGISTRY: Record<string, TemplateIdentity> = Object.fromEntries([legacyRegistry, completeRegistry, editorialRegistry, slotRegistry, referenceRegistry, captionedRegistry, agencyRegistry, framedRegistry, gridRegistry]
   .map(row => [row.version, { key: row.key, version: row.version, content_sha256: row.content_sha256, font_key: row.font_key }]));
 export const supportedTemplate = (version: string) => Object.hasOwn(TEMPLATE_REGISTRY, version);
 
@@ -148,7 +149,7 @@ export function buildDraftReview(source: DraftSource, overlay: DraftOverlay, con
     slide.fields = fields;
   }
   const output = context.output;
-  const presentation = template.version === '1.4.0' || template.version === '1.4.1' || template.version === '1.4.2' || template.version === '1.4.3' ? { presentation: draftPresentation(source, context, slides, template.version === '1.4.3') } : {};
+  const presentation = template.version === '1.4.0' || template.version === '1.4.1' || template.version === '1.4.2' || template.version === '1.4.3' || template.version === '1.4.4' ? { presentation: draftPresentation(source, context, slides, template.version === '1.4.3' || template.version === '1.4.4') } : {};
   return { notes: [...new Set(notes)], review: { ...presentation, output_type: output, template, slides, candidate_slide_count: slides.filter(slide => slide.kind === 'candidate').length, pending_slide_count: slides.filter(slide => slide.kind === 'pending').length,
     cover: { project_name: textOr(overlay, draftKey.projectName, source.project.name) ?? source.project.name, client_name: textOr(overlay, draftKey.clientName, source.project.client_name), title: context.title, output_type: output,
       logo_asset_id: source.workspace.logo_asset_id, logo_placement: (has(overlay, draftKey.logoPlacement) ? overlay[draftKey.logoPlacement] : source.workspace.logo_placement) as 'cover' | 'every_slide',

@@ -174,3 +174,18 @@ test('editable PowerPoint for template 1.4.3: a framed portrait is the same sour
     assert.ok(Math.abs(1e5 - l - r - crop.w / width * 1e5) <= 3 && Math.abs(1e5 - t - b - crop.h / height * 1e5) <= 3, `${name}: crop size`);
   }
 });
+
+test('editable PowerPoint for template 1.4.4: every person on a slot slide is one picture with their caption', async () => {
+  const { gridTemplate, referenceReview } = await import('../fixtures/reference-review.ts'); const { referenceSnapshot } = await import('../fixtures/reference-snapshot.ts');
+  const people = Array.from({ length: 9 }, (_, n) => ({ position: (n === 0 ? 'main' : 'option') as 'main' | 'option', portrait: 'frame' as const, name: `Synthetic Person ${n + 1}` }));
+  const review = referenceReview([{ name: 'Lead', slots: [people] }], { template: gridTemplate, logo: true });
+  for (const slide of review.presentation!.slides) if (slide.portrait) slide.portrait = { ...slide.portrait, framing: 'manual', zoom: 1000 };
+  const { snapshot, images } = referenceSnapshot(review, 2); const version = { ...presentationVersionFixture(snapshot), status: 'ready' as const };
+  const mimes = new Map(snapshot.asset_inventory.map(asset => [asset.asset_id, asset.mime_type]));
+  const built = await versionPptx(actor, version.id, service(version, images, mimes), 'https://studio.example.invalid');
+  assert.equal(built.template_version, '1.4.4');
+  const files = unzipSync(built.bytes); const slides = Object.keys(files).filter(name => /^ppt\/slides\/slide\d+\.xml$/u.test(name));
+  assert.equal(slides.length, 3, 'cover, one slot page with nine people, closing');
+  const xml = slides.map(name => strFromU8(files[name])).join('');
+  for (let n = 1; n <= 9; n += 1) { assert.ok(xml.includes(`descr="Synthetic Person ${n}, presentation picture"`), `picture ${n}`); assert.ok(xml.includes(`Synthetic Person ${n}<`), `caption ${n}`); }
+});
