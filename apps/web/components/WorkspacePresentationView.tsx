@@ -45,8 +45,10 @@ function PresentationScope({ projectId, workspaceId, actor, initialOutput, reque
   const [fitJob, setFitJob] = useState<string | null>(null); const generateAfterFit = useRef(false);
   const [choicesRefresh, setChoicesRefresh] = useState(0); const alive = useRef(false); const sending = useRef(false); const intent = useRef<GenerationIntent | null>(null);
   const activeSeries = useRef(''); const contextRequest = useRef(0); const knownSeries = useRef(new Map<string, PresentationSeries>()); const historyCursors = useRef(new Set<string>());
-  const canGenerate = actor.capabilities?.includes('presentations.generate') && actor.capabilities?.includes('workspaces.write') && actor.capabilities?.includes('cast.read');
-  const canCreate = actor.capabilities?.includes('presentations.generate') === true;
+  // Preview builds (cycle 11) run against the shared database before template 1.4.4 is registered there: no generation.
+  const previewOnly = process.env.NEXT_PUBLIC_EPS_PREVIEW_GENERATION === 'off';
+  const canGenerate = !previewOnly && actor.capabilities?.includes('presentations.generate') && actor.capabilities?.includes('workspaces.write') && actor.capabilities?.includes('cast.read');
+  const canCreate = !previewOnly && actor.capabilities?.includes('presentations.generate') === true;
   const locked = busy || uncertain || readingMore || !!fitJob;
   useEffect(() => { if (seriesId) onSeriesChanged?.(seriesId); }, [seriesId, onSeriesChanged]);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -222,6 +224,7 @@ function PresentationScope({ projectId, workspaceId, actor, initialOutput, reque
 
   const panelBody = <div className="versions-panel stack-lg">
     {error && <ErrorNotice message={error} />}{notice && <p className="review-notice" role="status">{notice}</p>}
+    {previewOnly && <div className="notice" role="note"><p><strong>Preview build.</strong> Generate and new presentation series are available after release: the new slide layout (template 1.4.4) is not registered on the shared database yet. Everything else saves for real.</p></div>}
     {uncertain && <div className="notice"><p>Keep this generation request until its acknowledgement is confirmed. Another request could create another version.</p><button className="button" disabled={busy} onClick={() => void generate(true)}>Confirm generation request</button></div>}
     {stale && <div className="notice notice-warning" role="status"><p>The presentation information changed since this draft was read. Refresh the working draft, check it, then generate.</p><button className="button" disabled={locked || loading || choicesLoading} onClick={refreshAll}>Refresh the changed draft</button></div>}
     <section className="panel-section series-choice" aria-labelledby="versions-series-heading">
