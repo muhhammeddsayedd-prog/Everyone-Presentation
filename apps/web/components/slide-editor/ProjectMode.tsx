@@ -6,11 +6,11 @@ import { api, type Actor, type Project, type Workspace } from '../api';
 import { Icon } from '../Icon';
 import { LogoPanel } from '../LogoPanel';
 import { ProjectDetails } from '../ProjectDetails';
-import { Drawer } from '../ui/Overlay';
 import { useWorkspaceDraft } from '../workspace/WorkspaceDraftProvider';
 import { useCommands, type Command, type Send } from './commands';
 import type { Rect } from './hit-map';
 import { Popover } from './Popover';
+import { SideSheet } from './SideSheet';
 import { SlideEditor, type LayerContext } from './SlideEditor';
 
 const encode = encodeURIComponent;
@@ -38,9 +38,9 @@ export function ProjectMode({ project, workspace, actor, canWrite, onProjectSave
     <SlideEditor modeLabel="Project" hint="Click the cover's title, note or logo to edit it"
       railFooter={<button type="button" className="se-rail-action" onClick={() => setSheet(true)}><Icon name="brief" />Project &amp; logos</button>}
       layer={layer => layer.page.kind === 'cover' ? <CoverLayer layer={layer} project={project} logos={logos} onProjectSaved={onProjectSaved} /> : null} />
-    {sheet && <Drawer wide title="Project & logos" description="The central project record and the logos on the cover." onClose={() => setSheet(false)}>
+    {sheet && <SideSheet mode="Project" icon="brief" title="Project & logos" description="The central project record and the logos on the cover." onClose={() => setSheet(false)}>
       <div className="project-step"><ProjectDetails key={project.id} project={project} onSaved={onProjectSaved} onDirtyChange={() => undefined} />{logos}{nextSteps}</div>
-    </Drawer>}
+    </SideSheet>}
   </>;
 }
 

@@ -7,11 +7,11 @@ import type { PresentationVersion } from '../../../../packages/domain/src/presen
 import { api, errorMessage, type Actor } from '../api';
 import { Icon } from '../Icon';
 import { ShareWorkspace } from '../share/ShareWorkspace';
-import { Drawer } from '../ui/Overlay';
 import { useWorkspaceDraft } from '../workspace/WorkspaceDraftProvider';
 import { useCommands } from './commands';
 import type { PersonTarget, Rect } from './hit-map';
 import { Popover } from './Popover';
+import { SideSheet } from './SideSheet';
 import { SlideEditor, type LayerContext } from './SlideEditor';
 
 const encode = encodeURIComponent;
@@ -52,9 +52,9 @@ export function ShareMode({ workspaceId, actor, requestedSeriesId, onSeriesChang
       badge={page => { if (!current) return undefined; const ids = new Set((page.slides ?? [page.slide]).map(slide => slide?.assignment_id).filter(Boolean)); const count = current.comments.filter(comment => ids.has(current.version.slides.find(slide => slide.id === comment.version_slide_id)?.assignment_id ?? '')).length; return count ? `${count} comment${count === 1 ? '' : 's'}` : undefined; }}
       railFooter={<button type="button" className="se-rail-action se-rail-primary" onClick={() => setSheet(true)}><Icon name="share" />Links &amp; sharing</button>}
       layer={layer => current ? <ShareLayer key={layer.page.key} layer={layer} feedback={current} onChanged={reload} /> : null} />
-    {sheet && <Drawer wide title="Links & sharing" description="Review links follow the newest ready version of the same series and audience. They expire after 30 days unless you choose otherwise." onClose={() => { setSheet(false); reload(); draft?.refresh(); }}>
+    {sheet && <SideSheet mode="Share" icon="share" title="Links & sharing" description="Review links follow the newest ready version of the same series and audience. They expire after 30 days unless you choose otherwise." onClose={() => { setSheet(false); reload(); draft?.refresh(); }}>
       <ShareWorkspace workspaceId={workspaceId} requestedSeriesId={requestedSeriesId} onSeriesChanged={onSeriesChanged} actor={actor} onDirtyChange={() => undefined} />
-    </Drawer>}
+    </SideSheet>}
   </>;
 }
 

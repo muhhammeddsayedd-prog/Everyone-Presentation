@@ -3,22 +3,24 @@
 import { useEffect, useMemo, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from 'react';
 import type { LibraryCandidate, WorkspaceCandidateAdded } from '@eps/domain';
 import type { Assignment } from '../../../../packages/domain/src/casting-types';
-import type { Candidate } from '../../../../packages/domain/src/candidate-types';
 import { api, errorMessage, type Actor } from '../api';
 import { CandidateDetailView } from '../CandidateDetailView';
 import { Icon } from '../Icon';
-import { Drawer } from '../ui/Overlay';
 import { useConfirm } from '../ui/Confirm';
 import { WorkspaceCandidatesView } from '../WorkspaceCandidatesView';
 import type { StagePage } from '../workspace/stage-pages';
 import { useWorkspaceDraft } from '../workspace/WorkspaceDraftProvider';
 import { addPerson, movePerson, removePerson, reorderSlot, setPosition, setShortlist, type CastingContext } from './casting-ops';
 import { useCommands, type Command } from './commands';
+import { fitLabel, poolPicture, requirementFit, usePoolProfiles } from './cast-people';
 import { plusCell, type PersonTarget, type Rect } from './hit-map';
 import { Popover } from './Popover';
+import { SideSheet } from './SideSheet';
 import { DRAG_TYPE, SlideEditor, type LayerContext } from './SlideEditor';
 
 type Position = 'main' | 'option' | 'backup';
+const CAST_SHORTCUTS = [{ keys: 'Enter', does: 'Open the selected person’s actions' }, { keys: 'M  ·  O  ·  B', does: 'Make the selected person Main, Option or Backup' },
+  { keys: 'S', does: 'Star / unstar for the Shortlist' }, { keys: 'Alt ←  ·  Alt →', does: 'Move the person earlier / later on the slide' }, { keys: 'Delete', does: 'Remove from this slot (asks first)' }, { keys: 'Esc', does: 'Close the actions' }];
 const WORD: Record<Position, string> = { main: 'Main', option: 'Option', backup: 'Backup' };
 const encode = encodeURIComponent;
 const box = (rect: Rect): CSSProperties => ({ left: rect.x, top: rect.y, width: rect.w, height: rect.h });
@@ -36,7 +38,9 @@ export function CastMode({ workspaceId, projectId, actor, storageOrigin, onWorks
   const drop = {
     accepts: (page: StagePage) => slotOf(page) !== null,
     onDrop: (page: StagePage, payload: string) => {
-      const { assignmentId } = JSON.parse(payload) as { assignmentId: string }; const row = assignments.get(assignmentId); const target = slotOf(page);
+      const data = JSON.parse(payload) as { assignmentId?: string; poolId?: string; name?: string }; const target = slotOf(page);
+      if (data.poolId) { const to = target && slots.get(target); if (to) void commands.run(addPerson(context, to.role_id, to.id, data.poolId, 'option', data.name ?? 'This person', to.label)); return; }
+      const row = data.assignmentId ? assignments.get(data.assignmentId) : undefined;
       const from = row && slots.get(row.slot_id); const to = target && slots.get(target);
       if (!row || !from || !to || from.id === to.id) return;
       const name = nameOf(row); void commands.run(movePerson(context, { roleId: from.role_id, assignment: row, slotLabel: from.label }, { roleId: to.role_id, slotId: to.id, slotLabel: to.label }, name));
@@ -44,16 +48,17 @@ export function CastMode({ workspaceId, projectId, actor, storageOrigin, onWorks
   };
   function nameOf(row: Assignment) { const pool = source?.pool.find(item => item.id === row.workspace_candidate_id); return (pool && source?.candidates[pool.candidate_id]?.facts.name) || 'This person'; }
   return <>
-    <SlideEditor modeLabel="Cast" drop={drop} hint="Click a person for actions · + adds people · drag a card onto a slide to move it"
-      badge={page => page.kind === 'pending' ? 'Open' : undefined}
+    <SlideEditor modeLabel="Cast" drop={drop} hint="Click a person for actions · + or the tray adds people · drag onto a slide to move them"
+      badge={page => page.kind === 'pending' ? 'Open' : undefined} shortcuts={CAST_SHORTCUTS}
+      below={({ page }) => <PeopleTray page={page} context={context} onPeople={() => setSheet(true)} />}
       railFooter={<button type="button" className="se-rail-action" onClick={() => setSheet(true)}><Icon name="people" />People &amp; uploads</button>}
       layer={layer => <CastLayer key={slotOf(layer.page) ?? layer.page.key} layer={layer} context={context} onProfile={setProfile} onPeople={() => setSheet(true)} />} />
-    {sheet && <Drawer wide title="People in this project" description="Add from the Cast Library, upload new material, or edit project details. Drag is on the slides." onClose={() => { setSheet(false); draft?.refresh(true); }}>
+    {sheet && <SideSheet mode="Cast" icon="people" title="People in this project" description="Add from the Cast Library, upload new material, or edit project details. Drag is on the slides." onClose={() => { setSheet(false); draft?.refresh(true); }}>
       <WorkspaceCandidatesView workspaceId={workspaceId} projectId={projectId} actor={actor} storageOrigin={storageOrigin} onDirtyChange={() => undefined} onWorkspaceChanged={() => { onWorkspaceChanged(); draft?.refresh(); }} />
-    </Drawer>}
-    {profile && <Drawer wide title="Profile" description="Facts here are Cast Library facts, shared with every project." onClose={() => { setProfile(null); draft?.refresh(true); }}>
+    </SideSheet>}
+    {profile && <SideSheet mode="Cast" icon="people" title="Profile" description="Facts here are Cast Library facts, shared with every project." onClose={() => { setProfile(null); draft?.refresh(true); }}>
       <CandidateDetailView candidateId={profile} actor={actor} onDirtyChange={() => undefined} />
-    </Drawer>}
+    </SideSheet>}
   </>;
 }
 
@@ -79,6 +84,13 @@ function CastLayer({ layer, context, onProfile, onPeople }: { layer: LayerContex
   function keys(event: KeyboardEvent<HTMLButtonElement>, target: PersonTarget) {
     const id = target.slide.assignment_id; if (!id) return;
     if (event.key === 'Escape') { setSelected(null); return; }
+    const assignment = row(target);
+    if (assignment && !event.altKey && !event.ctrlKey && !event.metaKey && commands.canWrite && !commands.busy) {
+      const key = event.key.toLowerCase(); const wanted = key === 'm' ? 'main' : key === 'o' ? 'option' : key === 'b' ? 'backup' : null;
+      if (wanted) { event.preventDefault(); setSelected(id); if (assignment.position !== wanted) void commands.run(setPosition(context, slot!.role_id, assignment, wanted, name(target))); return; }
+      if (key === 's') { event.preventDefault(); void commands.run(setShortlist(context, assignment, !assignment.shortlist_included, name(target))); return; }
+      if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); void removeWithConfirm(assignment, target); return; }
+    }
     if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
       event.preventDefault(); const at = slotOrder.indexOf(id); const next = at + (event.key === 'ArrowLeft' ? -1 : 1);
       if (at < 0 || next < 0 || next >= slotOrder.length) return; const after = [...slotOrder]; after.splice(at, 1); after.splice(next, 0, id);
@@ -86,7 +98,15 @@ function CastLayer({ layer, context, onProfile, onPeople }: { layer: LayerContex
     }
   }
   const editable = commands.canWrite;
+  async function removeWithConfirm(assignment: Assignment, target: PersonTarget) {
+    if (await confirm({ title: `Remove ${name(target)} from ${slot!.label}?`, description: 'They stay in the project and the Cast Library. You can undo this.', confirmLabel: 'Remove from slot', danger: true })) { setSelected(null); void commands.run(removePerson(context, slot!.role_id, assignment, name(target), slot!.label)); }
+  }
+  // Project people dragged from the tray land on this slot as Option.
+  const acceptPerson = (event: DragEvent) => { if (event.dataTransfer.types.includes(DRAG_TYPE)) event.preventDefault(); };
+  const dropPerson = (event: DragEvent) => { const payload = event.dataTransfer.getData(DRAG_TYPE); if (!payload) return; const data = JSON.parse(payload) as { poolId?: string; name?: string };
+    if (data.poolId) { event.preventDefault(); void commands.run(addPerson(context, slot!.role_id, slot!.id, data.poolId, 'option', data.name ?? 'This person', slot!.label)); } };
   return <>
+    {editable && <div className="se-drop-zone" aria-hidden="true" onDragOver={acceptPerson} onDrop={dropPerson} />}
     {people.map(target => {
       const id = target.slide.assignment_id; const assignment = row(target); const label = `${name(target)}${target.slide.position ? `, ${WORD[target.slide.position]}` : ''}`;
       return <button key={target.source} type="button" className="se-hit se-card" style={box(target.card)} aria-label={`${label}. Open actions`} aria-pressed={selected === id}
@@ -103,7 +123,7 @@ function CastLayer({ layer, context, onProfile, onPeople }: { layer: LayerContex
     {chosen && <CardToolbar target={chosen} stage={stage} assignment={row(chosen)} name={name(chosen)} slotLabel={slot.label} roleId={slot.role_id} context={context}
       onProfile={() => { const pool = source.pool.find(item => item.id === row(chosen)?.workspace_candidate_id); if (pool) onProfile(pool.candidate_id); }}
       onMove={() => setMoving(chosen.slide.assignment_id)}
-      onRemove={async assignment => { if (await confirm({ title: `Remove ${name(chosen)} from ${slot.label}?`, description: 'They stay in the project and the Cast Library. You can undo this.', confirmLabel: 'Remove from slot', danger: true })) { setSelected(null); void commands.run(removePerson(context, slot.role_id, assignment, name(chosen), slot.label)); } }} />}
+      onRemove={assignment => { void removeWithConfirm(assignment, chosen); }} />}
     {picking && (plus || fallback) && <Popover anchor={(plus ?? fallback)!} bounds={stage} label={`Add person to ${slot.label}`} onClose={() => setPicking(false)} width={420}>
       <PeoplePicker context={context} roleId={slot.role_id} slotId={slot.id} slotLabel={slot.label} onDone={() => setPicking(false)} onPeople={onPeople} />
     </Popover>}
@@ -155,27 +175,22 @@ function PeoplePicker({ context, roleId, slotId, slotLabel, onDone, onPeople }: 
   const draft = useWorkspaceDraft()!; const commands = useCommands(); const source = draft.source!;
   const [tab, setTab] = useState<'project' | 'library'>('project'); const [position, setPos] = useState<Position>('option'); const [query, setQuery] = useState('');
   const onSlot = new Set(source.assignments.filter(row => row.slot_id === slotId).map(row => row.workspace_candidate_id));
-  const [profiles, setProfiles] = useState<Record<string, Candidate>>(() => ({ ...source.candidates }));
-  const missing = useMemo(() => source.pool.filter(item => !profiles[item.candidate_id]).map(item => item.candidate_id), [source.pool, profiles]);
-  useEffect(() => {
-    if (!missing.length) return; let live = true;
-    void (async () => { for (let n = 0; n < missing.length && live; n += 8) {
-      const batch = missing.slice(n, n + 8); const found = await Promise.allSettled(batch.map(id => api<Candidate>(`/api/v1/candidates/${encode(id)}`)));
-      if (!live) return; const add: Record<string, Candidate> = {}; found.forEach((result, at) => { if (result.status === 'fulfilled') add[batch[at]] = result.value.data; });
-      setProfiles(current => ({ ...current, ...add }));
-    } })();
-    return () => { live = false; };
-  }, [missing]);
-  const pool = source.pool.filter(item => !onSlot.has(item.id)).map(item => ({ item, profile: profiles[item.candidate_id] ?? null }))
-    .filter(({ profile }) => !query.trim() || (profile?.facts.name ?? '').toLowerCase().includes(query.trim().toLowerCase()) || (profile?.facts.casting_id ?? '').toLowerCase().includes(query.trim().toLowerCase()));
+  const profiles = usePoolProfiles(source.pool, source.candidates);
+  const requirements = source.roles.find(role => role.id === roleId)?.requirements ?? null;
+  // Sorted by how well the person's provided facts meet the role's stated requirements, then by name.
+  const pool = source.pool.filter(item => !onSlot.has(item.id)).map(item => { const profile = profiles[item.candidate_id] ?? null; return { item, profile, fit: requirementFit(requirements, profile?.facts) }; })
+    .filter(({ profile }) => !query.trim() || (profile?.facts.name ?? '').toLowerCase().includes(query.trim().toLowerCase()) || (profile?.facts.casting_id ?? '').toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a, b) => (b.fit.total ? b.fit.met / b.fit.total : 0) - (a.fit.total ? a.fit.met / a.fit.total : 0) || (a.profile?.facts.name ?? '').localeCompare(b.profile?.facts.name ?? ''));
   function add(poolId: string, label: string) { onDone(); void commands.run(addPerson(context, roleId, slotId, poolId, position, label, slotLabel)); }
   return <div className="se-pop-body se-picker"><h3>Add to {slotLabel}</h3>
     <div className="segmented" role="tablist" aria-label="Where to find people"><button type="button" role="tab" aria-selected={tab === 'project'} aria-pressed={tab === 'project'} onClick={() => setTab('project')}>In project <span className="segment-count">{source.pool.length}</span></button>
       <button type="button" role="tab" aria-selected={tab === 'library'} aria-pressed={tab === 'library'} onClick={() => setTab('library')}>Cast Library</button></div>
     <label className="se-search"><Icon name="search" /><span className="sr-only">Search people</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder={tab === 'project' ? 'Filter by name or casting ID' : 'Search the Cast Library'} autoFocus /></label>
-    {tab === 'project' ? <ul className="se-list se-people">{pool.slice(0, 40).map(({ item, profile }) => <li key={item.id}>
+    {tab === 'project' ? <ul className="se-list se-people">{pool.slice(0, 40).map(({ item, profile, fit }) => { const label = fitLabel(fit); const picture = poolPicture(item); return <li key={item.id}>
       <button type="button" className="se-list-item" disabled={commands.busy} onClick={() => add(item.id, profile?.facts.name ?? 'This person')}>
-        <span className="se-person"><b>{profile?.facts.name ?? 'Loading…'}</b><span className="small muted">{[profile?.facts.age_or_range, profile?.facts.city, profile?.facts.casting_id].filter(Boolean).join(' · ') || ' '}</span></span><span className="se-add">Add</span></button></li>)}
+        <span className="se-avatar">{picture ? <img src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : <Icon name="people" />}</span>
+        <span className="se-person"><b>{profile?.facts.name ?? 'Loading…'}</b><span className="small muted">{[profile?.facts.age_or_range, profile?.facts.city, profile?.facts.casting_id].filter(Boolean).join(' · ') || ' '}</span></span>
+        {label && <span className={`se-fit${fit.met === fit.total ? ' se-fit-all' : ''}`} title={fit.missed.length ? `Does not meet: ${fit.missed.join(', ')}` : undefined}>{label}</span>}<span className="se-add">Add</span></button></li>; })}
       {!pool.length && <li className="small muted">{source.pool.length ? 'Everyone in the project is already on this slide, or no name matches.' : 'Nobody is in the project yet. Search the Cast Library or upload.'}</li>}</ul>
       : <LibraryResults query={query} context={context} roleId={roleId} slotId={slotId} slotLabel={slotLabel} position={position} onDone={onDone} />}
     <div className="se-picker-foot"><span className="small muted">Add as</span>
@@ -208,4 +223,40 @@ function LibraryResults({ query, context, roleId, slotId, slotLabel, position, o
     <button type="button" className="se-list-item" disabled={commands.busy} onClick={() => place(candidate)}>
       <span className="se-person"><b>{candidate.facts.name ?? 'Unnamed person'}</b><span className="small muted">{[candidate.facts.age_or_range, candidate.facts.city, candidate.facts.casting_id].filter(Boolean).join(' · ') || ' '}{candidate.membership ? ' · in project' : ''}</span></span><span className="se-add">Add</span></button></li>)}
     {state === 'idle' && !items.length && <li className="small muted">No one matches. Try another name or casting ID.</li>}</ul>;
+}
+
+/** The people tray under the slide: everyone in the project who is on no slide yet, with how they fit this slide's role.
+ * "Add here" places them on the current slot as Option; any card can also be dragged onto the slide or onto a slide in
+ * the strip. Collapsing it gives the slide the whole height. */
+function PeopleTray({ page, context, onPeople }: { page: StagePage | null; context: CastingContext; onPeople: () => void }) {
+  const draft = useWorkspaceDraft()!; const commands = useCommands(); const source = draft.source!;
+  const [open, setOpen] = useState(true); const [everyone, setEveryone] = useState(false);
+  const profiles = usePoolProfiles(source.pool, source.candidates);
+  const slotId = page ? slotOf(page) : null; const slot = slotId ? source.slots.find(row => row.id === slotId) ?? null : null;
+  const requirements = slot ? source.roles.find(role => role.id === slot.role_id)?.requirements ?? null : null;
+  const placed = new Set(source.assignments.map(row => row.workspace_candidate_id));
+  const onThisSlot = new Set(slot ? source.assignments.filter(row => row.slot_id === slot.id).map(row => row.workspace_candidate_id) : []);
+  const people = source.pool.filter(item => everyone ? !onThisSlot.has(item.id) : !placed.has(item.id))
+    .map(item => ({ item, profile: profiles[item.candidate_id] ?? null, fit: requirementFit(requirements, profiles[item.candidate_id]?.facts) }))
+    .sort((a, b) => (b.fit.total ? b.fit.met / b.fit.total : 0) - (a.fit.total ? a.fit.met / a.fit.total : 0));
+  const unplaced = source.pool.filter(item => !placed.has(item.id)).length;
+  return <section className="se-tray" data-open={open || undefined} aria-label="People tray">
+    <header className="se-tray-head">
+      <button type="button" className="se-tray-toggle" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name={open ? 'chevron-down' : 'chevron-up'} /><b>People tray</b>
+        <span className="se-rail-count">{unplaced}</span><span className="small muted">not on any slide</span></button>
+      {open && <><div className="segmented se-tray-scope" role="group" aria-label="Who to show"><button type="button" aria-pressed={!everyone} onClick={() => setEveryone(false)}>Not on a slide</button><button type="button" aria-pressed={everyone} onClick={() => setEveryone(true)}>Everyone in project</button></div>
+        <span className="se-bar-spacer" />{slot && <span className="small muted">Sorted by fit for <b>{slot.label}</b></span>}
+        <button type="button" className="button button-small" onClick={onPeople}><Icon name="upload" />Upload or add from Library</button></>}
+    </header>
+    {open && <ul className="se-tray-list">{people.map(({ item, profile, fit }) => { const name = profile?.facts.name ?? 'Loading…'; const picture = poolPicture(item); const label = fitLabel(fit);
+      return <li key={item.id} className="se-tray-card" draggable={commands.canWrite} onDragStart={(event: DragEvent) => { event.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ poolId: item.id, name })); event.dataTransfer.effectAllowed = 'copy'; }}>
+        <span className="se-tray-picture">{picture ? <img src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : <Icon name="people" />}</span>
+        <span className="se-tray-name" title={name}>{name}</span>
+        <span className="se-tray-meta">{[profile?.facts.age_or_range, profile?.facts.city].filter(Boolean).join(' · ') || ' '}</span>
+        {label && <span className={`se-fit${fit.met === fit.total ? ' se-fit-all' : ''}`}>{label}</span>}
+        <button type="button" className="se-tray-add" disabled={!slot || commands.busy || !commands.canWrite} aria-label={slot ? `Add here: ${name} to ${slot.label}` : `Open a slot: ${name} is added to the slot slide you open`}
+          onClick={() => { if (slot) void commands.run(addPerson(context, slot.role_id, slot.id, item.id, 'option', name, slot.label)); }}><Icon name="plus" />{slot ? 'Add here' : 'Open a slot'}</button>
+      </li>; })}
+      {!people.length && <li className="se-tray-empty small muted">{everyone ? 'Everyone in the project is on this slide.' : 'Everyone in the project is on a slide. Upload or add more from the Cast Library.'}</li>}</ul>}
+  </section>;
 }

@@ -5,13 +5,13 @@ import type { Assignment } from '../../../../packages/domain/src/casting-types';
 import type { Candidate, CandidateFacts, WorkspaceCandidate } from '../../../../packages/domain/src/candidate-types';
 import { api, type Actor } from '../api';
 import { Icon } from '../Icon';
-import { Drawer } from '../ui/Overlay';
 import { WorkspacePresentationView } from '../WorkspacePresentationView';
 import { useWorkspaceDraft } from '../workspace/WorkspaceDraftProvider';
 import { freshAssignment, freshSlot, listAll } from './casting-ops';
 import { useCommands, type Command, type Send } from './commands';
 import type { PersonTarget, Rect } from './hit-map';
 import { Popover } from './Popover';
+import { SideSheet } from './SideSheet';
 import { SlideEditor, type LayerContext } from './SlideEditor';
 
 const encode = encodeURIComponent;
@@ -73,9 +73,9 @@ export function PresentationMode({ workspaceId, projectId, actor, initialOutput,
       badge={page => page.kind === 'pending' ? 'Pending' : undefined}
       railFooter={<button type="button" className="se-rail-action se-rail-primary" onClick={() => setSheet(true)}><Icon name="sparkle" />Checks, versions &amp; Generate</button>}
       layer={layer => <PresentationLayer key={layer.page.key} layer={layer} workspaceId={workspaceId} />} />
-    {sheet && <Drawer wide title="Checks, versions & Generate" description="Server checks and the layout measurement run with Generate. Saved versions never change." onClose={() => { setSheet(false); draft?.refresh(true); }}>
+    {sheet && <SideSheet mode="Presentation" icon="sparkle" title="Checks, versions & Generate" description="Server checks and the layout measurement run with Generate. Saved versions never change." onClose={() => { setSheet(false); draft?.refresh(true); }}>
       <WorkspacePresentationView requestedSeriesId={requestedSeriesId} onSeriesChanged={onSeriesChanged} workspaceId={workspaceId} projectId={projectId} actor={actor} initialOutput={initialOutput} onDirtyChange={() => undefined} />
-    </Drawer>}
+    </SideSheet>}
   </>;
 }
 

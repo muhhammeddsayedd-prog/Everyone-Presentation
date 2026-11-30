@@ -93,3 +93,33 @@ test('the former Casting step opens Cast', async ({ page }) => {
   await studio(page); await page.goto(`/projects/${P}/casting/${W}/organize`);
   await expect(page).toHaveURL(new RegExp(`/casting/${W}/cast$`));
 });
+
+test('the people tray adds someone who is on no slide, sorted by fit', async ({ page }) => {
+  const model = await studio(page); await page.goto(cast); await openSlot(page, /Father/);
+  const tray = page.getByRole('region', { name: 'People tray' });
+  await tray.getByRole('button', { name: `Add here: ${NAMES[2]} to Father` }).click();
+  await expect(card(page, NAMES[2])).toHaveAccessibleName(`${NAMES[2]}, Option. Open actions`);
+  await expect(tray).toContainText('Everyone in the project is on a slide');
+  expect(model.live().some(row => row.workspace_candidate_id === POOL[2] && row.slot_id === S1)).toBe(true);
+});
+
+test('card shortcuts: B makes the focused person Backup; the strip collapses and expands', async ({ page }) => {
+  const model = await studio(page); await page.goto(cast); await openSlot(page, /Father/);
+  await card(page, NAMES[1]).focus(); await page.keyboard.press('b');
+  await expect(card(page, NAMES[1])).toHaveAccessibleName(`${NAMES[1]}, Backup. Open actions`);
+  expect(model.writes.some(write => write.method === 'PATCH' && write.body.position === 'backup')).toBe(true);
+  await page.getByRole('button', { name: 'Hide the slide strip' }).click();
+  await expect(page.locator('.slide-editor')).toHaveAttribute('data-rail', 'collapsed');
+  await page.getByRole('navigation', { name: 'Slides' }).getByRole('button', { name: /^Slide 3 of 4: Kid/ }).click();
+  await expect(page.getByRole('button', { name: 'Add person to Kid 1' })).toBeVisible();
+  await page.getByRole('button', { name: 'Show the slide strip' }).click();
+  await expect(page.locator('.slide-editor')).toHaveAttribute('data-rail', 'open');
+});
+
+test('All pages is a gallery: one card per page, opening one returns to the slide', async ({ page }) => {
+  await studio(page); await page.goto(cast);
+  await page.getByRole('button', { name: 'All pages' }).click();
+  await expect(page.getByRole('list', { name: 'All pages in print order' }).getByRole('listitem')).toHaveCount(4);
+  await page.getByRole('button', { name: /^Slide 2 of 4: Father$/ }).click();
+  await expect(card(page, NAMES[0])).toBeVisible();
+});

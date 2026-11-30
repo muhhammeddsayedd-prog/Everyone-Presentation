@@ -7,12 +7,13 @@ import { Icon } from '../Icon';
 import { RoleEditor } from '../RoleEditor';
 import { roleCreate } from '../specs-form';
 import { SpecsView } from '../SpecsView';
-import { Drawer, Modal } from '../ui/Overlay';
+import { Modal } from '../ui/Overlay';
 import type { StagePage } from '../workspace/stage-pages';
 import { useWorkspaceDraft } from '../workspace/WorkspaceDraftProvider';
 import { useCommands, type Command, type Send } from './commands';
 import type { Rect } from './hit-map';
 import { Popover } from './Popover';
+import { SideSheet } from './SideSheet';
 import { SlideEditor, type LayerContext } from './SlideEditor';
 
 const encode = encodeURIComponent;
@@ -70,13 +71,13 @@ export function SpecsMode({ workspaceId, projectId, canWrite, uploadPurposes, st
         <button type="button" className="se-rail-action" onClick={() => setBrief(true)}><Icon name="file" />Brief &amp; sources</button></div>}
       layer={layer => <SpecsLayer key={roleOf(layer.page) ?? layer.page.key} layer={layer} workspaceId={workspaceId} onDetails={setDetails} />} />
     {adding && <AddRole workspaceId={workspaceId} onClose={() => setAdding(false)} />}
-    {brief && <Drawer wide title="Brief & sources" description="The brief, source documents, general instructions, roles and scenes. Changes show on the slides." onClose={() => { setBrief(false); draft?.refresh(true); }}>
+    {brief && <SideSheet mode="Specs" icon="file" title="Brief & sources" description="The brief, source documents, general instructions, roles and scenes. Changes show on the slides." onClose={() => { setBrief(false); draft?.refresh(true); }}>
       <SpecsView workspaceId={workspaceId} projectId={projectId} canWrite={canWrite} uploadPurposes={uploadPurposes} storageOrigin={storageOrigin} onDirtyChange={() => undefined} onWorkspaceChanged={() => { onWorkspaceChanged(); draft?.refresh(); }} />
-    </Drawer>}
-    {role && <Drawer wide title={`Role · ${role.name}`} description="Requirements, clarifications and individual slots. One slide per slot." onClose={() => { setDetails(null); draft?.refresh(true); }}>
+    </SideSheet>}
+    {role && <SideSheet mode="Specs" icon="edit" title={`Role · ${role.name}`} description="Requirements, clarifications and individual slots. One slide per slot." onClose={() => { setDetails(null); draft?.refresh(true); }}>
       <RoleEditor role={role} canWrite={canWrite && !commands.busy} onSaved={() => draft?.refresh()} onArchived={() => { setDetails(null); onWorkspaceChanged(); draft?.refresh(true); }}
         onWorkspaceChanged={() => { onWorkspaceChanged(); draft?.refresh(); }} onDirtyChange={() => undefined} onReload={() => draft?.refresh(true)} />
-    </Drawer>}
+    </SideSheet>}
   </>;
 }
 
