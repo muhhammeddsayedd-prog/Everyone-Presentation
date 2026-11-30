@@ -1,0 +1,121 @@
+import type { Page } from '@playwright/test';
+
+// Shared in-memory server model for the cycle 11 slide editor specs (C11-001). Synthetic data only.
+export const id = (n: number) => `99300000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+export const P = id(1), W = id(2), R1 = id(3), R2 = id(4), S1 = id(5), S2 = id(6);
+export const POOL = [id(7), id(8), id(9)], CAND = [id(10), id(11), id(12)];
+export const NAMES = ['Synthetic Actor One', 'Synthetic Actor Two', 'Synthetic Actor Three'];
+const stamp = '2026-11-30T00:00:00Z';
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+const requirements = () => ({ age_range: null, gender_requirement: null, appearance_performance: null, languages: [], accents: [], skills: [], scene_references: [], shoot_dates: [], location: null, availability_requirements: null, other_instructions: null });
+const facts = (n: number) => ({ name: NAMES[n], casting_id: `EPS-${n + 1}`, age_or_range: String(30 + n), stated_gender: null, height_measurements: `${170 + n} cm`, languages: ['Arabic'], accents: [], skills_experience: null, city: 'Cairo', previous_projects_roles: null, classification: null });
+
+interface Row { id: string; workspace_id: string; slot_id: string; workspace_candidate_id: string; position: 'main' | 'option' | 'backup'; shortlist_included: boolean; presentation_notes: string | null; internal_notes: string | null; slide_wording: Record<string, string>; sort_order: number; row_version: number; archived: boolean }
+export interface Options { failPatchOnce?: boolean; readOnly?: boolean; series?: boolean }
+export const SERIES = id(60), VERSION = id(61), VS1 = id(62), VS2 = id(63);
+
+export async function studio(page: Page, options: Options = {}) {
+  let revision = 1; let workspaceRow = 1; let next = 100; let failPatch = options.failPatchOnce ?? false;
+  const roles = [
+    { id: R1, workspace_id: W, name: 'Father', headcount: 1, category: null, requirements: { ...requirements(), age_range: '35-45', gender_requirement: 'Male' }, clarifications: [], sort_order: 0, row_version: 1, archived: false },
+    { id: R2, workspace_id: W, name: 'Kids', headcount: 1, category: null, requirements: requirements(), clarifications: [], sort_order: 1, row_version: 1, archived: false }];
+  const slots = [{ id: S1, role_id: R1, label: 'Father', sort_order: 0, row_version: 1, archived: false }, { id: S2, role_id: R2, label: 'Kid 1', sort_order: 0, row_version: 1, archived: false }];
+  const rows: Row[] = [
+    { id: id(50), workspace_id: W, slot_id: S1, workspace_candidate_id: POOL[0], position: 'main', shortlist_included: true, presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: 0, row_version: 1, archived: false },
+    { id: id(51), workspace_id: W, slot_id: S1, workspace_candidate_id: POOL[1], position: 'option', shortlist_included: false, presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: 1, row_version: 1, archived: false }];
+  const writes: { method: string; path: string; body: Record<string, unknown>; key: string | null }[] = []; const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const live = () => rows.filter(row => !row.archived);
+  const bump = (slotId?: string) => { revision++; workspaceRow++; const slot = slots.find(item => item.id === slotId); if (slot) slot.row_version++; };
+  let undoMain: { slot: string; before: Record<string, Row['position']> } | null = null;
+  let projectName = 'Synthetic Summer Campaign'; let projectRow = 1; let coverNote: string | null = null; let seriesRow = 1;
+  const reviewed = new Set([CAND[1], CAND[2]]); const candidateFacts = CAND.map((_, n) => facts(n)); const candidateRows = CAND.map(() => 1);
+  const comments: Record<string, unknown>[] = [{ id: id(70), series_id: SERIES, version_id: VERSION, version_slide_id: VS1, guest_session_id: id(71), author_display_name: 'Rana', company: 'Synthetic Client', visibility: 'external', body: 'Love the energy.', parent_comment_id: null, resolved: false, row_version: 1, created_at: stamp, updated_at: stamp }];
+  const series = () => ({ id: SERIES, workspace_id: W, title: 'Cast Selection', output_type: 'selection', audience_preset_id: id(64), audience_snapshot: { id: id(64), key: 'client', label: 'Client', scope: 'external', archived: false, settings: {}, row_version: 1 },
+    template_key: 'everyone-casting', template_version: '1.4.4', template_content_sha256: 'x', font_key: 'x', latest_ready_version_id: VERSION, latest_ready_version_no: 3, archived: false, cover_note: coverNote, row_version: seriesRow });
+  await page.route('**/api/**', async route => {
+    const request = route.request(); const url = new URL(request.url()); const path = url.pathname; const method = request.method();
+    const ok = (data: unknown) => route.fulfill({ json: { request_id: 'synthetic-c11', data } });
+    const list = (data: unknown[]) => route.fulfill({ json: { request_id: 'synthetic-c11', data, page: { next_cursor: null } } });
+    const fail = (status: number, code: string) => route.fulfill({ status, json: { request_id: 'synthetic-c11', error: { code, message: 'Synthetic failure.', details: {}, retryable: status >= 500 } } });
+    const body = () => (request.postDataJSON() ?? {}) as Record<string, unknown>;
+    if (method !== 'GET') writes.push({ method, path, body: body(), key: request.headers()['idempotency-key'] ?? null });
+    if (path === '/api/session') return ok({ mode: 'supabase', actor: { id: 'synthetic-c11-producer', name: 'Synthetic Producer', capabilities: options.readOnly ? ['projects.read', 'workspaces.read', 'cast.read'] : ['projects.read', 'workspaces.read', 'workspaces.write', 'cast.read', 'cast.write'], upload_purposes: [] }, actors: [] });
+    if (method === 'GET' && path === `/api/v1/projects/${P}`) return ok({ id: P, name: projectName, client_id: null, client_name: 'Synthetic Client', client_logo_asset_id: null, row_version: 1, client_row_version: 1, casting_workspace_id: W, can_edit: !options.readOnly, presentation_type: 'casting' });
+    if (method === 'GET' && path === `/api/v1/workspaces/${W}`) return ok({ id: W, project_id: P, module: 'casting', title: 'Synthetic', active_output: 'selection', row_version: workspaceRow, draft_revision: revision, has_unpublished_changes: true, logo_asset_id: null, logo_placement: 'cover', created_at: stamp, updated_at: stamp });
+    if (method === 'GET' && path === `/api/v1/workspaces/${W}/summary`) return fail(404, 'NOT_FOUND');
+    if (method === 'GET' && path === `/api/v1/workspaces/${W}/scenes`) return list([]);
+    if (method === 'GET' && path === `/api/v1/workspaces/${W}/roles`) return list(roles.filter(role => !role.archived).sort((a, b) => a.sort_order - b.sort_order));
+    if (method === 'GET' && path.startsWith('/api/v1/roles/') && path.endsWith('/slots')) return list(slots.filter(slot => path.includes(slot.role_id)));
+    if (method === 'GET' && path === `/api/v1/workspaces/${W}/candidates`) return list(POOL.map((pool, n) => ({ id: pool, workspace_id: W, candidate_id: CAND[n], selected_candidate_media_id: null, selected_frame_asset_ids: [], availability: null, fresh_material_required: false, media_confirmed: false, internal_notes: null, portrait_asset_id: null, portrait_source: null, portrait_crop: null, media_selection_state: 'unset', row_version: 1 })));
+    if (method === 'GET' && path === `/api/v1/workspaces/${W}/assignments`) return list(live());
+    if (method === 'GET' && path === '/api/v1/presentation-series') return list(options.series ? [series()] : []);
+    if (method === 'GET' && path === `/api/v1/presentation-series/${SERIES}`) return ok(series());
+    if (method === 'GET' && path === `/api/v1/presentation-series/${SERIES}/versions`) return list([]);
+    if (method === 'GET' && path === '/api/v1/settings') return ok({ template_version: '1.4.4', default_timezone: 'Africa/Cairo', row_version: 1 });
+    if (method === 'POST' && path === `/api/v1/workspaces/${W}/portrait-framing`) return ok({ enabled: true, detector_version: 'x', portraits: 0, framed: 0, no_face: 0, pending: 0, queued_jobs: 0, subjects: [] });
+    if (method === 'GET' && path.endsWith('/media')) return list([]);
+    if (method === 'GET' && path.startsWith('/api/v1/candidates/')) { const n = CAND.indexOf(path.split('/').at(-1)!); if (n < 0) return fail(404, 'NOT_FOUND');
+      return ok({ id: CAND[n], facts: candidateFacts[n], review_status: reviewed.has(CAND[n]) ? 'reviewed' : 'unreviewed', reviewed_at: stamp, reviewed_by: null, search_match: null, possible_duplicate: false, merged_into_candidate_id: null, archived: false, row_version: candidateRows[n], created_at: stamp, updated_at: stamp }); }
+    if (method === 'GET' && /^\/api\/v1\/media\/[^/]+\/content$/u.test(path)) return route.fulfill({ status: 200, contentType: 'image/png', body: png });
+    // ---- writes ----
+    if (method === 'POST' && path === `/api/v1/workspaces/${W}/assignments`) {
+      const input = body(); const slot = slots.find(item => item.id === input.slot_id)!;
+      if (input.expected_slot_row_version !== slot.row_version) return fail(409, 'STALE_RESOURCE_VERSION');
+      const existing = live().find(row => row.slot_id === slot.id && row.workspace_candidate_id === input.workspace_candidate_id); if (existing) return ok(existing);
+      const row: Row = { id: id(next++), workspace_id: W, slot_id: slot.id, workspace_candidate_id: String(input.workspace_candidate_id), position: 'option', shortlist_included: Boolean(input.shortlist_included), presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: live().filter(item => item.slot_id === slot.id).length, row_version: 1, archived: false };
+      rows.push(row); bump(slot.id); return ok(row);
+    }
+    if (method === 'PATCH' && path.startsWith('/api/v1/assignments/')) {
+      const row = rows.find(item => path.endsWith(item.id))!; const input = body();
+      if (failPatch) { failPatch = false; return fail(503, 'DEPENDENCY_UNAVAILABLE'); }
+      if (input.row_version !== row.row_version) return fail(409, 'STALE_RESOURCE_VERSION');
+      if (input.position) row.position = input.position as Row['position']; if (typeof input.shortlist_included === 'boolean') row.shortlist_included = input.shortlist_included;
+      if (input.slide_wording) row.slide_wording = Object.fromEntries(Object.entries(input.slide_wording as Record<string, string | null>).filter(([, value]) => value !== null)) as Record<string, string>;
+      row.row_version++; bump(row.slot_id); return ok(row);
+    }
+    if (method === 'POST' && path.endsWith('/remove')) { const row = rows.find(item => path.includes(item.id))!; if (body().row_version !== row.row_version) return fail(409, 'STALE_RESOURCE_VERSION'); row.archived = true; bump(row.slot_id); return ok({ success: true, affected_ids: [row.id] }); }
+    if (method === 'PUT' && /^\/api\/v1\/slots\/[^/]+\/main$/u.test(path)) {
+      const slotId = path.split('/')[4]; const slot = slots.find(item => item.id === slotId)!; const input = body();
+      if (input.expected_slot_row_version !== slot.row_version) return fail(409, 'STALE_RESOURCE_VERSION');
+      const before = Object.fromEntries(live().filter(row => row.slot_id === slotId).map(row => [row.id, row.position]));
+      for (const row of live().filter(item => item.slot_id === slotId && item.position === 'main')) { row.position = 'backup'; row.row_version++; }
+      const chosen = live().find(row => row.id === input.assignment_id); if (chosen) { chosen.position = 'main'; chosen.row_version++; }
+      bump(slotId); undoMain = { slot: slotId, before };
+      return ok({ slot, affected_assignments: live().filter(row => row.slot_id === slotId), undo: { undo_event_id: id(900), slot_id: slotId, expected_slot_row_version: slot.row_version } });
+    }
+    if (method === 'POST' && /\/main\/undo$/u.test(path) && undoMain) { for (const row of live()) if (undoMain.before[row.id]) { row.position = undoMain.before[row.id]; row.row_version++; } bump(undoMain.slot); undoMain = null; return ok({ success: true }); }
+    if (method === 'PUT' && path === `/api/v1/workspaces/${W}/order`) {
+      const input = body() as { row_version: number; assignment_ids_by_slot?: Record<string, string[]>; role_ids?: string[] };
+      if (input.row_version !== workspaceRow) return fail(409, 'STALE_RESOURCE_VERSION');
+      for (const ids of Object.values(input.assignment_ids_by_slot ?? {})) ids.forEach((rowId, n) => { const row = rows.find(item => item.id === rowId); if (row) row.sort_order = n; });
+      (input.role_ids ?? []).forEach((roleId, n) => { const role = roles.find(item => item.id === roleId); if (role) role.sort_order = n; });
+      bump(); return ok({ id: W, row_version: workspaceRow });
+    }
+    if (method === 'PATCH' && path.startsWith('/api/v1/roles/')) {
+      const role = roles.find(item => path.endsWith(item.id))!; const input = body();
+      if (input.row_version !== role.row_version) return fail(409, 'STALE_RESOURCE_VERSION');
+      if (typeof input.name === 'string') role.name = input.name; role.row_version++; bump(); return ok(role);
+    }
+    if (method === 'POST' && path === `/api/v1/workspaces/${W}/roles`) {
+      const input = body(); const roleId = id(next++); const slotId = id(next++);
+      roles.push({ id: roleId, workspace_id: W, name: String(input.name), headcount: Number(input.headcount ?? 1), category: null, requirements: requirements(), clarifications: [], sort_order: roles.length, row_version: 1, archived: false });
+      slots.push({ id: slotId, role_id: roleId, label: 'Slot 1', sort_order: 0, row_version: 1, archived: false }); bump(); return ok(roles.at(-1));
+    }
+    if (method === 'POST' && /^\/api\/v1\/roles\/[^/]+\/archive$/u.test(path)) { const role = roles.find(item => path.includes(item.id))!; role.archived = true; bump(); return ok(role); }
+    if (method === 'PATCH' && path === `/api/v1/projects/${P}`) { const input = body(); if (typeof input.name === 'string') projectName = input.name; projectRow++; bump(); return ok({ id: P, name: projectName, client_id: null, client_name: 'Synthetic Client', client_logo_asset_id: null, row_version: projectRow, client_row_version: 1, casting_workspace_id: W, can_edit: true, presentation_type: 'casting' }); }
+    if (method === 'PATCH' && path === `/api/v1/presentation-series/${SERIES}`) { const input = body(); if (input.row_version !== seriesRow) return fail(409, 'STALE_RESOURCE_VERSION'); coverNote = (input.cover_note as string | null) ?? null; seriesRow++; bump(); return ok(series()); }
+    if (method === 'PATCH' && path.startsWith('/api/v1/candidates/')) { const n = CAND.indexOf(path.split('/').at(-1)!); const input = body(); if (input.row_version !== candidateRows[n]) return fail(409, 'STALE_RESOURCE_VERSION'); candidateFacts[n] = input.facts as ReturnType<typeof facts>; candidateRows[n]++; bump(); return ok({ id: CAND[n] }); }
+    if (method === 'POST' && path.endsWith('/reviewed')) { const cid = path.split('/')[4]; reviewed.add(cid); candidateRows[CAND.indexOf(cid)]++; bump(); return ok({ id: cid, review_status: 'reviewed' }); }
+    if (method === 'PATCH' && /^\/api\/v1\/slots\/[^/]+$/u.test(path)) { const slot = slots.find(item => path.endsWith(item.id))! as typeof slots[number] & { presentation_note?: string | null }; const input = body(); if (input.row_version !== slot.row_version) return fail(409, 'STALE_RESOURCE_VERSION'); slot.presentation_note = (input.presentation_note as string | null) ?? null; bump(slot.id); return ok(slot); }
+    if (method === 'GET' && path === `/api/v1/versions/${VERSION}`) return ok({ id: VERSION, series_id: SERIES, version_no: 3, status: 'ready', template_version: '1.4.4', slides: [
+      { id: VS1, version_id: VERSION, order: 1, kind: 'candidate', assignment_id: id(50), candidate_id: CAND[0], role_label: 'Father', role_category: null, slot_label: 'Father', position: 'main', fields: null, requirements: null, frame_asset_ids: [], video_asset_id: null, logo_asset_id: null },
+      { id: VS2, version_id: VERSION, order: 2, kind: 'candidate', assignment_id: id(51), candidate_id: CAND[1], role_label: 'Father', role_category: null, slot_label: 'Father', position: 'option', fields: null, requirements: null, frame_asset_ids: [], video_asset_id: null, logo_asset_id: null }] });
+    if (method === 'GET' && path === `/api/v1/versions/${VERSION}/feedback/summary`) return ok({ version_id: VERSION, per_slide: [{ version_slide_id: VS1, preferred: 2, maybe: 0, not_preferred: 0, comment_count: 1, unresolved_count: 1 }, { version_slide_id: VS2, preferred: 0, maybe: 0, not_preferred: 2, comment_count: 0, unresolved_count: 0 }], totals: { preferred: 2, maybe: 0, not_preferred: 2, comment_count: 1, unresolved_count: 1 } });
+    if (method === 'GET' && path === `/api/v1/versions/${VERSION}/feedback`) return ok({ comments, preferences: [], version_id: VERSION, page: { next_cursor: null } });
+    if (method === 'POST' && path === `/api/v1/versions/${VERSION}/comments`) { const input = body(); const comment = { id: id(next++), series_id: SERIES, version_id: VERSION, version_slide_id: input.version_slide_id, guest_session_id: null, author_display_name: 'Synthetic Producer', company: null, visibility: input.visibility, body: input.body, parent_comment_id: input.parent_comment_id ?? null, resolved: false, row_version: 1, created_at: stamp, updated_at: stamp }; comments.push(comment); return ok(comment); }
+    return fail(404, 'NOT_FOUND');
+  });
+  return { writes, errors, live, roles, comments, candidateFacts, reviewed, project: () => projectName, coverNote: () => coverNote };
+}
+

@@ -26,7 +26,10 @@ export interface DraftDeck {
 export function useDraftDeck(): DraftDeck {
   const draft = useWorkspaceDraft();
   const output = draft?.output ?? 'selection';
-  const chosen = useMemo(() => (draft?.series ?? []).find(row => row.output_type === output && isCurrentTemplate(row.template_version) && supportedTemplate(row.template_version)) ?? null, [draft?.series, output]);
+  // The output's current-template series, else any series of the output: its title and cover note print whatever its
+  // template (on the preview, before 1.4.4 is registered, the existing series are 1.4.3).
+  const chosen = useMemo(() => { const rows = (draft?.series ?? []).filter(row => row.output_type === output && !row.archived);
+    return rows.find(row => isCurrentTemplate(row.template_version) && supportedTemplate(row.template_version)) ?? rows[0] ?? null; }, [draft?.series, output]);
   const title = chosen?.title ?? outputTitle(output); const coverNote = chosen?.cover_note ?? null;
   // Typing never waits for the deck: on very large drafts the slide catches up a frame later.
   const source = draft?.source ?? null; const overlay = useDeferredValue(draft?.overlay); const profilesReadable = draft?.profilesReadable ?? false;

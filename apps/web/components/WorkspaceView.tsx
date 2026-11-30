@@ -12,16 +12,17 @@ import { FramePortal } from './shell/Frame';
 import { PageFrame } from './shell/PageFrame';
 import { LiveStage } from './workspace/LiveStage';
 import { WorkspaceDraftProvider } from './workspace/WorkspaceDraftProvider';
-import { SpecsView } from './SpecsView';
 import { useRuntimeMode } from './RuntimeMode';
-import { WorkspacePresentationView } from './WorkspacePresentationView';
-import { ShareWorkspace } from './share/ShareWorkspace';
 import { rememberWorkspace } from './recent-workspaces';
 import { SegmentIndicator } from './motion/SegmentIndicator';
 import { Reveal } from './motion/Reveal';
 import { StepBar, StepFooter } from './workspace/StepFlow';
 import { CommandProvider } from './slide-editor/commands';
 import { CastMode } from './slide-editor/CastMode';
+import { SpecsMode } from './slide-editor/SpecsMode';
+import { ProjectMode } from './slide-editor/ProjectMode';
+import { PresentationMode } from './slide-editor/PresentationMode';
+import { ShareMode } from './slide-editor/ShareMode';
 import { plural, stepStatus, useWorkspaceSummary, type WorkspaceSummary } from './workspace-summary';
 
 // Steps edited beside the live draft stage. Presentation and Share & feedback lay out their own panel and stage.
@@ -66,14 +67,8 @@ function WorkspaceScope({ projectId, workspaceId, step, actor, storageOrigin, on
   const [outputSaving, setOutputSaving] = useState(false);
   const [detailsDirty, setDetailsDirty] = useState(false);
   const [logoDirty, setLogoDirty] = useState(false);
-  const [specsDirty, setSpecsDirty] = useState(false);
-  const [presentationDirty, setPresentationDirty] = useState(false);
-  const [shareDirty, setShareDirty] = useState(false);
   const detailsChanged = useCallback((dirty: boolean) => setDetailsDirty(dirty), []);
   const logoChanged = useCallback((dirty: boolean) => setLogoDirty(dirty), []);
-  const specsChanged = useCallback((dirty: boolean) => setSpecsDirty(dirty), []);
-  const presentationChanged = useCallback((dirty: boolean) => setPresentationDirty(dirty), []);
-  const shareChanged = useCallback((dirty: boolean) => setShareDirty(dirty), []);
   const workspaceRefresh = useRef(0);
   useEffect(() => () => { workspaceRefresh.current++; }, []);
   const draftRefresh = useRef<(() => void) | null>(null);
@@ -85,7 +80,7 @@ function WorkspaceScope({ projectId, workspaceId, step, actor, storageOrigin, on
       .catch(reason => { if (request === workspaceRefresh.current) setError(`The change was saved, but workspace status could not be refreshed. ${errorMessage(reason)}`); });
   }, [workspaceId]);
   function reloadData() { setLoading(true); setRefresh(value => value + 1); }
-  useEffect(() => { onDirtyChange(detailsDirty || logoDirty || specsDirty || presentationDirty || shareDirty || outputSaving); return () => onDirtyChange(false); }, [detailsDirty, logoDirty, specsDirty, presentationDirty, shareDirty, outputSaving, onDirtyChange]);
+  useEffect(() => { onDirtyChange(detailsDirty || logoDirty || outputSaving); return () => onDirtyChange(false); }, [detailsDirty, logoDirty, outputSaving, onDirtyChange]);
   useEffect(() => {
     let current = true;
     Promise.all([api<Project>(`/api/v1/projects/${projectId}`), api<Workspace>(`/api/v1/workspaces/${workspaceId}`)]).then(([projectResult, workspaceResult]) => {
@@ -114,20 +109,22 @@ function WorkspaceScope({ projectId, workspaceId, step, actor, storageOrigin, on
   const canUpload = canWrite && (actor.upload_purposes?.includes('client_logo') ?? false);
   const selectedStep = steps.find(item => item.path === step);
   const meta = selectedStep && (central || step === 'project') ? staged[step] : undefined;
-  const ownsOutput = ['presentations', 'share'].includes(step) && central;
-  const slides = step === 'cast' && central;
+  const ownsOutput = false;
+  const slides = ['project', 'specs', 'cast', 'presentations', 'share'].includes(step) && central;
   const canChangeOutput = !outputSaving && Boolean(actor.capabilities?.includes('workspaces.write'));
   const seriesQuery = (path: string) => contextSeries && ['presentations', 'share'].includes(path) ? `?series_id=${contextSeries}` : '';
-  const stepBody = step === 'project' ? <div className="project-step">
+  const stepBody = step === 'project' && central ? <CommandProvider canWrite={canWrite} onChanged={specsWorkspaceChanged}><ProjectMode project={project} workspace={workspace} actor={actor} canWrite={canWrite} onProjectSaved={projectSaved} onWorkspaceSaved={next => { setWorkspace(next); draftRefresh.current?.(); }}
+      nextSteps={<NextSteps base={base} summary={summary} output={workspace.active_output} unpublished={workspace.has_unpublished_changes} />} /></CommandProvider>
+    : step === 'project' ? <div className="project-step">
       <ProjectDetails key={project.id} project={project} onSaved={projectSaved} onDirtyChange={detailsChanged} />
       <LogoPanel key={workspace.id} actorId={actor.id} workspace={workspace} clientLogoAssetId={project.client_logo_asset_id} canWrite={canWrite} canUpload={canUpload} onSaved={next => { setWorkspace(next); draftRefresh.current?.(); }} onDirtyChange={logoChanged} />
       <NextSteps base={base} summary={summary} output={workspace.active_output} unpublished={workspace.has_unpublished_changes} />
       {central && <StepFooter next={{ href: `${base}/specs`, label: 'Specs' }} />}
     </div>
-    : step === 'specs' && central ? <SpecsView workspaceId={workspaceId} projectId={projectId} canWrite={canWrite} uploadPurposes={actor.upload_purposes ?? []} storageOrigin={storageOrigin} onDirtyChange={specsChanged} onWorkspaceChanged={specsWorkspaceChanged} />
+    : step === 'specs' && central ? <CommandProvider canWrite={canWrite} onChanged={specsWorkspaceChanged}><SpecsMode workspaceId={workspaceId} projectId={projectId} canWrite={canWrite} uploadPurposes={actor.upload_purposes ?? []} storageOrigin={storageOrigin} onWorkspaceChanged={specsWorkspaceChanged} /></CommandProvider>
     : step === 'cast' && central ? <CommandProvider canWrite={canWrite} onChanged={specsWorkspaceChanged}><CastMode workspaceId={workspaceId} projectId={projectId} actor={actor} storageOrigin={storageOrigin} onWorkspaceChanged={specsWorkspaceChanged} /></CommandProvider>
-    : step === 'presentations' && central ? <WorkspacePresentationView requestedSeriesId={requestedSeriesId} onSeriesChanged={setContextSeries} workspaceId={workspaceId} projectId={projectId} actor={actor} initialOutput={workspace.active_output} onDirtyChange={presentationChanged} />
-    : step === 'share' && central ? <ShareWorkspace workspaceId={workspaceId} requestedSeriesId={requestedSeriesId} onSeriesChanged={setContextSeries} actor={actor} onDirtyChange={shareChanged} />
+    : step === 'presentations' && central ? <CommandProvider canWrite={canWrite} onChanged={specsWorkspaceChanged}><PresentationMode workspaceId={workspaceId} projectId={projectId} actor={actor} initialOutput={workspace.active_output} requestedSeriesId={requestedSeriesId} onSeriesChanged={setContextSeries} /></CommandProvider>
+    : step === 'share' && central ? <CommandProvider canWrite={canWrite} onChanged={specsWorkspaceChanged}><ShareMode workspaceId={workspaceId} actor={actor} requestedSeriesId={requestedSeriesId} onSeriesChanged={setContextSeries} /></CommandProvider>
     : selectedStep && pending[step] ? <div className="empty-state step-empty"><Icon name={step === 'cast' ? 'people' : step === 'presentations' ? 'slides' : 'projects'} /><h2>{pending[step].title}</h2><p>{pending[step].body}</p><span className="badge badge-pending">Implementation pending</span><Link className="button" href={`${base}/project`}>Return to Project</Link></div>
     : <div className="notice notice-warning step-missing" role="alert"><Icon name="alert" /><p>This workspace step does not exist. Use the navigation above.</p><Link className="button button-small" href={`${base}/project`}>Open Project step</Link></div>;
   return <>
