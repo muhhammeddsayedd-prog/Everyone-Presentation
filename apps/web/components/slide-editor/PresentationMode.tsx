@@ -3,16 +3,14 @@
 import { useState, type CSSProperties, type FormEvent } from 'react';
 import type { Assignment } from '../../../../packages/domain/src/casting-types';
 import type { Candidate, CandidateFacts, WorkspaceCandidate } from '../../../../packages/domain/src/candidate-types';
-import { api, type Actor } from '../api';
+import { api } from '../api';
 import { Icon } from '../Icon';
-import { WorkspacePresentationView } from '../WorkspacePresentationView';
 import { useWorkspaceDraft } from '../workspace/WorkspaceDraftProvider';
 import { freshAssignment, freshSlot, listAll } from './casting-ops';
 import { useCommands, type Command, type Send } from './commands';
 import type { PersonTarget, Rect } from './hit-map';
 import { Popover } from './Popover';
-import { SideSheet } from './SideSheet';
-import { SlideEditor, type LayerContext } from './SlideEditor';
+import type { LayerContext } from './SlideEditor';
 
 const encode = encodeURIComponent;
 const box = (rect: Rect): CSSProperties => ({ left: rect.x, top: rect.y, width: rect.w, height: rect.h });
@@ -65,39 +63,32 @@ function pinFrame(pool: WorkspaceCandidate, assetId: string, name: string): Comm
   } };
 }
 
-/** Presentation mode: wording, facts, pictures, Reviewed and notes on the slides; checks, versions and Generate beside them. */
-export function PresentationMode({ workspaceId, projectId, actor, initialOutput, requestedSeriesId, onSeriesChanged }: { workspaceId: string; projectId: string; actor: Actor; initialOutput: 'selection' | 'shortlist'; requestedSeriesId: string | null; onSeriesChanged: (id: string) => void }) {
-  const draft = useWorkspaceDraft(); const [sheet, setSheet] = useState(false);
-  return <>
-    <SlideEditor modeLabel="Presentation" hint="Click a name, a picture or a note to adjust it · checks and Generate are in the strip"
-      badge={page => page.kind === 'pending' ? 'Pending' : undefined}
-      railFooter={<button type="button" className="se-rail-action se-rail-primary" onClick={() => setSheet(true)}><Icon name="sparkle" />Checks, versions &amp; Generate</button>}
-      layer={layer => <PresentationLayer key={layer.page.key} layer={layer} workspaceId={workspaceId} />} />
-    {sheet && <SideSheet mode="Presentation" icon="sparkle" title="Checks, versions & Generate" description="Server checks and the layout measurement run with Generate. Saved versions never change." onClose={() => { setSheet(false); draft?.refresh(true); }}>
-      <WorkspacePresentationView requestedSeriesId={requestedSeriesId} onSeriesChanged={onSeriesChanged} workspaceId={workspaceId} projectId={projectId} actor={actor} initialOutput={initialOutput} onDirtyChange={() => undefined} />
-    </SideSheet>}
-  </>;
+type Open = { kind: 'caption' | 'reviewed'; person: PersonTarget } | { kind: 'note'; anchor: Rect } | null;
+interface PersonRecord { assignment: Assignment | null; pool: WorkspaceCandidate | null; candidate: Candidate | null }
+function usePersonRecord() {
+  const source = useWorkspaceDraft()!.source!;
+  return (person: PersonTarget): PersonRecord => {
+    const assignment = person.slide.assignment_id ? source.assignments.find(row => row.id === person.slide.assignment_id) ?? null : null;
+    const pool = assignment ? source.pool.find(row => row.id === assignment.workspace_candidate_id) ?? null : null;
+    return { assignment, pool, candidate: pool ? source.candidates[pool.candidate_id] ?? null : null };
+  };
 }
+export const personName = (person: PersonTarget) => provided(person.slide.fields.name_or_id) || 'Unnamed person';
+export const isReviewed = (candidate: Candidate | null | undefined) => candidate?.review_status === 'reviewed';
 
-type Open = { kind: 'caption' | 'reviewed' | 'picture'; person: PersonTarget } | { kind: 'note'; anchor: Rect } | null;
-function PresentationLayer({ layer, workspaceId }: { layer: LayerContext; workspaceId: string }) {
-  const draft = useWorkspaceDraft()!; const commands = useCommands(); const source = draft.source!; const [open, setOpen] = useState<Open>(null);
+/** What prints on a slide and is edited where it prints: captions (deck wording or Cast Library facts), the Reviewed
+ * chip on each picture and the slot's slide note. Drawn above the cast cards, so these spots open their own forms. */
+export function PresentationLayer({ layer, workspaceId }: { layer: LayerContext; workspaceId: string }) {
+  const draft = useWorkspaceDraft()!; const commands = useCommands(); const source = draft.source!; const [open, setOpen] = useState<Open>(null); const record = usePersonRecord();
   if (!layer.targets) return null;
   const slotId = (layer.page.slides ?? [layer.page.slide]).find(slide => slide?.slot_id)?.slot_id ?? null; const slot = slotId ? source.slots.find(row => row.id === slotId) ?? null : null;
   const lastPageOfSlot = slot ? layer.deck.pages.filter(page => (page.slides ?? [page.slide]).some(slide => slide?.slot_id === slot.id)).at(-1)?.key === layer.page.key : false;
   const note = layer.targets.fields.find(field => field.field === 'presentation.note')?.rect ?? null;
   const notePlace = note ?? (slot && lastPageOfSlot ? { x: layer.stage.width * 0.01, y: layer.stage.height * 0.935, w: Math.min(200, layer.stage.width * 0.22), h: 26 } : null);
-  const record = (person: PersonTarget) => {
-    const assignment = person.slide.assignment_id ? source.assignments.find(row => row.id === person.slide.assignment_id) ?? null : null;
-    const pool = assignment ? source.pool.find(row => row.id === assignment.workspace_candidate_id) ?? null : null;
-    return { assignment, pool, candidate: pool ? source.candidates[pool.candidate_id] ?? null : null };
-  };
-  const nameOf = (person: PersonTarget) => provided(person.slide.fields.name_or_id) || 'Unnamed person';
   return <>
-    {layer.targets.people.map(person => { const { candidate } = record(person); const reviewed = candidate?.review_status === 'reviewed'; const name = nameOf(person);
+    {layer.targets.people.map(person => { const { candidate } = record(person); const reviewed = isReviewed(candidate); const name = personName(person);
       const height = provided(person.slide.fields.height_measurements);
       return <span key={person.source} className="se-person-layer">
-        {person.photo && <button type="button" className="se-hit" style={box(person.photo)} aria-label={`Picture of ${name}. Choose a picture`} onClick={() => setOpen({ kind: 'picture', person })} />}
         {person.photo && <button type="button" className={`se-review ${reviewed ? 'se-review-ok' : 'se-review-no'}`} style={{ left: person.photo.x + 6, top: person.photo.y + 6 }} onClick={() => setOpen({ kind: 'reviewed', person })}>
           <Icon name={reviewed ? 'check' : 'alert'} />{reviewed ? 'Reviewed' : 'Facts not reviewed'}</button>}
         {(person.name || person.details) && <button type="button" className="se-hit se-field" style={box({ x: person.card.x, y: (person.name ?? person.details)!.y, w: person.card.w, h: (person.details ? person.details.y + person.details.h : person.name!.y + person.name!.h) - (person.name ?? person.details)!.y })}
@@ -107,29 +98,42 @@ function PresentationLayer({ layer, workspaceId }: { layer: LayerContext; worksp
     {notePlace && slot && (note ? <button type="button" className="se-hit se-field" style={box(note)} aria-label="Slide note. Edit" onClick={() => setOpen({ kind: 'note', anchor: note })} />
       : <button type="button" className="se-hit se-plus-pill" style={box(notePlace)} onClick={() => setOpen({ kind: 'note', anchor: notePlace })}><span aria-hidden="true">+</span>Slide note</button>)}
     {open?.kind === 'caption' && (() => { const { assignment, candidate } = record(open.person); return assignment && candidate &&
-      <Popover anchor={open.person.card} bounds={layer.stage} label={`Caption of ${nameOf(open.person)}`} onClose={() => setOpen(null)} width={380}>
+      <Popover anchor={open.person.card} bounds={layer.stage} label={`Caption of ${personName(open.person)}`} onClose={() => setOpen(null)} width={380}>
         <CaptionForm person={open.person} assignment={assignment} candidate={candidate} busy={commands.busy || !commands.canWrite}
-          onSave={(scope, changes) => { setOpen(null); void commands.run(scope === 'deck' ? deckWording(workspaceId, assignment, changes, nameOf(open.person)) : libraryFacts(candidate.id, changes, nameOf(open.person))).then(ok => { if (ok && scope === 'library') draft.refresh(true); }); }} />
+          onSave={(scope, changes) => { setOpen(null); void commands.run(scope === 'deck' ? deckWording(workspaceId, assignment, changes, personName(open.person)) : libraryFacts(candidate.id, changes, personName(open.person))).then(ok => { if (ok && scope === 'library') draft.refresh(true); }); }} />
       </Popover>; })()}
-    {open?.kind === 'reviewed' && (() => { const { candidate } = record(open.person); return candidate && <Popover anchor={open.person.photo ?? open.person.card} bounds={layer.stage} label={`Review facts · ${nameOf(open.person)}`} onClose={() => setOpen(null)} width={360}>
-      <div className="se-pop-body"><h3>Review facts · {nameOf(open.person)}</h3>
-        <dl className="se-facts">{(['name', 'age_or_range', 'height_measurements', 'city', 'languages'] as const).map(key => { const value = candidate.facts[key]; const text = Array.isArray(value) ? value.join(', ') : value;
-          return <div key={key}><dt>{key === 'age_or_range' ? 'Age' : key === 'height_measurements' ? 'Height' : key[0].toUpperCase() + key.slice(1)}</dt><dd className={text ? '' : 'text-warn'}>{text || 'Not provided'}</dd></div>; })}</dl>
-        <p className="small muted">“Reviewed” confirms these facts are correct. It does not approve the casting.</p>
-        {candidate.review_status === 'reviewed' ? <p className="small"><Icon name="check" /> Already reviewed.</p>
-          : <button type="button" className="button button-primary button-small" disabled={commands.busy || !commands.canWrite} onClick={() => { setOpen(null); void commands.run(markReviewed(candidate.id, nameOf(open.person))).then(ok => { if (ok) draft.refresh(true); }); }}><Icon name="check" />Mark reviewed</button>}
-      </div></Popover>; })()}
-    {open?.kind === 'picture' && (() => { const { pool, candidate } = record(open.person); const media = candidate ? source.media[candidate.id] ?? [] : [];
-      const frames = media.flatMap(item => item.available_frames.map(frame => frame.asset_id)); return pool && <Popover anchor={open.person.photo ?? open.person.card} bounds={layer.stage} label={`Picture of ${nameOf(open.person)}`} onClose={() => setOpen(null)} width={420}>
-      <div className="se-pop-body"><h3>Picture of {nameOf(open.person)}</h3>
-        {frames.length ? <ul className="se-frames">{frames.slice(0, 12).map(asset => <li key={asset}><button type="button" className="se-frame" aria-pressed={pool.portrait_asset_id === asset} aria-label={pool.portrait_asset_id === asset ? 'Chosen frame' : 'Use this frame'} disabled={commands.busy || !commands.canWrite}
-          onClick={() => { setOpen(null); void commands.run(pinFrame(pool, asset, nameOf(open.person))); }}><img src={`/api/v1/media/${encode(asset)}/content`} alt="" /></button></li>)}</ul>
-          : <p className="small muted">No video frames are available yet. Archive photos, uploads and frame extraction are in Cast → People &amp; uploads.</p>}
-        <p className="small muted">Framing is automatic so every face sits the same on the page. The choice is for this project only.</p></div></Popover>; })()}
+    {open?.kind === 'reviewed' && <Popover anchor={open.person.photo ?? open.person.card} bounds={layer.stage} label={`Review facts · ${personName(open.person)}`} onClose={() => setOpen(null)} width={360}>
+      <ReviewFacts person={open.person} onDone={() => setOpen(null)} /></Popover>}
     {open?.kind === 'note' && slot && <Popover anchor={open.anchor} bounds={layer.stage} label="Slide note" onClose={() => setOpen(null)} width={380} placement="below">
       <NoteForm initial={slot.presentation_note ?? ''} busy={commands.busy || !commands.canWrite} onSave={value => { setOpen(null); void commands.run(slotNote(slot.role_id, slot.id, slot.presentation_note ?? null, value)); }} />
     </Popover>}
   </>;
+}
+
+/** The person's printed facts and the Reviewed confirmation (facts are correct; not a casting approval). */
+export function ReviewFacts({ person, onDone }: { person: PersonTarget; onDone: () => void }) {
+  const draft = useWorkspaceDraft()!; const commands = useCommands(); const { candidate } = usePersonRecord()(person);
+  if (!candidate) return <div className="se-pop-body"><p className="small muted">This profile cannot be read.</p></div>;
+  return <div className="se-pop-body"><h3>Review facts · {personName(person)}</h3>
+    <dl className="se-facts">{(['name', 'age_or_range', 'height_measurements', 'city', 'languages'] as const).map(key => { const value = candidate.facts[key]; const text = Array.isArray(value) ? value.join(', ') : value;
+      return <div key={key}><dt>{key === 'age_or_range' ? 'Age' : key === 'height_measurements' ? 'Height' : key[0].toUpperCase() + key.slice(1)}</dt><dd className={text ? '' : 'text-warn'}>{text || 'Not provided'}</dd></div>; })}</dl>
+    <p className="small muted">“Reviewed” confirms these facts are correct. It does not approve the casting.</p>
+    {isReviewed(candidate) ? <p className="small"><Icon name="check" /> Already reviewed.</p>
+      : <button type="button" className="button button-primary button-small" disabled={commands.busy || !commands.canWrite} onClick={() => { onDone(); void commands.run(markReviewed(candidate.id, personName(person))).then(ok => { if (ok) draft.refresh(true); }); }}><Icon name="check" />Mark reviewed</button>}
+  </div>;
+}
+
+/** The person's picture in this project, chosen from their video frames. */
+export function PicturePicker({ person, onDone }: { person: PersonTarget; onDone: () => void }) {
+  const draft = useWorkspaceDraft()!; const commands = useCommands(); const { pool, candidate } = usePersonRecord()(person);
+  const media = candidate ? draft.source!.media[candidate.id] ?? [] : [];
+  const frames = media.flatMap(item => item.available_frames.map(frame => frame.asset_id));
+  if (!pool) return <div className="se-pop-body"><p className="small muted">This person is no longer on the slide.</p></div>;
+  return <div className="se-pop-body"><h3>Picture of {personName(person)}</h3>
+    {frames.length ? <ul className="se-frames">{frames.slice(0, 12).map(asset => <li key={asset}><button type="button" className="se-frame" aria-pressed={pool.portrait_asset_id === asset} aria-label={pool.portrait_asset_id === asset ? 'Chosen frame' : 'Use this frame'} disabled={commands.busy || !commands.canWrite}
+      onClick={() => { onDone(); void commands.run(pinFrame(pool, asset, personName(person))); }}><img src={`/api/v1/media/${encode(asset)}/content`} alt="" /></button></li>)}</ul>
+      : <p className="small muted">No video frames are available yet. Archive photos, uploads and frame extraction are under People &amp; uploads.</p>}
+    <p className="small muted">Framing is automatic so every face sits the same on the page. The choice is for this project only.</p></div>;
 }
 
 function CaptionForm({ person, assignment, candidate, busy, onSave }: { person: PersonTarget; assignment: Assignment; candidate: Candidate; busy: boolean; onSave: (scope: 'deck' | 'library', changes: Partial<Record<Field, string>>) => void }) {

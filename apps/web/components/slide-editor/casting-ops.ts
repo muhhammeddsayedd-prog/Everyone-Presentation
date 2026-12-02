@@ -2,12 +2,13 @@ import type { Assignment } from '../../../../packages/domain/src/casting-types';
 import type { Slot } from '../../../../packages/domain/src/specs-types';
 import { api, type Workspace } from '../api';
 import type { Command, Send, Undo } from './commands';
+import { laneAddsPicked } from '../workspace/lanes';
 
 /** Casting changes made on the slides, as commands over the existing endpoints (no new API). Every step reads the
  * record's current row version first, so an undo or a move works even when the slide has not refreshed yet. */
 const encode = encodeURIComponent;
 type Position = 'main' | 'option' | 'backup';
-export interface CastingContext { workspaceId: string; output: 'selection' | 'shortlist' }
+export interface CastingContext { workspaceId: string; output: 'selection' | 'shortlist' | 'final' }
 interface SetMainResult { slot: Slot; affected_assignments: Assignment[]; undo: { undo_event_id: string; slot_id: string; expected_slot_row_version: number } | null }
 
 /** Every page of a list (the API allows at most 100 rows per page). */
@@ -71,7 +72,8 @@ async function restore(send: Send, context: CastingContext, roleId: string, was:
 
 export function addPerson(context: CastingContext, roleId: string, slotId: string, poolId: string, position: Position, name: string, slotLabel: string, override = false): Command {
   return { label: `Add ${name}`, done: `${name} added to ${slotLabel} as ${position === 'main' ? 'Main' : position === 'option' ? 'Option' : 'Backup'}${override ? ' (does not fit the requirements)' : ''}.`, run: async send => {
-    const row = await create(send, context, roleId, slotId, poolId, 'add', context.output === 'shortlist', override);
+    // Added in Selection or Final, the person is picked straight away so they show in that lane.
+    const row = await create(send, context, roleId, slotId, poolId, 'add', laneAddsPicked(context.output), override);
     if (position !== 'option') await place(send, context, roleId, row, position, 'add');
     return { label: `Remove ${name} again`, run: async inner => { await removeById(inner, context, row.id, 'undo-add'); } };
   } };
@@ -99,8 +101,23 @@ export function setShortlist(context: CastingContext, was: Assignment, included:
     const row = await freshAssignment(context.workspaceId, was.id); if (!row) throw new Error('This person is no longer on the slide.');
     await send(key, `/api/v1/assignments/${encode(row.id)}`, 'PATCH', { row_version: row.row_version, shortlist_included: value });
   };
-  return { label: included ? `Star ${name} for the Shortlist` : `Remove ${name} from the Shortlist`, done: included ? `${name} is on the Shortlist.` : `${name} is off the Shortlist.`,
+  // `shortlist_included` is the historical name of the Selection pick (m39).
+  return { label: included ? `Pick ${name} for the Selection` : `Remove ${name} from the Selection`, done: included ? `${name} is in the Selection.` : `${name} is out of the Selection. They stay on the Shortlist.`,
     run: async send => { await toggle(included, 'shortlist')(send); return { run: toggle(!included, 'undo-shortlist') }; } };
+}
+
+/** Selection or Final: brings someone already on the slot into the lane — picks them for the Selection and, for Final,
+ * makes them Main or Backup. One step to undo. */
+export function bringIntoLane(context: CastingContext, roleId: string, was: Assignment, position: 'main' | 'backup' | null, name: string): Command {
+  const pick = !was.shortlist_included ? setShortlist(context, was, true, name) : null;
+  const place = position && was.position !== position ? setPosition(context, roleId, was, position, name) : null;
+  return { label: position ? `Add ${name} to Final` : `Pick ${name} for the Selection`, done: position ? `${name} is in Final as ${position === 'main' ? 'Main' : 'Backup'}.` : `${name} is in the Selection.`,
+    run: async send => {
+      const undos: Undo[] = [];
+      if (pick) { const undo = await pick.run(send); if (undo) undos.push(undo); }
+      if (place) { const undo = await place.run(send); if (undo) undos.push(undo); }
+      return { run: async inner => { for (const undo of undos.reverse()) await undo.run(inner); } };
+    } };
 }
 
 /** New order of one slot's people (all assignment ids of the slot, in display order). */

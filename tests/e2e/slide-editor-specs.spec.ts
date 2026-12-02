@@ -4,16 +4,19 @@ import { P, R1, R2, studio, W } from './slide-editor-model';
 
 // Cycle 11 (C11-001): role names and requirements are edited where the role prints. Synthetic data only.
 test.use({ actionTimeout: 10000 });
-const specs = `/projects/${P}/casting/${W}/specs`;
+const specs = `/projects/${P}/casting/${W}/shortlist`;
 async function openSlot(page: Page, slot: RegExp) { await page.getByRole('navigation', { name: 'Slides' }).getByRole('button', { name: slot }).first().click(); }
 
-test('Specs mode shows the role name as editable and its requirements as an edit-only band', async ({ page }) => {
+test('the role name is editable on its slide and its requirements show where people are added', async ({ page }) => {
   const model = await studio(page); await page.goto(specs);
   await expect(page.locator('.config-panel')).toHaveCount(0);
   await openSlot(page, /Father/);
   await expect(page.getByRole('button', { name: 'Role: Father. Edit' })).toBeVisible();
-  const band = page.locator('.se-band');
-  await expect(band).toContainText('Male'); await expect(band).toContainText('35-45'); await expect(band).toContainText('Edit only');
+  // One workspace: no band over the cards; the requirements show in the people picker (and the role sheet).
+  await expect(page.locator('.se-band')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add person to Father' }).click();
+  const line = page.getByRole('dialog', { name: 'Add person to Father' }).locator('.se-req-line');
+  await expect(line).toContainText('Who fits'); await page.keyboard.press('Escape');
   const axe = await new AxeBuilder({ page }).include('.slide-editor').analyze();
   expect(axe.violations.filter(item => ['serious', 'critical'].includes(item.impact ?? ''))).toEqual([]);
   expect(model.errors).toEqual([]);

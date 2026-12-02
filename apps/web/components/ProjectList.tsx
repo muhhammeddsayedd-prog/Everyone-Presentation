@@ -5,6 +5,7 @@ import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import type { PresentationSeries } from '@eps/domain';
 import { api, errorMessage, mutation, type Actor, type Project, type Workspace } from './api';
+import { laneTitle } from './workspace/lanes';
 import { ErrorNotice, Loading } from './Feedback';
 import { Icon, type IconName } from './Icon';
 import { PageFrame, PanelToggle, RightPanel } from './shell/PageFrame';
@@ -48,7 +49,7 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
     setOpening(project.id); setOpenError('');
     try {
       const workspace = project.casting_workspace_id ? (await api<Workspace>(`/api/v1/workspaces/${project.casting_workspace_id}`)).data : (await api<Workspace>('/api/v1/workspaces', mutation('POST', { project_id: project.id, initial_output: 'selection' }))).data;
-      router.push(`/projects/${project.id}/casting/${workspace.id}/project`);
+      router.push(`/projects/${project.id}/casting/${workspace.id}/${workspace.active_output}`);
     } catch (reason) { setOpenError(errorMessage(reason)); setOpening(null); }
   }
 
@@ -145,7 +146,7 @@ function ProjectPanel({ project, central, opening, disabled, onOpen, onClose }: 
     {planned ? <p className="muted small">{presentationTypeLabel(project.presentation_type)} preparation and generation are Planned. Open this saved project to manage its shared details.</p> : !project.casting_workspace_id ? <p className="muted small">No casting workspace yet. Opening casting creates one for this central project; project and client details stay in the central record.</p>
       : loading ? <Loading label="Loading workspace status…" /> : error ? <ErrorNotice message={error} /> : workspace && <>
         <div className="cluster"><span className="badge badge-outline">Casting</span>{workspace.has_unpublished_changes ? <span className="badge badge-dot badge-warn">Unpublished changes</span> : <span className="badge">No unpublished changes</span>}</div>
-        <dl className="kv"><dt>Working output</dt><dd>{workspace.active_output === 'shortlist' ? 'Cast Shortlist' : 'Cast Selection'}</dd><dt>Last updated</dt><dd><StudioDateTime value={workspace.updated_at} /></dd><dt>Logo on slides</dt><dd>{workspace.logo_asset_id ? (workspace.logo_placement === 'every_slide' ? 'Every slide' : 'Cover only') : 'No logo selected'}</dd></dl>
+        <dl className="kv"><dt>Last presentation</dt><dd>{laneTitle(workspace.active_output)}</dd><dt>Last updated</dt><dd><StudioDateTime value={workspace.updated_at} /></dd><dt>Logo on slides</dt><dd>{workspace.logo_asset_id ? (workspace.logo_placement === 'every_slide' ? 'Every slide' : 'Cover only') : 'No logo selected'}</dd></dl>
         {central && <div className="stack"><h3 className="panel-eyebrow">Presentations</h3>{series === null ? <p className="small muted">Presentation status is unavailable right now.</p> : ready.length ? <ul className="project-panel-series">{ready.map(item => <li key={item.id}><span className="badge badge-dot badge-ok">Ready</span><span>{item.title} v{item.latest_ready_version_no}</span>{item.latest_ready_version_id && <Link className="button button-small button-quiet" href={`/presentations/versions/${item.latest_ready_version_id}`}>Open</Link>}</li>)}</ul> : <p className="small muted">No ready presentation versions yet.</p>}</div>}
       </>}
     {!planned && <Link className="button button-small project-overview-link" href={`/projects/${project.id}`}>Shared project overview<Icon name="arrow" /></Link>}

@@ -4,17 +4,14 @@ import { useState, type CSSProperties, type FormEvent } from 'react';
 import type { Role } from '../../../../packages/domain/src/specs-types';
 import { api, errorMessage, type Workspace } from '../api';
 import { Icon } from '../Icon';
-import { RoleEditor } from '../RoleEditor';
 import { roleCreate } from '../specs-form';
-import { SpecsView } from '../SpecsView';
 import { Modal } from '../ui/Overlay';
 import type { StagePage } from '../workspace/stage-pages';
 import { useWorkspaceDraft } from '../workspace/WorkspaceDraftProvider';
 import { useCommands, type Command, type Send } from './commands';
 import type { Rect } from './hit-map';
 import { Popover } from './Popover';
-import { SideSheet } from './SideSheet';
-import { SlideEditor, type LayerContext } from './SlideEditor';
+import type { LayerContext } from './SlideEditor';
 import { hasRoleCastFilters, roleFilterSummary } from '../../../../packages/domain/src/role-cast-filters';
 
 const encode = encodeURIComponent;
@@ -61,30 +58,8 @@ export function requirementChips(role: Role): string[] {
     .filter((value): value is string => typeof value === 'string' && value.trim() !== '').map(value => value.trim());
 }
 
-/** Specs mode: role names and requirements are edited where the role prints; slot counts and the brief open beside the deck. */
-export function SpecsMode({ workspaceId, projectId, canWrite, uploadPurposes, storageOrigin, onWorkspaceChanged }: { workspaceId: string; projectId: string; canWrite: boolean; uploadPurposes: string[]; storageOrigin?: string; onWorkspaceChanged: () => void }) {
-  const draft = useWorkspaceDraft(); const commands = useCommands();
-  const [brief, setBrief] = useState(false); const [details, setDetails] = useState<string | null>(null); const [adding, setAdding] = useState(false);
-  const role = details ? draft?.source?.roles.find(row => row.id === details) ?? null : null;
-  return <>
-    <SlideEditor modeLabel="Specs" hint="Click a role name to rename it or edit its requirements and slots"
-      badge={page => page.kind === 'pending' ? 'Open' : undefined}
-      railFooter={<div className="se-rail-actions">
-        {canWrite && <button type="button" className="se-rail-action" onClick={() => setAdding(true)}><Icon name="plus" />Role</button>}
-        <button type="button" className="se-rail-action" onClick={() => setBrief(true)}><Icon name="file" />Brief &amp; sources</button></div>}
-      layer={layer => <SpecsLayer key={roleOf(layer.page) ?? layer.page.key} layer={layer} workspaceId={workspaceId} onDetails={setDetails} />} />
-    {adding && <AddRole workspaceId={workspaceId} onClose={() => setAdding(false)} />}
-    {brief && <SideSheet mode="Specs" icon="file" title="Brief & sources" description="The brief, source documents, general instructions, roles and scenes. Changes show on the slides." onClose={() => { setBrief(false); draft?.refresh(true); }}>
-      <SpecsView workspaceId={workspaceId} projectId={projectId} canWrite={canWrite} uploadPurposes={uploadPurposes} storageOrigin={storageOrigin} onDirtyChange={() => undefined} onWorkspaceChanged={() => { onWorkspaceChanged(); draft?.refresh(); }} />
-    </SideSheet>}
-    {role && <SideSheet mode="Specs" icon="edit" title={`Role · ${role.name}`} description="Who fits this role, its notes and individual slots. One slide per slot." onClose={() => { setDetails(null); draft?.refresh(true); }}>
-      <RoleEditor role={role} canWrite={canWrite && !commands.busy} onSaved={() => draft?.refresh()} onArchived={() => { setDetails(null); onWorkspaceChanged(); draft?.refresh(true); }}
-        onWorkspaceChanged={() => { onWorkspaceChanged(); draft?.refresh(); }} onDirtyChange={() => undefined} onReload={() => draft?.refresh(true)} />
-    </SideSheet>}
-  </>;
-}
 
-function AddRole({ workspaceId, onClose }: { workspaceId: string; onClose: () => void }) {
+export function AddRole({ workspaceId, onClose }: { workspaceId: string; onClose: () => void }) {
   const commands = useCommands(); const [name, setName] = useState(''); const [count, setCount] = useState('1'); const [error, setError] = useState('');
   async function submit(event: FormEvent) {
     event.preventDefault(); if (!name.trim()) { setError('Enter the role name.'); return; }
@@ -101,22 +76,23 @@ function AddRole({ workspaceId, onClose }: { workspaceId: string; onClose: () =>
   </Modal>;
 }
 
-function SpecsLayer({ layer, workspaceId, onDetails }: { layer: LayerContext; workspaceId: string; onDetails: (roleId: string) => void }) {
+/** The role name is edited where it prints. `band` adds the edit-only requirements line under it (off in the combined
+ * workspace, where the cards sit close below the role name and the picker and tray show the requirements). */
+export function SpecsLayer({ layer, workspaceId, onDetails, band: showBand = true }: { layer: LayerContext; workspaceId: string; onDetails: (roleId: string) => void; band?: boolean }) {
   const draft = useWorkspaceDraft()!; const commands = useCommands(); const [open, setOpen] = useState(false);
   const roleId = roleOf(layer.page); const role = roleId ? draft.source?.roles.find(row => row.id === roleId) ?? null : null;
   const subtitle = layer.targets?.fields.find(field => field.field === 'presentation.subtitle') ?? null;
   if (!role || !subtitle || !layer.targets) return null;
   const chips = requirementChips(role); const band = { x: subtitle.rect.x, y: subtitle.rect.y + subtitle.rect.h + 6, w: layer.stage.width * 0.8, h: 28 };
   return <>
-    {layer.targets.people.map(person => <span key={person.source} className="se-dim" style={box(person.card)} aria-hidden="true" />)}
     <button type="button" className="se-hit se-field" style={box(subtitle.rect)} aria-label={`Role: ${role.name}. Edit`} aria-expanded={open} onClick={() => setOpen(!open)} />
-    <div className="se-band" style={{ left: band.x, top: band.y, maxWidth: band.w }}>
+    {showBand && <div className="se-band" style={{ left: band.x, top: band.y, maxWidth: band.w }}>
       <span className="se-band-label">Requirements</span>
       {chips.length ? chips.slice(0, 6).map(chip => <span key={chip} className="se-chip">{chip}</span>) : <span className="se-chip se-chip-empty">None given yet</span>}
       {chips.length > 6 && <span className="se-chip">+{chips.length - 6}</span>}
       <button type="button" className="se-chip se-chip-action" onClick={() => onDetails(role.id)}><Icon name="edit" />Requirements &amp; slots</button>
       <span className="se-edit-only"><Icon name="eye" />Edit only · not printed</span>
-    </div>
+    </div>}
     {open && <Popover anchor={subtitle.rect} bounds={layer.stage} label={`Role ${role.name}`} onClose={() => setOpen(false)} width={360} placement="below">
       <RoleQuick role={role} workspaceId={workspaceId} onDone={() => setOpen(false)} onDetails={() => { setOpen(false); onDetails(role.id); }} busy={commands.busy || !commands.canWrite} />
     </Popover>}

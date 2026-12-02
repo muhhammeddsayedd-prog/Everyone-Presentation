@@ -116,7 +116,7 @@ function StudioShell() {
 function initials(name: string) { return name.split(/\s+/u).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?'; }
 
 function Route({ pathname, segments, isWorkspace, central, actor, storageOrigin, onDirtyChange }: { pathname: string; segments: string[]; isWorkspace: boolean; central: boolean; actor: Actor; storageOrigin?: string; onDirtyChange: (dirty: boolean) => void }) {
-  if (isWorkspace) return <WorkspaceView key={`${segments[1]}/${segments[3]}/${segments[4]}`} projectId={segments[1]} workspaceId={segments[3]} step={segments[4]} actor={actor} storageOrigin={storageOrigin} onDirtyChange={onDirtyChange} />;
+  if (isWorkspace) return <WorkspaceView key={`${segments[1]}/${segments[3]}`} projectId={segments[1]} workspaceId={segments[3]} step={segments[4]} actor={actor} storageOrigin={storageOrigin} onDirtyChange={onDirtyChange} />;
   if (pathname === '/projects') return <ProjectList actor={actor} onDirtyChange={onDirtyChange} />;
   if (segments[0] === 'projects' && segments.length === 2) return <ProjectOverview key={segments[1]} projectId={segments[1]} actor={actor} onDirtyChange={onDirtyChange} />;
   if (pathname === '/library/cast') return <CastLibraryView actor={actor} onDirtyChange={onDirtyChange} renderFacets={facets => <CastLibraryFacets {...facets} />} />;

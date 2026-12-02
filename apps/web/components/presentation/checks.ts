@@ -26,10 +26,10 @@ export function checkLink(issue: ReviewIssue, review: WorkspaceReview, base: str
     case 'PROFILE_ARCHIVED': return issue.entity_id ? { href: `/library/cast/${issue.entity_id}`, label: 'Open profile' } : null;
     case 'UNREVIEWED_PROFILE': case 'MISSING_FIELD': case 'MISSING_FACTS': case 'LAYOUT_OVERFLOW':
       return slide?.candidate_id ? { href: `/library/cast/${slide.candidate_id}`, label: 'Open profile' } : null;
-    case 'MEDIA_UNAVAILABLE': case 'FRAME_UNAVAILABLE': case 'FEWER_FRAMES': case 'NO_INTRODUCTION': return { href: `${base}/cast`, label: 'Choose project material' };
-    case 'OPEN_SLOT': case 'NO_MAIN': return { href: `${base}/organize`, label: 'Open Casting' };
-    case 'ROLE_NEEDS_CLARIFICATION': case 'NO_REQUIREMENTS': return { href: `${base}/specs`, label: 'Open Specs' };
-    case 'LOGO_UNAVAILABLE': return { href: `${base}/project`, label: 'Open Project branding' };
+    case 'MEDIA_UNAVAILABLE': case 'FRAME_UNAVAILABLE': case 'FEWER_FRAMES': case 'NO_INTRODUCTION': return { href: base, label: 'Choose the picture on the slides' };
+    case 'OPEN_SLOT': case 'NO_MAIN': return { href: base, label: 'Cast on the slides' };
+    case 'ROLE_NEEDS_CLARIFICATION': case 'NO_REQUIREMENTS': return { href: base, label: 'Edit the role on its slide' };
+    case 'LOGO_UNAVAILABLE': return { href: base, label: 'Edit the cover logos' };
     default: return null;
   }
 }

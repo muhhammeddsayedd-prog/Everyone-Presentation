@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { PresentationSeries } from '@eps/domain';
 import { api, ApiError, errorMessage, mutation, type Actor, type Workspace } from './api';
+import { laneTitle } from './workspace/lanes';
 import { ErrorNotice, Loading } from './Feedback';
 import { Icon } from './Icon';
 import { ActionMenu } from './ui/Menu';
@@ -23,7 +24,7 @@ export function PresentationIndex({ actor }: { actor: Actor }) { return <IndexSc
 function IndexScope({ canManage }: { canManage: boolean }) {
   const [items, setItems] = useState<PresentationSeries[]>([]); const [workspaces, setWorkspaces] = useState<Record<string, Workspace>>({});
   const [cursor, setCursor] = useState<string | null>(null); const [next, setNext] = useState<string | null>(null); const [refresh, setRefresh] = useState(0);
-  const [error, setError] = useState(''); const [loading, setLoading] = useState(true); const [showArchived, setShowArchived] = useState(false); const [output, setOutput] = useState<'all' | 'selection' | 'shortlist'>('all'); const countId = useId();
+  const [error, setError] = useState(''); const [loading, setLoading] = useState(true); const [showArchived, setShowArchived] = useState(false); const [output, setOutput] = useState<'all' | 'selection' | 'shortlist' | 'final'>('all'); const countId = useId();
   const [renaming, setRenaming] = useState<PresentationSeries | null>(null); const [busyId, setBusyId] = useState<string | null>(null); const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null);
   const seen = useRef(new Set<string>()); const confirm = useConfirm(); const toast = useToast(); const router = useRouter();
   useEffect(() => { let current = true; const controller = new AbortController(); const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]);
@@ -58,7 +59,7 @@ function IndexScope({ canManage }: { canManage: boolean }) {
   }
   const visible = items.filter(row => (showArchived || !row.archived) && (output === 'all' || row.output_type === output));
   const archivedCount = items.filter(row => row.archived).length;
-  const outputCount = (value: 'all' | 'selection' | 'shortlist') => items.filter(row => (showArchived || !row.archived) && (value === 'all' || row.output_type === value)).length;
+  const outputCount = (value: 'all' | 'selection' | 'shortlist' | 'final') => items.filter(row => (showArchived || !row.archived) && (value === 'all' || row.output_type === value)).length;
   const panelBody = <>
     <div className="panel-section"><h3 className="panel-eyebrow">Output</h3>
       <div className="segmented segmented-vertical" role="group" aria-label="Filter loaded series by output"><SegmentIndicator />{([['all', 'All series', 'slides'], ['selection', 'Cast Selection', 'board'], ['shortlist', 'Cast Shortlist', 'star']] as const).map(([value, label, icon]) => <button key={value} type="button" aria-pressed={output === value} aria-describedby={loading ? undefined : `${countId}-${value}`} onClick={() => setOutput(value)}><Icon name={icon} /><span className="segment-label">{label}</span>{!loading && <><span className="segment-count" aria-hidden="true">{outputCount(value)}</span><span id={`${countId}-${value}`} hidden>{outputCount(value)} loaded</span></>}</button>)}</div>
@@ -77,8 +78,8 @@ function IndexScope({ canManage }: { canManage: boolean }) {
     {error && <ErrorNotice message={error} retry={reloadAll} />}
     <div className="page-toolbar">{items.length > 0 ? <p className="small muted page-toolbar-status" role="status">{visible.length} series shown{next ? ' · more available' : ''}</p> : <span className="page-toolbar-status" />}<PanelToggle /><Link className="button" href="/projects">Open Projects<Icon name="arrow" /></Link></div>
     {loading && !items.length ? <Loading label="Opening presentation series…" /> : !items.length && !error ? <div className="empty-state"><Icon name="slides" /><h2>No presentation series yet</h2><p>Open a project, choose a review context and generate its first saved version.</p><Link className="button button-primary" href="/projects">Open Projects</Link></div>
-      : visible.length ? <RevealList className="series-grid" label="Presentation series">{visible.map(series => { const workspace = workspaces[series.workspace_id]; const history = workspace ? `/projects/${workspace.project_id}/casting/${series.workspace_id}/presentations?series_id=${series.id}` : null;
-        const outputLabel = series.output_type === 'selection' ? 'Cast Selection' : 'Cast Shortlist';
+      : visible.length ? <RevealList className="series-grid" label="Presentation series">{visible.map(series => { const workspace = workspaces[series.workspace_id]; const history = workspace ? `/projects/${workspace.project_id}/casting/${series.workspace_id}/${series.output_type}` : null;
+        const outputLabel = laneTitle(series.output_type);
         return <motion.li layout variants={listItem} key={series.id} className={`series-card notched${series.archived ? ' is-archived' : ''}`} aria-busy={busyId === series.id || undefined}>
           {canManage && <span className="notched-corner"><ActionMenu label={`Series actions for ${series.title}`} disabled={busyId !== null} items={[{ label: 'Rename series', onSelect: () => setRenaming(series) }, { label: 'Share and review', onSelect: () => router.push(`/presentations/series/${series.id}/sharing`) }, { kind: 'separator' as const }, series.archived ? { label: 'Restore series', onSelect: () => void patch(series, { archived: false }, `${series.title} restored.`) } : { label: 'Archive series', danger: true, onSelect: () => void archive(series) }]} /></span>}
           <div className="series-card-cover"><CoverThumb title={series.title} subtitle={series.latest_ready_version_no ? `${outputLabel} · Version ${series.latest_ready_version_no}` : outputLabel} client={series.audience_snapshot.label} tone={series.archived || !series.latest_ready_version_no ? 'muted' : 'default'} /></div>

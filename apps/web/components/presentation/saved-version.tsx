@@ -12,6 +12,7 @@ import { PENDING_REQUIREMENT_LABELS } from '../../../../packages/templates/versi
 import { REVIEW_FIELD_LABELS } from '../../../../packages/templates/src/render';
 import { EditorialDeck, deckAssetIds, useEditorialAssets, type AssetFetch } from '../EditorialSlide';
 import { api, errorMessage } from '../api';
+import { laneTitle } from '../workspace/lanes';
 import { ErrorNotice } from '../Feedback';
 import { Icon } from '../Icon';
 import { PanelToggle } from '../shell/PageFrame';
@@ -56,7 +57,7 @@ export function isSupported(version: PresentationVersion) {
     || isEditorial(version);
 }
 export const statusLabel = (version: PresentationVersion) => version.status === 'ready' ? 'Ready' : version.status === 'failed' ? 'Generation failed' : version.status === 'rendering' ? 'Rendering' : 'Queued';
-export const outputLabel = (version: PresentationVersion) => version.render_context.cover.output_type === 'selection' ? 'Cast Selection' : 'Cast Shortlist';
+export const outputLabel = (version: PresentationVersion) => laneTitle(version.render_context.cover.output_type);
 export function slideLabel(slide: VersionSlide, index: number) { return `Slide ${index + 1}: ${slide.kind === 'cover' ? 'Cover' : `${slide.role_label ?? 'Requirements pending'} / ${slide.slot_label ?? 'Pending'}`}`; }
 /** Visible list text is the slide's place (its accessible name); who is on it is the description. */
 export function slidePlace(slide: VersionSlide) { return slide.kind === 'cover' ? 'Cover' : `${slide.role_label ?? 'Requirements pending'} / ${slide.slot_label ?? 'Pending'}`; }

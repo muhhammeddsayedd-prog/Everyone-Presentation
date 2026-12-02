@@ -11,7 +11,7 @@ const requirements = () => ({ age_range: null, gender_requirement: null, appeara
 const facts = (n: number) => ({ name: NAMES[n], casting_id: `EPS-${n + 1}`, age_or_range: String(30 + n), stated_gender: null, height_measurements: `${170 + n} cm`, languages: ['Arabic'], accents: [], skills_experience: null, city: 'Cairo', previous_projects_roles: null, classification: null });
 
 interface Row { id: string; workspace_id: string; slot_id: string; workspace_candidate_id: string; position: 'main' | 'option' | 'backup'; shortlist_included: boolean; presentation_notes: string | null; internal_notes: string | null; slide_wording: Record<string, string>; sort_order: number; row_version: number; archived: boolean }
-export interface Options { failPatchOnce?: boolean; readOnly?: boolean; series?: boolean; /** Both cover logos selected. */ logos?: boolean; /** The central client has a saved logo (ready) to offer. */ clientLogo?: boolean; /** Delay before logo/frame picture bytes arrive. */ mediaDelayMs?: number; /** m38: role id -> cast filters. */ castFilters?: Record<string, Record<string, unknown>> }
+export interface Options { failPatchOnce?: boolean; readOnly?: boolean; series?: boolean; /** Both cover logos selected. */ logos?: boolean; /** The central client has a saved logo (ready) to offer. */ clientLogo?: boolean; /** Delay before logo/frame picture bytes arrive. */ mediaDelayMs?: number; /** m38: role id -> cast filters. */ castFilters?: Record<string, Record<string, unknown>>; /** The user's last lane. */ activeOutput?: string }
 type Filters = Record<string, unknown>;
 /** The m38 matching rule for the two facts this model has (gender, age). A fact that is not given does not fit. */
 function modelFit(person: { stated_gender: string | null; age_or_range: string | null }, filters: Filters) {
@@ -26,7 +26,7 @@ export const SERIES = id(60), VERSION = id(61), VS1 = id(62), VS2 = id(63);
 export async function studio(page: Page, options: Options = {}) {
   const logos: { client: string | null; agency: string | null } = options.logos ? { client: id(70), agency: id(71) } : { client: null, agency: null };
   let placement: 'cover' | 'every_slide' = 'cover';
-  let revision = 1; let workspaceRow = 1; let next = 100; let failPatch = options.failPatchOnce ?? false;
+  let revision = 1; let workspaceRow = 1; let activeOutput = options.activeOutput ?? 'selection'; let next = 100; let failPatch = options.failPatchOnce ?? false;
   const roles = [
     { id: R1, workspace_id: W, name: 'Father', headcount: 1, category: null, requirements: { ...requirements(), age_range: '35-45', gender_requirement: 'Male' } as Record<string, unknown>, clarifications: [], sort_order: 0, row_version: 1, archived: false, cast_filters: (options.castFilters?.[R1] ?? {}) as Filters },
     { id: R2, workspace_id: W, name: 'Kids', headcount: 1, category: null, requirements: requirements() as Record<string, unknown>, clarifications: [], sort_order: 1, row_version: 1, archived: false, cast_filters: (options.castFilters?.[R2] ?? {}) as Filters }];
@@ -42,6 +42,9 @@ export async function studio(page: Page, options: Options = {}) {
   let projectName = 'Synthetic Summer Campaign'; let projectRow = 1; let coverNote: string | null = null; let seriesRow = 1;
   const reviewed = new Set([CAND[1], CAND[2]]); const candidateFacts = CAND.map((_, n) => facts(n)); const candidateRows = CAND.map(() => 1);
   const comments: Record<string, unknown>[] = [{ id: id(70), series_id: SERIES, version_id: VERSION, version_slide_id: VS1, guest_session_id: id(71), author_display_name: 'Rana', company: 'Synthetic Client', visibility: 'external', body: 'Love the energy.', parent_comment_id: null, resolved: false, row_version: 1, created_at: stamp, updated_at: stamp }];
+  // Each lane's series: the Selection one exists when options.series is set (with ready v3); the others are created on use.
+  const created: Record<string, { id: string; output: string; note: string | null; row: number }> = {};
+  const laneSeries = (item: { id: string; output: string; note: string | null; row: number }) => ({ ...series(), id: item.id, output_type: item.output, title: item.output === 'final' ? 'Final Cast' : item.output === 'shortlist' ? 'Cast Shortlist' : 'Cast Selection', latest_ready_version_id: null, latest_ready_version_no: null, cover_note: item.note, row_version: item.row });
   const series = () => ({ id: SERIES, workspace_id: W, title: 'Cast Selection', output_type: 'selection', audience_preset_id: id(64), audience_snapshot: { id: id(64), key: 'client', label: 'Client', scope: 'external', archived: false, settings: {}, row_version: 1 },
     template_key: 'everyone-casting', template_version: '1.4.4', template_content_sha256: 'x', font_key: 'x', latest_ready_version_id: VERSION, latest_ready_version_no: 3, archived: false, cover_note: coverNote, row_version: seriesRow });
   await page.route('**/api/**', async route => {
@@ -55,18 +58,28 @@ export async function studio(page: Page, options: Options = {}) {
     if (method !== 'GET') writes.push({ method, path, body: body(), key: request.headers()['idempotency-key'] ?? null });
     if (path === '/api/session') return ok({ mode: 'supabase', actor: { id: 'synthetic-c11-producer', name: 'Synthetic Producer', capabilities: options.readOnly ? ['projects.read', 'workspaces.read', 'cast.read'] : ['projects.read', 'workspaces.read', 'workspaces.write', 'cast.read', 'cast.write'], upload_purposes: [] }, actors: [] });
     if (method === 'GET' && path === `/api/v1/projects/${P}`) return ok({ id: P, name: projectName, client_id: null, client_name: 'Synthetic Client', client_logo_asset_id: options.clientLogo ? id(72) : null, row_version: 1, client_row_version: 1, casting_workspace_id: W, can_edit: !options.readOnly, presentation_type: 'casting' });
-    const workspaceDto = () => ({ id: W, project_id: P, module: 'casting', title: 'Synthetic', active_output: 'selection', row_version: workspaceRow, draft_revision: revision, has_unpublished_changes: true, logo_asset_id: logos.client, agency_logo_asset_id: logos.agency, logo_placement: placement, created_at: stamp, updated_at: stamp });
+    const workspaceDto = () => ({ id: W, project_id: P, module: 'casting', title: 'Synthetic', active_output: activeOutput, row_version: workspaceRow, draft_revision: revision, has_unpublished_changes: true, logo_asset_id: logos.client, agency_logo_asset_id: logos.agency, logo_placement: placement, created_at: stamp, updated_at: stamp });
     if (method === 'GET' && path === `/api/v1/workspaces/${W}`) return ok(workspaceDto());
     if (method === 'PATCH' && path === `/api/v1/workspaces/${W}`) { const input = body(); if (input.row_version !== workspaceRow) return fail(409, 'STALE_RESOURCE_VERSION');
       if ('logo_asset_id' in input) logos.client = input.logo_asset_id as string | null; if ('agency_logo_asset_id' in input) logos.agency = input.agency_logo_asset_id as string | null;
-      if (typeof input.logo_placement === 'string') placement = input.logo_placement as 'cover' | 'every_slide'; bump(); return ok(workspaceDto()); }
+      if (typeof input.logo_placement === 'string') placement = input.logo_placement as 'cover' | 'every_slide';
+      // The last lane is a per-user preference: it does not change the workspace's revision.
+      if (typeof input.active_output === 'string') { activeOutput = input.active_output as string; return ok(workspaceDto()); }
+      bump(); return ok(workspaceDto()); }
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/summary`) return fail(404, 'NOT_FOUND');
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/scenes`) return list([]);
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/roles`) return list(roles.filter(role => !role.archived).sort((a, b) => a.sort_order - b.sort_order));
     if (method === 'GET' && path.startsWith('/api/v1/roles/') && path.endsWith('/slots')) return list(slots.filter(slot => path.includes(slot.role_id)));
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/candidates`) return list(POOL.map((pool, n) => ({ id: pool, workspace_id: W, candidate_id: CAND[n], selected_candidate_media_id: null, selected_frame_asset_ids: [], availability: null, fresh_material_required: false, media_confirmed: false, internal_notes: null, portrait_asset_id: null, portrait_source: null, portrait_crop: null, media_selection_state: 'unset', row_version: 1 })));
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/assignments`) return list(live());
-    if (method === 'GET' && path === '/api/v1/presentation-series') return list(options.series ? [series()] : []);
+    if (method === 'GET' && path === '/api/v1/presentation-series') return list([...(options.series ? [series()] : []), ...Object.values(created).map(laneSeries)]);
+    if (method === 'POST' && path === '/api/v1/presentation-series') { const output = String(body().output_type);
+      if (output === 'selection' && options.series) return ok(series());
+      created[output] ??= { id: id(next++), output, note: null, row: 1 }; return ok(laneSeries(created[output])); }
+    if (method === 'GET' && path === '/api/v1/review-links') return list([]);
+    const other = Object.values(created).find(item => path === `/api/v1/presentation-series/${item.id}`);
+    if (other && method === 'GET') return ok(laneSeries(other));
+    if (other && method === 'PATCH') { const input = body(); if (input.row_version !== other.row) return fail(409, 'STALE_RESOURCE_VERSION'); other.note = (input.cover_note as string | null) ?? null; other.row++; bump(); return ok(laneSeries(other)); }
     if (method === 'GET' && path === `/api/v1/presentation-series/${SERIES}`) return ok(series());
     if (method === 'GET' && path === `/api/v1/presentation-series/${SERIES}/versions`) return list([]);
     if (method === 'GET' && path === '/api/v1/settings') return ok({ template_version: '1.4.4', default_timezone: 'Africa/Cairo', row_version: 1 });
@@ -155,6 +168,6 @@ export async function studio(page: Page, options: Options = {}) {
     if (method === 'POST' && path === `/api/v1/versions/${VERSION}/comments`) { const input = body(); const comment = { id: id(next++), series_id: SERIES, version_id: VERSION, version_slide_id: input.version_slide_id, guest_session_id: null, author_display_name: 'Synthetic Producer', company: null, visibility: input.visibility, body: input.body, parent_comment_id: input.parent_comment_id ?? null, resolved: false, row_version: 1, created_at: stamp, updated_at: stamp }; comments.push(comment); return ok(comment); }
     return fail(404, 'NOT_FOUND');
   });
-  return { writes, errors, live, roles, comments, candidateFacts, reviewed, project: () => projectName, coverNote: () => coverNote };
+  return { writes, errors, live, roles, comments, candidateFacts, reviewed, project: () => projectName, coverNote: () => coverNote, laneNote: (output: string) => created[output]?.note ?? null, activeOutput: () => activeOutput };
 }
 

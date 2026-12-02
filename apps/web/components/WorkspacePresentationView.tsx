@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { StepFooter } from './workspace/StepFlow';
+import { laneSeries, laneTitle } from './workspace/lanes';
 import { isGenerationTemplate, isPortraitTemplate, templateName } from './workspace/template-names';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { PresentationSeries, PresentationVersion, ReviewJobAccepted, WorkspaceReview } from '@eps/domain';
@@ -19,11 +19,12 @@ import { m as motion } from 'motion/react';
 import { RevealItem, RevealList } from './motion/Reveal';
 import { glide } from './motion/presets';
 
-interface Props { projectId: string; workspaceId: string; actor: Actor; initialOutput: 'selection' | 'shortlist'; requestedSeriesId?: string | null; onSeriesChanged?: (value: string) => void; onDirtyChange: (dirty: boolean) => void }
+interface Props { projectId: string; workspaceId: string; actor: Actor; initialOutput: 'selection' | 'shortlist' | 'final'; requestedSeriesId?: string | null; onSeriesChanged?: (value: string) => void; onDirtyChange: (dirty: boolean) => void;
+  /** In the workspace, a check's fix happens on the slides: closes this panel instead of navigating. */ onOpenSlides?: () => void }
 interface GenerationIntent { path: string; init: RequestInit; seriesId: string }
 interface Draft { workspace: Workspace; review: WorkspaceReview; series: PresentationSeries; lastReady: PresentationVersion | null }
 
-const outputName = (value: 'selection' | 'shortlist') => value === 'selection' ? 'Cast Selection' : 'Cast Shortlist';
+const outputName = laneTitle;
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 const FIT_POLL_MS = 2000, FIT_WAIT_MS = 5 * 60 * 1000;
 
@@ -31,7 +32,7 @@ const FIT_POLL_MS = 2000, FIT_WAIT_MS = 5 * 60 * 1000;
  * first when this exact draft has not been measured, then captures the version — there is no separate Review step.
  * On the stage: the server-checked working draft (exactly what Generate captures) or the selected saved version. */
 export function WorkspacePresentationView(props: Props) { return <PresentationScope key={`${props.actor.id}:${props.workspaceId}`} {...props} />; }
-function PresentationScope({ projectId, workspaceId, actor, initialOutput, requestedSeriesId, onSeriesChanged, onDirtyChange }: Props) {
+function PresentationScope({ projectId, workspaceId, actor, initialOutput, requestedSeriesId, onSeriesChanged, onDirtyChange, onOpenSlides }: Props) {
   const [series, setSeries] = useState<PresentationSeries[]>([]); const [seriesId, setSeriesId] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null); const [versions, setVersions] = useState<PresentationVersion[]>([]);
   const [selectedVersion, setSelectedVersion] = useState(''); const [cursor, setCursor] = useState<string | null>(null);
@@ -39,7 +40,8 @@ function PresentationScope({ projectId, workspaceId, actor, initialOutput, reque
   const [error, setError] = useState(''); const [notice, setNotice] = useState(''); const [refresh, setRefresh] = useState(0);
   const [readingMore, setReadingMore] = useState(false); const [stale, setStale] = useState(false);
   const [choicesLoading, setChoicesLoading] = useState(true);
-  const [output, setOutput] = useState(initialOutput); const [audienceMissing, setAudienceMissing] = useState(false);
+  // The lane is the output: Shortlist, Selection and Final are separate presentations, each with its own series.
+  const output = initialOutput; const [audienceMissing, setAudienceMissing] = useState(false);
   const [coverNote, setCoverNote] = useState<string | null>(null);
   // The layout measurement job started by Generate; while it runs nothing else can change the draft from here.
   const [fitJob, setFitJob] = useState<string | null>(null); const generateAfterFit = useRef(false);
@@ -63,13 +65,13 @@ function PresentationScope({ projectId, workspaceId, actor, initialOutput, reque
           const page: Envelope<PresentationSeries[]> = await api(`/api/v1/presentation-series?workspace_id=${workspaceId}&limit=100${next ? `&cursor=${encodeURIComponent(next)}` : ''}`, { signal });
           if (!Array.isArray(page.data) || page.data.some(row => row.workspace_id !== workspaceId)) throw new Error('The saved series could not be read for this workspace.');
           // 1.4.0 and frame-based 1.3.0 series generate here; earlier-template series stay readable in Presentations.
-          all.push(...page.data.filter(row => !row.archived && (isGenerationTemplate(row.template_version) || row.id === requestedSeriesId))); next = page.page?.next_cursor ?? null;
+          all.push(...page.data.filter(row => !row.archived && row.output_type === initialOutput && (isGenerationTemplate(row.template_version) || row.id === requestedSeriesId))); next = page.page?.next_cursor ?? null;
           if (!next) break; if (seen.has(next) || n === 99) throw new Error('Series changed while paging. Refresh the choices.'); seen.add(next);
         }
         if (!current || intent.current) return;
         if (requestedSeriesId && !all.some(row => row.id === requestedSeriesId)) throw new Error('The linked presentation series is unavailable in this workspace. Choose another series or create one.');
         all.forEach(row => knownSeries.current.set(row.id, row));
-        const selected = activeSeries.current || requestedSeriesId || all.find(row => row.output_type === initialOutput)?.id || all[0]?.id || '';
+        const selected = activeSeries.current || requestedSeriesId || laneSeries(all, initialOutput)?.id || '';
         // An in-flight refresh never silently replaces an already chosen context.
         // Its previously read metadata stays visible until the actor chooses again.
         const prior = knownSeries.current.get(selected);
@@ -208,18 +210,15 @@ function PresentationScope({ projectId, workspaceId, actor, initialOutput, reque
   const overflows = draft?.review.fit.overflows ?? [];
   const notes = (draft?.review.issues.length ?? 0) - blocking.length;
   const ready = !!draft && (draft.review.can_generate || layoutOnly);
-  // Generate is the one filled action while the draft holds unsaved changes; Continue steps back to a quiet button.
-  const generateLeads = !!(draft && canGenerate && ready && (!draft.lastReady || changes?.has_changes));
   const layout = !draft ? null : fitJob ? { tone: 'info', text: 'Checking layout…' } : draft.review.fit.status === 'measured' ? overflows.length ? { tone: 'error', text: `${plural(overflows.length, 'field')} too long` } : { tone: 'ok', text: 'Fits the template' }
     : draft.review.fit.status === 'failed' ? { tone: 'warn', text: 'Check failed · retried on Generate' } : { tone: 'muted', text: 'Checked when you generate' };
   const shownCoverNote = coverNote ?? draft?.series.cover_note ?? '';
 
   const createForm = <div className="series-create">
-    <label>Output for a new series<select value={output} disabled={locked || !canCreate} onChange={event => setOutput(event.target.value as typeof output)}><option value="selection">Cast Selection</option><option value="shortlist">Cast Shortlist</option></select></label>
-    <button className={`button${series.length ? '' : ' button-primary'}`} type="button" disabled={!canCreate || locked || choicesLoading} onClick={() => void createSeries()}><Icon name="plus" />Create presentation series</button>
+    <button className={`button${series.length ? '' : ' button-primary'}`} type="button" disabled={!canCreate || locked || choicesLoading} onClick={() => void createSeries()}><Icon name="plus" />Start the {outputName(output)}</button>
     {!canCreate && <p className="small">Creating a series requires presentation generation permission.</p>}
-    {audienceMissing && <div className="notice notice-warning" role="status" data-testid="audience-default-recovery"><p>No default review audience is set yet. Choose the Client audience as the default in Settings, then create the series here. To present to a different audience, choose a review context in Share.</p>
-      <span className="button-row"><Link className="button button-small" href="/settings#studio-defaults">Choose default audience in Settings</Link><Link className="button button-small button-quiet" href={`${base}/share`}>Open Share</Link></span></div>}
+    {audienceMissing && <div className="notice notice-warning" role="status" data-testid="audience-default-recovery"><p>No default review audience is set yet. Choose the Client audience as the default in Settings, then start the presentation here.</p>
+      <span className="button-row"><Link className="button button-small" href="/settings#studio-defaults">Choose default audience in Settings</Link></span></div>}
   </div>;
 
   const panelBody = <div className="versions-panel stack-lg">
@@ -228,15 +227,15 @@ function PresentationScope({ projectId, workspaceId, actor, initialOutput, reque
     {uncertain && <div className="notice"><p>Keep this generation request until its acknowledgement is confirmed. Another request could create another version.</p><button className="button" disabled={busy} onClick={() => void generate(true)}>Confirm generation request</button></div>}
     {stale && <div className="notice notice-warning" role="status"><p>The presentation information changed since this draft was read. Refresh the working draft, check it, then generate.</p><button className="button" disabled={locked || loading || choicesLoading} onClick={refreshAll}>Refresh the changed draft</button></div>}
     <section className="panel-section series-choice" aria-labelledby="versions-series-heading">
-      <h3 id="versions-series-heading" className="panel-eyebrow">Presentation series</h3>
-      {series.length > 0 && <>
+      <h3 id="versions-series-heading" className="panel-eyebrow">{outputName(output)}</h3>
+      {series.length > 1 && <>
         <label className="sr-only" htmlFor="versions-series">Presentation series</label>
         <select id="versions-series" aria-label="Presentation series" title={chosenSeries ? `${chosenSeries.title} · ${chosenSeries.audience_snapshot.label} · ${templateName(chosenSeries.template_version)}` : undefined} value={seriesId} disabled={locked || loading || choicesLoading} onChange={event => { activeSeries.current = event.target.value; contextRequest.current++; setSeriesId(event.target.value); setDraft(null); setVersions([]); setSelectedVersion(''); setLoading(true); setNotice(''); setCoverNote(null); }}>
           {series.map(row => <option key={row.id} value={row.id}>{row.title} · {row.audience_snapshot.label} · {templateName(row.template_version)}</option>)}</select>
         {chosenSeries && <p className="small muted">{outputName(chosenSeries.output_type)} · {chosenSeries.audience_snapshot.label} ({chosenSeries.audience_snapshot.scope}) · {templateName(chosenSeries.template_version)}. Output, audience and template are fixed per series.</p>}
-        <details className="series-new"><summary>New series</summary>{createForm}</details>
       </>}
-      {!series.length && !choicesLoading && <div className="series-empty"><span className="series-empty-icon" aria-hidden="true"><Icon name="slides" /></span><h4>Start a presentation series</h4><p className="small muted">A series keeps every saved version of one output for one audience. Choose the output, then generate.</p>{createForm}</div>}
+      {series.length === 1 && chosenSeries && <p className="small muted">{chosenSeries.audience_snapshot.label} · {templateName(chosenSeries.template_version)}. Every saved version of this presentation stays in its history.</p>}
+      {!series.length && !choicesLoading && <div className="series-empty"><span className="series-empty-icon" aria-hidden="true"><Icon name="slides" /></span><h4>No {outputName(output)} yet</h4><p className="small muted">This presentation keeps every saved version of the {outputName(output)}. Start it, then generate.</p>{createForm}</div>}
     </section>
     {loading && !draft && series.length > 0 ? <Loading label="Opening the working draft…" />
       : draft && <section className="draft-card presentation-draft" data-current={!selectedVersion ? '' : undefined} aria-labelledby="working-draft-heading">
@@ -254,12 +253,12 @@ function PresentationScope({ projectId, workspaceId, actor, initialOutput, reque
           {notes > 0 && <li data-tone="muted"><Icon name="info" /><span><strong>Notes</strong> {plural(notes, 'allowed note')} {notes === 1 ? 'prints' : 'print'} as stated (missing facts, open slots, fewer frames)</span></li>}
         </ul>
         {(fixable.length > 0 || overflows.length > 0) && <ul className="draft-fixes" aria-label="Fix before generating">
-          {fixable.map((issue, index) => { const link = checkLink(issue, draft.review, base); return <li key={`${issue.code}:${index}`}>
+          {fixable.map((issue, index) => { const link = checkLink(issue, draft.review, `${base}/${output}`); return <li key={`${issue.code}:${index}`}>
             <span className="draft-fix-text"><strong dir="auto">{checkTitle(draft.review, issue.entity_id)}</strong><span>{issue.message}{issue.field && <> · {fitFieldLabel(issue.field)}</>}</span></span>
-            {link && <Link className="button button-small button-quiet" href={link.href}>{link.label}</Link>}</li>; })}
+            {link && (onOpenSlides ? <button type="button" className="button button-small button-quiet" onClick={onOpenSlides}>{link.label}</button> : <Link className="button button-small button-quiet" href={link.href}>{link.label}</Link>)}</li>; })}
           {overflows.map((overflow, index) => { const slide = overflow.slide_index > 0 ? draft.review.slides[overflow.slide_index - 1] : null; return <li key={`overflow:${index}`}>
             <span className="draft-fix-text"><strong dir="auto">Slide {overflow.slide_index + 1} · {checkTitle(draft.review, null, overflow.slide_index)}</strong><span>{fitFieldLabel(overflow.field)} is {Math.ceil(overflow.overflow_px)} px too {overflow.axis === 'vertical' ? 'tall' : 'wide'}. Shorten the supplied wording.</span></span>
-            {slide?.candidate_id ? <Link className="button button-small button-quiet" href={`/library/cast/${slide.candidate_id}`}>Open profile</Link> : overflow.slide_index === 0 ? <Link className="button button-small button-quiet" href={`${base}/project`}>Open Project</Link> : null}</li>; })}
+            {slide?.candidate_id ? <Link className="button button-small button-quiet" href={`/library/cast/${slide.candidate_id}`}>Open profile</Link> : overflow.slide_index === 0 ? (onOpenSlides ? <button type="button" className="button button-small button-quiet" onClick={onOpenSlides}>Edit the cover</button> : <Link className="button button-small button-quiet" href={`${base}/${output}`}>Edit the cover</Link>) : null}</li>; })}
         </ul>}
         {isPortraitTemplate(draft.series.template_version) && <form className="draft-cover-note" onSubmit={event => { event.preventDefault(); void saveCoverNote(shownCoverNote.trim() || null); }}>
           <label>Cover note<input type="text" maxLength={500} value={shownCoverNote} placeholder="e.g. Pending Availability." disabled={!canCreate || locked} onChange={event => setCoverNote(event.target.value)} /></label>
@@ -289,7 +288,7 @@ function PresentationScope({ projectId, workspaceId, actor, initialOutput, reque
   return <PageFrame inline className="workspace-frame presentation-frame versions-frame"
     panel={{ title: 'Presentation', subtitle: 'Generate, download and share', label: 'Versions panel', wide: true, body: panelBody,
       actions: <button type="button" className="icon-button icon-button-small" aria-label="Refresh working draft" title="Refresh working draft" disabled={locked || loading || choicesLoading} onClick={refreshAll}><Icon name="refresh" /></button>,
-      footer: <StepFooter placement="panel" back={{ href: `${base}/organize`, label: 'Casting' }} next={{ href: `${base}/share${seriesId ? `?series_id=${seriesId}` : ''}`, label: 'Share & feedback', quiet: generateLeads }}>{selectedVersion && <Link className="button button-quiet button-small step-footer-aside" href={`/presentations/versions/${selectedVersion}`}><Icon name="external" />Open version page</Link>}</StepFooter> }}>
+      footer: selectedVersion ? <Link className="button button-quiet button-small" href={`/presentations/versions/${selectedVersion}`}><Icon name="external" />Open version page</Link> : undefined }}>
     {selectedVersion ? <VersionStage key={selectedVersion} versionId={selectedVersion} seriesId={seriesId} onSettled={settled} latest={selectedVersion === draft?.series.latest_ready_version_id} />
       : <DraftStage review={draft?.review ?? null} loading={loading} empty={!series.length && !choicesLoading} />}
   </PageFrame>;

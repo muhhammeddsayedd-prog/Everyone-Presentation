@@ -31,7 +31,7 @@ export function useWorkspaceSummary(workspaceId: string, enabled: boolean, revis
 export function plural(count: number, one: string, many: string): string { return `${count} ${count === 1 ? one : many}`; }
 
 /** Short status beside each workspace step. Undefined when the count is unknown or there is nothing to say. */
-export function stepStatus(summary: WorkspaceSummary | null, step: string, output: 'selection' | 'shortlist'): { text: string; tone: 'warn' | 'muted' | 'ok' } | undefined {
+export function stepStatus(summary: WorkspaceSummary | null, step: string, output: 'selection' | 'shortlist' | 'final'): { text: string; tone: 'warn' | 'muted' | 'ok' } | undefined {
   if (!summary) return undefined;
   if (step === 'specs') return summary.roles_needing_clarification ? { text: `${summary.roles_needing_clarification} to clarify`, tone: 'warn' } : undefined;
   if (step === 'cast') return { text: `${summary.project_candidate_count} in project`, tone: 'muted' };

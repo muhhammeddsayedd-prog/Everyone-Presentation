@@ -5,13 +5,14 @@ import { id, NAMES, P, POOL, S1, S2, studio, W } from './slide-editor-model';
 // Cycle 11 (C11-001): casting happens on the slides. Synthetic browser acceptance with an in-memory server model;
 // every person, project and id is invented.
 test.use({ actionTimeout: 10000 });
-const cast = `/projects/${P}/casting/${W}/cast`;
+// One workspace (2026-12-02): the Shortlist holds everyone cast, as Cast mode did.
+const cast = `/projects/${P}/casting/${W}/shortlist`;
 const card = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}, (Main|Option|Backup)\\. Open actions$`) });
 async function openSlot(page: Page, slot: RegExp) { await page.getByRole('navigation', { name: 'Slides' }).getByRole('button', { name: slot }).first().click(); }
 
 test('Cast mode is the deck: no side panel, people are cards on their slot slide', async ({ page }) => {
   const model = await studio(page); await page.goto(cast);
-  await expect(page.getByRole('region', { name: /Cast · slides/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: /Cast Shortlist · slides/ })).toBeVisible();
   await expect(page.locator('.config-panel')).toHaveCount(0);
   await openSlot(page, /Father/);
   await expect(card(page, NAMES[0])).toBeVisible(); await expect(card(page, NAMES[1])).toBeVisible();
@@ -89,9 +90,9 @@ test('an uncertain save offers "Retry same change" with the same idempotency key
   expect(patches).toHaveLength(2); expect(patches[0].key).toBeTruthy(); expect(patches[1].key).toBe(patches[0].key);
 });
 
-test('the former Casting step opens Cast', async ({ page }) => {
+test('the former Casting step opens the last presentation', async ({ page }) => {
   await studio(page); await page.goto(`/projects/${P}/casting/${W}/organize`);
-  await expect(page).toHaveURL(new RegExp(`/casting/${W}/cast$`));
+  await expect(page).toHaveURL(new RegExp(`/casting/${W}/selection$`));
 });
 
 test('the people tray adds someone who is on no slide, sorted by fit', async ({ page }) => {

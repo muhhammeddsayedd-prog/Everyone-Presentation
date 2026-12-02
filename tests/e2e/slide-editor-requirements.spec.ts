@@ -4,7 +4,7 @@ import { NAMES, P, POOL, R2, studio, W } from './slide-editor-model';
 // Cycle 11 (m38): role requirements decide who can be cast. Synthetic browser acceptance with the in-memory model;
 // people are aged 30, 31 and 32 with no stated gender. Every person, project and id is invented.
 test.use({ actionTimeout: 10000 });
-const cast = `/projects/${P}/casting/${W}/cast`;
+const cast = `/projects/${P}/casting/${W}/shortlist`;
 async function openSlot(page: Page, slot: RegExp) { await page.getByRole('navigation', { name: 'Slides' }).getByRole('button', { name: slot }).first().click(); }
 const person = (scope: ReturnType<Page['getByRole']>, n: number) => scope.getByRole('button', { name: new RegExp(NAMES[n]) });
 

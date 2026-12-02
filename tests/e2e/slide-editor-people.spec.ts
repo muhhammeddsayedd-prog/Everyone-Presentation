@@ -4,7 +4,7 @@ import { id, NAMES, P, POOL, studio, W } from './slide-editor-model';
 // Cast panel (owner 2026-12-02): four actions on top, Library cards with name and age and a corner +/− that adds or
 // removes at once, profiles and "Add manually" in stacked side sheets. Synthetic data and an in-memory server only.
 test.use({ actionTimeout: 10000 });
-const cast = `/projects/${P}/casting/${W}/cast`;
+const cast = `/projects/${P}/casting/${W}/shortlist`;
 const CAND = [id(10), id(11), id(12)];
 const NEW_CANDIDATE = id(80);
 

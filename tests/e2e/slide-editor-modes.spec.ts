@@ -4,7 +4,9 @@ import { id, NAMES, P, S1, SERIES, studio, VS1, W } from './slide-editor-model';
 
 // Cycle 11 (C11-001): Project, Presentation and Share modes on the slides. Synthetic data only.
 test.use({ actionTimeout: 10000 });
-const mode = (step: string) => `/projects/${P}/casting/${W}/${step}`;
+// One workspace (2026-12-02): the former modes are all on the slides; the model's saved series is the Selection's.
+const LANE: Record<string, string> = { project: 'selection', presentations: 'shortlist', share: 'selection' };
+const mode = (step: string) => `/projects/${P}/casting/${W}/${LANE[step] ?? step}`;
 async function openSlot(page: Page, slot: RegExp) { await page.getByRole('navigation', { name: 'Slides' }).getByRole('button', { name: slot }).first().click(); }
 const serious = async (page: Page) => (await new AxeBuilder({ page }).include('.slide-editor').analyze()).violations.filter(item => ['serious', 'critical'].includes(item.impact ?? ''));
 
@@ -129,12 +131,14 @@ test('Presentation mode: + Slide note saves to the slot', async ({ page }) => {
   await expect.poll(() => model.writes.find(write => write.path === `/api/v1/slots/${S1}`)?.body.presentation_note).toBe('Availability pending');
 });
 
-test('Share mode: guest choices and comments sit on the cards; internal notes stay private', async ({ page }) => {
+test('Share: guest choices and comments sit on the cards of the shared presentation; internal notes stay private', async ({ page }) => {
   const model = await studio(page, { series: true }); await page.goto(mode('share')); await openSlot(page, /Father/);
   await expect(page.locator('.se-fb-p', { hasText: 'Preferred · 2' })).toHaveCount(1);
-  await expect(page.locator('.se-fb-n', { hasText: 'Not preferred · 2' })).toHaveCount(1);
-  await page.getByRole('button', { name: `Feedback on ${NAMES[0]}: 1 comments. Open` }).click();
-  const dialog = page.getByRole('dialog', { name: `Feedback on ${NAMES[0]}` });
+  // Actor Two was in the saved version but is not picked for the Selection now, so no card carries their feedback.
+  await expect(page.locator('.se-fb-n', { hasText: 'Not preferred · 2' })).toHaveCount(0);
+  await page.getByRole('button', { name: new RegExp(`^${NAMES[0]}, Main\\. Open actions$`) }).click();
+  await page.getByRole('toolbar', { name: `Actions for ${NAMES[0]}, Father` }).getByRole('button', { name: 'Guest comments (1)' }).click();
+  const dialog = page.getByRole('dialog', { name: `Guest comments (1) · ${NAMES[0]}` });
   await expect(dialog).toContainText('Love the energy.'); await expect(dialog).toContainText('On version 3');
   await dialog.getByLabel('Message').fill('Check her dates before the client call.');
   await dialog.getByRole('button', { name: 'Add note' }).click();

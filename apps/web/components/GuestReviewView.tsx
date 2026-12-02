@@ -98,7 +98,7 @@ function GuestReview({ entryToken }: { entryToken: string }) {
   if (!access) return <GuestShell><GuestStateCard icon={<Icon name="alert" />} className="guest-error"><h1>Review presentation</h1><ErrorNotice message={error || 'The presentation could not be opened.'} retry={retry} /></GuestStateCard></GuestShell>;
   if (!version) return <GuestShell><GuestStateCard icon={<Icon name="slides" />} className="guest-preparing"><span className="stage-loading-slide" aria-hidden="true" /><h1>Your presentation is being prepared</h1><p>This link will show its first ready version here.</p>{error && <ErrorNotice message={error} />}<button className="button" onClick={() => void checkUpdates()}><Icon name="refresh" />Check for updates</button></GuestStateCard></GuestShell>;
   const slide = version.slides[slideIndex];
-  const output = version.output_type === 'selection' ? 'Cast Selection' : 'Cast Shortlist';
+  const output = version.output_type === 'selection' ? 'Cast Selection' : version.output_type === 'final' ? 'Final Cast' : 'Cast Shortlist';
   const place = (item: VersionSlide) => item.kind === 'cover' ? 'Cover' : `${item.role_label ?? 'Pending'} / ${item.slot_label ?? 'Pending'}`;
   const who = (item: VersionSlide) => item.kind === 'cover' ? 'Project, client and title' : item.kind === 'pending' ? 'Pending' : `${item.fields?.name_or_id || 'Not provided'}${item.position ? ` · ${item.position[0].toUpperCase()}${item.position.slice(1)}` : ''}`;
   const initial = (value: string) => value.trim().charAt(0).toUpperCase() || '·';

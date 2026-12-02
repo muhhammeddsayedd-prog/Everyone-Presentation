@@ -2,6 +2,7 @@
 
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { CURRENT_TEMPLATE, isCurrentTemplate, templateName } from './template-names';
+import { laneTitle } from './lanes';
 import { deckAssetIds, useEditorialAssets, type AssetFetch, type LoadedAsset } from '../EditorialSlide';
 import { photoPortraitIds, workspaceMediaFetch } from './useStageDeck';
 import { ErrorNotice } from '../Feedback';
@@ -15,7 +16,7 @@ import { useWorkspaceDraft } from './WorkspaceDraftProvider';
 const NO_ASSETS: Record<string, LoadedAsset> = {};
 /** The live stage draws 1.4.4 only, the one layout the app offers (older series stay readable as saved versions). */
 const STAGE_TEMPLATES: readonly string[] = ['1.4.4'];
-const outputTitle = (output: 'selection' | 'shortlist') => output === 'selection' ? 'Cast Selection' : 'Cast Shortlist';
+const outputTitle = laneTitle;
 const fetchMedia: AssetFetch = (id, signal) => fetch(`/api/v1/media/${encodeURIComponent(id)}/content`, { cache: 'no-store', signal, headers: { Accept: 'image/*' } });
 
 /** The working draft on a live stage: the same registered template and markup generation prints, recomputed in the

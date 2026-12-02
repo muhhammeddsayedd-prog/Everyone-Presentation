@@ -2,15 +2,15 @@
 
 import { useDeferredValue, useMemo, useState } from 'react';
 import { deckAssetIds, useEditorialAssets, type AssetFetch, type LoadedAsset } from '../EditorialSlide';
-import { buildDraftReview, supportedTemplate, type DraftContext } from '../workspace/draft-review';
+import { buildDraftReview, type DraftContext } from '../workspace/draft-review';
 import { stageDeck, type StageDeck } from '../workspace/stage-pages';
 import { renderDeck, type RenderedDeck } from '../workspace/StageSlide';
-import { CURRENT_TEMPLATE, isCurrentTemplate } from '../workspace/template-names';
+import { CURRENT_TEMPLATE } from '../workspace/template-names';
 import { photoPortraitIds, workspaceMediaFetch } from '../workspace/useStageDeck';
 import { useWorkspaceDraft } from '../workspace/WorkspaceDraftProvider';
+import { LANE_TITLE, laneSeries } from '../workspace/lanes';
 
 const NO_ASSETS: Record<string, LoadedAsset> = {};
-const outputTitle = (output: 'selection' | 'shortlist') => output === 'selection' ? 'Cast Selection' : 'Cast Shortlist';
 const fetchMedia: AssetFetch = (id, signal) => fetch(`/api/v1/media/${encodeURIComponent(id)}/content`, { cache: 'no-store', signal, headers: { Accept: 'image/*' } });
 
 export interface DraftDeck {
@@ -28,9 +28,8 @@ export function useDraftDeck(): DraftDeck {
   const output = draft?.output ?? 'selection';
   // The output's current-template series, else any series of the output: its title and cover note print whatever its
   // template (on the preview, before 1.4.4 is registered, the existing series are 1.4.3).
-  const chosen = useMemo(() => { const rows = (draft?.series ?? []).filter(row => row.output_type === output && !row.archived);
-    return rows.find(row => isCurrentTemplate(row.template_version) && supportedTemplate(row.template_version)) ?? rows[0] ?? null; }, [draft?.series, output]);
-  const title = chosen?.title ?? outputTitle(output); const coverNote = chosen?.cover_note ?? null;
+  const chosen = useMemo(() => laneSeries(draft?.series ?? [], output), [draft?.series, output]);
+  const title = chosen?.title ?? LANE_TITLE[output]; const coverNote = chosen?.cover_note ?? null;
   // Typing never waits for the deck: on very large drafts the slide catches up a frame later.
   const source = draft?.source ?? null; const overlay = useDeferredValue(draft?.overlay); const profilesReadable = draft?.profilesReadable ?? false;
   const built = useMemo(() => {

@@ -67,11 +67,14 @@ interface Props {
   project: { name: string; client_name: string | null }; workspace: Workspace; children: ReactNode;
   /** Set to this draft's refresh, so saves made outside the panel (header, project, branding) re-read the draft. */
   refreshRef?: MutableRefObject<(() => void) | null>;
+  /** The lane shown (Shortlist, Selection or Final); defaults to the user's last lane. */
+  output?: CastingOutput;
 }
 /** Loads the saved records a working draft is projected from and keeps unsaved panel edits beside them.
  * Saves stay with each panel; after a save (or when the draft revision moves, e.g. Claude or a colleague edited it)
  * the records are read again. The server remains the authority for checks, fit and generation. */
-export function WorkspaceDraftProvider({ enabled, workspaceId, projectId, canReadProfiles, project, workspace, children, refreshRef }: Props) {
+export function WorkspaceDraftProvider({ enabled, workspaceId, projectId, canReadProfiles, project, workspace, children, refreshRef, output: lane }: Props) {
+  const output = lane ?? workspace.active_output;
   const [loaded, setLoaded] = useState<Omit<DraftSource, 'project' | 'workspace'> & { revision: number } | null>(null);
   const [series, setSeries] = useState<PresentationSeries[]>([]); const [defaultTemplate, setDefaultTemplate] = useState<string | null>(null);
   const [status, setStatus] = useState<DraftContextValue['status']>(enabled ? 'loading' : 'idle'); const [error, setError] = useState(''); const [stale, setStale] = useState('');
@@ -111,7 +114,7 @@ export function WorkspaceDraftProvider({ enabled, workspaceId, projectId, canRea
           return slots;
         });
         const [roles, slots, pool, assignments, seriesRows, scenes] = await Promise.all([rolesReading, slotsReading, pages<WorkspaceCandidate>(`${base}/candidates`, signal),
-          pages<Assignment>(`${base}/assignments?output_type=selection`, signal), pages<PresentationSeries>(`/api/v1/presentation-series?workspace_id=${encode(workspaceId)}`, signal).catch(() => null),
+          pages<Assignment>(`${base}/assignments`, signal), pages<PresentationSeries>(`/api/v1/presentation-series?workspace_id=${encode(workspaceId)}`, signal).catch(() => null),
           readScenes(base, signal)]);
         const after = await api<Workspace>(base, { signal });
         if (after.data.id !== workspaceId || after.data.project_id !== projectId) throw new Error('This workspace does not belong to the requested project.');
@@ -218,8 +221,8 @@ export function WorkspaceDraftProvider({ enabled, workspaceId, projectId, canRea
   useEffect(() => { if (framed) refreshFraming(); }, [framed, workspace.draft_revision, refreshFraming]);
   const source = useMemo<DraftSource | null>(() => loaded && { ...loaded, project, portraitSubjects: framing.subjects, workspace: { id: workspace.id, logo_asset_id: workspace.logo_asset_id, agency_logo_asset_id: workspace.agency_logo_asset_id ?? null, logo_placement: workspace.logo_placement, draft_revision: loaded.revision } },
     [loaded, project, framing.subjects, workspace.id, workspace.logo_asset_id, workspace.agency_logo_asset_id, workspace.logo_placement]);
-  const value = useMemo<DraftContextValue>(() => ({ enabled, status, error, stale, refreshing, source, series, defaultTemplate, profilesReadable: canReadProfiles, output: workspace.active_output, overlay, selection, setDraft, clearDraft, refresh, select, sceneFocus, setSceneFocus }),
-    [enabled, status, error, stale, refreshing, source, series, defaultTemplate, canReadProfiles, workspace.active_output, overlay, selection, setDraft, clearDraft, refresh, select, sceneFocus]);
+  const value = useMemo<DraftContextValue>(() => ({ enabled, status, error, stale, refreshing, source, series, defaultTemplate, profilesReadable: canReadProfiles, output, overlay, selection, setDraft, clearDraft, refresh, select, sceneFocus, setSceneFocus }),
+    [enabled, status, error, stale, refreshing, source, series, defaultTemplate, canReadProfiles, output, overlay, selection, setDraft, clearDraft, refresh, select, sceneFocus]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

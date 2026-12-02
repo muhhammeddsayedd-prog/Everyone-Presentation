@@ -12,6 +12,7 @@ import { useFeedbackCounts } from '../PresentationVersionView';
 import { ReviewFeedbackPanel } from '../ReviewFeedbackPanel';
 import { ReviewLinksPanel } from '../ReviewLinksPanel';
 import { reviewError } from '../review-client';
+import { laneTitle } from '../workspace/lanes';
 import { StudioDateTime } from '../StudioTimeZone';
 import { FramePortal } from '../shell/Frame';
 import { PageFrame, RightPanel } from '../shell/PageFrame';
@@ -126,7 +127,7 @@ function ShareScope({ actor, onDirtyChange, seriesId: fixedSeries, workspaceId, 
         {contextNote && <p className="small" role="status">{contextNote}</p>}
       </details>}</section>}
     {loading && !series ? <Loading label="Opening sharing…" /> : !series ? !error && <div className="empty-state compact"><Icon name="share" /><h3>No presentation series yet</h3><p>Create a series in Presentation and generate a version before sharing it.</p></div> : <>
-      <p className="small muted">{series.title} · Cast {series.output_type === 'selection' ? 'Selection' : 'Shortlist'} · {series.audience_snapshot.label} · {series.audience_snapshot.scope === 'external' ? 'external audience' : 'internal audience'}</p>
+      <p className="small muted">{series.title} · {laneTitle(series.output_type)} · {series.audience_snapshot.label} · {series.audience_snapshot.scope === 'external' ? 'external audience' : 'internal audience'}</p>
       {external ? <ReviewLinksPanel seriesId={series.id} workspaceId={series.workspace_id} actor={actor} onDirtyChange={setLinkPending} />
         : <div className="notice notice-info"><p>This series has an internal audience. Use a separate external-audience series for guest sharing.</p></div>}
       <p className="share-info"><Icon name="info" />Links follow the newest ready version in this series only. Feedback stays on the version the guest viewed.</p>
@@ -141,7 +142,7 @@ function ShareScope({ actor, onDirtyChange, seriesId: fixedSeries, workspaceId, 
     {fixedSeries && series && <FramePortal slot="top"><div className="workspace-top"><div className="workspace-title"><h1 dir="auto">{series.title}</h1></div>
       <nav className="workspace-breadcrumb" aria-label="Breadcrumb"><Link href="/presentations">Presentations</Link><Icon name="chevron-right" /><span aria-current="page">Share &amp; feedback</span></nav></div></FramePortal>}
     <PageFrame inline className={`${fixedSeries ? '' : 'workspace-frame '}presentation-frame share-frame`}
-      panel={{ title: 'Share & feedback', subtitle: series ? `${series.audience_snapshot.label} · ${series.output_type === 'selection' ? 'Selection' : 'Shortlist'}` : 'Review links and guest feedback', label: 'Share and feedback panel', wide: true, body: panelBody,
+      panel={{ title: 'Share & feedback', subtitle: series ? `${series.audience_snapshot.label} · ${laneTitle(series.output_type)}` : 'Review links and guest feedback', label: 'Share and feedback panel', wide: true, body: panelBody,
         footer: fixedSeries ? <div className="panel-foot-actions"><Link className="button button-quiet" href="/presentations">All presentations</Link>{version && <><span className="grow" /><Link className="button button-quiet" href={`/presentations/versions/${version.id}`}>Open saved version {version.version_no}</Link></>}</div> : <StepFooter placement="panel" back={{ href: `${pathname.replace(/\/share$/u, '/presentations')}${series ? `?series_id=${series.id}` : ''}`, label: 'Presentation' }}>{version && <Link className="button button-quiet button-small step-footer-aside" href={`/presentations/versions/${version.id}`}>Open saved version {version.version_no}</Link>}</StepFooter> }}
       right={version ? <SharedFeedback key={version.id} version={version} slideId={slideId} onSlide={showSlide} actor={actor} open={feedbackOpen} onOpen={setFeedbackOpen} counts={counts} onStateChange={feedbackChanged} feedbackDirty={feedback.dirty || feedback.locked} /> : undefined}>
       {version ? <ShareStage key={version.id} versionId={version.id} slideId={slideId} onSlide={showSlide} seriesId={series!.id} latest={version.id === series!.latest_ready_version_id} external={external} counts={counts} feedbackDirty={feedback.dirty} feedbackLocked={feedback.locked} feedbackOpen={feedbackOpen} onOpenFeedback={() => setFeedbackOpen(true)} />

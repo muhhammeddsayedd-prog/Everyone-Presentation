@@ -7,64 +7,35 @@ import { api, errorMessage, mutation, type Actor, type Project, type Workspace }
 import { ErrorNotice, Loading } from './Feedback';
 import { ProjectDetails } from './ProjectDetails';
 import { LogoPanel } from './LogoPanel';
-import { Icon, type IconName } from './Icon';
+import { Icon } from './Icon';
 import { FramePortal } from './shell/Frame';
-import { PageFrame } from './shell/PageFrame';
-import { LiveStage } from './workspace/LiveStage';
 import { WorkspaceDraftProvider } from './workspace/WorkspaceDraftProvider';
 import { useRuntimeMode } from './RuntimeMode';
 import { rememberWorkspace } from './recent-workspaces';
-import { SegmentIndicator } from './motion/SegmentIndicator';
-import { Reveal } from './motion/Reveal';
-import { StepBar, StepFooter } from './workspace/StepFlow';
 import { CommandProvider } from './slide-editor/commands';
-import { CastMode } from './slide-editor/CastMode';
-import { SpecsMode } from './slide-editor/SpecsMode';
-import { ProjectMode } from './slide-editor/ProjectMode';
-import { PresentationMode } from './slide-editor/PresentationMode';
-import { ShareMode } from './slide-editor/ShareMode';
-import { plural, stepStatus, useWorkspaceSummary, type WorkspaceSummary } from './workspace-summary';
+import { WorkspaceEditor } from './slide-editor/WorkspaceEditor';
+import { isLane, type Lane } from './workspace/lanes';
 
-// Steps edited beside the live draft stage. Presentation and Share & feedback lay out their own panel and stage.
-// There is no separate Review step: the Presentation step runs the server checks and the layout measurement itself.
-const staged: Record<string, { title: string; subtitle: string }> = {
-  project: { title: 'Project', subtitle: 'Shared details & presentation setup' }, specs: { title: 'Specs', subtitle: 'Brief, roles and individual slots' },
-};
-// Cycle 11 (C11-001): Cast is edited on the slides themselves (no side panel); Candidates and Casting are one mode.
-const steps: { path: string; label: string; icon: IconName }[] = [{ path: 'project', label: 'Project', icon: 'brief' }, { path: 'specs', label: 'Specs', icon: 'file' }, { path: 'cast', label: 'Cast', icon: 'user-plus' }, { path: 'presentations', label: 'Presentation', icon: 'history' }, { path: 'share', label: 'Share & feedback', icon: 'share' }];
-// Shown only without the central business connection (development fixture mode).
-const connectionNeeded = 'This step uses the central business connection, which this development session does not have. Sign in to the connected Studio to use it.';
-const pending: Record<string, { title: string; body: string }> = {
-  specs: { title: 'Specs need the central connection', body: connectionNeeded },
-  cast: { title: 'Candidates need the central connection', body: connectionNeeded },
-  organize: { title: 'Casting needs the central connection', body: connectionNeeded },
-  presentations: { title: 'Presentations need the central connection', body: connectionNeeded },
-  share: { title: 'Sharing needs the central connection', body: connectionNeeded },
-};
+// Owner decision 2026-12-02: the workspace has no steps. Its address names one of the three presentations
+// (/projects/P/casting/W/shortlist | selection | final). The former step addresses open the user's last presentation.
+const FORMER_STEPS = new Set(['project', 'specs', 'cast', 'organize', 'presentations', 'review', 'share']);
 
 interface WorkspaceProps { projectId: string; workspaceId: string; step: string; actor: Actor; storageOrigin?: string; onDirtyChange: (dirty: boolean) => void }
 export function WorkspaceView(props: WorkspaceProps) { return <Suspense fallback={<Loading />}><WorkspaceRoute {...props} /></Suspense>; }
 function WorkspaceRoute(props: WorkspaceProps) {
-  const params = useSearchParams(); const router = useRouter();
-  // Former steps: Review opens Presentation (same series); Casting (organize) opens Cast, where casting now happens on the slides.
-  const legacyReview = props.step === 'review'; const legacyCasting = props.step === 'organize';
-  const step = legacyReview ? 'presentations' : legacyCasting ? 'cast' : props.step;
-  const query = params.toString();
-  useEffect(() => { if (legacyReview || legacyCasting) router.replace(`/projects/${props.projectId}/casting/${props.workspaceId}/${legacyReview ? 'presentations' : 'cast'}${query && legacyReview ? `?${query}` : ''}`); }, [legacyReview, legacyCasting, router, props.projectId, props.workspaceId, query]);
-  const contextual = ['presentations', 'share'].includes(step);
-  const seriesId = contextual ? params.get('series_id') : null;
-  if (contextual && (params.getAll('series_id').length > 1 || seriesId !== null && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(seriesId))) return <ErrorNotice message="This presentation context link is invalid. Open the workspace again from Projects." />;
-  return <WorkspaceScope key={`${props.actor.id}:${props.workspaceId}:${seriesId ?? ''}`} {...props} step={step} requestedSeriesId={seriesId} />;
+  const params = useSearchParams();
+  // Older links may carry ?series_id; the lane now chooses its own series, so the parameter is only validated.
+  const seriesId = params.get('series_id');
+  if (params.getAll('series_id').length > 1 || seriesId !== null && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(seriesId)) return <ErrorNotice message="This presentation context link is invalid. Open the workspace again from Projects." />;
+  return <WorkspaceScope key={`${props.actor.id}:${props.workspaceId}`} {...props} />;
 }
-function WorkspaceScope({ projectId, workspaceId, step, actor, storageOrigin, onDirtyChange, requestedSeriesId }: WorkspaceProps & { requestedSeriesId: string | null }) {
-  const central = useRuntimeMode() === 'supabase';
-  const [contextSeries, setContextSeries] = useState(requestedSeriesId ?? '');
+function WorkspaceScope({ projectId, workspaceId, step, actor, storageOrigin, onDirtyChange }: WorkspaceProps) {
+  const central = useRuntimeMode() === 'supabase'; const router = useRouter();
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [project, setProject] = useState<Project | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(0);
-  const [outputSaving, setOutputSaving] = useState(false);
   const [detailsDirty, setDetailsDirty] = useState(false);
   const [logoDirty, setLogoDirty] = useState(false);
   const detailsChanged = useCallback((dirty: boolean) => setDetailsDirty(dirty), []);
@@ -72,7 +43,9 @@ function WorkspaceScope({ projectId, workspaceId, step, actor, storageOrigin, on
   const workspaceRefresh = useRef(0);
   useEffect(() => () => { workspaceRefresh.current++; }, []);
   const draftRefresh = useRef<(() => void) | null>(null);
-  const specsWorkspaceChanged = useCallback(() => {
+  const base = `/projects/${projectId}/casting/${workspaceId}`;
+  const lane: Lane | null = isLane(step) ? step : null;
+  const workspaceChanged = useCallback(() => {
     draftRefresh.current?.();
     const request = ++workspaceRefresh.current;
     void api<Workspace>(`/api/v1/workspaces/${workspaceId}`).then(result => { if (request !== workspaceRefresh.current) return; setWorkspace(current => current && current.id === result.data.id && current.row_version <= result.data.row_version
@@ -80,7 +53,7 @@ function WorkspaceScope({ projectId, workspaceId, step, actor, storageOrigin, on
       .catch(reason => { if (request === workspaceRefresh.current) setError(`The change was saved, but workspace status could not be refreshed. ${errorMessage(reason)}`); });
   }, [workspaceId]);
   function reloadData() { setLoading(true); setRefresh(value => value + 1); }
-  useEffect(() => { onDirtyChange(detailsDirty || logoDirty || outputSaving); return () => onDirtyChange(false); }, [detailsDirty, logoDirty, outputSaving, onDirtyChange]);
+  useEffect(() => { onDirtyChange(detailsDirty || logoDirty); return () => onDirtyChange(false); }, [detailsDirty, logoDirty, onDirtyChange]);
   useEffect(() => {
     let current = true;
     Promise.all([api<Project>(`/api/v1/projects/${projectId}`), api<Workspace>(`/api/v1/workspaces/${workspaceId}`)]).then(([projectResult, workspaceResult]) => {
@@ -89,85 +62,48 @@ function WorkspaceScope({ projectId, workspaceId, step, actor, storageOrigin, on
     }).catch(reason => { if (current) setError(errorMessage(reason)); }).finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [projectId, workspaceId, refresh]);
+  // A former step address (or the bare workspace) opens the user's last presentation.
+  const lastLane: Lane = workspace && isLane(workspace.active_output) ? workspace.active_output : 'shortlist';
+  const former = !lane && FORMER_STEPS.has(step);
+  useEffect(() => { if (former && workspace) router.replace(`${base}/${lastLane}`); }, [former, workspace, router, base, lastLane]);
   const draftProject = useMemo(() => ({ name: project?.name ?? '', client_name: project?.client_name ?? null }), [project?.name, project?.client_name]);
-  const summary = useWorkspaceSummary(workspaceId, central && !!workspace, workspace ? `${workspace.row_version}:${workspace.draft_revision}` : '');
-  useEffect(() => { if (project && workspace) rememberWorkspace({ href: `/projects/${projectId}/casting/${workspaceId}/project`, projectId, workspaceId, name: project.name }); }, [project, workspace, projectId, workspaceId]);
-  async function changeOutput(output: 'selection' | 'shortlist') {
-    if (!workspace) return; workspaceRefresh.current++; setOutputSaving(true);
-    try { setWorkspace((await api<Workspace>(`/api/v1/workspaces/${workspace.id}`, mutation('PATCH', { row_version: workspace.row_version, active_output: output }))).data); draftRefresh.current?.(); }
-    catch (reason) { setError(errorMessage(reason)); }
-    finally { setOutputSaving(false); }
-  }
+  useEffect(() => { if (project && workspace) rememberWorkspace({ href: `${base}/${lane ?? lastLane}`, projectId, workspaceId, name: project.name }); }, [project, workspace, projectId, workspaceId, base, lane, lastLane]);
+  /** Remembers the lane as the user's last one (a per-user preference; failures only mean the next visit opens elsewhere). */
+  const laneChosen = useCallback((next: Lane) => {
+    setWorkspace(current => {
+      if (!current || current.active_output === next || !actor.capabilities?.includes('workspaces.write')) return current;
+      void api<Workspace>(`/api/v1/workspaces/${current.id}`, mutation('PATCH', { row_version: current.row_version, active_output: next }))
+        .then(result => setWorkspace(now => now && now.row_version <= result.data.row_version ? result.data : now)).catch(() => undefined);
+      return current;
+    });
+  }, [actor.capabilities]);
   async function projectSaved(next: Project) {
     setProject(next); draftRefresh.current?.();
     setWorkspace((await api<Workspace>(`/api/v1/workspaces/${workspaceId}`)).data);
   }
   if (loading) return <Loading />;
   if (!workspace || !project) return <ErrorNotice message={error || 'Workspace unavailable.'} retry={reloadData} />;
-  const base = `/projects/${projectId}/casting/${workspaceId}`;
+  if (former) return <Loading label="Opening the presentation…" />;
   const canWrite = actor.capabilities?.includes('workspaces.write') ?? project.can_edit;
   const canUpload = canWrite && (actor.upload_purposes?.includes('client_logo') ?? false);
-  const selectedStep = steps.find(item => item.path === step);
-  const meta = selectedStep && (central || step === 'project') ? staged[step] : undefined;
-  const ownsOutput = false;
-  const slides = ['project', 'specs', 'cast', 'presentations', 'share'].includes(step) && central;
-  const canChangeOutput = !outputSaving && Boolean(actor.capabilities?.includes('workspaces.write'));
-  const seriesQuery = (path: string) => contextSeries && ['presentations', 'share'].includes(path) ? `?series_id=${contextSeries}` : '';
-  const stepBody = step === 'project' && central ? <CommandProvider canWrite={canWrite} onChanged={specsWorkspaceChanged}><ProjectMode project={project} workspace={workspace} actor={actor} canWrite={canWrite} onProjectSaved={projectSaved} onWorkspaceSaved={next => { setWorkspace(next); draftRefresh.current?.(); }}
-      nextSteps={<NextSteps base={base} summary={summary} output={workspace.active_output} unpublished={workspace.has_unpublished_changes} />} /></CommandProvider>
-    : step === 'project' ? <div className="project-step">
+  const header = <div className="workspace-top">
+    <div className="workspace-title"><h1>{project.name}</h1>{workspace.has_unpublished_changes && <span className="badge badge-dot badge-warn" title="Changes since the last saved version of a presentation">Unpublished changes</span>}</div>
+    <nav className="workspace-breadcrumb" aria-label="Breadcrumb"><Link href="/projects">Projects</Link><Icon name="chevron-right" /><span>{project.client_name ?? 'Client not provided'}</span><Icon name="chevron-right" /><span aria-current="page">Presentations</span></nav>
+  </div>;
+  if (!lane) return <><FramePortal slot="top">{header}</FramePortal>
+    <div className="notice notice-warning step-missing" role="alert"><Icon name="alert" /><p>This page does not exist in the workspace.</p><Link className="button button-small" href={`${base}/${lastLane}`}>Open the presentations</Link></div></>;
+  // Development fixture mode has no central connection: only the project record and logos can be edited.
+  if (!central) return <><FramePortal slot="top">{header}</FramePortal>
+    <div className="project-step">
+      <div className="notice" role="note"><p>The slides use the central business connection, which this development session does not have. Sign in to the connected Studio to work on the presentations.</p></div>
       <ProjectDetails key={project.id} project={project} onSaved={projectSaved} onDirtyChange={detailsChanged} />
-      <LogoPanel key={workspace.id} actorId={actor.id} workspace={workspace} clientLogoAssetId={project.client_logo_asset_id} canWrite={canWrite} canUpload={canUpload} onSaved={next => { setWorkspace(next); draftRefresh.current?.(); }} onDirtyChange={logoChanged} />
-      <NextSteps base={base} summary={summary} output={workspace.active_output} unpublished={workspace.has_unpublished_changes} />
-      {central && <StepFooter next={{ href: `${base}/specs`, label: 'Specs' }} />}
-    </div>
-    : step === 'specs' && central ? <CommandProvider canWrite={canWrite} onChanged={specsWorkspaceChanged}><SpecsMode workspaceId={workspaceId} projectId={projectId} canWrite={canWrite} uploadPurposes={actor.upload_purposes ?? []} storageOrigin={storageOrigin} onWorkspaceChanged={specsWorkspaceChanged} /></CommandProvider>
-    : step === 'cast' && central ? <CommandProvider canWrite={canWrite} onChanged={specsWorkspaceChanged}><CastMode workspaceId={workspaceId} projectId={projectId} actor={actor} storageOrigin={storageOrigin} onWorkspaceChanged={specsWorkspaceChanged} /></CommandProvider>
-    : step === 'presentations' && central ? <CommandProvider canWrite={canWrite} onChanged={specsWorkspaceChanged}><PresentationMode workspaceId={workspaceId} projectId={projectId} actor={actor} initialOutput={workspace.active_output} requestedSeriesId={requestedSeriesId} onSeriesChanged={setContextSeries} /></CommandProvider>
-    : step === 'share' && central ? <CommandProvider canWrite={canWrite} onChanged={specsWorkspaceChanged}><ShareMode workspaceId={workspaceId} actor={actor} requestedSeriesId={requestedSeriesId} onSeriesChanged={setContextSeries} /></CommandProvider>
-    : selectedStep && pending[step] ? <div className="empty-state step-empty"><Icon name={step === 'cast' ? 'people' : step === 'presentations' ? 'slides' : 'projects'} /><h2>{pending[step].title}</h2><p>{pending[step].body}</p><span className="badge badge-pending">Implementation pending</span><Link className="button" href={`${base}/project`}>Return to Project</Link></div>
-    : <div className="notice notice-warning step-missing" role="alert"><Icon name="alert" /><p>This workspace step does not exist. Use the navigation above.</p><Link className="button button-small" href={`${base}/project`}>Open Project step</Link></div>;
-  return <>
-    <FramePortal slot="top"><div className="workspace-top">
-      <div className="workspace-title"><h1>{project.name}</h1>{workspace.has_unpublished_changes && <span className="badge badge-dot badge-warn">Unpublished changes</span>}</div>
-      <nav className="workspace-breadcrumb" aria-label="Breadcrumb"><Link href="/projects">Projects</Link><Icon name="chevron-right" /><span>{project.client_name ?? 'Client not provided'}</span><Icon name="chevron-right" /><span aria-current="page">Casting workspace</span></nav>
-    </div>
-    <div className="workspace-actions">
-      {!ownsOutput && <div className="segmented" role="group" aria-label="Working output"><SegmentIndicator />{(['selection', 'shortlist'] as const).map(value => <button key={value} type="button" aria-pressed={workspace.active_output === value} disabled={!canChangeOutput} onClick={() => { if (workspace.active_output !== value) void changeOutput(value); }}>{value === 'selection' ? 'Cast Selection' : 'Cast Shortlist'}{summary && <span className="segment-count"><span className="sr-only">, </span>{summary.assignment_count[value]}<span className="sr-only"> {summary.assignment_count[value] === 1 ? 'assignment' : 'assignments'}</span></span>}</button>)}</div>}
-      {central && step !== 'share' && <Link className="button" href={`${base}/share${seriesQuery('share')}`}><Icon name="share" />Share</Link>}
-      {!['presentations', 'share'].includes(step) && <Link className="button workspace-shortcut" href={`${base}/presentations${seriesQuery('presentations')}`}><Icon name="sparkle" />Generate presentation</Link>}
-    </div>
-    <StepBar current={step} steps={steps.map(item => ({ path: item.path, label: item.label, href: `${base}/${item.path}${seriesQuery(item.path)}`, status: stepStatus(summary, item.path, workspace.active_output) }))} /></FramePortal>
-    {slides ? <WorkspaceDraftProvider enabled={central} workspaceId={workspaceId} projectId={projectId} canReadProfiles={actor.capabilities?.includes('cast.read') === true} project={draftProject} workspace={workspace} refreshRef={draftRefresh}>
-      {error && <ErrorNotice message={error} retry={reloadData} />}{stepBody}
-    </WorkspaceDraftProvider> : meta ? <WorkspaceDraftProvider enabled={central} workspaceId={workspaceId} projectId={projectId} canReadProfiles={actor.capabilities?.includes('cast.read') === true} project={draftProject} workspace={workspace} refreshRef={draftRefresh}>
-      <PageFrame inline className="workspace-frame" panel={{ title: meta.title, subtitle: meta.subtitle, label: `${meta.title} panel`, wide: true, body: <>{error && <ErrorNotice message={error} retry={reloadData} />}<Reveal replay={step} className="step-reveal">{stepBody}</Reveal></> }}>
-        <LiveStage />
-      </PageFrame>
-    </WorkspaceDraftProvider> : <>{error && <ErrorNotice message={error} retry={reloadData} />}{stepBody}</>}
-  </>;
-}
-
-const nextSteps = [{ path: 'specs', tag: 'Specs', body: 'Add or correct roles, requirements and slots from the brief.', action: 'Review specs' }, { path: 'cast', tag: 'Cast', body: 'Add people on each slide and choose Main, Option or Backup.', action: 'Open cast' }, { path: 'presentations', tag: 'Presentation', body: 'Generate a saved version and download its PDF.', action: 'Open presentation' }];
-// Summary-backed wording replaces the generic hint only when its count is known.
-function nextStepBody(path: string, summary: WorkspaceSummary | null, output: 'selection' | 'shortlist', unpublished: boolean): { body: string; tone?: 'warn' | 'ok' } | null {
-  if (!summary) return null;
-  if (path === 'specs' && summary.roles_needing_clarification) return { body: `${plural(summary.roles_needing_clarification, 'role needs', 'roles need')} clarification or a confirmed headcount.`, tone: 'warn' };
-  if (path === 'cast' && summary.unreviewed_candidate_count) return { body: `${plural(summary.unreviewed_candidate_count, 'profile is', 'profiles are')} not yet Reviewed.`, tone: 'warn' };
-  if (path === 'cast' && summary.open_slot_count) return { body: `${plural(summary.open_slot_count, 'slot has', 'slots have')} no candidate yet. Open slots stay Pending in a presentation.`, tone: 'warn' };
-  if (path === 'presentations') {
-    const ready = summary.latest_ready_versions.filter(item => item.output_type === output);
-    const label = output === 'selection' ? 'Cast Selection' : 'Cast Shortlist';
-    if (ready.length === 1) return { body: `${label} v${ready[0].version_no} is saved${unpublished ? ' · later changes are not in a saved version yet' : ''}.`, tone: unpublished ? 'warn' : 'ok' };
-    if (!ready.length) return { body: `No ${label} version saved yet. Generate one when the casting is ready.` };
-  }
-  return null;
-}
-function NextSteps({ base, summary, output, unpublished }: { base: string; summary: WorkspaceSummary | null; output: 'selection' | 'shortlist'; unpublished: boolean }) {
-  // Whole-workspace counts only; an unknown count says so instead of showing zero.
-  const tiles = [{ label: 'Candidates', value: summary?.project_candidate_count, unit: 'in project' }, { label: 'Assigned', value: summary?.assignment_count[output], unit: output === 'selection' ? 'in Cast Selection' : 'in Cast Shortlist' },
-    { label: 'Open slots', value: summary?.open_slot_count, unit: 'Pending' }, { label: 'To clarify', value: summary?.roles_needing_clarification, unit: 'roles' }];
-  return <section className="panel" aria-labelledby="next-steps-heading"><header className="panel-header"><h2 id="next-steps-heading">Next up</h2><span className="small muted">Nothing here blocks you — missing information stays visible as “Not provided”.</span></header>
-    <dl className="next-up-tiles">{tiles.map(tile => <div key={tile.label}><dt>{tile.label}</dt><dd>{typeof tile.value === 'number' ? <><strong>{tile.value}</strong>{tile.unit}</> : 'Not available'}</dd></div>)}</dl>
-    <ul className="next-steps">{nextSteps.map(item => { const known = nextStepBody(item.path, summary, output, unpublished); return <li key={item.path}><span className={`badge ${known?.tone === 'warn' ? 'badge-warn' : known?.tone === 'ok' ? 'badge-ok' : 'badge-outline'}`}>{item.tag}</span><span>{known?.body ?? item.body}</span><Link className="button button-quiet button-small" href={`${base}/${item.path}`}>{item.action}<Icon name="arrow" /></Link></li>; })}</ul></section>;
+      <LogoPanel key={workspace.id} actorId={actor.id} workspace={workspace} clientLogoAssetId={project.client_logo_asset_id} canWrite={canWrite} canUpload={canUpload} onSaved={next => setWorkspace(next)} onDirtyChange={logoChanged} />
+    </div></>;
+  return <WorkspaceDraftProvider enabled={central} workspaceId={workspaceId} projectId={projectId} canReadProfiles={actor.capabilities?.includes('cast.read') === true} project={draftProject} workspace={workspace} refreshRef={draftRefresh} output={lane}>
+    <CommandProvider canWrite={canWrite} onChanged={workspaceChanged}>
+      <WorkspaceEditor lane={lane} base={base} project={project} workspace={workspace} actor={actor} storageOrigin={storageOrigin} canWrite={canWrite}
+        header={header} notice={error ? <ErrorNotice message={error} retry={reloadData} /> : undefined}
+        onProjectSaved={projectSaved} onWorkspaceSaved={next => { setWorkspace(next); draftRefresh.current?.(); }} onWorkspaceChanged={workspaceChanged} onLaneChosen={laneChosen} />
+    </CommandProvider>
+  </WorkspaceDraftProvider>;
 }
