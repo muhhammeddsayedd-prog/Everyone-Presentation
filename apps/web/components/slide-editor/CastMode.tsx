@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useMemo, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from 'react';
-import type { LibraryCandidate, WorkspaceCandidateAdded } from '@eps/domain';
+import type { CandidateFacts, LibraryCandidate, WorkspaceCandidateAdded } from '@eps/domain';
 import type { Assignment } from '../../../../packages/domain/src/casting-types';
 import { api, errorMessage, type Actor } from '../api';
 import { CandidateDetailView } from '../CandidateDetailView';
+import { CandidatePortrait } from '../CandidatePortrait';
 import { Icon } from '../Icon';
 import { useConfirm } from '../ui/Confirm';
 import { WorkspaceCandidatesView } from '../WorkspaceCandidatesView';
@@ -188,8 +189,8 @@ function PeoplePicker({ context, roleId, slotId, slotLabel, onDone, onPeople }: 
     <label className="se-search"><Icon name="search" /><span className="sr-only">Search people</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder={tab === 'project' ? 'Filter by name or casting ID' : 'Search the Cast Library'} autoFocus /></label>
     {tab === 'project' ? <ul className="se-list se-people">{pool.slice(0, 40).map(({ item, profile, fit }) => { const label = fitLabel(fit); const picture = poolPicture(item); return <li key={item.id}>
       <button type="button" className="se-list-item" disabled={commands.busy} onClick={() => add(item.id, profile?.facts.name ?? 'This person')}>
-        <span className="se-avatar">{picture ? <img src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : <Icon name="people" />}</span>
-        <span className="se-person"><b>{profile?.facts.name ?? 'Loading…'}</b><span className="small muted">{[profile?.facts.age_or_range, profile?.facts.city, profile?.facts.casting_id].filter(Boolean).join(' · ') || ' '}</span></span>
+        <span className="se-avatar">{picture ? <img src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : <CandidatePortrait candidateId={item.candidate_id} name={profile?.facts.name ?? null} />}</span>
+        <span className="se-person"><b>{profile?.facts.name ?? 'Loading…'}</b><span className="small muted">{personDetails(profile?.facts) || ' '}</span></span>
         {label && <span className={`se-fit${fit.met === fit.total ? ' se-fit-all' : ''}`} title={fit.missed.length ? `Does not meet: ${fit.missed.join(', ')}` : undefined}>{label}</span>}<span className="se-add">Add</span></button></li>; })}
       {!pool.length && <li className="small muted">{source.pool.length ? 'Everyone in the project is already on this slide, or no name matches.' : 'Nobody is in the project yet. Search the Cast Library or upload.'}</li>}</ul>
       : <LibraryResults query={query} context={context} roleId={roleId} slotId={slotId} slotLabel={slotLabel} position={position} onDone={onDone} />}
@@ -197,6 +198,13 @@ function PeoplePicker({ context, roleId, slotId, slotLabel, onDone, onPeople }: 
       <div className="segmented" role="group" aria-label="Position">{(['main', 'option', 'backup'] as const).map(value => <button key={value} type="button" aria-pressed={position === value} onClick={() => setPos(value)}>{WORD[value]}</button>)}</div>
       <button type="button" className="button button-small button-quiet" onClick={() => { onDone(); onPeople(); }}><Icon name="upload" />Upload or manage</button></div>
   </div>;
+}
+
+/** The facts that matter when casting: age, gender, height, city and languages. Never the internal casting ID. */
+function personDetails(facts: CandidateFacts | null | undefined) {
+  if (!facts) return '';
+  const gender = facts.stated_gender?.trim(); const languages = facts.languages.filter(Boolean).slice(0, 2).join(', ');
+  return [facts.age_or_range, gender ? gender[0]!.toUpperCase() + gender.slice(1) : null, facts.height_measurements, facts.city, languages].filter(Boolean).join(' · ');
 }
 
 function LibraryResults({ query, context, roleId, slotId, slotLabel, position, onDone }: { query: string; context: CastingContext; roleId: string; slotId: string; slotLabel: string; position: Position; onDone: () => void }) {
@@ -221,7 +229,8 @@ function LibraryResults({ query, context, roleId, slotId, slotLabel, position, o
   if (state === 'error') return <p className="small text-warn" role="alert">{error}</p>;
   return <ul className="se-list se-people" aria-busy={state === 'loading'}>{items.map(candidate => <li key={candidate.id}>
     <button type="button" className="se-list-item" disabled={commands.busy} onClick={() => place(candidate)}>
-      <span className="se-person"><b>{candidate.facts.name ?? 'Unnamed person'}</b><span className="small muted">{[candidate.facts.age_or_range, candidate.facts.city, candidate.facts.casting_id].filter(Boolean).join(' · ') || ' '}{candidate.membership ? ' · in project' : ''}</span></span><span className="se-add">Add</span></button></li>)}
+      <span className="se-avatar"><CandidatePortrait candidateId={candidate.id} name={candidate.facts.name} hint={{ photo: candidate.portrait_photo, frameAssetId: candidate.portrait_frame_asset_id }} /></span>
+      <span className="se-person"><b>{candidate.facts.name ?? 'Unnamed person'}</b><span className="small muted">{[personDetails(candidate.facts), candidate.membership ? 'In project' : ''].filter(Boolean).join(' · ') || ' '}</span></span><span className="se-add">Add</span></button></li>)}
     {state === 'idle' && !items.length && <li className="small muted">No one matches. Try another name or casting ID.</li>}</ul>;
 }
 

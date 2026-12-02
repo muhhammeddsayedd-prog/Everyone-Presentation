@@ -160,6 +160,7 @@
   .se-search { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border: 1px solid var(--color-border-strong); border-radius: 14px; background: var(--color-surface-2); }
   .se-search input { flex: 1; min-width: 0; border: 0; background: none; color: inherit; font: inherit; outline: none; }
   .se-search:focus-within { border-color: var(--color-accent); }
+  .se-search input:focus, .se-search input:focus-visible { border: 0; outline: none; box-shadow: none; }
   .se-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
   .se-people { max-height: 280px; overflow: auto; }
   .se-list-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -245,9 +246,10 @@
   .se-tray-empty { padding: 10px; }
   .se-fit { justify-self: start; display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 99px; background: var(--color-surface-3); color: var(--color-text-secondary); font-size: 10.5px; white-space: nowrap; }
   .se-fit-all { background: rgb(0 205 109 / .16); color: var(--color-accent); }
-  .se-avatar { display: grid; place-items: center; flex: none; width: 38px; height: 46px; overflow: hidden; border-radius: 9px; background: var(--color-surface-3); color: var(--color-text-muted); }
+  .se-avatar { position: relative; display: grid; place-items: center; flex: none; width: 38px; height: 46px; overflow: hidden; border-radius: 9px; background: var(--color-surface-3); color: var(--color-text-muted); }
   .se-avatar img { width: 100%; height: 100%; object-fit: cover; }
   .se-avatar .icon { width: 16px; height: 16px; }
+  .se-avatar .library-portrait-initial { font-size: 15px; }
 
   @media (max-width: 1100px) {
     .slide-editor, .slide-editor[data-rail="collapsed"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: auto; min-height: calc(100dvh - var(--se-top, 240px)); }
