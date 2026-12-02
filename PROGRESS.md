@@ -1,5 +1,12 @@
 # Everyone Presentation Studio - current English-output rollout
 
+## Cycle 11 — presentation lanes, no step bar (2026-12-02, branch cycle11/slide-editor)
+- Status: implemented_unverified for release. Preview only; m39 not applied to the cloud.
+- Commits: bf8564cd (lane data model + m39 local), 4f0894e1 (one workspace: Shortlist · Selection · Final lanes, every action on the slides or in the top band).
+- Evidence: unit 620/620; contracts 13/13; central 224/224; worker 316 pass/6 skipped; m39 replica DB test 18/18; e2e slide-editor-* 42/42. Nine step-bar/panel e2e tests fail by design (listed in the handoff).
+- Preview: https://everyone-presentation-slides.vercel.app → dpl_2F7yKzhhNUUWk2qixa9SaPLoNBVe (rollback pilot-owj8f2v3s). Not yet checked signed in.
+- Next: owner check on the preview; on approval apply m39 (and m37 with 1.4.4) live, release the worker, retire the step-bar specs. Handoff: tracking/handoffs/2026-12-02-cycle11-presentation-lanes.md.
+
 ## Cycle 10 — consistent portrait framing, template 1.4.3 + m29 (2026-11-29, branch cycle10/consistent-portraits)
 
 Status: **partly released 2026-11-29 (owner approved):** pushed; m29 live (history 66, framing switched off); n8n WF02 updated; staging web `dpl_ABQ23TdF…`. **Worker not deployed:** the production worker has been down since 2026-11-28 00:07 UTC because its DB login expired (pre-existing); renewing it needs owner approval. Framing stays off until then. Uncommitted in worktree `EPS-c9-verify`, based on d4d3be3e.

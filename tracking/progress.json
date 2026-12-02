@@ -1,6 +1,6 @@
 {
   "pack_version": "1.0",
-  "updated_at": "2026-11-29T00:00:00Z",
+  "updated_at": "2026-12-02T20:30:00Z",
   "implementation_started": true,
   "current_milestone": "M07",
   "current_pilot": {
@@ -16585,5 +16585,39 @@
     },
     "hosted": "none applied; Phase 6 awaits owner approval",
     "handoff": "tracking/handoffs/2026-11-29-cycle10-consistent-portraits.md"
+  },
+  "cycle11_presentation_lanes": {
+    "status": "implemented_unverified",
+    "branch": "cycle11/slide-editor",
+    "commits": [
+      "bf8564cd",
+      "4f0894e1"
+    ],
+    "decision": "No step bar; lanes Shortlist (all active) ⊇ Selection (picked) ⊇ Final (picked Main+Backup); each lane its own series.",
+    "migration": {
+      "file": "supabase/migrations/20261203120000_m39_presentation_lanes.sql",
+      "applied_cloud": false,
+      "replica_test": "tests/db/cycle11/m39-presentation-lanes.sql 18/18"
+    },
+    "tests": {
+      "unit": "620/620",
+      "contracts": "13/13",
+      "central": "224/224",
+      "worker": "316 pass, 6 skipped",
+      "e2e_slide_editor": "42/42",
+      "failing_by_design": [
+        "foundation",
+        "summary-contracts-ui",
+        "presentation-first-p3",
+        "presentation-ui"
+      ]
+    },
+    "preview": {
+      "alias": "https://everyone-presentation-slides.vercel.app",
+      "deployment": "dpl_2F7yKzhhNUUWk2qixa9SaPLoNBVe",
+      "rollback": "pilot-owj8f2v3s",
+      "signed_in_check": false
+    },
+    "handoff": "tracking/handoffs/2026-12-02-cycle11-presentation-lanes.md"
   }
 }
