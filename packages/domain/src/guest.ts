@@ -113,7 +113,7 @@ export function externalVersionDto(value: unknown): ExternalPresentationVersion 
   return projected(() => {
     const contextual = hasPresentationContext((value as { template_version?: unknown } | null)?.template_version);
     const row = guestRecord(value, ['id', 'series_id', 'version_no', 'title', 'output_type', 'status', 'slides', 'created_at', 'download_enabled', 'cover', 'template_version', 'template_content_hash', ...(contextual ? ['presentation', 'presentation_role_keys'] : [])]);
-    if (row.status !== 'ready' || !['selection', 'shortlist'].includes(row.output_type as string)) invalid();
+    if (row.status !== 'ready' || !['selection', 'shortlist', 'final'].includes(row.output_type as string)) invalid();
     const slides = array(row.slides, 1000).map(parseVersionSlide); const id = guestIdentifier(row.id);
     if (slides.length < 2 || slides[0].kind !== 'cover' || slides.slice(1).some(slide => slide.kind === 'cover')
       || slides.some((slide, n) => slide.version_id !== id || slide.order !== n) || new Set(slides.map(slide => slide.id)).size !== slides.length) invalid();
@@ -121,9 +121,9 @@ export function externalVersionDto(value: unknown): ExternalPresentationVersion 
     const cover = guestRecord(row.cover, ['project_name', 'client_name', 'title', 'output_type', 'logo_asset_id', 'logo_placement', ...(agencySelected ? ['agency_logo_asset_id'] : [])]);
     if (cover.output_type !== row.output_type || cover.title !== row.title || !['cover', 'every_slide'].includes(cover.logo_placement as string)
       || typeof row.template_content_hash !== 'string' || !/^[a-f0-9]{64}$/u.test(row.template_content_hash)) invalid();
-    return { id, series_id: guestIdentifier(row.series_id), version_no: guestInteger(row.version_no), title: guestText(row.title), output_type: row.output_type as 'selection' | 'shortlist',
+    return { id, series_id: guestIdentifier(row.series_id), version_no: guestInteger(row.version_no), title: guestText(row.title), output_type: row.output_type as 'selection' | 'shortlist' | 'final',
       status: 'ready', slides, created_at: guestTimestamp(row.created_at), download_enabled: bool(row.download_enabled),
-      cover: { project_name: guestText(cover.project_name), client_name: nullableText(cover.client_name), title: guestText(cover.title), output_type: cover.output_type as 'selection' | 'shortlist',
+      cover: { project_name: guestText(cover.project_name), client_name: nullableText(cover.client_name), title: guestText(cover.title), output_type: cover.output_type as 'selection' | 'shortlist' | 'final',
         logo_asset_id: nullableId(cover.logo_asset_id), logo_placement: cover.logo_placement as 'cover' | 'every_slide', ...(agencySelected ? { agency_logo_asset_id: guestIdentifier(cover.agency_logo_asset_id) } : {}) },
       template_version: guestText(row.template_version, 200, true), template_content_hash: row.template_content_hash, ...(contextual ? context(row, slides.length - 1) : {}) };
   });

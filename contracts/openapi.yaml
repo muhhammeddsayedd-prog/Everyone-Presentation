@@ -3899,6 +3899,7 @@ paths:
           enum:
           - selection
           - shortlist
+          - final
       - *id002
       - *id003
     post:
@@ -13911,6 +13912,7 @@ components:
           enum:
           - selection
           - shortlist
+          - final
         row_version:
           $ref: '#/components/schemas/RowVersion'
         draft_revision:
@@ -13947,6 +13949,7 @@ components:
           enum:
           - selection
           - shortlist
+          - final
       required:
       - project_id
       - initial_output
@@ -13975,6 +13978,7 @@ components:
           enum:
           - selection
           - shortlist
+          - final
       required:
       - row_version
     SourceReference:
@@ -15192,6 +15196,7 @@ components:
         position:
           $ref: '#/components/schemas/Position'
         shortlist_included:
+          description: Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup assignments.
           type: boolean
         presentation_notes:
           $ref: '#/components/schemas/NullableText'
@@ -15230,6 +15235,7 @@ components:
         workspace_candidate_id:
           $ref: '#/components/schemas/Id'
         shortlist_included:
+          description: Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup assignments.
           type: boolean
           default: false
         presentation_notes:
@@ -15254,6 +15260,7 @@ components:
           - option
           - backup
         shortlist_included:
+          description: Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup assignments.
           type: boolean
         presentation_notes:
           $ref: '#/components/schemas/NullableText'
@@ -15476,6 +15483,7 @@ components:
           enum:
           - selection
           - shortlist
+          - final
         candidate_slide_count:
           type: integer
         pending_slide_count:
@@ -15757,6 +15765,7 @@ components:
           enum:
           - selection
           - shortlist
+          - final
         audience_preset_id:
           $ref: '#/components/schemas/Id'
         audience_snapshot:
@@ -15815,6 +15824,7 @@ components:
           enum:
           - selection
           - shortlist
+          - final
         audience_preset_id:
           description: Explicit review context. Omit it for an ordinary series, which uses the configured default review audience (AUDIENCE_DEFAULT_REQUIRED
             when none is configured).
@@ -16070,6 +16080,7 @@ components:
           enum:
           - selection
           - shortlist
+          - final
         status:
           type: string
           const: ready
@@ -17422,6 +17433,7 @@ components:
           enum:
           - selection
           - shortlist
+          - final
         logo_asset_id:
           anyOf:
           - *id008
@@ -17773,9 +17785,15 @@ components:
           properties:
             selection: *id037
             shortlist: *id037
+            final:
+              description: Picked Main and Backup assignments (Final lane). Null when the database predates the lanes migration (m39).
+              anyOf:
+              - *id037
+              - type: 'null'
           required:
           - selection
           - shortlist
+          - final
         latest_ready_versions:
           type: array
           maxItems: 1000
@@ -17788,6 +17806,7 @@ components:
                 enum:
                 - selection
                 - shortlist
+                - final
                 type: string
               version_no: *id039
             required:

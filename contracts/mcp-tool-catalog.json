@@ -988,7 +988,8 @@
                 "type": "string",
                 "enum": [
                   "selection",
-                  "shortlist"
+                  "shortlist",
+                  "final"
                 ]
               },
               "row_version": {
@@ -1077,7 +1078,8 @@
                 "type": "string",
                 "enum": [
                   "selection",
-                  "shortlist"
+                  "shortlist",
+                  "final"
                 ]
               }
             },
@@ -1202,7 +1204,8 @@
                 "type": "string",
                 "enum": [
                   "selection",
-                  "shortlist"
+                  "shortlist",
+                  "final"
                 ]
               },
               "row_version": {
@@ -1390,7 +1393,8 @@
                 "type": "string",
                 "enum": [
                   "selection",
-                  "shortlist"
+                  "shortlist",
+                  "final"
                 ]
               },
               "row_version": {
@@ -1510,7 +1514,8 @@
                 "type": "string",
                 "enum": [
                   "selection",
-                  "shortlist"
+                  "shortlist",
+                  "final"
                 ]
               }
             },
@@ -1634,7 +1639,8 @@
                 "type": "string",
                 "enum": [
                   "selection",
-                  "shortlist"
+                  "shortlist",
+                  "final"
                 ]
               },
               "row_version": {
@@ -12923,7 +12929,8 @@
             "type": "string",
             "enum": [
               "selection",
-              "shortlist"
+              "shortlist",
+              "final"
             ]
           },
           "cursor": {
@@ -12997,6 +13004,7 @@
                 "$ref": "#/$defs/Position"
               },
               "shortlist_included": {
+                "description": "Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup assignments.",
                 "type": "boolean"
               },
               "presentation_notes": {
@@ -13200,6 +13208,7 @@
                 "$ref": "#/$defs/Id"
               },
               "shortlist_included": {
+                "description": "Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup assignments.",
                 "type": "boolean",
                 "default": false
               },
@@ -13282,6 +13291,7 @@
                 "$ref": "#/$defs/Position"
               },
               "shortlist_included": {
+                "description": "Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup assignments.",
                 "type": "boolean"
               },
               "presentation_notes": {
@@ -13467,6 +13477,7 @@
                 ]
               },
               "shortlist_included": {
+                "description": "Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup assignments.",
                 "type": "boolean"
               },
               "presentation_notes": {
@@ -13711,6 +13722,7 @@
                 "$ref": "#/$defs/Position"
               },
               "shortlist_included": {
+                "description": "Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup assignments.",
                 "type": "boolean"
               },
               "presentation_notes": {
@@ -13964,6 +13976,7 @@
                 "$ref": "#/$defs/Position"
               },
               "shortlist_included": {
+                "description": "Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup assignments.",
                 "type": "boolean"
               },
               "presentation_notes": {
@@ -14353,6 +14366,7 @@
                 "$ref": "#/$defs/Position"
               },
               "shortlist_included": {
+                "description": "Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup assignments.",
                 "type": "boolean"
               },
               "presentation_notes": {
@@ -14955,7 +14969,8 @@
                 "type": "string",
                 "enum": [
                   "selection",
-                  "shortlist"
+                  "shortlist",
+                  "final"
                 ]
               },
               "row_version": {
@@ -15023,7 +15038,8 @@
             "type": "string",
             "enum": [
               "selection",
-              "shortlist"
+              "shortlist",
+              "final"
             ]
           }
         },
@@ -15106,7 +15122,8 @@
                 "type": "string",
                 "enum": [
                   "selection",
-                  "shortlist"
+                  "shortlist",
+                  "final"
                 ]
               },
               "logo_asset_id": {
@@ -15702,7 +15719,8 @@
                 "type": "string",
                 "enum": [
                   "selection",
-                  "shortlist"
+                  "shortlist",
+                  "final"
                 ]
               },
               "candidate_slide_count": {
@@ -16937,7 +16955,8 @@
             "type": "string",
             "enum": [
               "selection",
-              "shortlist"
+              "shortlist",
+              "final"
             ]
           },
           "cursor": {
@@ -17071,7 +17090,8 @@
                 "type": "string",
                 "enum": [
                   "selection",
-                  "shortlist"
+                  "shortlist",
+                  "final"
                 ]
               },
               "audience_preset_id": {
@@ -17239,7 +17259,8 @@
                 "type": "string",
                 "enum": [
                   "selection",
-                  "shortlist"
+                  "shortlist",
+                  "final"
                 ]
               },
               "audience_preset_id": {
@@ -17342,7 +17363,8 @@
                 "type": "string",
                 "enum": [
                   "selection",
-                  "shortlist"
+                  "shortlist",
+                  "final"
                 ]
               },
               "audience_preset_id": {
@@ -17580,7 +17602,8 @@
                 "type": "string",
                 "enum": [
                   "selection",
-                  "shortlist"
+                  "shortlist",
+                  "final"
                 ]
               },
               "audience_preset_id": {
@@ -17864,7 +17887,8 @@
                 "type": "string",
                 "enum": [
                   "selection",
-                  "shortlist"
+                  "shortlist",
+                  "final"
                 ]
               },
               "audience_preset_id": {
@@ -18333,7 +18357,8 @@
                 "type": "string",
                 "enum": [
                   "selection",
-                  "shortlist"
+                  "shortlist",
+                  "final"
                 ]
               },
               "logo_asset_id": {
@@ -19208,7 +19233,8 @@
                 "type": "string",
                 "enum": [
                   "selection",
-                  "shortlist"
+                  "shortlist",
+                  "final"
                 ]
               },
               "logo_asset_id": {
@@ -25720,11 +25746,25 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "final": {
+                    "description": "Picked Main and Backup assignments (Final lane). Null when the database predates the lanes migration (m39).",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
                   "selection",
-                  "shortlist"
+                  "shortlist",
+                  "final"
                 ]
               },
               "latest_ready_versions": {
@@ -25742,7 +25782,8 @@
                     "output_type": {
                       "enum": [
                         "selection",
-                        "shortlist"
+                        "shortlist",
+                        "final"
                       ],
                       "type": "string"
                     },

@@ -1,6 +1,6 @@
 import { projectReviewSlides } from '../../../../packages/domain/src/review.ts';
 import type { PortraitSubjectState } from './usePortraitFraming';
-import { slideWordingFields, type Assignment, type CastingOutput } from '../../../../packages/domain/src/casting-types.ts';
+import { inCastingOutput, slideWordingFields, type Assignment, type CastingOutput } from '../../../../packages/domain/src/casting-types.ts';
 import type { Candidate, CandidateMedia, WorkspaceCandidate } from '../../../../packages/domain/src/candidate-types.ts';
 import type { PresentationContext, PresentationScene, ReviewFields, ReviewProjectionInput, ReviewSlide, TemplateIdentity, WorkspaceReview } from '../../../../packages/domain/src/review-types.ts';
 import type { Scene, SceneOccurrence } from '../../../../packages/domain/src/scenes-types.ts';
@@ -121,7 +121,7 @@ export function buildDraftReview(source: DraftSource, overlay: DraftOverlay, con
     sort_order: role.sort_order, archived: role.archived, requirements: has(overlay, draftKey.roleRequirements(role.id)) ? overlay[draftKey.roleRequirements(role.id)] as RoleRequirements : role.requirements }));
   const slots = source.slots.map(slot => ({ id: slot.id, role_id: slot.role_id, label: textOr(overlay, draftKey.slotLabel(slot.id), slot.label) ?? '', sort_order: slot.sort_order, archived: slot.archived }));
   const assignments = source.assignments.map(row => has(overlay, draftKey.presentationNotes(row.id)) ? { ...row, presentation_notes: textOr(overlay, draftKey.presentationNotes(row.id), row.presentation_notes) } : row);
-  const included = new Set(assignments.filter(row => !row.archived && (context.output === 'selection' || row.shortlist_included)).map(row => row.workspace_candidate_id));
+  const included = new Set(assignments.filter(row => !row.archived && inCastingOutput(context.output, row)).map(row => row.workspace_candidate_id));
   const media: ReviewProjectionInput['media'] = [];
   const pool = source.pool.map(row => {
     const material = has(overlay, draftKey.material(row.id)) ? overlay[draftKey.material(row.id)] as DraftMaterial : { mediaId: row.selected_candidate_media_id, frames: row.selected_frame_asset_ids };

@@ -35,7 +35,7 @@ export function workspaceDto(value: unknown): Workspace {
   return { ...workspaceShape(rest), agency_logo_asset_id: (agency as string | null | undefined) ?? null };
 }
 function workspaceShape(value: unknown): Omit<Workspace, 'agency_logo_asset_id'> {
-  return structuredClone(shape(value, { id, project_id: id, module: choice('casting'), title: text, logo_asset_id: nullable(id), logo_placement: choice('cover', 'every_slide'), active_output: choice('selection', 'shortlist'), row_version: version, draft_revision: count, has_unpublished_changes: boolean, created_at: date, updated_at: date })) as unknown as Omit<Workspace, 'agency_logo_asset_id'>;
+  return structuredClone(shape(value, { id, project_id: id, module: choice('casting'), title: text, logo_asset_id: nullable(id), logo_placement: choice('cover', 'every_slide'), active_output: choice('selection', 'shortlist', 'final'), row_version: version, draft_revision: count, has_unpublished_changes: boolean, created_at: date, updated_at: date })) as unknown as Omit<Workspace, 'agency_logo_asset_id'>;
 }
 export function audienceDto(value: unknown): AudiencePreset {
   const object = shape(value, { id, key: text, label: text, scope: choice('internal', 'external'), settings: field => { shape(field, {}); return true; }, archived: boolean, row_version: version });

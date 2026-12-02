@@ -1,4 +1,5 @@
 import { DomainError, type Actor } from './types.ts';
+import { isCastingOutput } from './casting-types.ts';
 
 /** Finite response budget; overflow fails rather than silently dropping series. */
 export const WORKSPACE_SUMMARY_SERIES_LIMIT = 1000;
@@ -11,8 +12,9 @@ export interface WorkspaceSummary {
   /** Unknown without cast.read; zero means an authorized count found none. */
   unreviewed_candidate_count: number | null;
   open_slot_count: number;
-  assignment_count: { selection: number; shortlist: number };
-  latest_ready_versions: { series_id: string; output_type: 'selection' | 'shortlist'; version_no: number }[];
+  /** Lane sizes. `final` is null when the database predates m39 (counts translated from the old two-output shape). */
+  assignment_count: { shortlist: number; selection: number; final: number | null };
+  latest_ready_versions: { series_id: string; output_type: 'selection' | 'shortlist' | 'final'; version_no: number }[];
   /** Review issues require a specific series/output/audience; unavailable here. */
   review_issue_count: null;
 }
@@ -45,22 +47,25 @@ export function parseWorkspaceSummary(value: unknown, expectedWorkspaceId?: stri
     'project_candidate_count', 'unreviewed_candidate_count', 'open_slot_count', 'assignment_count', 'latest_ready_versions', 'review_issue_count']);
   const workspaceId = identifier(row.workspace_id);
   if (expectedWorkspaceId !== undefined && workspaceId !== expectedWorkspaceId || row.review_issue_count !== null) invalid();
-  const assignments = object(row.assignment_count, ['selection', 'shortlist']);
-  const selection = integer(assignments.selection), shortlist = integer(assignments.shortlist);
+  const lanes = row.assignment_count && typeof row.assignment_count === 'object' && Object.hasOwn(row.assignment_count, 'final');
+  const assignments = object(row.assignment_count, lanes ? ['shortlist', 'selection', 'final'] : ['selection', 'shortlist']);
+  // Before m39 'selection' counted every active assignment and 'shortlist' the flagged ones.
+  const shortlist = integer(lanes ? assignments.shortlist : assignments.selection), selection = integer(lanes ? assignments.selection : assignments.shortlist);
+  const final = lanes ? integer(assignments.final) : null;
   const candidateCount = integer(row.project_candidate_count);
   const unreviewed = row.unreviewed_candidate_count === null ? null : integer(row.unreviewed_candidate_count);
-  if (shortlist > selection || unreviewed !== null && unreviewed > candidateCount) invalid();
+  if (selection > shortlist || final !== null && final > selection || unreviewed !== null && unreviewed > candidateCount) invalid();
   if (!Array.isArray(row.latest_ready_versions) || row.latest_ready_versions.length > WORKSPACE_SUMMARY_SERIES_LIMIT) invalid();
   let previous = '';
   const latest = row.latest_ready_versions.map((value): WorkspaceSummary['latest_ready_versions'][number] => {
     const ready = object(value, ['series_id', 'output_type', 'version_no']);
     const id = identifier(ready.series_id);
-    if (id <= previous || ready.output_type !== 'selection' && ready.output_type !== 'shortlist') invalid();
+    if (id <= previous || !isCastingOutput(ready.output_type)) invalid();
     previous = id;
     return { series_id: id, output_type: ready.output_type, version_no: integer(ready.version_no, 1) };
   });
   return { workspace_id: workspaceId, row_version: integer(row.row_version, 1), draft_revision: integer(row.draft_revision),
     roles_needing_clarification: integer(row.roles_needing_clarification), project_candidate_count: candidateCount,
     unreviewed_candidate_count: unreviewed, open_slot_count: integer(row.open_slot_count),
-    assignment_count: { selection, shortlist }, latest_ready_versions: latest, review_issue_count: null };
+    assignment_count: { shortlist, selection, final }, latest_ready_versions: latest, review_issue_count: null };
 }

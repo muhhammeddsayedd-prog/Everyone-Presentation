@@ -3,7 +3,19 @@ import type { Role, Slot, WorkingSlot } from './specs-types.ts';
 import type { ReorderWorkspace } from './role-order.ts';
 
 export type AssignmentPosition = 'option' | 'main' | 'backup';
-export type CastingOutput = 'selection' | 'shortlist';
+export type CastingOutput = 'selection' | 'shortlist' | 'final';
+/** Lanes, widest first: Shortlist holds every active assignment, Selection the picked ones, Final the picked Main and Backup. */
+export const CASTING_OUTPUTS = ['shortlist', 'selection', 'final'] as const satisfies readonly CastingOutput[];
+export function isCastingOutput(value: unknown): value is CastingOutput { return value === 'shortlist' || value === 'selection' || value === 'final'; }
+/**
+ * Lane membership (owner decision 2026-12-02, m39). The stored column is still named
+ * `shortlist_included`; since m39 it means "picked for the Selection".
+ */
+export function inCastingOutput(output: CastingOutput, row: { shortlist_included: boolean; position: AssignmentPosition }): boolean {
+  if (output === 'shortlist') return true;
+  if (output === 'selection') return row.shortlist_included;
+  return row.shortlist_included && (row.position === 'main' || row.position === 'backup');
+}
 /** Serialized UTF-8 mutation budget; not a headcount or stored-field maximum. */
 export const castingRequestMaximumBytes = 65536;
 export const slideWordingFields = ['name_or_id', 'age_or_range', 'height_measurements', 'languages_accents',

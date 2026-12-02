@@ -38,11 +38,11 @@ function draft(): CastingDraft {
   workspace_candidates: ['one', 'two', 'three'].map(value => ({ id: `pool-${value}`, workspace_id: 'workspace', candidate_id: `candidate-${value}`, archived: false })), assignments: [] };
 }
 
-test('new assignments start Option; direct Shortlist is also Selection; existing choices are reused unchanged', () => {
+test('new assignments start Option; direct Selection is also Shortlist; existing choices are reused unchanged', () => {
   const before = draft(); const one = createAssignment(before, authority, 'workspace', { slot_id: 'slot-one', workspace_candidate_id: 'pool-one', expected_slot_row_version: 1, shortlist_included: true }, 'assignment-one');
   assert.equal(one.result.position, 'option'); assert.equal(one.result.shortlist_included, true);
   assert.equal(one.draft.slots[0].row_version, 2); assert.equal(one.draft.workspace.draft_revision, 2); assert.equal(before.assignments.length, 0);
-  assert.equal(assignmentsForOutput(one.draft, authority, 'selection').length, 1); assert.equal(assignmentsForOutput(one.draft, authority, 'shortlist').length, 1);
+  assert.equal(assignmentsForOutput(one.draft, authority, 'shortlist').length, 1); assert.equal(assignmentsForOutput(one.draft, authority, 'selection').length, 1);
   const reuse = createAssignment(one.draft, authority, 'workspace', { slot_id: 'slot-one', workspace_candidate_id: 'pool-one', expected_slot_row_version: 2, shortlist_included: false, presentation_notes: 'do not replace' }, 'unused-id');
   assert.equal(reuse.changed, false); assert.deepEqual(reuse.result, one.result); assert.equal(reuse.draft.assignments.length, 1);
 });
@@ -54,7 +54,7 @@ test('one person has independent per-role notes, position and shortlist; removin
   assert.deepEqual(edit.draft.workspace_candidates, before.workspace_candidates);
   const removed = removeAssignment(edit.draft, authority, 'a', { row_version: 2, reason: 'One role only' });
   assert.deepEqual(removed.result, { success: true, affected_ids: ['a'] }); assert.equal(removed.draft.assignments[0].archived, true);
-  assert.equal(assignmentsForOutput(removed.draft, authority, 'selection')[0].id, 'b');
+  assert.equal(assignmentsForOutput(removed.draft, authority, 'shortlist')[0].id, 'b');
   assert.deepEqual(removed.draft.workspace_candidates, before.workspace_candidates);
 });
 
@@ -68,7 +68,7 @@ test('Main replacement/clear are atomic plans with an exact inverse and do not c
   assert.deepEqual(main.result.undo?.restore_assignment_positions, [{ assignment_id: 'a', position: 'main' }, { assignment_id: 'b', position: 'option' }]);
   const clear = setSlotMain(main.draft, authority, 'slot-one', { assignment_id: null, expected_slot_row_version: 2, replacement_behavior: 'move_previous_to_backup' }, 'event-clear');
   assert.equal(clear.draft.assignments.filter(value => value.position === 'main').length, 0); assert.equal(clear.result.affected_assignments[0].position, 'backup');
-  assert.equal(assignmentsForOutput(clear.draft, authority, 'selection').length, 2);
+  assert.equal(assignmentsForOutput(clear.draft, authority, 'shortlist').length, 2);
 });
 
 test('current Main cannot be demoted by patch; its notes/shortlist can change; position-only no-op stays unchanged', () => {
@@ -131,15 +131,15 @@ test('cross-workspace/foreign relation, archived parent and current permission d
   assert.equal(before.assignments[0].row_version, 1);
 });
 
-test('explicit role/slot/assignment order and ID ties drive output; Main never grants Shortlist membership', () => {
+test('explicit role/slot/assignment order and ID ties drive output; Main never grants Selection membership', () => {
   const before = draft(); before.roles[0].sort_order = 2;
   before.assignments = [{ ...assignment('z-main', 'slot-one', 'pool-one', 'main'), sort_order: 5 },
     { ...assignment('a-option', 'slot-one', 'pool-two'), sort_order: 5, shortlist_included: true },
     { ...assignment('second-role', 'slot-two', 'pool-three'), shortlist_included: true }];
-  assert.deepEqual(assignmentsForOutput(before, authority, 'selection').map(row => row.id), ['second-role', 'a-option', 'z-main']);
-  assert.deepEqual(assignmentsForOutput(before, authority, 'shortlist').map(row => row.id), ['second-role', 'a-option']);
-  assert.deepEqual(parseAssignmentListOptions({ output_type: 'shortlist', cursor: 'opaque', limit: 100 }), { output_type: 'shortlist', cursor: 'opaque', limit: 100 });
-  for (const value of [{ limit: 101 }, { limit: '25' }, { output_type: ['selection'] }, { q: 'unpublished filter' }]) assert.throws(() => parseAssignmentListOptions(value), code('VALIDATION_FAILED'));
+  assert.deepEqual(assignmentsForOutput(before, authority, 'shortlist').map(row => row.id), ['second-role', 'a-option', 'z-main']);
+  assert.deepEqual(assignmentsForOutput(before, authority, 'selection').map(row => row.id), ['second-role', 'a-option']);
+  assert.deepEqual(parseAssignmentListOptions({ output_type: 'selection', cursor: 'opaque', limit: 100 }), { output_type: 'selection', cursor: 'opaque', limit: 100 });
+  for (const value of [{ limit: 101 }, { limit: '25' }, { output_type: ['shortlist'] }, { q: 'unpublished filter' }]) assert.throws(() => parseAssignmentListOptions(value), code('VALIDATION_FAILED'));
 });
 
 test('removal retains history; a new assignment is Option and does not resurrect the archived choices', () => {
@@ -148,7 +148,7 @@ test('removal retains history; a new assignment is Option and does not resurrect
   const fresh = createAssignment(removed.draft, authority, 'workspace', { slot_id: 'slot-one', workspace_candidate_id: 'pool-one', expected_slot_row_version: 2 }, 'fresh');
   assert.equal(fresh.draft.assignments.length, 2); assert.equal(fresh.draft.assignments[0].presentation_notes, 'Old choice');
   assert.equal(fresh.result.position, 'option'); assert.equal(fresh.result.shortlist_included, false); assert.equal(fresh.result.presentation_notes, null);
-  assert.deepEqual(assignmentsForOutput(fresh.draft, authority, 'selection').map(row => row.id), ['fresh']);
+  assert.deepEqual(assignmentsForOutput(fresh.draft, authority, 'shortlist').map(row => row.id), ['fresh']);
 });
 
 test('empty/no-op saves do not create revisions and a contributor needs no reusable-fact capability', () => {
@@ -173,9 +173,9 @@ test('valid Undo remains available to another permitted actor; revoked authority
 
 test('corrupt duplicate assignment or two-Main projections fail closed rather than emitting duplicate candidate pages', () => {
   const before = draft(); before.assignments = [assignment('a'), assignment('duplicate')];
-  assert.throws(() => assignmentsForOutput(before, authority, 'selection'), code('ASSIGNMENT_STATE_INVALID'));
+  assert.throws(() => assignmentsForOutput(before, authority, 'shortlist'), code('ASSIGNMENT_STATE_INVALID'));
   before.assignments = [assignment('a', 'slot-one', 'pool-one', 'main'), assignment('b', 'slot-one', 'pool-two', 'main')];
-  assert.throws(() => assignmentsForOutput(before, authority, 'selection'), code('ASSIGNMENT_STATE_INVALID'));
+  assert.throws(() => assignmentsForOutput(before, authority, 'shortlist'), code('ASSIGNMENT_STATE_INVALID'));
 });
 
 test('full reorder parser preserves optional scope intent and rejects key aliases rather than silently overwriting a scope', () => {

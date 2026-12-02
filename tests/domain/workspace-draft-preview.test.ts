@@ -32,7 +32,7 @@ function source(): DraftSource {
     media: { c1: [{ id: 'm1', candidate_id: 'c1', source_asset_id: 'video-1', preview_asset_id: null, transcript_asset_id: null, original_transcript: null, languages: [], available_frames: [frame('f1'), frame('f2'), frame('f3')], selected_frame_asset_ids: [], processing_issues: [], row_version: 1 }] },
   };
 }
-const context = { output: 'selection' as const, title: 'Cast Selection', templateVersion: '1.2.0' };
+const context = { output: 'shortlist' as const, title: 'Cast Shortlist', templateVersion: '1.2.0' };
 
 test('the draft follows the server review order and field rules: roles, slots and assignments by order; Pending slots; trimmed facts; saved wording', () => {
   const { review, notes } = buildDraftReview(source(), {}, context);
@@ -49,10 +49,10 @@ test('the draft follows the server review order and field rules: roles, slots an
   assert.equal(review.candidate_slide_count, 3); assert.equal(review.pending_slide_count, 1);
 });
 
-test('Shortlist keeps only explicitly included assignments; empty slots become Pending pages', () => {
-  const { review } = buildDraftReview(source(), {}, { ...context, output: 'shortlist', title: 'Cast Shortlist' });
+test('Selection keeps only picked assignments; empty slots become Pending pages', () => {
+  const { review } = buildDraftReview(source(), {}, { ...context, output: 'selection', title: 'Cast Selection' });
   assert.deepEqual(review.slides.map(slide => slide.assignment_id ?? `pending:${slide.slot_id}`), ['a1', 'pending:kid-1', 'pending:kid-2']);
-  assert.equal(review.cover.title, 'Cast Shortlist'); assert.equal(review.cover.output_type, 'shortlist');
+  assert.equal(review.cover.title, 'Cast Selection'); assert.equal(review.cover.output_type, 'selection');
 });
 
 test('unsaved panel edits reach the slide; clearing them restores the saved records', () => {

@@ -71,7 +71,7 @@ function source(scenes: PresentationScene[]): DraftSource {
     candidates: Object.fromEntries(['c1', 'c2', 'c3'].map(id => [id, { id, facts: facts(`Synthetic ${id}`), review_status: 'reviewed' as const, reviewed_at: stamp, reviewed_by: null, search_match: null, possible_duplicate: false, merged_into_candidate_id: null, archived: false, row_version: 1, created_at: stamp, updated_at: stamp }])),
     media: {}, scenes };
 }
-const deckOf = (scenes: PresentationScene[], templateVersion = '1.4.0') => stageDeck(buildDraftReview(source(scenes), {}, { output: 'selection', title: 'Cast Selection', templateVersion }).review);
+const deckOf = (scenes: PresentationScene[], templateVersion = '1.4.0') => stageDeck(buildDraftReview(source(scenes), {}, { output: 'shortlist', title: 'Cast Shortlist', templateVersion }).review);
 const scene = (id: string, links: Link[], extra: Partial<ListedScene> = {}) => listed(id, 0, links, extra);
 const mapped = (...rows: ListedScene[]) => toPresentationScenes(rows.map((row, n) => ({ ...row, sort_order: n })), new Set(['father', 'mother', 'kid']));
 

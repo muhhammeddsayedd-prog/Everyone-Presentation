@@ -10,3 +10,7 @@ sleep 2
 docker cp "$root/supabase/migrations/20261202120000_m38_role_cast_filters.sql" eps-c11-filters-replica:/tmp/m38.sql
 docker exec eps-c11-filters-replica psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -1 -f /tmp/m38.sql
 echo "replica ready with m38"
+# m39 presentation lanes (Shortlist ⊇ Selection ⊇ Final).
+docker cp "$root/supabase/migrations/20261203120000_m39_presentation_lanes.sql" eps-c11-filters-replica:/tmp/m39.sql
+docker exec eps-c11-filters-replica psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -1 -f /tmp/m39.sql
+echo "replica ready with m39"

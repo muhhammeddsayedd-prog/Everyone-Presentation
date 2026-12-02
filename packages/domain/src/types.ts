@@ -17,11 +17,11 @@ export interface Workspace {
   id: string; project_id: string; module: 'casting'; title: string; logo_asset_id: string | null;
   /** Agency logo shown lower left on the cover (template 1.4.2 and later); null when none is selected. */
   agency_logo_asset_id: string | null;
-  logo_placement: 'cover' | 'every_slide'; active_output: 'selection' | 'shortlist'; row_version: number;
+  logo_placement: 'cover' | 'every_slide'; active_output: 'selection' | 'shortlist' | 'final'; row_version: number;
   draft_revision: number; has_unpublished_changes: boolean; created_at: string; updated_at: string;
 }
-export interface WorkspaceCreate { project_id: string; initial_output: 'selection' | 'shortlist' }
-export interface WorkspacePatch { row_version: number; logo_asset_id?: string | null; agency_logo_asset_id?: string | null; logo_placement?: 'cover' | 'every_slide'; active_output?: 'selection' | 'shortlist' }
+export interface WorkspaceCreate { project_id: string; initial_output: 'selection' | 'shortlist' | 'final' }
+export interface WorkspacePatch { row_version: number; logo_asset_id?: string | null; agency_logo_asset_id?: string | null; logo_placement?: 'cover' | 'every_slide'; active_output?: 'selection' | 'shortlist' | 'final' }
 export interface AudiencePreset { id: string; key: string; label: string; scope: 'internal' | 'external'; settings: Record<string, never>; archived: boolean; row_version: number }
 export interface AudiencePresetCreate { key?: string; label: string; scope: 'internal' | 'external'; settings: Record<string, never> }
 export interface AudiencePresetPatch { row_version: number; label?: string; settings?: Record<string, never> }

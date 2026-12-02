@@ -1,5 +1,5 @@
 import { DomainError } from './types.ts';
-import { slideWordingFields } from './casting-types.ts';
+import { inCastingOutput, isCastingOutput, slideWordingFields } from './casting-types.ts';
 import type { CastingOutput } from './casting-types.ts';
 import type { AiSuggestionCreate, CastingRetirementUndo, ReviewFields, ReviewFitRequest, ReviewOptions, ReviewProjectionInput, ReviewSlide, SeriesCreate, SeriesListOptions, SeriesPatch } from './review-types.ts';
 import type { RoleRequirements } from './specs-types.ts';
@@ -17,7 +17,7 @@ function text(value: unknown, maximum = 65536): string {
   return value as string;
 }
 function id(value: unknown): string { const checked = text(value, 200); if (!checked || checked.trim() !== checked) invalid(); return checked; }
-function output(value: unknown): CastingOutput { if (value !== 'selection' && value !== 'shortlist') invalid(); return value; }
+function output(value: unknown): CastingOutput { if (!isCastingOutput(value)) invalid(); return value; }
 function revision(value: unknown): number { if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) invalid(); return value; }
 function bounded<T>(value: T): T { if (new TextEncoder().encode(JSON.stringify(value)).byteLength > 65536) invalid(); return value; }
 export const AI_SUGGESTION_FIELDS = Object.freeze({
@@ -86,7 +86,7 @@ export function projectReviewSlides(input: ReviewProjectionInput): ReviewSlide[]
   if (![roles, slots, assignments, input.pool, input.candidates, input.media].every(unique) || roles.some(row => row.workspace_id !== input.workspace_id)
     || slots.some(row => !roles.some(role => role.id === row.role_id)) || input.pool.some(row => row.workspace_id !== input.workspace_id)
     || assignments.some(row => row.workspace_id !== input.workspace_id || !slots.some(slot => slot.id === row.slot_id) || !input.pool.some(pool => pool.id === row.workspace_candidate_id))) state();
-  const included = assignments.filter(row => input.output_type === 'selection' || row.shortlist_included);
+  const included = assignments.filter(row => inCastingOutput(input.output_type, row));
   const activeKeys = assignments.map(row => `${row.slot_id}:${input.pool.find(pool => pool.id === row.workspace_candidate_id)!.candidate_id}`);
   if (new Set(activeKeys).size !== activeKeys.length || slots.some(slot => assignments.filter(row => row.slot_id === slot.id && row.position === 'main').length > 1)) state();
   const result: ReviewSlide[] = [];

@@ -173,9 +173,9 @@ function sections(review: DeckReview, roles: Role[]): Section[] {
  * slotPages; 1.4.3 = 1.4.2 with every portrait framed to the same face size and eye line; 1.4.2 = 1.4.1 plus an optional agency logo lower left on the cover): the 1.4.0 Floward cast shortlist layout from captured review
  * data only: cover → (scene divider → cast pages)… → THANK YOU!. Cast pages show portraits with, under each person,
  * only their name, age and height (whichever were provided; other facts stay in the app): "Cast Shortlist." /
- * "Cast Selection.", a "Scene | Setting | Role." path and an optional note. Captions never change the pages. */
+ * "Cast Selection." / "Final Cast.", a "Scene | Setting | Role." path and an optional note. Captions never change the pages. */
 export function composeCastingDeck(review: DeckReview, options: CastingDeckOptions = {}): Deck {
-  const heading = review.output_type === 'shortlist' ? 'Cast Shortlist.' : 'Cast Selection.';
+  const heading = review.output_type === 'shortlist' ? 'Cast Shortlist.' : review.output_type === 'final' ? 'Final Cast.' : 'Cast Selection.';
   const logo = review.cover.logo_asset_id; const agency = review.cover.agency_logo_asset_id ?? null;
   const title = sentence(`${review.cover.project_name} | ${heading.slice(0, -1)}${options.versionNumber ? ` - V${options.versionNumber}` : ''}`);
   const pages: Omit<DeckPage, 'index' | 'number'>[] = [];

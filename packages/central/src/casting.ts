@@ -3,7 +3,7 @@ import { DomainError, type Actor } from '../../domain/src/types.ts';
 import type { Slot } from '../../domain/src/specs-types.ts';
 import { parseAssignmentCreate, parseAssignmentListOptions, parseAssignmentPatch, parseAssignmentRemove,
   parseCastingMutationContext, parseCastingReorderWorkspace, parseMainUndo, parseSetSlotMain, parseSlideWording } from '../../domain/src/casting.ts';
-import { castingRequestMaximumBytes, type Assignment, type CastingMutationContext, type CastingOperations, type SetSlotMainResult } from '../../domain/src/casting-types.ts';
+import { castingRequestMaximumBytes, inCastingOutput, type Assignment, type CastingMutationContext, type CastingOperations, type SetSlotMainResult } from '../../domain/src/casting-types.ts';
 import { verifyCentralUser } from './client.ts';
 import { centralRpcError } from './errors.ts';
 import { workspaceDto } from './dto.ts';
@@ -110,7 +110,7 @@ export async function createCentralCasting(client: SupabaseClient): Promise<Cast
       if (!Array.isArray(row.data) || row.data.length > limit || !(page.next_cursor === null || text(page.next_cursor, 4000) && page.next_cursor.length > 0)
         || page.next_cursor !== null && row.data.length !== limit) failed();
       const data = row.data.map(assignmentDto);
-      if (new Set(data.map(item => item.id)).size !== data.length || data.some(item => item.workspace_id !== workspaceId || item.archived || input.output_type === 'shortlist' && !item.shortlist_included)
+      if (new Set(data.map(item => item.id)).size !== data.length || data.some(item => item.workspace_id !== workspaceId || item.archived || input.output_type !== undefined && !inCastingOutput(input.output_type, item))
         || new Set(data.map(item => JSON.stringify([item.slot_id, item.workspace_candidate_id]))).size !== data.length
         || new Set(data.filter(item => item.position === 'main').map(item => item.slot_id)).size !== data.filter(item => item.position === 'main').length) failed();
       return { data, page: { next_cursor: page.next_cursor as string | null } };

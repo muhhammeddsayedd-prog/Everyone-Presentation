@@ -104,7 +104,7 @@ function cover(value: unknown) {
   const row = object(value, ['project_name', 'client_name', 'title', 'output_type', 'logo_asset_id', 'logo_placement', 'agency_logo_asset_id'], ['project_name', 'client_name', 'title', 'output_type', 'logo_asset_id', 'logo_placement']);
   text(row.project_name); nullableText(row.client_name); text(row.title); nullableId(row.logo_asset_id);
   if (Object.hasOwn(row, 'agency_logo_asset_id')) identifier(row.agency_logo_asset_id);
-  if (!['selection', 'shortlist'].includes(row.output_type as string) || !['cover', 'every_slide'].includes(row.logo_placement as string)) invalid();
+  if (!['selection', 'shortlist', 'final'].includes(row.output_type as string) || !['cover', 'every_slide'].includes(row.logo_placement as string)) invalid();
   return structuredClone(row) as unknown as RenderSnapshot['cover'];
 }
 function audience(value: unknown) {
@@ -312,7 +312,7 @@ export function parsePresentationManifest(value: unknown): PresentationManifest 
   const contextual = hasPresentationContext((value as { template_version?: unknown } | null)?.template_version);
   const row = object(value, [...manifestKeys, ...contextual ? ['presentation'] : [], 'agency_logo_asset_id'], manifestKeys.concat(contextual ? ['presentation'] : []));
   presentationCanonicalJson(row); if (Object.hasOwn(row, 'agency_logo_asset_id')) identifier(row.agency_logo_asset_id);
-  if (row.schema_version !== '1.0' || !['selection', 'shortlist'].includes(row.output_type as string) || !['cover', 'every_slide'].includes(row.logo_placement as string)) invalid();
+  if (row.schema_version !== '1.0' || !['selection', 'shortlist', 'final'].includes(row.output_type as string) || !['cover', 'every_slide'].includes(row.logo_placement as string)) invalid();
   identifier(row.version_id); identifier(row.series_id); identifier(row.template_version); digest(row.template_content_hash); audience(row.audience_snapshot);
   text(row.project_name); nullableText(row.client_name); nullableId(row.logo_asset_id); integer(row.input_draft_revision); digest(row.input_fingerprint); timestamp(row.created_at);
   const slides = orderedSlides(row.slides, row.version_id as string); const assets = array(row.asset_inventory, PRESENTATION_MAXIMUM_SLIDES * 4 + 1).map(item => {

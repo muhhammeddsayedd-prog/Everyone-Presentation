@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "6c03180310c6315e6bdc3268f5eb4fbdf72bac5f8614cde3d7dcc1ebe2a0c45b",
+  "x-source-sha256": "5db27b872f6146e0cd5f9fc56cd8b5f6cab71b85c67460f2c0f4736b7ea82344",
   "$defs": {
     "Id": {
       "type": "string",
@@ -360,7 +360,8 @@
           "type": "string",
           "enum": [
             "selection",
-            "shortlist"
+            "shortlist",
+            "final"
           ]
         },
         "row_version": {
@@ -407,7 +408,8 @@
           "type": "string",
           "enum": [
             "selection",
-            "shortlist"
+            "shortlist",
+            "final"
           ]
         }
       },
@@ -455,7 +457,8 @@
           "type": "string",
           "enum": [
             "selection",
-            "shortlist"
+            "shortlist",
+            "final"
           ]
         }
       },
@@ -2347,6 +2350,7 @@
           "$ref": "#/$defs/Position"
         },
         "shortlist_included": {
+          "description": "Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup assignments.",
           "type": "boolean"
         },
         "presentation_notes": {
@@ -2398,6 +2402,7 @@
           "$ref": "#/$defs/Id"
         },
         "shortlist_included": {
+          "description": "Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup assignments.",
           "type": "boolean",
           "default": false
         },
@@ -2430,6 +2435,7 @@
           ]
         },
         "shortlist_included": {
+          "description": "Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup assignments.",
           "type": "boolean"
         },
         "presentation_notes": {
@@ -2768,7 +2774,8 @@
           "type": "string",
           "enum": [
             "selection",
-            "shortlist"
+            "shortlist",
+            "final"
           ]
         },
         "candidate_slide_count": {
@@ -3171,7 +3178,8 @@
           "type": "string",
           "enum": [
             "selection",
-            "shortlist"
+            "shortlist",
+            "final"
           ]
         },
         "audience_preset_id": {
@@ -3265,7 +3273,8 @@
           "type": "string",
           "enum": [
             "selection",
-            "shortlist"
+            "shortlist",
+            "final"
           ]
         },
         "audience_preset_id": {
@@ -3669,7 +3678,8 @@
           "type": "string",
           "enum": [
             "selection",
-            "shortlist"
+            "shortlist",
+            "final"
           ]
         },
         "status": {
@@ -5740,7 +5750,8 @@
           "type": "string",
           "enum": [
             "selection",
-            "shortlist"
+            "shortlist",
+            "final"
           ]
         },
         "logo_asset_id": {
@@ -6320,11 +6331,25 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 9007199254740991
+            },
+            "final": {
+              "description": "Picked Main and Backup assignments (Final lane). Null when the database predates the lanes migration (m39).",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
             "selection",
-            "shortlist"
+            "shortlist",
+            "final"
           ]
         },
         "latest_ready_versions": {
@@ -6342,7 +6367,8 @@
               "output_type": {
                 "enum": [
                   "selection",
-                  "shortlist"
+                  "shortlist",
+                  "final"
                 ],
                 "type": "string"
               },

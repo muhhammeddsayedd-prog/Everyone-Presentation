@@ -68,10 +68,10 @@ test('published Main and Undo params bind exact slot/workspace/role/affected row
 
 test('list forwards scoped output/cursor/limit and refuses foreign, duplicate, unshortlisted or malformed pages', async () => {
   const h = await fixture(); h.set({ data: [assignment({ shortlist_included: true })], page: { next_cursor: 'opaque-next' } });
-  const list = await h.api.listAssignments(actor, workspace, { output_type: 'shortlist', cursor: 'opaque-first', limit: 1 });
-  assert.equal(list.page.next_cursor, 'opaque-next'); assert.deepEqual(h.calls[0].args, { p_workspace_id: workspace, p_output_type: 'shortlist', p_cursor: 'opaque-first', p_limit: 1 });
+  const list = await h.api.listAssignments(actor, workspace, { output_type: 'selection', cursor: 'opaque-first', limit: 1 });
+  assert.equal(list.page.next_cursor, 'opaque-next'); assert.deepEqual(h.calls[0].args, { p_workspace_id: workspace, p_output_type: 'selection', p_cursor: 'opaque-first', p_limit: 1 });
   for (const rows of [[assignment({ workspace_id: 'foreign', shortlist_included: true })], [assignment()], [assignment({ shortlist_included: true }), assignment({ shortlist_included: true })]]) {
-    h.set({ data: rows, page: { next_cursor: null } }); await assert.rejects(h.api.listAssignments(actor, workspace, { output_type: 'shortlist' }), code('CENTRAL_RESPONSE_INVALID'));
+    h.set({ data: rows, page: { next_cursor: null } }); await assert.rejects(h.api.listAssignments(actor, workspace, { output_type: 'selection' }), code('CENTRAL_RESPONSE_INVALID'));
   }
   h.set({ data: [assignment()], page: { next_cursor: ['forged'] } }); await assert.rejects(h.api.listAssignments(actor, workspace), code('CENTRAL_RESPONSE_INVALID'));
 });

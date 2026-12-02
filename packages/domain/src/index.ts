@@ -50,7 +50,7 @@ const ACTORS: { id: string; display_name: string; role: string; capabilities: st
 
 interface CentralProject { id: string; name: string; client_id: string | null; row_version: number; archived: boolean; presentation_type?: ProjectCreate['presentation_type'] }
 interface CentralClient { id: string; name: string; logo_asset_id: string | null; row_version: number }
-interface StoredWorkspace extends Omit<Workspace, 'title' | 'active_output'> { outputs: Record<string, 'selection' | 'shortlist'> }
+interface StoredWorkspace extends Omit<Workspace, 'title' | 'active_output'> { outputs: Record<string, 'selection' | 'shortlist' | 'final'> }
 interface StoredUpload { session: UploadSession; workspace_id: string; principal_id: string; expected_bytes: number; expected_sha256?: string; received: boolean }
 interface StoredMedia { asset: MediaAsset; workspace_id: string }
 interface State {
@@ -264,7 +264,7 @@ export function createStudio(options: StudioOptions) {
     },
     async createWorkspace(actor: Actor, input: WorkspaceCreate, context?: MutationContext) {
       requireCapability(actor, 'projects.read'); requireCapability(actor, 'workspaces.write'); checkObject(input, ['project_id', 'initial_output']); text(input.project_id, 'project_id');
-      if (!['selection', 'shortlist'].includes(input.initial_output)) invalid('initial_output must be selection or shortlist.');
+      if (!['selection', 'shortlist', 'final'].includes(input.initial_output)) invalid('initial_output must be selection or shortlist.');
       return mutate(actor, 'create_workspace', input, context, true, state => {
         const central = project(state, actor, input.project_id);
         let found = state.workspaces.find(item => item.project_id === central.id);
@@ -285,7 +285,7 @@ export function createStudio(options: StudioOptions) {
     async updateWorkspace(actor: Actor, id: string, input: WorkspacePatch, context?: MutationContext) {
       requireCapability(actor, 'workspaces.write'); checkObject(input, ['row_version', 'logo_asset_id', 'agency_logo_asset_id', 'logo_placement', 'active_output']); version(input.row_version);
       if (input.logo_placement !== undefined && !['cover', 'every_slide'].includes(input.logo_placement)) invalid('Unsupported logo placement.');
-      if (input.active_output !== undefined && !['selection', 'shortlist'].includes(input.active_output)) invalid('Unsupported output.');
+      if (input.active_output !== undefined && !['selection', 'shortlist', 'final'].includes(input.active_output)) invalid('Unsupported output.');
       return mutate(actor, 'update_workspace', { id, input }, context, false, state => {
         const found = workspace(state, actor, id); compareVersion(input.row_version, found.row_version);
         if (input.logo_asset_id !== undefined) {

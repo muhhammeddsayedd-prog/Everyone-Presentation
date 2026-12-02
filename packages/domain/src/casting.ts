@@ -1,7 +1,7 @@
 import { DomainError } from './types.ts';
 import type { Slot } from './specs-types.ts';
 import type { ReorderWorkspace } from './role-order.ts';
-import { castingRequestMaximumBytes, slideWordingFields, type Assignment, type AssignmentCreate, type AssignmentListOptions, type AssignmentPatch,
+import { castingRequestMaximumBytes, inCastingOutput, isCastingOutput, slideWordingFields, type Assignment, type AssignmentCreate, type AssignmentListOptions, type AssignmentPatch,
   type AssignmentPosition, type AssignmentRemove, type AssignmentRemovalResult, type CastingAuthority, type CastingDraft, type CastingMutationContext,
   type CastingOutput, type CastingTransition, type MainUndo, type MainUndoRecord, type SetSlotMain, type SetSlotMainResult,
   type SlideWording } from './casting-types.ts';
@@ -75,7 +75,7 @@ export function parseAssignmentRemove(value: unknown): AssignmentRemove {
 }
 export function parseAssignmentListOptions(value: unknown = {}): AssignmentListOptions {
   const input = object(value, ['output_type', 'cursor', 'limit']); const result: AssignmentListOptions = { limit: 25 };
-  if (Object.hasOwn(input, 'output_type')) { if (input.output_type !== 'selection' && input.output_type !== 'shortlist') invalid(); result.output_type = input.output_type; }
+  if (Object.hasOwn(input, 'output_type')) { if (!isCastingOutput(input.output_type)) invalid(); result.output_type = input.output_type; }
   if (Object.hasOwn(input, 'cursor')) result.cursor = text(input.cursor, 4000);
   if (Object.hasOwn(input, 'limit')) { result.limit = revision(input.limit); if (result.limit > 100) invalid(); }
   return boundedRequest(result);
@@ -211,9 +211,9 @@ export function removeAssignment(before: CastingDraft, authority: CastingAuthori
 }
 /** Derived membership/order only. Pagination belongs to the consistent adapter snapshot. */
 export function assignmentsForOutput(before: CastingDraft, authority: CastingAuthority, output: CastingOutput): Assignment[] {
-  const draft = authorized(before, authority, false); if (output !== 'selection' && output !== 'shortlist') invalid();
+  const draft = authorized(before, authority, false); if (!isCastingOutput(output)) invalid();
   const roles = [...draft.roles].filter(row => !row.archived).sort((a, b) => a.sort_order - b.sort_order || a.id.localeCompare(b.id));
   return roles.flatMap(role => draft.slots.filter(row => row.role_id === role.id && !row.archived).sort((a, b) => a.sort_order - b.sort_order || a.id.localeCompare(b.id))
-    .flatMap(slot => draft.assignments.filter(row => row.slot_id === slot.id && !row.archived && (output === 'selection' || row.shortlist_included))
+    .flatMap(slot => draft.assignments.filter(row => row.slot_id === slot.id && !row.archived && inCastingOutput(output, row))
       .sort((a, b) => a.sort_order - b.sort_order || a.id.localeCompare(b.id))));
 }
