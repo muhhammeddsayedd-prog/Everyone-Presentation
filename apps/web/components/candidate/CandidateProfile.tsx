@@ -33,11 +33,11 @@ const styles = s({
 const SOURCE_LABEL = Object.fromEntries(PROFILE_SOURCES.map(source => [source.key, source.label])) as Record<ProfileEntry['source'], string>;
 const today = () => new Date().toISOString().slice(0, 10);
 
-type Draft =
+export type Draft =
   | { mode: 'set'; input: InputState }
   | { mode: 'not_provided' }
   | { mode: 'clear' };
-interface InputState { text: string; feet: string; inches: string; unit: 'metric' | 'imperial'; list: string[]; system: string; items: Record<string, string>[]; asOf: string }
+export interface InputState { text: string; feet: string; inches: string; unit: 'metric' | 'imperial'; list: string[]; system: string; items: Record<string, string>[]; asOf: string }
 
 function sourceNote(entry: ProfileEntry): string {
   const parts: string[] = [SOURCE_LABEL[entry.source]];
@@ -48,7 +48,7 @@ function sourceNote(entry: ProfileEntry): string {
   if (entry.as_of) parts.push(`as of ${entry.as_of}`);
   return parts.join(' · ');
 }
-function initialInput(field: ProfileFieldDefinition, value: ProfileValue | null | undefined, asOf: string | null): InputState {
+export function initialInput(field: ProfileFieldDefinition, value: ProfileValue | null | undefined, asOf: string | null): InputState {
   const state: InputState = { text: '', feet: '', inches: '', unit: 'metric', list: [], system: field.default_system ?? field.systems?.[0] ?? '', items: [{}], asOf: asOf ?? today() };
   if (value === null || value === undefined) return state;
   if (field.type === 'multi_enum') state.list = [...(value as string[])];
@@ -78,6 +78,19 @@ function readInput(field: ProfileFieldDefinition, input: InputState): { value: u
   }
 }
 
+/** Drafts → validated profile changes (an emptied value becomes "Not provided"); per-field errors are returned, not thrown. */
+export function profileChanges(drafts: Record<string, Draft>): { changes: ProfileChange[]; errors: Record<string, string> } {
+  const changes: ProfileChange[] = []; const errors: Record<string, string> = {};
+  for (const [key, draft] of Object.entries(drafts)) {
+    if (draft.mode !== 'set') { changes.push({ key, action: draft.mode }); continue; }
+    const field = profileField(key)!; const read = readInput(field, draft.input);
+    if (read.value === null || Array.isArray(read.value) && !read.value.length || read.value === '') { changes.push({ key, action: 'not_provided' }); continue; }
+    try { changes.push({ key, action: 'set', value: validateProfileValue(key, read.value), ...(read.raw ? { raw: read.raw } : {}), ...(read.as_of ? { as_of: read.as_of } : {}) }); }
+    catch (cause) { errors[key] = errorMessage(cause); }
+  }
+  return { changes, errors };
+}
+
 export function CandidateProfile({ candidateId, canWrite, onDirtyChange }: { candidateId: string; canWrite: boolean; onDirtyChange?: (dirty: boolean) => void }) {
   const [profile, setProfile] = useState<Profile | null>(null); const [error, setError] = useState(''); const [message, setMessage] = useState('');
   const [editing, setEditing] = useState<string | null>(null); const [drafts, setDrafts] = useState<Record<string, Draft>>({});
@@ -102,14 +115,7 @@ export function CandidateProfile({ candidateId, canWrite, onDirtyChange }: { can
   }
   async function save() {
     if (!profile) return;
-    const changes: ProfileChange[] = []; const errors: Record<string, string> = {};
-    for (const [key, draft] of Object.entries(drafts)) {
-      if (draft.mode !== 'set') { changes.push({ key, action: draft.mode }); continue; }
-      const field = profileField(key)!; const read = readInput(field, draft.input);
-      if (read.value === null || Array.isArray(read.value) && !read.value.length || read.value === '') { changes.push({ key, action: 'not_provided' }); continue; }
-      try { changes.push({ key, action: 'set', value: validateProfileValue(key, read.value), ...(read.raw ? { raw: read.raw } : {}), ...(read.as_of ? { as_of: read.as_of } : {}) }); }
-      catch (cause) { errors[key] = errorMessage(cause); }
-    }
+    const { changes, errors } = profileChanges(drafts);
     setFieldErrors(errors); if (Object.keys(errors).length) return;
     if (!changes.length) { discard(); return; }
     const body = { row_version: profile.row_version, changes }; const serialized = JSON.stringify(body);
@@ -183,7 +189,7 @@ function FieldEditor({ field, state, draft, error, onDraft }: { field: ProfileFi
   </div>;
 }
 
-function Control({ id, field, input, update }: { id: string; field: ProfileFieldDefinition; input: InputState; update: (patch: Partial<InputState>) => void }) {
+export function Control({ id, field, input, update }: { id: string; field: ProfileFieldDefinition; input: InputState; update: (patch: Partial<InputState>) => void }) {
   const options = field.values ?? [];
   switch (field.type) {
     case 'number':

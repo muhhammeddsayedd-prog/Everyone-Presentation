@@ -80,10 +80,11 @@ export function CastMode({ workspaceId, projectId, actor, storageOrigin, onWorks
       below={({ page }) => <PeopleTray page={page} context={context} onPeople={() => setSheet(true)} />}
       railFooter={<button type="button" className="se-rail-action" onClick={() => setSheet(true)}><Icon name="people" />People &amp; uploads</button>}
       layer={layer => <CastLayer key={slotOf(layer.page) ?? layer.page.key} layer={layer} context={context} onProfile={setProfile} onPeople={() => setSheet(true)} />} />
-    {sheet && <SideSheet mode="Cast" icon="people" title="People in this project" description="Add from the Cast Library, upload new material, or edit project details. Drag is on the slides." onClose={() => { setSheet(false); draft?.refresh(true); }}>
-      <WorkspaceCandidatesView workspaceId={workspaceId} projectId={projectId} actor={actor} storageOrigin={storageOrigin} onDirtyChange={() => undefined} onWorkspaceChanged={() => { onWorkspaceChanged(); draft?.refresh(); }} />
+    {sheet && <SideSheet mode="Cast" icon="people" title="People in this project" description="Upload, choose from the Cast Library or add someone manually. Drag is on the slides." onClose={() => { setSheet(false); draft?.refresh(true); }}>
+      <WorkspaceCandidatesView workspaceId={workspaceId} projectId={projectId} actor={actor} storageOrigin={storageOrigin} onDirtyChange={() => undefined} onWorkspaceChanged={() => { onWorkspaceChanged(); draft?.refresh(); }} onOpenProfile={setProfile} />
     </SideSheet>}
-    {profile && <SideSheet mode="Cast" icon="people" title="Profile" description="Facts here are Cast Library facts, shared with every project." onClose={() => { setProfile(null); draft?.refresh(true); }}>
+    {/* Keyed by person: opening another profile brings the sheet to the front of the stack. */}
+    {profile && <SideSheet key={profile} mode="Cast" icon="people" title="Profile" description="Facts here are Cast Library facts, shared with every project." onClose={() => { setProfile(null); draft?.refresh(true); }}>
       <CandidateDetailView candidateId={profile} actor={actor} onDirtyChange={() => undefined} />
     </SideSheet>}
     {requirementsRole && <SideSheet mode="Cast" icon="edit" title={`Role · ${requirementsRole.name}`} description="Who fits this role. The cast lists update as soon as the change saves." onClose={() => { setRequirements(null); draft?.refresh(true); }}>

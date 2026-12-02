@@ -10,7 +10,7 @@ import { liveFilterDelay, liveFilterValues } from '../lib/live-search';
 import { SearchField, useLiveResults, useLiveSearch, useSettledValue } from './ui/useLiveSearch';
 import { useConfirm } from './ui/Confirm';
 import { Icon } from './Icon';
-import { cardCastingId, cardLines } from './candidate-card';
+import { cardAge, cardCastingId, cardLines } from './candidate-card';
 import { AnimatePresence, m as motion, useReducedMotion } from 'motion/react';
 import { glide, list as listVariants, listItem, seconds, settle } from './motion/presets';
 import { PageFrame, PanelToggle } from './shell/PageFrame';
@@ -20,8 +20,12 @@ import { useUnsavedChanges, useUnsavedEditor } from './ui/UnsavedChanges';
 type Props = { actor: Actor; onDirtyChange: (dirty: boolean) => void; workspaceId?: string; onAdded?: (candidate: WorkspaceCandidateAdded) => void;
   /** Membership changed in this session (added: row id, removed: null); wins over the loaded rows. */
   membershipOverrides?: Record<string, string | null>;
-  /** Opened from a role or scene: offer "Add and return". Adding never assigns anyone or changes Main. */
-  context?: { roleId: string | null; sceneId: string | null }; onAddAndReturn?: () => void; onDone?: () => void;
+  /** Inside a project (owner 2026-12-02): a card click opens the person's profile in a side sheet. */
+  onOpenProfile?: (candidateId: string) => void;
+  /** Inside a project: the corner "−" removes the person from the project. Resolves true once removed. */
+  onRemove?: (candidate: { id: string; name: string }, workspaceCandidateId: string) => Promise<boolean>;
+  /** Changes when a person was created elsewhere (Add manually): the results reload, keeping filters and search. */
+  refreshToken?: number;
   /** Mount point for additional facet filters (e.g. LibraryFacetFilters). Values set here are passed through as
    * search parameters unchanged; the search endpoint must accept them. */
   renderFacets?: (facets: { params: Record<string, string>; setParam: (key: string, value: string) => void; search: Record<string, string> }) => ReactNode };
@@ -31,10 +35,10 @@ const filterFields = [{key:'age_or_range',label:'Age / range'},{key:'stated_gend
   {key:'language',label:'Language'},{key:'accent',label:'Accent'},{key:'skill',label:'Skill / experience'},{key:'city',label:'City'}, {key:'previous_project_role',label:'Previous project / role'},{key:'classification',label:'Classification'}];
 const TYPED_FILTERS = filterFields.map(field => field.key);
 
-export function CastLibraryView({ actor, onDirtyChange, workspaceId, onAdded, membershipOverrides = {}, context, onAddAndReturn, onDone, renderFacets }: Props) {
+export function CastLibraryView({ actor, onDirtyChange, workspaceId, onAdded, membershipOverrides = {}, onOpenProfile, onRemove, refreshToken = 0, renderFacets }: Props) {
   const [extraParams, setExtraParams] = useState<Record<string, string>>({});
   const setParam = useCallback((key: string, value: string) => setExtraParams(current => current[key] === value ? current : { ...current, [key]: value }), []);
-  const [selected, setSelected] = useState<Set<string>>(new Set()); const [batchBusy, setBatchBusy] = useState(false);
+  const [removing, setRemoving] = useState<ReadonlySet<string>>(new Set());
   const { confirmLeave } = useUnsavedChanges();
   const [adds, setAdds] = useState<Record<string, AddState>>({});
   // One stable Idempotency-Key per (project, person) until the add is confirmed: retries and repeat clicks converge.
@@ -54,7 +58,7 @@ export function CastLibraryView({ actor, onDirtyChange, workspaceId, onAdded, me
   const [layout,setLayout] = useState<'grid'|'list'>('grid'); const [creating,setCreating] = useState(false);
   const [facts,setFacts] = useState<CandidateFacts>(emptyCandidateFacts);
   const intent = useRef<{body:string; init:RequestInit}|null>(null);
-  const canWrite = actor.capabilities?.includes('cast.write'); const canAdd = workspaceId && actor.capabilities?.includes('workspaces.write');
+  const canWrite = actor.capabilities?.includes('cast.write'); const canAdd = workspaceId && actor.capabilities?.includes('workspaces.write'); const embedded = Boolean(workspaceId);
   // m38: inside a project the Library lists people who fit at least one open role (by its requirements); the
   // producer can show everyone, and adding someone who fits no role asks first.
   const confirm = useConfirm(); const [fitOnly, setFitOnly] = useState(true);
@@ -74,6 +78,8 @@ export function CastLibraryView({ actor, onDirtyChange, workspaceId, onAdded, me
   const search = useLiveResults<LibraryCandidate>(filterQuery, (cursor, signal) => api<LibraryCandidate[]>(`/api/v1/candidates?${filterQuery}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, { signal }));
   const { items, next, loading, initial, reload } = search;
   const error = manualError || search.error;
+  const reloadRef = useRef(reload); useEffect(() => { reloadRef.current = reload; });
+  useEffect(() => { if (refreshToken) reloadRef.current(); }, [refreshToken]);
   const facetSearch = useMemo(() => ({ ...settledFilters, q: term }), [settledFilters, term]);
   const manualDirty = creating && JSON.stringify(facts) !== JSON.stringify(emptyCandidateFacts());
   useEffect(() => { onDirtyChange(manualDirty || busy); return () => onDirtyChange(false); },[manualDirty,busy,onDirtyChange]);
@@ -122,11 +128,12 @@ export function CastLibraryView({ actor, onDirtyChange, workspaceId, onAdded, me
   function create(event: React.FormEvent) { event.preventDefault(); void persistManual().catch(() => undefined); }
   function discardManual() { setCreating(false); setFacts(emptyCandidateFacts()); intent.current = null; }
   useUnsavedEditor('library-manual', { scope: 'editor:library:manual', label: 'the manual candidate entry', dirty: manualDirty, save: persistManual, discard: discardManual });
-  /** Batch mode: add every selected person, one at a time, each with its own stable key. */
-  async function addSelected() {
-    setBatchBusy(true);
-    try { for (const id of [...selected]) { await add({ id }); setSelected(current => { const next = new Set(current); next.delete(id); return next; }); } }
-    finally { setBatchBusy(false); }
+  /** The corner "−": the project view removes the membership (and asks first when the person is on a slide). */
+  async function remove(candidate: { id: string; name: string }, member: string) {
+    if (!onRemove || removing.has(candidate.id)) return;
+    setRemoving(current => new Set(current).add(candidate.id));
+    try { if (await onRemove(candidate, member)) setAdds(current => Object.fromEntries(Object.entries(current).filter(([id]) => id !== candidate.id))); }
+    finally { setRemoving(current => { const next = new Set(current); next.delete(candidate.id); return next; }); }
   }
   function cancelManual() { void confirmLeave({ scope: 'editor:library:manual' }).then(proceed => { if (proceed) discardManual(); }); }
   const applied = filterFields.filter(field => filters[field.key]);
@@ -139,7 +146,8 @@ export function CastLibraryView({ actor, onDirtyChange, workspaceId, onAdded, me
   const masterDetail = !workspaceId && layout === 'list';
   const openCandidate = masterDetail ? items.find(item => item.id === openId) ?? items[0] : undefined;
   const filterToggle = workspaceId ? <button type="button" className="icon-button filter-toggle" aria-label={activeCount ? `Filters · ${activeCount} applied` : 'Filters'} aria-expanded={facetsOpen} aria-controls={facetsId} data-tip={facetsOpen ? 'Hide filters' : 'Show filters'} data-tip-side="end" onClick={() => setFacetsOpen(value => !value)}><Icon name="filter" />{activeCount > 0 && <span className="filter-toggle-count" aria-hidden="true">{activeCount}</span>}</button> : <PanelToggle />;
-  const heading = <header className={workspaceId ? 'section-heading' : 'page-heading'}><div>{workspaceId ? <h2>Choose from Library</h2> : <h1>Cast Library</h1>}<p>{workspaceId ? 'Newest added first. Add as many people as you need; this stays open until you are done.' : 'Reusable supplied facts and original introductions across all projects. Missing facts stay “Not provided.”'}</p></div><div className="button-row">{canWrite && <button className={creating ? 'button' : 'button button-primary'} onClick={() => creating ? cancelManual() : setCreating(true)} disabled={busy}><Icon name={creating ? 'close' : 'plus'} />{creating ? 'Close manual entry' : 'Add manually'}</button>}{workspaceId && onDone && <button type="button" className="button" onClick={onDone}><Icon name="chevron-left" />Done · Back to project</button>}</div></header>;
+  // Inside a project the panel's own header carries the actions (owner 2026-12-02); only the Library page has a heading.
+  const heading = <header className="page-heading"><div><h1>Cast Library</h1><p>Reusable supplied facts and original introductions across all projects. Missing facts stay “Not provided.”</p></div><div className="button-row">{canWrite && <button className={creating ? 'button' : 'button button-primary'} onClick={() => creating ? cancelManual() : setCreating(true)} disabled={busy}><Icon name={creating ? 'close' : 'plus'} />{creating ? 'Close manual entry' : 'Add manually'}</button>}</div></header>;
   const manual = creating && <form className="panel manual-candidate" onSubmit={create}><header className="panel-header"><div><h2>Manual candidate</h2><p className="small muted">Enter only information supplied by the candidate. A video and a name are optional.</p></div></header><div className="panel-body stack"><CandidateFactsEditor facts={facts} onChange={setFacts} disabled={busy} /><div className="button-row"><button className="button button-primary" disabled={busy}>{busy ? 'Saving…' : 'Save candidate'}</button><button type="button" className="button" disabled={busy} onClick={cancelManual}>Cancel</button></div></div></form>;
   const clear = activeCount > 0 && <button type="button" className="text-button small" onClick={() => setFilters({ include_unknown: filters.include_unknown ?? 'true' })}>Clear {activeCount}</button>;
   const facets = <div className="cast-filters">
@@ -154,13 +162,14 @@ export function CastLibraryView({ actor, onDirtyChange, workspaceId, onAdded, me
       {filterToggle}
       <div className="cluster applied-filters" role="group" aria-label="Applied filters">{filters.review_status && <span className="chip on">{filters.review_status === 'reviewed' ? 'Reviewed' : 'Unreviewed'}<button type="button" aria-label="Remove Fact review filter" onClick={() => setFilter('review_status', '')}><Icon name="close" /></button></span>}{applied.map(field => <span key={field.key} className="chip on" dir="auto">{field.label}: {filters[field.key]}<button type="button" aria-label={`Remove ${field.label} filter`} onClick={() => setFilter(field.key, '')}><Icon name="close" /></button></span>)}</div>
       <div className="segmented cast-layout-toggle" role="group" aria-label="Cast layout">{(['grid', 'list'] as const).map(value => <button key={value} type="button" aria-pressed={layout === value} onClick={() => setLayout(value)}>{layout === value && <motion.span layoutId={layoutPill} className="segment-pill" transition={glide} aria-hidden="true" />}<span className="segment-label">{value === 'grid' ? 'Grid' : 'List'}</span></button>)}</div></div>
-    {canAdd && selected.size > 0 && <div className="cluster batch-bar" role="group" aria-label="Selected people"><span className="small">{selected.size} selected</span>
-      <button type="button" className="button button-small button-primary" disabled={batchBusy} onClick={() => void addSelected()}><Icon name="plus" />{batchBusy ? 'Adding…' : `Add ${selected.size} selected to project`}</button>
-      <button type="button" className="button button-small button-quiet" disabled={batchBusy} onClick={() => setSelected(new Set())}>Clear selection</button></div>}
     <p className="small muted" role="status" aria-live="polite">{loading ? 'Searching…' : `${items.length}${next ? '+' : ''} ${items.length === 1 ? 'profile' : 'profiles'} shown`}</p>
     {initial || (loading && items.length === 0) ? <Loading label="Opening Cast Library…" /> : !items.length && !error ? <div className="empty-state"><Icon name="people" /><h2>No matching candidates</h2><p>Upload an introduction in a project, add a manual candidate, or adjust the filters.</p></div>
       : <div className={masterDetail ? 'cast-master-detail' : 'cast-results-wrap'}><motion.ul key={layout} className={`cast-results cast-results-${layout}`} aria-label="Cast Library results" variants={listVariants} initial={reduce ? false : 'hidden'} animate="shown"><AnimatePresence mode="popLayout" initial={false}>{items.map(candidate => <motion.li key={candidate.id} className="cast-card notched" layout={reduce ? false : 'position'} variants={listItem} transition={settle} exit={reduce ? undefined : { opacity: 0, scale: 0.96, transition: { duration: seconds.fast } }}
         data-open={openCandidate?.id === candidate.id ? '' : undefined} onMouseEnter={masterDetail ? () => setOpenId(candidate.id) : undefined} onFocus={masterDetail ? () => setOpenId(candidate.id) : undefined}>
+        {embedded ? <ProjectCard candidate={candidate} layout={layout} canAdd={!!canAdd} state={adds[candidate.id]} removing={removing.has(candidate.id)}
+          member={Object.hasOwn(membershipOverrides, candidate.id) ? membershipOverrides[candidate.id] : candidate.membership?.workspace_candidate_id ?? null}
+          onOpen={() => onOpenProfile?.(candidate.id)} onAdd={() => void add(candidate)} onRemove={member => void remove({ id: candidate.id, name: candidate.facts.name ?? 'This person' }, member)} />
+        : <>
         {layout === 'grid' && <span className="notched-corner" aria-hidden="true"><Link className="notched-go" href={`/library/cast/${candidate.id}`} tabIndex={-1}><Icon name="arrow" /></Link></span>}
         <Link className="cast-card-portrait" href={`/library/cast/${candidate.id}`} tabIndex={-1} aria-hidden="true"><CandidatePortrait candidateId={candidate.id} name={candidate.facts.name} hint={'portrait_photo' in candidate ? { photo: candidate.portrait_photo, frameAssetId: candidate.portrait_frame_asset_id } : undefined} />{candidate.review_status === 'reviewed' && <span className="cast-card-reviewed"><Icon name="check" />Reviewed</span>}</Link>
         <div className="cast-result-details">{candidate.talent_type && <span className="cast-card-type small muted">{TALENT_TYPE[candidate.talent_type] ?? candidate.talent_type}</span>}<h3 dir="auto"><Link href={`/library/cast/${candidate.id}`}>{candidate.facts.name ?? 'Name not provided'}</Link>{candidate.review_status === 'reviewed' && <span className="reviewed-mark" title="Reviewed facts"><Icon name="check" /></span>}</h3>
@@ -173,19 +182,14 @@ export function CastLibraryView({ actor, onDirtyChange, workspaceId, onAdded, me
           {!!candidate.search_match?.unknown_filter_fields.length && <p className="small text-warn">Unknown: {candidate.search_match.unknown_filter_fields.join(', ')}</p>}
           {workspaceId && candidate.fitting_role_ids && (() => { const fitting = candidate.fitting_role_ids.filter(id => roleNames[id]).map(id => roleNames[id]);
             return <p className="small cast-card-fit" data-fits={candidate.fitting_role_ids.length > 0 || undefined}><Icon name={candidate.fitting_role_ids.length ? 'check' : 'alert'} />{candidate.fitting_role_ids.length ? `Fits ${fitting.length ? fitting.slice(0, 3).join(', ') + (fitting.length > 3 ? ` +${fitting.length - 3}` : '') : `${candidate.fitting_role_ids.length} ${candidate.fitting_role_ids.length === 1 ? 'role' : 'roles'}`}` : 'Fits no open role'}</p>; })()}</div>
-        <div className="button-row cast-card-actions">{canAdd && !(Object.hasOwn(membershipOverrides, candidate.id) ? membershipOverrides[candidate.id] : candidate.membership) && adds[candidate.id]?.status !== 'adding'
-          && <label className="check-line cast-card-select"><input type="checkbox" checked={selected.has(candidate.id)} aria-label={`Select ${candidate.facts.name ?? 'this person'}`} onChange={event => setSelected(current => { const next = new Set(current); if (event.target.checked) next.add(candidate.id); else next.delete(candidate.id); return next; })} />Select</label>}
-          <Link className="button button-small button-quiet" href={`/library/cast/${candidate.id}`}>Open profile</Link>{canAdd && <MembershipControl state={adds[candidate.id]}
-          member={Object.hasOwn(membershipOverrides, candidate.id) ? membershipOverrides[candidate.id] : candidate.membership?.workspace_candidate_id ?? null}
-          name={candidate.facts.name ?? 'this person'} onAdd={() => void add(candidate)} onAddAndReturn={context && onAddAndReturn ? () => void add(candidate, onAddAndReturn) : undefined} />}</div></motion.li>)}</AnimatePresence></motion.ul>
+        <div className="button-row cast-card-actions"><Link className="button button-small button-quiet" href={`/library/cast/${candidate.id}`}>Open profile</Link></div></>}</motion.li>)}</AnimatePresence></motion.ul>
         {openCandidate && <CastDetailCard candidate={openCandidate} />}</div>}
     {next && <div className="load-more"><button className="button" disabled={search.loadingMore} onClick={() => void search.loadMore()}>{search.loadingMore ? 'Loading…' : 'Load more'}</button></div>}
   </div>;
-  if (workspaceId) return <section className="cast-library cast-library-embedded">{heading}
+  if (workspaceId) return <section className="cast-library cast-library-embedded">
     {error && <ErrorNotice message={error} retry={() => { setManualError(''); reload(); }} />}
     <label className="check-line cast-fit-only"><input type="checkbox" checked={fitOnly} onChange={event => setFitOnly(event.target.checked)} />Only people who fit an open role
       <span className="small muted">Set who fits on each role's requirements.</span></label>
-    {manual}
     <div className="facet-layout">
       <aside id={facetsId} className="facet-panel" aria-labelledby="cast-filters-heading" hidden={!facetsOpen}><div className="facet-head"><h2 id="cast-filters-heading">Filters</h2>{clear}</div>{facets}</aside>
       {results}
@@ -199,13 +203,27 @@ export function CastLibraryView({ actor, onDirtyChange, workspaceId, onAdded, me
   </PageFrame>;
 }
 
-/** Membership chip: icon and words, never colour alone. Only this card changes while it is being added. */
-function MembershipControl({ state, member, name, onAdd, onAddAndReturn }: { state?: AddState; member: string | null; name: string; onAdd: () => void; onAddAndReturn?: () => void }) {
-  if (state?.status === 'adding') return <span className="membership-chip is-busy" role="status" aria-live="polite"><Icon name="clock" />Adding…</span>;
-  if (member) return <span className="membership-chip is-member" role="status"><Icon name="check" />{state?.status === 'added' && !state.already ? 'Added to project' : 'In this project'}</span>;
-  if (state?.status === 'error') return <span className="membership-chip is-error"><span role="alert"><Icon name="alert" />Not added: {state.error}</span><button type="button" className="button button-small" onClick={onAdd} aria-label={`Retry adding ${name}`}>Retry</button></span>;
-  return <><button type="button" className="button button-small" onClick={onAdd} aria-label={`Add to project: ${name}`}><Icon name="plus" />Add to project</button>
-    {onAddAndReturn && <button type="button" className="button button-small button-quiet" onClick={onAddAndReturn} aria-label={`Add ${name} and return`}>Add and return</button>}</>;
+/** A Library card inside a project (owner 2026-12-02): portrait, name and age only. The corner "+" adds the person at
+ * once; once in the project it turns green (a tick) and shows "−" on hover or focus, which removes them. A click on
+ * the portrait or the name opens the profile in a side sheet. State is told by icon and label, never colour alone. */
+function ProjectCard({ candidate, layout, canAdd, state, removing, member, onOpen, onAdd, onRemove }: { candidate: LibraryCandidate; layout: 'grid' | 'list'; canAdd: boolean; state?: AddState; removing: boolean; member: string | null;
+  onOpen: () => void; onAdd: () => void; onRemove: (member: string) => void }) {
+  const name = candidate.facts.name ?? 'Name not provided'; const label = candidate.facts.name ?? 'this person';
+  const age = cardAge(candidate.facts.age_or_range);
+  const toggle = !canAdd ? null : state?.status === 'adding' || removing
+    ? <span className="cast-toggle is-busy" role="status" aria-label={removing ? `Removing ${label}…` : `Adding ${label}…`}><Icon name="clock" /></span>
+    : member ? <button type="button" className="cast-toggle is-member" aria-label={`Remove ${label} from project`} title="In this project · click to remove" onClick={() => onRemove(member)}>
+        <span className="cast-toggle-on" aria-hidden="true"><Icon name="check" /></span><span className="cast-toggle-off" aria-hidden="true"><Icon name="minus" /></span></button>
+    : state?.status === 'error' ? <button type="button" className="cast-toggle is-error" aria-label={`Retry adding ${label}: ${state.error}`} title="Not added · click to retry" onClick={onAdd}><Icon name="plus" /></button>
+    : <button type="button" className="cast-toggle" aria-label={`Add ${label} to project`} title="Add to project" onClick={onAdd}><Icon name="plus" /></button>;
+  return <>
+    {layout === 'grid' && toggle && <span className="notched-corner">{toggle}</span>}
+    <button type="button" className="cast-card-portrait cast-card-open" tabIndex={-1} aria-hidden="true" onClick={onOpen}><CandidatePortrait candidateId={candidate.id} name={candidate.facts.name} hint={'portrait_photo' in candidate ? { photo: candidate.portrait_photo, frameAssetId: candidate.portrait_frame_asset_id } : undefined} /></button>
+    <div className="cast-result-details"><h3 dir="auto"><button type="button" className="cast-card-name" aria-label={`Open profile: ${name}`} onClick={onOpen}>{name}</button></h3>
+      <p className={`small cast-card-age${age ? '' : ' muted'}`} dir="auto">{age ?? 'Age not provided'}</p>
+      {state?.status === 'error' && <p className="small text-warn" role="alert">Not added: {state.error}</p>}</div>
+    {layout === 'list' && toggle && <div className="cast-card-actions">{toggle}</div>}
+  </>;
 }
 
 const DETAIL_FACTS = ['age_or_range', 'stated_gender', 'height_measurements', 'languages', 'accents', 'city'] as const;

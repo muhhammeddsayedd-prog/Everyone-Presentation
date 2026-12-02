@@ -10,6 +10,11 @@ const focusable = 'a[href], button:not([disabled]), input:not([disabled]):not([t
 // Open overlays, innermost last. Only the top one answers Escape and Tab, so a confirm dialog
 // over a drawer closes alone.
 const trapStack: HTMLElement[] = [];
+/** Moves an open trap to the top (a stacked side sheet brought to the front answers Escape and Tab again). */
+export function raiseFocusTrap(container: HTMLElement) {
+  const index = trapStack.lastIndexOf(container); if (index < 0 || index === trapStack.length - 1) return;
+  trapStack.splice(index, 1); trapStack.push(container);
+}
 
 /** Keeps Tab inside the container, closes on Escape and returns focus to the opener on unmount.
  * Keys are handled at document level so a control disabled mid-write (focus falls to body) cannot strand the user. */

@@ -23,31 +23,33 @@ import { Icon } from './Icon';
 import { m as motion } from 'motion/react';
 import { RevealList } from './motion/Reveal';
 import { listItem } from './motion/presets';
-import { StepFooter } from './workspace/StepFlow';
 import { cardCastingId } from './candidate-card';
-import { useDraftValue } from './workspace/WorkspaceDraftProvider';
+import { useDraftValue, useWorkspaceDraft } from './workspace/WorkspaceDraftProvider';
+import { useRouter } from 'next/navigation';
+import { useConfirm } from './ui/Confirm';
+import { ManualCandidateSheet } from './ManualCandidateSheet';
 import { draftKey } from './workspace/draft-review';
 import { Drawer } from './ui/Overlay';
 import { useUnsavedChanges, useUnsavedEditor } from './ui/UnsavedChanges';
 import { CastLibraryFacets } from './library/CastLibraryFacets';
 
 type Tab='project'|'library';
-type Props={workspaceId:string;projectId:string;actor:Actor;storageOrigin?:string;onDirtyChange:(dirty:boolean)=>void;onWorkspaceChanged:()=>void};
-/** Opened from a role or scene ("Add someone to this role"): the Library offers "Add and return". It never assigns or changes Main. */
-type LibraryContext={roleId:string|null;sceneId:string|null;returnTo:string|null};
-function readContext():LibraryContext{
-  if(typeof window==='undefined')return {roleId:null,sceneId:null,returnTo:null};
-  const params=new URLSearchParams(window.location.search);const bounded=(value:string|null)=>value&&/^[A-Za-z0-9-]{1,200}$/u.test(value)?value:null;
-  const back=params.get('return_to');
-  return {roleId:bounded(params.get('role_id')),sceneId:bounded(params.get('scene_id')),returnTo:back&&back.startsWith('/')&&!back.startsWith('//')&&back.length<=500?back:null};
+type Props={workspaceId:string;projectId:string;actor:Actor;storageOrigin?:string;onDirtyChange:(dirty:boolean)=>void;onWorkspaceChanged:()=>void;
+  /** Opens a person's profile in a stacked side sheet (the slide editor's Profile sheet). */
+  onOpenProfile?:(candidateId:string)=>void};
+/** The page was opened straight into the Library (`?mode=library`, or from a role or scene). */
+function opensLibrary():boolean{
+  if(typeof window==='undefined')return false;
+  const params=new URLSearchParams(window.location.search);return params.get('mode')==='library'||params.has('role_id')||params.has('scene_id');
 }
 
-export function WorkspaceCandidatesView({workspaceId,projectId,actor,storageOrigin,onDirtyChange,onWorkspaceChanged}:Props){
+export function WorkspaceCandidatesView({workspaceId,actor,storageOrigin,onDirtyChange,onWorkspaceChanged,onOpenProfile}:Props){
+  const draft=useWorkspaceDraft();const confirm=useConfirm();const router=useRouter();
   const {confirmLeave}=useUnsavedChanges();
-  const [items,setItems]=useState<WorkspaceCandidate[]>([]);const [readRevision,setReadRevision]=useState(0);const [next,setNext]=useState<string|null>(null);const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [initial]=useState(()=>{const value=readContext();return {context:value,library:Boolean(value.roleId||value.sceneId||(typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('mode')==='library'))};});const [tab,setTab]=useState<Tab>(initial.library?'library':'project');const [openId,setOpenId]=useState<string|null>(null);const [dirty,setDirty]=useState<Record<string,boolean>>({});
+  const [items,setItems]=useState<WorkspaceCandidate[]>([]);const [readRevision,setReadRevision]=useState(0);const [next,setNext]=useState<string|null>(null);const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [initial]=useState(()=>({library:opensLibrary()}));const [tab,setTab]=useState<Tab>(initial.library?'library':'project');const [openId,setOpenId]=useState<string|null>(null);const [dirty,setDirty]=useState<Record<string,boolean>>({});
   const [reads]=useState(createLatestReadRequests);
   const [retirement,setRetirement]=useState<string|null>(null);const [undoLocked,setUndoLocked]=useState(false);
-  const [libraryOpened,setLibraryOpened]=useState(initial.library);const context:LibraryContext=initial.context;
+  const [libraryOpened,setLibraryOpened]=useState(initial.library);const [manualOpen,setManualOpen]=useState(false);const [libraryRefresh,setLibraryRefresh]=useState(0);
   // Server-derived membership, patched locally after an add/removal so cards change without a reload.
   const [membership,setMembership]=useState<Record<string,string|null>>({});
   // Uploading happens in place: "Upload new candidates" opens this panel at the top of the project list and the file
@@ -87,29 +89,49 @@ export function WorkspaceCandidatesView({workspaceId,projectId,actor,storageOrig
   /** Opens the upload panel in the project list and, in the same click, the file chooser. */
   async function openUpload(){if(!await chooseTab('project'))return;setUploadOpen(true);uploadControls.current?.choose();requestAnimationFrame(()=>document.getElementById('project-upload-panel')?.scrollIntoView({block:'nearest'}));}
   const uploadShown=uploadOpen||transfers.some(item=>item.busy||item.status==='paused');
-  const tabProps=(value:Tab)=>({id:`candidates-tab-${value}`,role:'tab' as const,type:'button' as const,'aria-selected':tab===value,'aria-controls':`candidates-panel-${value}`,tabIndex:tab===value?0:-1,onClick:()=>void chooseTab(value)});
-  const actions=<div className="button-row intake-actions">{canUpload&&<button type="button" className="button button-primary" aria-controls="project-upload-panel" aria-expanded={uploadShown} onClick={()=>void openUpload()}><Icon name="upload"/>Upload new candidates</button>}{canWrite&&<button type="button" className="button" onClick={()=>void chooseTab('library')}><Icon name="people"/>Choose from Library</button>}</div>;
-  const returnFromLibrary=()=>{if(context.returnTo)window.location.assign(context.returnTo);else void chooseTab('project');};
+  const tabProps=(value:Tab)=>({id:`candidates-tab-${value}`,role:'tab' as const,type:'button' as const,className:'cast-panel-action','aria-selected':tab===value,'aria-controls':`candidates-panel-${value}`,tabIndex:tab===value?0:-1,onClick:()=>void chooseTab(value)});
+  const canCreate=canWrite&&!!actor.capabilities?.includes('cast.write');
+  const openProfile=useCallback((candidateId:string)=>{if(onOpenProfile)onOpenProfile(candidateId);else router.push(`/library/cast/${candidateId}`);},[onOpenProfile,router]);
+  /** The Library card's "−": removes the membership. Asks first only when the person is on a slide; Undo follows. */
+  const removeMember=useCallback(async(candidate:{id:string;name:string},memberId:string):Promise<boolean>=>{
+    let row:WorkspaceCandidate|undefined=itemsRef.current.find(item=>item.id===memberId)??draft?.source?.pool.find(item=>item.id===memberId);
+    try{
+      if(!row){let cursor:string|null=null;for(let page=0;page<20&&!row;page++){const result:{data:WorkspaceCandidate[];page?:{next_cursor:string|null}|null}=await api<WorkspaceCandidate[]>(`/api/v1/workspaces/${workspaceId}/candidates?limit=100${cursor?`&cursor=${encodeURIComponent(cursor)}`:''}`);row=result.data.find(item=>item.id===memberId);cursor=result.page?.next_cursor??null;if(!cursor)break;}}
+      if(!row){setError(`${candidate.name} could not be found in this project. Reload and try again.`);return false;}
+      const slides=new Set((draft?.source?.assignments??[]).filter(item=>item.workspace_candidate_id===memberId).map(item=>item.slot_id)).size;
+      if(slides>0&&!await confirm({title:`Remove ${candidate.name} from this project?`,description:`They are on ${slides} ${slides===1?'slide':'slides'}. Removing them takes them off ${slides===1?'that slide':'those slides'} too. You can undo right after.`,confirmLabel:'Remove from project',cancelLabel:'Keep'}))return false;
+      const result=await api<{success?:unknown;affected_ids?:unknown}>(`/api/v1/workspace-candidates/${encodeURIComponent(row.id)}/remove`,mutation('POST',{row_version:row.row_version}));
+      if(result.data?.success!==true)throw new Error('The project removal response could not be confirmed. Try again.');
+      setError('');setMembership(current=>({...current,[candidate.id]:null}));setItems(current=>current.filter(item=>item.id!==row!.id));setRetirement(row.id);onWorkspaceChanged();return true;
+    }catch(reason){setError(`${candidate.name} was not removed: ${errorMessage(reason)}`);return false;}
+  },[draft,workspaceId,confirm,onWorkspaceChanged]);
+  const header=<div className="cast-panel-actions" aria-label="People in this project">
+    {canUpload&&<button type="button" className="cast-panel-action is-primary" aria-controls="project-upload-panel" aria-expanded={uploadShown} onClick={()=>void openUpload()}><Icon name="upload"/>Upload new candidates</button>}
+    <div className="cast-panel-tabs" role="tablist" aria-label="Candidate sources">
+      {canWrite&&<button {...tabProps('library')}><Icon name="people"/>Choose from Library</button>}
+      <button {...tabProps('project')}><Icon name="check"/>In this project <span className="count">{items.length}{next?'+':''}</span>{dirty.upload&&<span className="badge badge-info">Uploading</span>}</button>
+    </div>
+    {canCreate&&<button type="button" className="cast-panel-action" aria-haspopup="dialog" aria-expanded={manualOpen} onClick={()=>setManualOpen(true)}><Icon name="plus"/>Add manually</button>}
+  </div>;
 
   return <section className="workspace-candidates" aria-busy={loading}>{retirement&&<RetirementUndo workspaceId={workspaceId} resourceId={retirement} label="project removal" canWrite={canWrite} disabled={Object.entries(dirty).some(([id,value])=>id!=='retirement-undo'&&value)} onDirtyChange={retirementDirty} onDismiss={()=>setRetirement(null)} onRestored={()=>{setRetirement(null);setUndoLocked(false);void load();onWorkspaceChanged();}}/>}<fieldset className="presentation-read-lock" disabled={loading||undoLocked} aria-label="Project candidate controls">
-    <header className="section-heading candidates-heading"><div><h2>Project candidates</h2><p>Newest first. Choose each person’s picture and availability here; shared facts stay in the Cast Library.</p></div><div className="button-row">{actions}<button className="button button-small button-quiet" disabled={loading||anyDirty} onClick={()=>void load()}><Icon name="refresh"/>Reload saved candidates</button><Link className="button button-small button-quiet" href="/processing"><Icon name="processing"/>Open Processing</Link></div></header>
-    {/* The Library opens only from "Choose from Library" above (owner 2026-11-29: no second Cast Library tab). */}
-    <div className="tabs" role="tablist" aria-label="Candidate sources"><button {...tabProps('project')}>In this project <span className="count">{items.length}{next?'+':''}</span>{dirty.upload&&<span className="badge badge-info">Uploading</span>}</button></div>
+    {/* Owner 2026-12-02: four actions on top — Upload, Choose from Library, In this project, Add manually. */}
+    {header}
     {error&&<ErrorNotice message={error} retry={retryRead}/>}
     <div id="candidates-panel-project" role="tabpanel" aria-labelledby="candidates-tab-project" hidden={tab!=='project'}>
       {/* Kept mounted (hidden when closed) so transfers keep running and the chooser can open from the same click. */}
       {canUpload&&<div id="project-upload-panel" className="project-upload-panel" hidden={!uploadShown}>{validUploadMaximum?<CandidateResumableUploads key={`${actor.id}:${workspaceId}`} inline controls={uploadControls} workspaceId={workspaceId} actorId={actor.id} maximumBytes={uploadMaximum} storageOrigin={storageOrigin} onDirtyChange={uploadDirty} onItemsChange={transfersChanged} onClose={()=>setUploadOpen(false)} onReserved={()=>setUploadToken(value=>value+1)} onQueued={()=>setUploadToken(value=>value+1)}/>:<ErrorNotice message="The current video upload limit is unavailable. Reload your session before choosing videos."/>}</div>}
       {canWrite&&<MediaRepairPanel workspaceId={workspaceId} revision={repairRevision} onApplied={result=>{setItems(current=>current.map(item=>result.applied.find(row=>row.id===item.id)??item));if(result.applied.length)onWorkspaceChanged();}}/>}
       <CandidateUploadStatus workspaceId={workspaceId} refreshToken={uploadToken} canRetry={!!actor.capabilities?.includes('operations.retry')} presentIds={presentIds} isMember={isMember} onResolved={uploadResolved} onProcessingChange={processingChanged} transfers={transferProgress}/>
-      {loading&&!items.length?<Loading label="Opening project candidates…"/>:!items.length&&!error?<div className="empty-state"><Icon name="people"/><h2>No candidates in this project</h2><p>Upload introduction videos or choose people from the Cast Library. Missing information is permitted.</p>{actions}</div>
+      {loading&&!items.length?<Loading label="Opening project candidates…"/>:!items.length&&!error?<div className="empty-state"><Icon name="people"/><h2>No candidates in this project</h2><p>Upload introduction videos, choose people from the Cast Library or add someone manually. Missing information is permitted.</p></div>
         :<><div className="candidate-list-head" aria-hidden="true"><span>Candidate</span><span>Project frames</span><span>Availability</span><span>Attention</span><span/></div><RevealList as="div" className="project-candidate-list">{items.map(item=><ProjectCandidate key={`${actor.id}/${item.id}/${item.row_version}/${readRevision}`} item={item} actor={actor} storageOrigin={storageOrigin} canWrite={canWrite} processing={processing.has(item.candidate_id)} open={openId===item.id} onOpenChange={value=>setOpenId(value?item.id:null)} onSaved={saved} onRemoved={removed} onDirtyChange={dirtyChanged} onTapeQueued={()=>setUploadToken(value=>value+1)}/>)}</RevealList></>}
       {next&&<div className="load-more"><button className="button" disabled={loading} onClick={()=>void load(next)}>Load more candidates</button></div>}
-      <p className="section-note"><Icon name="info"/><span>Shared facts live in the Cast Library. This list holds project choices only: introduction, frames, presentation picture, availability and internal notes.</span></p>
+      <p className="section-note cast-panel-note"><Icon name="info"/><span>Shared facts live in the Cast Library. This list holds project choices only: introduction, frames, presentation picture, availability and internal notes.</span><Link className="text-button small" href="/processing">Open Processing</Link></p>
     </div>
     {/* Kept mounted once opened so search, filters, loaded pages and scroll survive switching back. */}
-    <div id="candidates-panel-library" role="region" aria-label="Choose from Library" hidden={tab!=='library'}>{libraryOpened&&<CastLibraryView actor={actor} workspaceId={workspaceId} onDirtyChange={libraryDirty} onAdded={libraryAdded} membershipOverrides={membership} renderFacets={facets=><CastLibraryFacets {...facets}/>}
-      context={context.roleId||context.sceneId?{roleId:context.roleId,sceneId:context.sceneId}:undefined} onDone={returnFromLibrary} onAddAndReturn={context.roleId||context.sceneId?returnFromLibrary:undefined}/>}</div>
-    <StepFooter back={{ href: `/projects/${projectId}/casting/${workspaceId}/specs`, label: 'Specs' }} next={{ href: `/projects/${projectId}/casting/${workspaceId}/organize`, label: 'Casting' }} />
+    <div id="candidates-panel-library" role="tabpanel" aria-labelledby="candidates-tab-library" hidden={tab!=='library'}>{libraryOpened&&<CastLibraryView actor={actor} workspaceId={workspaceId} onDirtyChange={libraryDirty} onAdded={libraryAdded} membershipOverrides={membership} renderFacets={facets=><CastLibraryFacets {...facets}/>}
+      onOpenProfile={openProfile} onRemove={removeMember} refreshToken={libraryRefresh}/>}</div>
+    {manualOpen&&<ManualCandidateSheet workspaceId={workspaceId} actor={actor} onClose={()=>setManualOpen(false)} onAdded={added=>{libraryAdded(added);setLibraryRefresh(value=>value+1);}}/>}
   </fieldset></section>;
 }
 
