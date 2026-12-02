@@ -14,7 +14,7 @@ const hits: RawHit[] = [
   { kind: 'text', field: 'presentation.caption_name', source: 1, rect: { x: 300, y: 440, w: 230, h: 22 }, text: 'A' },
   { kind: 'text', field: 'presentation.caption_details', source: 1, rect: { x: 300, y: 462, w: 230, h: 18 }, text: '30 | 170 cm' },
   { kind: 'text', field: 'presentation.caption_name', source: 2, rect: { x: 540, y: 440, w: 230, h: 22 }, text: 'B' },
-  { kind: 'media', field: 'logo', source: null, rect: { x: 900, y: 20, w: 50, h: 20 } },
+  { kind: 'media', field: 'logo', source: null, rect: { x: 900, y: 20, w: 50, h: 20 }, text: 'Client logo' },
 ];
 
 test('groups each picture with its caption lines and the label drawn above it', () => {
@@ -27,6 +27,15 @@ test('groups each picture with its caption lines and the label drawn above it', 
   assert.equal(second.details, null, 'a missing caption line stays missing');
   assert.deepEqual(targets.fields.map(field => field.field), ['presentation.subtitle']);
   assert.equal(targets.logos.length, 1);
+  assert.deepEqual(targets.clientLogo, { x: 900, y: 20, w: 50, h: 20 });
+  assert.equal(targets.agencyLogo, null, 'no agency logo drawn, so none is pointed at');
+});
+
+test('the agency and client logos are told apart by their alt text', () => {
+  const targets = buildTargets([
+    { kind: 'media', field: 'logo', source: null, rect: { x: 40, y: 900, w: 200, h: 100 }, text: 'Agency logo' },
+    { kind: 'media', field: 'logo', source: null, rect: { x: 1500, y: 900, w: 200, h: 100 }, text: 'Client logo' }], review.slides);
+  assert.equal(targets.agencyLogo?.x, 40); assert.equal(targets.clientLogo?.x, 1500); assert.equal(targets.logos.length, 2);
 });
 
 test('a picture whose source is not on the review is ignored, never invented', () => {

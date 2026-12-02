@@ -17,6 +17,31 @@ test('Project mode: the cover title opens the central project record', async ({ 
   expect(await serious(page)).toEqual([]); expect(model.errors).toEqual([]);
 });
 
+test('Project mode: agency (lower left) and client (lower right) logos each open their own card; a click outside closes it', async ({ page }) => {
+  const model = await studio(page); await page.goto(mode('project'));
+  const agency = page.getByRole('button', { name: 'Add the agency logo' }); const client = page.getByRole('button', { name: 'Add the client logo' });
+  await expect(agency).toBeVisible(); await expect(client).toBeVisible();
+  const [left, right] = [await agency.boundingBox(), await client.boundingBox()];
+  expect(left!.x + left!.width).toBeLessThan(right!.x);
+  await agency.click();
+  const card = page.getByRole('dialog', { name: 'Agency logo' });
+  await expect(card.getByRole('button', { name: /^Upload agency logo/ })).toBeVisible();
+  await expect(card.getByRole('tooltip')).toBeHidden();
+  await card.getByRole('button', { name: 'About the agency logo' }).hover();
+  await expect(card.getByRole('tooltip')).toBeVisible(); await expect(card.getByRole('tooltip')).toContainText('PNG, JPEG or WebP');
+  await page.screenshot({ path: 'test-results/logo-card-agency.png' });
+  expect(await serious(page)).toEqual([]);
+  await page.mouse.click(5, 5);
+  await expect(card).toHaveCount(0);
+  await client.click();
+  const clientCard = page.getByRole('dialog', { name: 'Client logo' });
+  await expect(clientCard.getByRole('radio', { name: 'Every slide' })).toBeAttached();
+  await page.screenshot({ path: 'test-results/logo-card-client.png' });
+  await agency.click();
+  await expect(clientCard).toHaveCount(0); await expect(page.getByRole('dialog', { name: 'Agency logo' })).toBeVisible();
+  expect(model.errors).toEqual([]);
+});
+
 test('Project mode: + Cover note saves to the series, with Undo', async ({ page }) => {
   const model = await studio(page, { series: true }); await page.goto(mode('project'));
   await page.getByRole('button', { name: 'Cover note' }).click();

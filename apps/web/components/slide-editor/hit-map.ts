@@ -7,8 +7,9 @@ export interface RawHit { kind: 'text' | 'media' | 'label'; field: string | null
 /** Everything the editor can point at for one person on the page. */
 export interface PersonTarget { source: number; slide: ReviewSlide; card: Rect; photo: Rect | null; name: Rect | null; details: Rect | null; label: Rect | null }
 export interface FieldTarget { field: string; source: number | null; rect: Rect; text: string }
-/** `pending` is the empty-slot silhouette of a Pending page (a picture with no owner). */
-export interface SlideTargets { people: PersonTarget[]; fields: FieldTarget[]; logos: Rect[]; pending: Rect | null }
+/** `pending` is the empty-slot silhouette of a Pending page (a picture with no owner). `agencyLogo`/`clientLogo` are the
+ * drawn cover logos, told apart by the template's alt text ("Agency logo" lower left, "Client logo" lower right). */
+export interface SlideTargets { people: PersonTarget[]; fields: FieldTarget[]; logos: Rect[]; agencyLogo: Rect | null; clientLogo: Rect | null; pending: Rect | null }
 
 const CAPTION_FIELDS = new Set(['presentation.caption_name', 'presentation.caption_details']);
 const number = (value: string | null) => value !== null && /^\d+$/u.test(value) ? Number(value) : null;
@@ -23,7 +24,8 @@ export function collectHits(root: ShadowRoot, frame: Element): RawHit[] {
   root.querySelectorAll('[data-fit-field]').forEach(element => hits.push({ kind: 'text', field: element.getAttribute('data-fit-field'), source: number(element.getAttribute('data-fit-source')), rect: rect(element), text: element.textContent ?? '' }));
   root.querySelectorAll('.ef-media').forEach(element => {
     const role = [...element.classList].find(name => name.startsWith('ef-role-'))?.slice('ef-role-'.length) ?? null;
-    hits.push({ kind: 'media', field: role, source: number(element.getAttribute('data-fit-source')), rect: rect(element) });
+    const alt = role === 'logo' ? element.querySelector('img')?.getAttribute('alt') ?? undefined : undefined;
+    hits.push({ kind: 'media', field: role, source: number(element.getAttribute('data-fit-source')), rect: rect(element), ...(alt ? { text: alt } : {}) });
   });
   root.querySelectorAll('[class*="ef-s-castStatus"]').forEach(element => hits.push({ kind: 'label', field: null, source: null, rect: rect(element), text: element.textContent ?? '' }));
   return hits;
@@ -54,9 +56,12 @@ export function buildTargets(hits: RawHit[], slides: readonly ReviewSlide[]): Sl
   }
   people.sort((a, b) => a.card.y - b.card.y || a.card.x - b.card.x);
   const fields = hits.filter(hit => hit.kind === 'text' && hit.field && !CAPTION_FIELDS.has(hit.field)).map(hit => ({ field: hit.field!, source: hit.source, rect: hit.rect, text: hit.text ?? '' }));
-  const logos = hits.filter(hit => hit.kind === 'media' && hit.field === 'logo').map(hit => hit.rect);
+  const logoHits = hits.filter(hit => hit.kind === 'media' && hit.field === 'logo');
+  const logos = logoHits.map(hit => hit.rect);
+  const agencyLogo = logoHits.find(hit => hit.text === 'Agency logo')?.rect ?? null;
+  const clientLogo = logoHits.find(hit => hit.text === 'Client logo')?.rect ?? null;
   const pending = hits.find(hit => hit.kind === 'media' && hit.field === 'placeholder' && hit.source === null)?.rect ?? null;
-  return { people, fields, logos, pending };
+  return { people, fields, logos, agencyLogo, clientLogo, pending };
 }
 
 /** Where the edit-only "+" card goes: right after the last card on its row, as wide as a card when there is room and

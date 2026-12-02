@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { useDraftValue } from './workspace/WorkspaceDraftProvider';
 import { draftKey } from './workspace/draft-review';
 import { ApiError, api, errorMessage, mutation, type Workspace } from './api';
@@ -28,7 +28,23 @@ export function LogoPanel({ clientLogoAssetId, onDirtyChange, ...props }: LogoFi
   </section>;
 }
 
-function LogoUploadField({ actorId, workspace, clientLogoAssetId, canWrite, canUpload, onSaved, onDirtyChange, target }: LogoFieldProps & { clientLogoAssetId: string | null; target: LogoTarget }) {
+/** One cover logo as a compact card for the slide editor: where it sits, a preview tile you click or drop a file on,
+ * and the actions. Format notes and what removing does sit behind the info button, not on the card. */
+export function LogoCard({ side, clientLogoAssetId, ...props }: LogoFieldProps & { side: 'client' | 'agency'; clientLogoAssetId: string | null }) {
+  return <LogoUploadField {...props} target={side === 'client' ? 'logo_asset_id' : 'agency_logo_asset_id'} clientLogoAssetId={side === 'client' ? clientLogoAssetId : null} variant="card" />;
+}
+
+/** A small "i" button whose note opens on hover, focus or click (Escape closes it). */
+function InfoTip({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false); const id = useId();
+  return <span className="info-tip" data-open={open || undefined} onMouseLeave={() => setOpen(false)}>
+    <button type="button" className="info-tip-button" aria-label={label} aria-expanded={open} aria-describedby={id}
+      onClick={() => setOpen(value => !value)} onBlur={() => setOpen(false)} onKeyDown={event => { if (event.key === 'Escape' && open) { event.stopPropagation(); setOpen(false); } }}><Icon name="info" /></button>
+    <span id={id} role="tooltip" className="info-tip-note">{children}</span>
+  </span>;
+}
+
+function LogoUploadField({ actorId, workspace, clientLogoAssetId, canWrite, canUpload, onSaved, onDirtyChange, target, variant = 'panel' }: LogoFieldProps & { clientLogoAssetId: string | null; target: LogoTarget; variant?: 'panel' | 'card' }) {
   const client = target === 'logo_asset_id';
   const selectedLogo = client ? workspace.logo_asset_id : workspace.agency_logo_asset_id ?? null;
   const noun = client ? 'logo' : 'agency logo';
@@ -144,6 +160,41 @@ function LogoUploadField({ actorId, workspace, clientLogoAssetId, canWrite, canU
   useDraftValue(client ? draftKey.logoPlacement : 'workspace:agency_logo', placement, client && placement !== workspace.logo_placement);
   const offerClientLogo = client && clientLogoAssetId && availableClientLogo === clientLogoAssetId && clientLogoAssetId !== workspace.logo_asset_id;
   const inputId = client ? 'client-logo' : 'agency-logo';
+  const [dragging, setDragging] = useState(false);
+  const uploadBlocked = busy || !canUpload || !recoveryReady || Boolean(uploadProgress?.transferAttempted);
+  const recovery = hasUpload && <div className="notice notice-info"><p>The stored file is kept while you finish checking and applying this {noun}.</p><div className="button-row">
+    {!closedUpload && !selectionConflict && <button className="button" disabled={busy || !canUpload} onClick={() => void finish()}>Check and resume {noun}</button>}
+    {selectionConflict === 'choose' && <button className="button" disabled={busy || !canUpload} onClick={() => void finish(undefined, true)}>Use verified logo with current branding</button>}
+    {closedUpload && <button className="button" disabled={busy} onClick={forgetClosedUpload}>Choose another {noun}</button>}
+  </div></div>;
+  const feedback = <>
+    {status && <p className="save-state" data-state="saved" role="status" aria-live="polite">{status}</p>}
+    {error && <><ErrorNotice message={error} /><div className="button-row">{pendingPlacement && <button className="button" disabled={busy || !canWrite} onClick={() => change({ logo_placement: pendingPlacement })}>Retry branding</button>}<button className="button button-quiet" disabled={busy} onClick={reloadBranding}>Reload saved branding</button></div></>}
+  </>;
+  if (variant === 'card') {
+    const drop = (event: DragEvent) => { event.preventDefault(); setDragging(false); const file = event.dataTransfer.files?.[0]; if (file && !uploadBlocked) void upload(file); };
+    const title = client ? 'Client logo' : 'Agency logo';
+    return <div className="logo-card" data-logo-target={client ? 'client' : 'agency'} data-side={client ? 'right' : 'left'} aria-busy={busy || undefined}>
+      <header className="logo-card-head">
+        <span className="logo-card-eyebrow"><span className="logo-card-mini" aria-hidden="true"><i /></span>{client ? 'Lower right' : 'Lower left'}</span>
+        <div className="logo-card-title"><h3>{title}</h3>
+          <InfoTip label={`About the ${noun}`}>{client ? 'Lower right on the cover, or on every slide.' : 'Lower left on the cover. Belongs to this presentation only.'} PNG, JPEG or WebP up to 5 MB; shape and transparency are kept. Removing it keeps the original file{client ? ' and never replaces the shared client logo' : ''}.</InfoTip></div>
+      </header>
+      <input ref={input} id={inputId} className="file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={uploadBlocked} onChange={event => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
+      <button type="button" className="logo-card-stage" data-empty={!selectedLogo || undefined} data-dragging={dragging || undefined} disabled={uploadBlocked}
+        onClick={() => input.current?.click()}
+        onDragOver={event => { event.preventDefault(); if (!uploadBlocked) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={drop}>
+        {selectedLogo ? <img src={`/api/v1/media/${selectedLogo}/content`} alt={client ? 'Selected client logo' : 'Selected agency logo'} />
+          : <span className="logo-card-empty"><span className="logo-card-plus"><Icon name="upload" /></span><strong>{busy ? 'Uploading…' : <>Upload<span className="sr-only"> {noun}</span></>}</strong><small>or drop a file here</small></span>}
+        {selectedLogo && <span className="logo-card-swap"><Icon name="refresh" />Replace<span className="sr-only"> {noun}</span></span>}
+      </button>
+      {selectedLogo && !hasUpload && <button type="button" className="logo-card-remove" disabled={busy || !canWrite} onClick={() => change({ [target]: null })}><Icon name="trash" />Remove</button>}
+      {client && <fieldset className="logo-card-placement" disabled={busy || hasUpload || !canWrite}><legend className="sr-only">Logo appears on</legend><div className="segmented"><SegmentIndicator /><label><input type="radio" name="logo-placement" checked={placement === 'cover'} onChange={() => change({ logo_placement: 'cover' })} />Cover only</label><label><input type="radio" name="logo-placement" checked={placement === 'every_slide'} onChange={() => change({ logo_placement: 'every_slide' })} />Every slide</label></div></fieldset>}
+      {offerClientLogo && <button type="button" className="logo-card-chip" disabled={busy || hasUpload || !canWrite} onClick={() => change({ logo_asset_id: clientLogoAssetId })}><Icon name="sparkle" />Use the client’s saved logo</button>}
+      {client && canWrite && !canUpload && <p className="permission-note"><Icon name="lock" />Logo uploads are not available yet.</p>}
+      {recovery}{feedback}
+    </div>;
+  }
   return <div className="stack" data-logo-target={client ? 'client' : 'agency'}>
       <div className="logo-file-row"><div><label className="field-label" htmlFor={inputId}>{client ? 'Client logo' : 'Agency logo'}</label><p className="small muted">{client ? 'Lower right on the cover. ' : 'Lower left on the cover (template 1.4.2). '}PNG, JPEG or WebP · up to 5 MB. Aspect ratio and transparency are preserved.</p></div>
         <input ref={input} id={inputId} className="file-input" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy || !canUpload || !recoveryReady || Boolean(uploadProgress?.transferAttempted)} onChange={event => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
