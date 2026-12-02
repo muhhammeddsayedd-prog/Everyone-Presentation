@@ -24,8 +24,11 @@ export function collectHits(root: ShadowRoot, frame: Element): RawHit[] {
   root.querySelectorAll('[data-fit-field]').forEach(element => hits.push({ kind: 'text', field: element.getAttribute('data-fit-field'), source: number(element.getAttribute('data-fit-source')), rect: rect(element), text: element.textContent ?? '' }));
   root.querySelectorAll('.ef-media').forEach(element => {
     const role = [...element.classList].find(name => name.startsWith('ef-role-'))?.slice('ef-role-'.length) ?? null;
-    const alt = role === 'logo' ? element.querySelector('img')?.getAttribute('alt') ?? undefined : undefined;
-    hits.push({ kind: 'media', field: role, source: number(element.getAttribute('data-fit-source')), rect: rect(element), ...(alt ? { text: alt } : {}) });
+    const box = rect(element);
+    // A cover logo is named by its alt text. While its picture is still loading the template draws an empty box with no
+    // <img>; the side of the page then tells which it is (agency lower left, client lower right on every cover).
+    const alt = role === 'logo' ? element.querySelector('img')?.getAttribute('alt') || (box.x + box.w / 2 < base.width / 2 ? 'Agency logo' : 'Client logo') : undefined;
+    hits.push({ kind: 'media', field: role, source: number(element.getAttribute('data-fit-source')), rect: box, ...(alt ? { text: alt } : {}) });
   });
   root.querySelectorAll('[class*="ef-s-castStatus"]').forEach(element => hits.push({ kind: 'label', field: null, source: null, rect: rect(element), text: element.textContent ?? '' }));
   return hits;

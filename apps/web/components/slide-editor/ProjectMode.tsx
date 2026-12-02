@@ -40,14 +40,14 @@ export function ProjectMode({ project, workspace, actor, canWrite, onProjectSave
   return <>
     <SlideEditor modeLabel="Project" hint="Click the cover's title, note or logo to edit it"
       railFooter={<button type="button" className="se-rail-action" onClick={() => setSheet(true)}><Icon name="brief" />Project &amp; logos</button>}
-      layer={layer => layer.page.kind === 'cover' ? <CoverLayer layer={layer} project={project} logos={logos} onProjectSaved={onProjectSaved} /> : null} />
+      layer={layer => layer.page.kind === 'cover' ? <CoverLayer layer={layer} project={project} logos={logos} placed={{ agency: Boolean(workspace.agency_logo_asset_id), client: Boolean(workspace.logo_asset_id) }} onProjectSaved={onProjectSaved} /> : null} />
     {sheet && <SideSheet mode="Project" icon="brief" title="Project & logos" description="The central project record and the logos on the cover." onClose={() => setSheet(false)}>
       <div className="project-step"><ProjectDetails key={project.id} project={project} onSaved={onProjectSaved} onDirtyChange={() => undefined} /><div className="logo-card-pair">{logos('agency')}{logos('client')}</div>{nextSteps}</div>
     </SideSheet>}
   </>;
 }
 
-function CoverLayer({ layer, project, logos, onProjectSaved }: { layer: LayerContext; project: Project; logos: (side: LogoSide) => ReactNode; onProjectSaved: (project: Project) => void | Promise<void> }) {
+function CoverLayer({ layer, project, logos, placed, onProjectSaved }: { layer: LayerContext; project: Project; logos: (side: LogoSide) => ReactNode; placed: Record<LogoSide, boolean>; onProjectSaved: (project: Project) => void | Promise<void> }) {
   const draft = useWorkspaceDraft()!; const commands = useCommands(); const [open, setOpen] = useState<Open>(null);
   const fields = layer.targets?.fields ?? []; const title = fields.find(field => field.field === 'project_name')?.rect ?? null;
   const client = fields.find(field => field.field === 'client_name')?.rect ?? null; const note = fields.find(field => field.field === 'cover_note')?.rect ?? null;
@@ -55,15 +55,18 @@ function CoverLayer({ layer, project, logos, onProjectSaved }: { layer: LayerCon
   const series = outputs.find(row => row.template_version === '1.4.4') ?? outputs[0] ?? null;
   // "+ Cover note" sits under the title when there is no note yet (edit-only, never printed).
   const notePlace = note ?? (title ? { x: title.x, y: title.y + title.h + layer.stage.height * 0.09, w: Math.min(220, layer.stage.width * 0.25), h: 26 } : null);
-  // Each logo has its own spot: the drawn logo when there is one, otherwise a "+" placeholder inside its template box
-  // (aligned to the outer edge, like the printed logo). Edit-only, never printed.
+  // Each logo has its own spot. Whether it is placed comes from the saved workspace, never from measuring the page, so a
+  // placed logo never shows "+". A placed logo's spot is its drawn box (or the template box until the page is measured);
+  // an empty one is a "+" placeholder inside the template box, aligned to the outer edge. Edit-only, never printed.
   const scale = layer.stage.width / 1920;
+  const templateBox = (side: LogoSide): Rect => { const [x, y, w, h] = LOGO_BOX[side]; return { x: x * scale, y: y * scale, w: w * scale, h: h * scale }; };
   const placeholder = (side: LogoSide): Rect => { const [x, y, w, h] = LOGO_BOX[side]; const pw = 320, ph = 112;
     return { x: (side === 'agency' ? x : x + w - pw) * scale, y: (y + (h - ph) / 2) * scale, w: pw * scale, h: ph * scale }; };
   const drawn = { agency: layer.targets?.agencyLogo ?? null, client: layer.targets?.clientLogo ?? null };
-  const logoSpot = (side: LogoSide) => { const rect = drawn[side] ?? placeholder(side); const label = side === 'agency' ? 'Agency logo' : 'Client logo';
-    return <button key={side} type="button" className="se-hit se-field" data-logo-spot={side} style={box(rect)} aria-label={drawn[side] ? `${label}. Edit` : `Add the ${label.toLowerCase()}`} onClick={() => setOpen({ kind: side, anchor: rect })}>
-      {!drawn[side] && <span className="se-plus-inline"><span aria-hidden="true">+</span> {label}</span>}</button>; };
+  const logoSpot = (side: LogoSide) => { const rect = placed[side] ? drawn[side] ?? templateBox(side) : placeholder(side); const label = side === 'agency' ? 'Agency logo' : 'Client logo';
+    return <button key={side} type="button" className="se-hit se-field se-logo-spot" data-logo-spot={side} data-placed={placed[side] ? '' : undefined} style={box(rect)} aria-label={placed[side] ? `${label}. Replace or remove` : `Add the ${label.toLowerCase()}`} onClick={() => setOpen({ kind: side, anchor: rect })}>
+      {placed[side] ? <span className="se-logo-chip" aria-hidden="true"><Icon name="edit" />{label}</span>
+        : <span className="se-plus-inline"><span aria-hidden="true">+</span> {label}</span>}</button>; };
   return <>
     {title && <button type="button" className="se-hit se-field" style={box(title)} aria-label={`Cover title: ${project.name}. Edit the project`} onClick={() => setOpen({ kind: 'project', anchor: title })} />}
     {client && <button type="button" className="se-hit se-field" style={box(client)} aria-label="Client name. Edit the project" onClick={() => setOpen({ kind: 'project', anchor: client })} />}
@@ -74,7 +77,7 @@ function CoverLayer({ layer, project, logos, onProjectSaved }: { layer: LayerCon
       <div className="se-pop-body"><h3>Project record</h3><p className="small muted"><Icon name="info" />Saved to the central project that every Everyone app uses, not only this deck.</p>
         <ProjectDetails key={project.id} project={project} onSaved={async next => { await onProjectSaved(next); }} onDirtyChange={() => undefined} /></div>
     </Popover>}
-    {(open?.kind === 'agency' || open?.kind === 'client') && <Popover key={open.kind} anchor={open.anchor} bounds={layer.stage} label={open.kind === 'agency' ? 'Agency logo' : 'Client logo'} onClose={() => setOpen(null)} width={340}>{logos(open.kind)}</Popover>}
+    {(open?.kind === 'agency' || open?.kind === 'client') && <Popover key={`card-${open.kind}`} anchor={open.anchor} bounds={layer.stage} label={open.kind === 'agency' ? 'Agency logo' : 'Client logo'} onClose={() => setOpen(null)} width={340}>{logos(open.kind)}</Popover>}
     {open?.kind === 'note' && <Popover anchor={open.anchor} bounds={layer.stage} label="Cover note" onClose={() => setOpen(null)} width={360} placement="below">
       {series ? <NoteForm initial={series.cover_note ?? ''} busy={commands.busy || !commands.canWrite} onSave={value => { setOpen(null); void commands.run(coverNote(series.id, series.cover_note ?? null, value)); }} />
         : <div className="se-pop-body"><h3>Cover note</h3><p className="small muted">A cover note belongs to the presentation series. Open Presentation once to create this output’s series, then add the note here.</p></div>}

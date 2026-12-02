@@ -42,6 +42,40 @@ test('Project mode: agency (lower left) and client (lower right) logos each open
   expect(model.errors).toEqual([]);
 });
 
+test('Project mode: placed logos replace the + spots (even while pictures load) and their cards offer Replace and Remove', async ({ page }) => {
+  const model = await studio(page, { logos: true, mediaDelayMs: 2500 }); await page.goto(mode('project'));
+  const agency = page.getByRole('button', { name: 'Agency logo. Replace or remove' }); const client = page.getByRole('button', { name: 'Client logo. Replace or remove' });
+  await expect(agency).toBeVisible(); await expect(client).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Add the (agency|client) logo$/ })).toHaveCount(0);
+  await expect(page.locator('.se-plus-inline')).toHaveCount(0);
+  await page.waitForTimeout(3000); // pictures arrive; the spots stay the placed logos
+  await expect(agency).toBeVisible(); await expect(page.locator('.se-plus-inline')).toHaveCount(0);
+  await agency.click();
+  const card = page.getByRole('dialog', { name: 'Agency logo' });
+  await expect(card.getByRole('button', { name: 'Replace agency logo' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Remove agency logo' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/logo-card-placed.png' });
+  expect(await serious(page)).toEqual([]);
+  await card.getByRole('button', { name: 'Remove agency logo' }).click();
+  await expect(card.getByRole('button', { name: /^Upload agency logo/ })).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(page.getByRole('button', { name: 'Add the agency logo' })).toBeVisible();
+  await expect(client).toBeVisible();
+  expect(model.errors).toEqual([]);
+});
+
+test('Project mode: adding a logo turns its + spot into the placed logo at once', async ({ page }) => {
+  const model = await studio(page, { clientLogo: true }); await page.goto(mode('project'));
+  await page.getByRole('button', { name: 'Add the client logo' }).click();
+  const card = page.getByRole('dialog', { name: 'Client logo' });
+  await card.getByRole('button', { name: 'Use the client’s saved logo' }).click();
+  await expect(card.getByRole('button', { name: 'Remove client logo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Client logo. Replace or remove' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add the client logo' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add the agency logo' })).toBeVisible();
+  expect(model.errors).toEqual([]);
+});
+
 test('Project mode: + Cover note saves to the series, with Undo', async ({ page }) => {
   const model = await studio(page, { series: true }); await page.goto(mode('project'));
   await page.getByRole('button', { name: 'Cover note' }).click();

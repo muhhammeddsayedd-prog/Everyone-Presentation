@@ -305,13 +305,7 @@
   .logo-card-plus { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 99px; background: #0b0b0c; color: var(--color-accent, #00cd6d); transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
   .logo-card-plus .icon { width: 18px; height: 18px; }
   .logo-card-stage:not(:disabled):hover .logo-card-plus { transform: translateY(-2px) rotate(-6deg); }
-  .logo-card-swap { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 99px; background: #0b0b0c; color: #fff; font-size: 12px; opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .15s; }
-  .logo-card-swap .icon { width: 13px; height: 13px; }
-  .logo-card-stage:hover .logo-card-swap, .logo-card-stage:focus-visible .logo-card-swap { opacity: 1; transform: none; }
 
-  .logo-card-remove, .logo-card-chip { display: inline-flex; align-items: center; gap: 6px; width: max-content; height: 32px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: 99px; background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 13px; cursor: pointer; }
-  .logo-card-remove .icon, .logo-card-chip .icon { width: 14px; height: 14px; }
-  .logo-card-remove:not(:disabled):hover { border-color: var(--color-danger, #ff5d5d); color: var(--color-danger, #ff5d5d); }
   .logo-card-chip { border-color: rgb(0 205 109 / .45); color: var(--color-text-primary); }
   .logo-card-chip .icon { color: var(--color-accent, #00cd6d); }
   .logo-card-chip:not(:disabled):hover { background: var(--color-accent, #00cd6d); color: #000; }
@@ -328,7 +322,7 @@
   .info-tip-button:hover, .info-tip-button:focus-visible, .info-tip[data-open] .info-tip-button { border-color: var(--color-accent, #00cd6d); color: var(--color-accent, #00cd6d); outline: none; }
   .info-tip-note { position: absolute; z-index: 3; top: calc(100% + 8px); left: -8px; width: 250px; padding: 11px 13px; border-radius: 14px; background: #0b0b0c; box-shadow: 0 18px 40px -10px rgb(0 0 0 / .8), 0 0 0 1px rgb(255 255 255 / .08), inset 0 2px 0 var(--color-accent, #00cd6d); color: #cfcfd5; font-size: 12.5px; line-height: 1.45; opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-3px); transition: opacity .14s, transform .14s, visibility .14s; }
   .info-tip:hover .info-tip-note, .info-tip[data-open] .info-tip-note, .info-tip:focus-within .info-tip-note { opacity: 1; visibility: visible; transform: none; }
-  @media (prefers-reduced-motion: reduce) { .logo-card-stage, .logo-card-plus, .logo-card-swap, .info-tip-note { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .logo-card-stage, .logo-card-plus, .logo-card-action, .info-tip-note, .se-logo-chip { transition: none; } }
 }
 @layer screens {
   .logo-card-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; padding: 20px; border: 1px solid var(--color-border); border-radius: 24px; background: var(--color-surface-1); }
@@ -390,4 +384,28 @@
   .manual-field-multi_enum, .manual-field-list { grid-column: 1 / -1; }
   .manual-field :is(select, input:not([type="checkbox"]):not([type="date"])) { max-width: 100%; }
   .manual-sheet-foot { align-items: center; }
+}
+
+@layer screens {
+  /* A placed logo: the preview is a picture (not a button) with Replace and Remove always visible under it. */
+  .logo-card-preview { margin: 0; cursor: default; }
+  .logo-card-preview:hover { transform: none; box-shadow: none; }
+  .logo-card-on { position: absolute; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px 0 7px; border-radius: 99px; background: rgb(11 11 12 / .86); color: #fff; font-size: 11.5px; letter-spacing: .01em; backdrop-filter: blur(6px); }
+  .logo-card-on .icon { width: 12px; height: 12px; color: var(--color-accent, #00cd6d); }
+  .logo-card[data-side="left"] .logo-card-on { left: auto; right: 10px; }
+  .logo-card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .logo-card-action { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 40px; padding: 0 14px; border: 1px solid transparent; border-radius: 99px; background: #fff; color: #000; font: inherit; font-size: 13.5px; font-weight: var(--weight-medium); cursor: pointer; transition: background .15s, color .15s, border-color .15s, transform .15s; }
+  .logo-card-action .icon { width: 15px; height: 15px; }
+  .logo-card-action:not(:disabled):hover { background: var(--color-accent, #00cd6d); transform: translateY(-1px); }
+  .logo-card-action-remove { border-color: var(--color-border-strong, rgb(255 255 255 / .2)); background: transparent; color: var(--color-text-primary); }
+  .logo-card-action-remove:not(:disabled):hover { border-color: var(--color-danger, #ff5d5d); background: rgb(255 93 93 / .12); color: var(--color-danger, #ff5d5d); }
+  .logo-card-action:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* On the slide: hovering a placed logo names it and says it can be edited. */
+  .se-logo-spot { overflow: visible; }
+  .se-logo-chip { position: absolute; bottom: calc(100% + 6px); display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border-radius: 99px; background: #0b0b0c; color: #fff; font-size: 12px; white-space: nowrap; opacity: 0; transform: translateY(3px); pointer-events: none; transition: opacity .14s, transform .14s; }
+  .se-logo-chip .icon { width: 12px; height: 12px; color: var(--color-accent, #00cd6d); }
+  .se-logo-spot[data-logo-spot="agency"] .se-logo-chip { left: 0; }
+  .se-logo-spot[data-logo-spot="client"] .se-logo-chip { right: 0; }
+  .se-logo-spot:hover .se-logo-chip, .se-logo-spot:focus-visible .se-logo-chip { opacity: 1; transform: none; }
 }

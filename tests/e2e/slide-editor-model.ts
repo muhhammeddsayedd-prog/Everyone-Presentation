@@ -11,7 +11,7 @@ const requirements = () => ({ age_range: null, gender_requirement: null, appeara
 const facts = (n: number) => ({ name: NAMES[n], casting_id: `EPS-${n + 1}`, age_or_range: String(30 + n), stated_gender: null, height_measurements: `${170 + n} cm`, languages: ['Arabic'], accents: [], skills_experience: null, city: 'Cairo', previous_projects_roles: null, classification: null });
 
 interface Row { id: string; workspace_id: string; slot_id: string; workspace_candidate_id: string; position: 'main' | 'option' | 'backup'; shortlist_included: boolean; presentation_notes: string | null; internal_notes: string | null; slide_wording: Record<string, string>; sort_order: number; row_version: number; archived: boolean }
-export interface Options { failPatchOnce?: boolean; readOnly?: boolean; series?: boolean; /** m38: role id -> cast filters. */ castFilters?: Record<string, Record<string, unknown>> }
+export interface Options { failPatchOnce?: boolean; readOnly?: boolean; series?: boolean; /** Both cover logos selected. */ logos?: boolean; /** The central client has a saved logo (ready) to offer. */ clientLogo?: boolean; /** Delay before logo/frame picture bytes arrive. */ mediaDelayMs?: number; /** m38: role id -> cast filters. */ castFilters?: Record<string, Record<string, unknown>> }
 type Filters = Record<string, unknown>;
 /** The m38 matching rule for the two facts this model has (gender, age). A fact that is not given does not fit. */
 function modelFit(person: { stated_gender: string | null; age_or_range: string | null }, filters: Filters) {
@@ -24,6 +24,8 @@ function modelFit(person: { stated_gender: string | null; age_or_range: string |
 export const SERIES = id(60), VERSION = id(61), VS1 = id(62), VS2 = id(63);
 
 export async function studio(page: Page, options: Options = {}) {
+  const logos: { client: string | null; agency: string | null } = options.logos ? { client: id(70), agency: id(71) } : { client: null, agency: null };
+  let placement: 'cover' | 'every_slide' = 'cover';
   let revision = 1; let workspaceRow = 1; let next = 100; let failPatch = options.failPatchOnce ?? false;
   const roles = [
     { id: R1, workspace_id: W, name: 'Father', headcount: 1, category: null, requirements: { ...requirements(), age_range: '35-45', gender_requirement: 'Male' } as Record<string, unknown>, clarifications: [], sort_order: 0, row_version: 1, archived: false, cast_filters: (options.castFilters?.[R1] ?? {}) as Filters },
@@ -52,8 +54,12 @@ export async function studio(page: Page, options: Options = {}) {
     const limit = url.searchParams.get('limit'); if (limit !== null && (!/^[1-9][0-9]*$/u.test(limit) || Number(limit) > 100)) return route.fulfill({ status: 400, json: { request_id: 'synthetic-c11', error: { code: 'VALIDATION_ERROR', message: 'Use bounded resource identifiers and supported cursor/limit parameters.', details: {}, retryable: false } } });
     if (method !== 'GET') writes.push({ method, path, body: body(), key: request.headers()['idempotency-key'] ?? null });
     if (path === '/api/session') return ok({ mode: 'supabase', actor: { id: 'synthetic-c11-producer', name: 'Synthetic Producer', capabilities: options.readOnly ? ['projects.read', 'workspaces.read', 'cast.read'] : ['projects.read', 'workspaces.read', 'workspaces.write', 'cast.read', 'cast.write'], upload_purposes: [] }, actors: [] });
-    if (method === 'GET' && path === `/api/v1/projects/${P}`) return ok({ id: P, name: projectName, client_id: null, client_name: 'Synthetic Client', client_logo_asset_id: null, row_version: 1, client_row_version: 1, casting_workspace_id: W, can_edit: !options.readOnly, presentation_type: 'casting' });
-    if (method === 'GET' && path === `/api/v1/workspaces/${W}`) return ok({ id: W, project_id: P, module: 'casting', title: 'Synthetic', active_output: 'selection', row_version: workspaceRow, draft_revision: revision, has_unpublished_changes: true, logo_asset_id: null, logo_placement: 'cover', created_at: stamp, updated_at: stamp });
+    if (method === 'GET' && path === `/api/v1/projects/${P}`) return ok({ id: P, name: projectName, client_id: null, client_name: 'Synthetic Client', client_logo_asset_id: options.clientLogo ? id(72) : null, row_version: 1, client_row_version: 1, casting_workspace_id: W, can_edit: !options.readOnly, presentation_type: 'casting' });
+    const workspaceDto = () => ({ id: W, project_id: P, module: 'casting', title: 'Synthetic', active_output: 'selection', row_version: workspaceRow, draft_revision: revision, has_unpublished_changes: true, logo_asset_id: logos.client, agency_logo_asset_id: logos.agency, logo_placement: placement, created_at: stamp, updated_at: stamp });
+    if (method === 'GET' && path === `/api/v1/workspaces/${W}`) return ok(workspaceDto());
+    if (method === 'PATCH' && path === `/api/v1/workspaces/${W}`) { const input = body(); if (input.row_version !== workspaceRow) return fail(409, 'STALE_RESOURCE_VERSION');
+      if ('logo_asset_id' in input) logos.client = input.logo_asset_id as string | null; if ('agency_logo_asset_id' in input) logos.agency = input.agency_logo_asset_id as string | null;
+      if (typeof input.logo_placement === 'string') placement = input.logo_placement as 'cover' | 'every_slide'; bump(); return ok(workspaceDto()); }
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/summary`) return fail(404, 'NOT_FOUND');
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/scenes`) return list([]);
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/roles`) return list(roles.filter(role => !role.archived).sort((a, b) => a.sort_order - b.sort_order));
@@ -84,7 +90,8 @@ export async function studio(page: Page, options: Options = {}) {
     }
     if (method === 'GET' && path.startsWith('/api/v1/candidates/')) { const n = CAND.indexOf(path.split('/').at(-1)!); if (n < 0) return fail(404, 'NOT_FOUND');
       return ok({ id: CAND[n], facts: candidateFacts[n], review_status: reviewed.has(CAND[n]) ? 'reviewed' : 'unreviewed', reviewed_at: stamp, reviewed_by: null, search_match: null, possible_duplicate: false, merged_into_candidate_id: null, archived: false, row_version: candidateRows[n], created_at: stamp, updated_at: stamp }); }
-    if (method === 'GET' && /^\/api\/v1\/media\/[^/]+\/content$/u.test(path)) return route.fulfill({ status: 200, contentType: 'image/png', body: png });
+    if (method === 'GET' && /^\/api\/v1\/media\/[^/]+$/u.test(path)) return ok({ id: path.split('/').at(-1), status: 'ready', purpose: 'logo', mime_type: 'image/png' });
+    if (method === 'GET' && /^\/api\/v1\/media\/[^/]+\/content$/u.test(path)) { if (options.mediaDelayMs) await new Promise(done => setTimeout(done, options.mediaDelayMs)); return route.fulfill({ status: 200, contentType: 'image/png', body: png }); }
     // ---- writes ----
     if (method === 'POST' && path === `/api/v1/workspaces/${W}/assignments`) {
       const input = body(); const slot = slots.find(item => item.id === input.slot_id)!;

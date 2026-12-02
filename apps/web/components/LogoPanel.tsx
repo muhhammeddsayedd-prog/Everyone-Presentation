@@ -173,22 +173,28 @@ function LogoUploadField({ actorId, workspace, clientLogoAssetId, canWrite, canU
   </>;
   if (variant === 'card') {
     const drop = (event: DragEvent) => { event.preventDefault(); setDragging(false); const file = event.dataTransfer.files?.[0]; if (file && !uploadBlocked) void upload(file); };
-    const title = client ? 'Client logo' : 'Agency logo';
+    const title = client ? 'Client logo' : 'Agency logo'; const named = client ? 'client logo' : 'agency logo';
     return <div className="logo-card" data-logo-target={client ? 'client' : 'agency'} data-side={client ? 'right' : 'left'} aria-busy={busy || undefined}>
       <header className="logo-card-head">
         <span className="logo-card-eyebrow"><span className="logo-card-mini" aria-hidden="true"><i /></span>{client ? 'Lower right' : 'Lower left'}</span>
         <div className="logo-card-title"><h3>{title}</h3>
-          <InfoTip label={`About the ${noun}`}>{client ? 'Lower right on the cover, or on every slide.' : 'Lower left on the cover. Belongs to this presentation only.'} PNG, JPEG or WebP up to 5 MB; shape and transparency are kept. Removing it keeps the original file{client ? ' and never replaces the shared client logo' : ''}.</InfoTip></div>
+          <InfoTip label={`About the ${named}`}>{client ? 'Lower right on the cover, or on every slide.' : 'Lower left on the cover. Belongs to this presentation only.'} PNG, JPEG or WebP up to 5 MB; shape and transparency are kept. Removing it keeps the original file{client ? ' and never replaces the shared client logo' : ''}.</InfoTip></div>
       </header>
       <input ref={input} id={inputId} className="file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={uploadBlocked} onChange={event => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
-      <button type="button" className="logo-card-stage" data-empty={!selectedLogo || undefined} data-dragging={dragging || undefined} disabled={uploadBlocked}
-        onClick={() => input.current?.click()}
-        onDragOver={event => { event.preventDefault(); if (!uploadBlocked) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={drop}>
-        {selectedLogo ? <img src={`/api/v1/media/${selectedLogo}/content`} alt={client ? 'Selected client logo' : 'Selected agency logo'} />
-          : <span className="logo-card-empty"><span className="logo-card-plus"><Icon name="upload" /></span><strong>{busy ? 'Uploading…' : <>Upload<span className="sr-only"> {noun}</span></>}</strong><small>or drop a file here</small></span>}
-        {selectedLogo && <span className="logo-card-swap"><Icon name="refresh" />Replace<span className="sr-only"> {noun}</span></span>}
-      </button>
-      {selectedLogo && !hasUpload && <button type="button" className="logo-card-remove" disabled={busy || !canWrite} onClick={() => change({ [target]: null })}><Icon name="trash" />Remove</button>}
+      {selectedLogo ? <>
+        <figure className="logo-card-stage logo-card-preview" data-dragging={dragging || undefined}
+          onDragOver={event => { event.preventDefault(); if (!uploadBlocked) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={drop}>
+          <img src={`/api/v1/media/${selectedLogo}/content`} alt={client ? 'Selected client logo' : 'Selected agency logo'} />
+          <figcaption className="logo-card-on"><Icon name="check" />On the cover</figcaption>
+        </figure>
+        {!hasUpload && <div className="logo-card-actions">
+          <button type="button" className="logo-card-action" disabled={uploadBlocked} onClick={() => input.current?.click()}><Icon name="upload" />{busy ? 'Working…' : <>Replace<span className="sr-only"> {named}</span></>}</button>
+          <button type="button" className="logo-card-action logo-card-action-remove" disabled={busy || !canWrite} onClick={() => change({ [target]: null })}><Icon name="trash" />Remove<span className="sr-only"> {named}</span></button>
+        </div>}
+      </> : <button type="button" className="logo-card-stage" data-empty data-dragging={dragging || undefined} disabled={uploadBlocked} onClick={() => input.current?.click()}
+          onDragOver={event => { event.preventDefault(); if (!uploadBlocked) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={drop}>
+          <span className="logo-card-empty"><span className="logo-card-plus"><Icon name="upload" /></span><strong>{busy ? 'Uploading…' : <>Upload<span className="sr-only"> {named}</span></>}</strong><small>or drop a file here</small></span>
+        </button>}
       {client && <fieldset className="logo-card-placement" disabled={busy || hasUpload || !canWrite}><legend className="sr-only">Logo appears on</legend><div className="segmented"><SegmentIndicator /><label><input type="radio" name="logo-placement" checked={placement === 'cover'} onChange={() => change({ logo_placement: 'cover' })} />Cover only</label><label><input type="radio" name="logo-placement" checked={placement === 'every_slide'} onChange={() => change({ logo_placement: 'every_slide' })} />Every slide</label></div></fieldset>}
       {offerClientLogo && <button type="button" className="logo-card-chip" disabled={busy || hasUpload || !canWrite} onClick={() => change({ logo_asset_id: clientLogoAssetId })}><Icon name="sparkle" />Use the client’s saved logo</button>}
       {client && canWrite && !canUpload && <p className="permission-note"><Icon name="lock" />Logo uploads are not available yet.</p>}
