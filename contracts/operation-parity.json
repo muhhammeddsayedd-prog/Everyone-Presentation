@@ -872,6 +872,28 @@
           "http_source": "apps/web/lib/profile-http.ts"
         }
       ]
+    },
+    {
+      "id": "role_filters",
+      "label": "Role cast filters (who fits a role)",
+      "ui_sources": [
+        "apps/web/components/slide-editor/CastMode.tsx",
+        "apps/web/components/RoleCastFilters.tsx"
+      ],
+      "operations": [
+        {
+          "operation": "get_candidate_role_fits",
+          "domain_symbol": "candidateRoleFits",
+          "domain_source": "packages/central/src/candidates.ts",
+          "http_source": "apps/web/lib/candidates-http.ts"
+        },
+        {
+          "operation": "get_cast_filter_options",
+          "domain_symbol": "castFilterOptions",
+          "domain_source": "packages/central/src/candidates.ts",
+          "http_source": "apps/web/lib/candidates-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {

@@ -11,14 +11,23 @@ const requirements = () => ({ age_range: null, gender_requirement: null, appeara
 const facts = (n: number) => ({ name: NAMES[n], casting_id: `EPS-${n + 1}`, age_or_range: String(30 + n), stated_gender: null, height_measurements: `${170 + n} cm`, languages: ['Arabic'], accents: [], skills_experience: null, city: 'Cairo', previous_projects_roles: null, classification: null });
 
 interface Row { id: string; workspace_id: string; slot_id: string; workspace_candidate_id: string; position: 'main' | 'option' | 'backup'; shortlist_included: boolean; presentation_notes: string | null; internal_notes: string | null; slide_wording: Record<string, string>; sort_order: number; row_version: number; archived: boolean }
-export interface Options { failPatchOnce?: boolean; readOnly?: boolean; series?: boolean }
+export interface Options { failPatchOnce?: boolean; readOnly?: boolean; series?: boolean; /** m38: role id -> cast filters. */ castFilters?: Record<string, Record<string, unknown>> }
+type Filters = Record<string, unknown>;
+/** The m38 matching rule for the two facts this model has (gender, age). A fact that is not given does not fit. */
+function modelFit(person: { stated_gender: string | null; age_or_range: string | null }, filters: Filters) {
+  const failed: string[] = []; const unknown: string[] = [];
+  if (Array.isArray(filters.gender)) { const gender = person.stated_gender?.toLowerCase() ?? null; if (!gender) unknown.push('gender'); else if (!filters.gender.includes(gender)) failed.push('gender'); }
+  const age = filters.age as { min: number | null; max: number | null } | undefined;
+  if (age) { const value = person.age_or_range ? Number(person.age_or_range) : null; if (value === null) unknown.push('age'); else if (age.min !== null && value < age.min || age.max !== null && value > age.max) failed.push('age'); }
+  return { fits: !failed.length && !unknown.length, failed, unknown };
+}
 export const SERIES = id(60), VERSION = id(61), VS1 = id(62), VS2 = id(63);
 
 export async function studio(page: Page, options: Options = {}) {
   let revision = 1; let workspaceRow = 1; let next = 100; let failPatch = options.failPatchOnce ?? false;
   const roles = [
-    { id: R1, workspace_id: W, name: 'Father', headcount: 1, category: null, requirements: { ...requirements(), age_range: '35-45', gender_requirement: 'Male' }, clarifications: [], sort_order: 0, row_version: 1, archived: false },
-    { id: R2, workspace_id: W, name: 'Kids', headcount: 1, category: null, requirements: requirements(), clarifications: [], sort_order: 1, row_version: 1, archived: false }];
+    { id: R1, workspace_id: W, name: 'Father', headcount: 1, category: null, requirements: { ...requirements(), age_range: '35-45', gender_requirement: 'Male' } as Record<string, unknown>, clarifications: [], sort_order: 0, row_version: 1, archived: false, cast_filters: (options.castFilters?.[R1] ?? {}) as Filters },
+    { id: R2, workspace_id: W, name: 'Kids', headcount: 1, category: null, requirements: requirements() as Record<string, unknown>, clarifications: [], sort_order: 1, row_version: 1, archived: false, cast_filters: (options.castFilters?.[R2] ?? {}) as Filters }];
   const slots = [{ id: S1, role_id: R1, label: 'Father', sort_order: 0, row_version: 1, archived: false }, { id: S2, role_id: R2, label: 'Kid 1', sort_order: 0, row_version: 1, archived: false }];
   const rows: Row[] = [
     { id: id(50), workspace_id: W, slot_id: S1, workspace_candidate_id: POOL[0], position: 'main', shortlist_included: true, presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: 0, row_version: 1, archived: false },
@@ -57,6 +66,22 @@ export async function studio(page: Page, options: Options = {}) {
     if (method === 'GET' && path === '/api/v1/settings') return ok({ template_version: '1.4.4', default_timezone: 'Africa/Cairo', row_version: 1 });
     if (method === 'POST' && path === `/api/v1/workspaces/${W}/portrait-framing`) return ok({ enabled: true, detector_version: 'x', portraits: 0, framed: 0, no_face: 0, pending: 0, queued_jobs: 0, subjects: [] });
     if (method === 'GET' && path.endsWith('/media')) return list([]);
+    // ---- m38 role fits ----
+    if (method === 'GET' && path === `/api/v1/workspaces/${W}/role-fits`) {
+      const ids = (url.searchParams.get('candidate_ids') ?? '').split(',');
+      return ok(ids.filter(item => CAND.includes(item)).map(candidate => ({ candidate_id: candidate, roles: roles.filter(role => !role.archived).map(role => ({ role_id: role.id,
+        fit: Object.keys(role.cast_filters).length ? modelFit(candidateFacts[CAND.indexOf(candidate)], role.cast_filters) : { fits: true, failed: [], unknown: [] } })) })));
+    }
+    if (method === 'GET' && path === '/api/v1/cast-filter-options') return ok({ version: 'role-cast-filters.v1', values: { nationality: [{ value: 'egyptian', count: 3 }], lookalike: [], languages: [{ value: 'arabic', count: 3 }], accents: [] } });
+    if (method === 'GET' && path === '/api/v1/candidates') {
+      const role = roles.find(item => item.id === url.searchParams.get('role_id')); const all = url.searchParams.get('show_all') === 'true';
+      const rows = CAND.map((candidate, n) => ({ n, candidate, fit: role && Object.keys(role.cast_filters).length ? modelFit(candidateFacts[n], role.cast_filters) : { fits: true, failed: [], unknown: [] } }));
+      const shown = rows.filter(row => all || row.fit.fits);
+      return route.fulfill({ json: { request_id: 'synthetic-c11', data: shown.map(row => ({ id: row.candidate, facts: candidateFacts[row.n], review_status: 'reviewed', reviewed_at: stamp, reviewed_by: null, search_match: null,
+        possible_duplicate: false, merged_into_candidate_id: null, archived: false, row_version: candidateRows[row.n], created_at: stamp, updated_at: stamp, name_ar: null, talent_type: 'talent', tape_count: 0, portrait_photo: null,
+        portrait_frame_asset_id: null, processing: false, membership: { workspace_candidate_id: POOL[row.n], state: 'in_project' }, ...(role ? { role_fit: row.fit } : {}) })),
+        page: { next_cursor: null }, ...(role ? { role_filter: { hidden_count: all ? null : rows.length - shown.length, show_all: all } } : {}) } });
+    }
     if (method === 'GET' && path.startsWith('/api/v1/candidates/')) { const n = CAND.indexOf(path.split('/').at(-1)!); if (n < 0) return fail(404, 'NOT_FOUND');
       return ok({ id: CAND[n], facts: candidateFacts[n], review_status: reviewed.has(CAND[n]) ? 'reviewed' : 'unreviewed', reviewed_at: stamp, reviewed_by: null, search_match: null, possible_duplicate: false, merged_into_candidate_id: null, archived: false, row_version: candidateRows[n], created_at: stamp, updated_at: stamp }); }
     if (method === 'GET' && /^\/api\/v1\/media\/[^/]+\/content$/u.test(path)) return route.fulfill({ status: 200, contentType: 'image/png', body: png });
@@ -64,6 +89,8 @@ export async function studio(page: Page, options: Options = {}) {
     if (method === 'POST' && path === `/api/v1/workspaces/${W}/assignments`) {
       const input = body(); const slot = slots.find(item => item.id === input.slot_id)!;
       if (input.expected_slot_row_version !== slot.row_version) return fail(409, 'STALE_RESOURCE_VERSION');
+      const role = roles.find(item => item.id === slot.role_id)!; const person = POOL.indexOf(String(input.workspace_candidate_id));
+      if (Object.keys(role.cast_filters).length && person >= 0 && !modelFit(candidateFacts[person], role.cast_filters).fits && input.override_requirements !== true) return fail(409, 'ROLE_REQUIREMENTS_NOT_MET');
       const existing = live().find(row => row.slot_id === slot.id && row.workspace_candidate_id === input.workspace_candidate_id); if (existing) return ok(existing);
       const row: Row = { id: id(next++), workspace_id: W, slot_id: slot.id, workspace_candidate_id: String(input.workspace_candidate_id), position: 'option', shortlist_included: Boolean(input.shortlist_included), presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: live().filter(item => item.slot_id === slot.id).length, row_version: 1, archived: false };
       rows.push(row); bump(slot.id); return ok(row);
@@ -97,11 +124,14 @@ export async function studio(page: Page, options: Options = {}) {
     if (method === 'PATCH' && path.startsWith('/api/v1/roles/')) {
       const role = roles.find(item => path.endsWith(item.id))!; const input = body();
       if (input.row_version !== role.row_version) return fail(409, 'STALE_RESOURCE_VERSION');
-      if (typeof input.name === 'string') role.name = input.name; role.row_version++; bump(); return ok(role);
+      if (typeof input.name === 'string') role.name = input.name;
+      if (input.requirements) role.requirements = input.requirements as Record<string, unknown>;
+      if (input.cast_filters) role.cast_filters = input.cast_filters as Filters;
+      role.row_version++; bump(); return ok(role);
     }
     if (method === 'POST' && path === `/api/v1/workspaces/${W}/roles`) {
       const input = body(); const roleId = id(next++); const slotId = id(next++);
-      roles.push({ id: roleId, workspace_id: W, name: String(input.name), headcount: Number(input.headcount ?? 1), category: null, requirements: requirements(), clarifications: [], sort_order: roles.length, row_version: 1, archived: false });
+      roles.push({ id: roleId, workspace_id: W, name: String(input.name), headcount: Number(input.headcount ?? 1), category: null, requirements: requirements() as Record<string, unknown>, cast_filters: {} as Filters, clarifications: [], sort_order: roles.length, row_version: 1, archived: false });
       slots.push({ id: slotId, role_id: roleId, label: 'Slot 1', sort_order: 0, row_version: 1, archived: false }); bump(); return ok(roles.at(-1));
     }
     if (method === 'POST' && /^\/api\/v1\/roles\/[^/]+\/archive$/u.test(path)) { const role = roles.find(item => path.includes(item.id))!; role.archived = true; bump(); return ok(role); }

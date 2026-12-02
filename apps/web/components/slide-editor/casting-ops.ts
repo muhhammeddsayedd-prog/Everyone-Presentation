@@ -46,9 +46,10 @@ async function place(send: Send, context: CastingContext, roleId: string, assign
   return null;
 }
 
-async function create(send: Send, context: CastingContext, roleId: string, slotId: string, poolId: string, key: string, shortlist: boolean) {
+async function create(send: Send, context: CastingContext, roleId: string, slotId: string, poolId: string, key: string, shortlist: boolean, override = false) {
   const slot = await freshSlot(roleId, slotId);
-  return send<Assignment>(`${key}:create`, `/api/v1/workspaces/${encode(context.workspaceId)}/assignments`, 'POST', { slot_id: slotId, workspace_candidate_id: poolId, expected_slot_row_version: slot.row_version, shortlist_included: shortlist });
+  // m38: a person who does not fit the slot's role is placed only when the producer confirmed (override_requirements).
+  return send<Assignment>(`${key}:create`, `/api/v1/workspaces/${encode(context.workspaceId)}/assignments`, 'POST', { slot_id: slotId, workspace_candidate_id: poolId, expected_slot_row_version: slot.row_version, shortlist_included: shortlist, ...(override ? { override_requirements: true } : {}) });
 }
 async function removeById(send: Send, context: CastingContext, id: string, key: string) {
   const row = await freshAssignment(context.workspaceId, id); if (!row) return;
@@ -56,7 +57,8 @@ async function removeById(send: Send, context: CastingContext, id: string, key: 
 }
 /** Recreates a removed assignment as it was: same slot, position, Shortlist choice, notes and slide wording. */
 async function restore(send: Send, context: CastingContext, roleId: string, was: Assignment, key: string) {
-  const row = await create(send, context, roleId, was.slot_id, was.workspace_candidate_id, key, was.shortlist_included);
+  // Undo puts back exactly what was there before, so it does not re-check the role requirements.
+  const row = await create(send, context, roleId, was.slot_id, was.workspace_candidate_id, key, was.shortlist_included, true);
   const extras: Record<string, unknown> = {};
   if (was.presentation_notes) extras.presentation_notes = was.presentation_notes;
   if (was.internal_notes) extras.internal_notes = was.internal_notes;
@@ -67,9 +69,9 @@ async function restore(send: Send, context: CastingContext, roleId: string, was:
   return current;
 }
 
-export function addPerson(context: CastingContext, roleId: string, slotId: string, poolId: string, position: Position, name: string, slotLabel: string): Command {
-  return { label: `Add ${name}`, done: `${name} added to ${slotLabel} as ${position === 'main' ? 'Main' : position === 'option' ? 'Option' : 'Backup'}.`, run: async send => {
-    const row = await create(send, context, roleId, slotId, poolId, 'add', context.output === 'shortlist');
+export function addPerson(context: CastingContext, roleId: string, slotId: string, poolId: string, position: Position, name: string, slotLabel: string, override = false): Command {
+  return { label: `Add ${name}`, done: `${name} added to ${slotLabel} as ${position === 'main' ? 'Main' : position === 'option' ? 'Option' : 'Backup'}${override ? ' (does not fit the requirements)' : ''}.`, run: async send => {
+    const row = await create(send, context, roleId, slotId, poolId, 'add', context.output === 'shortlist', override);
     if (position !== 'option') await place(send, context, roleId, row, position, 'add');
     return { label: `Remove ${name} again`, run: async inner => { await removeById(inner, context, row.id, 'undo-add'); } };
   } };
@@ -112,10 +114,10 @@ export function reorderSlot(context: CastingContext, slotId: string, before: str
 
 /** Moves a person to another slot: added there first (same Shortlist choice, as Option unless the target has no Main
  * and they were Main), then removed here. If the second step fails, both states are reported and Retry finishes it. */
-export function movePerson(context: CastingContext, from: { roleId: string; assignment: Assignment; slotLabel: string }, to: { roleId: string; slotId: string; slotLabel: string; keepHere?: boolean }, name: string): Command {
+export function movePerson(context: CastingContext, from: { roleId: string; assignment: Assignment; slotLabel: string }, to: { roleId: string; slotId: string; slotLabel: string; keepHere?: boolean; override?: boolean }, name: string): Command {
   const copy = Boolean(to.keepHere);
   return { label: copy ? `Also add ${name} to ${to.slotLabel}` : `Move ${name} to ${to.slotLabel}`, done: copy ? `${name} is also on ${to.slotLabel}.` : `${name} moved to ${to.slotLabel}.`, run: async send => {
-    const added = await create(send, context, to.roleId, to.slotId, from.assignment.workspace_candidate_id, 'move', from.assignment.shortlist_included);
+    const added = await create(send, context, to.roleId, to.slotId, from.assignment.workspace_candidate_id, 'move', from.assignment.shortlist_included, Boolean(to.override));
     if (from.assignment.position === 'backup') await place(send, context, to.roleId, added, 'backup', 'move');
     if (!copy) {
       try { await removeById(send, context, from.assignment.id, 'move'); }

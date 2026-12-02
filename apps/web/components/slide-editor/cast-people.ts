@@ -1,39 +1,54 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import type { Candidate, CandidateFacts, WorkspaceCandidate } from '../../../../packages/domain/src/candidate-types';
-import type { RoleRequirements } from '../../../../packages/domain/src/specs-types';
+import type { Candidate, WorkspaceCandidate } from '../../../../packages/domain/src/candidate-types';
+import type { Role } from '../../../../packages/domain/src/specs-types';
+import { hasRoleCastFilters, roleFitReason, type RoleFit } from '../../../../packages/domain/src/role-cast-filters';
 import { api } from '../api';
 
-/** How a person's Cast Library facts meet a role's stated requirements. Only requirements the brief gives are counted,
- * and a fact that was not provided is "unknown", never a match or a miss. Nothing is inferred from appearance. */
-export interface Fit { met: number; total: number; unknown: number; missed: string[] }
-const lower = (value: string | null | undefined) => (value ?? '').trim().toLowerCase();
-const numbers = (value: string | null | undefined) => [...(value ?? '').matchAll(/\d{1,3}/gu)].map(match => Number(match[0]));
-export function requirementFit(requirements: RoleRequirements | null | undefined, facts: CandidateFacts | null | undefined): Fit {
-  const fit: Fit = { met: 0, total: 0, unknown: 0, missed: [] };
-  if (!requirements) return fit;
-  const check = (label: string, required: boolean, known: boolean, ok: boolean) => { if (!required) return; fit.total++; if (!known) fit.unknown++; else if (ok) fit.met++; else fit.missed.push(label); };
-  const gender = lower(requirements.gender_requirement);
-  if (gender && !/\b(any|either|all)\b/u.test(gender)) {
-    const stated = lower(facts?.stated_gender); const wantsFemale = /\b(female|woman|women|girl)\b/u.test(gender); const wantsMale = /\b(male|man|men|boy)\b/u.test(gender) && !wantsFemale;
-    const isFemale = /\b(female|woman|girl)\b/u.test(stated); const isMale = /\b(male|man|boy)\b/u.test(stated) && !isFemale;
-    check('gender', wantsFemale || wantsMale, isFemale || isMale, wantsFemale ? isFemale : isMale);
-  }
-  const range = numbers(requirements.age_range);
-  if (range.length) {
-    const [low, high] = range.length === 1 ? [range[0], range[0]] : [Math.min(range[0], range[1]), Math.max(range[0], range[1])];
-    const ages = numbers(facts?.age_or_range); const from = ages.length ? Math.min(...ages.slice(0, 2)) : null; const to = ages.length ? Math.max(...ages.slice(0, 2)) : null;
-    check('age', true, from !== null, from !== null && to !== null && from <= high && to >= low);
-  }
-  const languages = requirements.languages.map(lower).filter(Boolean);
-  if (languages.length) {
-    const spoken = (facts?.languages ?? []).map(lower);
-    check('language', true, spoken.length > 0, languages.every(language => spoken.some(item => item.includes(language) || language.includes(item))));
-  }
-  return fit;
+/** How people fit the roles of a project, from the server's single matching rule (m38 eps.role_cast_fit): structured
+ * role requirements only; a person whose profile does not give a filtered fact does not fit. Read in batches of 100
+ * and re-read whenever a role's requirements or the people change. */
+export type FitMap = Record<string, Record<string, RoleFit>>;
+export function useRoleFits(workspaceId: string, candidateIds: readonly string[], rolesKey: string): { fits: FitMap; ready: boolean } {
+  const ids = useMemo(() => [...new Set(candidateIds)].sort(), [candidateIds]);
+  const key = `${workspaceId}|${rolesKey}|${ids.join(',')}`;
+  const [state, setState] = useState<{ key: string; fits: FitMap }>({ key: '', fits: {} });
+  useEffect(() => {
+    if (!ids.length) return;
+    let live = true;
+    void (async () => {
+      const fits: FitMap = {};
+      for (let n = 0; n < ids.length; n += 100) {
+        const batch = ids.slice(n, n + 100);
+        const result = await api<{ candidate_id: string; roles: { role_id: string; fit: RoleFit }[] }[]>(
+          `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/role-fits?candidate_ids=${batch.map(encodeURIComponent).join(',')}`).catch(() => null);
+        if (!live) return;
+        for (const row of result?.data ?? []) fits[row.candidate_id] = Object.fromEntries(row.roles.map(role => [role.role_id, role.fit]));
+      }
+      if (live) setState({ key, fits });
+    })();
+    return () => { live = false; };
+  }, [key, ids, workspaceId]);
+  return ids.length ? { fits: state.fits, ready: state.key === key } : { fits: {}, ready: true };
 }
-export const fitLabel = (fit: Fit) => fit.total === 0 ? null : fit.met === fit.total ? `Fits all ${fit.total}` : `Fits ${fit.met} of ${fit.total}${fit.unknown ? ` · ${fit.unknown} unknown` : ''}`;
+/** A stable key for "the requirements of every role" so fits are re-read after any requirements save. */
+export const rolesFitKey = (roles: readonly Role[]) => roles.map(role => `${role.id}:${JSON.stringify(role.cast_filters ?? {})}`).join(';');
+export interface FitView { fits: boolean | null; reason: string }
+/** null = the role has no requirements (everyone fits) or the fit is still loading. */
+export function fitView(map: FitMap, candidateId: string, role: Pick<Role, 'id' | 'cast_filters'> | null | undefined): FitView {
+  if (!role || !hasRoleCastFilters(role.cast_filters)) return { fits: null, reason: '' };
+  const fit = map[candidateId]?.[role.id];
+  if (!fit) return { fits: null, reason: '' };
+  return { fits: fit.fits, reason: fit.fits ? '' : roleFitReason(fit) };
+}
+/** Splits people into those who fit and those hidden by the role's requirements (hidden only when the role has
+ * requirements and the fit is known not to match). */
+export function partitionByFit<T>(people: readonly T[], view: (item: T) => FitView): { shown: T[]; hidden: T[] } {
+  const shown: T[] = []; const hidden: T[] = [];
+  for (const item of people) (view(item).fits === false ? hidden : shown).push(item);
+  return { shown, hidden };
+}
 
 /** Library profiles of project people, read 8 at a time when first needed and kept for the session. */
 export function usePoolProfiles(pool: readonly WorkspaceCandidate[], known: Record<string, Candidate>) {

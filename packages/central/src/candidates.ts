@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { CANDIDATE_MEMBERSHIP_OUTCOMES, CANDIDATE_SCAN_OUTCOMES, DomainError, candidateEnglishFields, parseCandidateConfirmation, parseCandidateCreate, parseCandidateFacts, parseCandidatePatch,
-  parseCandidateSearch, parseDuplicateResolution, parseFrameSelection, parseMediaRepairApply, parseWorkspaceCandidateCreate, parseWorkspaceCandidatePatch,
+  parseCandidateSearch, parseDuplicateResolution, parseFrameSelection, parseRoleFit, type RoleFit, parseMediaRepairApply, parseWorkspaceCandidateCreate, parseWorkspaceCandidatePatch,
   type Actor, type Candidate, type CandidateConfirmation, type CandidateMembershipOutcome, type CandidateScanOutcome, type CandidateCreate, type CandidateFrame, type CandidateMedia,
   type CandidatePatch, type CandidateSearch, type CandidateUploadRow, type DuplicateMatch, type DuplicateResolution, type FrameSelection,
   type LibraryCandidate, type MediaRepairApply, type MediaRepairResult, type MediaRepairSuggestion,
@@ -10,6 +10,10 @@ import { centralRpcError } from './errors.ts';
 import { candidateListPage, parseCandidateListOptions, type CandidateListOptions } from './candidate-list.ts';
 
 export interface CandidateVersionInput { row_version: number; reason?: string | null }
+/** m38 */
+export interface RoleFilterSummary { hidden_count: number | null; show_all: boolean }
+export interface CandidateRoleFits { candidate_id: string; roles: { role_id: string; fit: RoleFit }[] }
+export interface CastFilterOptions { version: string; values: Record<'nationality' | 'lookalike' | 'languages' | 'accents', { value: string; count: number }[]> }
 export interface CandidateSuccess { success: true; affected_ids: string[] }
 const invalid = (): never => { throw new DomainError('INVALID_REQUEST', 'Provide bounded resource IDs, row versions and a stable Idempotency-Key.', 400); };
 const failed = (): never => { throw new DomainError('CENTRAL_RESPONSE_INVALID', 'Central candidate data did not match its published contract.', 503); };
@@ -49,15 +53,19 @@ function cropOk(value: unknown): boolean {
 /** Library search row: the profile plus card fields. */
 function libraryDto(value: unknown): LibraryCandidate {
   const extras = ['name_ar', 'talent_type', 'tape_count', 'portrait_photo', 'portrait_frame_asset_id', 'processing', 'membership'];
-  const row = exact(value, ['id', 'facts', 'review_status', 'reviewed_at', 'reviewed_by', 'search_match', 'possible_duplicate', 'merged_into_candidate_id', 'archived', 'row_version', 'created_at', 'updated_at', ...extras]);
-  const base = candidateDto(Object.fromEntries(Object.entries(row).filter(([key]) => !extras.includes(key))));
+  const fitKeys = ['role_fit', 'fitting_role_ids'];
+  const row = exact(value, ['id', 'facts', 'review_status', 'reviewed_at', 'reviewed_by', 'search_match', 'possible_duplicate', 'merged_into_candidate_id', 'archived', 'row_version', 'created_at', 'updated_at', ...extras], fitKeys);
+  const base = candidateDto(Object.fromEntries(Object.entries(row).filter(([key]) => !extras.includes(key) && !fitKeys.includes(key))));
+  const fit: Pick<LibraryCandidate, 'role_fit' | 'fitting_role_ids'> = {};
+  if (Object.hasOwn(row, 'role_fit')) fit.role_fit = response(() => parseRoleFit(row.role_fit));
+  if (Object.hasOwn(row, 'fitting_role_ids')) { if (!Array.isArray(row.fitting_role_ids) || !row.fitting_role_ids.every(isId)) failed(); fit.fitting_role_ids = [...row.fitting_role_ids as string[]]; }
   if (!isNullableText(row.name_ar) || !(row.talent_type === null || ['talent', 'real_family', 'group'].includes(row.talent_type as string))
     || typeof row.tape_count !== 'number' || !Number.isSafeInteger(row.tape_count) || row.tape_count < 0
     || !(row.portrait_frame_asset_id === null || isId(row.portrait_frame_asset_id)) || typeof row.processing !== 'boolean') failed();
   if (row.portrait_photo !== null) { const photo = exact(row.portrait_photo, ['photo_id', 'asset_id', 'thumb_asset_id']); if (![photo.photo_id, photo.asset_id, photo.thumb_asset_id].every(isId)) failed(); }
   if (row.membership !== null) { const member = exact(row.membership, ['workspace_candidate_id', 'state']); if (!isId(member.workspace_candidate_id) || member.state !== 'in_project') failed(); }
   return { ...base, name_ar: row.name_ar, talent_type: row.talent_type, tape_count: row.tape_count, portrait_photo: structuredClone(row.portrait_photo),
-    portrait_frame_asset_id: row.portrait_frame_asset_id, processing: row.processing, membership: structuredClone(row.membership) } as LibraryCandidate;
+    portrait_frame_asset_id: row.portrait_frame_asset_id, processing: row.processing, membership: structuredClone(row.membership), ...fit } as LibraryCandidate;
 }
 function frameDto(value: unknown, source: string): CandidateFrame {
   const row = exact(value, ['asset_id', 'source_asset_id', 'timestamp_ms', 'width', 'height', 'quality_flags']);
@@ -144,8 +152,8 @@ function successDto(value: unknown): CandidateSuccess {
   if (row.success !== true || !Array.isArray(row.affected_ids) || !row.affected_ids.every(isId)) failed();
   return structuredClone(row) as unknown as CandidateSuccess;
 }
-function pageDto<T extends { id: string }>(value: unknown, maximum: number, parser: (value: unknown) => T): { data: T[]; page: Page } {
-  const row = exact(value, ['data', 'page']); const page = exact(row.page, ['next_cursor']);
+function pageDto<T extends { id: string }>(value: unknown, maximum: number, parser: (value: unknown) => T, optional: string[] = []): { data: T[]; page: Page } {
+  const row = exact(value, ['data', 'page'], optional); const page = exact(row.page, ['next_cursor']);
   if (!Array.isArray(row.data) || row.data.length > maximum || !(page.next_cursor === null || typeof page.next_cursor === 'string' && page.next_cursor.length <= 4000)) failed();
   const data = (row.data as unknown[]).map(parser); if (new Set(data.map(item => item.id)).size !== data.length) failed();
   return { data, page: { next_cursor: page.next_cursor as string | null } };
@@ -198,11 +206,47 @@ export async function createCentralCandidates(client: SupabaseClient) {
     return rpc(actor, `eps_${operation}`, { ...resource, p_input: input, p_idempotency_key: key }, parser, context);
   }
   return {
-    async searchCandidates(actor: Actor, options: CandidateSearch = {}) {
+    async searchCandidates(actor: Actor, options: CandidateSearch = {}): Promise<{ data: LibraryCandidate[]; page: Page; role_filter?: RoleFilterSummary }> {
       const input = parseCandidateSearch(options);
+      const filtering = Boolean(input.role_id || input.fits_any_role);
       return rpc(actor, 'eps_search_candidates', { p_search: input }, value => {
-        const result = pageDto(value, input.limit ?? 25, libraryDto);
-        if (result.data.some(row => row.archived || row.merged_into_candidate_id !== null)) failed(); return result;
+        const result: { data: LibraryCandidate[]; page: Page; role_filter?: RoleFilterSummary } = pageDto(value, input.limit ?? 25, libraryDto, filtering ? ['role_filter'] : []);
+        if (result.data.some(row => row.archived || row.merged_into_candidate_id !== null)) failed();
+        if (input.role_id && result.data.some(row => !row.role_fit) || input.fits_any_role && result.data.some(row => !row.fitting_role_ids)) failed();
+        if (filtering) {
+          const item = exact((value as Record<string, unknown>).role_filter, ['hidden_count', 'show_all']);
+          if (!(item.hidden_count === null || typeof item.hidden_count === 'number' && Number.isSafeInteger(item.hidden_count) && item.hidden_count >= 0) || typeof item.show_all !== 'boolean') failed();
+          result.role_filter = { hidden_count: item.hidden_count as number | null, show_all: item.show_all as boolean };
+        }
+        return result;
+      });
+    },
+    /** m38: how up to 100 people fit every open role of a project. */
+    async candidateRoleFits(actor: Actor, workspaceId: string, candidateIds: string[]): Promise<CandidateRoleFits[]> {
+      if (!Array.isArray(candidateIds) || candidateIds.length < 1 || candidateIds.length > 100 || !candidateIds.every(isId)) invalid();
+      return rpc(actor, 'eps_candidate_role_fits', { p_workspace_id: identifier(workspaceId), p_input: { candidate_ids: [...new Set(candidateIds)] } }, value => {
+        const row = exact(value, ['data']); if (!Array.isArray(row.data)) failed();
+        return (row.data as unknown[]).map(item => {
+          const entry = exact(item, ['candidate_id', 'roles']); if (!isId(entry.candidate_id) || !candidateIds.includes(entry.candidate_id) || !Array.isArray(entry.roles)) failed();
+          return { candidate_id: entry.candidate_id as string, roles: (entry.roles as unknown[]).map(role => {
+            const fit = exact(role, ['role_id', 'fit']); if (!isId(fit.role_id)) failed();
+            return { role_id: fit.role_id as string, fit: response(() => parseRoleFit(fit.fit)) };
+          }) };
+        });
+      });
+    },
+    /** m38: stored values offered for the nationality, lookalike, languages and accents filters. */
+    async castFilterOptions(actor: Actor): Promise<CastFilterOptions> {
+      return rpc(actor, 'eps_cast_filter_options', {}, value => {
+        const row = exact(value, ['version', 'values']); const values = exact(row.values, ['nationality', 'lookalike', 'languages', 'accents']);
+        if (typeof row.version !== 'string') failed();
+        const parsed = Object.fromEntries(Object.entries(values).map(([key, list]) => {
+          if (!Array.isArray(list) || list.length > 300) failed();
+          return [key, (list as unknown[]).map(item => { const option = exact(item, ['value', 'count']);
+            if (typeof option.value !== 'string' || !option.value || option.value.length > 200 || typeof option.count !== 'number' || !Number.isSafeInteger(option.count) || option.count < 1) failed();
+            return { value: option.value as string, count: option.count as number }; })];
+        }));
+        return { version: row.version as string, values: parsed as CastFilterOptions['values'] };
       });
     },
     async createCandidate(actor: Actor, input: CandidateCreate, context?: MutationContext) {

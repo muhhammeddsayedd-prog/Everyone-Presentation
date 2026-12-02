@@ -59,7 +59,7 @@ export function parseCandidateConfirmation(value: unknown): CandidateConfirmatio
   return { row_version: integer(item.row_version), ...(Object.hasOwn(item, 'confirmation_note') ? { confirmation_note: nullable(item.confirmation_note) } : {}) };
 }
 export function parseCandidateSearch(value: unknown): CandidateSearch {
-  const item = object(value, ['q', 'cursor', 'limit', 'include_unknown', 'review_status', 'workspace_id', 'facets', 'facet_include_unknown', ...filters]);
+  const item = object(value, ['q', 'cursor', 'limit', 'include_unknown', 'review_status', 'workspace_id', 'facets', 'facet_include_unknown', 'role_id', 'fits_any_role', 'show_all', ...filters]);
   const result: CandidateSearch = {};
   for (const key of ['q', 'cursor', ...filters] as const) if (Object.hasOwn(item, key)) result[key] = text(item[key], key === 'cursor' ? 4000 : 500);
   if (Object.hasOwn(item, 'workspace_id')) result.workspace_id = id(item.workspace_id);
@@ -68,6 +68,10 @@ export function parseCandidateSearch(value: unknown): CandidateSearch {
   if (Object.hasOwn(item, 'review_status')) { if (!['unreviewed', 'reviewed'].includes(item.review_status as string)) invalid(); result.review_status = item.review_status as 'unreviewed' | 'reviewed'; }
   if (Object.hasOwn(item, 'facets')) { const facets = parseFacetFilters({ facets: item.facets }).facets; if (Object.keys(facets).length) result.facets = facets; }
   if (Object.hasOwn(item, 'facet_include_unknown')) result.facet_include_unknown = boolean(item.facet_include_unknown);
+  if (Object.hasOwn(item, 'role_id')) result.role_id = id(item.role_id);
+  if (Object.hasOwn(item, 'fits_any_role')) result.fits_any_role = boolean(item.fits_any_role);
+  if (Object.hasOwn(item, 'show_all')) result.show_all = boolean(item.show_all);
+  if ((result.role_id || result.fits_any_role) && !result.workspace_id) invalid();
   return result;
 }
 export function parseFrameSelection(value: unknown): FrameSelection {
@@ -115,8 +119,10 @@ function parsePicture(item: Record<string, unknown>): WorkspaceCandidatePicture 
   return result;
 }
 export function parseWorkspaceCandidateCreate(value: unknown): WorkspaceCandidateCreate {
-  const item = object(value, ['candidate_id', 'selected_candidate_media_id', 'availability', 'fresh_material_required', ...pictureKeys], ['candidate_id']);
+  const item = object(value, ['candidate_id', 'selected_candidate_media_id', 'availability', 'fresh_material_required', 'slot_id', 'override_requirements', ...pictureKeys], ['candidate_id']);
   const result: WorkspaceCandidateCreate = { candidate_id: id(item.candidate_id), ...parsePicture(item) };
+  if (Object.hasOwn(item, 'slot_id')) result.slot_id = id(item.slot_id);
+  if (Object.hasOwn(item, 'override_requirements')) result.override_requirements = boolean(item.override_requirements);
   if (Object.hasOwn(item, 'selected_candidate_media_id')) result.selected_candidate_media_id = item.selected_candidate_media_id === null ? null : id(item.selected_candidate_media_id);
   if (Object.hasOwn(item, 'availability')) result.availability = nullable(item.availability);
   if (Object.hasOwn(item, 'fresh_material_required')) result.fresh_material_required = boolean(item.fresh_material_required);

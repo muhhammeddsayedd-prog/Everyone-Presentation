@@ -30,6 +30,12 @@ export interface CandidateSearch extends ListOptions {
   facets?: Partial<Record<string, string[]>>; facet_include_unknown?: boolean;
   /** Report the caller's membership in this project for each row. */
   workspace_id?: string;
+  /** m38: only people who fit this role of workspace_id (each row carries role_fit). */
+  role_id?: string;
+  /** m38: only people who fit at least one open role of workspace_id (each row carries fitting_role_ids). */
+  fits_any_role?: boolean;
+  /** m38: keep people who do not fit (still labelled with role_fit / fitting_role_ids). */
+  show_all?: boolean;
 }
 export interface CandidateExtraction {
   schema_version: '1.0'; source_asset_id: string; facts: CandidateFacts; project_availability_statement: string | null;
@@ -70,6 +76,10 @@ export interface WorkspaceCandidatePicture {
 }
 export interface WorkspaceCandidateCreate extends WorkspaceCandidatePicture {
   candidate_id: string; selected_candidate_media_id?: string | null; availability?: string | null; fresh_material_required?: boolean;
+  /** m38: check this slot's role instead of "fits any open role". */
+  slot_id?: string;
+  /** m38: add even though the person does not fit (the producer confirmed). */
+  override_requirements?: boolean;
 }
 export interface WorkspaceCandidatePatch extends WorkspaceCandidatePicture {
   row_version: number; selected_candidate_media_id?: string | null; selected_frame_asset_ids?: string[];
@@ -80,6 +90,10 @@ export interface LibraryCandidate extends Candidate {
   name_ar: string | null; talent_type: 'talent' | 'real_family' | 'group' | null; tape_count: number;
   portrait_photo: { photo_id: string; asset_id: string; thumb_asset_id: string } | null; portrait_frame_asset_id: string | null;
   processing: boolean; membership: { workspace_candidate_id: string; state: 'in_project' } | null;
+  /** m38: present when the search named role_id. */
+  role_fit?: import('./role-cast-filters.ts').RoleFit;
+  /** m38: present when the search asked fits_any_role. */
+  fitting_role_ids?: string[];
 }
 /** What a candidate scan's save step did, recorded by the server. null = unknown (older job) or not finished. */
 export type CandidateScanOutcome = 'created' | 'tape_added' | 'tape_rescanned';

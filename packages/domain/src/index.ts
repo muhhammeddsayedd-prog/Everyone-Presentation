@@ -30,6 +30,7 @@ export * from './feedback-summary.ts';
 export * from './job-filters.ts';
 export * from './appearance.ts';
 export * from './profile.ts';
+export * from './role-cast-filters.ts';
 export { createProfileFixture, PROFILE_FIXTURE_PEOPLE } from './profile-fixture.ts';
 export { createAppearanceFixture } from './appearance-fixture.ts';
 

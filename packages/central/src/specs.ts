@@ -42,11 +42,13 @@ function specDto(value: unknown): Spec {
 }
 function roleDto(value: unknown): Role {
   const hasNote = Boolean(value && typeof value === 'object' && Object.hasOwn(value, 'presentation_note'));
-  const row = exact(value, ['id', 'workspace_id', 'name', 'headcount', 'category', 'requirements', 'clarifications', 'sort_order', 'row_version', 'archived', ...(hasNote ? ['presentation_note'] : [])]);
+  const hasFilters = Boolean(value && typeof value === 'object' && Object.hasOwn(value, 'cast_filters'));
+  const row = exact(value, ['id', 'workspace_id', 'name', 'headcount', 'category', 'requirements', 'clarifications', 'sort_order', 'row_version', 'archived', ...(hasNote ? ['presentation_note'] : []), ...(hasFilters ? ['cast_filters'] : [])]);
   if (!isId(row.id) || !isId(row.workspace_id) || !(row.headcount === null || nonnegative(row.headcount) && row.headcount > 0)
     || !nonnegative(row.sort_order) || typeof row.archived !== 'boolean') fail();
   const editable = checkedResponse(() => parseRolePatch({ row_version: row.row_version, name: row.name,
-    category: row.category, requirements: row.requirements, clarifications: row.clarifications, ...(hasNote ? { presentation_note: row.presentation_note } : {}) }));
+    category: row.category, requirements: row.requirements, clarifications: row.clarifications, ...(hasNote ? { presentation_note: row.presentation_note } : {}),
+    ...(hasFilters ? { cast_filters: row.cast_filters } : {}) }));
   return structuredClone({ ...row, ...editable }) as unknown as Role;
 }
 function slotDto(value: unknown): Slot {

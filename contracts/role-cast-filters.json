@@ -1,0 +1,478 @@
+{
+  "version": "role-cast-filters.v1",
+  "description": "Structured role requirements that decide which cast fit a role (cycle 11, m38). Chosen from closed options, stored library values, ranges and yes-only flags; never free text. OR within a field, AND across fields. A person whose profile lacks a filtered value does not fit. Nationality and lookalike come only from stated or supplied values and are never inferred.",
+  "rules": [
+    "enum: choose one or more closed options; the person fits when their value (or any of their values) is chosen.",
+    "value: choose one or more values that exist in the library (GET /api/v1/cast-filter-options); compared case- and space-insensitively.",
+    "range: whole-number minimum and/or maximum; age overlaps the person's current age or stated age range.",
+    "flag: yes only; the person fits when they stated yes."
+  ],
+  "groups": [
+    {
+      "key": "identity",
+      "label": "Identity"
+    },
+    {
+      "key": "languages",
+      "label": "Languages"
+    },
+    {
+      "key": "skills",
+      "label": "Skills"
+    },
+    {
+      "key": "body",
+      "label": "Body & look"
+    },
+    {
+      "key": "willingness",
+      "label": "Willingness"
+    }
+  ],
+  "fields": [
+    {
+      "key": "gender",
+      "group": "identity",
+      "label": "Gender",
+      "kind": "enum",
+      "options": [
+        {
+          "key": "female",
+          "label": "Female"
+        },
+        {
+          "key": "male",
+          "label": "Male"
+        }
+      ]
+    },
+    {
+      "key": "age",
+      "group": "identity",
+      "label": "Age",
+      "kind": "range",
+      "min": 0,
+      "max": 110,
+      "unit": "years"
+    },
+    {
+      "key": "playing_age",
+      "group": "identity",
+      "label": "Playing age",
+      "kind": "enum",
+      "options": [
+        {
+          "key": "baby",
+          "label": "Baby"
+        },
+        {
+          "key": "kids",
+          "label": "Kids"
+        },
+        {
+          "key": "child",
+          "label": "Child"
+        },
+        {
+          "key": "teen_13_17",
+          "label": "Teen 13–17"
+        },
+        {
+          "key": "age_18_24",
+          "label": "18–24"
+        },
+        {
+          "key": "age_25_34",
+          "label": "25–34"
+        },
+        {
+          "key": "age_35_44",
+          "label": "35–44"
+        },
+        {
+          "key": "age_45_54",
+          "label": "45–54"
+        },
+        {
+          "key": "age_55_64",
+          "label": "55–64"
+        },
+        {
+          "key": "age_65_plus",
+          "label": "65+"
+        }
+      ]
+    },
+    {
+      "key": "nationality",
+      "group": "identity",
+      "label": "Nationality",
+      "kind": "value"
+    },
+    {
+      "key": "lookalike",
+      "group": "identity",
+      "label": "Lookalike",
+      "kind": "value"
+    },
+    {
+      "key": "languages",
+      "group": "languages",
+      "label": "Languages",
+      "kind": "value"
+    },
+    {
+      "key": "dialects",
+      "group": "languages",
+      "label": "Dialects",
+      "kind": "enum",
+      "options": [
+        {
+          "key": "najdi",
+          "label": "Najdi"
+        },
+        {
+          "key": "hejazi",
+          "label": "Hejazi"
+        },
+        {
+          "key": "southern_saudi",
+          "label": "Southern (Saudi)"
+        },
+        {
+          "key": "gulf",
+          "label": "Gulf"
+        },
+        {
+          "key": "egyptian",
+          "label": "Egyptian"
+        },
+        {
+          "key": "levantine",
+          "label": "Levantine"
+        },
+        {
+          "key": "iraqi",
+          "label": "Iraqi"
+        },
+        {
+          "key": "sudanese",
+          "label": "Sudanese"
+        },
+        {
+          "key": "yemeni",
+          "label": "Yemeni"
+        },
+        {
+          "key": "maghrebi",
+          "label": "Maghrebi"
+        },
+        {
+          "key": "modern_standard",
+          "label": "Modern Standard Arabic"
+        },
+        {
+          "key": "other",
+          "label": "Other"
+        }
+      ]
+    },
+    {
+      "key": "accents",
+      "group": "languages",
+      "label": "Accents",
+      "kind": "value"
+    },
+    {
+      "key": "skill_categories",
+      "group": "skills",
+      "label": "Skills",
+      "kind": "enum",
+      "options": [
+        {
+          "key": "sport",
+          "label": "Sport"
+        },
+        {
+          "key": "dance",
+          "label": "Dance"
+        },
+        {
+          "key": "instrument",
+          "label": "Instrument"
+        },
+        {
+          "key": "combat",
+          "label": "Martial arts / combat"
+        },
+        {
+          "key": "water",
+          "label": "Swimming / water"
+        },
+        {
+          "key": "riding",
+          "label": "Horse riding"
+        },
+        {
+          "key": "stunt",
+          "label": "Stunts"
+        },
+        {
+          "key": "other",
+          "label": "Other"
+        }
+      ]
+    },
+    {
+      "key": "driving",
+      "group": "skills",
+      "label": "Driving",
+      "kind": "enum",
+      "options": [
+        {
+          "key": "car_licence",
+          "label": "Car licence"
+        },
+        {
+          "key": "manual",
+          "label": "Drives manual"
+        },
+        {
+          "key": "motorbike_licence",
+          "label": "Motorbike licence"
+        },
+        {
+          "key": "heavy_vehicle_licence",
+          "label": "Heavy vehicle licence"
+        }
+      ]
+    },
+    {
+      "key": "singing",
+      "group": "skills",
+      "label": "Sings",
+      "kind": "flag"
+    },
+    {
+      "key": "voice_over",
+      "group": "skills",
+      "label": "Does voice-over",
+      "kind": "flag"
+    },
+    {
+      "key": "height_cm",
+      "group": "body",
+      "label": "Height",
+      "kind": "range",
+      "min": 40,
+      "max": 230,
+      "unit": "cm"
+    },
+    {
+      "key": "build",
+      "group": "body",
+      "label": "Build",
+      "kind": "enum",
+      "options": [
+        {
+          "key": "slim",
+          "label": "Slim"
+        },
+        {
+          "key": "average",
+          "label": "Average"
+        },
+        {
+          "key": "athletic",
+          "label": "Athletic"
+        },
+        {
+          "key": "broad",
+          "label": "Broad"
+        },
+        {
+          "key": "larger",
+          "label": "Larger build"
+        }
+      ]
+    },
+    {
+      "key": "hair_length",
+      "group": "body",
+      "label": "Hair length",
+      "kind": "enum",
+      "options": [
+        {
+          "key": "bald_or_shaved",
+          "label": "Bald or shaved"
+        },
+        {
+          "key": "short",
+          "label": "Short"
+        },
+        {
+          "key": "shoulder_length",
+          "label": "Shoulder length"
+        },
+        {
+          "key": "long",
+          "label": "Long"
+        }
+      ]
+    },
+    {
+      "key": "hair_colour",
+      "group": "body",
+      "label": "Hair colour",
+      "kind": "enum",
+      "options": [
+        {
+          "key": "black",
+          "label": "Black"
+        },
+        {
+          "key": "dark",
+          "label": "Dark (unspecified)"
+        },
+        {
+          "key": "dark_brown",
+          "label": "Dark brown"
+        },
+        {
+          "key": "brown",
+          "label": "Brown"
+        },
+        {
+          "key": "light_brown",
+          "label": "Light brown"
+        },
+        {
+          "key": "blonde",
+          "label": "Blonde"
+        },
+        {
+          "key": "auburn",
+          "label": "Auburn"
+        },
+        {
+          "key": "red",
+          "label": "Red / ginger"
+        },
+        {
+          "key": "grey",
+          "label": "Grey"
+        },
+        {
+          "key": "white",
+          "label": "White"
+        }
+      ]
+    },
+    {
+      "key": "hair_texture",
+      "group": "body",
+      "label": "Hair texture",
+      "kind": "enum",
+      "options": [
+        {
+          "key": "straight",
+          "label": "Straight"
+        },
+        {
+          "key": "wavy",
+          "label": "Wavy"
+        },
+        {
+          "key": "curly",
+          "label": "Curly"
+        },
+        {
+          "key": "coily",
+          "label": "Coily / afro-textured"
+        }
+      ]
+    },
+    {
+      "key": "skin_tone",
+      "group": "body",
+      "label": "Visible skin tone",
+      "kind": "enum",
+      "options": [
+        {
+          "key": "very_light",
+          "label": "Very light"
+        },
+        {
+          "key": "light",
+          "label": "Light"
+        },
+        {
+          "key": "medium",
+          "label": "Medium"
+        },
+        {
+          "key": "tan",
+          "label": "Tan"
+        },
+        {
+          "key": "brown",
+          "label": "Brown"
+        },
+        {
+          "key": "dark",
+          "label": "Dark"
+        }
+      ]
+    },
+    {
+      "key": "will_cut_hair",
+      "group": "willingness",
+      "label": "Will cut or change hair",
+      "kind": "flag"
+    },
+    {
+      "key": "will_shave",
+      "group": "willingness",
+      "label": "Will shave or change facial hair",
+      "kind": "flag"
+    },
+    {
+      "key": "will_travel",
+      "group": "willingness",
+      "label": "Will travel for a shoot",
+      "kind": "flag"
+    },
+    {
+      "key": "water_scenes",
+      "group": "willingness",
+      "label": "Comfortable with water scenes",
+      "kind": "flag"
+    },
+    {
+      "key": "stunt_scenes",
+      "group": "willingness",
+      "label": "Comfortable with stunt scenes",
+      "kind": "flag"
+    },
+    {
+      "key": "hijab_on_camera",
+      "group": "willingness",
+      "label": "Hijab on camera",
+      "kind": "enum",
+      "options": [
+        {
+          "key": "always",
+          "label": "Always wears on camera"
+        },
+        {
+          "key": "flexible",
+          "label": "Flexible per role"
+        },
+        {
+          "key": "not_applicable",
+          "label": "Not applicable"
+        }
+      ]
+    }
+  ]
+}

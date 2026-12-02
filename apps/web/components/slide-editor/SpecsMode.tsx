@@ -15,6 +15,7 @@ import type { Rect } from './hit-map';
 import { Popover } from './Popover';
 import { SideSheet } from './SideSheet';
 import { SlideEditor, type LayerContext } from './SlideEditor';
+import { hasRoleCastFilters, roleFilterSummary } from '../../../../packages/domain/src/role-cast-filters';
 
 const encode = encodeURIComponent;
 const box = (rect: Rect): CSSProperties => ({ left: rect.x, top: rect.y, width: rect.w, height: rect.h });
@@ -51,8 +52,10 @@ function addRole(workspaceId: string, name: string, count: string): Command {
   } };
 }
 
-/** The requirement chips shown (edit-only) under the role name: what the brief asks for, never invented. */
-function requirementChips(role: Role): string[] {
+/** The requirement chips shown (edit-only) under the role name: the cast filters when set, else what the brief asks
+ * for; never invented. */
+export function requirementChips(role: Role): string[] {
+  if (role.cast_filters && hasRoleCastFilters(role.cast_filters)) return roleFilterSummary(role.cast_filters).map(item => item.text);
   const r = role.requirements;
   return [r.gender_requirement, r.age_range, r.appearance_performance, ...r.languages, ...r.accents, ...r.skills, r.location, r.availability_requirements]
     .filter((value): value is string => typeof value === 'string' && value.trim() !== '').map(value => value.trim());
@@ -74,7 +77,7 @@ export function SpecsMode({ workspaceId, projectId, canWrite, uploadPurposes, st
     {brief && <SideSheet mode="Specs" icon="file" title="Brief & sources" description="The brief, source documents, general instructions, roles and scenes. Changes show on the slides." onClose={() => { setBrief(false); draft?.refresh(true); }}>
       <SpecsView workspaceId={workspaceId} projectId={projectId} canWrite={canWrite} uploadPurposes={uploadPurposes} storageOrigin={storageOrigin} onDirtyChange={() => undefined} onWorkspaceChanged={() => { onWorkspaceChanged(); draft?.refresh(); }} />
     </SideSheet>}
-    {role && <SideSheet mode="Specs" icon="edit" title={`Role · ${role.name}`} description="Requirements, clarifications and individual slots. One slide per slot." onClose={() => { setDetails(null); draft?.refresh(true); }}>
+    {role && <SideSheet mode="Specs" icon="edit" title={`Role · ${role.name}`} description="Who fits this role, its notes and individual slots. One slide per slot." onClose={() => { setDetails(null); draft?.refresh(true); }}>
       <RoleEditor role={role} canWrite={canWrite && !commands.busy} onSaved={() => draft?.refresh()} onArchived={() => { setDetails(null); onWorkspaceChanged(); draft?.refresh(true); }}
         onWorkspaceChanged={() => { onWorkspaceChanged(); draft?.refresh(); }} onDirtyChange={() => undefined} onReload={() => draft?.refresh(true)} />
     </SideSheet>}

@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { Role, SpecsClarification } from '@eps/domain';
 import { api, errorMessage, mutation } from './api';
 import { ErrorNotice } from './Feedback';
-import { rebaseRoleForm, requirementFields, roleForm, rolePatch, type RoleForm } from './specs-form';
+import { rebaseRoleForm, roleForm, roleNoteFields, rolePatch, type RoleForm } from './specs-form';
+import { RoleCastFilters } from './RoleCastFilters';
+import { hasRoleCastFilters, roleFilterSummary, ROLE_FILTER_OWNED_REQUIREMENTS } from '../../../packages/domain/src/role-cast-filters';
 import { RoleSlots } from './RoleSlots';
 import { CastingRetirementReview } from './CastingRetirementReview';
 import { Icon } from './Icon';
@@ -84,22 +86,32 @@ export function RoleEditor({ role, index, canWrite, onSaved, onArchived, onWorks
   }
   function cancelArchive() { archiveCancelFocus.current = true; setArchiveReview(false); }
   const label = role.name || 'Unnamed role';
-  const summary = [role.category, role.requirements.age_range, role.requirements.gender_requirement, ...role.requirements.languages].filter(value => typeof value === 'string' && value.trim()).join(' · ');
+  const saved_filters = role.cast_filters ?? {};
+  const summary = hasRoleCastFilters(saved_filters) ? roleFilterSummary(saved_filters).map(item => item.text).join(' · ')
+    : [role.category, role.requirements.age_range, role.requirements.gender_requirement, ...role.requirements.languages].filter(value => typeof value === 'string' && value.trim()).join(' · ');
+  // Wording from the brief for lines the filters now own; shown until filters replace it.
+  const briefWording = !hasRoleCastFilters(form.cast_filters) ? ROLE_FILTER_OWNED_REQUIREMENTS.flatMap(key => {
+    const item = role.requirements[key]; const text = Array.isArray(item) ? item.join(', ') : item ?? '';
+    return text.trim() ? [text.trim()] : [];
+  }) : [];
   const openMarkers = form.clarifications.filter(marker => !marker.resolved).length;
   return <article className="role-editor" aria-label={`${label} requirements`} data-draft-focus={`role:${role.id}`}>
     <div className="role-heading">{index !== undefined && <span className="role-index" aria-hidden="true">{index}</span>}<div className="role-title"><h3 dir="auto">{label}</h3><span className="role-count" data-provisional={role.headcount === null ? '' : undefined}>{role.headcount === null ? 'Count needs clarification · one provisional slot' : `${role.headcount} ${role.headcount === 1 ? 'slot' : 'slots'}`}</span>
         <p className="small muted role-summary" dir="auto">{summary || 'Requirements not provided'}</p></div>
       <div className="role-flags">{openMarkers > 0 && <span className="badge badge-warn">{openMarkers} to clarify</span>}<span className="save-state" data-state={error ? 'error' : saving || dirty ? 'pending' : saved ? 'saved' : undefined} role="status" aria-live="polite">{saving ? 'Saving…' : error ? 'Could not save' : dirty ? 'Unsaved changes' : saved ? 'Saved' : 'Up to date'}</span></div></div>
-    <details className="requirements-details"><summary>Edit requirements</summary><div className="form-grid-3 role-fields">
+    <RoleCastFilters value={form.cast_filters} disabled={!canWrite || archiving} onChange={cast_filters => change({ cast_filters })}
+      fitSummary={<>{briefWording.length > 0 && <p className="rcf-brief small" dir="auto"><b>From the brief:</b> {briefWording.join(' · ')}. Choose the matching requirements below; they replace this wording on the slides.</p>}
+        <RoleFitCount role={role} pending={dirty || saving} /></>} />
+    <details className="requirements-details"><summary>Role name &amp; notes</summary><p className="small muted">Notes print on the slides as written. They never decide who fits.</p><div className="form-grid-3 role-fields">
       <div className="field" data-draft-field="role_name"><label htmlFor={`role-${role.id}-name`}>Role name</label><input id={`role-${role.id}-name`} value={form.name} readOnly={!canWrite || archiving} placeholder="Not provided" onChange={event => change({ name: event.target.value })} /></div>
       <div className="field" data-draft-field="role_category"><label htmlFor={`role-${role.id}-category`}>Classification</label><input id={`role-${role.id}-category`} value={form.category} readOnly={!canWrite || archiving} placeholder="Not provided" onChange={event => change({ category: event.target.value })} /></div>
-      {requirementFields.map(([field, fieldLabel, multiple]) => <div className={WIDE_FIELDS.has(field) ? 'field field-wide' : 'field'} key={field} data-draft-field={`requirements.${field}`}><label htmlFor={`role-${role.id}-${field}`}>{fieldLabel}</label>
+      {roleNoteFields.map(([field, fieldLabel, multiple]) => <div className={WIDE_FIELDS.has(field) ? 'field field-wide' : 'field'} key={field} data-draft-field={`requirements.${field}`}><label htmlFor={`role-${role.id}-${field}`}>{fieldLabel}</label>
         <textarea id={`role-${role.id}-${field}`} rows={multiple || WIDE_FIELDS.has(field) ? 2 : 1} value={form.requirements[field]} readOnly={!canWrite || archiving} placeholder="Not provided" dir="auto" onChange={event => {
           const value = event.target.value; setForm(current => ({ ...current, requirements: { ...current.requirements, [field]: value } })); setSaved(false);
         }} />{multiple && <span className="small muted">One entry per line.</span>}</div>)}
     </div><PresentationNoteField record={role} path={`/api/v1/roles/${encodeURIComponent(role.id)}`} label="Presentation note" canWrite={canWrite && !archiving && !dirty && !saving} onSaved={onSaved} />
       <Clarifications entries={form.clarifications} disabled={!canWrite || archiving} onChange={clarifications => change({ clarifications })} />
-      {canWrite && <div className="button-row role-actions"><button className="button button-small" disabled={!dirty || saving || archiving} onClick={save}>{saving ? 'Saving…' : 'Save requirements'}</button>
+      {canWrite && <div className="button-row role-actions"><button className="button button-small" disabled={!dirty || saving || archiving} onClick={save}>{saving ? 'Saving…' : 'Save now'}</button>
         <button ref={archiveButton} className="button button-small button-danger-quiet" disabled={saving || dirty || archiveReview} onClick={() => setArchiveReview(true)}><Icon name="trash" />Remove role</button></div>}
     </details>
     {error && <><ErrorNotice message={error} /><div className="button-row"><button className="button button-small" disabled={saving || archiving || !dirty} onClick={save}>Retry saving</button><button className="button button-small button-quiet" onClick={onReload}>Reload saved requirements</button></div></>}
@@ -108,4 +120,22 @@ export function RoleEditor({ role, index, canWrite, onSaved, onArchived, onWorks
       request={{ path: `/api/v1/roles/${encodeURIComponent(role.id)}/archive`, body: { row_version: role.row_version, reason: null } }} onSaved={archiveSaved} onCancel={cancelArchive} />}
     <RoleSlots role={role} canWrite={canWrite && !dirty && !saving && !archiving} onRoleSaved={onSaved} onWorkspaceChanged={onWorkspaceChanged} onDirtyChange={onDirtyChange} onRetired={onRetired} />
   </article>;
+}
+
+/** How many Cast Library people the saved requirements hide (updates after each autosave). */
+function RoleFitCount({ role, pending }: { role: Role; pending: boolean }) {
+  const filters = JSON.stringify(role.cast_filters ?? {}); const key = `${role.id}:${role.row_version}:${filters}`;
+  const [read, setRead] = useState<{ key: string; hidden: number | null }>({ key: '', hidden: null });
+  useEffect(() => {
+    if (filters === '{}') return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({ workspace_id: role.workspace_id, role_id: role.id, limit: '1' });
+    api<unknown[]>(`/api/v1/candidates?${params}`, { signal: controller.signal })
+      .then(result => setRead({ key, hidden: (result as unknown as { role_filter?: { hidden_count: number | null } }).role_filter?.hidden_count ?? null }))
+      .catch(() => setRead({ key, hidden: null }));
+    return () => controller.abort();
+  }, [role.id, role.workspace_id, key, filters]);
+  if (filters === '{}') return null;
+  const hidden = read.key === key ? read.hidden : null;
+  return <p className="rcf-fit small" role="status" aria-live="polite">{pending ? 'Saving… the cast list updates when saved.' : hidden === null ? ' ' : hidden === 0 ? 'Everyone in the Cast Library fits.' : `${hidden} ${hidden === 1 ? 'person' : 'people'} in the Cast Library ${hidden === 1 ? "doesn't" : "don't"} fit and ${hidden === 1 ? 'is' : 'are'} hidden when adding cast.`}</p>;
 }

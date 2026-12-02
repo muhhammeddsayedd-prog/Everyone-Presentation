@@ -1,0 +1,53 @@
+/* Cycle 11 (m38): role cast filters — "Who fits this role" in the role sheet, fit marks in the cast lists and on the
+   slides. Token-based so it reads on the paper sheet and on ink. */
+@layer screens {
+  .rcf { display: grid; gap: 12px; margin: 4px 0 18px; padding: 18px; border: 1px solid var(--color-border-strong); border-radius: var(--ui-radius-18, 18px); background: var(--color-surface-2); }
+  .rcf-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .rcf-head h4 { margin: 0 0 4px; font-size: 17px; font-weight: var(--weight-semibold); letter-spacing: -.01em; }
+  .rcf-head p { max-width: 62ch; margin: 0; }
+  .rcf-head-side { display: flex; align-items: center; gap: 8px; }
+  .rcf-count { background: var(--color-accent); color: var(--color-text-on-accent, #000); font-weight: var(--weight-semibold); }
+  .rcf-brief { margin: 0; padding: 10px 12px; border-radius: 12px; background: rgb(255 214 0 / .18); color: var(--color-text-primary); }
+  .rcf-fit { margin: 0; color: var(--color-text-secondary); }
+  .rcf-group { border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface-1, transparent); }
+  .rcf-group[open] { border-color: var(--color-border-strong); }
+  .rcf-group > summary { display: flex; align-items: center; gap: 8px; width: auto; max-width: none; min-height: 44px; padding: 8px 14px; list-style: none; cursor: pointer; }
+  .rcf-group > summary::-webkit-details-marker { display: none; }
+  .rcf-group > summary > .icon, .rcf-group > summary > svg { width: 16px; height: 16px; margin-inline-start: auto; color: var(--color-text-muted); transition: transform .18s ease; }
+  .rcf-group[open] > summary > .icon, .rcf-group[open] > summary > svg { transform: rotate(180deg); }
+  .rcf-group-name { font-weight: var(--weight-semibold); font-size: var(--ui-text-small, 14px); }
+  .rcf-group-badge { background: var(--color-accent-soft); color: var(--color-accent-text); }
+  .rcf-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px 18px; padding: 4px 14px 16px; }
+  .rcf-field { display: grid; align-content: start; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+  .rcf-field legend, .rcf-label { padding: 0; margin-bottom: 2px; color: var(--color-text-secondary); font-size: var(--ui-text-meta, 12.5px); font-weight: var(--weight-medium); }
+  .rcf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .rcf-chips .chip { min-height: 30px; }
+  .rcf-chips .chip .icon, .rcf-chips .chip svg { width: 13px; height: 13px; }
+  .rcf-field select { width: 100%; min-height: 40px; border-radius: 12px; }
+  .rcf-range { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
+  .rcf-range legend { grid-column: 1 / -1; }
+  .rcf-range input { width: 100%; min-height: 40px; border-radius: 12px; font-variant-numeric: tabular-nums; }
+  .rcf-range .field-error { grid-column: 1 / -1; margin: 0; }
+  .rcf-flag { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: var(--ui-text-small, 14px); cursor: pointer; }
+  .rcf-flag input { width: 18px; height: 18px; min-height: 18px; }
+  .rcf[data-disabled] .rcf-fields { opacity: .7; }
+
+  /* Fit in the cast lists. */
+  .se-fit-no { background: rgb(255 120 70 / .16); color: #b3410e; }
+  .se-list-item[data-nofit] .se-person b, .se-tray-card[data-nofit] .se-tray-name { opacity: .72; }
+  .se-tray-card[data-nofit] { border-style: dashed; }
+  .se-req-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 10px; font-size: 12px; }
+  .se-hidden-toggle { justify-self: start; margin-top: 6px; }
+  .se-pop-body .se-hidden-toggle { display: inline-flex; }
+  /* Assigned people who no longer fit the role (editor only, never printed). */
+  .se-nofit { position: absolute; z-index: 3; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 99px; background: #ff7846; color: #1a0800;
+    font-size: 11px; font-weight: var(--weight-semibold); pointer-events: auto; box-shadow: 0 4px 14px -6px rgb(0 0 0 / .5); }
+
+  /* Cast Library inside a project. */
+  .cast-card-fit { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 0; color: #b3410e; }
+  .cast-card-fit[data-fits] { color: var(--color-accent-text); }
+  .cast-card-fit .icon, .cast-card-fit svg { width: 14px; height: 14px; }
+  .cast-fit-only { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 12px; font-weight: var(--weight-medium); }
+  .cast-fit-only .small { font-weight: normal; }
+  .link-button { padding: 0; border: 0; background: none; color: var(--color-accent-text); font: inherit; text-decoration: underline; cursor: pointer; }
+}

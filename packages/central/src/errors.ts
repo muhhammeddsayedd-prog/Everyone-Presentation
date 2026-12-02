@@ -19,6 +19,7 @@ const KNOWN: Record<string, { status: number; message: string }> = {
   SPECS_STATE_INVALID: { status: 409, message: 'The requirements changed unexpectedly. Reload before trying again.' },
   WORKSPACE_SUMMARY_INVALID: { status: 503, message: 'Workspace summary data is inconsistent. Reload or contact your workspace administrator.' },
   WORKSPACE_SUMMARY_LIMIT_EXCEEDED: { status: 503, message: 'Workspace summary exceeds its supported response budget.' },
+  ROLE_REQUIREMENTS_NOT_MET: { status: 409, message: 'This person does not fit the role requirements. Confirm to place them anyway.' },
   IDEMPOTENCY_WINDOW_EXPIRED: { status: 409, message: 'This idempotency replay window expired. Refresh the saved state before creating another request.' },
 };
 function record(value: unknown): Record<string, unknown> | null { return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null; }
@@ -30,7 +31,9 @@ export function centralRpcError(value: unknown): DomainError {
     let detail: Record<string, unknown> | null = null;
     try { detail = typeof error!.details === 'string' ? record(JSON.parse(error!.details)) : record(error!.details); } catch { /* Never serialize raw SQL details. */ }
     const version = detail?.current_row_version;
-    return new DomainError(error!.message as string, known.message, known.status,
+    // m38: the refusal names the role and the requirements not met (labels only, never candidate data).
+    const message = error!.message === 'ROLE_REQUIREMENTS_NOT_MET' && typeof detail?.message === 'string' && detail.message.length <= 600 ? detail.message : known.message;
+    return new DomainError(error!.message as string, message, known.status,
       typeof version === 'number' && Number.isSafeInteger(version) && version > 0 ? { current_row_version: version } : {});
   }
   if (error?.code === '42501') return new DomainError('CAPABILITY_REQUIRED', 'Your business account does not have permission for this operation.', 403);

@@ -9,7 +9,8 @@ import type { FrameExtractionInput,CandidateSupportArchive } from '@eps/domain';
 export type CandidatesOperations = Awaited<ReturnType<typeof getCandidatesService>>;
 export function isCandidatesRoute(s: string[]) {
   return s[0] === 'candidates' || s[0] === 'candidate-media' && s.length === 3 && s[2] === 'frames'
-    || s[0] === 'workspace-candidates' || s[0] === 'workspaces' && s.length === 3 && ['candidates', 'candidate-uploads', 'media-repairs'].includes(s[2])
+    || s[0] === 'workspace-candidates' || s[0] === 'workspaces' && s.length === 3 && ['candidates', 'candidate-uploads', 'media-repairs', 'role-fits'].includes(s[2])
+    || s[0] === 'cast-filter-options' && s.length === 1
     || s[0] === 'roles' && s.length === 3 && s[2] === 'candidate-filters'
     || s[0] === 'candidate-support' && s.length === 3 && s[2] === 'archive'
     || s[0] === 'candidate-photos' && s.length === 3 && s[2] === 'content'
@@ -18,7 +19,7 @@ export function isCandidatesRoute(s: string[]) {
 const invalid = (): never => { throw new DomainError('INVALID_REQUEST', 'Provide supported candidate filters and bounded resource identifiers.', 400); };
 function search(url: URL, candidates: boolean): CandidateSearch {
   const result: Record<string, unknown> = {};
-  const text = ['cursor', ...(candidates ? ['q','workspace_id','age_or_range','stated_gender','height_measurements','language','accent','skill','city','previous_project_role','classification'] : [])];
+  const text = ['cursor', ...(candidates ? ['q','workspace_id','role_id','age_or_range','stated_gender','height_measurements','language','accent','skill','city','previous_project_role','classification'] : [])];
   for (const [key, value] of url.searchParams) {
     if (url.searchParams.getAll(key).length !== 1 || value.length > (key === 'cursor' || key === 'facets' ? 4000 : 500)) invalid();
     // A4: facet filters arrive as one JSON object {facet:[values]}; the domain parser validates keys and values.
@@ -28,6 +29,7 @@ function search(url: URL, candidates: boolean): CandidateSearch {
     else if (candidates && key === 'include_unknown' && ['true','false'].includes(value)) result.include_unknown = value === 'true';
     else if (candidates && key === 'review_status' && ['reviewed','unreviewed'].includes(value)) result.review_status = value;
     else if (candidates && key === 'facet_include_unknown' && ['true','false'].includes(value)) result.facet_include_unknown = value === 'true';
+    else if (candidates && (key === 'fits_any_role' || key === 'show_all') && ['true','false'].includes(value)) result[key] = value === 'true';
     else invalid();
   }
   return result as CandidateSearch;
@@ -38,12 +40,21 @@ export async function handleCandidatesRequest(request: Request, s: string[], act
   const body = async <T,>(schema: string) => validateContract<T>(schema, await readJson(request));
   const paged = (value: { data: unknown; page: unknown }) => Response.json({ request_id: context.requestId, ...value }, { headers: NO_STORE });
   if (s[0] === 'candidates' && s.length === 1 && method === 'GET') return paged(await service.searchCandidates(actor, search(url, true)));
+  // m38: how up to 100 people fit every open role of a project (?candidate_ids=a,b,…).
+  if (s[0] === 'workspaces' && s[2] === 'role-fits' && method === 'GET') {
+    const raw = url.searchParams.getAll('candidate_ids');
+    if (raw.length !== 1 || [...url.searchParams.keys()].some(key => key !== 'candidate_ids')) invalid();
+    const ids = raw[0].split(',').map(item => item.trim()).filter(Boolean);
+    if (ids.length < 1 || ids.length > 100 || ids.some(item => item.length > 200)) invalid();
+    return json(await service.candidateRoleFits(actor, s[1], ids), context.requestId);
+  }
   if (s[0] === 'workspaces' && s[2] === 'candidates' && method === 'GET') return paged(await service.listWorkspaceCandidates(actor, s[1], search(url, false)));
   if (s[0] === 'workspaces' && s[2] === 'candidate-uploads' && method === 'GET') return paged(await service.listWorkspaceUploads(actor, s[1], search(url, false)));
   if (s[0] === 'candidates' && s.length === 3 && s[2] === 'supporting-files' && method === 'GET') return paged(await service.listCandidateSupport(actor,s[1],search(url,false)));
   if (s[0] === 'candidates' && s.length === 3 && s[2] === 'media' && method === 'GET') return paged(await service.getCandidateMedia(actor, s[1], search(url, false)));
   if (s[0] === 'candidates' && s.length === 3 && s[2] === 'duplicates' && method === 'GET') return paged(await service.findCandidateDuplicates(actor, s[1], search(url, false)));
   if (url.search) invalid();
+  if (s[0] === 'cast-filter-options' && method === 'GET') return json(await service.castFilterOptions(actor), context.requestId);
   if (s[0] === 'workspaces' && s[2] === 'media-repairs' && method === 'GET') { const result = await service.suggestMediaRepairs(actor, s[1]); return Response.json({ request_id: context.requestId, ...result }, { headers: NO_STORE }); }
   if (s[0] === 'workspaces' && s[2] === 'media-repairs' && method === 'POST') return json(await service.applyMediaRepairs(actor, s[1], await body<MediaRepairApply>('MediaRepairApply'), context), context.requestId);
   if (s[0] === 'candidates' && s.length === 3 && s[2] === 'photos' && method === 'GET') return paged(await service.listCandidatePhotos(actor, s[1]));

@@ -35,9 +35,10 @@ export function parseSlideWording(value: unknown): SlideWording {
   return result;
 }
 export function parseAssignmentCreate(value: unknown): AssignmentCreate {
-  const input = object(value, ['slot_id', 'workspace_candidate_id', 'expected_slot_row_version', 'shortlist_included', 'presentation_notes'], ['slot_id', 'workspace_candidate_id', 'expected_slot_row_version']);
+  const input = object(value, ['slot_id', 'workspace_candidate_id', 'expected_slot_row_version', 'shortlist_included', 'presentation_notes', 'override_requirements'], ['slot_id', 'workspace_candidate_id', 'expected_slot_row_version']);
   return boundedRequest({ slot_id: id(input.slot_id), workspace_candidate_id: id(input.workspace_candidate_id), expected_slot_row_version: revision(input.expected_slot_row_version),
     ...(Object.hasOwn(input, 'shortlist_included') ? { shortlist_included: boolean(input.shortlist_included) } : {}),
+    ...(Object.hasOwn(input, 'override_requirements') ? { override_requirements: boolean(input.override_requirements) } : {}),
     ...(Object.hasOwn(input, 'presentation_notes') ? { presentation_notes: nullable(input.presentation_notes) } : {}) });
 }
 export function parseAssignmentPatch(value: unknown): AssignmentPatch {

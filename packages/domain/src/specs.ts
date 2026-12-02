@@ -1,4 +1,5 @@
 import { DomainError } from './types.ts';
+import { parseRoleCastFilters } from './role-cast-filters.ts';
 import type {
   ExtractedRole, Role, RoleCreate, RolePatch, RoleRequirements, Slot, SlotAssignment, SlotPatch,
   SlotResizePlan, SourceReference, SpecPatch, SpecSubmit, SpecsAllocationOptions, SpecsClarification, SpecsDraft,
@@ -78,13 +79,14 @@ export function parsePresentationNote(value: unknown): string | null {
   const checked = text(value); if (checked.length > 500 || !checked.trim() || [...checked].some(char => { const point = char.codePointAt(0)!; return point < 32 && ![9, 10, 13].includes(point) || point === 127; })) invalid(); return checked;
 }
 export function parseRolePatch(value: unknown): RolePatch {
-  const item = object(value, ['row_version', 'name', 'category', 'requirements', 'clarifications', 'presentation_note'], ['row_version']);
+  const item = object(value, ['row_version', 'name', 'category', 'requirements', 'clarifications', 'presentation_note', 'cast_filters'], ['row_version']);
   const result: RolePatch = { row_version: integer(item.row_version, 1) };
   if (Object.hasOwn(item, 'name')) result.name = text(item.name);
   if (Object.hasOwn(item, 'category')) result.category = nullableText(item.category);
   if (Object.hasOwn(item, 'requirements')) result.requirements = parseRoleRequirements(item.requirements);
   if (Object.hasOwn(item, 'clarifications')) result.clarifications = clarifications(item.clarifications);
   if (Object.hasOwn(item, 'presentation_note')) result.presentation_note = parsePresentationNote(item.presentation_note);
+  if (Object.hasOwn(item, 'cast_filters')) result.cast_filters = parseRoleCastFilters(item.cast_filters);
   return result;
 }
 export function parseSpecPatch(value: unknown): SpecPatch {

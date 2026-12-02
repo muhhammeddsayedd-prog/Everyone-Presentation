@@ -33,6 +33,7 @@
 @import './styles/presentation-step.css';
 @import './styles/filters.css';
 @import './styles/slide-editor.css';
+@import './styles/role-filters.css';
 
 /* Everyone Film editorial template preview: a fixed 1920×1080 canvas scaled as one
    unit. Slide content lives in a Shadow DOM and is styled only by the template. */

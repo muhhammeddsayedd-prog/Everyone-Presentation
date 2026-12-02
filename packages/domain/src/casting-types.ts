@@ -20,6 +20,8 @@ export interface Assignment {
 export interface AssignmentCreate {
   slot_id: string; workspace_candidate_id: string; expected_slot_row_version: number;
   shortlist_included?: boolean; presentation_notes?: string | null;
+  /** m38: place the person even though they do not fit the slot's role (the producer confirmed). */
+  override_requirements?: boolean;
 }
 export interface AssignmentPatch {
   row_version: number; position?: 'option' | 'backup'; shortlist_included?: boolean;

@@ -8,7 +8,7 @@ import { ErrorNotice, Loading } from './Feedback';
 import { CandidateFactsEditor, emptyCandidateFacts, factLabels } from './CandidateFactsEditor';
 import { liveFilterDelay, liveFilterValues } from '../lib/live-search';
 import { SearchField, useLiveResults, useLiveSearch, useSettledValue } from './ui/useLiveSearch';
-import { RoleFilterSuggestions } from './RoleFilterSuggestions';
+import { useConfirm } from './ui/Confirm';
 import { Icon } from './Icon';
 import { cardCastingId, cardLines } from './candidate-card';
 import { AnimatePresence, m as motion, useReducedMotion } from 'motion/react';
@@ -55,12 +55,22 @@ export function CastLibraryView({ actor, onDirtyChange, workspaceId, onAdded, me
   const [facts,setFacts] = useState<CandidateFacts>(emptyCandidateFacts);
   const intent = useRef<{body:string; init:RequestInit}|null>(null);
   const canWrite = actor.capabilities?.includes('cast.write'); const canAdd = workspaceId && actor.capabilities?.includes('workspaces.write');
+  // m38: inside a project the Library lists people who fit at least one open role (by its requirements); the
+  // producer can show everyone, and adding someone who fits no role asks first.
+  const confirm = useConfirm(); const [fitOnly, setFitOnly] = useState(true);
+  const [roleNames, setRoleNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!workspaceId) return; let live = true;
+    api<{ id: string; name: string; archived: boolean }[]>(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/roles?limit=100`)
+      .then(result => { if (live) setRoleNames(Object.fromEntries(result.data.filter(role => !role.archived).map(role => [role.id, role.name || 'Unnamed role']))); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [workspaceId]);
   // Live search: the box and the typed fact filters search ~250 ms after typing stops; clearing either, choosing a
   // radio/toggle or removing a chip applies at once. The previous results stay visible until the new ones arrive.
   const { term } = useLiveSearch(query);
   const typedFilters = useSettledValue(filters, (next, settled) => liveFilterDelay(next, settled, TYPED_FILTERS));
   const settledFilters = useMemo(() => liveFilterValues(typedFilters, TYPED_FILTERS), [typedFilters]);
-  const filterQuery = new URLSearchParams(Object.entries({...extraParams,...settledFilters,q:term,...(workspaceId ? { workspace_id: workspaceId } : {})}).filter(([,value]) => value !== '')).toString();
+  const filterQuery = new URLSearchParams(Object.entries({...extraParams,...settledFilters,q:term,...(workspaceId ? { workspace_id: workspaceId, fits_any_role: 'true', ...(fitOnly ? {} : { show_all: 'true' }) } : {})}).filter(([,value]) => value !== '')).toString();
   const search = useLiveResults<LibraryCandidate>(filterQuery, (cursor, signal) => api<LibraryCandidate[]>(`/api/v1/candidates?${filterQuery}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, { signal }));
   const { items, next, loading, initial, reload } = search;
   const error = manualError || search.error;
@@ -68,18 +78,32 @@ export function CastLibraryView({ actor, onDirtyChange, workspaceId, onAdded, me
   const manualDirty = creating && JSON.stringify(facts) !== JSON.stringify(emptyCandidateFacts());
   useEffect(() => { onDirtyChange(manualDirty || busy); return () => onDirtyChange(false); },[manualDirty,busy,onDirtyChange]);
   /** Adds one person; other cards stay usable. An existing membership comes back as already_member, never an error. */
-  async function add(candidate: { id: string }, afterwards?: () => void) {
+  async function add(candidate: { id: string; facts?: { name: string | null }; fitting_role_ids?: string[] }, afterwards?: () => void, confirmed = false) {
     if (!workspaceId || inFlight.current.has(candidate.id)) return;
+    const name = candidate.facts?.name ?? 'This person';
+    let override = confirmed;
+    if (!override && candidate.fitting_role_ids && candidate.fitting_role_ids.length === 0) {
+      if (!await confirm({ title: `${name} fits no open role`, description: 'Their profile does not match the requirements of any role in this project, or does not give the facts the roles filter on. Add them anyway?', confirmLabel: 'Add anyway', cancelLabel: 'Cancel' })) return;
+      override = true;
+    }
     inFlight.current.add(candidate.id);
+    if (override) addKeys.current.delete(candidate.id);
     const key = addKeys.current.get(candidate.id) ?? crypto.randomUUID(); addKeys.current.set(candidate.id, key);
     setAdds(current => ({ ...current, [candidate.id]: { status: 'adding' } }));
     try {
-      const result = await api<WorkspaceCandidateAdded>(`/api/v1/workspaces/${workspaceId}/candidates`, { method: 'POST', headers: { 'Idempotency-Key': key }, body: JSON.stringify({ candidate_id: candidate.id }) });
+      const result = await api<WorkspaceCandidateAdded>(`/api/v1/workspaces/${workspaceId}/candidates`, { method: 'POST', headers: { 'Idempotency-Key': key }, body: JSON.stringify({ candidate_id: candidate.id, ...(override ? { override_requirements: true } : {}) }) });
       addKeys.current.delete(candidate.id);
       setAdds(current => ({ ...current, [candidate.id]: { status: 'added', already: result.data.already_member } }));
       onAdded?.(result.data); afterwards?.();
     } catch (reason) {
       // An earlier add with this key was later removed from the project: refresh membership and allow a fresh add.
+      if (reason instanceof ApiError && reason.status === 409 && reason.code === 'ROLE_REQUIREMENTS_NOT_MET' && !override) {
+        // The requirements changed since the list loaded: ask, then add with the producer's confirmation.
+        addKeys.current.delete(candidate.id); inFlight.current.delete(candidate.id);
+        setAdds(current => Object.fromEntries(Object.entries(current).filter(([id]) => id !== candidate.id)));
+        if (await confirm({ title: `${name} fits no open role`, description: `${reason.message} Add them anyway?`, confirmLabel: 'Add anyway', cancelLabel: 'Cancel' })) await add(candidate, afterwards, true);
+        return;
+      }
       if (reason instanceof ApiError && reason.status === 409 && reason.code === 'MEMBERSHIP_REMOVED') {
         addKeys.current.delete(candidate.id); reload();
         setAdds(current => ({ ...current, [candidate.id]: { status: 'error', error: 'This person was removed from the project after an earlier add. Add them again to rejoin.' } }));
@@ -146,7 +170,9 @@ export function CastLibraryView({ actor, onDirtyChange, workspaceId, onAdded, me
             {lines.secondary && <p className="small cast-card-facts" dir="auto">{lines.secondary}</p>}</>; })()}
           <span className="sr-only">{candidate.review_status === 'reviewed' ? 'Reviewed' : 'Unreviewed'}</span>
           {typeof candidate.tape_count === 'number' && <p className="small muted cast-card-tapes"><Icon name="film" />{candidate.tape_count === 0 ? 'No tapes yet' : `${candidate.tape_count} ${candidate.tape_count === 1 ? 'tape' : 'tapes'}`}{candidate.processing ? ' · new tape processing' : ''}</p>}
-          {!!candidate.search_match?.unknown_filter_fields.length && <p className="small text-warn">Unknown: {candidate.search_match.unknown_filter_fields.join(', ')}</p>}</div>
+          {!!candidate.search_match?.unknown_filter_fields.length && <p className="small text-warn">Unknown: {candidate.search_match.unknown_filter_fields.join(', ')}</p>}
+          {workspaceId && candidate.fitting_role_ids && (() => { const fitting = candidate.fitting_role_ids.filter(id => roleNames[id]).map(id => roleNames[id]);
+            return <p className="small cast-card-fit" data-fits={candidate.fitting_role_ids.length > 0 || undefined}><Icon name={candidate.fitting_role_ids.length ? 'check' : 'alert'} />{candidate.fitting_role_ids.length ? `Fits ${fitting.length ? fitting.slice(0, 3).join(', ') + (fitting.length > 3 ? ` +${fitting.length - 3}` : '') : `${candidate.fitting_role_ids.length} ${candidate.fitting_role_ids.length === 1 ? 'role' : 'roles'}`}` : 'Fits no open role'}</p>; })()}</div>
         <div className="button-row cast-card-actions">{canAdd && !(Object.hasOwn(membershipOverrides, candidate.id) ? membershipOverrides[candidate.id] : candidate.membership) && adds[candidate.id]?.status !== 'adding'
           && <label className="check-line cast-card-select"><input type="checkbox" checked={selected.has(candidate.id)} aria-label={`Select ${candidate.facts.name ?? 'this person'}`} onChange={event => setSelected(current => { const next = new Set(current); if (event.target.checked) next.add(candidate.id); else next.delete(candidate.id); return next; })} />Select</label>}
           <Link className="button button-small button-quiet" href={`/library/cast/${candidate.id}`}>Open profile</Link>{canAdd && <MembershipControl state={adds[candidate.id]}
@@ -157,7 +183,8 @@ export function CastLibraryView({ actor, onDirtyChange, workspaceId, onAdded, me
   </div>;
   if (workspaceId) return <section className="cast-library cast-library-embedded">{heading}
     {error && <ErrorNotice message={error} retry={() => { setManualError(''); reload(); }} />}
-    <RoleFilterSuggestions workspaceId={workspaceId} onApply={(field, value) => setFilter(field, value)} />
+    <label className="check-line cast-fit-only"><input type="checkbox" checked={fitOnly} onChange={event => setFitOnly(event.target.checked)} />Only people who fit an open role
+      <span className="small muted">Set who fits on each role's requirements.</span></label>
     {manual}
     <div className="facet-layout">
       <aside id={facetsId} className="facet-panel" aria-labelledby="cast-filters-heading" hidden={!facetsOpen}><div className="facet-head"><h2 id="cast-filters-heading">Filters</h2>{clear}</div>{facets}</aside>

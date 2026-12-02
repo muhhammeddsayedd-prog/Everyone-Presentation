@@ -2770,6 +2770,9 @@
               },
               "archived": {
                 "type": "boolean"
+              },
+              "cast_filters": {
+                "$ref": "#/$defs/RoleCastFilters"
               }
             },
             "required": [
@@ -2966,6 +2969,374 @@
               "message",
               "entity_id"
             ]
+          },
+          "RoleCastFilters": {
+            "description": "Structured role requirements that decide which cast fit a role (cycle 11, m38). Chosen from closed options, stored library values, ranges and yes-only flags; never free text. OR within a field, AND across fields. A person whose profile lacks a filtered value does not fit. Nationality and lookalike come only from stated or supplied values and are never inferred.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "gender": {
+                "description": "Gender: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "female",
+                    "male"
+                  ]
+                }
+              },
+              "age": {
+                "description": "Age (years): whole-number minimum and/or maximum.",
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "min": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 110
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "max": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 110
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "playing_age": {
+                "description": "Playing age: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "baby",
+                    "kids",
+                    "child",
+                    "teen_13_17",
+                    "age_18_24",
+                    "age_25_34",
+                    "age_35_44",
+                    "age_45_54",
+                    "age_55_64",
+                    "age_65_plus"
+                  ]
+                }
+              },
+              "nationality": {
+                "description": "Nationality: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "lookalike": {
+                "description": "Lookalike: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "languages": {
+                "description": "Languages: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "dialects": {
+                "description": "Dialects: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "najdi",
+                    "hejazi",
+                    "southern_saudi",
+                    "gulf",
+                    "egyptian",
+                    "levantine",
+                    "iraqi",
+                    "sudanese",
+                    "yemeni",
+                    "maghrebi",
+                    "modern_standard",
+                    "other"
+                  ]
+                }
+              },
+              "accents": {
+                "description": "Accents: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "skill_categories": {
+                "description": "Skills: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "sport",
+                    "dance",
+                    "instrument",
+                    "combat",
+                    "water",
+                    "riding",
+                    "stunt",
+                    "other"
+                  ]
+                }
+              },
+              "driving": {
+                "description": "Driving: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "car_licence",
+                    "manual",
+                    "motorbike_licence",
+                    "heavy_vehicle_licence"
+                  ]
+                }
+              },
+              "singing": {
+                "description": "Sings: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "voice_over": {
+                "description": "Does voice-over: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "height_cm": {
+                "description": "Height (cm): whole-number minimum and/or maximum.",
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "min": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 40,
+                        "maximum": 230
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "max": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 40,
+                        "maximum": 230
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "build": {
+                "description": "Build: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "slim",
+                    "average",
+                    "athletic",
+                    "broad",
+                    "larger"
+                  ]
+                }
+              },
+              "hair_length": {
+                "description": "Hair length: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "bald_or_shaved",
+                    "short",
+                    "shoulder_length",
+                    "long"
+                  ]
+                }
+              },
+              "hair_colour": {
+                "description": "Hair colour: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "black",
+                    "dark",
+                    "dark_brown",
+                    "brown",
+                    "light_brown",
+                    "blonde",
+                    "auburn",
+                    "red",
+                    "grey",
+                    "white"
+                  ]
+                }
+              },
+              "hair_texture": {
+                "description": "Hair texture: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "straight",
+                    "wavy",
+                    "curly",
+                    "coily"
+                  ]
+                }
+              },
+              "skin_tone": {
+                "description": "Visible skin tone: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "very_light",
+                    "light",
+                    "medium",
+                    "tan",
+                    "brown",
+                    "dark"
+                  ]
+                }
+              },
+              "will_cut_hair": {
+                "description": "Will cut or change hair: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "will_shave": {
+                "description": "Will shave or change facial hair: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "will_travel": {
+                "description": "Will travel for a shoot: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "water_scenes": {
+                "description": "Comfortable with water scenes: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "stunt_scenes": {
+                "description": "Comfortable with stunt scenes: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "hijab_on_camera": {
+                "description": "Hijab on camera: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "always",
+                    "flexible",
+                    "not_applicable"
+                  ]
+                }
+              }
+            }
           }
         }
       },
@@ -3250,6 +3621,9 @@
               },
               "archived": {
                 "type": "boolean"
+              },
+              "cast_filters": {
+                "$ref": "#/$defs/RoleCastFilters"
               }
             },
             "required": [
@@ -3446,6 +3820,374 @@
               "message",
               "entity_id"
             ]
+          },
+          "RoleCastFilters": {
+            "description": "Structured role requirements that decide which cast fit a role (cycle 11, m38). Chosen from closed options, stored library values, ranges and yes-only flags; never free text. OR within a field, AND across fields. A person whose profile lacks a filtered value does not fit. Nationality and lookalike come only from stated or supplied values and are never inferred.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "gender": {
+                "description": "Gender: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "female",
+                    "male"
+                  ]
+                }
+              },
+              "age": {
+                "description": "Age (years): whole-number minimum and/or maximum.",
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "min": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 110
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "max": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 110
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "playing_age": {
+                "description": "Playing age: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "baby",
+                    "kids",
+                    "child",
+                    "teen_13_17",
+                    "age_18_24",
+                    "age_25_34",
+                    "age_35_44",
+                    "age_45_54",
+                    "age_55_64",
+                    "age_65_plus"
+                  ]
+                }
+              },
+              "nationality": {
+                "description": "Nationality: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "lookalike": {
+                "description": "Lookalike: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "languages": {
+                "description": "Languages: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "dialects": {
+                "description": "Dialects: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "najdi",
+                    "hejazi",
+                    "southern_saudi",
+                    "gulf",
+                    "egyptian",
+                    "levantine",
+                    "iraqi",
+                    "sudanese",
+                    "yemeni",
+                    "maghrebi",
+                    "modern_standard",
+                    "other"
+                  ]
+                }
+              },
+              "accents": {
+                "description": "Accents: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "skill_categories": {
+                "description": "Skills: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "sport",
+                    "dance",
+                    "instrument",
+                    "combat",
+                    "water",
+                    "riding",
+                    "stunt",
+                    "other"
+                  ]
+                }
+              },
+              "driving": {
+                "description": "Driving: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "car_licence",
+                    "manual",
+                    "motorbike_licence",
+                    "heavy_vehicle_licence"
+                  ]
+                }
+              },
+              "singing": {
+                "description": "Sings: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "voice_over": {
+                "description": "Does voice-over: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "height_cm": {
+                "description": "Height (cm): whole-number minimum and/or maximum.",
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "min": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 40,
+                        "maximum": 230
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "max": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 40,
+                        "maximum": 230
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "build": {
+                "description": "Build: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "slim",
+                    "average",
+                    "athletic",
+                    "broad",
+                    "larger"
+                  ]
+                }
+              },
+              "hair_length": {
+                "description": "Hair length: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "bald_or_shaved",
+                    "short",
+                    "shoulder_length",
+                    "long"
+                  ]
+                }
+              },
+              "hair_colour": {
+                "description": "Hair colour: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "black",
+                    "dark",
+                    "dark_brown",
+                    "brown",
+                    "light_brown",
+                    "blonde",
+                    "auburn",
+                    "red",
+                    "grey",
+                    "white"
+                  ]
+                }
+              },
+              "hair_texture": {
+                "description": "Hair texture: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "straight",
+                    "wavy",
+                    "curly",
+                    "coily"
+                  ]
+                }
+              },
+              "skin_tone": {
+                "description": "Visible skin tone: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "very_light",
+                    "light",
+                    "medium",
+                    "tan",
+                    "brown",
+                    "dark"
+                  ]
+                }
+              },
+              "will_cut_hair": {
+                "description": "Will cut or change hair: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "will_shave": {
+                "description": "Will shave or change facial hair: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "will_travel": {
+                "description": "Will travel for a shoot: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "water_scenes": {
+                "description": "Comfortable with water scenes: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "stunt_scenes": {
+                "description": "Comfortable with stunt scenes: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "hijab_on_camera": {
+                "description": "Hijab on camera: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "always",
+                    "flexible",
+                    "not_applicable"
+                  ]
+                }
+              }
+            }
           }
         }
       },
@@ -3607,7 +4349,7 @@
     },
     {
       "name": "update_role",
-      "description": "Correct role name or requirements, or set its template 1.4.0 presentation note",
+      "description": "Correct role name or requirements, or set its template 1.4.0 presentation note Cast filters (m38): cast_filters holds the structured requirements (closed options, stored values, ranges, yes-only flags; see contracts/role-cast-filters.json and get_cast_filter_options). While a role has filters its age range, gender, languages, accents and skills wording is derived from them; other requirement lines are role notes.",
       "operationId": "update_role",
       "http": {
         "method": "PATCH",
@@ -3711,6 +4453,9 @@
                     "type": "null"
                   }
                 ]
+              },
+              "cast_filters": {
+                "$ref": "#/$defs/RoleCastFilters"
               }
             },
             "required": [
@@ -3871,6 +4616,374 @@
               "end_ms",
               "quote"
             ]
+          },
+          "RoleCastFilters": {
+            "description": "Structured role requirements that decide which cast fit a role (cycle 11, m38). Chosen from closed options, stored library values, ranges and yes-only flags; never free text. OR within a field, AND across fields. A person whose profile lacks a filtered value does not fit. Nationality and lookalike come only from stated or supplied values and are never inferred.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "gender": {
+                "description": "Gender: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "female",
+                    "male"
+                  ]
+                }
+              },
+              "age": {
+                "description": "Age (years): whole-number minimum and/or maximum.",
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "min": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 110
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "max": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 110
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "playing_age": {
+                "description": "Playing age: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "baby",
+                    "kids",
+                    "child",
+                    "teen_13_17",
+                    "age_18_24",
+                    "age_25_34",
+                    "age_35_44",
+                    "age_45_54",
+                    "age_55_64",
+                    "age_65_plus"
+                  ]
+                }
+              },
+              "nationality": {
+                "description": "Nationality: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "lookalike": {
+                "description": "Lookalike: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "languages": {
+                "description": "Languages: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "dialects": {
+                "description": "Dialects: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "najdi",
+                    "hejazi",
+                    "southern_saudi",
+                    "gulf",
+                    "egyptian",
+                    "levantine",
+                    "iraqi",
+                    "sudanese",
+                    "yemeni",
+                    "maghrebi",
+                    "modern_standard",
+                    "other"
+                  ]
+                }
+              },
+              "accents": {
+                "description": "Accents: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "skill_categories": {
+                "description": "Skills: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "sport",
+                    "dance",
+                    "instrument",
+                    "combat",
+                    "water",
+                    "riding",
+                    "stunt",
+                    "other"
+                  ]
+                }
+              },
+              "driving": {
+                "description": "Driving: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "car_licence",
+                    "manual",
+                    "motorbike_licence",
+                    "heavy_vehicle_licence"
+                  ]
+                }
+              },
+              "singing": {
+                "description": "Sings: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "voice_over": {
+                "description": "Does voice-over: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "height_cm": {
+                "description": "Height (cm): whole-number minimum and/or maximum.",
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "min": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 40,
+                        "maximum": 230
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "max": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 40,
+                        "maximum": 230
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "build": {
+                "description": "Build: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "slim",
+                    "average",
+                    "athletic",
+                    "broad",
+                    "larger"
+                  ]
+                }
+              },
+              "hair_length": {
+                "description": "Hair length: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "bald_or_shaved",
+                    "short",
+                    "shoulder_length",
+                    "long"
+                  ]
+                }
+              },
+              "hair_colour": {
+                "description": "Hair colour: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "black",
+                    "dark",
+                    "dark_brown",
+                    "brown",
+                    "light_brown",
+                    "blonde",
+                    "auburn",
+                    "red",
+                    "grey",
+                    "white"
+                  ]
+                }
+              },
+              "hair_texture": {
+                "description": "Hair texture: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "straight",
+                    "wavy",
+                    "curly",
+                    "coily"
+                  ]
+                }
+              },
+              "skin_tone": {
+                "description": "Visible skin tone: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "very_light",
+                    "light",
+                    "medium",
+                    "tan",
+                    "brown",
+                    "dark"
+                  ]
+                }
+              },
+              "will_cut_hair": {
+                "description": "Will cut or change hair: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "will_shave": {
+                "description": "Will shave or change facial hair: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "will_travel": {
+                "description": "Will travel for a shoot: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "water_scenes": {
+                "description": "Comfortable with water scenes: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "stunt_scenes": {
+                "description": "Comfortable with stunt scenes: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "hijab_on_camera": {
+                "description": "Hijab on camera: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "always",
+                    "flexible",
+                    "not_applicable"
+                  ]
+                }
+              }
+            }
           }
         }
       },
@@ -4001,6 +5114,9 @@
               },
               "archived": {
                 "type": "boolean"
+              },
+              "cast_filters": {
+                "$ref": "#/$defs/RoleCastFilters"
               }
             },
             "required": [
@@ -4197,6 +5313,374 @@
               "message",
               "entity_id"
             ]
+          },
+          "RoleCastFilters": {
+            "description": "Structured role requirements that decide which cast fit a role (cycle 11, m38). Chosen from closed options, stored library values, ranges and yes-only flags; never free text. OR within a field, AND across fields. A person whose profile lacks a filtered value does not fit. Nationality and lookalike come only from stated or supplied values and are never inferred.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "gender": {
+                "description": "Gender: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "female",
+                    "male"
+                  ]
+                }
+              },
+              "age": {
+                "description": "Age (years): whole-number minimum and/or maximum.",
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "min": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 110
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "max": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 110
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "playing_age": {
+                "description": "Playing age: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "baby",
+                    "kids",
+                    "child",
+                    "teen_13_17",
+                    "age_18_24",
+                    "age_25_34",
+                    "age_35_44",
+                    "age_45_54",
+                    "age_55_64",
+                    "age_65_plus"
+                  ]
+                }
+              },
+              "nationality": {
+                "description": "Nationality: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "lookalike": {
+                "description": "Lookalike: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "languages": {
+                "description": "Languages: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "dialects": {
+                "description": "Dialects: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "najdi",
+                    "hejazi",
+                    "southern_saudi",
+                    "gulf",
+                    "egyptian",
+                    "levantine",
+                    "iraqi",
+                    "sudanese",
+                    "yemeni",
+                    "maghrebi",
+                    "modern_standard",
+                    "other"
+                  ]
+                }
+              },
+              "accents": {
+                "description": "Accents: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "skill_categories": {
+                "description": "Skills: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "sport",
+                    "dance",
+                    "instrument",
+                    "combat",
+                    "water",
+                    "riding",
+                    "stunt",
+                    "other"
+                  ]
+                }
+              },
+              "driving": {
+                "description": "Driving: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "car_licence",
+                    "manual",
+                    "motorbike_licence",
+                    "heavy_vehicle_licence"
+                  ]
+                }
+              },
+              "singing": {
+                "description": "Sings: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "voice_over": {
+                "description": "Does voice-over: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "height_cm": {
+                "description": "Height (cm): whole-number minimum and/or maximum.",
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "min": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 40,
+                        "maximum": 230
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "max": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 40,
+                        "maximum": 230
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "build": {
+                "description": "Build: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "slim",
+                    "average",
+                    "athletic",
+                    "broad",
+                    "larger"
+                  ]
+                }
+              },
+              "hair_length": {
+                "description": "Hair length: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "bald_or_shaved",
+                    "short",
+                    "shoulder_length",
+                    "long"
+                  ]
+                }
+              },
+              "hair_colour": {
+                "description": "Hair colour: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "black",
+                    "dark",
+                    "dark_brown",
+                    "brown",
+                    "light_brown",
+                    "blonde",
+                    "auburn",
+                    "red",
+                    "grey",
+                    "white"
+                  ]
+                }
+              },
+              "hair_texture": {
+                "description": "Hair texture: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "straight",
+                    "wavy",
+                    "curly",
+                    "coily"
+                  ]
+                }
+              },
+              "skin_tone": {
+                "description": "Visible skin tone: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "very_light",
+                    "light",
+                    "medium",
+                    "tan",
+                    "brown",
+                    "dark"
+                  ]
+                }
+              },
+              "will_cut_hair": {
+                "description": "Will cut or change hair: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "will_shave": {
+                "description": "Will shave or change facial hair: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "will_travel": {
+                "description": "Will travel for a shoot: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "water_scenes": {
+                "description": "Comfortable with water scenes: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "stunt_scenes": {
+                "description": "Comfortable with stunt scenes: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "hijab_on_camera": {
+                "description": "Hijab on camera: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "always",
+                    "flexible",
+                    "not_applicable"
+                  ]
+                }
+              }
+            }
           }
         }
       },
@@ -4733,6 +6217,9 @@
               },
               "archived": {
                 "type": "boolean"
+              },
+              "cast_filters": {
+                "$ref": "#/$defs/RoleCastFilters"
               }
             },
             "required": [
@@ -4929,6 +6416,374 @@
               "message",
               "entity_id"
             ]
+          },
+          "RoleCastFilters": {
+            "description": "Structured role requirements that decide which cast fit a role (cycle 11, m38). Chosen from closed options, stored library values, ranges and yes-only flags; never free text. OR within a field, AND across fields. A person whose profile lacks a filtered value does not fit. Nationality and lookalike come only from stated or supplied values and are never inferred.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "gender": {
+                "description": "Gender: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "female",
+                    "male"
+                  ]
+                }
+              },
+              "age": {
+                "description": "Age (years): whole-number minimum and/or maximum.",
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "min": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 110
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "max": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 110
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "playing_age": {
+                "description": "Playing age: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "baby",
+                    "kids",
+                    "child",
+                    "teen_13_17",
+                    "age_18_24",
+                    "age_25_34",
+                    "age_35_44",
+                    "age_45_54",
+                    "age_55_64",
+                    "age_65_plus"
+                  ]
+                }
+              },
+              "nationality": {
+                "description": "Nationality: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "lookalike": {
+                "description": "Lookalike: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "languages": {
+                "description": "Languages: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "dialects": {
+                "description": "Dialects: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "najdi",
+                    "hejazi",
+                    "southern_saudi",
+                    "gulf",
+                    "egyptian",
+                    "levantine",
+                    "iraqi",
+                    "sudanese",
+                    "yemeni",
+                    "maghrebi",
+                    "modern_standard",
+                    "other"
+                  ]
+                }
+              },
+              "accents": {
+                "description": "Accents: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "skill_categories": {
+                "description": "Skills: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "sport",
+                    "dance",
+                    "instrument",
+                    "combat",
+                    "water",
+                    "riding",
+                    "stunt",
+                    "other"
+                  ]
+                }
+              },
+              "driving": {
+                "description": "Driving: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "car_licence",
+                    "manual",
+                    "motorbike_licence",
+                    "heavy_vehicle_licence"
+                  ]
+                }
+              },
+              "singing": {
+                "description": "Sings: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "voice_over": {
+                "description": "Does voice-over: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "height_cm": {
+                "description": "Height (cm): whole-number minimum and/or maximum.",
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "min": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 40,
+                        "maximum": 230
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "max": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 40,
+                        "maximum": 230
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "build": {
+                "description": "Build: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "slim",
+                    "average",
+                    "athletic",
+                    "broad",
+                    "larger"
+                  ]
+                }
+              },
+              "hair_length": {
+                "description": "Hair length: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "bald_or_shaved",
+                    "short",
+                    "shoulder_length",
+                    "long"
+                  ]
+                }
+              },
+              "hair_colour": {
+                "description": "Hair colour: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "black",
+                    "dark",
+                    "dark_brown",
+                    "brown",
+                    "light_brown",
+                    "blonde",
+                    "auburn",
+                    "red",
+                    "grey",
+                    "white"
+                  ]
+                }
+              },
+              "hair_texture": {
+                "description": "Hair texture: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "straight",
+                    "wavy",
+                    "curly",
+                    "coily"
+                  ]
+                }
+              },
+              "skin_tone": {
+                "description": "Visible skin tone: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "very_light",
+                    "light",
+                    "medium",
+                    "tan",
+                    "brown",
+                    "dark"
+                  ]
+                }
+              },
+              "will_cut_hair": {
+                "description": "Will cut or change hair: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "will_shave": {
+                "description": "Will shave or change facial hair: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "will_travel": {
+                "description": "Will travel for a shoot: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "water_scenes": {
+                "description": "Comfortable with water scenes: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "stunt_scenes": {
+                "description": "Comfortable with stunt scenes: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "hijab_on_camera": {
+                "description": "Hijab on camera: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "always",
+                    "flexible",
+                    "not_applicable"
+                  ]
+                }
+              }
+            }
           }
         }
       },
@@ -5134,7 +6989,7 @@
     },
     {
       "name": "search_candidates",
-      "description": "Search shared cast library by supplied profile attributes",
+      "description": "Search shared cast library by supplied profile attributes. Role filters (m38): with workspace_id and role_id only people who fit that role are returned (each row has role_fit); with fits_any_role only people who fit at least one open role (each row has fitting_role_ids). A person whose profile lacks a filtered value does not fit. show_all keeps everyone, labelled. role_filter.hidden_count counts the people hidden on the first page.",
       "operationId": "search_candidates",
       "http": {
         "method": "GET",
@@ -5202,6 +7057,19 @@
           },
           "workspace_id": {
             "$ref": "#/$defs/Id"
+          },
+          "role_id": {
+            "$ref": "#/$defs/Id",
+            "description": "With workspace_id: only people who fit this role (rows carry role_fit)."
+          },
+          "fits_any_role": {
+            "type": "boolean",
+            "description": "With workspace_id: only people who fit at least one open role (rows carry fitting_role_ids)."
+          },
+          "show_all": {
+            "type": "boolean",
+            "default": false,
+            "description": "Keep people who do not fit, labelled."
           }
         },
         "required": [],
@@ -5235,6 +7103,9 @@
             "items": {
               "$ref": "#/$defs/Warning"
             }
+          },
+          "role_filter": {
+            "$ref": "#/$defs/RoleFilterSummary"
           }
         },
         "required": [
@@ -5500,6 +7371,15 @@
                     "type": "null"
                   }
                 ]
+              },
+              "role_fit": {
+                "$ref": "#/$defs/RoleFit"
+              },
+              "fitting_role_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Id"
+                }
               }
             },
             "required": [
@@ -5584,6 +7464,109 @@
               "code",
               "message",
               "entity_id"
+            ]
+          },
+          "RoleFit": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "fits": {
+                "type": "boolean"
+              },
+              "failed": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "gender",
+                    "age",
+                    "playing_age",
+                    "nationality",
+                    "lookalike",
+                    "languages",
+                    "dialects",
+                    "accents",
+                    "skill_categories",
+                    "driving",
+                    "singing",
+                    "voice_over",
+                    "height_cm",
+                    "build",
+                    "hair_length",
+                    "hair_colour",
+                    "hair_texture",
+                    "skin_tone",
+                    "will_cut_hair",
+                    "will_shave",
+                    "will_travel",
+                    "water_scenes",
+                    "stunt_scenes",
+                    "hijab_on_camera"
+                  ]
+                }
+              },
+              "unknown": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "gender",
+                    "age",
+                    "playing_age",
+                    "nationality",
+                    "lookalike",
+                    "languages",
+                    "dialects",
+                    "accents",
+                    "skill_categories",
+                    "driving",
+                    "singing",
+                    "voice_over",
+                    "height_cm",
+                    "build",
+                    "hair_length",
+                    "hair_colour",
+                    "hair_texture",
+                    "skin_tone",
+                    "will_cut_hair",
+                    "will_shave",
+                    "will_travel",
+                    "water_scenes",
+                    "stunt_scenes",
+                    "hijab_on_camera"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "fits",
+              "failed",
+              "unknown"
+            ]
+          },
+          "RoleFilterSummary": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "hidden_count": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "People hidden by the role filter (first page only)."
+              },
+              "show_all": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "hidden_count",
+              "show_all"
             ]
           }
         }
@@ -10020,7 +12003,7 @@
     },
     {
       "name": "add_workspace_candidate",
-      "description": "Reuse a library person in the project (idempotent per person; already_member when already added) and pin default media",
+      "description": "Reuse a library person in the project (idempotent per person; already_member when already added) and pin default media Role requirements (m38): the person must fit at least one open role (or the role of slot_id); otherwise ROLE_REQUIREMENTS_NOT_MET (409) unless override_requirements is set after the producer confirmed.",
       "operationId": "add_workspace_candidate",
       "http": {
         "method": "POST",
@@ -10155,6 +12138,13 @@
                   "pinned",
                   "intentionally_empty"
                 ]
+              },
+              "slot_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "override_requirements": {
+                "type": "boolean",
+                "description": "Add although the person fits no open role (or not the slot_id role). Only after the producer confirmed."
               }
             },
             "required": [
@@ -11167,7 +13157,7 @@
     },
     {
       "name": "create_assignment",
-      "description": "Assign candidate to slot as Option, optionally explicitly Shortlisted",
+      "description": "Assign candidate to slot as Option, optionally explicitly Shortlisted Role requirements (m38): a person who does not fit the slot's role cast filters is refused with ROLE_REQUIREMENTS_NOT_MET (409) naming the requirements; set override_requirements only after the producer confirmed.",
       "operationId": "create_assignment",
       "http": {
         "method": "POST",
@@ -11215,6 +13205,10 @@
               },
               "presentation_notes": {
                 "$ref": "#/$defs/NullableText"
+              },
+              "override_requirements": {
+                "type": "boolean",
+                "description": "Place the person although they do not fit the slot's role requirements. Only after the producer confirmed; recorded with the change."
               }
             },
             "required": [
@@ -34384,6 +36378,415 @@
               "size_systems",
               "fields"
             ]
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_candidate_role_fits",
+      "description": "For up to 100 library people, how each fits every open role of the project: fits, the filters they fail and the filters their profile does not provide. Roles without cast filters fit everyone. Use before create_assignment or add_workspace_candidate; a person who does not fit is refused unless override_requirements is true after the producer confirmed.",
+      "operationId": "get_candidate_role_fits",
+      "http": {
+        "method": "GET",
+        "path": "/workspaces/{workspace_id}/role-fits"
+      },
+      "capability": "cast.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "candidate_ids": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 21000,
+            "description": "Comma-separated candidate IDs (1 to 100)."
+          }
+        },
+        "required": [
+          "workspace_id",
+          "candidate_ids"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/CandidateRoleFits"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "CandidateRoleFits": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "candidate_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "roles": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "role_id": {
+                      "$ref": "#/$defs/Id"
+                    },
+                    "fit": {
+                      "$ref": "#/$defs/RoleFit"
+                    }
+                  },
+                  "required": [
+                    "role_id",
+                    "fit"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "candidate_id",
+              "roles"
+            ]
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "RoleFit": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "fits": {
+                "type": "boolean"
+              },
+              "failed": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "gender",
+                    "age",
+                    "playing_age",
+                    "nationality",
+                    "lookalike",
+                    "languages",
+                    "dialects",
+                    "accents",
+                    "skill_categories",
+                    "driving",
+                    "singing",
+                    "voice_over",
+                    "height_cm",
+                    "build",
+                    "hair_length",
+                    "hair_colour",
+                    "hair_texture",
+                    "skin_tone",
+                    "will_cut_hair",
+                    "will_shave",
+                    "will_travel",
+                    "water_scenes",
+                    "stunt_scenes",
+                    "hijab_on_camera"
+                  ]
+                }
+              },
+              "unknown": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "gender",
+                    "age",
+                    "playing_age",
+                    "nationality",
+                    "lookalike",
+                    "languages",
+                    "dialects",
+                    "accents",
+                    "skill_categories",
+                    "driving",
+                    "singing",
+                    "voice_over",
+                    "height_cm",
+                    "build",
+                    "hair_length",
+                    "hair_colour",
+                    "hair_texture",
+                    "skin_tone",
+                    "will_cut_hair",
+                    "will_shave",
+                    "will_travel",
+                    "water_scenes",
+                    "stunt_scenes",
+                    "hijab_on_camera"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "fits",
+              "failed",
+              "unknown"
+            ]
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_cast_filter_options",
+      "description": "The stored library values (most common first, up to 300 each) that the nationality, lookalike, languages and accents role filters can use, with how many people have each. Closed options for the other filters are in contracts/role-cast-filters.json.",
+      "operationId": "get_cast_filter_options",
+      "http": {
+        "method": "GET",
+        "path": "/cast-filter-options"
+      },
+      "capability": "cast.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/CastFilterOptions"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "CastFilterOptions": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "version": {
+                "type": "string"
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "nationality": {
+                    "type": "array",
+                    "maxItems": 300,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "value": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "count": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "value",
+                        "count"
+                      ]
+                    }
+                  },
+                  "lookalike": {
+                    "type": "array",
+                    "maxItems": 300,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "value": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "count": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "value",
+                        "count"
+                      ]
+                    }
+                  },
+                  "languages": {
+                    "type": "array",
+                    "maxItems": 300,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "value": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "count": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "value",
+                        "count"
+                      ]
+                    }
+                  },
+                  "accents": {
+                    "type": "array",
+                    "maxItems": 300,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "value": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "count": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "value",
+                        "count"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "nationality",
+                  "lookalike",
+                  "languages",
+                  "accents"
+                ]
+              }
+            },
+            "required": [
+              "version",
+              "values"
+            ]
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
           },
           "Warning": {
             "type": "object",

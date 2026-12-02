@@ -122,6 +122,8 @@ export interface Role {
   archived: boolean;
   /** Highlighted note on this role's last 1.4.0 page (absent from servers before m18). */
   presentation_note?: string | null;
+  /** Structured requirements that decide which cast fit (m38); absent for clients before cycle 11. */
+  cast_filters?: import('./role-cast-filters.ts').RoleCastFilters;
 }
 export interface RolePatch {
   row_version: number;
@@ -130,6 +132,7 @@ export interface RolePatch {
   requirements?: RoleRequirements;
   clarifications?: SpecsClarification[];
   presentation_note?: string | null;
+  cast_filters?: import('./role-cast-filters.ts').RoleCastFilters;
 }
 export interface ResizeSlots { row_version: number; desired_count: number; retire_slot_ids?: string[] }
 export interface Slot { id: string; role_id: string; label: string; sort_order: number; row_version: number; archived: boolean; presentation_note?: string | null }
