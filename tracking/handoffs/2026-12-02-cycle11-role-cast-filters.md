@@ -20,3 +20,10 @@ Branch `cycle11/slide-editor`, worktree `D:/Everyone/Presentation/EPS-c11-slides
 ## Next
 1. Owner approves → apply m38 to live (history 78) → redeploy the slides preview alias only (recipe in memory slide-editor-cycle11) → owner test.
 2. AI extraction → cast_filters proposals with confirmation.
+
+## Released 2026-12-02 (owner approved in session)
+- Commits: 5acb9b56 (separate agency/client logo cards on the cover; slide cards close on an outside click), a8ec7783 (role cast filters). Branch pushed to origin/cycle11/slide-editor.
+- m38 applied live with owner tool step `c11_m38` (sha256 a255a7ba…, tool backup `apply-migration.mjs.bak-2026-12-02-m38`) → history 78, latest 20261202120000.
+- Slides preview: dpl_Hpmvs96VFxsGTw33MMogVcqN6qnV (pilot-dh9t8use7) aliased to https://everyone-presentation-slides.vercel.app; previous pilot-ogobwdn9g is the rollback. Staged from the clean worktree at a8ec7783 (receipt 2026-12-02T17-59-12-149Z-4b15bb24, 510 files, 0 private hits). Staging alias untouched.
+- Checked: preview responds; `GET /api/v1/cast-filter-options` returns 401 AUTH_REQUIRED unauthenticated (route deployed). Not yet observed signed in by the owner.
+- Tests before release: unit 615/615; e2e slide-editor modes/cast/specs 24/24.
