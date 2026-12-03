@@ -2,7 +2,7 @@
 
 ## Latest — 2026-12-03 Cycle 12 Home dashboard + onboarding (cycle12/home)
 
-Home landing, nav Home button, dashboard, welcome guide, tutorials, ⓘ tips, /home + /me/onboarding API/MCP, m40 (replica 20/20, not applied). Next exact action: owner review on a preview URL, then m40 live after m39. Details: [tracking/handoffs/2026-12-03-cycle12-home-onboarding.md](handoffs/2026-12-03-cycle12-home-onboarding.md).
+Home landing, nav Home button, dashboard, welcome guide, tutorials, ⓘ tips, /home + /me/onboarding API/MCP, m39 + m40 applied live (history 80); slides preview dpl_H7sCqDmn… (rollback pilot-75ygsklqm); merged into cycle11/slide-editor b9045f42. Next exact action: owner signs in on https://everyone-presentation-slides.vercel.app and checks Home, the welcome guide and the workspace tutorial. Details: [tracking/handoffs/2026-12-03-cycle12-home-onboarding.md](handoffs/2026-12-03-cycle12-home-onboarding.md).
 
 ## Latest — 2026-11-29 Cycle 10 consistent portrait framing (cycle10/consistent-portraits, uncommitted)
 

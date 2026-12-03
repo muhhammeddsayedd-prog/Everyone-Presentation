@@ -51,3 +51,14 @@ implemented_unverified for release. Local and fixture-verified only. **m40 is no
 2. On approval, apply m40 live via the owner apply path with readbacks, after m39.
 3. Then verify signed in: the welcome guide, the checklist ticking from live data, Pulse counts, guest feedback and the workspace tutorial on a real workspace.
 4. Merge-forward note: `cycle11/slide-editor` gained 0aeef919 after this branch point; rebase or merge before preview.
+
+## Released 2026-12-03 (owner instruction: "apply the release, merge and commit … and the URL")
+- **Git:** 1c2f8acd (feature) + bc2b9899 (docs) on `cycle12/home`, merged with `cycle11/slide-editor` 0aeef919 → b9045f42. Pushed `origin/cycle12/home`; `origin/cycle11/slide-editor` fast-forwarded 915a97cf → b9045f42. The c11 worktree was not touched: another session had uncommitted work there (it now needs a pull before its next commit).
+- **Live database (owner chose to release m39 with m40):** owner tool steps `c11_m39` and `c12_m40` were added with pinned sha256 (m39 2fcc6e93…, m40 0d553902…); the tool backup is `apply-migration.mjs.bak-2026-12-03-m39-m40`. Applied in order → history 80, latest 20261203180000.
+  - Readback: lanes check includes `final`; `eps.user_onboarding` exists with RLS forced and 0 rows; owner `eps_onboarding_owner`; `authenticated` can execute `eps_get_onboarding`; `anon` cannot execute `eps_update_onboarding`.
+  - **m39 changes meaning on the shared database:** the next version of an existing `selection` series prints the picked subset. Still not released: m37/template 1.4.4 registration and the worker 1.4.4 build. Preview Generate stays off.
+- **Preview:** sealed source receipt `tracking/evidence/m07/controlled-pilot/2026-12-03T10-16-27-347Z-86deee9b-web-source.json` (551 files, 0 private hits). Vercel preview dpl_H7sCqDmnSqShQeFbQG4phv2Nzmnr (pilot-jf2bcnai9), built with `APP_BASE_URL` = https://everyone-presentation-slides.vercel.app and `NEXT_PUBLIC_EPS_PREVIEW_GENERATION=off`, aliased to https://everyone-presentation-slides.vercel.app. Staging alias untouched.
+  - Smoke checks: `/` → 307 `/home`; `/home` 200; `/api/session` 200; `/api/v1/home` and `/api/v1/me/onboarding` 401 AUTH_REQUIRED unauthenticated (routes deployed).
+  - **Not yet observed signed in.**
+  - Rollback: `vc alias set everyone-presentation-pilot-75ygsklqm-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app --scope muhammed-abdelrahman` (dpl_DeQDPS6F).
+- **Next:** the owner signs in on the slides URL and checks the welcome guide, checklist, Pulse/Needs-you counts from live data, guest feedback, Help replay and the workspace tutorial on a real workspace.
