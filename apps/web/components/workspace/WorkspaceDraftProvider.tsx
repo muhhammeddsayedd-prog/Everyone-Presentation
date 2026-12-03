@@ -27,6 +27,8 @@ interface DraftContextValue {
   refresh: (full?: boolean) => void; select: (target: DraftFocus, from: 'panel' | 'stage', field?: string | null, related?: string[]) => void;
   /** Scene breakdown: the scene the panel is looking at (a view hint for the stage; never saved, never changes content). */
   sceneFocus: string | null; setSceneFocus: (sceneId: string | null) => void;
+  /** Asks again for the face in every pinned portrait (after a new picture is pinned). */
+  refreshFraming: () => void;
 }
 const Context = createContext<DraftContextValue | null>(null);
 export function useWorkspaceDraft() { return useContext(Context); }
@@ -221,8 +223,8 @@ export function WorkspaceDraftProvider({ enabled, workspaceId, projectId, canRea
   useEffect(() => { if (framed) refreshFraming(); }, [framed, workspace.draft_revision, refreshFraming]);
   const source = useMemo<DraftSource | null>(() => loaded && { ...loaded, project, portraitSubjects: framing.subjects, workspace: { id: workspace.id, logo_asset_id: workspace.logo_asset_id, agency_logo_asset_id: workspace.agency_logo_asset_id ?? null, logo_placement: workspace.logo_placement, draft_revision: loaded.revision } },
     [loaded, project, framing.subjects, workspace.id, workspace.logo_asset_id, workspace.agency_logo_asset_id, workspace.logo_placement]);
-  const value = useMemo<DraftContextValue>(() => ({ enabled, status, error, stale, refreshing, source, series, defaultTemplate, profilesReadable: canReadProfiles, output, overlay, selection, setDraft, clearDraft, refresh, select, sceneFocus, setSceneFocus }),
-    [enabled, status, error, stale, refreshing, source, series, defaultTemplate, canReadProfiles, output, overlay, selection, setDraft, clearDraft, refresh, select, sceneFocus]);
+  const value = useMemo<DraftContextValue>(() => ({ enabled, status, error, stale, refreshing, source, series, defaultTemplate, profilesReadable: canReadProfiles, output, overlay, selection, setDraft, clearDraft, refresh, select, sceneFocus, setSceneFocus, refreshFraming }),
+    [enabled, status, error, stale, refreshing, source, series, defaultTemplate, canReadProfiles, output, overlay, selection, setDraft, clearDraft, refresh, select, sceneFocus, refreshFraming]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

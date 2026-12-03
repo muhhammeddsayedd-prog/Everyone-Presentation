@@ -17,7 +17,9 @@ import { hasRoleCastFilters, parseRoleFit, roleFilterSummary, roleFitReason } fr
 import type { Role } from '../../../../packages/domain/src/specs-types';
 import { nextCellPlan, type PersonTarget, type Rect } from './hit-map';
 import { AddPersonSlot } from './AddPersonSlot';
+import { FrameMode } from './FrameMode';
 import { Popover } from './Popover';
+import { ReplacePicture } from './ReplacePicture';
 import { DRAG_TYPE, type LayerContext, type RailDrop } from './SlideEditor';
 
 type Position = 'main' | 'option' | 'backup';
@@ -85,6 +87,8 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
   const source = draft.source!; const { page, targets, stage } = layer;
   const [selected, setSelected] = useState<string | null>(null); const [picking, setPicking] = useState(false); const [moving, setMoving] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null); const [tool, setTool] = useState<string | null>(null);
+  // Framing the picture inside its frame on the slide, and the Replace picture sheet (owner 2026-12-03).
+  const [framing, setFraming] = useState<string | null>(null); const [replacing, setReplacing] = useState<{ id: string; thenFrame: boolean } | null>(null);
   // While someone is being added the previewed layout is held until the page redraws with them (or the add settles).
   const [awaiting, setAwaiting] = useState<number | null>(null);
   const slotId = slotOf(page); const slot = slotId ? source.slots.find(row => row.id === slotId) ?? null : null;
@@ -138,13 +142,23 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
       void confirmFit(confirm, fitView(fit.fits, candidateOf(poolId), role), label, role).then(override => { if (override !== null) void commands.run(addPerson(context, slot!.role_id, slot!.id, poolId, laneDefaultPosition(context.output), label, slot!.label, override)); }); } };
   const chosenRow = chosen ? row(chosen) : null; const chosenTools = chosen && chosenRow ? tools?.(chosen, chosenRow) ?? [] : [];
   const openTool = chosenTools.find(item => item.key === tool) ?? null;
+  const poolOf = (assignmentId: string | null) => { const item = assignmentId ? source.assignments.find(entry => entry.id === assignmentId) : null; return item ? source.pool.find(entry => entry.id === item.workspace_candidate_id) ?? null : null; };
+  const framedPool = framing && chosen?.slide.assignment_id === framing ? poolOf(framing) : null;
+  const framable = framedPool && framedPool.portrait_asset_id && framedPool.portrait_source && framedPool.media_selection_state !== 'intentionally_empty' ? framedPool as typeof framedPool & { portrait_asset_id: string; portrait_source: 'frame' | 'photo' } : null;
+  const replacePool = replacing ? poolOf(replacing.id) : null;
+  const replaceTarget = replacing ? people.find(target => target.slide.assignment_id === replacing.id) ?? null : null;
+  // Frame & picture: a pinned picture is framed on the slide; without one the picture is chosen first.
+  function startFraming(target: PersonTarget) {
+    const id = target.slide.assignment_id; const pool = poolOf(id); if (!id || !pool) return; setTool(null); setMoving(null);
+    if (pool.portrait_asset_id && pool.portrait_source && pool.media_selection_state !== 'intentionally_empty' && target.photo) setFraming(id); else setReplacing({ id, thenFrame: Boolean(target.photo) });
+  }
   return <>
     {editable && <div className="se-drop-zone" aria-hidden="true" onDragOver={acceptPerson} onDrop={dropPerson} />}
     {people.map(target => {
       const id = target.slide.assignment_id; const assignment = row(target); const label = `${name(target)}${target.slide.position ? `, ${WORD[target.slide.position]}` : ''}`;
       return <button key={target.source} type="button" className="se-hit se-card" style={box(target.card)} aria-label={`${label}. Open actions`} aria-pressed={selected === id}
         data-drop={dragOver === id || undefined} draggable={editable && Boolean(assignment)}
-        onClick={() => { setSelected(selected === id ? null : id); setPicking(false); setMoving(null); setTool(null); }} onKeyDown={event => keys(event, target)}
+        onClick={() => { setSelected(selected === id ? null : id); setPicking(false); setMoving(null); setTool(null); setFraming(null); }} onKeyDown={event => keys(event, target)}
         onDragStart={(event: DragEvent) => { if (!assignment) return; event.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ assignmentId: assignment.id, slotId: slot.id })); event.dataTransfer.effectAllowed = 'move'; setSelected(null); }}
         onDragOver={(event: DragEvent) => { if (!event.dataTransfer.types.includes(DRAG_TYPE) || !id) return; event.preventDefault(); setDragOver(id); }}
         onDragLeave={() => setDragOver(null)}
@@ -153,8 +167,8 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
     })}
     {editable && anchor && <AddPersonSlot plan={plan} pending={targets.pending} people={people} root={layer.root} stage={stage} slotLabel={slot.label} picking={picking} hold={holding}
       onPick={() => { setPicking(!picking); setSelected(null); setMoving(null); }} />}
-    {chosen && <CardToolbar target={chosen} stage={stage} assignment={chosenRow} name={name(chosen)} slotLabel={slot.label} roleId={slot.role_id} context={context} tools={chosenTools} openTool={tool}
-      onTool={key => { setTool(tool === key ? null : key); setMoving(null); }}
+    {chosen && !framable && <CardToolbar target={chosen} stage={stage} assignment={chosenRow} name={name(chosen)} slotLabel={slot.label} roleId={slot.role_id} context={context} tools={chosenTools} openTool={tool}
+      onTool={key => { setTool(tool === key ? null : key); setMoving(null); }} onFrame={() => startFraming(chosen)}
       onProfile={() => { const pool = source.pool.find(item => item.id === chosenRow?.workspace_candidate_id); if (pool) onProfile(pool.candidate_id); }}
       onMove={() => { setMoving(chosen.slide.assignment_id); setTool(null); }}
       onRemove={assignment => { void takeOut(assignment, chosen); }} />}
@@ -164,19 +178,23 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
     {picking && anchor && <Popover anchor={anchor} bounds={stage} label={`Add person to ${slot.label}`} onClose={() => setPicking(false)} width={420}>
       <PeoplePicker context={context} roleId={slot.role_id} slotId={slot.id} slotLabel={slot.label} onDone={adding => { if (adding) setAwaiting(people.length); setPicking(false); }} onPeople={onPeople} />
     </Popover>}
+    {chosen && framable && chosen.photo && <FrameMode key={`${framable.id}:${framable.portrait_asset_id}`} photo={chosen.photo} stage={stage} pool={framable} name={name(chosen)}
+      onDone={() => setFraming(null)} onReplace={() => setReplacing({ id: framing!, thenFrame: true })} />}
+    {replacing && replacePool && <ReplacePicture pool={replacePool} name={replaceTarget ? name(replaceTarget) : 'this person'} onClose={() => setReplacing(null)}
+      onPinned={() => { const next = replacing; setReplacing(null); if (next.thenFrame) { setSelected(next.id); setFraming(next.id); } }} />}
     {moving && chosen && <Popover anchor={chosen.card} bounds={stage} label={`Move ${name(chosen)}`} onClose={() => setMoving(null)} width={360}>
       <MovePicker deck={layer} assignment={row(chosen)!} name={name(chosen)} fromLabel={slot.label} fromRole={slot.role_id} context={context} onDone={() => { setMoving(null); setSelected(null); }} />
     </Popover>}
   </>;
 }
 
-function CardToolbar({ target, stage, assignment, name, slotLabel, roleId, context, tools, openTool, onTool, onProfile, onMove, onRemove }: {
+function CardToolbar({ target, stage, assignment, name, slotLabel, roleId, context, tools, openTool, onTool, onFrame, onProfile, onMove, onRemove }: {
   target: PersonTarget; stage: { width: number; height: number }; assignment: Assignment | null; name: string; slotLabel: string; roleId: string; context: CastingContext;
-  tools: CardTool[]; openTool: string | null; onTool: (key: string) => void; onProfile: () => void; onMove: () => void; onRemove: (assignment: Assignment) => void;
+  tools: CardTool[]; openTool: string | null; onTool: (key: string) => void; onFrame: () => void; onProfile: () => void; onMove: () => void; onRemove: (assignment: Assignment) => void;
 }) {
   const commands = useCommands(); const lane = context.output;
   if (!assignment) return null;
-  const positions = lanePositions(lane); const width = 52 * positions.length + 42 * (4 + tools.length + (lane === 'shortlist' ? 1 : 0));
+  const positions = lanePositions(lane); const width = 52 * positions.length + 42 * (5 + tools.length + (lane === 'shortlist' ? 1 : 0));
   const top = target.card.y - 52 >= -40 ? target.card.y - 52 : target.card.y + target.card.h + 8;
   const left = Math.max(0, Math.min(target.card.x + target.card.w / 2 - width / 2, stage.width - width));
   const busy = commands.busy || !commands.canWrite; const picked = assignment.shortlist_included;
@@ -189,6 +207,7 @@ function CardToolbar({ target, stage, assignment, name, slotLabel, roleId, conte
     <span className="se-toolbar-sep" aria-hidden="true" />
     {lane === 'shortlist' && <button type="button" className="se-tool se-tool-icon" aria-pressed={picked} aria-label={picked ? 'In the Selection · unpick' : 'Pick for the Selection'} title={picked ? 'In the Selection · click to unpick' : 'Pick for the Selection'} disabled={busy}
       onClick={() => run(setShortlist(context, assignment, !picked, name))}><Icon name={picked ? 'star-filled' : 'star'} /></button>}
+    <button type="button" className="se-tool se-tool-icon" aria-label="Frame & picture" title="Frame & picture: move, zoom or replace the picture" disabled={busy} onClick={onFrame}><Icon name="crop" /></button>
     {tools.map(item => <button key={item.key} type="button" className="se-tool se-tool-icon" aria-pressed={openTool === item.key} aria-label={item.label} title={item.label} onClick={() => onTool(item.key)}>
       <Icon name={item.icon} /></button>)}
     <button type="button" className="se-tool se-tool-icon" aria-label="Move to another slide" title="Move to another slide" disabled={busy} onClick={onMove}><Icon name="order" /></button>

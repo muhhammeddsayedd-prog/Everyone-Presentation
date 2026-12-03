@@ -11,7 +11,8 @@ const requirements = () => ({ age_range: null, gender_requirement: null, appeara
 const facts = (n: number) => ({ name: NAMES[n], casting_id: `EPS-${n + 1}`, age_or_range: String(30 + n), stated_gender: null, height_measurements: `${170 + n} cm`, languages: ['Arabic'], accents: [], skills_experience: null, city: 'Cairo', previous_projects_roles: null, classification: null });
 
 interface Row { id: string; workspace_id: string; slot_id: string; workspace_candidate_id: string; position: 'main' | 'option' | 'backup'; shortlist_included: boolean; presentation_notes: string | null; internal_notes: string | null; slide_wording: Record<string, string>; sort_order: number; row_version: number; archived: boolean }
-export interface Options { failPatchOnce?: boolean; readOnly?: boolean; series?: boolean; /** Both cover logos selected. */ logos?: boolean; /** The central client has a saved logo (ready) to offer. */ clientLogo?: boolean; /** Delay before logo/frame picture bytes arrive. */ mediaDelayMs?: number; /** m38: role id -> cast filters. */ castFilters?: Record<string, Record<string, unknown>>; /** The user's last lane. */ activeOutput?: string }
+export interface Options { failPatchOnce?: boolean; readOnly?: boolean; series?: boolean; /** Both cover logos selected. */ logos?: boolean; /** The central client has a saved logo (ready) to offer. */ clientLogo?: boolean; /** Delay before logo/frame picture bytes arrive. */ mediaDelayMs?: number; /** m38: role id -> cast filters. */ castFilters?: Record<string, Record<string, unknown>>; /** The user's last lane. */ activeOutput?: string;
+  /** Frame & picture: the first person has a pinned frame with a found face, a video with frames and an archive photo. 'fail' makes frame extraction fail. */ pictures?: boolean | 'fail' }
 type Filters = Record<string, unknown>;
 /** The m38 matching rule for the two facts this model has (gender, age). A fact that is not given does not fit. */
 function modelFit(person: { stated_gender: string | null; age_or_range: string | null }, filters: Filters) {
@@ -35,6 +36,14 @@ export async function studio(page: Page, options: Options = {}) {
     { id: id(50), workspace_id: W, slot_id: S1, workspace_candidate_id: POOL[0], position: 'main', shortlist_included: true, presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: 0, row_version: 1, archived: false },
     { id: id(51), workspace_id: W, slot_id: S1, workspace_candidate_id: POOL[1], position: 'option', shortlist_included: false, presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: 1, row_version: 1, archived: false }];
   const writes: { method: string; path: string; body: Record<string, unknown>; key: string | null }[] = []; const errors: string[] = [];
+  // Project pictures (m16): the first person has a pinned video frame when options.pictures is set.
+  const PIC = { frame: id(80), frame2: id(81), media: id(85), video: id(86), photo: id(87), photoAsset: id(88), photoThumb: id(89), job: id(90) };
+  const pool = POOL.map((poolId, n) => ({ id: poolId, workspace_id: W, candidate_id: CAND[n], selected_candidate_media_id: null, selected_frame_asset_ids: [] as string[], availability: null, fresh_material_required: false, media_confirmed: false, internal_notes: null,
+    portrait_asset_id: options.pictures && n === 0 ? PIC.frame : null as string | null, portrait_source: options.pictures && n === 0 ? 'frame' : null as string | null, portrait_crop: null as Record<string, number> | null,
+    media_selection_state: options.pictures && n === 0 ? 'pinned' : 'unset', row_version: 1 }));
+  const frames = [{ asset_id: PIC.frame, source_asset_id: PIC.video, timestamp_ms: 2000, width: 1280, height: 720, quality_flags: [] }, { asset_id: PIC.frame2, source_asset_id: PIC.video, timestamp_ms: 5000, width: 1280, height: 720, quality_flags: [] }];
+  const introduction = () => ({ id: PIC.media, candidate_id: CAND[0], source_asset_id: PIC.video, preview_asset_id: null, transcript_asset_id: null, original_transcript: null, languages: ['ar'], available_frames: frames, selected_frame_asset_ids: [], processing_issues: [], row_version: 1 });
+  let jobPolls = 0; let extractAt: number | null = null;
   page.on('pageerror', error => errors.push(error.message));
   const live = () => rows.filter(row => !row.archived);
   const bump = (slotId?: string) => { revision++; workspaceRow++; const slot = slots.find(item => item.id === slotId); if (slot) slot.row_version++; };
@@ -70,7 +79,13 @@ export async function studio(page: Page, options: Options = {}) {
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/scenes`) return list([]);
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/roles`) return list(roles.filter(role => !role.archived).sort((a, b) => a.sort_order - b.sort_order));
     if (method === 'GET' && path.startsWith('/api/v1/roles/') && path.endsWith('/slots')) return list(slots.filter(slot => path.includes(slot.role_id)));
-    if (method === 'GET' && path === `/api/v1/workspaces/${W}/candidates`) return list(POOL.map((pool, n) => ({ id: pool, workspace_id: W, candidate_id: CAND[n], selected_candidate_media_id: null, selected_frame_asset_ids: [], availability: null, fresh_material_required: false, media_confirmed: false, internal_notes: null, portrait_asset_id: null, portrait_source: null, portrait_crop: null, media_selection_state: 'unset', row_version: 1 })));
+    if (method === 'GET' && path === `/api/v1/workspaces/${W}/candidates`) return list(pool);
+    if (method === 'PATCH' && path.startsWith('/api/v1/workspace-candidates/')) { const row = pool.find(item => path.endsWith(item.id))!; const input = body();
+      if (input.row_version !== row.row_version) return fail(409, 'STALE_RESOURCE_VERSION');
+      if ('portrait_asset_id' in input) { const changed = input.portrait_asset_id !== row.portrait_asset_id; row.portrait_asset_id = input.portrait_asset_id as string | null; row.portrait_source = (input.portrait_source as string | null) ?? null; if (changed) row.portrait_crop = null; }
+      if ('portrait_crop' in input) row.portrait_crop = input.portrait_crop as Record<string, number> | null;
+      if (typeof input.media_selection_state === 'string') row.media_selection_state = input.media_selection_state;
+      row.row_version++; bump(); return ok(row); }
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/assignments`) return list(live());
     if (method === 'GET' && path === '/api/v1/presentation-series') return list([...(options.series ? [series()] : []), ...Object.values(created).map(laneSeries)]);
     if (method === 'POST' && path === '/api/v1/presentation-series') { const output = String(body().output_type);
@@ -83,8 +98,20 @@ export async function studio(page: Page, options: Options = {}) {
     if (method === 'GET' && path === `/api/v1/presentation-series/${SERIES}`) return ok(series());
     if (method === 'GET' && path === `/api/v1/presentation-series/${SERIES}/versions`) return list([]);
     if (method === 'GET' && path === '/api/v1/settings') return ok({ template_version: '1.4.4', default_timezone: 'Africa/Cairo', row_version: 1 });
-    if (method === 'POST' && path === `/api/v1/workspaces/${W}/portrait-framing`) return ok({ enabled: true, detector_version: 'x', portraits: 0, framed: 0, no_face: 0, pending: 0, queued_jobs: 0, subjects: [] });
+    if (method === 'POST' && path === `/api/v1/workspaces/${W}/portrait-framing`) { const subjects = pool.filter(row => row.portrait_asset_id).map(row => ({ asset_id: row.portrait_asset_id, status: 'found', width: 1280, height: 720, face: [430, 180, 140, 300], eyes: [[470, 290], [530, 290]] }));
+      return ok({ enabled: true, detector_version: 'x', portraits: subjects.length, framed: subjects.length, no_face: 0, pending: 0, queued_jobs: 0, subjects }); }
+    if (method === 'GET' && path === `/api/v1/candidates/${CAND[0]}/media` && options.pictures) return list([introduction()]);
     if (method === 'GET' && path.endsWith('/media')) return list([]);
+    if (method === 'GET' && path === `/api/v1/candidates/${CAND[0]}/photos` && options.pictures) return list([{ id: PIC.photo, position: 1, cover: true, width: 800, height: 1000, asset_id: PIC.photoAsset, thumb_asset_id: PIC.photoThumb }]);
+    if (method === 'GET' && path.endsWith('/photos')) return list([]);
+    if (method === 'GET' && /^\/api\/v1\/candidate-photos\/[^/]+\/content$/u.test(path)) return route.fulfill({ status: 200, contentType: 'image/png', body: png });
+    if (method === 'POST' && /^\/api\/v1\/media\/[^/]+\/playback$/u.test(path)) return ok({ asset_id: PIC.video, url: '/synthetic-c11/introduction.mp4', expires_at: '2026-12-31T00:00:00Z', mime_type: 'video/mp4', source_version_id: null });
+    if (method === 'POST' && path === `/api/v1/candidate-media/${PIC.media}/frames/extract`) { const input = body(); extractAt = (input.timestamps_ms as number[])[0]; jobPolls = 0; return route.fulfill({ status: 202, json: { request_id: 'synthetic-c11', data: { job_id: PIC.job, resource_id: PIC.media, poll_url: `/api/v1/jobs/${PIC.job}`, status: 'queued' } } }); }
+    if (method === 'GET' && path === `/api/v1/jobs/${PIC.job}`) {
+      jobPolls++; if (jobPolls < 2) return ok({ id: PIC.job, kind: 'frame_extract', status: 'running', frame_extraction: null });
+      if (options.pictures === 'fail') return ok({ id: PIC.job, kind: 'frame_extract', status: 'failed', error: { code: 'WORKER_FAILED', message: 'Synthetic worker failure' }, frame_extraction: null });
+      if (extractAt !== null && !frames.some(frame => frame.timestamp_ms === extractAt)) frames.push({ asset_id: id(400 + frames.length), source_asset_id: PIC.video, timestamp_ms: extractAt, width: 1280, height: 720, quality_flags: [] });
+      return ok({ id: PIC.job, kind: 'frame_extract', status: 'succeeded', frame_extraction: { requested_count: 1, extracted_count: 1, unavailable_timestamps_ms: [], warnings: [] } }); }
     // ---- m38 role fits ----
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/role-fits`) {
       const ids = (url.searchParams.get('candidate_ids') ?? '').split(',');
@@ -168,6 +195,6 @@ export async function studio(page: Page, options: Options = {}) {
     if (method === 'POST' && path === `/api/v1/versions/${VERSION}/comments`) { const input = body(); const comment = { id: id(next++), series_id: SERIES, version_id: VERSION, version_slide_id: input.version_slide_id, guest_session_id: null, author_display_name: 'Synthetic Producer', company: null, visibility: input.visibility, body: input.body, parent_comment_id: input.parent_comment_id ?? null, resolved: false, row_version: 1, created_at: stamp, updated_at: stamp }; comments.push(comment); return ok(comment); }
     return fail(404, 'NOT_FOUND');
   });
-  return { writes, errors, live, roles, comments, candidateFacts, reviewed, project: () => projectName, coverNote: () => coverNote, laneNote: (output: string) => created[output]?.note ?? null, activeOutput: () => activeOutput };
+  return { writes, errors, live, pool, frames, PIC, roles, comments, candidateFacts, reviewed, project: () => projectName, coverNote: () => coverNote, laneNote: (output: string) => created[output]?.note ?? null, activeOutput: () => activeOutput };
 }
 

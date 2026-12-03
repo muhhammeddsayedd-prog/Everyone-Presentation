@@ -64,6 +64,8 @@ export const draftKey = {
   availability: (poolId: string) => `pool:${poolId}:availability`,
   material: (poolId: string) => `pool:${poolId}:material`,
   presentationNotes: (assignmentId: string) => `assignment:${assignmentId}:presentation_notes`,
+  /** A crop being saved from the slide (null = automatic framing), shown until the saved row arrives. */
+  portraitCrop: (poolId: string) => `pool:${poolId}:portrait_crop`,
 };
 export interface DraftMaterial { mediaId: string | null; frames: string[] }
 
@@ -88,11 +90,12 @@ export interface DraftResult { review: Pick<WorkspaceReview, 'cover' | 'slides' 
 /** 1.4.0 presentation context for the live preview, from the same saved records the server captures: role/slot notes,
  * the series cover note, scenes when provided, and each person's pinned portrait or deliberately empty picture. The
  * portrait's pixel size and hash are only known to the server; the preview draws the image at the same crop focus. */
-function draftPresentation(source: DraftSource, context: DraftContext, slides: ReviewSlide[], framed = false): PresentationContext {
+function draftPresentation(source: DraftSource, context: DraftContext, slides: ReviewSlide[], framed = false, overlay: DraftOverlay = {}): PresentationContext {
   const note = (value: unknown) => typeof value === 'string' && value.trim() ? value : null;
   return { cover_note: note(context.coverNote), scenes: source.scenes ?? [], slides: slides.map(slide => {
     const role = source.roles.find(item => item.id === slide.role_id); const slot = source.slots.find(item => item.id === slide.slot_id);
-    const pool = slide.kind === 'candidate' ? source.pool.find(item => item.id === slide.workspace_candidate_id) as (WorkspaceCandidate & { portrait_asset_id?: string | null; portrait_source?: 'frame' | 'photo' | null; portrait_crop?: { focal_x?: number; focal_y?: number } | null; media_selection_state?: 'unset' | 'pinned' | 'intentionally_empty' }) | undefined : undefined;
+    const saved = slide.kind === 'candidate' ? source.pool.find(item => item.id === slide.workspace_candidate_id) : undefined;
+    const pool = saved && has(overlay, draftKey.portraitCrop(saved.id)) ? { ...saved, portrait_crop: overlay[draftKey.portraitCrop(saved.id)] as WorkspaceCandidate['portrait_crop'] } : saved;
     const state = slide.kind === 'candidate' ? pool?.media_selection_state ?? 'unset' : null;
     const focal = (value: unknown, fallback: number) => typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(1000, Math.round(value * 1000))) : fallback;
     const portrait = pool?.portrait_asset_id && pool.portrait_source && state !== 'intentionally_empty'
@@ -149,7 +152,7 @@ export function buildDraftReview(source: DraftSource, overlay: DraftOverlay, con
     slide.fields = fields;
   }
   const output = context.output;
-  const presentation = template.version === '1.4.0' || template.version === '1.4.1' || template.version === '1.4.2' || template.version === '1.4.3' || template.version === '1.4.4' ? { presentation: draftPresentation(source, context, slides, template.version === '1.4.3' || template.version === '1.4.4') } : {};
+  const presentation = template.version === '1.4.0' || template.version === '1.4.1' || template.version === '1.4.2' || template.version === '1.4.3' || template.version === '1.4.4' ? { presentation: draftPresentation(source, context, slides, template.version === '1.4.3' || template.version === '1.4.4', overlay) } : {};
   return { notes: [...new Set(notes)], review: { ...presentation, output_type: output, template, slides, candidate_slide_count: slides.filter(slide => slide.kind === 'candidate').length, pending_slide_count: slides.filter(slide => slide.kind === 'pending').length,
     cover: { project_name: textOr(overlay, draftKey.projectName, source.project.name) ?? source.project.name, client_name: textOr(overlay, draftKey.clientName, source.project.client_name), title: context.title, output_type: output,
       logo_asset_id: source.workspace.logo_asset_id, logo_placement: (has(overlay, draftKey.logoPlacement) ? overlay[draftKey.logoPlacement] : source.workspace.logo_placement) as 'cover' | 'every_slide',

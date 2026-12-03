@@ -21,7 +21,7 @@ import type { CastingContext } from './casting-ops';
 import { CAST_SHORTCUTS, CastLayer, FitContext, PeopleTray, slotOf, useCastDrop, useCastFit, type CardTool } from './CastMode';
 import { useCommands } from './commands';
 import type { PersonTarget } from './hit-map';
-import { PicturePicker, PresentationLayer, ReviewFacts, isReviewed, personName } from './PresentationMode';
+import { PresentationLayer, ReviewFacts, isReviewed, personName } from './PresentationMode';
 import { CoverLayer, PREVIEW_ONLY, ProjectSheet, logoCards } from './ProjectMode';
 import { FeedbackBadges, Thread, commentCount, feedbackSlide, pageComments, useLaneFeedback } from './ShareMode';
 import { SideSheet } from './SideSheet';
@@ -58,12 +58,12 @@ export function WorkspaceEditor({ lane, base, project, workspace, actor, storage
   const workspaceChanged = () => { onWorkspaceChanged(); draft?.refresh(); };
   const counts = laneCounts(draft?.source?.assignments ?? []);
 
-  // Extra actions on each person's card: picture, facts review and (with feedback shown) guest comments.
+  // Extra actions on each person's card: facts review and (with feedback shown) guest comments. Frame & picture is
+  // built into the card toolbar (it frames the picture on the slide itself).
   const tools = (target: PersonTarget): CardTool[] => {
     const pool = draft?.source?.pool.find(row => row.id === draft.source?.assignments.find(item => item.id === target.slide.assignment_id)?.workspace_candidate_id);
     const candidate = pool ? draft?.source?.candidates[pool.candidate_id] : null;
     const list: CardTool[] = [
-      { key: 'picture', icon: 'image', label: 'Choose picture', render: close => <PicturePicker person={target} onDone={close} /> },
       { key: 'reviewed', icon: isReviewed(candidate) ? 'check' : 'alert', label: isReviewed(candidate) ? 'Facts reviewed' : 'Review facts', render: close => <ReviewFacts person={target} onDone={close} /> },
     ];
     const slide = current ? feedbackSlide(current, target) : null;

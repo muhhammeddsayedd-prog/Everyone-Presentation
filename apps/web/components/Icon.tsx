@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 export type IconName = 'projects' | 'people' | 'slides' | 'processing' | 'settings' | 'arrow' | 'search' | 'upload' | 'check' | 'lock' | 'logout'
   | 'close' | 'more' | 'menu' | 'plus' | 'minus' | 'star' | 'star-filled' | 'chevron-right' | 'chevron-left' | 'chevron-down' | 'chevron-up' | 'eye' | 'drag'
   | 'clock' | 'info' | 'alert' | 'trash' | 'link' | 'download' | 'play' | 'film' | 'file' | 'copy' | 'comment' | 'refresh' | 'filter' | 'image' | 'order' | 'external'
-  | 'brief' | 'user-plus' | 'board' | 'checklist' | 'history' | 'share' | 'bell' | 'panel-left' | 'layers' | 'sparkle' | 'edit' | 'archive' | 'reply';
+  | 'brief' | 'user-plus' | 'board' | 'checklist' | 'history' | 'share' | 'bell' | 'panel-left' | 'layers' | 'sparkle' | 'edit' | 'archive' | 'reply' | 'crop';
 const paths: Record<IconName, React.ReactNode> = {
   projects: <><path d="M3 7h7l2-3h9v15H3z" /><path d="M3 7V4h7l2 3" /></>,
   people: <><circle cx="9" cy="8" r="3" /><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M21 21v-3a6 6 0 0 0-4-5" /></>,
@@ -58,6 +58,7 @@ const paths: Record<IconName, React.ReactNode> = {
   edit: <><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13.5 6.5 4 4" /></>,
   archive: <><rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4" /></>,
   reply: <><path d="M9 7 4 12l5 5" /><path d="M4 12h10a6 6 0 0 1 6 6v1" /></>,
+  crop: <><path d="M6 2v14a2 2 0 0 0 2 2h14" /><path d="M18 22V8a2 2 0 0 0-2-2H2" /></>,
 };
 
 export function Icon({ name, className, style }: { name: IconName; className?: string; style?: CSSProperties }) {

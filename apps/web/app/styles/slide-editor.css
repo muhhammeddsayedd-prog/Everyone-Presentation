@@ -255,6 +255,52 @@
   .se-frame { display: block; width: 100%; aspect-ratio: 4 / 5; padding: 0; overflow: hidden; border: 0; border-radius: 10px; background: var(--color-surface-3); cursor: pointer; outline: 1px solid var(--color-border); }
   .se-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .se-frame[aria-pressed="true"] { outline: 2.5px solid var(--color-accent); outline-offset: 2px; }
+  .se-frames-wide { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+  .se-frames-wide li { display: grid; gap: 4px; }
+  .se-frame-label { color: var(--color-text-muted); font-size: 11.5px; font-variant-numeric: tabular-nums; text-align: center; }
+
+  /* ---------- Frame & picture on the slide (owner 2026-12-03) ----------
+     The picture is framed inside its own frame: the rest of the slide dims, the frame takes the pointer (drag to move,
+     wheel or pinch to zoom) and a dark bar holds Auto / By hand, zoom, Replace, Cancel and Save. */
+  .se-frame-mode { display: contents; }
+  .se-frame-scrim { position: absolute; z-index: 8; background: rgb(10 10 12 / .68); }
+  /* While a picture is framed, the other handles on the slide step aside. */
+  .se-layer:has(> .se-frame-mode) > :not(.se-frame-mode) { opacity: 0; pointer-events: none; }
+  .se-frame-window { position: absolute; z-index: 9; overflow: hidden; border-radius: 2px; background: #1d1d1f; cursor: grab; touch-action: none; user-select: none;
+    outline: 2px solid var(--color-accent); outline-offset: 2px; box-shadow: 0 0 0 6px rgb(0 205 109 / .18); }
+  .se-frame-window:active { cursor: grabbing; }
+  .se-frame-window:focus-visible { outline-width: 3px; box-shadow: 0 0 0 7px rgb(0 205 109 / .35); }
+  .se-frame-window img { position: absolute; display: block; max-width: none; pointer-events: none; }
+  .se-frame-window .se-frame-probe { opacity: 0; width: 1px; height: 1px; }
+  /* Thirds, so a face can be placed by eye; quiet and never printed. */
+  .se-frame-guide { position: absolute; inset: 0; pointer-events: none; opacity: .5;
+    background: linear-gradient(90deg, transparent calc(33.333% - .5px), rgb(255 255 255 / .55) calc(33.333% - .5px) calc(33.333% + .5px), transparent calc(33.333% + .5px) calc(66.666% - .5px), rgb(255 255 255 / .55) calc(66.666% - .5px) calc(66.666% + .5px), transparent calc(66.666% + .5px)),
+      linear-gradient(180deg, transparent calc(33.333% - .5px), rgb(255 255 255 / .55) calc(33.333% - .5px) calc(33.333% + .5px), transparent calc(33.333% + .5px) calc(66.666% - .5px), rgb(255 255 255 / .55) calc(66.666% - .5px) calc(66.666% + .5px), transparent calc(66.666% + .5px)); }
+  .se-frame-dock { position: absolute; z-index: 10; display: flex; flex-direction: column; gap: 6px; }
+  .se-frame-dock[data-side="above"] { flex-direction: column-reverse; }
+  .se-frame-bar { display: flex; align-items: center; gap: 2px; height: 44px; padding: 4px; border: 1px solid var(--color-border-strong); border-radius: var(--ui-radius-pill);
+    background: var(--color-surface-1); box-shadow: 0 14px 34px rgb(0 0 0 / .55); white-space: nowrap; }
+  .se-frame-bar .se-bar-spacer { flex: 1; }
+  .se-frame-zoom { width: 110px; accent-color: var(--color-accent); }
+  .se-frame-value { min-width: 44px; color: var(--color-text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .se-tool-save { background: var(--color-accent); color: #000; }
+  .se-tool-save:hover:not(:disabled) { background: var(--color-accent); color: #000; filter: brightness(1.08); }
+  .se-frame-status { align-self: center; max-width: 100%; margin: 0; padding: 6px 12px; border-radius: 12px; background: rgb(20 20 22 / .88); color: #e8e8ea; font-size: 12px; line-height: 1.4; pointer-events: none; }
+  .se-frame-status:empty { display: none; }
+  .se-frame-limit { color: #f5c26b; }
+
+  /* Replace picture sheet: profile pictures, or a frame from the video at an exact second. */
+  .se-replace { display: grid; gap: 16px; }
+  .se-replace section { display: grid; gap: 8px; }
+  .se-video { display: grid; gap: 12px; }
+  .se-video-player { display: grid; place-items: center; min-height: 220px; border-radius: 14px; background: #0c0c0d; overflow: hidden; }
+  .se-video-player video { display: block; width: 100%; max-height: 52vh; background: #000; }
+  .se-video-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+  .se-video-time { font-size: 18px; font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
+  .se-video-steps { display: inline-flex; gap: 4px; }
+  .se-video-go { display: inline-flex; align-items: center; gap: 6px; }
+  .se-video-go input { width: 84px; }
+  @media (prefers-reduced-motion: reduce) { .se-frame-window { transition: none; } }
   .se-scope { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; }
   .se-scope legend { margin-bottom: 4px; color: var(--color-text-muted); font-size: 12px; }
   .se-scope label { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--color-border-strong); border-radius: 14px; cursor: pointer; }
