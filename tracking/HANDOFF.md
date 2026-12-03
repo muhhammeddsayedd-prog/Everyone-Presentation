@@ -1,5 +1,9 @@
 # Everyone Presentation Studio - current English-output handoff
 
+## Latest — 2026-12-03 Cycle 12 Home dashboard + onboarding (cycle12/home)
+
+Home landing, nav Home button, dashboard, welcome guide, tutorials, ⓘ tips, /home + /me/onboarding API/MCP, m40 (replica 20/20, not applied). Next exact action: owner review on a preview URL, then m40 live after m39. Details: [tracking/handoffs/2026-12-03-cycle12-home-onboarding.md](handoffs/2026-12-03-cycle12-home-onboarding.md).
+
 ## Latest — 2026-11-29 Cycle 10 consistent portrait framing (cycle10/consistent-portraits, uncommitted)
 
 Template 1.4.3 + m29 + portrait_framing jobs built and verified locally; nothing hosted changed. Next exact action: owner approval of Phase 6, then the release steps in [tracking/handoffs/2026-11-29-cycle10-consistent-portraits.md](handoffs/2026-11-29-cycle10-consistent-portraits.md). Migration number is m29 (cycle10/candidate-profile owns m26–m28).

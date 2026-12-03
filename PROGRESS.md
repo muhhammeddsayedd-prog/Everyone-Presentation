@@ -1,5 +1,11 @@
 # Everyone Presentation Studio - current English-output rollout
 
+## Cycle 12 — Home dashboard and onboarding (2026-12-03, branch cycle12/home)
+- Status: implemented_unverified for release. Local/fixture only; m40 not applied to the cloud; nothing deployed.
+- Built: every sign-in lands on /home; Home is the first entry of the navigation pill (round icon button); Home dashboard (needs you now, pulse, continue, guest review, processing, checklist, ⓘ tips); welcome guide; five workspace/library tutorials; Help menu; GET /home, GET/PATCH /me/onboarding with MCP parity (121 tools); m40 user_onboarding.
+- Evidence: typecheck/lint clean; unit 635/636 (auth-sign-in DotGrid.css failure pre-existing on cycle11); contracts 13/13; central 225/225; m40 replica 20/20; e2e home-ui 6/6, workspace-tour 3/3, frame-ui and foundation acting-user updated and passing.
+- Next: owner review on a preview URL; on approval apply m40 after m39 and verify signed in. Handoff: tracking/handoffs/2026-12-03-cycle12-home-onboarding.md.
+
 ## Cycle 11 — presentation lanes, no step bar (2026-12-02, branch cycle11/slide-editor)
 - Status: implemented_unverified for release. Preview only; m39 not applied to the cloud.
 - Commits: bf8564cd (lane data model + m39 local), 4f0894e1 (one workspace: Shortlist · Selection · Final lanes, every action on the slides or in the top band).
