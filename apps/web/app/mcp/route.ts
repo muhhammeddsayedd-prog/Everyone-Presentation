@@ -18,6 +18,8 @@ import { getPresentationService } from '../../lib/presentation';
 import { getReviewLinkService } from '../../lib/guest';
 import { optionalSharing } from '../../lib/optional-sharing';
 import { getSettingsService } from '../../lib/settings';
+import { getHomeService } from '../../lib/home';
+import { getOnboardingService } from '../../lib/onboarding';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -32,7 +34,8 @@ async function handle(request: Request) {
       const studio = await getStudio() as Awaited<ReturnType<typeof createCentralStudio>>;
       return { studio, specs: await getSpecsService(), jobs: await getJobs(), candidates: await getCandidatesService(), appearance: await getAppearanceService(), profile: await getProfileService(),
         casting: await getCastingService(), review: await getReviewService(), presentation: await getPresentationService(),
-        sharing: await optionalSharing(getReviewLinkService), settings: await getSettingsService(), scenes: await getScenesService() };
+        sharing: await optionalSharing(getReviewLinkService), settings: await getSettingsService(), scenes: await getScenesService(),
+        home: await getHomeService(), onboarding: await getOnboardingService() };
     }
     return createMcpHttpHandler({ config, runtime: runtimeConfig, authorizationTrace,
       verifiedTokenLog: value => console.info('EPS MCP verified token', JSON.stringify(value)),

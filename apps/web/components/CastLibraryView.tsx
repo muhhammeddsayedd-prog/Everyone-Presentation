@@ -16,6 +16,7 @@ import { glide, list as listVariants, listItem, seconds, settle } from './motion
 import { PageFrame, PanelToggle } from './shell/PageFrame';
 import { CandidatePortrait } from './CandidatePortrait';
 import { useUnsavedChanges, useUnsavedEditor } from './ui/UnsavedChanges';
+import { useFirstVisitTour } from './onboarding/useOnboarding';
 
 type Props = { actor: Actor; onDirtyChange: (dirty: boolean) => void; workspaceId?: string; onAdded?: (candidate: WorkspaceCandidateAdded) => void;
   /** Membership changed in this session (added: row id, removed: null); wins over the loaded rows. */
@@ -40,6 +41,8 @@ export function CastLibraryView({ actor, onDirtyChange, workspaceId, onAdded, me
   const setParam = useCallback((key: string, value: string) => setExtraParams(current => current[key] === value ? current : { ...current, [key]: value }), []);
   const [removing, setRemoving] = useState<ReadonlySet<string>>(new Set());
   const { confirmLeave } = useUnsavedChanges();
+  // The standalone Cast Library (not the picker inside a workspace) introduces itself on the first visit.
+  useFirstVisitTour('library', !workspaceId);
   const [adds, setAdds] = useState<Record<string, AddState>>({});
   // One stable Idempotency-Key per (project, person) until the add is confirmed: retries and repeat clicks converge.
   // The key is dropped once the add is confirmed or the membership is removed, so a later re-add is a new request.

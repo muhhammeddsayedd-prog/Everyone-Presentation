@@ -28,7 +28,7 @@ test('the navigation pill names every destination with a visible label and marks
   // Labels are visible text on desktop; the current destination is the green pill.
   await expect(nav.getByRole('link', { name: 'Cast Library', exact: true }).locator('.rail-label')).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Projects', exact: true }).locator('.rail-current')).toHaveCSS('background-color', 'rgb(0, 205, 109)');
-  await expect(page.getByRole('link', { name: 'Everyone Presentation Studio home', exact: true })).toHaveAttribute('href', '/projects');
+  await expect(page.getByRole('link', { name: 'Everyone Presentation Studio home', exact: true })).toHaveAttribute('href', '/home');
   const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(audit.violations).toEqual([]);
   expect(errors).toEqual([]);

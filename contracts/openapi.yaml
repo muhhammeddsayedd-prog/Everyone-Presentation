@@ -13635,6 +13635,258 @@ paths:
       parameters: []
       description: The stored library values (most common first, up to 300 each) that the nationality, lookalike, languages and accents role filters
         can use, with how many people have each. Closed options for the other filters are in contracts/role-cast-filters.json.
+  /home:
+    get:
+      operationId: get_home_overview
+      summary: Read the Home dashboard
+      tags:
+      - home
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/HomeOverview'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read
+      x-mcp-exposed: true
+      x-shared-service-operation: get_home_overview
+      security:
+      - InternalBearer: []
+      description: What needs the acting user now (failed or waiting jobs, roles needing clarification, people not reviewed, open slots, guest
+        links expiring within 7 days, unresolved guest comments), the pulse counts, the most recently changed workspaces with their Shortlist/Selection/Final
+        sizes, running processing and active guest links. Composed from the user's existing scoped reads; a source the user cannot read is unavailable
+        and its counts are null, never zero.
+  /me/onboarding:
+    get:
+      operationId: get_onboarding
+      summary: Read the user's guide progress
+      tags:
+      - home
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Onboarding'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read
+      x-mcp-exposed: true
+      x-shared-service-operation: get_onboarding
+      security:
+      - InternalBearer: []
+      description: The acting user's own welcome guide, workspace tutorials, Home checklist and dismissed tips. is_new is true before anything
+        was saved.
+    patch:
+      operationId: update_onboarding
+      summary: Record the user's guide progress
+      tags:
+      - home
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Onboarding'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read
+      x-mcp-exposed: true
+      x-shared-service-operation: update_onboarding
+      security:
+      - InternalBearer: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OnboardingPatch'
+      description: 'Record what the acting user did with the guidance: finished or reopened the welcome guide, completed or reset tutorials (workspace,
+        cast, presentation, share, library), dismissed the checklist or tips, or reset everything. Own record only; send the row_version you read.'
 components:
   securitySchemes:
     InternalBearer:
@@ -15196,7 +15448,8 @@ components:
         position:
           $ref: '#/components/schemas/Position'
         shortlist_included:
-          description: Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup assignments.
+          description: Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup
+            assignments.
           type: boolean
         presentation_notes:
           $ref: '#/components/schemas/NullableText'
@@ -15235,7 +15488,8 @@ components:
         workspace_candidate_id:
           $ref: '#/components/schemas/Id'
         shortlist_included:
-          description: Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup assignments.
+          description: Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup
+            assignments.
           type: boolean
           default: false
         presentation_notes:
@@ -15260,7 +15514,8 @@ components:
           - option
           - backup
         shortlist_included:
-          description: Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup assignments.
+          description: Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup
+            assignments.
           type: boolean
         presentation_notes:
           $ref: '#/components/schemas/NullableText'
@@ -21189,4 +21444,466 @@ components:
       required:
       - version
       - values
+    HomeAttention:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum:
+          - job_failed
+          - job_waiting
+          - roles_unclear
+          - cast_unreviewed
+          - open_slots
+          - link_expiring
+          - feedback_unresolved
+          - unpublished_changes
+        tone:
+          type: string
+          enum:
+          - danger
+          - warning
+          - info
+        count:
+          type: integer
+          minimum: 0
+        title:
+          type: string
+          description: Plain sentence, e.g. "3 roles need clarification".
+        project_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Project (or guest link label) the item belongs to, when it belongs to one.
+        href:
+          type: string
+          description: Studio address that resolves the item.
+      required:
+      - kind
+      - tone
+      - count
+      - title
+      - project_name
+      - href
+    HomeWorkspace:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        project_id:
+          $ref: '#/components/schemas/Id'
+        project_name:
+          type: string
+        client_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+        logo_asset_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        active_output:
+          type: string
+          enum:
+          - shortlist
+          - selection
+          - final
+        updated_at:
+          type: string
+          format: date-time
+        has_unpublished_changes:
+          type: boolean
+        href:
+          type: string
+        lanes:
+          anyOf:
+          - type: object
+            additionalProperties: false
+            properties:
+              shortlist:
+                type: integer
+                minimum: 0
+              selection:
+                type: integer
+                minimum: 0
+              final:
+                anyOf:
+                - type: integer
+                  minimum: 0
+                - type: 'null'
+            required:
+            - shortlist
+            - selection
+            - final
+          - type: 'null'
+          description: Null when the workspace summary was not read.
+        open_slots:
+          anyOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+        roles_needing_clarification:
+          anyOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+        unreviewed_candidates:
+          anyOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+        cast_count:
+          anyOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+        latest_ready:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              series_id:
+                $ref: '#/components/schemas/Id'
+              output_type:
+                type: string
+                enum:
+                - shortlist
+                - selection
+                - final
+              version_no:
+                type: integer
+                minimum: 1
+            required:
+            - series_id
+            - output_type
+            - version_no
+      required:
+      - id
+      - project_id
+      - project_name
+      - client_name
+      - logo_asset_id
+      - active_output
+      - updated_at
+      - has_unpublished_changes
+      - href
+      - lanes
+      - open_slots
+      - roles_needing_clarification
+      - unreviewed_candidates
+      - cast_count
+      - latest_ready
+    HomeJob:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        kind:
+          type: string
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - waiting_for_input
+          - failed
+        stage:
+          type: string
+        progress_completed:
+          type: integer
+          minimum: 0
+        progress_total:
+          anyOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+        updated_at:
+          type: string
+          format: date-time
+        href:
+          type: string
+      required:
+      - id
+      - kind
+      - status
+      - stage
+      - progress_completed
+      - progress_total
+      - updated_at
+      - href
+    HomeFeedbackCounts:
+      type: object
+      additionalProperties: false
+      properties:
+        preferred:
+          type: integer
+          minimum: 0
+        maybe:
+          type: integer
+          minimum: 0
+        not_preferred:
+          type: integer
+          minimum: 0
+        comment_count:
+          type: integer
+          minimum: 0
+        unresolved_count:
+          type: integer
+          minimum: 0
+      required:
+      - preferred
+      - maybe
+      - not_preferred
+      - comment_count
+      - unresolved_count
+    HomeLink:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        series_id:
+          $ref: '#/components/schemas/Id'
+        label:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        expires_in_days:
+          type: integer
+          minimum: 0
+        latest_ready_version_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        href:
+          type: string
+        feedback:
+          anyOf:
+          - $ref: '#/components/schemas/HomeFeedbackCounts'
+          - type: 'null'
+          description: Totals for the version the link shows; null when unread.
+      required:
+      - id
+      - series_id
+      - label
+      - expires_at
+      - expires_in_days
+      - latest_ready_version_id
+      - href
+      - feedback
+    HomeOverview:
+      type: object
+      additionalProperties: false
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        available:
+          type: object
+          additionalProperties: false
+          properties:
+            projects:
+              type: boolean
+            workspaces:
+              type: boolean
+            jobs:
+              type: boolean
+            sharing:
+              type: boolean
+          required:
+          - projects
+          - workspaces
+          - jobs
+          - sharing
+        pulse:
+          type: object
+          additionalProperties: false
+          properties:
+            projects:
+              anyOf:
+              - type: integer
+                minimum: 0
+              - type: 'null'
+            open_slots:
+              anyOf:
+              - type: integer
+                minimum: 0
+              - type: 'null'
+            unreviewed_candidates:
+              anyOf:
+              - type: integer
+                minimum: 0
+              - type: 'null'
+            ready_versions:
+              anyOf:
+              - type: integer
+                minimum: 0
+              - type: 'null'
+            active_links:
+              anyOf:
+              - type: integer
+                minimum: 0
+              - type: 'null'
+            jobs_running:
+              anyOf:
+              - type: integer
+                minimum: 0
+              - type: 'null'
+          required:
+          - projects
+          - open_slots
+          - unreviewed_candidates
+          - ready_versions
+          - active_links
+          - jobs_running
+        attention:
+          type: array
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/HomeAttention'
+        workspaces:
+          type: array
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/HomeWorkspace'
+        jobs:
+          type: array
+          maxItems: 6
+          items:
+            $ref: '#/components/schemas/HomeJob'
+        links:
+          type: array
+          maxItems: 6
+          items:
+            $ref: '#/components/schemas/HomeLink'
+      required:
+      - generated_at
+      - available
+      - pulse
+      - attention
+      - workspaces
+      - jobs
+      - links
+      description: The Studio dashboard, composed from the acting user's existing scoped reads. An unavailable source gives null counts (never
+        zero).
+    Onboarding:
+      type: object
+      additionalProperties: false
+      properties:
+        is_new:
+          type: boolean
+          description: True until the user has saved any guide progress; the welcome guide opens on Home.
+        welcome_completed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        checklist_dismissed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        tours:
+          type: object
+          additionalProperties: false
+          properties:
+            workspace:
+              type: string
+              format: date-time
+            cast:
+              type: string
+              format: date-time
+            presentation:
+              type: string
+              format: date-time
+            share:
+              type: string
+              format: date-time
+            library:
+              type: string
+              format: date-time
+          description: Completed workspace tutorials and when.
+        dismissed_tips:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            pattern: ^[a-z][a-z0-9-]{0,47}$
+        row_version:
+          type: integer
+          minimum: 0
+          description: 0 before the first save.
+        updated_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+      required:
+      - is_new
+      - welcome_completed_at
+      - checklist_dismissed_at
+      - tours
+      - dismissed_tips
+      - row_version
+      - updated_at
+      description: The acting user's own guide progress. It never grants anything; it only decides what guidance is shown.
+    OnboardingPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        row_version:
+          type: integer
+          minimum: 0
+          description: The row_version you read (0 before the first save); stale writes return 409.
+        welcome_completed:
+          type: boolean
+        checklist_dismissed:
+          type: boolean
+        complete_tours:
+          type: array
+          minItems: 1
+          maxItems: 5
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - workspace
+            - cast
+            - presentation
+            - share
+            - library
+        reset_tours:
+          type: array
+          minItems: 1
+          maxItems: 5
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - workspace
+            - cast
+            - presentation
+            - share
+            - library
+        dismiss_tips:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[a-z][a-z0-9-]{0,47}$
+        reset:
+          type: boolean
+          const: true
+          description: Start over; sent alone with row_version.
+      required:
+      - row_version
+      minProperties: 2
+      description: Say what happened; the server stamps the times.
 x-contract-status: implementation specification; verify with generated routes and contract tests

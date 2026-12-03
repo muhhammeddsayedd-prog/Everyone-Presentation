@@ -27,6 +27,7 @@ import { FeedbackBadges, Thread, commentCount, feedbackSlide, pageComments, useL
 import { SideSheet } from './SideSheet';
 import { SlideEditor } from './SlideEditor';
 import { AddRole, SpecsLayer } from './SpecsMode';
+import { useFirstVisitTour } from '../onboarding/useOnboarding';
 
 type Sheet = 'people' | 'brief' | 'project' | 'generate' | null;
 const encode = encodeURIComponent;
@@ -44,6 +45,8 @@ interface Props {
  * or in a sheet opened from the band (people and uploads, brief and sources, project and logos). */
 export function WorkspaceEditor({ lane, base, project, workspace, actor, storageOrigin, canWrite, header, notice, onProjectSaved, onWorkspaceSaved, onWorkspaceChanged, onLaneChosen }: Props) {
   const draft = useWorkspaceDraft(); const commands = useCommands();
+  // First visit to any workspace: the workspace tutorial starts once the slides are on screen (cycle 12).
+  useFirstVisitTour('workspace', draft?.status === 'ready');
   const [sheet, setSheet] = useState<Sheet>(null); const [profile, setProfile] = useState<string | null>(null);
   const [roleId, setRoleId] = useState<string | null>(null); const [addingRole, setAddingRole] = useState(false);
   const [sharing, setSharing] = useState(false); const [showFeedback, setShowFeedback] = useState(true);

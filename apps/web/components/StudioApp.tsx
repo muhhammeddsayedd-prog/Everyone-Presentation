@@ -28,6 +28,9 @@ import { ToastProvider } from './ui/Toast';
 import { useRecentWorkspaces } from './recent-workspaces';
 import { useRouteFade } from './motion/motion';
 import { MotionRoot } from './motion/MotionRoot';
+import { HomeView } from './home/HomeView';
+import { OnboardingProvider } from './onboarding/useOnboarding';
+import { HelpMenu, OnboardingLayer } from './onboarding/HelpMenu';
 
 const globalEmpty: Record<string, { title: string; body: string; icon: IconName }> = {
   '/presentations': { title: 'No presentations generated', body: 'Presentation versions and real PDF generation are pending M05. Open a project to prepare its casting workspace.', icon: 'slides' },
@@ -89,8 +92,8 @@ function StudioShell() {
     setSigningOut(true);
     try {
       await api('/api/session', mutation('DELETE')); setDirty(false); sessionRead.current = null;
-      if (pathname === '/projects') { setSession(previous => previous ? { ...previous, actor: null } : previous); setSigningOut(false); }
-      else router.push('/projects');
+      if (pathname === '/home') { setSession(previous => previous ? { ...previous, actor: null } : previous); setSigningOut(false); }
+      else router.push('/home');
     }
     catch (reason) { setError(errorMessage(reason)); setSigningOut(false); }
   }
@@ -105,20 +108,22 @@ function StudioShell() {
   const environment = central ? 'Central Everyone workspace. Development and release verification are in progress.' : confirmedFixture ? 'Development workspace — synthetic records. Central business integration is unverified.' : 'Opening your workspace…';
   // Signed out of the central workspace: the sign-in stage covers the viewport, and the shell is not rendered behind it.
   if (central && !actor && !loading && !signingOut && !error) return <BusinessSignIn environment={{ label: 'Central workspace', detail: environment }} />;
-  return <StudioTimeZoneProvider timeZone={session?.timezone}><RuntimeMode.Provider value={central ? 'supabase' : 'local_fixture'}><FrameSlotProvider value={slots}>
+  return <StudioTimeZoneProvider timeZone={session?.timezone}><RuntimeMode.Provider value={central ? 'supabase' : 'local_fixture'}><OnboardingProvider actorId={actor?.id ?? null}><FrameSlotProvider value={slots}>
     <a className="skip-link" href="#main-content">Skip to content</a>
     <AppFrame layout={isWorkspace && actor ? 'workspace' : 'page'} environment={environment} setSlot={setTopSlot} setStepSlot={setStepSlot}
-      top={<TopBar nav={actor ? <IconRail pathname={pathname} /> : null} recent={actor ? recent : []} environment={environment} status={central ? 'Release verification in progress' : confirmedFixture ? 'Development · synthetic records' : 'Opening workspace'}
+      top={<TopBar nav={actor ? <IconRail pathname={pathname} /> : null} recent={actor ? recent : []} help={actor ? <HelpMenu recent={recent} /> : null} environment={environment} status={central ? 'Release verification in progress' : confirmedFixture ? 'Development · synthetic records' : 'Opening workspace'}
         session={actor ? { name: actor.name, initials: initials(actor.name), signOutLabel: central ? 'Sign out' : 'Sign out of development session', onSignOut: signOut } : null} />}>
       <main ref={mainRef} id="main-content" className="main-content" data-scope={scopeLabel} tabIndex={-1}>{loading || signingOut ? <Loading label="Opening Presentation Studio…" /> : error ? <ErrorNotice message={error} retry={() => setRefresh(value => value + 1)} /> : !actor ? (central ? null : <SessionGate actors={session?.actors ?? []} onSignedIn={setSession} />) : <Route pathname={pathname} segments={segments} isWorkspace={isWorkspace} central={central} actor={actor} storageOrigin={session?.storage_origin} onDirtyChange={dirtyChanged} />}</main>
     </AppFrame>
-  </FrameSlotProvider></RuntimeMode.Provider></StudioTimeZoneProvider>;
+    {actor && <OnboardingLayer name={actor.name} />}
+  </FrameSlotProvider></OnboardingProvider></RuntimeMode.Provider></StudioTimeZoneProvider>;
 }
 
 function initials(name: string) { return name.split(/\s+/u).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?'; }
 
 function Route({ pathname, segments, isWorkspace, central, actor, storageOrigin, onDirtyChange }: { pathname: string; segments: string[]; isWorkspace: boolean; central: boolean; actor: Actor; storageOrigin?: string; onDirtyChange: (dirty: boolean) => void }) {
   if (isWorkspace) return <WorkspaceView key={`${segments[1]}/${segments[3]}`} projectId={segments[1]} workspaceId={segments[3]} step={segments[4]} actor={actor} storageOrigin={storageOrigin} onDirtyChange={onDirtyChange} />;
+  if (pathname === '/home') return <HomeView actor={actor} />;
   if (pathname === '/projects') return <ProjectList actor={actor} onDirtyChange={onDirtyChange} />;
   if (segments[0] === 'projects' && segments.length === 2) return <ProjectOverview key={segments[1]} projectId={segments[1]} actor={actor} onDirtyChange={onDirtyChange} />;
   if (pathname === '/library/cast') return <CastLibraryView actor={actor} onDirtyChange={onDirtyChange} renderFacets={facets => <CastLibraryFacets {...facets} />} />;
@@ -131,5 +136,5 @@ function Route({ pathname, segments, isWorkspace, central, actor, storageOrigin,
   if (pathname === '/processing') return <ProcessingView key={actor.id} actor={actor} onDirtyChange={onDirtyChange} />;
   const empty = globalEmpty[pathname];
   if (empty) return <><header className="page-heading"><div><h1>{destinations.find(item => item.path === pathname)?.label}</h1></div></header><div className="empty-state global-empty"><span className="global-empty-icon" aria-hidden="true"><Icon name={empty.icon} /></span><h2>{empty.title}</h2><p>{empty.body}</p><span className="badge">Implementation pending</span><Link className="button" href="/projects">Open Projects<Icon name="arrow" /></Link></div></>;
-  return <div className="system-state system-state-404"><span className="system-state-code" aria-hidden="true">4<span>0</span>4</span><h1>Page not found</h1><p>This address does not match a Studio page. It may be an old bookmark or a mistyped link.</p><div className="button-row"><Link className="button button-primary" href="/projects">Go to Projects<Icon name="arrow" /></Link><Link className="button" href="/library/cast">Open Cast Library</Link></div></div>;
+  return <div className="system-state system-state-404"><span className="system-state-code" aria-hidden="true">4<span>0</span>4</span><h1>Page not found</h1><p>This address does not match a Studio page. It may be an old bookmark or a mistyped link.</p><div className="button-row"><Link className="button button-primary" href="/home">Go to Home<Icon name="arrow" /></Link><Link className="button" href="/projects">Open Projects</Link></div></div>;
 }

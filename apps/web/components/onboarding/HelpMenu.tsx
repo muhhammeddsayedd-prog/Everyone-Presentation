@@ -1,0 +1,45 @@
+'use client';
+
+import { usePathname, useRouter } from 'next/navigation';
+import { Icon } from '../Icon';
+import { ActionMenu, type MenuItem } from '../ui/Menu';
+import type { RecentWorkspace } from '../recent-workspaces';
+import { TOURS } from './tours';
+import { TOUR_IDS, useOnboarding } from './useOnboarding';
+import { TourLayer } from './Tour';
+import { WelcomeGuide } from './WelcomeGuide';
+import { firstName } from '../home/format';
+
+const isWorkspace = (pathname: string) => /^\/projects\/[^/]+\/casting\/[^/]+\/[^/]+$/u.test(pathname);
+
+/** The ? in the top bar: replay the welcome guide or any tutorial, or start the guides over. */
+export function HelpMenu({ recent }: { recent: RecentWorkspace[] }) {
+  const { status, value, openWelcome, startTour, update } = useOnboarding();
+  const pathname = usePathname();
+  const router = useRouter();
+  const done = (id: keyof typeof TOURS) => Boolean(value?.tours[id]);
+  const tours: MenuItem[] = TOUR_IDS.map(id => {
+    const tour = TOURS[id];
+    const here = tour.where === 'library' ? pathname === '/library/cast' : isWorkspace(pathname);
+    const target = tour.where === 'library' ? '/library/cast' : recent[0]?.href;
+    return { label: tour.title, description: `${tour.summary}${done(id) ? ' · Done' : ''}`, checked: done(id) || undefined,
+      disabled: !here && !target,
+      onSelect: () => { if (!here && target) router.push(target); startTour(id); } };
+  });
+  const items: MenuItem[] = [
+    { kind: 'label', label: 'Guides' },
+    { label: 'Welcome guide', description: 'How the Studio works, in four steps', onSelect: openWelcome },
+    { kind: 'separator' }, { kind: 'label', label: 'Tutorials' }, ...tours,
+    ...(status === 'ready' ? [{ kind: 'separator' } as MenuItem, { label: 'Start the guides over', description: 'Show the welcome guide, checklist and tutorials again', onSelect: () => { void update({ reset: true }); router.push('/home'); } }] : []),
+  ];
+  return <ActionMenu label="Help and guides" align="end" triggerClassName="icon-button rail-button help-button" trigger={<Icon name="help" />} items={items} />;
+}
+
+/** Shell-level: the welcome guide (from Home's first visit or the Help menu) and the running tutorial. */
+export function OnboardingLayer({ name }: { name: string }) {
+  const { value, welcomeOpen, closeWelcome, update } = useOnboarding();
+  return <>
+    {welcomeOpen && <WelcomeGuide name={firstName(name)} onClose={() => { closeWelcome(); if (value && !value.welcome_completed_at) void update({ welcome_completed: true }); }} />}
+    <TourLayer />
+  </>;
+}

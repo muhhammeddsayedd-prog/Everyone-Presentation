@@ -94,7 +94,7 @@ export function OAuthConsent({ authorizationId, callbackFailed = false }: { auth
   }
   const consent = view?.state === 'consent' ? view : null;
   return <MotionRoot><main className={styles.page} id="main-content">
-    <header className={styles.header}><Link href="/projects" aria-label="Everyone Presentation Studio home"><img src="/brand/everyone-logotype.svg" alt="everyone." width={160} height={45} /></Link><span className={styles.product}>Presentation Studio</span></header>
+    <header className={styles.header}><Link href="/home" aria-label="Everyone Presentation Studio home"><img src="/brand/everyone-logotype.svg" alt="everyone." width={160} height={45} /></Link><span className={styles.product}>Presentation Studio</span></header>
     <div className={styles.layout}>
       <div className={styles.intro}><p className={styles.eyebrow}><span className={styles.dot} aria-hidden="true" />Connect your tools</p><h1>Your workspace.<br /><em>Your</em> permissions.</h1>
         <p>Connect a client to the Everyone projects and casting library your account can already access.</p>
