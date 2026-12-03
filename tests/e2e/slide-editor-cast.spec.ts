@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { id, NAMES, P, POOL, S1, S2, studio, W } from './slide-editor-model';
+import { CAND, id, NAMES, P, POOL, S1, S2, studio, W } from './slide-editor-model';
 
 // Cycle 11 (C11-001): casting happens on the slides. Synthetic browser acceptance with an in-memory server model;
 // every person, project and id is invented.
@@ -142,6 +142,16 @@ test('the people tray adds someone who is on no slide, sorted by fit', async ({ 
   await expect(card(page, NAMES[2])).toHaveAccessibleName(`${NAMES[2]}, Option. Open actions`);
   await expect(tray).toContainText('Everyone in the project is on a slide');
   expect(model.live().some(row => row.workspace_candidate_id === POOL[2] && row.slot_id === S1)).toBe(true);
+});
+
+test('a tray card without a project frame shows the archive photo, not a placeholder icon', async ({ page }) => {
+  await studio(page);
+  await page.route(`**/api/v1/candidates/${CAND[2]}/photos`, route => route.fulfill({ json: { request_id: 'synthetic-c11', data: [{ id: id(95), position: 1, cover: true, width: 800, height: 1000, asset_id: id(96), thumb_asset_id: id(97) }], page: { next_cursor: null } } }));
+  await page.goto(cast); await openSlot(page, /Father/);
+  const tray = page.getByRole('region', { name: 'People tray' });
+  const picture = tray.locator('.se-tray-card', { hasText: NAMES[2] }).locator('.se-tray-picture');
+  await expect(picture.locator('img')).toHaveAttribute('src', `/api/v1/candidate-photos/${id(97)}/content`);
+  await expect(picture.locator('.icon')).toHaveCount(0);
 });
 
 test('the people tray is a panel on the right that collapses like the slide strip and stays collapsed', async ({ page }) => {

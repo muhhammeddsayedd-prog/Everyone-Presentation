@@ -345,8 +345,9 @@
   .se-tray-card:hover { border-color: var(--color-accent); transform: translateY(-1px); }
   .se-tray-card .se-fit { grid-area: fit; }
   .se-tray-card:active { cursor: grabbing; }
-  .se-tray-picture { grid-area: pic; display: grid; place-items: center; width: 44px; height: 54px; overflow: hidden; border-radius: 10px; background: var(--color-surface-3); color: var(--color-text-muted); }
+  .se-tray-picture { position: relative; grid-area: pic; display: grid; place-items: center; width: 44px; height: 54px; overflow: hidden; border-radius: 10px; background: var(--color-surface-3); color: var(--color-text-muted); }
   .se-tray-picture img { width: 100%; height: 100%; object-fit: cover; }
+  .se-tray-picture .library-portrait-initial { font-size: 16px; }
   .se-tray-name { grid-area: name; overflow: hidden; font-size: 12.5px; font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
   .se-tray-meta { grid-area: meta; overflow: hidden; color: var(--color-text-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
   .se-tray-add { grid-area: add; display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 30px; padding: 0 10px; border: 0; border-radius: 99px; background: var(--color-accent); color: #000; font: inherit; font-size: 12px; font-weight: var(--weight-semibold); cursor: pointer; }
