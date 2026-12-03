@@ -25,6 +25,8 @@ export function Popover({ anchor, bounds, label, onClose, children, width = 380,
       // Another hotspot on the slide swaps the card with its own click; closing here first would re-render the layer
       // under the pointer and lose that click.
       if (target.closest?.('.se-hit')) return;
+      // A logo that is still uploading keeps its card open; the close button still works.
+      if (own.querySelector('[aria-busy="true"]')) return;
       close.current();
     }
     document.addEventListener('pointerdown', pointerdown, true);

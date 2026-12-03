@@ -54,6 +54,8 @@ function LogoUploadField({ actorId, workspace, clientLogoAssetId, canWrite, canU
   const [pendingPlacement, setPendingPlacement] = useState<Workspace['logo_placement'] | null>(null);
   const [availableClientLogo, setAvailableClientLogo] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState<Pick<LogoUploadIntent, 'stage' | 'transferAttempted'> | null>(null);
+  // The step of the upload that is running now, which drives the card's progress bar; null when nothing runs.
+  const [liveStage, setLiveStage] = useState<LogoUploadIntent['stage'] | 'done' | null>(null);
   const hasUpload = uploadProgress !== null;
   const closedUpload = uploadProgress?.stage === 'closed';
   const [recoveryReady, setRecoveryReady] = useState(false);
@@ -107,7 +109,7 @@ function LogoUploadField({ actorId, workspace, clientLogoAssetId, canWrite, canU
   }
   async function finish(file?: File, useCurrentBranding = false) {
     if (!canUpload || !recoveryReady || running.current) return;
-    running.current = true; setBusy(true); setError('');
+    running.current = true; setBusy(true); setError(''); setLiveStage('reserving');
     try {
       if (!request.current) {
         if (!file) return;
@@ -116,17 +118,17 @@ function LogoUploadField({ actorId, workspace, clientLogoAssetId, canWrite, canU
       if (file) selectedFile.current = file;
       const saved = await finishLogoUpload(request.current, { json: api<unknown>, put: (url, init) => fetch(url, init), origin: location.origin, checkpoint,
         active: () => mounted.current,
-        stage: stage => { if (mounted.current) setStatus({ reserving: 'Creating a private upload.', uploading: 'Uploading logo.', verifying: 'Checking stored logo.', selecting: 'Applying verified logo.', closed: 'This stored upload is closed.' }[stage]); }
+        stage: stage => { if (!mounted.current) return; setLiveStage(stage); setStatus({ reserving: 'Creating a private upload.', uploading: 'Uploading logo.', verifying: 'Checking stored logo.', selecting: 'Applying verified logo.', closed: 'This stored upload is closed.' }[stage]); }
       }, selectedFile.current, useCurrentBranding ? workspace : undefined, target);
       clearUpload();
-      if (mounted.current) { onSaved(saved); setStatus(client ? 'Logo saved' : 'Agency logo saved'); }
+      if (mounted.current) { setLiveStage('done'); onSaved(saved); setStatus(client ? 'Logo saved' : 'Agency logo saved'); }
     } catch (reason) {
       if (mounted.current) {
         setError(errorMessage(reason));
         if (reason instanceof LogoSelectionConflict || reason instanceof ApiError && reason.code === 'STALE_RESOURCE_VERSION') setSelectionConflict('reload');
         setStatus(request.current ? 'Your stored logo is kept. Check and resume to finish it.' : '');
       }
-    } finally { running.current = false; if (mounted.current) setBusy(false); }
+    } finally { running.current = false; if (mounted.current) { setBusy(false); setLiveStage(null); } }
   }
   async function upload(file: File) {
     setError(''); setStatus('');
@@ -162,18 +164,15 @@ function LogoUploadField({ actorId, workspace, clientLogoAssetId, canWrite, canU
   const inputId = client ? 'client-logo' : 'agency-logo';
   const [dragging, setDragging] = useState(false);
   const uploadBlocked = busy || !canUpload || !recoveryReady || Boolean(uploadProgress?.transferAttempted);
-  const recovery = hasUpload && <div className="notice notice-info"><p>The stored file is kept while you finish checking and applying this {noun}.</p><div className="button-row">
-    {!closedUpload && !selectionConflict && <button className="button" disabled={busy || !canUpload} onClick={() => void finish()}>Check and resume {noun}</button>}
-    {selectionConflict === 'choose' && <button className="button" disabled={busy || !canUpload} onClick={() => void finish(undefined, true)}>Use verified logo with current branding</button>}
-    {closedUpload && <button className="button" disabled={busy} onClick={forgetClosedUpload}>Choose another {noun}</button>}
-  </div></div>;
-  const feedback = <>
-    {status && <p className="save-state" data-state="saved" role="status" aria-live="polite">{status}</p>}
-    {error && <><ErrorNotice message={error} /><div className="button-row">{pendingPlacement && <button className="button" disabled={busy || !canWrite} onClick={() => change({ logo_placement: pendingPlacement })}>Retry branding</button>}<button className="button button-quiet" disabled={busy} onClick={reloadBranding}>Reload saved branding</button></div></>}
-  </>;
   if (variant === 'card') {
     const drop = (event: DragEvent) => { event.preventDefault(); setDragging(false); const file = event.dataTransfer.files?.[0]; if (file && !uploadBlocked) void upload(file); };
     const title = client ? 'Client logo' : 'Agency logo'; const named = client ? 'client logo' : 'agency logo';
+    // Owner 2026-12-03: while a logo uploads the card shows a progress bar only. The steps behind it (reserve,
+    // transfer, check, apply) are announced to screen readers but never printed; the resume notice appears only
+    // when an upload stopped part way and nothing is running.
+    const uploading = busy && liveStage !== null;
+    const progress = uploading && <div className="logo-card-progress" role="progressbar" aria-label={`Uploading the ${named}`} aria-valuemin={0} aria-valuemax={100}
+      aria-valuenow={{ reserving: 10, uploading: 70, verifying: 88, selecting: 96, closed: 0, done: 100 }[liveStage]} data-stage={liveStage}><i /></div>;
     return <div className="logo-card" data-logo-target={client ? 'client' : 'agency'} data-side={client ? 'right' : 'left'} aria-busy={busy || undefined}>
       <header className="logo-card-head">
         <span className="logo-card-eyebrow"><span className="logo-card-mini" aria-hidden="true"><i /></span>{client ? 'Lower right' : 'Lower left'}</span>
@@ -182,23 +181,33 @@ function LogoUploadField({ actorId, workspace, clientLogoAssetId, canWrite, canU
       </header>
       <input ref={input} id={inputId} className="file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={uploadBlocked} onChange={event => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
       {selectedLogo ? <>
-        <figure className="logo-card-stage logo-card-preview" data-dragging={dragging || undefined}
+        <figure className="logo-card-stage logo-card-preview" data-dragging={dragging || undefined} data-uploading={uploading || undefined}
           onDragOver={event => { event.preventDefault(); if (!uploadBlocked) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={drop}>
           <img src={`/api/v1/media/${selectedLogo}/content`} alt={client ? 'Selected client logo' : 'Selected agency logo'} />
-          <figcaption className="logo-card-on"><Icon name="check" />On the cover</figcaption>
+          {uploading ? progress : <figcaption className="logo-card-on"><Icon name="check" />On the cover</figcaption>}
         </figure>
-        {!hasUpload && <div className="logo-card-actions">
+        {!hasUpload && !uploading && <div className="logo-card-actions">
           <button type="button" className="logo-card-action" disabled={uploadBlocked} onClick={() => input.current?.click()}><Icon name="upload" />{busy ? 'Working…' : <>Replace<span className="sr-only"> {named}</span></>}</button>
           <button type="button" className="logo-card-action logo-card-action-remove" disabled={busy || !canWrite} onClick={() => change({ [target]: null })}><Icon name="trash" />Remove<span className="sr-only"> {named}</span></button>
         </div>}
-      </> : <button type="button" className="logo-card-stage" data-empty data-dragging={dragging || undefined} disabled={uploadBlocked} onClick={() => input.current?.click()}
+      </> : uploading ? <div className="logo-card-stage" data-empty data-uploading>
+          <span className="logo-card-empty"><span className="logo-card-plus"><Icon name="upload" /></span>{progress}</span>
+        </div>
+      : <button type="button" className="logo-card-stage" data-empty data-dragging={dragging || undefined} disabled={uploadBlocked} onClick={() => input.current?.click()}
           onDragOver={event => { event.preventDefault(); if (!uploadBlocked) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={drop}>
-          <span className="logo-card-empty"><span className="logo-card-plus"><Icon name="upload" /></span><strong>{busy ? 'Uploading…' : <>Upload<span className="sr-only"> {named}</span></>}</strong><small>or drop a file here</small></span>
+          <span className="logo-card-empty"><span className="logo-card-plus"><Icon name="upload" /></span><strong>Upload<span className="sr-only"> {named}</span></strong><small>or drop a file here</small></span>
         </button>}
       {client && <fieldset className="logo-card-placement" disabled={busy || hasUpload || !canWrite}><legend className="sr-only">Logo appears on</legend><div className="segmented"><SegmentIndicator /><label><input type="radio" name="logo-placement" checked={placement === 'cover'} onChange={() => change({ logo_placement: 'cover' })} />Cover only</label><label><input type="radio" name="logo-placement" checked={placement === 'every_slide'} onChange={() => change({ logo_placement: 'every_slide' })} />Every slide</label></div></fieldset>}
       {offerClientLogo && <button type="button" className="logo-card-chip" disabled={busy || hasUpload || !canWrite} onClick={() => change({ logo_asset_id: clientLogoAssetId })}><Icon name="sparkle" />Use the client’s saved logo</button>}
       {client && canWrite && !canUpload && <p className="permission-note"><Icon name="lock" />Logo uploads are not available yet.</p>}
-      {recovery}{feedback}
+      {hasUpload && !busy && <div className="logo-card-resume">
+        <span>{closedUpload ? 'Upload expired' : 'Upload paused'}</span>
+        {!closedUpload && !selectionConflict && <button type="button" className="logo-card-action" disabled={!canUpload} onClick={() => void finish()}>Resume<span className="sr-only"> the {named} upload</span></button>}
+        {selectionConflict === 'choose' && <button type="button" className="logo-card-action" disabled={!canUpload} onClick={() => void finish(undefined, true)}>Apply it</button>}
+        {closedUpload && <button type="button" className="logo-card-action" onClick={forgetClosedUpload}>Choose another</button>}
+      </div>}
+      {status && <p className="sr-only" role="status" aria-live="polite">{status}</p>}
+      {error && <><ErrorNotice message={error} /><div className="button-row">{pendingPlacement && <button className="button" disabled={busy || !canWrite} onClick={() => change({ logo_placement: pendingPlacement })}>Retry branding</button>}<button className="button button-quiet" disabled={busy} onClick={reloadBranding}>Reload saved branding</button></div></>}
     </div>;
   }
   return <div className="stack" data-logo-target={client ? 'client' : 'agency'}>

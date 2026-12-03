@@ -394,6 +394,26 @@
   .logo-card-plus .icon { width: 18px; height: 18px; }
   .logo-card-stage:not(:disabled):hover .logo-card-plus { transform: translateY(-2px) rotate(-6deg); }
 
+  /* Upload progress (owner 2026-12-03): the bar is the only thing shown while a logo uploads. Each step moves it on;
+     the transfer itself eases toward 80% so a slow network still reads as moving. */
+  .logo-card-stage[data-uploading] { cursor: progress; }
+  .logo-card-stage[data-uploading] .logo-card-plus { animation: logo-card-lift 1.2s ease-in-out infinite alternate; }
+  .logo-card-stage[data-uploading] .logo-card-empty { width: 100%; gap: 16px; }
+  .logo-card-progress { position: relative; width: min(220px, 80%); height: 6px; overflow: hidden; border-radius: 99px; background: rgb(0 0 0 / .1); }
+  .logo-card-preview .logo-card-progress { position: absolute; left: 18px; right: 18px; bottom: 14px; width: auto; background: rgb(0 0 0 / .14); }
+  .logo-card-progress i { position: absolute; inset: 0 auto 0 0; width: 4%; border-radius: inherit; background: var(--color-accent, #00cd6d); box-shadow: 0 0 12px rgb(0 205 109 / .6); transition: width .5s cubic-bezier(.2, .8, .2, 1); }
+  .logo-card-progress i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .55), transparent); transform: translateX(-100%); animation: logo-card-shine 1.1s linear infinite; }
+  .logo-card-progress[data-stage="reserving"] i { width: 12%; }
+  .logo-card-progress[data-stage="uploading"] i { width: 80%; transition-duration: 4s; }
+  .logo-card-progress[data-stage="verifying"] i { width: 90%; }
+  .logo-card-progress[data-stage="selecting"] i { width: 97%; }
+  .logo-card-progress[data-stage="done"] i { width: 100%; }
+  @keyframes logo-card-shine { to { transform: translateX(100%); } }
+  @keyframes logo-card-lift { to { transform: translateY(-3px); } }
+  .logo-card-resume { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 16px; border: 1px solid rgb(0 205 109 / .35); border-radius: 99px; background: rgb(0 205 109 / .06); font-size: 13px; }
+  .logo-card-resume > span { color: var(--color-text-primary); font-weight: var(--weight-medium); }
+  @media (prefers-reduced-motion: reduce) { .logo-card-progress i, .logo-card-progress i::after, .logo-card-stage[data-uploading] .logo-card-plus { animation: none; transition: none; } }
+
   .logo-card-chip { border-color: rgb(0 205 109 / .45); color: var(--color-text-primary); }
   .logo-card-chip .icon { color: var(--color-accent, #00cd6d); }
   .logo-card-chip:not(:disabled):hover { background: var(--color-accent, #00cd6d); color: #000; }

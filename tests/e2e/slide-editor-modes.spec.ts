@@ -66,6 +66,29 @@ test('Project mode: placed logos replace the + spots (even while pictures load) 
   expect(model.errors).toEqual([]);
 });
 
+test('Project mode: uploading a logo shows only a progress bar, then the placed logo with Replace and Remove', async ({ page }) => {
+  const model = await studio(page, { uploadDelayMs: 4000 }); await page.goto(mode('project'));
+  await page.getByRole('button', { name: 'Add the agency logo' }).click();
+  const card = page.getByRole('dialog', { name: 'Agency logo' });
+  await card.locator('input[type="file"]').setInputFiles({ name: 'agency.png', mimeType: 'image/png', buffer: Buffer.from([1, 2, 3]) });
+  const bar = card.getByRole('progressbar', { name: 'Uploading the agency logo' });
+  await expect(bar).toBeVisible();
+  await card.screenshot({ path: 'test-results/logo-card-uploading.png' });
+  // Owner 2026-12-03: no processing notes while it runs — only the bar.
+  // Steps are announced to screen readers only (.sr-only); nothing else in the card names them.
+  const shown = () => card.evaluate(node => { const copy = node.cloneNode(true) as Element; copy.querySelectorAll('.sr-only, [role="tooltip"]').forEach(hidden => hidden.remove()); return copy.textContent ?? ''; });
+  expect(await shown()).not.toMatch(/Uploading|Creating a private|Checking stored|Applying|stored file is kept|Check and resume/);
+  await expect(card.locator('.notice')).toHaveCount(0);
+  await expect(bar).toBeVisible(); await page.mouse.click(8, 8); // a click outside does not drop a running upload
+  await expect(card).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Replace agency logo' })).toBeVisible({ timeout: 10_000 });
+  await expect(bar).toHaveCount(0);
+  expect(await shown()).not.toMatch(/saved|Applying|stored/);
+  await expect(page.getByRole('button', { name: 'Agency logo. Replace or remove' })).toBeVisible();
+  expect(model.writes.filter(row => row.path === '/api/v1/uploads')).toHaveLength(1);
+  expect(await serious(page)).toEqual([]); expect(model.errors).toEqual([]);
+});
+
 test('Project mode: adding a logo turns its + spot into the placed logo at once', async ({ page }) => {
   const model = await studio(page, { clientLogo: true }); await page.goto(mode('project'));
   await page.getByRole('button', { name: 'Add the client logo' }).click();
