@@ -404,7 +404,7 @@ export function PeopleTray({ page, context, onPeople, collapsed, onToggle }: { p
       {slot && filtered && <p className="se-tray-fit small muted">{showAll ? 'Everyone' : 'People who fit'} <b>{role?.name}</b>{hidden.length > 0 && <> · <button type="button" className="link-button" onClick={() => setShowAll(!showAll)}>{showAll ? 'only people who fit' : `show ${hidden.length} who don’t`}</button></>}</p>}</>}
     {open && <ul className="se-tray-list">{people.map(({ item, profile, view }) => { const name = profile?.facts.name ?? 'Loading…'; const picture = poolPicture(item);
       return <li key={item.id} className="se-tray-card" data-nofit={view.fits === false || undefined} draggable={commands.canWrite} onDragStart={(event: DragEvent) => { event.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ poolId: item.id, name })); event.dataTransfer.effectAllowed = 'copy'; }}>
-        <span className="se-tray-picture">{picture ? <img src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : <Icon name="people" />}</span>
+        <span className="se-tray-picture">{picture ? <img src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : <CandidatePortrait candidateId={item.candidate_id} name={profile?.facts.name ?? null} />}</span>
         <span className="se-tray-name" title={name}>{name}</span>
         <span className="se-tray-meta">{[profile?.facts.age_or_range, profile?.facts.city].filter(Boolean).join(' · ') || ' '}</span>
         <FitBadge view={view} />
