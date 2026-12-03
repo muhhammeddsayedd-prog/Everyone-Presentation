@@ -14,7 +14,8 @@
 -- 3. Admits 1.4.4 wherever m29 admits 1.4.3: Settings, review, fit request, review capture (presentation context,
 --    agency logo and portrait framing), generation (portrait/photo inventory, presentation context, page count),
 --    render/export proof (no PDF video links), fit font inventory and the archive-photo pin policy.
--- The Settings default is NOT changed here (the owner selects 1.4.4 in Settings). Requires m39 (presentation lanes).
+-- The Settings default is NOT changed here (the owner selects 1.4.4 in Settings). Requires m39 (presentation lanes);
+-- ordered after m40 (user onboarding, which touches no template function).
 -- Function bodies are patched with exact-count needles against the post-m39 bodies (CRLF->LF normalised); any other
 -- body is refused. A second run is refused (M37_ALREADY_APPLIED).
 set local search_path='';set local lock_timeout='5s';set local statement_timeout='120s';

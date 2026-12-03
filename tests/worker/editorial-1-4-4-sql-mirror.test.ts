@@ -10,7 +10,7 @@ import { gridTemplate, referenceReview, type RefPerson, type RefRole, type RefSc
 /** Opt-in: EPS_EDITORIAL_SQL_CONTAINER names the disposable replica container where m37 is applied
  * (development/cycle11/replica-reset.sh + m37). Never a shared, staging or cloud database. */
 const container = process.env.EPS_EDITORIAL_SQL_CONTAINER;
-const MIGRATION = 'supabase/migrations/20261203130000_m37_template_1_4_4.sql';
+const MIGRATION = 'supabase/migrations/20261203190000_m37_template_1_4_4.sql';
 
 function random(seed: number) { let state = seed >>> 0; return () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 2 ** 32; }; }
 const NOTES = [undefined, null, '', '   ', 'We’ll choose Only One.', ' Missing. ', 'Pending.'];
