@@ -3,9 +3,15 @@
 @layer screens {
   /* The workspace page drops its centred column: the editor is full-bleed under the phases bar. */
   .main-content:has(.slide-editor) { max-width: none; padding: 0 clamp(12px, 1.4vw, 24px) clamp(10px, 1vw, 16px); }
-  .slide-editor { --se-rail: clamp(200px, 15vw, 250px); display: grid; grid-template-columns: var(--se-rail) minmax(0, 1fr); gap: clamp(10px, 1vw, 16px);
+  .slide-editor { --se-rail: clamp(200px, 15vw, 250px); --se-side: 0px; display: grid; grid-template-columns: var(--se-rail) minmax(0, 1fr); gap: clamp(10px, 1vw, 16px);
     height: max(560px, calc(100dvh - var(--se-top, 240px) - clamp(10px, 1vw, 16px))); transition: grid-template-columns var(--duration-base, .2s) var(--ease-standard, ease); }
   .slide-editor[data-rail="collapsed"] { --se-rail: 64px; }
+  /* The mode's right-hand panel (Cast: the people tray) mirrors the slide strip and collapses the same way. */
+  .slide-editor[data-side] { grid-template-columns: var(--se-rail) minmax(0, 1fr) var(--se-side); }
+  .slide-editor[data-side="open"] { --se-side: clamp(260px, 19vw, 320px); }
+  .slide-editor[data-side="collapsed"] { --se-side: 64px; }
+  .se-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 12px; border: 1px solid var(--bi-card-line); border-radius: var(--ui-radius-28); background: var(--bi-card-bg); }
+  .slide-editor[data-side="collapsed"] .se-side { padding: 10px 8px; align-items: center; }
   .slide-editor-empty { display: block; height: auto; padding: var(--space-6); border: 1px solid var(--bi-card-line); border-radius: var(--ui-radius-32); background: var(--bi-card-bg); }
 
   /* ---------- Slide strip (collapsible) ---------- */
@@ -173,6 +179,7 @@
   .se-search input:focus, .se-search input:focus-visible { border: 0; outline: none; box-shadow: none; }
   .se-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
   .se-people { max-height: 280px; overflow: auto; }
+  .se-library-more { display: flex; justify-content: center; padding: 6px 0 2px; }
   .se-list-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .se-list-item:hover:not(:disabled), .se-list-item:focus-visible { background: var(--color-surface-3); outline: none; }
   .se-list-item:disabled { opacity: .5; cursor: default; }
@@ -322,15 +329,19 @@
 
   /* ---------- Cast: people tray, fit chips, drop zone ---------- */
   .se-drop-zone { position: absolute; inset: 0; }
-  .se-tray { flex: none; display: grid; gap: 8px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: 22px; background: var(--color-surface-1); }
-  .se-tray-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-  .se-tray-toggle { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 8px; border: 0; border-radius: 99px; background: none; color: var(--color-text-primary); font: inherit; font-size: 13.5px; cursor: pointer; }
-  .se-tray-toggle:hover { background: var(--color-surface-3); }
-  .se-tray-toggle b { font-weight: var(--weight-medium); }
-  .se-tray-toggle .icon { width: 16px; height: 16px; }
-  .se-tray-scope button { font-size: 12.5px; }
-  .se-tray-list { display: flex; gap: 10px; margin: 0; padding: 2px 2px 6px; overflow-x: auto; list-style: none; scrollbar-width: thin; }
-  .se-tray-card { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: "pic name add" "pic meta add" "pic fit add"; align-items: center; column-gap: 10px; row-gap: 1px; flex: none; width: 300px; padding: 7px 8px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface-2); cursor: grab; transition: border-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard); }
+  .se-tray { display: flex; flex-direction: column; gap: 10px; width: 100%; height: 100%; min-height: 0; }
+  .se-tray-head { display: flex; align-items: center; gap: 8px; min-height: 32px; color: var(--color-text-muted); font-size: var(--ui-text-meta); }
+  .se-tray-head b { color: var(--color-text-primary); font-weight: var(--weight-medium); font-size: 14px; }
+  .se-tray:not([data-open]) .se-tray-head { flex-direction: column; gap: 10px; }
+  .se-tray:not([data-open]) .se-rail-toggle { margin: 0; }
+  .se-tray-sub, .se-tray-fit { margin: -4px 0 0; }
+  .se-tray-scope { display: flex; width: 100%; }
+  .se-tray-scope button { flex: 1; min-width: 0; padding-inline: 8px; font-size: 12.5px; white-space: nowrap; }
+  .se-tray-list { display: grid; align-content: start; gap: 8px; flex: 1; min-height: 0; margin: 0; padding: 2px 2px 6px; overflow-y: auto; overscroll-behavior: contain; list-style: none; scrollbar-width: thin; }
+  .se-tray-foot { display: grid; gap: 8px; }
+  .se-tray-foot .icon { width: 15px; height: 15px; }
+  /* In the narrow panel the name and details get the card's full width; the fit chip and Add here share the last row. */
+  .se-tray-card { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: "pic name name" "pic meta meta" "pic fit add"; align-items: center; column-gap: 10px; row-gap: 2px; flex: none; width: 100%; min-width: 0; padding: 7px 8px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface-2); cursor: grab; transition: border-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard); }
   .se-tray-card:hover { border-color: var(--color-accent); transform: translateY(-1px); }
   .se-tray-card .se-fit { grid-area: fit; }
   .se-tray-card:active { cursor: grabbing; }
@@ -339,6 +350,7 @@
   .se-tray-name { grid-area: name; overflow: hidden; font-size: 12.5px; font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
   .se-tray-meta { grid-area: meta; overflow: hidden; color: var(--color-text-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
   .se-tray-add { grid-area: add; display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 30px; padding: 0 10px; border: 0; border-radius: 99px; background: var(--color-accent); color: #000; font: inherit; font-size: 12px; font-weight: var(--weight-semibold); cursor: pointer; }
+  .se-tray-card .se-tray-add { justify-self: end; }
   .se-tray-add:disabled { background: var(--color-surface-3); color: var(--color-text-muted); cursor: default; }
   .se-tray-add .icon { width: 13px; height: 13px; }
   .se-tray-empty { padding: 10px; }
@@ -350,7 +362,14 @@
   .se-avatar .library-portrait-initial { font-size: 15px; }
 
   @media (max-width: 1100px) {
-    .slide-editor, .slide-editor[data-rail="collapsed"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: auto; min-height: calc(100dvh - var(--se-top, 240px)); }
+    .slide-editor, .slide-editor[data-rail="collapsed"], .slide-editor[data-side] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: auto; min-height: calc(100dvh - var(--se-top, 240px)); }
+    /* Narrow screens: the people panel drops under the slide and its cards scroll sideways again. */
+    .slide-editor[data-side] { grid-template-rows: auto minmax(0, 1fr) auto; }
+    .slide-editor[data-side="collapsed"] .se-side { align-items: stretch; padding: 8px 10px; }
+    .se-tray:not([data-open]) .se-tray-head { flex-direction: row; }
+    .se-tray-list { grid-auto-flow: column; grid-auto-columns: 280px; overflow-x: auto; overflow-y: hidden; }
+    .se-tray-foot { grid-auto-flow: column; justify-content: start; }
+    .se-tray-scope { max-width: 360px; }
     .se-rail { flex-direction: row; align-items: center; padding: 8px 10px; }
     .se-rail-head b, .se-rail-count { display: none; }
     .se-rail-list { flex: 1; grid-auto-flow: column; grid-auto-columns: 140px; overflow-x: auto; overflow-y: hidden; padding: 4px; }

@@ -144,6 +144,25 @@ test('the people tray adds someone who is on no slide, sorted by fit', async ({ 
   expect(model.live().some(row => row.workspace_candidate_id === POOL[2] && row.slot_id === S1)).toBe(true);
 });
 
+test('the people tray is a panel on the right that collapses like the slide strip and stays collapsed', async ({ page }) => {
+  await studio(page); await page.goto(cast); await openSlot(page, /Father/);
+  const editor = page.locator('.slide-editor'); const tray = page.getByRole('region', { name: 'People tray' });
+  const canvas = await page.getByRole('region', { name: /^Slide 2 of 4: Father/ }).boundingBox(); const side = await page.locator('.se-side').boundingBox();
+  expect(side!.x).toBeGreaterThanOrEqual(canvas!.x + canvas!.width);
+  await expect(tray.getByRole('button', { name: `Add here: ${NAMES[2]} to Father` })).toBeVisible();
+  await tray.getByRole('button', { name: 'Hide the people panel' }).click();
+  await expect(editor).toHaveAttribute('data-side', 'collapsed');
+  await expect(tray.getByRole('list')).toHaveCount(0);
+  await expect.poll(async () => (await page.locator('.se-side').boundingBox())!.width).toBeLessThanOrEqual(80);
+  // The slide strip keeps its own state.
+  await expect(editor).toHaveAttribute('data-rail', 'open');
+  await page.reload(); await openSlot(page, /Father/);
+  await expect(editor).toHaveAttribute('data-side', 'collapsed');
+  await page.getByRole('button', { name: 'Show the people panel' }).click();
+  await expect(editor).toHaveAttribute('data-side', 'open');
+  await expect(tray.getByRole('button', { name: `Add here: ${NAMES[2]} to Father` })).toBeVisible();
+});
+
 test('card shortcuts: B makes the focused person Backup; the strip collapses and expands', async ({ page }) => {
   const model = await studio(page); await page.goto(cast); await openSlot(page, /Father/);
   await card(page, NAMES[1]).focus(); await page.keyboard.press('b');
@@ -163,4 +182,28 @@ test('All pages is a gallery: one card per page, opening one returns to the slid
   await expect(page.getByRole('list', { name: 'All pages in print order' }).getByRole('listitem')).toHaveCount(4);
   await page.getByRole('button', { name: /^Slide 2 of 4: Father$/ }).click();
   await expect(card(page, NAMES[0])).toBeVisible();
+});
+
+test('the Cast Library tab pages through the whole library, not just the first page', async ({ page }) => {
+  const model = await studio(page); const cursors: (string | null)[] = [];
+  // 55 invented library people served 40 at a time; the later route wins over the model's.
+  const person = (n: number) => ({ id: `00000000-0000-4000-8000-${String(900000 + n).padStart(12, '0')}`, facts: { name: `Library Person ${String(n).padStart(2, '0')}`, casting_id: null, age_or_range: null, stated_gender: null,
+    height_measurements: null, city: null, languages: [], accents: [], skills: [], previous_projects: [], notes: null }, review_status: 'reviewed', reviewed_at: null, reviewed_by: null, search_match: null,
+    possible_duplicate: false, merged_into_candidate_id: null, archived: false, row_version: 1, created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z', name_ar: null, talent_type: 'talent',
+    tape_count: 0, portrait_photo: null, portrait_frame_asset_id: null, processing: false, membership: null });
+  await page.route(url => url.pathname === '/api/v1/candidates', route => {
+    const url = new URL(route.request().url()); const cursor = url.searchParams.get('cursor'); cursors.push(cursor);
+    const start = cursor === 'page-2' ? 40 : 0; const limit = Number(url.searchParams.get('limit')); const rows = Array.from({ length: 55 }, (_, n) => person(n + 1)).slice(start, start + limit);
+    return route.fulfill({ json: { request_id: 'synthetic-c11', data: rows, page: { next_cursor: start + limit < 55 ? 'page-2' : null } } });
+  });
+  await page.goto(cast); await openSlot(page, /Father/);
+  await page.getByRole('button', { name: 'Add person to Father' }).click();
+  const picker = page.getByRole('dialog', { name: 'Add person to Father' });
+  await picker.getByRole('tab', { name: 'Cast Library' }).click();
+  await expect(picker.getByRole('button', { name: /Library Person 40/ })).toBeVisible();
+  await picker.locator('.se-people').last().evaluate(list => { list.scrollTop = list.scrollHeight; });
+  await expect(picker.getByRole('button', { name: /Library Person 55/ })).toBeVisible();
+  await expect(picker.getByRole('button', { name: 'Show more' })).toHaveCount(0);
+  expect(cursors.filter(Boolean)).toEqual(['page-2']);
+  expect(model.errors).toEqual([]);
 });

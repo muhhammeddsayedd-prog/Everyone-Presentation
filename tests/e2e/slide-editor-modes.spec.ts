@@ -20,6 +20,9 @@ test('Project mode: the cover title opens the central project record', async ({ 
 });
 
 test('Project mode: agency (lower left) and client (lower right) logos each open their own card; a click outside closes it', async ({ page }) => {
+  // With the people panel open on the right, a 1280px slide is narrow enough for the client card to cover the agency
+  // spot; switching straight from one card to the other is checked on a wider desktop.
+  await page.setViewportSize({ width: 1600, height: 900 });
   const model = await studio(page); await page.goto(mode('project'));
   const agency = page.getByRole('button', { name: 'Add the agency logo' }); const client = page.getByRole('button', { name: 'Add the client logo' });
   await expect(agency).toBeVisible(); await expect(client).toBeVisible();

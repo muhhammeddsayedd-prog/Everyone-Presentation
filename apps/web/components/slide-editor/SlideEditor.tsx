@@ -23,28 +23,36 @@ export interface RailDrop { accepts: (page: StagePage) => boolean; onDrop: (page
 export const DRAG_TYPE = 'application/x-eps-assignment';
 export interface Shortcut { keys: string; does: string }
 
-// The strip's collapsed state is a per-browser convenience (never required): read through useSyncExternalStore so the
-// server render and the first client render agree, and storage failures just mean "expanded".
-const RAIL_KEY = 'eps.slideEditor.railCollapsed'; const RAIL_EVENT = 'eps-rail-change';
-const readRail = () => { try { return window.localStorage.getItem(RAIL_KEY) === '1'; } catch { return false; } };
-const subscribeRail = (change: () => void) => { window.addEventListener(RAIL_EVENT, change); window.addEventListener('storage', change); return () => { window.removeEventListener(RAIL_EVENT, change); window.removeEventListener('storage', change); }; };
-function setRail(collapsed: boolean) { try { window.localStorage.setItem(RAIL_KEY, collapsed ? '1' : '0'); } catch { /* per-browser convenience only */ } window.dispatchEvent(new Event(RAIL_EVENT)); }
+// Each side panel's collapsed state is a per-browser convenience (never required): read through useSyncExternalStore so
+// the server render and the first client render agree, and storage failures just mean "expanded".
+function panelStore(key: string, eventName: string) {
+  return {
+    read: () => { try { return window.localStorage.getItem(key) === '1'; } catch { return false; } },
+    subscribe: (change: () => void) => { window.addEventListener(eventName, change); window.addEventListener('storage', change); return () => { window.removeEventListener(eventName, change); window.removeEventListener('storage', change); }; },
+    set: (collapsed: boolean) => { try { window.localStorage.setItem(key, collapsed ? '1' : '0'); } catch { /* per-browser convenience only */ } window.dispatchEvent(new Event(eventName)); },
+  };
+}
+const RAIL = panelStore('eps.slideEditor.railCollapsed', 'eps-rail-change');
+const SIDE = panelStore('eps.slideEditor.trayCollapsed', 'eps-side-change');
+const setRail = RAIL.set;
 const peopleOn = (page: StagePage) => (page.slides ?? [page.slide]).filter(slide => slide?.kind === 'candidate').length;
 const BASE_SHORTCUTS: Shortcut[] = [{ keys: '← →  ·  PgUp PgDn', does: 'Previous / next slide' }, { keys: 'Alt (hold)', does: 'Show everything you can click' }, { keys: 'Ctrl Z', does: 'Undo the last change' }, { keys: '?', does: 'This list' }];
 
 /** The workspace is the deck: a collapsible slide strip, the live slide with the mode's handles drawn over it, and the
  * save status. It fills the window under the phases bar. Modes decide what can be clicked and what sits below the slide;
  * the slide itself is always the registered template's markup. */
-export function SlideEditor({ modeLabel, layer, railFooter, badge, drop, hint, below, shortcuts = [] }: {
+export function SlideEditor({ modeLabel, layer, railFooter, badge, drop, hint, aside, shortcuts = [] }: {
   modeLabel: string; layer?: (context: LayerContext) => ReactNode; railFooter?: ReactNode;
   badge?: (page: StagePage) => string | undefined; drop?: RailDrop; hint?: ReactNode;
-  /** Mode content under the slide (Cast: the people tray). */ below?: (context: { page: StagePage | null }) => ReactNode;
+  /** Mode content in the collapsible panel on the right, mirroring the slide strip (Cast: the people tray). */
+  aside?: (context: { page: StagePage | null; collapsed: boolean; toggle: () => void }) => ReactNode;
   shortcuts?: Shortcut[];
 }) {
   const draft = useWorkspaceDraft(); const commands = useCommands(); const { deck, rendered, paused, notes, failedImages } = useDraftDeck();
   const [currentKey, setCurrentKey] = useState('cover'); const [lastIndex, setLastIndex] = useState(0);
   const [view, setView] = useState<'slide' | 'pages'>('slide'); const [help, setHelp] = useState(false);
-  const collapsed = useSyncExternalStore(subscribeRail, readRail, () => false);
+  const collapsed = useSyncExternalStore(RAIL.subscribe, RAIL.read, () => false);
+  const sideCollapsed = useSyncExternalStore(SIDE.subscribe, SIDE.read, () => false);
   const root = useRef<HTMLElement>(null); const ready = Boolean(deck && rendered);
   const found = deck ? deck.pages.findIndex(page => page.key === currentKey) : -1;
   const index = deck ? (found >= 0 ? found : Math.min(lastIndex, deck.pages.length - 1)) : 0;
@@ -75,7 +83,7 @@ export function SlideEditor({ modeLabel, layer, railFooter, badge, drop, hint, b
   const page = deck.pages[index] ?? null;
   const go = (next: number) => { const target = deck.pages[Math.max(0, Math.min(deck.pages.length - 1, next))]; if (target) setCurrentKey(target.key); };
   const people = page ? peopleOn(page) : 0;
-  return <section ref={root} className="slide-editor" data-rail={collapsed ? 'collapsed' : 'open'} aria-label={`${modeLabel} · slides`}>
+  return <section ref={root} className="slide-editor" data-rail={collapsed ? 'collapsed' : 'open'} data-side={aside ? (sideCollapsed ? 'collapsed' : 'open') : undefined} aria-label={`${modeLabel} · slides`}>
     <SlideRail deck={deck} rendered={rendered} current={index} onPick={n => { go(n); setView('slide'); }} badge={badge} drop={drop} footer={railFooter} collapsed={collapsed} />
     <div className="se-main" data-view={view}>
       <header className="se-bar">
@@ -93,8 +101,8 @@ export function SlideEditor({ modeLabel, layer, railFooter, badge, drop, hint, b
       {(failedImages > 0 || notes.includes('frames')) && <p className="stage-note small se-notice"><Icon name="info" />{failedImages > 0 ? `${failedImages} image${failedImages === 1 ? '' : 's'} could not be opened. ` : ''}{notes.includes('frames') ? 'Frames that are not part of the selected introduction are left out, as generation would.' : ''}</p>}
       {view === 'slide' && page ? <SlideCanvas key={deck.template} deck={deck} rendered={rendered} page={page} index={index} onGo={go} goTo={goTo} layer={layer} />
         : <AllPages deck={deck} rendered={rendered} current={index} badge={badge} onPick={n => { go(n); setView('slide'); }} />}
-      {view === 'slide' && below?.({ page })}
     </div>
+    {aside && <div className="se-side">{aside({ page, collapsed: sideCollapsed, toggle: () => SIDE.set(!sideCollapsed) })}</div>}
     {help && <Modal title="Keyboard shortcuts" description={`${modeLabel} mode. Every action also has a button.`} onClose={() => setHelp(false)} footer={<button type="button" className="button button-primary" onClick={() => setHelp(false)}>Done</button>}>
       <dl className="se-keys">{[...BASE_SHORTCUTS, ...shortcuts].map(item => <div key={item.keys}><dt>{item.keys.split('  ·  ').map(part => <kbd key={part}>{part}</kbd>)}</dt><dd>{item.does}</dd></div>)}</dl>
     </Modal>}

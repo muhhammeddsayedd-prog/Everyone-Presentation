@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useMemo, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import type { CandidateFacts, LibraryCandidate, WorkspaceCandidateAdded } from '@eps/domain';
 import { inCastingOutput, type Assignment } from '../../../../packages/domain/src/casting-types';
 import { api, errorMessage } from '../api';
@@ -272,7 +272,7 @@ function PeoplePicker({ context, roleId, slotId, slotLabel, onDone, onPeople }: 
       <button type="button" role="tab" aria-selected={tab === 'library'} aria-pressed={tab === 'library'} onClick={() => setTab('library')}>Cast Library</button></div>
     <label className="se-search"><Icon name="search" /><span className="sr-only">Search people</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder={tab === 'project' ? 'Filter by name or casting ID' : 'Search the Cast Library'} autoFocus /></label>
     {tab === 'project' ? <>{checking && <p className="small muted" role="status">Checking who fits…</p>}
-      <ul className="se-list se-people">{(checking ? [] : pool).slice(0, 40).map(({ item, profile, view }) => { const picture = poolPicture(item); return <li key={item.id}>
+      <ul className="se-list se-people">{(checking ? [] : pool).map(({ item, profile, view }) => { const picture = poolPicture(item); return <li key={item.id}>
       <button type="button" className="se-list-item" data-nofit={view.fits === false || undefined} disabled={commands.busy} onClick={() => void add(item.id, profile?.facts.name ?? 'This person', view)}>
         <span className="se-avatar">{picture ? <img src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : <CandidatePortrait candidateId={item.candidate_id} name={profile?.facts.name ?? null} />}</span>
         <span className="se-person"><b>{profile?.facts.name ?? 'Loading…'}</b><span className="small muted">{view.fits === false ? view.reason : personDetails(profile?.facts) || ' '}</span></span>
@@ -310,22 +310,43 @@ function personDetails(facts: CandidateFacts | null | undefined) {
   return [facts.age_or_range, gender ? gender[0]!.toUpperCase() + gender.slice(1) : null, facts.height_measurements, facts.city, languages].filter(Boolean).join(' · ');
 }
 
+const LIBRARY_PAGE = 40;
 function LibraryResults({ query, context, role, slotId, slotLabel, position, onDone }: { query: string; context: CastingContext; role: Role | null; slotId: string; slotLabel: string; position: Position; onDone: (adding?: boolean) => void }) {
   const commands = useCommands(); const confirm = useConfirm(); const [items, setItems] = useState<LibraryCandidate[]>([]); const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle'); const [error, setError] = useState('');
   const [showAll, setShowAll] = useState(false); const [hidden, setHidden] = useState<number | null>(null);
+  // The whole Cast Library is reachable: pages of 40 follow the server cursor as the list scrolls (or "Show more").
+  const [cursor, setCursor] = useState<string | null>(null); const [more, setMore] = useState<'idle' | 'loading' | 'error'>('idle');
+  const search = useRef<{ params: URLSearchParams; controller: AbortController } | null>(null); const sentinel = useRef<HTMLLIElement | null>(null);
   const roleId = role?.id ?? ''; const filtersKey = JSON.stringify(role?.cast_filters ?? {}); const filtered = Boolean(role && hasRoleCastFilters(role.cast_filters));
   useEffect(() => {
     const term = query.trim(); const controller = new AbortController();
     const timer = setTimeout(() => {
-      setState('loading');
+      setState('loading'); setCursor(null); setMore('idle');
       // m38: the server lists only people who fit the slot's role (show_all keeps everyone, labelled).
-      const params = new URLSearchParams({ include_unknown: 'true', workspace_id: context.workspaceId, limit: '20', ...(roleId ? { role_id: roleId } : {}), ...(showAll ? { show_all: 'true' } : {}), ...(term ? { q: term } : {}) });
+      const params = new URLSearchParams({ include_unknown: 'true', workspace_id: context.workspaceId, limit: String(LIBRARY_PAGE), ...(roleId ? { role_id: roleId } : {}), ...(showAll ? { show_all: 'true' } : {}), ...(term ? { q: term } : {}) });
+      search.current = { params, controller };
       api<LibraryCandidate[]>(`/api/v1/candidates?${params}`, { signal: controller.signal }).then(result => {
-        setItems(result.data); setHidden((result as unknown as { role_filter?: { hidden_count: number | null } }).role_filter?.hidden_count ?? null); setState('idle'); })
+        setItems(result.data); setCursor(result.page?.next_cursor ?? null);
+        setHidden((result as unknown as { role_filter?: { hidden_count: number | null } }).role_filter?.hidden_count ?? null); setState('idle'); })
         .catch(reason => { if (!controller.signal.aborted) { setError(errorMessage(reason)); setState('error'); } });
     }, 250);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [query, context.workspaceId, roleId, filtersKey, showAll]);
+  const loadMore = useCallback(() => {
+    const current = search.current; if (!current || !cursor || more === 'loading' || state !== 'idle' || current.controller.signal.aborted) return;
+    setMore('loading'); const params = new URLSearchParams(current.params); params.set('cursor', cursor);
+    api<LibraryCandidate[]>(`/api/v1/candidates?${params}`, { signal: current.controller.signal }).then(result => {
+      if (search.current !== current) return;
+      setItems(previous => { const seen = new Set(previous.map(item => item.id)); return [...previous, ...result.data.filter(item => !seen.has(item.id))]; });
+      // A repeated cursor or an empty page ends the list instead of asking again forever.
+      const next = result.page?.next_cursor ?? null; setCursor(next && next !== cursor && result.data.length ? next : null); setMore('idle'); })
+      .catch(() => { if (!current.controller.signal.aborted) setMore('error'); });
+  }, [cursor, more, state]);
+  useEffect(() => {
+    const node = sentinel.current; if (!node || !cursor || more !== 'idle' || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) loadMore(); }, { rootMargin: '0px 0px 160px 0px' });
+    observer.observe(node); return () => observer.disconnect();
+  }, [cursor, more, loadMore, items.length]);
   async function place(candidate: LibraryCandidate) {
     const name = candidate.facts.name ?? 'This person';
     const fit = candidate.role_fit ? parseRoleFit(candidate.role_fit) : null;
@@ -344,16 +365,18 @@ function LibraryResults({ query, context, role, slotId, slotLabel, position, onD
       <span className="se-avatar"><CandidatePortrait candidateId={candidate.id} name={candidate.facts.name} hint={{ photo: candidate.portrait_photo, frameAssetId: candidate.portrait_frame_asset_id }} /></span>
       <span className="se-person"><b>{candidate.facts.name ?? 'Unnamed person'}</b><span className="small muted">{view.fits === false ? view.reason : [personDetails(candidate.facts), candidate.membership ? 'In project' : ''].filter(Boolean).join(' · ') || ' '}</span></span>
       <FitBadge view={view} /><span className="se-add">Add</span></button></li>; })}
-    {state === 'idle' && !items.length && <li className="small muted">{filtered && !showAll ? `No one in the Cast Library fits ${role?.name ?? 'this role'}${query.trim() ? ' with that name' : ''}.` : 'No one matches. Try another name or casting ID.'}</li>}</ul>
+    {state === 'idle' && !items.length && <li className="small muted">{filtered && !showAll ? `No one in the Cast Library fits ${role?.name ?? 'this role'}${query.trim() ? ' with that name' : ''}.` : 'No one matches. Try another name or casting ID.'}</li>}
+    {state === 'idle' && cursor && <li ref={sentinel} className="se-library-more">
+      <button type="button" className="button button-small button-quiet" disabled={more === 'loading'} onClick={loadMore}>{more === 'loading' ? 'Loading more…' : more === 'error' ? 'Couldn’t load more · Try again' : 'Show more'}</button></li>}</ul>
     {filtered && (showAll || (hidden ?? 0) > 0) && <HiddenToggle hidden={hidden ?? 0} showAll={showAll} onToggle={() => setShowAll(!showAll)} />}</>;
 }
 
 /** The people tray under the slide: everyone in the project who is on no slide yet, with how they fit this slide's role.
  * "Add here" places them on the current slot as Option; any card can also be dragged onto the slide or onto a slide in
  * the strip. Collapsing it gives the slide the whole height. */
-export function PeopleTray({ page, context, onPeople }: { page: StagePage | null; context: CastingContext; onPeople: () => void }) {
+export function PeopleTray({ page, context, onPeople, collapsed, onToggle }: { page: StagePage | null; context: CastingContext; onPeople: () => void; collapsed: boolean; onToggle: () => void }) {
   const draft = useWorkspaceDraft()!; const commands = useCommands(); const confirm = useConfirm(); const fit = useFit(); const source = draft.source!;
-  const [open, setOpen] = useState(true); const [everyone, setEveryone] = useState(false); const [showAll, setShowAll] = useState(false);
+  const open = !collapsed; const [everyone, setEveryone] = useState(false); const [showAll, setShowAll] = useState(false);
   const profiles = usePoolProfiles(source.pool, source.candidates);
   const slotId = page ? slotOf(page) : null; const slot = slotId ? source.slots.find(row => row.id === slotId) ?? null : null;
   const role = slot ? fit.roles.find(item => item.id === slot.role_id) ?? null : null; const filtered = Boolean(role && hasRoleCastFilters(role.cast_filters));
@@ -369,15 +392,16 @@ export function PeopleTray({ page, context, onPeople }: { page: StagePage | null
     void commands.run(addPerson(context, slot.role_id, slot.id, poolId, laneDefaultPosition(context.output), name, slot.label, override));
   }
   const unplaced = source.pool.filter(item => !placed.has(item.id)).length;
+  // The tray is the right-hand panel, mirroring the slide strip: collapsed it is a slim column with the toggle and the count.
   return <section className="se-tray" data-open={open || undefined} aria-label="People tray">
     <header className="se-tray-head">
-      <button type="button" className="se-tray-toggle" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name={open ? 'chevron-down' : 'chevron-up'} /><b>People tray</b>
-        <span className="se-rail-count">{unplaced}</span><span className="small muted">not on any slide</span></button>
-      {open && <><div className="segmented se-tray-scope" role="group" aria-label="Who to show"><button type="button" aria-pressed={!everyone} onClick={() => setEveryone(false)}>Not on a slide</button><button type="button" aria-pressed={everyone} onClick={() => setEveryone(true)}>Everyone in project</button></div>
-        <span className="se-bar-spacer" />{slot && filtered && <span className="small muted">{showAll ? 'Everyone' : 'People who fit'} <b>{role?.name}</b>{hidden.length > 0 && <> · <button type="button" className="link-button" onClick={() => setShowAll(!showAll)}>{showAll ? 'only people who fit' : `show ${hidden.length} who don’t`}</button></>}</span>}
-        {slot && <button type="button" className="button button-small button-quiet" onClick={() => fit.openRequirements(slot.role_id)}><Icon name="edit" />Requirements</button>}
-        <button type="button" className="button button-small" onClick={onPeople}><Icon name="upload" />Upload or add from Library</button></>}
+      {open && <><b>People</b><span className="se-rail-count" title={`${unplaced} not on any slide`}>{unplaced}</span></>}
+      <button type="button" className="se-rail-toggle" aria-expanded={open} aria-label={open ? 'Hide the people panel' : 'Show the people panel'} title={open ? 'Hide people' : 'Show people'} onClick={onToggle}><Icon name="panel-right" /></button>
+      {!open && <span className="se-rail-count" title={`${unplaced} ${unplaced === 1 ? 'person' : 'people'} not on any slide`}>{unplaced}</span>}
     </header>
+    {open && <><p className="se-tray-sub small muted">{unplaced} not on any slide</p>
+      <div className="segmented se-tray-scope" role="group" aria-label="Who to show"><button type="button" aria-pressed={!everyone} onClick={() => setEveryone(false)}>Not on a slide</button><button type="button" aria-pressed={everyone} title="Everyone in the project" onClick={() => setEveryone(true)}>Everyone</button></div>
+      {slot && filtered && <p className="se-tray-fit small muted">{showAll ? 'Everyone' : 'People who fit'} <b>{role?.name}</b>{hidden.length > 0 && <> · <button type="button" className="link-button" onClick={() => setShowAll(!showAll)}>{showAll ? 'only people who fit' : `show ${hidden.length} who don’t`}</button></>}</p>}</>}
     {open && <ul className="se-tray-list">{people.map(({ item, profile, view }) => { const name = profile?.facts.name ?? 'Loading…'; const picture = poolPicture(item);
       return <li key={item.id} className="se-tray-card" data-nofit={view.fits === false || undefined} draggable={commands.canWrite} onDragStart={(event: DragEvent) => { event.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ poolId: item.id, name })); event.dataTransfer.effectAllowed = 'copy'; }}>
         <span className="se-tray-picture">{picture ? <img src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : <Icon name="people" />}</span>
@@ -388,5 +412,8 @@ export function PeopleTray({ page, context, onPeople }: { page: StagePage | null
           onClick={() => void addHere(item.id, name, view)}><Icon name="plus" />{slot ? 'Add here' : 'Open a slot'}</button>
       </li>; })}
       {!people.length && <li className="se-tray-empty small muted">{hidden.length ? `Nobody here fits ${role?.name ?? 'this role'}. Add people who fit from the Cast Library, or show everyone.` : everyone ? 'Everyone in the project is on this slide.' : 'Everyone in the project is on a slide. Upload or add more from the Cast Library.'}</li>}</ul>}
+    {open && <footer className="se-tray-foot">
+      {slot && <button type="button" className="se-rail-action" onClick={() => fit.openRequirements(slot.role_id)}><Icon name="edit" />Requirements</button>}
+      <button type="button" className="se-rail-action" onClick={onPeople}><Icon name="upload" />Upload or add from Library</button></footer>}
   </section>;
 }

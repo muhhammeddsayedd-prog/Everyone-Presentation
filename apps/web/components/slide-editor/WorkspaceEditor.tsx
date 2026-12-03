@@ -112,7 +112,7 @@ export function WorkspaceEditor({ lane, base, project, workspace, actor, storage
     {top}{notice}
     <SlideEditor modeLabel={LANE_TITLE[lane]} drop={drop} hint={hint} shortcuts={CAST_SHORTCUTS}
       badge={page => { const comments = current ? pageComments(current, page) : 0; return comments ? `${comments} comment${comments === 1 ? '' : 's'}` : page.kind === 'pending' ? 'Open' : undefined; }}
-      below={({ page }) => <PeopleTray page={page} context={context} onPeople={() => setSheet('people')} />}
+      aside={({ page, collapsed, toggle }) => <PeopleTray page={page} context={context} onPeople={() => setSheet('people')} collapsed={collapsed} onToggle={toggle} />}
       railFooter={canWrite ? <div className="se-rail-actions"><button type="button" className="se-rail-action" onClick={() => setAddingRole(true)}><Icon name="plus" />Role</button></div> : undefined}
       layer={layer => <>
         {layer.page.kind === 'cover' && <CoverLayer key={`c:${lane}`} layer={layer} workspaceId={workspaceId} project={project} logos={logos} placed={{ agency: Boolean(workspace.agency_logo_asset_id), client: Boolean(workspace.logo_asset_id) }} onProjectSaved={onProjectSaved} />}
