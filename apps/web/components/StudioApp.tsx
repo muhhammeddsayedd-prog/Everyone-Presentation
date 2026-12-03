@@ -103,12 +103,14 @@ function StudioShell() {
   const isWorkspace = segments[0] === 'projects' && segments[2] === 'casting' && segments.length === 5;
   const scopeLabel = isWorkspace ? 'Casting' : destinations.find(item => pathname.startsWith(item.path))?.label ?? 'Studio';
   const environment = central ? 'Central Everyone workspace. Development and release verification are in progress.' : confirmedFixture ? 'Development workspace — synthetic records. Central business integration is unverified.' : 'Opening your workspace…';
+  // Signed out of the central workspace: the sign-in stage covers the viewport, and the shell is not rendered behind it.
+  if (central && !actor && !loading && !signingOut && !error) return <BusinessSignIn environment={{ label: 'Central workspace', detail: environment }} />;
   return <StudioTimeZoneProvider timeZone={session?.timezone}><RuntimeMode.Provider value={central ? 'supabase' : 'local_fixture'}><FrameSlotProvider value={slots}>
     <a className="skip-link" href="#main-content">Skip to content</a>
     <AppFrame layout={isWorkspace && actor ? 'workspace' : 'page'} environment={environment} setSlot={setTopSlot} setStepSlot={setStepSlot}
       top={<TopBar nav={actor ? <IconRail pathname={pathname} /> : null} recent={actor ? recent : []} environment={environment} status={central ? 'Release verification in progress' : confirmedFixture ? 'Development · synthetic records' : 'Opening workspace'}
         session={actor ? { name: actor.name, initials: initials(actor.name), signOutLabel: central ? 'Sign out' : 'Sign out of development session', onSignOut: signOut } : null} />}>
-      <main ref={mainRef} id="main-content" className="main-content" data-scope={scopeLabel} tabIndex={-1}>{loading || signingOut ? <Loading label="Opening Presentation Studio…" /> : error ? <ErrorNotice message={error} retry={() => setRefresh(value => value + 1)} /> : !actor ? (central ? <BusinessSignIn /> : <SessionGate actors={session?.actors ?? []} onSignedIn={setSession} />) : <Route pathname={pathname} segments={segments} isWorkspace={isWorkspace} central={central} actor={actor} storageOrigin={session?.storage_origin} onDirtyChange={dirtyChanged} />}</main>
+      <main ref={mainRef} id="main-content" className="main-content" data-scope={scopeLabel} tabIndex={-1}>{loading || signingOut ? <Loading label="Opening Presentation Studio…" /> : error ? <ErrorNotice message={error} retry={() => setRefresh(value => value + 1)} /> : !actor ? (central ? null : <SessionGate actors={session?.actors ?? []} onSignedIn={setSession} />) : <Route pathname={pathname} segments={segments} isWorkspace={isWorkspace} central={central} actor={actor} storageOrigin={session?.storage_origin} onDirtyChange={dirtyChanged} />}</main>
     </AppFrame>
   </FrameSlotProvider></RuntimeMode.Provider></StudioTimeZoneProvider>;
 }

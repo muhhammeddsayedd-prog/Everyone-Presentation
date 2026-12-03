@@ -1,0 +1,113 @@
+/* Signed-out stage, ported from Everyone Bidding (AUTH_PAGES_DESIGN.md, source 4b8a3ff): one box in the middle of a black
+   page, over the React Bits DotGrid. Tokens only, except the Google pill's black-on-white. Unlayered on purpose: the
+   .si-* namespace is self-contained and must not lose to element defaults in the base layer. */
+
+.si-stage {
+  --bi-card-line: #1d1d21;
+  --bi-paper: #f2f2ef;
+  position: fixed;
+  inset: 0;
+  z-index: 350;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: 24px 16px;
+  background: var(--color-bg, #000);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+/* Scoped under the stage: DotGrid.css (.dot-grid { position: relative }) loads after globals.css and would win a tie. */
+.si-stage .si-dots { position: fixed; inset: 0; }
+.si-glow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(34% 30% at 50% 46%, color-mix(in oklab, var(--color-accent) 22%, transparent), transparent 72%),
+    radial-gradient(70% 60% at 50% 120%, color-mix(in oklab, var(--color-accent) 10%, transparent), transparent 70%);
+}
+
+.si-box {
+  position: relative;
+  z-index: 1;
+  width: min(440px, 100%);
+  padding: 40px 36px 26px;
+  border: 1px solid var(--bi-card-line, var(--color-border));
+  border-radius: 32px;
+  background: color-mix(in oklab, var(--color-surface-1) 80%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  /* No large outer shadow: over the WebGL dots Chromium painted it as a hard-edged band on phones. The halo is .si-glow. */
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
+  text-align: center;
+}
+.si-box-in { display: grid; justify-items: center; gap: 18px; }
+.si-box-in > * { margin: 0; }
+.si-logo { width: auto; height: 52px; margin-bottom: 4px; }
+
+.si-title { font-size: 34px; line-height: 1.08; letter-spacing: -.03em; font-weight: var(--weight-medium, 500); text-wrap: balance; }
+.si-title .gradient-text { font-style: italic; font-weight: 700; padding-inline-end: .06em; }
+.si-sub { max-width: 320px; color: var(--color-text-muted); font-size: 15px; line-height: 1.5; }
+
+.si-google-wrap { width: 100%; margin-top: 6px; }
+.si-google {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  height: 56px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #000;
+  font: inherit;
+  font-size: 15px;
+  font-weight: var(--weight-semibold, 600);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--duration-fast, 120ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 120ms) var(--ease-standard, ease);
+}
+.si-stage .si-google, .si-stage .si-google:hover { color: #000; }
+.si-google:hover { background: var(--bi-paper, #f2f2ef); box-shadow: 0 0 0 5px color-mix(in oklab, var(--color-accent) 28%, transparent); }
+.si-google:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.si-google[aria-disabled="true"] { pointer-events: none; opacity: .5; }
+.si-google svg { flex: none; }
+
+.si-error {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in oklab, var(--color-danger) 40%, transparent);
+  border-radius: 18px;
+  background: var(--color-danger-soft);
+  color: var(--color-text-primary);
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-align: start;
+}
+
+.si-status { display: inline-flex; align-items: center; gap: 8px; color: var(--color-text-muted); font-size: 13px; }
+.si-spin {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  flex: none;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: si-spin .8s linear infinite;
+}
+@keyframes si-spin { to { transform: rotate(360deg); } }
+
+.si-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 10px; margin-top: 8px !important; color: var(--color-text-muted); font-size: 12.5px; }
+.si-env { display: inline-flex; align-items: center; gap: 7px; }
+.si-env::before { content: ""; width: 6px; height: 6px; border-radius: 9px; background: var(--color-info); }
+
+@media (max-width: 639px) {
+  .si-box { padding: 32px 22px 22px; border-radius: 28px; }
+  .si-title { font-size: 30px; }
+}

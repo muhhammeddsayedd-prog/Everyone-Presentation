@@ -86,8 +86,27 @@ test('the segmented fill follows the pressed option and the buttons keep their n
   }).toBeLessThanOrEqual(1);
 });
 
-test('the sign-in heading reveals word by word but reads as one sentence', async ({ page }) => {
+test('signed out, the sign-in stage covers the page with Google only and its heading reads as one sentence', async ({ page }) => {
   await mock(page, false);
+  let googleStarts = 0;
+  await page.route('**/api/auth/google', route => { googleStarts++; return route.fulfill({ json: { request_id: 'controlled-motion', data: { url: 'about:blank' } } }); });
   await page.goto('/projects');
-  await expect(page.getByRole('heading', { level: 1, name: 'Your casting workspace.', exact: true })).toBeVisible();
+  const stage = page.getByRole('region', { name: 'Sign in to Everyone Presentation Studio', exact: true });
+  await expect(stage.getByRole('heading', { level: 1, name: 'Sign in to Everyone Presentation Studio', exact: true })).toBeVisible();
+  await expect(stage.getByText('Use your everyone.film Google account.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(page.getByRole('navigation')).toHaveCount(0);
+  await expect(page.getByRole('banner')).toHaveCount(0);
+  // A non-https authorize URL is refused, so the button reports the failure instead of navigating.
+  await stage.getByRole('button', { name: 'Continue with Google', exact: true }).click();
+  await expect(stage.getByRole('alert')).toContainText('Google sign-in could not be started.');
+  expect(googleStarts).toBe(1);
+});
+
+test('a failed Google return shows the error on the sign-in stage', async ({ page }) => {
+  await mock(page, false);
+  await page.goto('/projects?auth=failed');
+  await expect(page.locator('#session-error')).toHaveAttribute('role', 'alert');
+  await expect(page.locator('#session-error')).toHaveText('Sign-in could not be completed. Continue with Google again in this browser.');
+  await expect(page.getByRole('button', { name: 'Continue with Google', exact: true })).toHaveAttribute('aria-describedby', 'session-error');
 });

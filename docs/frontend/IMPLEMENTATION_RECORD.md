@@ -345,7 +345,7 @@ Under `prefers-reduced-motion` nothing moves. The CSS kill switch in `base.css` 
 | `stagger` (callback ref) | AnimatedList | Projects table, Cast Library results, presentation series, processing jobs and batch strip, Review issues | Rows rise in once with a 30 ms step (capped at 12). Batches over 50 appear at once. |
 | `SegmentIndicator` | Glide Select / Segment Pulse (idea only) | Every `.segmented` group, the workspace step underline, the guest preference radio group | Reads `aria-pressed`, `aria-current` or the checked radio. The controls are unchanged. |
 | `AnimatedNumber` | Counter | Casting coverage (filled, Main chosen), Review group counts | The DOM text is always the real value. The outgoing value is a pseudo-element. Nothing moves on first render. |
-| `TextReveal` | BlurText / SplitText | Sign-in heroes (central and development), guest review title | The words stay plain text with their spaces, so the heading name is unchanged. |
+| `TextReveal` | BlurText / SplitText | Development sign-in hero, guest review title | The words stay plain text with their spaces, so the heading name is unchanged. |
 | `useRouteFade` | AnimatedContent / FadeContent | `<main>` on a pathname change | Opacity only, so fixed inline drawers keep viewport positioning. |
 | CSS (`styles/motion.css`) | — | Slide cross-fade, badge and save-status colour transitions, Shortlist star press, Cast Library portrait hover (1.02) | — |
 
@@ -361,6 +361,16 @@ Under `prefers-reduced-motion` nothing moves. The CSS kill switch in `base.css` 
 - under reduced motion there are no exit copies and no script animations;
 - the segmented fill follows the pressed option;
 - the revealed sign-in heading keeps its exact accessible name.
+- signed out of the central workspace, the sign-in stage covers the page (no top bar or navigation), offers Google only, keeps the heading name "Sign in to Everyone Presentation Studio", refuses a non-https authorize URL, and shows `?auth=failed` as an alert linked to the button.
+
+### Sign-in stage (owner exception, 2026-12-03)
+
+The owner asked for the central sign-in to match the Everyone Bidding stage exactly (`AUTH_PAGES_DESIGN.md`, source `everyone-bidding--onboarding` @ `4b8a3ff`), Google only, and chose to add `gsap` rather than port AnimatedContent. This screen alone is exempt from the "no WebGL, no runtime dependency" rules above.
+- `components/SignInStage.tsx` + `app/styles/sign-in.css`: full-viewport black stage, DotGrid (WebGL2), green halo, frosted box, logo `public/brand/everyone-lockup-ar.png`. `StudioApp` returns the stage instead of the shell when `mode === 'supabase'` and there is no actor.
+- `components/BusinessSignIn.tsx`: title with GradientText "Everyone", white Google pill in GlareHover (intro sweep). The email-link form is removed from this page; `/api/auth/sign-in` and the `/oauth/consent` email flow are unchanged.
+- `components/ui/{DotGrid,AnimatedContent,GradientText,GlareHover}.tsx/.css`: React Bits copies from the Bidding worktree. Only change: the render-time `settingsRef`/`callbacksRef` writes moved into a no-deps layout effect for `react-hooks/refs`.
+- Dependency: `gsap` 3.15.1 (exact) in `apps/web/package.json`.
+- Evidence (2026-12-03, local `next dev` test server, mocked session): `npm run typecheck` clean; eslint clean on changed files; `motion-ui.spec.ts` 5/5 and `oauth-consent.spec.ts` 8/8 pass; screenshots at 1440×900 and 390×844 checked for intro ripple, rise-in, glare sweep, pointer tint, error box and reduced motion. Real Google round-trip not exercised.
 
 ## Backend dependencies for Codex
 
