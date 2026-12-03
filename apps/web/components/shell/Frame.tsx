@@ -26,15 +26,17 @@ export function FramePortal({ slot, children }: { slot: FrameSlot; children: Rea
   return target ? createPortal(children, target) : null;
 }
 
-export const destinations: { path: string; label: string; icon: IconName }[] = [
+export const destinations: { path: string; label: string; icon: IconName; iconOnly?: boolean }[] = [
+  { path: '/home', label: 'Home', icon: 'home', iconOnly: true },
   { path: '/projects', label: 'Projects', icon: 'projects' }, { path: '/library/cast', label: 'Cast Library', icon: 'people' },
   { path: '/presentations', label: 'Presentations', icon: 'slides' }, { path: '/processing', label: 'Processing', icon: 'processing' },
   { path: '/settings', label: 'Settings', icon: 'settings' },
 ];
 
 /** One navigation entry. The label is visible text and the link's accessible name; the icon shows on phones. */
-export function RailLink({ href, icon, current, children }: { href: string; icon: IconName; current?: 'page' | 'step'; children: ReactNode }) {
-  return <Link className="rail-link" href={href} aria-current={current}>
+export function RailLink({ href, icon, current, iconOnly, children }: { href: string; icon: IconName; current?: 'page' | 'step'; iconOnly?: boolean; children: ReactNode }) {
+  // Home is a round icon-only button at the start of the pill (owner reference, 2026-12-03); its name stays the link text.
+  return <Link className={iconOnly ? 'rail-link rail-home' : 'rail-link'} href={href} aria-current={current} data-tip={iconOnly ? String(children) : undefined}>
     {current && <motion.span layoutId="studio-nav-current" className="rail-current" transition={glide} aria-hidden="true" />}
     <Icon name={icon} /><span className="rail-label">{children}</span>
   </Link>;
@@ -44,7 +46,7 @@ export function RailLink({ href, icon, current, children }: { href: string; icon
 export function IconRail({ pathname }: { pathname: string }) {
   return <nav className="rail" aria-label="Main navigation">
     <ul className="rail-group">
-      {destinations.map(item => <li key={item.path}><RailLink href={item.path} icon={item.icon} current={pathname.startsWith(item.path) && !pathname.includes('/casting/') ? 'page' : undefined}>{item.label}</RailLink></li>)}
+      {destinations.map(item => <li key={item.path}><RailLink href={item.path} icon={item.icon} iconOnly={item.iconOnly} current={pathname.startsWith(item.path) && !pathname.includes('/casting/') ? 'page' : undefined}>{item.label}</RailLink></li>)}
     </ul>
   </nav>;
 }
@@ -61,11 +63,11 @@ export function AppFrame({ layout, environment, top, children, setSlot, setStepS
 }
 
 /** Brand lockup, environment label, the navigation pill, recent workspaces and the session. */
-export function TopBar({ nav, recent, environment, status, session }: { nav: ReactNode; recent: RecentWorkspace[]; environment: string; status: string;
+export function TopBar({ nav, recent, environment, status, session, help }: { nav: ReactNode; recent: RecentWorkspace[]; environment: string; status: string; help?: ReactNode;
   session: { name: string; initials: string; signOutLabel: string; onSignOut: () => void } | null }) {
   const router = useRouter();
   return <header className="frame-top">
-    <Link className="frame-brand" href="/projects">
+    <Link className="frame-brand" href="/home">
       <span className="brand-mark" aria-hidden="true">everyone<span>.</span></span>
       <span className="brand-product" aria-hidden="true">Presentation Studio</span>
       <span className="sr-only">Everyone Presentation Studio home</span>
@@ -73,6 +75,7 @@ export function TopBar({ nav, recent, environment, status, session }: { nav: Rea
     <div className="topbar-env" title={environment}><span className="status-dot" /><span>{status}</span></div>
     {nav}
     <div className="frame-top-end">
+      {help}
       {recent.length > 0 && <ActionMenu label="Recent workspaces" align="end" triggerClassName="icon-button rail-button" trigger={<Icon name="history" />}
         items={[{ kind: 'label', label: 'Recent workspaces' }, ...recent.map(item => ({ label: item.name, onSelect: () => router.push(item.href) }))]} />}
       {session && <div className="session-control"><span className="user-initial" aria-hidden="true">{session.initials}</span><span className="user-name">{session.name}</span><button className="icon-button" aria-label={session.signOutLabel} data-tip={session.signOutLabel} data-tip-side="end" onClick={session.onSignOut}><Icon name="logout" /></button></div>}

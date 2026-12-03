@@ -326,6 +326,8 @@ Intent and assertions are unchanged.
 
 ## Motion
 
+> **Cycle 12 owner exception (2026-12-03):** Home's hero may use the sign-in stage's DotGrid and a one-time green sweep across the user's name (CSS, once on load). Reduced motion: still dots, plain green name. No other Home section uses React Bits effects.
+
 Motion follows `Design Elements/DESIGN.md` §7 and `docs/DESIGN_STYLE.md` §8:
 - durations of 120, 200 and 320 ms with the standard, enter and exit easings;
 - only transform, opacity and colour change;

@@ -33,6 +33,14 @@
   /* Ink ring drawn inside the link, on the white pill (green on white was 2.1:1; ink stays clear on the green current item too). */
   .rail-link:focus-visible { outline: 2px solid var(--bi-ink); outline-offset: -4px; box-shadow: none; }
   .rail-slot:empty { display: none; }
+  /* Home: a round icon-only button at the start of the pill (owner reference 2026-12-03). The green fill glides onto
+     it like any destination; the house lifts a little on hover and settles in when Home becomes current. */
+  .rail-link.rail-home { width: 40px; padding: 0; justify-content: center; }
+  .rail-link.rail-home svg { display: block; width: 19px; height: 19px; transition: transform var(--duration-base) var(--ease-standard); }
+  .rail-link.rail-home .rail-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .rail-link.rail-home:hover svg { transform: translateY(-1.5px); }
+  .rail-link.rail-home[aria-current] svg { animation: rail-home-settle var(--duration-slow) var(--ease-enter); }
+  @keyframes rail-home-settle { 0% { transform: scale(.82); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
 
   /* ---------- Project-frame band: workspace header and step bar ---------- */
   .frame-head { padding: 0 var(--gutter-lg); }
@@ -100,6 +108,11 @@
   .panel-scrim { position: fixed; inset: var(--topbar-height) 0 0 0; z-index: var(--z-drawer); background: var(--color-overlay); }
 
   /* ---------- Responsive ---------- */
+  /* Home + Help (cycle 12) widen the bar: keep the navigation pill whole with a long account name. */
+  @media (max-width: 1599px) {
+    .brand-product { display: none; }
+    .user-name { max-width: 130px; }
+  }
   @media (max-width: 1439px) {
     .brand-product { display: none; }
     .rail-link { padding: 0 14px; }
@@ -130,6 +143,8 @@
     .rail-group li { flex: 1; min-width: 0; }
     .rail-link { flex: 1; min-width: 0; flex-direction: column; justify-content: center; gap: 2px; height: 52px; padding: 0 4px; font-size: 10.5px; }
     .rail-label { position: static; width: auto; height: auto; overflow: hidden; clip: auto; max-width: 100%; text-overflow: ellipsis; }
+    .rail-link.rail-home { width: auto; }
+    .rail-link.rail-home .rail-label { position: static; width: auto; height: auto; clip: auto; }
     .frame-head { padding: 0 var(--gutter); }
     .frame-top-slot { padding: var(--space-4) 0 var(--space-3); }
     .workspace-title h1 { font-size: 26px; }

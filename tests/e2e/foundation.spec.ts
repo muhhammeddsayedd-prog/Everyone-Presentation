@@ -123,5 +123,8 @@ test('acting-user scope is enforced in UI and direct requests', async ({ page })
   await page.getByRole('button', { name: 'Sign out of development session' }).click();
   await page.getByLabel('Development identity').selectOption(libraryViewer);
   await page.getByRole('button', { name: 'Enter development workspace' }).click();
+  // Signing in lands on Home (cycle 12); the narrower identity then finds no projects.
+  await expect(page).toHaveURL(/\/home$/u);
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Projects', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'No accessible projects.' })).toBeVisible();
 });

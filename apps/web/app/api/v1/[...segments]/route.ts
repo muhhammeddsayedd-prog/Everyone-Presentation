@@ -32,6 +32,9 @@ import { getAppearanceService } from '../../../../lib/appearance';
 import { handleAppearanceRequest, isAppearanceRoute } from '../../../../lib/appearance-http';
 import { getProfileService } from '../../../../lib/profile';
 import { handleProfileRequest, isProfileRoute } from '../../../../lib/profile-http';
+import { handleHomeRequest, handleOnboardingRequest, isHomeRoute, isOnboardingRoute } from '../../../../lib/home-http';
+import { getHomeService } from '../../../../lib/home';
+import { getOnboardingService } from '../../../../lib/onboarding';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -72,6 +75,8 @@ async function handle(request: Request, context: Context) {
     }
     if (method !== 'GET') requireSameOrigin(request, true);
     const actor = (await currentActor())!;
+    if (isHomeRoute(s)) return await handleHomeRequest(request, s, actor, await getHomeService(), requestId);
+    if (isOnboardingRoute(s)) return await handleOnboardingRequest(request, s, actor, await getOnboardingService(), mutation);
     if (isSettingsRoute(s)) return handleSettingsRequest(request, s, actor, await getSettingsService(), mutation);
     if (isReviewLinkRoute(s)) return await handleReviewLinkRequest(request, s, actor, await getReviewLinkService(), mutation);
     if (s[0] === 'jobs') return await handleJobRequest(request, s, actor, await getJobs(), mutation);

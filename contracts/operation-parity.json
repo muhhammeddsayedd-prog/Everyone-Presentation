@@ -894,6 +894,34 @@
           "http_source": "apps/web/lib/candidates-http.ts"
         }
       ]
+    },
+    {
+      "id": "home",
+      "label": "Home dashboard and guide progress (welcome, tutorials, checklist)",
+      "ui_sources": [
+        "apps/web/components/home/HomeView.tsx",
+        "apps/web/components/onboarding/useOnboarding.tsx"
+      ],
+      "operations": [
+        {
+          "operation": "get_home_overview",
+          "domain_symbol": "getHomeOverview",
+          "domain_source": "apps/web/lib/home.ts",
+          "http_source": "apps/web/lib/home-http.ts"
+        },
+        {
+          "operation": "get_onboarding",
+          "domain_symbol": "getOnboarding",
+          "domain_source": "packages/central/src/onboarding.ts",
+          "http_source": "apps/web/lib/home-http.ts"
+        },
+        {
+          "operation": "update_onboarding",
+          "domain_symbol": "updateOnboarding",
+          "domain_source": "packages/central/src/onboarding.ts",
+          "http_source": "apps/web/lib/home-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {
