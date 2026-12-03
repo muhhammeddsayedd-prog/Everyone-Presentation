@@ -146,7 +146,7 @@ test('former step addresses open the last presentation; roles, captions and note
   await page.getByRole('button', { name: 'Role: Father. Edit' }).click();
   await expect(page.getByRole('dialog', { name: 'Role Father' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: `Caption of ${NAMES[1]}. Edit name, age or height` }).click();
+  await page.getByRole('button', { name: `Caption of ${NAMES[1]}. Edit name or age` }).click();
   await expect(page.getByRole('dialog', { name: `Caption of ${NAMES[1]}` })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Slide note', exact: true })).toBeVisible();

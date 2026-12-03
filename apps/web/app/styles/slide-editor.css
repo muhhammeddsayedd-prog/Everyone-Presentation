@@ -200,11 +200,53 @@
 
   /* ---------- Presentation: reviewed chips, missing facts, pictures, scope ---------- */
   .se-person-layer { display: contents; }
-  .se-review { position: absolute; z-index: 2; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 99px; font: inherit; font-size: 11px; font-weight: var(--weight-semibold); cursor: pointer; }
-  .se-review .icon { width: 12px; height: 12px; }
-  .se-review-ok { border: 0; background: #00cd6d; color: #000; }
-  .se-review-no { border: 1.5px dashed #5f5f5b; background: #fff; color: #1f1f1d; }
-  .se-ghost-fact { transform: translateX(-50%); display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border: 1.5px dashed #b77f12; border-radius: 6px; background: #fff7e2; color: #6b4700; font-size: 11.5px; white-space: nowrap; }
+  /* One alerts icon per person (owner decision 2026-12-03): amber, top-right of the picture, only when something needs
+     attention. The count shows when there is more than one. */
+  .se-alert { position: absolute; z-index: 3; transform: translateX(-100%); display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px;
+    border: 1.5px solid #fff; border-radius: 99px; background: #f5a524; color: #1a1000; font: inherit; font-size: 11px; font-weight: var(--weight-semibold); line-height: 1;
+    box-shadow: 0 2px 8px rgb(0 0 0 / .35); cursor: pointer; transition: transform var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard); }
+  .se-alert:hover, .se-alert[aria-expanded="true"] { transform: translateX(-100%) scale(1.15); box-shadow: 0 0 0 4px rgb(245 165 36 / .35), 0 2px 10px rgb(0 0 0 / .4); }
+  .se-alert:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+  .se-alerts { display: grid; gap: 10px; margin: 4px 0 0; padding: 0; list-style: none; }
+  .se-alerts li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+  .se-alerts-dot { width: 8px; height: 8px; border-radius: 99px; background: #f5a524; }
+  .se-alerts li[data-kind="fit"] .se-alerts-dot { background: #ff7846; }
+  .se-alerts-text { display: grid; gap: 2px; min-width: 0; }
+
+  /* ---------- Add person (owner sketch 2026-12-03) ----------
+     Empty slot: a full "+" card. Otherwise a small "+" circle where the next person goes; hovering it opens a card of the
+     exact grid size while the drawn cards slide into the count + 1 layout (AddPersonSlot). */
+  .se-layer > .se-add { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+  .se-add > * { pointer-events: auto; }
+  .se-add-empty .se-plus { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 6px; transition: transform var(--duration-base) var(--ease-standard), background var(--duration-base) var(--ease-standard); }
+  .se-add-empty .se-plus:hover { transform: translateY(-3px); }
+  .se-plus-mark { display: inline-block; transition: transform 420ms cubic-bezier(.32,1.28,.48,1); }
+  .se-plus:hover .se-plus-mark, .se-plus[aria-expanded="true"] .se-plus-mark { transform: rotate(90deg) scale(1.12); }
+  .se-add-magnet { z-index: 2; }
+  .se-add-magnet-inner { width: 100%; height: 100%; }
+  .se-add-circle { display: grid; place-items: center; width: 100%; height: 100%; padding: 0; border: 1.5px solid #8b8b87; border-radius: 99px; background: #f4f4f2; color: #3f3f3c;
+    font: inherit; font-size: 20px; font-weight: 300; line-height: 1; box-shadow: 0 2px 10px rgb(0 0 0 / .18); cursor: pointer;
+    transition: transform 320ms cubic-bezier(.32,1.28,.48,1), opacity var(--duration-base) var(--ease-standard), background var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard); }
+  .se-add-circle > span { display: block; transition: transform 320ms cubic-bezier(.32,1.28,.48,1); }
+  .se-add-circle:hover { border-color: #00a85a; background: #e6faf0; color: #00894a; }
+  .se-add-circle:hover > span { transform: rotate(90deg); }
+  .se-add-circle:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
+  /* Open: the circle hands over to the card (it stays as the invisible hover anchor so the preview does not flicker). */
+  .se-add[data-open] .se-add-circle { opacity: 0; transform: scale(1.8); }
+  .se-add-ghost { transition: transform 520ms cubic-bezier(.32,1.28,.48,1), opacity 240ms var(--ease-standard); transform-origin: center; }
+  .se-add-card { display: grid; place-content: center; justify-items: center; gap: 6px; width: 100%; height: 100%; padding: 0; border: 2px dashed #00a85a; border-radius: 6px;
+    background: rgb(0 205 109 / .1); color: #00894a; font: inherit; cursor: pointer; transition: background var(--duration-fast) var(--ease-standard); }
+  .se-add-card:hover, .se-add-card[aria-expanded="true"] { background: rgb(0 205 109 / .18); }
+  .se-add-card-mark { font-size: clamp(24px, 3.2vw, 48px); font-weight: 300; line-height: 1; transition: transform 420ms cubic-bezier(.32,1.28,.48,1) 80ms; }
+  .se-add[data-open] .se-add-card-mark { transform: rotate(90deg); }
+  .se-add-card-label { font-size: clamp(11px, .9vw, 14px); font-weight: var(--weight-semibold); opacity: 0; transform: translateY(4px); transition: opacity 200ms var(--ease-standard) 160ms, transform 200ms var(--ease-standard) 160ms; }
+  .se-add[data-open] .se-add-card-label { opacity: 1; transform: none; }
+  /* While the page is previewed with one more person, the other handles step aside. */
+  .se-slide[data-adding] .se-layer > :not(.se-add):not(.se-popover):not(.se-drop-zone) { opacity: 0; pointer-events: none; transition: opacity var(--duration-fast) var(--ease-standard); }
+  .se-slide[data-adding] .se-layer .se-person-layer > * { opacity: 0; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .se-alert, .se-add-circle, .se-add-circle > span, .se-add-ghost, .se-add-card, .se-add-card-mark, .se-add-card-label, .se-plus-mark, .se-add-empty .se-plus { transition: none; }
+  }
   .se-facts { display: grid; gap: 4px; margin: 0; }
   .se-facts div { display: grid; grid-template-columns: 90px 1fr; gap: 8px; padding: 6px 10px; border: 1px solid var(--color-border); border-radius: 10px; font-size: 13px; }
   .se-facts dt { color: var(--color-text-muted); }

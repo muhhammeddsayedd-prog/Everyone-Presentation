@@ -15,6 +15,7 @@ Owner decision (2026-11-19): motion should be **expressive but purposeful**. Eve
 ## Not allowed
 
 - Confetti, parallax, cursor effects, WebGL backgrounds, autoplaying loops or decorative shimmer.
+  - Scoped exception (owner request, 2026-12-03): the slide editor's Add person control (`slide-editor/AddPersonSlot.tsx`) uses React Bits `Magnet` (a small pull of 6 px or less on the "+" circle) and `ClickSpark` (a burst on click). Both are off under reduced motion. Use them nowhere else.
 - Bounce on content. A small overshoot is fine only on a toggle knob or a toast.
 - Animating `width`, `height`, `top` or `left` directly. Use Motion `layout` instead, which works by transform.
 - Hiding content before script runs. Every entrance must start from rendered content.
@@ -37,3 +38,4 @@ Owner decision (2026-11-19): motion should be **expressive but purposeful**. Eve
 | `KpiNumber.tsx` | The first value counts up once (the React Bits CountUp idea, done as a CSS counter so the DOM text is always the real value); later changes roll (`AnimatedNumber`) |
 | `AnimatedNumber.tsx`, `SegmentIndicator.tsx`, `motion.ts` | Earlier Web Animations helpers. They are test-safe and still used |
 | `bits/` | Vendored React Bits sources (MIT + Commons Clause), kept close to upstream. A scoped ESLint exception covers their ref pattern |
+| `bits/ClickSpark.tsx`, `bits/Magnet.tsx` | React Bits (TS-CSS, fetched 2026-12-03), unchanged except the header. Only used by the slide editor's Add person control |

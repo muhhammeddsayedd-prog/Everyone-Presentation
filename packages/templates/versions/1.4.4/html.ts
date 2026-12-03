@@ -32,6 +32,8 @@ export const EDITORIAL_CSS = `
 .ef-deck .ef-t,.ef-deck .ef-runs,.ef-deck .ef-stack{position:absolute;box-sizing:border-box;margin:0;padding:0;border:0;white-space:pre;overflow:visible;letter-spacing:0;font-style:normal;text-transform:none;color:inherit;background:none}
 .ef-deck .ef-stack>.ef-t,.ef-deck .ef-stack>.ef-runs{position:relative;left:auto!important;top:auto!important}
 .ef-deck .ef-wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+.ef-deck .ef-clip{overflow:hidden;text-overflow:ellipsis}
+.ef-deck .ef-clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
 .ef-deck .ef-sep{font-size:${Math.round(COVER_SEPARATOR.scale * 10000) / 100}%;vertical-align:${COVER_SEPARATOR.raiseEm}em}
 .ef-deck [dir=auto]{unicode-bidi:plaintext}
 .ef-deck .ef-media{position:absolute;box-sizing:border-box;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;overflow:hidden}
@@ -56,7 +58,9 @@ export const PUBLIC_FONT_FACES: NonNullable<DeckAssets['fontFaces']> = [
 ];
 
 function textMarkup(element: TextElement, inStack = false) {
-  const attributes = [`class="ef-t ef-s-${element.style}${element.wrap ? ' ef-wrap' : ''}"`, `style="${place(element.box, !inStack)}${element.align && element.align !== 'left' ? `;text-align:${element.align}` : ''}"`];
+  const clamp = element.clamp ? (element.clamp > 1 ? `;-webkit-line-clamp:${Math.floor(element.clamp)}` : '') : '';
+  const classes = `ef-t ef-s-${element.style}${element.wrap ? ' ef-wrap' : ''}${element.clamp ? element.clamp > 1 ? ' ef-clamp' : ' ef-clip' : ''}`;
+  const attributes = [`class="${classes}"`, `style="${place(element.box, !inStack)}${element.align && element.align !== 'left' ? `;text-align:${element.align}` : ''}${clamp}"`];
   if (element.dir) attributes.push(`dir="${element.dir}"`); if (element.lang) attributes.push(`lang="${escape(element.lang)}"`);
   if (element.fit) attributes.push(`data-fit-field="${escape(element.fit)}"`); if (element.fit && element.owner !== undefined) attributes.push(`data-fit-source="${element.owner}"`); if (element.region) attributes.push('data-region=""');
   const body = element.separator === 'cap' ? element.text.split(COVER_SEPARATOR.token).map(escape).join(' <span class="ef-sep">|</span> ') : escape(element.text);

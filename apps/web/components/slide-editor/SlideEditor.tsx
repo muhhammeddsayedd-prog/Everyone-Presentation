@@ -16,6 +16,8 @@ import { useDraftDeck } from './useDraftDeck';
 export interface LayerContext {
   deck: StageDeck; page: StagePage; index: number; targets: SlideTargets | null;
   stage: { width: number; height: number }; goTo: (key: string) => void;
+  /** The drawn page (StageSlide's shadow root). Only the Add person preview touches it, and only with transient transforms. */
+  root?: ShadowRoot | null;
 }
 export interface RailDrop { accepts: (page: StagePage) => boolean; onDrop: (page: StagePage, payload: string) => void }
 export const DRAG_TYPE = 'application/x-eps-assignment';
@@ -119,9 +121,9 @@ function SaveStatus({ refreshing }: { refreshing: boolean }) {
 
 function SlideCanvas({ deck, rendered, page, index, onGo, goTo, layer }: { deck: StageDeck; rendered: RenderedDeck; page: StagePage; index: number; onGo: (next: number) => void; goTo: (key: string) => void; layer?: (context: LayerContext) => ReactNode }) {
   const box = useRef<HTMLDivElement>(null); const [targets, setTargets] = useState<SlideTargets | null>(null);
-  const [stage, setStage] = useState({ width: 0, height: 0 }); const [reveal, setReveal] = useState(false);
+  const [stage, setStage] = useState({ width: 0, height: 0 }); const [reveal, setReveal] = useState(false); const [root, setRoot] = useState<ShadowRoot | null>(null);
   const measure = useCallback((root: ShadowRoot) => {
-    const element = box.current; if (!element) return;
+    const element = box.current; if (!element) return; setRoot(root);
     const size = element.getBoundingClientRect(); setStage({ width: size.width, height: size.height });
     setTargets(buildTargets(collectHits(root, element), deck.review.slides));
   }, [deck]);
@@ -142,7 +144,7 @@ function SlideCanvas({ deck, rendered, page, index, onGo, goTo, layer }: { deck:
     <button type="button" className="se-nav se-nav-prev" aria-label="Previous slide" disabled={index === 0} onClick={() => onGo(index - 1)}><Icon name="chevron-left" /></button>
     <div ref={box} className="se-slide" data-reveal={reveal || undefined}>
       <StageSlide deck={deck} rendered={rendered} index={index} label={label} onRender={measure} />
-      {layer && stage.width > 0 && <div className="se-layer">{layer({ deck, page, index, targets, stage, goTo })}</div>}
+      {layer && stage.width > 0 && <div className="se-layer">{layer({ deck, page, index, targets, stage, goTo, root })}</div>}
     </div>
     <button type="button" className="se-nav se-nav-next" aria-label="Next slide" disabled={index >= deck.pages.length - 1} onClick={() => onGo(index + 1)}><Icon name="chevron-right" /></button>
     <span className="se-count" aria-hidden="true">{index + 1} / {deck.pages.length}</span>

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildTargets, plusCell, type RawHit } from '../../apps/web/components/slide-editor/hit-map.ts';
+import { buildTargets, nextCellPlan, type PersonTarget, type RawHit } from '../../apps/web/components/slide-editor/hit-map.ts';
+import { GRID_PAGE_CAPACITY, slotGrid } from '../../packages/templates/versions/1.4.4/layouts.ts';
 import { referenceReview } from '../fixtures/reference-review.ts';
 
 // Synthetic page measurements (stage pixels) for a slot slide with two people; synthetic review only.
@@ -43,10 +44,37 @@ test('a picture whose source is not on the review is ignored, never invented', (
   assert.equal(targets.people.length, 2);
 });
 
-test('the "+" card goes after the last card when it fits, otherwise nowhere', () => {
+test('a silhouette drawn for a person marks them as having no picture', () => {
   const targets = buildTargets(hits, review.slides);
-  assert.equal(plusCell(targets.people, 850), null, 'less than a third of a card left on an 850 px stage');
-  const narrow = plusCell(targets.people, 1000)!; assert.ok(narrow.w < 230 && narrow.w >= 230 / 3, 'a narrower + card in the remaining room');
-  assert.deepEqual(plusCell(targets.people, 1400), { x: 540 + 230 + 6 * 1400 / 1920, y: 150, w: 230, h: 330 });
-  assert.equal(plusCell([], 1400), null);
+  assert.deepEqual(targets.people.map(person => person.placeholder), [false, true]);
+});
+
+// Owner sketch 2026-12-03: the "+" sits where the next person goes and previews the template's own count + 1 grid.
+const STAGE = { width: 1280, height: 720 }; const K = STAGE.width / 1920;
+const drawn = (count: number): PersonTarget[] => slotGrid(count).cells.map((cell, n) => {
+  const [x, y, w, h] = cell.portrait.map(value => value * K);
+  return { source: n + 1, slide: review.slides[0], card: { x, y, w, h }, photo: { x, y, w, h }, name: null, details: null, label: null };
+});
+test('Add person plan: the ghost is exactly the next grid cell and every card moves to its count + 1 place', () => {
+  for (let count = 1; count < GRID_PAGE_CAPACITY; count += 1) {
+    const plan = nextCellPlan(drawn(count), STAGE)!; const next = slotGrid(count + 1);
+    const [x, y, w, h] = next.cells[count].portrait.map(value => value * K);
+    assert.deepEqual(plan.ghost, { x, y, w, h }, `ghost for ${count}`);
+    assert.equal(plan.moves.length, count);
+    plan.moves.forEach((move, n) => assert.equal(move.w, next.cells[n].portrait[2] * K, `same size for everyone at ${count}`));
+    assert.ok(plan.circle.x > 0 && plan.circle.x < STAGE.width && plan.circle.y > 0 && plan.circle.y < STAGE.height, `circle inside the slide at ${count}`);
+    assert.equal(plan.newRow, count === 6 || count === 12, `new row only when a row is full (${count})`);
+  }
+});
+test('Add person plan: same row → circle on the right edge of the last picture; full row → under the cast zone', () => {
+  const three = drawn(3); const plan = nextCellPlan(three, STAGE)!; const last = three[2].photo!;
+  assert.deepEqual(plan.circle, { x: last.x + last.w, y: last.y + last.h / 2 });
+  const six = nextCellPlan(drawn(6), STAGE)!;
+  assert.ok(six.circle.y > 1022 * K, 'below the cast zone, above the page edge');
+  assert.equal(six.circle.x, six.ghost!.x + six.ghost!.w / 2, 'under where the new row starts its next card');
+});
+test('Add person plan: a full page (18) or a non-grid template has no reflow preview; no people, no plan', () => {
+  const full = nextCellPlan(drawn(18), STAGE)!; assert.equal(full.ghost, null); assert.equal(full.full, true);
+  const older = nextCellPlan(drawn(2), STAGE, false)!; assert.equal(older.ghost, null); assert.equal(older.full, false);
+  assert.equal(nextCellPlan([], STAGE), null);
 });

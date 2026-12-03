@@ -39,9 +39,6 @@
   .se-req-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 10px; font-size: 12px; }
   .se-hidden-toggle { justify-self: start; margin-top: 6px; }
   .se-pop-body .se-hidden-toggle { display: inline-flex; }
-  /* Assigned people who no longer fit the role (editor only, never printed). */
-  .se-nofit { position: absolute; z-index: 3; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 99px; background: #ff7846; color: #1a0800;
-    font-size: 11px; font-weight: var(--weight-semibold); pointer-events: auto; box-shadow: 0 4px 14px -6px rgb(0 0 0 / .5); }
 
   /* Cast Library inside a project. */
   .cast-card-fit { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 0; color: #b3410e; }

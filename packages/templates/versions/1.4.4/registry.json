@@ -15,23 +15,23 @@
     },
     {
       "path": "packages/templates/versions/1.4.4/deck.ts",
-      "sha256": "fc05d494cf344c088d4319f4ad4ea1fdb8c7c009652bfba784ee3d2db252e61d",
-      "bytes": 4277
+      "sha256": "fab68b0743c7c206ed5ce89e767b66bad4ecb22fa45542b7782728c6f20cd765",
+      "bytes": 4405
     },
     {
       "path": "packages/templates/versions/1.4.4/layouts.ts",
-      "sha256": "67f08371bcee43b224f32e984b13ad6f0c3dbfa1864fcf6f542f8aa97845a49d",
-      "bytes": 31125
+      "sha256": "f76fab6b95ca199b5631fcd4b7b077d6014abf24c65ea23c642f44788817fdcc",
+      "bytes": 31148
     },
     {
       "path": "packages/templates/versions/1.4.4/compose-casting.ts",
-      "sha256": "54da95943588d582dafef451a2d743d8a0d245cdb7ac0172e3af95f291e8ee9a",
-      "bytes": 19136
+      "sha256": "eec1824deaf92faca832f98f87ad9458b4bf67adc534835a452deef83cc3b7bc",
+      "bytes": 19837
     },
     {
       "path": "packages/templates/versions/1.4.4/html.ts",
-      "sha256": "9bea1cef658247374465c81d1e42393b11664eed916045d1749d847de99c1982",
-      "bytes": 11933
+      "sha256": "8c37e55006c66245a742657b64d8504cccd11b3818a614aabcd20868ec7b1f75",
+      "bytes": 12299
     },
     {
       "path": "packages/templates/versions/1.4.4/render.ts",
@@ -147,5 +147,5 @@
   ],
   "font_license": "General Sans: ITF Free Font License 2.0 (apps/web/public/fonts/GeneralSans-LICENSE.txt) — self-hosted in this private application and embedded in its PDFs; files are unmodified and must not be redistributed. IBM Plex Sans Arabic: SIL OFL 1.1.",
   "font_substitution": "Geeza Pro (source Arabic dialogue face) is an Apple system font that cannot be bundled; IBM Plex Sans Arabic is the declared Arabic fallback. Latin text uses the source General Sans faces.",
-  "content_sha256": "8a250f8d8b5e2a7298ea49f8f666657e15da627a8c56908740b535cfe63aa3a8"
+  "content_sha256": "fa226dee09cfca83510f70b453d0aab9086ecc617a0b8d46528017121e433bc9"
 }

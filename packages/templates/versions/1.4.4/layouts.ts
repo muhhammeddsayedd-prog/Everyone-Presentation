@@ -189,7 +189,7 @@ export function castGrid(portraits: Portrait[]): DeckElement[] {
     const caption = portrait.caption; if (!caption) return elements;
     const items: TextElement[] = [];
     const [cx, cy, cw] = cell.caption;
-    if (caption.name) items.push(text(box(cx, cy, cw, lineBox(tier.name, tier.nameLines)), tier.name, caption.name, { align: 'center', wrap: tier.nameLines > 1, dir: 'auto', fit: 'presentation.caption_name', owner: portrait.owner }));
+    if (caption.name) items.push(text(box(cx, cy, cw, lineBox(tier.name, tier.nameLines)), tier.name, caption.name, { align: 'center', wrap: tier.nameLines > 1, clamp: tier.nameLines, dir: 'auto', fit: 'presentation.caption_name', owner: portrait.owner }));
     if (caption.details) items.push(text(box(cx, 0, cw, lineBox(tier.caption)), tier.caption, caption.details, { align: 'center', dir: 'auto', fit: 'presentation.caption_details', owner: portrait.owner }));
     if (items.length) elements.push({ kind: 'stack', box: cell.caption, items, gaps: items.slice(1).map(() => 0) });
     return elements;

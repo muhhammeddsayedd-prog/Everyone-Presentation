@@ -51,6 +51,46 @@ test('the + card adds someone from the project to this slot', async ({ page }) =
   expect(model.writes.filter(write => write.method === 'POST' && write.path.endsWith('/assignments'))).toHaveLength(1);
 });
 
+test('hovering + previews one more person: a card of the same size while the others make room', async ({ page }) => {
+  const model = await studio(page); await page.goto(cast); await openSlot(page, /Father/);
+  const plus = page.getByRole('button', { name: 'Add person to Father' });
+  const photos = page.locator('.se-slide .stage-slide-canvas :is(.ef-role-frame, .ef-role-placeholder)');
+  const before = await photos.first().boundingBox();
+  await plus.hover();
+  const ghost = page.locator('.se-add[data-open] .se-add-card');
+  await expect(ghost).toBeVisible();
+  await page.waitForTimeout(800);
+  const size = (await ghost.boundingBox())!; const after = (await photos.first().boundingBox())!;
+  expect(Math.abs(after.width - size.width)).toBeLessThan(2);
+  expect(Math.abs(after.height - size.height)).toBeLessThan(2);
+  expect(after.x).not.toBeCloseTo(before!.x, 0);
+  // Every card on the page shares the ghost's size and they all sit inside the slide.
+  const slide = (await page.locator('.se-slide').boundingBox())!;
+  for (const box of [...await Promise.all((await photos.all()).map(item => item.boundingBox())), size]) {
+    expect(Math.abs(box!.width - size.width)).toBeLessThan(2);
+    expect(box!.x).toBeGreaterThanOrEqual(slide.x - 1); expect(box!.x + box!.width).toBeLessThanOrEqual(slide.x + slide.width + 1);
+  }
+  // Leaving puts the page back.
+  await page.mouse.move(slide.x + 10, slide.y + 10);
+  await expect(page.locator('.se-add[data-open]')).toHaveCount(0);
+  await page.waitForTimeout(600);
+  expect((await photos.first().boundingBox())!.x).toBeCloseTo(before!.x, 0);
+  expect(model.errors).toEqual([]);
+});
+
+test('with reduced motion the preview still shows the next place, without animation or sparks', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const model = await studio(page); await page.goto(cast); await openSlot(page, /Father/);
+  await page.getByRole('button', { name: 'Add person to Father' }).hover();
+  await expect(page.locator('.se-add[data-open] .se-add-card')).toBeVisible();
+  const photos = page.locator('.se-slide .stage-slide-canvas :is(.ef-role-frame, .ef-role-placeholder)');
+  await expect.poll(() => photos.first().evaluate(element => (element as HTMLElement).style.transition)).toBe('none');
+  await page.getByRole('button', { name: 'Add person to Father' }).click();
+  await expect(page.getByRole('dialog', { name: 'Add person to Father' })).toBeVisible();
+  await expect(page.locator('canvas[aria-hidden="true"]')).toHaveCount(0);
+  expect(model.errors).toEqual([]);
+});
+
 test('remove asks first, keeps the person in the project and can be undone', async ({ page }) => {
   const model = await studio(page); await page.goto(cast); await openSlot(page, /Father/);
   await card(page, NAMES[1]).click();

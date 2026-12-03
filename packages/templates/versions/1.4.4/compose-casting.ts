@@ -71,16 +71,28 @@ export function captionHeight(measurements: string | null | undefined): string |
   if (match[1]) return match[1].replace(/[ ]+/gu, ' ');
   return match[3] ? `${match[2]} ${match[3]}` : match[2];
 }
-/** The 1.4.1 caption of one person: the name, then age and height on one line (each only when provided). */
-export function portraitCaption(fields: Pick<ReviewSlide['fields'], 'name_or_id' | 'age_or_range' | 'height_measurements'>): PortraitCaption | null {
-  const name = providedValue(fields.name_or_id); const details = [providedValue(fields.age_or_range), captionHeight(fields.height_measurements)].filter((value): value is string => value !== null);
-  return name === null && !details.length ? null : { name, details: details.length ? details.join(CAPTION_SEPARATOR) : null };
+const AGE_UNIT = String.raw`(?:\s*(?:y|yr|yrs|year|years)(?:\s+old)?\.?)?`;
+const AGE_SINGLE = new RegExp(String.raw`^(\d{1,3})${AGE_UNIT}$`, 'i');
+const AGE_RANGE = new RegExp(String.raw`^(\d{1,3})\s*(?:-|–|—|to)\s*(\d{1,3})${AGE_UNIT}$`, 'i');
+/** 1.4.4 age wording: "13", "34 years", "19 years old" → "N years old"; "25-30" → "25–30 years old"; anything else
+ * (a stated description) prints exactly as provided. Null when no age was provided. */
+export function formatAge(value: string | null | undefined): string | null {
+  const text = providedValue(value); if (text === null) return null;
+  const single = AGE_SINGLE.exec(text); if (single) return `${Number(single[1])} years old`;
+  const range = AGE_RANGE.exec(text); if (range) return `${Number(range[1])}–${Number(range[2])} years old`;
+  return text;
+}
+/** The 1.4.4 caption of one person (owner decision 2026-12-03): the name, then the age as "N years old". Height is
+ * no longer printed. Each line only when provided. */
+export function portraitCaption(fields: Pick<ReviewSlide['fields'], 'name_or_id' | 'age_or_range'>): PortraitCaption | null {
+  const name = providedValue(fields.name_or_id); const details = formatAge(fields.age_or_range);
+  return name === null && details === null ? null : { name, details };
 }
 export const CAPTION_SEPARATOR = ' | ';
 
 /** One portrait per person: the pinned project portrait (frame or photo, with its crop focus), else the first
  * selected frame; a deliberately empty picture or no picture at all draws the reference silhouette. Every person
- * is captioned with their name, age and height (1.4.1). */
+ * is captioned with their name and age (1.4.4). */
 function portrait(review: DeckReview, person: Person, label: string | null): Portrait {
   // Alt text names the person when a name was provided (never "Not provided").
   const context = review.presentation?.slides[person.source - 1]; const name = providedValue(person.slide.fields.name_or_id) ?? 'Unnamed person';

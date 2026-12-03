@@ -1,11 +1,14 @@
 import type { ReviewSlide } from '../../../../packages/domain/src/review-types';
+import { GRID_PAGE_CAPACITY, slotGrid } from '../../../../packages/templates/versions/1.4.4/layouts';
 
 /** A box in stage pixels, relative to the top-left of the drawn slide. */
 export interface Rect { x: number; y: number; w: number; h: number }
 /** One measured element of the drawn page. `source` is the template's 1-based index into review.slides. */
 export interface RawHit { kind: 'text' | 'media' | 'label'; field: string | null; source: number | null; rect: Rect; text?: string }
 /** Everything the editor can point at for one person on the page. */
-export interface PersonTarget { source: number; slide: ReviewSlide; card: Rect; photo: Rect | null; name: Rect | null; details: Rect | null; label: Rect | null }
+export interface PersonTarget { source: number; slide: ReviewSlide; card: Rect; photo: Rect | null; name: Rect | null; details: Rect | null; label: Rect | null;
+  /** The template drew the silhouette for this person: they have no picture. */
+  placeholder?: boolean }
 export interface FieldTarget { field: string; source: number | null; rect: Rect; text: string }
 /** `pending` is the empty-slot silhouette of a Pending page (a picture with no owner). `agencyLogo`/`clientLogo` are the
  * drawn cover logos, told apart by the template's alt text ("Agency logo" lower left, "Client logo" lower right). */
@@ -55,7 +58,7 @@ export function buildTargets(hits: RawHit[], slides: readonly ReviewSlide[]): Sl
     // The label of this card: drawn above the picture, centred over it, within 40% of the picture height.
     const label = labels.filter(hit => Math.abs(centreX(hit.rect) - centreX(photo)) <= photo.w / 2 && hit.rect.y + hit.rect.h <= photo.y + 2 && photo.y - (hit.rect.y + hit.rect.h) <= photo.h * 0.4)
       .sort((a, b) => b.rect.y - a.rect.y)[0]?.rect ?? null;
-    people.push({ source, slide, photo, name, details, label, card: union([label, photo, name, details]) });
+    people.push({ source, slide, photo, name, details, label, card: union([label, photo, name, details]), placeholder: media.field === 'placeholder' });
   }
   people.sort((a, b) => a.card.y - b.card.y || a.card.x - b.card.x);
   const fields = hits.filter(hit => hit.kind === 'text' && hit.field && !CAPTION_FIELDS.has(hit.field)).map(hit => ({ field: hit.field!, source: hit.source, rect: hit.rect, text: hit.text ?? '' }));
@@ -67,13 +70,25 @@ export function buildTargets(hits: RawHit[], slides: readonly ReviewSlide[]): Sl
   return { people, fields, logos, agencyLogo, clientLogo, pending };
 }
 
-/** Where the edit-only "+" card goes: right after the last card on its row, as wide as a card when there is room and
- * never narrower than a third of one; otherwise null (the editor then offers "+ Add person" beside the role name).
- * The printed layout is never reflowed for it. */
-export function plusCell(people: readonly PersonTarget[], pageWidth: number, gap = 6): Rect | null {
+/** The edit-only "Add person" control of a slot page with people on it (owner sketch, 2026-12-03).
+ * - `circle`: centre of the small "+" — on the right edge of the last picture, or, when the next person starts a new
+ *   row, in the strip under the cast zone below where that row will be. Always inside the slide.
+ * - `ghost`: the exact picture box the next person takes in the template's own grid for count + 1, so the preview card
+ *   always has the same size and shape as everyone else's.
+ * - `moves[i]`: where person i's picture goes in that grid (the preview slides the drawn cards there).
+ * `ghost` is null when the page is full (the next person starts another page) or the page is not a 1.4.4 grid. */
+export interface AddPlan { circle: { x: number; y: number }; ghost: Rect | null; moves: Rect[]; newRow: boolean; full: boolean }
+const PAGE_WIDTH = 1920; const PAGE_HEIGHT = 1080; const ZONE_BOTTOM = 1022;
+export function nextCellPlan(people: readonly PersonTarget[], stage: { width: number; height: number }, grid = true, size = 32): AddPlan | null {
   const last = people.at(-1); if (!last) return null;
-  const x = last.card.x + last.card.w + gap * (pageWidth / 1920);
-  const room = pageWidth * (1 - 46 / 1920) - x; const width = Math.min(last.card.w, room);
-  const height = Math.max(...people.filter(person => Math.abs(person.card.y - last.card.y) < 2).map(person => person.card.h));
-  return width >= last.card.w / 3 ? { x, y: last.card.y, w: width, h: height } : null;
+  const k = stage.width / PAGE_WIDTH; const scaled = ([x, y, w, h]: readonly number[]): Rect => ({ x: x * k, y: y * k, w: w * k, h: h * k });
+  const r = size / 2 + 2; const within = (x: number, y: number) => ({ x: Math.min(Math.max(x, r), stage.width - r), y: Math.min(Math.max(y, r), stage.height - r) });
+  const photo = last.photo ?? last.card; const edge = within(photo.x + photo.w, photo.y + photo.h / 2);
+  const count = people.length;
+  if (!grid || count >= GRID_PAGE_CAPACITY) return { circle: edge, ghost: null, moves: [], newRow: false, full: count >= GRID_PAGE_CAPACITY };
+  const now = slotGrid(count); const next = slotGrid(count + 1);
+  const ghost = scaled(next.cells[count].portrait); const moves = people.map((_, n) => scaled(next.cells[n].portrait));
+  const newRow = next.rows > now.rows;
+  const circle = newRow ? within(ghost.x + ghost.w / 2, ((ZONE_BOTTOM + PAGE_HEIGHT) / 2) * k) : edge;
+  return { circle, ghost, moves, newRow, full: false };
 }

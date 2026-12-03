@@ -26,6 +26,8 @@ export interface TextElement {
   kind: 'text'; box: Box; style: TypeStyle; text: string; align?: 'left' | 'center' | 'right';
   /** Single-line text never wraps; multi-line text wraps inside the fixed box. */
   wrap?: boolean; dir?: 'auto' | 'rtl'; lang?: string;
+  /** 1.4.4: at most this many lines; longer text ends in an ellipsis and never paints over the next line. */
+  clamp?: number;
   /** Fit-measured region. Its key is reported with the page's source slide. */
   fit?: string; region?: boolean;
   /** Captured slide this fit region belongs to, when a page shows several people. */

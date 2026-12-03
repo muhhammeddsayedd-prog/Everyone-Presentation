@@ -92,12 +92,12 @@ test('Project mode: + Cover note saves to the series, with Undo', async ({ page 
 
 test('Presentation mode: a caption edit is deck wording by default and never touches the Cast Library', async ({ page }) => {
   const model = await studio(page); await page.goto(mode('presentations')); await openSlot(page, /Father/);
-  await page.getByRole('button', { name: `Caption of ${NAMES[1]}. Edit name, age or height` }).click();
+  await page.getByRole('button', { name: `Caption of ${NAMES[1]}. Edit name or age` }).click();
   const dialog = page.getByRole('dialog', { name: `Caption of ${NAMES[1]}` });
   await expect(dialog.getByRole('radio', { name: /This deck’s wording/ })).toBeChecked();
   await dialog.getByLabel('Name', { exact: true }).fill('Synthetic A. Two');
   await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('button', { name: 'Caption of Synthetic A. Two. Edit name, age or height' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Caption of Synthetic A. Two. Edit name or age' })).toBeVisible();
   expect(model.writes.find(write => write.method === 'PATCH' && write.path === `/api/v1/assignments/${id(51)}`)?.body.slide_wording).toMatchObject({ name_or_id: 'Synthetic A. Two' });
   expect(model.writes.some(write => write.method === 'PATCH' && write.path.startsWith('/api/v1/candidates/'))).toBe(false);
   expect(await serious(page)).toEqual([]);
@@ -105,7 +105,7 @@ test('Presentation mode: a caption edit is deck wording by default and never tou
 
 test('Presentation mode: a Cast Library fact is an explicit choice', async ({ page }) => {
   const model = await studio(page); await page.goto(mode('presentations')); await openSlot(page, /Father/);
-  await page.getByRole('button', { name: `Caption of ${NAMES[1]}. Edit name, age or height` }).click();
+  await page.getByRole('button', { name: `Caption of ${NAMES[1]}. Edit name or age` }).click();
   const dialog = page.getByRole('dialog', { name: `Caption of ${NAMES[1]}` });
   await dialog.getByLabel('Age', { exact: true }).fill('32');
   await dialog.getByRole('radio', { name: /Cast Library fact/ }).check();
@@ -113,13 +113,22 @@ test('Presentation mode: a Cast Library fact is an explicit choice', async ({ pa
   await expect.poll(() => model.candidateFacts[1].age_or_range).toBe('32');
 });
 
-test('Presentation mode: Reviewed confirms facts from the chip on the picture', async ({ page }) => {
+test('Presentation mode: one alerts icon per picture; Reviewed confirms facts from it', async ({ page }) => {
   const model = await studio(page); await page.goto(mode('presentations')); await openSlot(page, /Father/);
-  await page.getByRole('button', { name: 'Facts not reviewed' }).click();
+  // Owner decision 2026-12-03: no chips on the cards, only a small icon that lists what needs attention.
+  await expect(page.getByRole('button', { name: 'Facts not reviewed' })).toHaveCount(0);
+  await expect(page.getByText('Height · Not provided')).toHaveCount(0);
+  const icon = page.getByRole('button', { name: new RegExp(`^\\d+ alerts? for ${NAMES[0]}$`) });
+  await expect(icon).toHaveAttribute('title', /Facts not reviewed/);
+  await icon.click();
+  const alerts = page.getByRole('dialog', { name: `Alerts · ${NAMES[0]}` });
+  await expect(alerts).toContainText('Facts not reviewed'); await expect(alerts).not.toContainText('Height');
+  await alerts.getByRole('button', { name: 'Review facts' }).click();
   const dialog = page.getByRole('dialog', { name: `Review facts · ${NAMES[0]}` });
   await expect(dialog).toContainText('does not approve the casting');
   await dialog.getByRole('button', { name: 'Mark reviewed' }).click();
-  await expect(page.getByRole('button', { name: 'Facts not reviewed' })).toHaveCount(0);
+  // Reviewed leaves the list; with nothing else to flag the icon goes away.
+  await expect(page.locator(`.se-alert[aria-label$="for ${NAMES[0]}"][title*="Facts not reviewed"]`)).toHaveCount(0);
   expect(model.writes.some(write => write.path.endsWith('/reviewed'))).toBe(true);
 });
 

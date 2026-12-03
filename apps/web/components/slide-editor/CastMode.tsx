@@ -15,7 +15,8 @@ import { useCommands, type Command } from './commands';
 import { fitView, partitionByFit, poolPicture, rolesFitKey, usePoolProfiles, useRoleFits, type FitMap, type FitView } from './cast-people';
 import { hasRoleCastFilters, parseRoleFit, roleFilterSummary, roleFitReason } from '../../../../packages/domain/src/role-cast-filters';
 import type { Role } from '../../../../packages/domain/src/specs-types';
-import { plusCell, type PersonTarget, type Rect } from './hit-map';
+import { nextCellPlan, type PersonTarget, type Rect } from './hit-map';
+import { AddPersonSlot } from './AddPersonSlot';
 import { Popover } from './Popover';
 import { DRAG_TYPE, type LayerContext, type RailDrop } from './SlideEditor';
 
@@ -84,15 +85,21 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
   const source = draft.source!; const { page, targets, stage } = layer;
   const [selected, setSelected] = useState<string | null>(null); const [picking, setPicking] = useState(false); const [moving, setMoving] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null); const [tool, setTool] = useState<string | null>(null);
+  // While someone is being added the previewed layout is held until the page redraws with them (or the add settles).
+  const [awaiting, setAwaiting] = useState<number | null>(null);
   const slotId = slotOf(page); const slot = slotId ? source.slots.find(row => row.id === slotId) ?? null : null;
+  const onPage = targets && slot ? targets.people.filter(target => target.slide.slot_id === slot.id).length : 0;
+  const holding = awaiting !== null && onPage === awaiting;
+  useEffect(() => { if (awaiting === null || commands.busy) return; const timer = setTimeout(() => setAwaiting(null), 1500); return () => clearTimeout(timer); }, [awaiting, commands.busy]);
   if (!slot || !targets) return null;
   const row = (target: PersonTarget) => target.slide.assignment_id ? source.assignments.find(item => item.id === target.slide.assignment_id) ?? null : null;
   const name = (target: PersonTarget) => target.slide.fields.name_or_id && !/^not provided$/iu.test(target.slide.fields.name_or_id) ? target.slide.fields.name_or_id : 'Unnamed person';
   const people = targets.people.filter(target => target.slide.slot_id === slot.id);
   const chosen = people.find(target => target.slide.assignment_id === selected) ?? null;
-  const plus = targets.pending ?? plusCell(people, stage.width);
-  const subtitle = targets.fields.find(field => field.field === 'presentation.subtitle')?.rect ?? null;
-  const fallback = !plus && subtitle ? { x: subtitle.x + subtitle.w + 12, y: subtitle.y + subtitle.h / 2 - 16, w: 150, h: 32 } : null;
+  // "+" only on the slot's last page: earlier pages are full (eighteen people) and continue there.
+  const lastPage = layer.deck.pages.filter(item => slotOf(item) === slot.id).at(-1)?.key === page.key;
+  const plan = !targets.pending && lastPage ? nextCellPlan(people, stage, layer.deck.template === '1.4.4') : null;
+  const anchor: Rect | null = targets.pending ?? (plan ? plan.ghost ?? { x: plan.circle.x - 16, y: plan.circle.y - 16, w: 32, h: 32 } : null);
   const slotOrder = source.assignments.filter(item => item.slot_id === slot.id).sort((a, b) => a.sort_order - b.sort_order).map(item => item.id);
   function reorder(dragged: string, before: string) {
     const after = slotOrder.filter(id => id !== dragged); const at = after.indexOf(before); if (at < 0) return;
@@ -144,10 +151,8 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
         onDrop={(event: DragEvent) => { setDragOver(null); const payload = event.dataTransfer.getData(DRAG_TYPE); if (!payload || !id) return; event.preventDefault();
           const data = JSON.parse(payload) as { assignmentId: string; slotId: string }; if (data.slotId === slot.id && data.assignmentId !== id) reorder(data.assignmentId, id); }} />;
     })}
-    {people.map(target => { const assignment = row(target); const view = assignment ? fitView(fit.fits, candidateOf(assignment.workspace_candidate_id), role) : null;
-      return view?.fits === false ? <span key={`nofit:${target.source}`} className="se-nofit" style={{ left: target.card.x + 8, top: target.card.y + 8 }} title={view.reason}>Doesn’t fit</span> : null; })}
-    {editable && (plus || fallback) && <button type="button" className={`se-hit ${plus ? 'se-plus' : 'se-plus-pill'}`} style={box((plus ?? fallback)!)} aria-label={`Add person to ${slot.label}`} aria-expanded={picking}
-      onClick={() => { setPicking(!picking); setSelected(null); setMoving(null); }}><span aria-hidden="true">+</span><span className="se-plus-label">Add person</span></button>}
+    {editable && anchor && <AddPersonSlot plan={plan} pending={targets.pending} people={people} root={layer.root} stage={stage} slotLabel={slot.label} picking={picking} hold={holding}
+      onPick={() => { setPicking(!picking); setSelected(null); setMoving(null); }} />}
     {chosen && <CardToolbar target={chosen} stage={stage} assignment={chosenRow} name={name(chosen)} slotLabel={slot.label} roleId={slot.role_id} context={context} tools={chosenTools} openTool={tool}
       onTool={key => { setTool(tool === key ? null : key); setMoving(null); }}
       onProfile={() => { const pool = source.pool.find(item => item.id === chosenRow?.workspace_candidate_id); if (pool) onProfile(pool.candidate_id); }}
@@ -156,8 +161,8 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
     {chosen && openTool && <Popover key={openTool.key} anchor={chosen.photo ?? chosen.card} bounds={stage} label={`${openTool.label} · ${name(chosen)}`} onClose={() => setTool(null)} width={420}>
       {openTool.render(() => setTool(null))}
     </Popover>}
-    {picking && (plus || fallback) && <Popover anchor={(plus ?? fallback)!} bounds={stage} label={`Add person to ${slot.label}`} onClose={() => setPicking(false)} width={420}>
-      <PeoplePicker context={context} roleId={slot.role_id} slotId={slot.id} slotLabel={slot.label} onDone={() => setPicking(false)} onPeople={onPeople} />
+    {picking && anchor && <Popover anchor={anchor} bounds={stage} label={`Add person to ${slot.label}`} onClose={() => setPicking(false)} width={420}>
+      <PeoplePicker context={context} roleId={slot.role_id} slotId={slot.id} slotLabel={slot.label} onDone={adding => { if (adding) setAwaiting(people.length); setPicking(false); }} onPeople={onPeople} />
     </Popover>}
     {moving && chosen && <Popover anchor={chosen.card} bounds={stage} label={`Move ${name(chosen)}`} onClose={() => setMoving(null)} width={360}>
       <MovePicker deck={layer} assignment={row(chosen)!} name={name(chosen)} fromLabel={slot.label} fromRole={slot.role_id} context={context} onDone={() => { setMoving(null); setSelected(null); }} />
@@ -211,7 +216,7 @@ function MovePicker({ deck, assignment, name, fromLabel, fromRole, context, onDo
 
 /** The people picker of the "+" card: people already in the project, or anyone in the Cast Library (added to the project
  * as they are placed). Uploads and project details open the People sheet. */
-function PeoplePicker({ context, roleId, slotId, slotLabel, onDone, onPeople }: { context: CastingContext; roleId: string; slotId: string; slotLabel: string; onDone: () => void; onPeople: () => void }) {
+function PeoplePicker({ context, roleId, slotId, slotLabel, onDone, onPeople }: { context: CastingContext; roleId: string; slotId: string; slotLabel: string; onDone: (adding?: boolean) => void; onPeople: () => void }) {
   const draft = useWorkspaceDraft()!; const commands = useCommands(); const confirm = useConfirm(); const fit = useFit(); const source = draft.source!;
   const lane = context.output;
   const [tab, setTab] = useState<'project' | 'library'>('project'); const [position, setPos] = useState<Position>(laneDefaultPosition(lane)); const [query, setQuery] = useState('');
@@ -232,14 +237,14 @@ function PeoplePicker({ context, roleId, slotId, slotLabel, onDone, onPeople }: 
   const checking = filtered && !fit.ready;
   async function add(poolId: string, label: string, view: FitView) {
     const override = await confirmFit(confirm, view, label, role); if (override === null) return;
-    onDone(); void commands.run(addPerson(context, roleId, slotId, poolId, position, label, slotLabel, override));
+    onDone(true); void commands.run(addPerson(context, roleId, slotId, poolId, position, label, slotLabel, override));
   }
   return <div className="se-pop-body se-picker"><h3>Add to {slotLabel}</h3>
     <RequirementsLine role={role} onEdit={() => { onDone(); fit.openRequirements(roleId); }} />
     {waiting.length > 0 && <section className="se-picker-waiting" aria-label={lane === 'final' ? 'In the Selection for this slot' : 'On the Shortlist for this slot'}>
       <p className="se-band-label">{lane === 'final' ? 'In the Selection for this slot' : 'On the Shortlist for this slot'}</p>
       <ul className="se-list se-people">{waiting.map(row => { const pool = source.pool.find(item => item.id === row.workspace_candidate_id); const picture = pool ? poolPicture(pool) : null; const label = poolName(row.workspace_candidate_id);
-        return <li key={row.id}><button type="button" className="se-list-item" disabled={commands.busy || !commands.canWrite} onClick={() => { onDone(); void commands.run(bringIntoLane(context, roleId, row, lane === 'final' ? (position === 'main' ? 'main' : 'backup') : null, label)); }}>
+        return <li key={row.id}><button type="button" className="se-list-item" disabled={commands.busy || !commands.canWrite} onClick={() => { onDone(true); void commands.run(bringIntoLane(context, roleId, row, lane === 'final' ? (position === 'main' ? 'main' : 'backup') : null, label)); }}>
           <span className="se-avatar">{picture ? <img src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : pool ? <CandidatePortrait candidateId={pool.candidate_id} name={label} /> : null}</span>
           <span className="se-person"><b>{label}</b><span className="small muted">{row.shortlist_included ? `In the Selection as ${WORD[row.position]}` : `On the Shortlist as ${WORD[row.position]}`}</span></span>
           <span className="se-add">{lane === 'final' ? `Make ${position === 'main' ? 'Main' : 'Backup'}` : 'Pick'}</span></button></li>; })}</ul>
@@ -286,7 +291,7 @@ function personDetails(facts: CandidateFacts | null | undefined) {
   return [facts.age_or_range, gender ? gender[0]!.toUpperCase() + gender.slice(1) : null, facts.height_measurements, facts.city, languages].filter(Boolean).join(' · ');
 }
 
-function LibraryResults({ query, context, role, slotId, slotLabel, position, onDone }: { query: string; context: CastingContext; role: Role | null; slotId: string; slotLabel: string; position: Position; onDone: () => void }) {
+function LibraryResults({ query, context, role, slotId, slotLabel, position, onDone }: { query: string; context: CastingContext; role: Role | null; slotId: string; slotLabel: string; position: Position; onDone: (adding?: boolean) => void }) {
   const commands = useCommands(); const confirm = useConfirm(); const [items, setItems] = useState<LibraryCandidate[]>([]); const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle'); const [error, setError] = useState('');
   const [showAll, setShowAll] = useState(false); const [hidden, setHidden] = useState<number | null>(null);
   const roleId = role?.id ?? ''; const filtersKey = JSON.stringify(role?.cast_filters ?? {}); const filtered = Boolean(role && hasRoleCastFilters(role.cast_filters));
@@ -306,7 +311,7 @@ function LibraryResults({ query, context, role, slotId, slotLabel, position, onD
     const name = candidate.facts.name ?? 'This person';
     const fit = candidate.role_fit ? parseRoleFit(candidate.role_fit) : null;
     const override = await confirmFit(confirm, { fits: filtered && fit ? fit.fits : null, reason: fit ? roleFitReason(fit) : '' }, name, role); if (override === null) return;
-    onDone();
+    onDone(true);
     void commands.run({ label: `Add ${name}`, done: `${name} added to the project and to ${slotLabel}.`, run: async send => {
       const poolId = candidate.membership?.workspace_candidate_id ?? (await send<WorkspaceCandidateAdded>(`library:${candidate.id}`, `/api/v1/workspaces/${encode(context.workspaceId)}/candidates`, 'POST',
         { candidate_id: candidate.id, slot_id: slotId, ...(override ? { override_requirements: true } : {}) })).id;

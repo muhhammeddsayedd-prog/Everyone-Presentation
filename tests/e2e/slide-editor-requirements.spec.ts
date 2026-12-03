@@ -23,8 +23,8 @@ test('the cast picker lists only people who fit the role; everyone else is one c
   await expect(page.getByRole('button', { name: `${NAMES[0]}, Option. Open actions` })).toBeVisible();
   const create = model.writes.find(write => write.method === 'POST' && write.path.endsWith('/assignments'));
   expect(create?.body).toMatchObject({ workspace_candidate_id: POOL[0], override_requirements: true });
-  // The placed person keeps an editor-only mark.
-  await expect(page.locator('.se-nofit')).toHaveText('Doesn’t fit');
+  // The placed person keeps an editor-only mark, inside their alerts icon.
+  await expect(page.getByRole('button', { name: new RegExp(`alerts? for ${NAMES[0]}$`) })).toHaveAttribute('title', /Doesn’t fit/);
   expect(model.errors).toEqual([]);
 });
 
