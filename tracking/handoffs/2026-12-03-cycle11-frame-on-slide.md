@@ -1,6 +1,8 @@
 # 2026-12-03 · Cycle 11 · Frame & picture on the slide
 
-Branch `cycle11/slide-editor` (worktree `D:/Everyone/Presentation/EPS-c11-slides`). The work is deployed only to the slides preview.
+Branch `cycle11/slide-editor` (worktree `D:/Everyone/Presentation/EPS-c11-slides`). Committed as e2835c81 and pushed. Deployed only to the slides preview.
+
+**Preview:** https://everyone-presentation-slides.vercel.app → dpl_DCj7uTv85aeQd37GvMcBqEjNTsao (pilot-h3kd3utk5), built from e2835c81 with `APP_BASE_URL` = the preview origin and `NEXT_PUBLIC_EPS_PREVIEW_GENERATION=off`. The stage receipt `2026-12-03T01-19-27-544Z-20b212a7` has 521 files and 0 private hits. Rollback: `vc alias set everyone-presentation-pilot-llscqszkr-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app --scope muhammed-abdelrahman`. The staging alias is untouched.
 
 ## Owner request (2026-12-03)
 - Automatic and manual framing of a person's picture should be reachable directly on the slide, from the card's action bar. Until now it was only in the candidate sheet.
