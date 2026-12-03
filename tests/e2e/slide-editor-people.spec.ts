@@ -124,3 +124,36 @@ test('Add manually saves the basics and profile choices, then adds the person to
   await expect(sheet.getByRole('tab', { name: /In this project/ })).toContainText('4');
   expect(model.errors).toEqual([]);
 });
+
+// Owner 2026-12-03: every upload lives behind one Uploads icon. It shows how many are running, celebrates when one
+// finishes, and opens a popup with the whole queue; the project list itself no longer shows upload rows.
+test('uploads live behind one animated icon with a popup; a finished job flips the icon to done', async ({ page }) => {
+  await people(page);
+  const JOB = id(70); let polls = 0; const stamp = '2026-12-03T00:00:00Z';
+  const row = (n: number, state: string, job: Record<string, unknown> | null) => ({ upload_id: id(60 + n), workspace_id: W, asset_id: id(50 + n), filename: `IMG_28${50 + n}.MP4`, size_bytes: 1000, mime_type: 'video/mp4',
+    target_candidate_id: null, created_at: stamp, upload_status: 'completed', state, job, candidate_id: null, workspace_candidate_id: null, candidate_outcome: null, membership_outcome: null });
+  await page.route('**/api/session', route => route.fulfill({ json: { request_id: 'synthetic-uploads', data: { mode: 'supabase', actor: { id: 'synthetic-c11-producer', name: 'Synthetic Producer',
+    capabilities: ['projects.read', 'workspaces.read', 'workspaces.write', 'cast.read', 'cast.write'], upload_purposes: ['candidate_video'], upload_maximum_bytes: 100 * 1024 * 1024 }, storage_origin: 'http://127.0.0.1', actors: [] } } }));
+  await page.route(`**/api/v1/workspaces/${W}/candidate-uploads**`, route => route.fulfill({ json: { request_id: 'synthetic-uploads', page: { next_cursor: null }, data: [
+    row(0, 'ready', null), row(1, 'ready', null),
+    row(2, 'processing', { id: JOB, status: 'running', stage: 'scan', error_code: null, retryable: false, row_version: 1, updated_at: stamp })] } }));
+  await page.route(`**/api/v1/jobs/${JOB}`, route => { polls += 1; route.fulfill({ json: { request_id: 'synthetic-uploads', data: { id: JOB, status: polls > 1 ? 'succeeded' : 'running', stage: 'scan', row_version: 2, updated_at: stamp, error: null } } }); });
+  const sheet = await openPeople(page);
+  const icon = sheet.getByRole('button', { name: /^Uploads: 1 in progress, 2 ready/ });
+  await expect(icon).toBeVisible();
+  await expect(sheet.locator('.upload-tray')).toHaveAttribute('data-mood', 'running'); // the first read is the baseline, not news
+  await expect(sheet.getByText('Your uploads in this project')).toBeHidden(); // closed popup: nothing in the list
+  await icon.click();
+  const popup = page.getByRole('dialog', { name: '1 file on the way' });
+  await expect(popup).toBeVisible();
+  for (const name of ['IMG_2850.MP4', 'IMG_2851.MP4', 'IMG_2852.MP4']) await expect(popup.getByText(name)).toBeVisible();
+  await expect(popup.getByText('Processing continues on the server if you leave this page.')).toBeVisible();
+  await popup.screenshot({ path: 'test-results/upload-tray-running.png' });
+  // The job finishes on the next poll: the icon celebrates and the counts move.
+  await expect(sheet.locator('.upload-tray[data-mood="done"]')).toBeVisible({ timeout: 10000 });
+  await expect(page.getByRole('dialog', { name: 'All caught up' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /^Uploads: 3 ready/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'All caught up' })).toBeHidden();
+  await expect(sheet.getByRole('button', { name: /^Uploads: 3 ready/ })).toBeFocused();
+});

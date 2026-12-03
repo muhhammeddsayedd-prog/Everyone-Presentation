@@ -12,6 +12,7 @@ import { CandidateProcessingIssues } from './CandidateProcessingIssues';
 import { CandidateFrameImage } from './CandidateFrameImage';
 import { CandidateResumableUploads, type UploadControls, type UploadTransfer } from './CandidateResumableUploads';
 import { CandidateUploadStatus } from './CandidateUploadStatus';
+import { UploadTray, type UploadSummary } from './UploadTray';
 import { ProjectPicture, pictureUrl } from './ProjectPicture';
 import { PortraitFramingEditor } from './PortraitFramingEditor';
 import { framingSubject, usePortraitFraming } from './workspace/usePortraitFraming';
@@ -52,12 +53,17 @@ export function WorkspaceCandidatesView({workspaceId,actor,storageOrigin,onDirty
   const [libraryOpened,setLibraryOpened]=useState(initial.library);const [manualOpen,setManualOpen]=useState(false);const [libraryRefresh,setLibraryRefresh]=useState(0);
   // Server-derived membership, patched locally after an add/removal so cards change without a reload.
   const [membership,setMembership]=useState<Record<string,string|null>>({});
-  // Uploading happens in place: "Upload new candidates" opens this panel at the top of the project list and the file
-  // chooser; each file then shows as a status row above the candidates until its person joins the list.
-  const [uploadOpen,setUploadOpen]=useState(false);const [transfers,setTransfers]=useState<UploadTransfer[]>([]);const uploadControls=useRef<UploadControls>(null);
+  // "Upload new candidates" opens the file chooser; the transfer queue and the server rows live in the Uploads popup,
+  // and each finished person joins the project list.
+  const [transfers,setTransfers]=useState<UploadTransfer[]>([]);const uploadControls=useRef<UploadControls>(null);
   const transferProgress=useMemo(()=>new Map(transfers.filter(item=>item.sessionId&&item.status==='paused').map(item=>[item.sessionId!,{offset:item.offset,size:item.size}])),[transfers]);
   const transfersChanged=useCallback((next:UploadTransfer[])=>setTransfers(current=>JSON.stringify(current)===JSON.stringify(next)?current:next),[]);
-  const [uploadToken,setUploadToken]=useState(0);const [processing,setProcessing]=useState<ReadonlySet<string>>(new Set());const [repairRevision,setRepairRevision]=useState(0);
+  const [uploadToken,setUploadToken]=useState(0);const [uploadSummary,setUploadSummary]=useState<UploadSummary|null>(null);const [catchToken,setCatchToken]=useState(0);const queuedRef=useRef(0);
+  const summaryChanged=useCallback((next:UploadSummary)=>setUploadSummary(current=>current&&JSON.stringify(current)===JSON.stringify(next)?current:next),[]);
+  // Files chosen in this tab that the server has not reserved yet; the icon "catches" each new batch.
+  const queuedLocal=transfers.filter(item=>item.status==='paused'&&!item.sessionId&&!item.needsFile).length;
+  useEffect(()=>{if(queuedLocal>queuedRef.current)setCatchToken(value=>value+1);queuedRef.current=queuedLocal;},[queuedLocal]);
+  const transferBytes=useMemo(()=>{const moving=transfers.filter(item=>item.busy);return moving.length?moving.reduce((sum,item)=>({offset:sum.offset+item.offset,size:sum.size+item.size}),{offset:0,size:0}):null;},[transfers]);const [processing,setProcessing]=useState<ReadonlySet<string>>(new Set());const [repairRevision,setRepairRevision]=useState(0);
   const itemsRef=useRef(items);useEffect(()=>{itemsRef.current=items;},[items]);
   const membershipRef=useRef(membership);useEffect(()=>{membershipRef.current=membership;},[membership]);
   const poolCompleteRef=useRef(false);useEffect(()=>{poolCompleteRef.current=!loading&&!error&&next===null;},[loading,error,next]);
@@ -86,9 +92,8 @@ export function WorkspaceCandidatesView({workspaceId,actor,storageOrigin,onDirty
   const presentIds=useMemo(()=>new Set(items.map(item=>item.id)),[items]);
   const processingChanged=useCallback((ids:ReadonlySet<string>)=>setProcessing(current=>current.size===ids.size&&[...ids].every(id=>current.has(id))?current:ids),[]);
   async function chooseTab(nextTab:Tab):Promise<boolean>{if(nextTab===tab)return true;if(tab==='library'&&!await confirmLeave({scope:'editor:library'}))return false;if(tab==='library')setLibraryTop(window.scrollY);setTab(nextTab);if(nextTab==='library'){setLibraryOpened(true);const top=libraryTop;requestAnimationFrame(()=>window.scrollTo({top}));}return true;}
-  /** Opens the upload panel in the project list and, in the same click, the file chooser. */
-  async function openUpload(){if(!await chooseTab('project'))return;setUploadOpen(true);uploadControls.current?.choose();requestAnimationFrame(()=>document.getElementById('project-upload-panel')?.scrollIntoView({block:'nearest'}));}
-  const uploadShown=uploadOpen||transfers.some(item=>item.busy||item.status==='paused');
+  /** Opens the file chooser; the chosen files run behind the Uploads icon (owner 2026-12-03). */
+  function openUpload(){uploadControls.current?.choose();}
   const tabProps=(value:Tab)=>({id:`candidates-tab-${value}`,role:'tab' as const,type:'button' as const,className:'cast-panel-action','aria-selected':tab===value,'aria-controls':`candidates-panel-${value}`,tabIndex:tab===value?0:-1,onClick:()=>void chooseTab(value)});
   const canCreate=canWrite&&!!actor.capabilities?.includes('cast.write');
   const openProfile=useCallback((candidateId:string)=>{if(onOpenProfile)onOpenProfile(candidateId);else router.push(`/library/cast/${candidateId}`);},[onOpenProfile,router]);
@@ -106,12 +111,18 @@ export function WorkspaceCandidatesView({workspaceId,actor,storageOrigin,onDirty
     }catch(reason){setError(`${candidate.name} was not removed: ${errorMessage(reason)}`);return false;}
   },[draft,workspaceId,confirm,onWorkspaceChanged]);
   const header=<div className="cast-panel-actions" aria-label="People in this project">
-    {canUpload&&<button type="button" className="cast-panel-action is-primary" aria-controls="project-upload-panel" aria-expanded={uploadShown} onClick={()=>void openUpload()}><Icon name="upload"/>Upload new candidates</button>}
+    {canUpload&&<button type="button" className="cast-panel-action is-primary" onClick={openUpload}><Icon name="upload"/>Upload new candidates</button>}
     <div className="cast-panel-tabs" role="tablist" aria-label="Candidate sources">
       {canWrite&&<button {...tabProps('library')}><Icon name="people"/>Choose from Library</button>}
-      <button {...tabProps('project')}><Icon name="check"/>In this project <span className="count">{items.length}{next?'+':''}</span>{dirty.upload&&<span className="badge badge-info">Uploading</span>}</button>
+      <button {...tabProps('project')}><Icon name="check"/>In this project <span className="count">{items.length}{next?'+':''}</span></button>
     </div>
     {canCreate&&<button type="button" className="cast-panel-action" aria-haspopup="dialog" aria-expanded={manualOpen} onClick={()=>setManualOpen(true)}><Icon name="plus"/>Add manually</button>}
+    {/* Owner 2026-12-03: the whole upload process lives behind one animated icon. Kept mounted so transfers keep
+        running and the chooser opens from the same click while the popup is closed. */}
+    <UploadTray summary={uploadSummary} queued={queuedLocal} bytes={transferBytes} canUpload={!!canUpload} catchToken={catchToken}>
+      {canUpload&&(validUploadMaximum?<CandidateResumableUploads key={`${actor.id}:${workspaceId}`} inline controls={uploadControls} workspaceId={workspaceId} actorId={actor.id} maximumBytes={uploadMaximum} storageOrigin={storageOrigin} onDirtyChange={uploadDirty} onItemsChange={transfersChanged} onReserved={()=>setUploadToken(value=>value+1)} onQueued={()=>setUploadToken(value=>value+1)}/>:<ErrorNotice message="The current video upload limit is unavailable. Reload your session before choosing videos."/>)}
+      <CandidateUploadStatus workspaceId={workspaceId} refreshToken={uploadToken} canRetry={!!actor.capabilities?.includes('operations.retry')} presentIds={presentIds} isMember={isMember} onResolved={uploadResolved} onProcessingChange={processingChanged} transfers={transferProgress} onSummaryChange={summaryChanged}/>
+    </UploadTray>
   </div>;
 
   return <section className="workspace-candidates" aria-busy={loading}>{retirement&&<RetirementUndo workspaceId={workspaceId} resourceId={retirement} label="project removal" canWrite={canWrite} disabled={Object.entries(dirty).some(([id,value])=>id!=='retirement-undo'&&value)} onDirtyChange={retirementDirty} onDismiss={()=>setRetirement(null)} onRestored={()=>{setRetirement(null);setUndoLocked(false);void load();onWorkspaceChanged();}}/>}<fieldset className="presentation-read-lock" disabled={loading||undoLocked} aria-label="Project candidate controls">
@@ -119,10 +130,7 @@ export function WorkspaceCandidatesView({workspaceId,actor,storageOrigin,onDirty
     {header}
     {error&&<ErrorNotice message={error} retry={retryRead}/>}
     <div id="candidates-panel-project" role="tabpanel" aria-labelledby="candidates-tab-project" hidden={tab!=='project'}>
-      {/* Kept mounted (hidden when closed) so transfers keep running and the chooser can open from the same click. */}
-      {canUpload&&<div id="project-upload-panel" className="project-upload-panel" hidden={!uploadShown}>{validUploadMaximum?<CandidateResumableUploads key={`${actor.id}:${workspaceId}`} inline controls={uploadControls} workspaceId={workspaceId} actorId={actor.id} maximumBytes={uploadMaximum} storageOrigin={storageOrigin} onDirtyChange={uploadDirty} onItemsChange={transfersChanged} onClose={()=>setUploadOpen(false)} onReserved={()=>setUploadToken(value=>value+1)} onQueued={()=>setUploadToken(value=>value+1)}/>:<ErrorNotice message="The current video upload limit is unavailable. Reload your session before choosing videos."/>}</div>}
       {canWrite&&<MediaRepairPanel workspaceId={workspaceId} revision={repairRevision} onApplied={result=>{setItems(current=>current.map(item=>result.applied.find(row=>row.id===item.id)??item));if(result.applied.length)onWorkspaceChanged();}}/>}
-      <CandidateUploadStatus workspaceId={workspaceId} refreshToken={uploadToken} canRetry={!!actor.capabilities?.includes('operations.retry')} presentIds={presentIds} isMember={isMember} onResolved={uploadResolved} onProcessingChange={processingChanged} transfers={transferProgress}/>
       {loading&&!items.length?<Loading label="Opening project candidates…"/>:!items.length&&!error?<div className="empty-state"><Icon name="people"/><h2>No candidates in this project</h2><p>Upload introduction videos, choose people from the Cast Library or add someone manually. Missing information is permitted.</p></div>
         :<><div className="candidate-list-head" aria-hidden="true"><span>Candidate</span><span>Project frames</span><span>Availability</span><span>Attention</span><span/></div><RevealList as="div" className="project-candidate-list">{items.map(item=><ProjectCandidate key={`${actor.id}/${item.id}/${item.row_version}/${readRevision}`} item={item} actor={actor} storageOrigin={storageOrigin} canWrite={canWrite} processing={processing.has(item.candidate_id)} open={openId===item.id} onOpenChange={value=>setOpenId(value?item.id:null)} onSaved={saved} onRemoved={removed} onDirtyChange={dirtyChanged} onTapeQueued={()=>setUploadToken(value=>value+1)}/>)}</RevealList></>}
       {next&&<div className="load-more"><button className="button" disabled={loading} onClick={()=>void load(next)}>Load more candidates</button></div>}

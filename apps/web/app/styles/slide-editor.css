@@ -495,7 +495,8 @@
 
 /* Cast panel header and the "Add manually" sheet (owner 2026-12-02). */
 @layer screens {
-  .cast-panel-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 0 0 18px; }
+  .cast-panel-actions { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 18px; }
+  .cast-panel-actions > .cast-panel-action, .cast-panel-tabs > .cast-panel-action { flex: 1 1 190px; }
   .cast-panel-tabs { display: contents; }
   .cast-panel-action { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 0 20px; border: 1.5px solid var(--color-border-strong); border-radius: 99px; background: var(--color-surface-1, #fff); color: var(--color-text-primary); font: inherit; font-size: 15px; font-weight: var(--weight-medium); cursor: pointer;
     transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard); }
@@ -685,4 +686,102 @@
   .se-sheet .config-panel .project-sheet .logo-card-eyebrow { background: #fff; }
   .se-sheet .config-panel .project-sheet .logo-card-stage { background-color: #fff; }
   @media (max-width: 640px) { .se-sheet .config-panel .project-sheet :is(.form-grid, .logo-card-pair) { grid-template-columns: minmax(0, 1fr); } }
+}
+
+/* Uploads icon + popup (owner 2026-12-03): every upload lives behind one round icon in the cast panel's action row.
+   Ring = live progress (bytes while transferring, a turning arc while the server processes), the ink badge = files
+   running, a green burst = something finished, an amber dot that shakes once = something needs attention. */
+@layer screens {
+  .upload-tray { flex: none; }
+  .upload-tray-button { position: relative; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: var(--color-surface-1, #fff); color: var(--bi-ink, #0b0b0c); cursor: pointer;
+    box-shadow: inset 0 0 0 1.5px var(--color-border-strong); transition: background-color .25s var(--ease-standard), color .25s var(--ease-standard), box-shadow .25s var(--ease-standard), transform .2s cubic-bezier(.34, 1.56, .64, 1); }
+  .upload-tray-button:hover { box-shadow: inset 0 0 0 1.5px var(--bi-ink, #0b0b0c); transform: translateY(-1px); }
+  .upload-tray-button:active { transform: scale(.94); }
+  .upload-tray-button:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
+  .upload-tray[data-open] .upload-tray-button, .upload-tray[data-mood="running"] .upload-tray-button { background: var(--bi-ink, #0b0b0c); color: #fff; box-shadow: none; }
+  .upload-tray[data-mood="done"] .upload-tray-button { background: var(--color-accent, #00cd6d); color: #000; box-shadow: 0 0 0 0 rgb(0 205 109 / .5); animation: upload-tray-glow 1.2s ease-out 1; }
+  .upload-tray[data-mood="attention"] .upload-tray-button { box-shadow: inset 0 0 0 1.5px var(--color-warning, #d98b00); }
+  .upload-tray-glyph { display: grid; place-items: center; }
+  .upload-tray-glyph .icon, .upload-tray-glyph svg { width: 20px; height: 20px; }
+  .upload-tray[data-mood="running"] .upload-tray-glyph { animation: upload-tray-lift 1.6s ease-in-out infinite; }
+  .upload-tray-glyph.is-catching { animation: upload-tray-catch .55s cubic-bezier(.34, 1.56, .64, 1) 1 !important; }
+  .upload-tray-check { display: grid; animation: upload-tray-pop .5s cubic-bezier(.34, 1.56, .64, 1) 1 both; }
+  .upload-tray-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; overflow: visible; }
+  .upload-tray-ring circle { fill: none; stroke-width: 3; }
+  .upload-tray-track { stroke: transparent; }
+  .upload-tray[data-mood="running"] .upload-tray-track { stroke: rgb(255 255 255 / .14); }
+  .upload-tray-arc { stroke: var(--color-accent, #00cd6d); stroke-linecap: round; transition: stroke-dashoffset .5s var(--ease-standard); }
+  .upload-tray-arc.is-spinning { transform-origin: 28px 28px; animation: se-spin 1.1s linear infinite; }
+  .upload-tray-count { position: absolute; top: -4px; right: -6px; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border: 2px solid var(--color-surface-1, #fff); border-radius: 99px; background: var(--color-accent, #00cd6d); color: #000; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; animation: upload-tray-pop .45s cubic-bezier(.34, 1.56, .64, 1) 1 both; }
+  .upload-tray-alert { position: absolute; bottom: 1px; right: 1px; width: 14px; height: 14px; border: 2px solid var(--color-surface-1, #fff); border-radius: 50%; background: var(--color-warning, #d98b00); animation: upload-tray-shake .6s ease-in-out 1; }
+  .upload-tray-burst { position: absolute; inset: 0; pointer-events: none; }
+  .upload-tray-burst i { position: absolute; top: 50%; left: 50%; width: 3px; height: 9px; margin: -4.5px 0 0 -1.5px; border-radius: 3px; background: var(--color-accent, #00cd6d); opacity: 0;
+    transform: rotate(calc(var(--n) * 45deg)) translateY(-30px); animation: upload-tray-ray .7s cubic-bezier(.2, .8, .2, 1) 1 both; animation-delay: .08s; }
+
+  /* The popup: ink header with dot texture and counts, paper body with the queue. Stays mounted while closed. */
+  .upload-tray-panel { position: absolute; top: calc(100% + 12px); right: 0; z-index: 30; display: flex; flex-direction: column; width: min(560px, 100%); max-height: min(72vh, 680px); overflow: hidden; border-radius: 28px; background: var(--bi-paper, #f4f3ef); color: var(--color-text-primary);
+    box-shadow: 0 30px 80px -20px rgb(0 0 0 / .45), 0 0 0 1px rgb(0 0 0 / .06); transform-origin: calc(100% - 28px) -8px;
+    visibility: hidden; opacity: 0; transform: translateY(-6px) scale(.94); pointer-events: none; transition: opacity .18s ease, transform .3s cubic-bezier(.34, 1.4, .64, 1), visibility 0s linear .3s; }
+  .upload-tray[data-open] .upload-tray-panel { visibility: visible; opacity: 1; transform: none; pointer-events: auto; transition: opacity .2s ease, transform .4s cubic-bezier(.34, 1.4, .64, 1), visibility 0s; }
+  .upload-tray-panel:focus { outline: none; }
+  .upload-tray-head { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 14px 12px; padding: 22px 22px 18px; background: var(--bi-ink, #0b0b0c); color: #fff; isolation: isolate; }
+  .upload-tray-head::before { content: ""; position: absolute; inset: 0; z-index: -1; background-image: radial-gradient(rgb(255 255 255 / .09) 1px, transparent 1.4px); background-size: 14px 14px; -webkit-mask-image: linear-gradient(120deg, transparent 30%, #000 100%); mask-image: linear-gradient(120deg, transparent 30%, #000 100%); }
+  .upload-tray-head::after { content: ""; position: absolute; top: -60px; right: -40px; z-index: -1; width: 200px; height: 200px; border-radius: 50%; background: radial-gradient(circle, rgb(0 205 109 / .28), transparent 65%); }
+  .upload-tray-head-text { display: grid; gap: 4px; min-width: 0; }
+  .upload-tray-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: rgb(255 255 255 / .6); }
+  .upload-tray-live { width: 7px; height: 7px; border-radius: 50%; background: rgb(255 255 255 / .35); }
+  .upload-tray[data-mood="running"] .upload-tray-live { background: var(--color-accent, #00cd6d); animation: upload-pulse 1.4s ease-in-out infinite; }
+  .upload-tray-head h3 { margin: 0; font-size: 22px; font-weight: var(--weight-semibold, 600); letter-spacing: -.02em; line-height: 1.15; }
+  .upload-tray-head p { margin: 0; font-size: 13px; color: rgb(255 255 255 / .62); }
+  .upload-tray-close { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 1px solid rgb(255 255 255 / .2); border-radius: 50%; background: transparent; color: #fff; cursor: pointer; transition: background-color .15s, transform .2s; }
+  .upload-tray-close:hover { background: rgb(255 255 255 / .1); transform: rotate(90deg); }
+  .upload-tray-close:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+  .upload-tray-close svg { width: 16px; height: 16px; }
+  .upload-tray-stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .upload-tray-stats li { display: grid; gap: 2px; padding: 10px 12px; border-radius: 16px; background: rgb(255 255 255 / .06); font-size: 12px; color: rgb(255 255 255 / .62); }
+  .upload-tray-stats strong { font-size: 22px; line-height: 1; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
+  .upload-tray-stats li[data-tone="ok"] strong { color: var(--color-accent, #00cd6d); }
+  .upload-tray-stats li[data-tone="warn"] strong { color: #ffb547; }
+  .upload-tray-meter { grid-column: 1 / -1; display: flex; gap: 3px; height: 5px; overflow: hidden; border-radius: 99px; }
+  .upload-tray-meter span { flex-basis: 0; min-width: 0; border-radius: 99px; transition: flex-grow .6s cubic-bezier(.2, .8, .2, 1); }
+  .upload-tray-meter span[data-tone="ok"] { background: var(--color-accent, #00cd6d); }
+  .upload-tray-meter span[data-tone="run"] { background: rgb(255 255 255 / .55); background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / .9), transparent); background-size: 60% 100%; background-repeat: no-repeat; animation: upload-tray-shimmer 1.4s linear infinite; }
+  .upload-tray-meter span[data-tone="warn"] { background: #ffb547; }
+  .upload-tray-body { display: grid; gap: 14px; min-height: 0; overflow: auto; padding: 16px; overscroll-behavior: contain; }
+  .upload-tray-empty { display: flex; align-items: center; gap: 10px; margin: 0; padding: 14px 16px; border: 1.5px dashed var(--color-border-strong); border-radius: 18px; color: var(--color-text-muted); font-size: 13.5px; }
+  .upload-tray-empty svg { width: 18px; height: 18px; flex: none; }
+
+  /* Inside the popup: the transfer queue card and the server rows as quiet cards with a state dot. */
+  .workspace-frame .upload-tray-panel .upload-tray-body .candidate-upload-inline { margin: 0; padding: 16px; border: 0; border-radius: 20px; background: var(--color-surface-1, #fff); box-shadow: 0 0 0 1px var(--color-border); }
+  .workspace-frame .upload-tray-panel .upload-tray-body .candidate-upload-inline .section-heading { gap: 10px; }
+  .workspace-frame .upload-tray-panel .upload-tray-body .candidate-upload-inline h3 { font-size: 15px; }
+  .workspace-frame .upload-tray-panel .upload-tray-body .candidate-upload-inline .section-heading p.small { display: none; }
+  .workspace-frame .upload-tray-panel .upload-tray-body .upload-queue:empty { display: none; }
+  .workspace-frame .upload-tray-panel .upload-tray-body .upload-queue progress, .workspace-frame .upload-tray-panel .upload-tray-body .upload-status-row progress { flex: 1 1 100%; height: 6px; border: 0; border-radius: 99px; overflow: hidden; background: var(--bi-paper-2, #e9e7e1); appearance: none; }
+  .workspace-frame .upload-tray-panel .upload-tray-body :is(.upload-queue, .upload-status-row) progress::-webkit-progress-bar { background: var(--bi-paper-2, #e9e7e1); }
+  .workspace-frame .upload-tray-panel .upload-tray-body :is(.upload-queue, .upload-status-row) progress::-webkit-progress-value { background: var(--color-accent, #00cd6d); border-radius: 99px; transition: width .3s var(--ease-standard); }
+  .workspace-frame .upload-tray-panel .upload-tray-body :is(.upload-queue, .upload-status-row) progress::-moz-progress-bar { background: var(--color-accent, #00cd6d); border-radius: 99px; }
+  .workspace-frame .upload-tray-panel .upload-tray-body .upload-status { margin: 0; border: 0; border-radius: 0; background: transparent; overflow: visible; }
+  .workspace-frame .upload-tray-panel .upload-tray-body .upload-status-head { padding: 0 4px 8px; }
+  .workspace-frame .upload-tray-panel .upload-tray-body .upload-status-list { gap: 8px; }
+  .workspace-frame .upload-tray-panel .upload-tray-body .upload-status-row { position: relative; padding: 12px 14px 12px 34px; border: 0; border-radius: 18px; background: var(--color-surface-1, #fff); box-shadow: 0 0 0 1px var(--color-border); }
+  .workspace-frame .upload-tray-panel .upload-tray-body .upload-status-row::before { content: ""; position: absolute; top: 19px; left: 15px; width: 8px; height: 8px; border-radius: 50%; background: var(--color-border-strong); }
+  .workspace-frame .upload-tray-panel .upload-tray-body .upload-status-row[data-state="ready"]::before { background: var(--color-accent, #00cd6d); animation: upload-tray-pop .4s cubic-bezier(.34, 1.56, .64, 1) 1 both; }
+  .workspace-frame .upload-tray-panel .upload-tray-body .upload-status-row:is([data-state="uploading"], [data-state="processing"])::before { background: var(--bi-ink, #0b0b0c); animation: upload-pulse 1.4s ease-in-out infinite; }
+  .workspace-frame .upload-tray-panel .upload-tray-body .upload-status-row:is([data-state="needs_attention"], [data-state="failed"])::before { background: var(--color-warning, #d98b00); }
+  .workspace-frame .upload-tray-panel .upload-tray-body .upload-status-row[data-state="failed"]::before { background: var(--color-danger, #d0342c); }
+  .workspace-frame .upload-tray-panel .upload-tray-body .upload-status-row[aria-busy="true"] .upload-status-name::before { content: none; }
+
+  @keyframes upload-tray-pop { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+  @keyframes upload-tray-lift { 0%, 100% { transform: translateY(1px); } 50% { transform: translateY(-2px); } }
+  @keyframes upload-tray-catch { 0% { transform: translateY(-10px) scale(.6); opacity: 0; } 60% { transform: translateY(2px) scale(1.15); opacity: 1; } 100% { transform: none; } }
+  @keyframes upload-tray-glow { 0% { box-shadow: 0 0 0 0 rgb(0 205 109 / .55); } 100% { box-shadow: 0 0 0 16px rgb(0 205 109 / 0); } }
+  @keyframes upload-tray-ray { 0% { opacity: 0; transform: rotate(calc(var(--n) * 45deg)) translateY(-22px) scaleY(.4); } 35% { opacity: 1; } 100% { opacity: 0; transform: rotate(calc(var(--n) * 45deg)) translateY(-40px) scaleY(1); } }
+  @keyframes upload-tray-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-3px) rotate(-8deg); } 40% { transform: translateX(3px) rotate(8deg); } 60% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
+  @keyframes upload-tray-shimmer { 0% { background-position: -100% 0; } 100% { background-position: 250% 0; } }
+  @media (max-width: 640px) { .upload-tray-panel { position: fixed; inset: auto 12px 12px; top: auto; width: auto; max-height: 80vh; } }
+  @media (prefers-reduced-motion: reduce) {
+    .upload-tray *, .upload-tray *::before, .upload-tray-button, .upload-tray-panel { animation: none !important; transition: none !important; }
+    .upload-tray-burst { display: none; }
+  }
 }

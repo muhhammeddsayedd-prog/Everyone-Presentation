@@ -9,6 +9,7 @@ import { m as motion } from 'motion/react';
 import { RevealList } from './motion/Reveal';
 import { listItem } from './motion/presets';
 import { isAutoMatched, uploadOutcomeText } from './upload-outcome';
+import type { UploadSummary } from './UploadTray';
 
 const ACTIVE = new Set(['uploading', 'processing']);
 const LABEL: Record<CandidateUploadRow['state'], string> = { uploading: 'Uploading', processing: 'Processing', ready: 'Ready', needs_attention: 'Needs attention', failed: 'Failed', cancelled: 'Cancelled', expired: 'Expired' };
@@ -37,11 +38,13 @@ type Props = {
   /** This tab's byte progress per upload session (upload_id), shown on rows the server still records as uploading. */
   transfers?: ReadonlyMap<string, { offset: number; size: number }>;
   pollMs?: number;
+  /** Counts by state for the Uploads icon (it animates on changes). */
+  onSummaryChange?: (summary: UploadSummary) => void;
 };
 
 /** Server-backed upload rows: restored after a refresh, polled until each job finishes. Leaving the screen
  * never cancels a server job; this only reads and, when permitted, retries a failed job. */
-export function CandidateUploadStatus({ workspaceId, refreshToken, canRetry, presentIds, isMember, onResolved, onProcessingChange, transfers, pollMs = 3000 }: Props) {
+export function CandidateUploadStatus({ workspaceId, refreshToken, canRetry, presentIds, isMember, onResolved, onProcessingChange, transfers, pollMs = 3000, onSummaryChange }: Props) {
   const [rows, setRows] = useState<CandidateUploadRow[]>([]);
   const [error, setError] = useState('');
   const [retrying, setRetrying] = useState<Record<string, string>>({});
@@ -90,6 +93,11 @@ export function CandidateUploadStatus({ workspaceId, refreshToken, canRetry, pre
     return () => { stopped = true; controller.abort(); if (timer) clearTimeout(timer); };
   }, [read, followJobs, refreshToken, pollToken, pollMs]);
   useEffect(() => { onProcessingChange?.(new Set(rows.filter(row => ACTIVE.has(row.state) && row.target_candidate_id).map(row => row.target_candidate_id!))); }, [rows, onProcessingChange]);
+  useEffect(() => {
+    if (!onSummaryChange) return;
+    const count = (state: CandidateUploadRow['state']) => rows.filter(row => row.state === state).length;
+    onSummaryChange({ uploading: count('uploading'), processing: count('processing'), ready: count('ready'), attention: count('needs_attention'), failed: count('failed') });
+  }, [rows, onSummaryChange]);
   async function retry(row: CandidateUploadRow) {
     if (!row.job) return;
     const intent = `${row.job.id}:${row.job.row_version}`; const key = retryKeys.current.get(intent) ?? crypto.randomUUID(); retryKeys.current.set(intent, key);
@@ -103,7 +111,7 @@ export function CandidateUploadStatus({ workspaceId, refreshToken, canRetry, pre
   if (!rows.length && !error) return null;
   const active = rows.filter(row => ACTIVE.has(row.state)).length;
   return <section className="upload-status" aria-labelledby="upload-status-heading">
-    <header className="upload-status-head"><h3 id="upload-status-heading">Your uploads in this project</h3><p className="small muted">{active ? `${active} in progress · ` : ''}Processing continues on the server if you leave this page.</p></header>
+    <header className="upload-status-head"><h3 id="upload-status-heading">Your uploads in this project</h3>{onSummaryChange ? null : <p className="small muted">{active ? `${active} in progress · ` : ''}Processing continues on the server if you leave this page.</p>}</header>
     {error && <div className="notice notice-error" role="alert"><p>Upload status could not be read: {error}</p></div>}
     <RevealList className="upload-status-list">{rows.map(row => {
       // Current membership: the row is shown in the project list, else what the project list knows (null = unknown).
@@ -111,7 +119,7 @@ export function CandidateUploadStatus({ workspaceId, refreshToken, canRetry, pre
       const outcome = uploadOutcomeText(row, member, row.candidate_id ? names[row.candidate_id] ?? null : null);
       const busy = Object.hasOwn(retrying, row.upload_id) && retrying[row.upload_id] === '';
       const transfer = transfers?.get(row.upload_id);
-      return <motion.li variants={listItem} key={row.upload_id} className="upload-status-row" aria-busy={ACTIVE.has(row.state) || undefined}>
+      return <motion.li variants={listItem} key={row.upload_id} className="upload-status-row" data-state={row.state} aria-busy={ACTIVE.has(row.state) || undefined}>
         <span className="upload-status-name" dir="auto">{row.filename ?? 'Introduction video'}</span>
         <span className={`badge badge-${TONE[row.state]}`}>{row.state === 'ready' ? <Icon name="check" /> : null}{LABEL[row.state]}</span>
         {row.state === 'uploading' && transfer && <span className="upload-status-progress"><progress value={transfer.offset} max={transfer.size} aria-label={`${row.filename ?? 'Introduction video'}: confirmed uploaded bytes`} /><span className="small muted">{Math.floor(transfer.offset * 100 / Math.max(transfer.size, 1))}% uploaded</span></span>}
