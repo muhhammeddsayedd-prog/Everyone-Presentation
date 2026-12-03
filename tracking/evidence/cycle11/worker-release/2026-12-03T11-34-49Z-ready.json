@@ -1,0 +1,89 @@
+{
+ "action": "ready",
+ "daemon": {
+  "context": {
+   "environment": "production",
+   "project": {
+    "id": "prj_I4SMkDzaDy0KHNgiF00v4Da5aLb6",
+    "name": "everyone-presentation-worker-pilot"
+   },
+   "team": {
+    "id": "team_gboXPxTevpCOZuaA8eY9PmR1",
+    "slug": "muhammed-abdelrahman"
+   }
+  },
+  "daemon": {
+   "config": {
+    "command": [
+     "/usr/local/bin/node",
+     "--import",
+     "tsx",
+     "/opt/eps/apps/worker/src/runtime-hosted.ts"
+    ],
+    "image": {
+     "requested": "vcr.vercel.com/muhammed-abdelrahman/everyone-presentation-worker-pilot/daemon@sha256:db7a2edb355985efdef67690a381a6c838ac01f7d7b0c9f295db7625cc4dbbd0",
+     "resolved": "vcr.vercel.com/muhammed-abdelrahman/everyone-presentation-worker-pilot/daemon@sha256:db7a2edb355985efdef67690a381a6c838ac01f7d7b0c9f295db7625cc4dbbd0"
+    },
+    "instances": {
+     "dub1": 1
+    },
+    "resources": {
+     "requests": {
+      "memory": "2048Mi"
+     }
+    },
+    "terminationGracePeriodSeconds": 300
+   },
+   "createdAt": "2026-10-31T00:29:21.835Z",
+   "deploymentId": "dpl_nSBQnzvPQbNEdzAJKqqyS7ehwcjS",
+   "instances": {
+    "desired": 1,
+    "items": [
+     {
+      "alive": true,
+      "id": "dmni_01m8xty0zsmnnryv8dh86v7e4s",
+      "image": "vcr.vercel.com/muhammed-abdelrahman/everyone-presentation-worker-pilot/daemon@sha256:db7a2edb355985efdef67690a381a6c838ac01f7d7b0c9f295db7625cc4dbbd0",
+      "lastCheckedAt": "2026-12-03T11:34:31.736Z",
+      "memoryMiB": 2048,
+      "region": "dub1",
+      "startedAt": "2026-12-03T11:34:14.798Z"
+     }
+    ],
+    "ready": 1,
+    "total": 1
+   },
+   "name": "worker",
+   "scope": {
+    "type": "target",
+    "value": "production"
+   },
+   "status": "ready",
+   "updatedAt": "2026-12-03T11:34:14.777Z"
+  },
+  "next": [
+   {
+    "command": "vercel daemons instances list worker --scope muhammed-abdelrahman --global-config C:/Users/iway/AppData/Roaming/xdg.data/com.vercel.cli --project prj_I4SMkDzaDy0KHNgiF00v4Da5aLb6",
+    "when": "List the daemon's instances"
+   }
+  ],
+  "regions": [
+   {
+    "alive": 1,
+    "configured": 1,
+    "desired": 1,
+    "ready": 1,
+    "region": "dub1"
+   }
+  ],
+  "scalingOverridden": false
+ },
+ "deployment": {
+  "created": 1796297651176,
+  "id": "dpl_nSBQnzvPQbNEdzAJKqqyS7ehwcjS",
+  "meta_run": "b0cb4f64-2098-447c-bbcd-185fb3f5c010",
+  "state": "READY"
+ },
+ "recorded_at": "2026-12-03T11:34:49.387502+00:00",
+ "result": "observed",
+ "schema_version": "eps-m08-worker-rollout.v1"
+}

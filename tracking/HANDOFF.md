@@ -1,5 +1,9 @@
 # Everyone Presentation Studio - current English-output handoff
 
+## Latest — 2026-12-03 Cycle 11 sheets + template 1.4.4 live (cycle11/slide-editor)
+
+Brief & sources accordion + upload card, centred Project & logos; m37 (1.4.4) and m37b (review_fit grant) live (history 82); worker dpl_nSBQnzvP (native a79fc0fb); default 1.4.4; slides preview dpl_6amr3H5h with Generate on (rollback pilot-jf2bcnai9). Signed-in Generate not yet verified. Details: [tracking/handoffs/2026-12-03-cycle11-sheets-and-generate.md](handoffs/2026-12-03-cycle11-sheets-and-generate.md).
+
 ## Latest — 2026-12-03 Cycle 12 Home dashboard + onboarding (cycle12/home)
 
 Home landing, nav Home button, dashboard, welcome guide, tutorials, ⓘ tips, /home + /me/onboarding API/MCP, m39 + m40 applied live (history 80); slides preview dpl_H7sCqDmn… (rollback pilot-75ygsklqm); merged into cycle11/slide-editor b9045f42. Next exact action: owner signs in on https://everyone-presentation-slides.vercel.app and checks Home, the welcome guide and the workspace tutorial. Details: [tracking/handoffs/2026-12-03-cycle12-home-onboarding.md](handoffs/2026-12-03-cycle12-home-onboarding.md).

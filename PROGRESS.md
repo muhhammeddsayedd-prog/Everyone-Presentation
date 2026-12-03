@@ -1,5 +1,10 @@
 # Everyone Presentation Studio - current English-output rollout
 
+## Cycle 11 — Sheets redesign and template 1.4.4 live (2026-12-03, branch cycle11/slide-editor)
+- Status: implemented_unverified. Brief & sources is a single-open accordion with an upload card. Project & logos is one centred column. e2e slide-editor 56/56.
+- Live: m37 (1.4.4) and m37b (review_fit grant) are applied, history 82. Worker dpl_nSBQnzvP (native a79fc0fb). The Studio default is 1.4.4. The slides preview is dpl_6amr3H5h with Generate on.
+- Next: owner runs a signed-in Generate on the preview. Handoff: tracking/handoffs/2026-12-03-cycle11-sheets-and-generate.md.
+
 ## Cycle 12 — Home dashboard and onboarding (2026-12-03, branch cycle12/home)
 - Status: released to the slides preview 2026-12-03 (dpl_H7sCqDmn…, pilot-jf2bcnai9; rollback pilot-75ygsklqm). m39 + m40 applied live (history 80). Merged into cycle11/slide-editor b9045f42 and pushed. Not yet checked signed in.
 - Built: every sign-in lands on /home; Home is the first entry of the navigation pill (round icon button); Home dashboard (needs you now, pulse, continue, guest review, processing, checklist, ⓘ tips); welcome guide; five workspace/library tutorials; Help menu; GET /home, GET/PATCH /me/onboarding with MCP parity (121 tools); m40 user_onboarding.
