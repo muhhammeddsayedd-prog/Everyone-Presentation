@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "5db27b872f6146e0cd5f9fc56cd8b5f6cab71b85c67460f2c0f4736b7ea82344",
+  "x-source-sha256": "794cb2f1caf939e0ec4b102bb8bfc4ae1e1f07839b00d9e5c6ad100484b63783",
   "$defs": {
     "Id": {
       "type": "string",
@@ -6632,7 +6632,8 @@
             "1.4.0",
             "1.4.1",
             "1.4.2",
-            "1.4.3"
+            "1.4.3",
+            "1.4.4"
           ]
         }
       },
