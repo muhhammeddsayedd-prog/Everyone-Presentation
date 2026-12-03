@@ -1,6 +1,6 @@
 # 2026-12-03 · Cycle 11 · Quiet cast cards and animated Add person
 
-Branch `cycle11/slide-editor` (worktree `D:/Everyone/Presentation/EPS-c11-slides`). The work is **not committed and not deployed**.
+Branch `cycle11/slide-editor` (worktree `D:/Everyone/Presentation/EPS-c11-slides`). Committed as e22d569b and pushed. Deployed to the slides preview only.
 
 ## Owner decisions (2026-12-03)
 - Each 1.4.4 cast card prints only the name and "N years old". Height is no longer printed on slides or PDFs, and it is not shown in the alerts either.
@@ -41,7 +41,7 @@ Branch `cycle11/slide-editor` (worktree `D:/Everyone/Presentation/EPS-c11-slides
 - Screenshots were taken locally (synthetic model) of the rest, hover, picker and alerts states.
 
 ## Not done / next
-1. The owner reviews. Then commit and deploy the slides preview from the branch head (recipe in the `slide-editor-cycle11` memory). Never deploy to the staging alias.
+1. Done 2026-12-03: https://everyone-presentation-slides.vercel.app → dpl_Hd3XBxsy… (pilot-llscqszkr), built from e22d569b. Rollback: `vc alias set everyone-presentation-pilot-2xt46dnhl-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app --scope muhammed-abdelrahman`. Staging alias untouched. Owner reviews on the preview with real data.
 2. Not yet checked with real data:
    - 4–6 people in one row, where the circle sits on the last picture's right edge near the slide margin;
    - 7+ people;
