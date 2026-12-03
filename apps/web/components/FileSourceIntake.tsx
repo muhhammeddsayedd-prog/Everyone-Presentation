@@ -8,6 +8,7 @@ import { ApiError, api } from './api';
 import { ErrorNotice } from './Feedback';
 import { captureFileSource, documentFileMetadata, FileSourceError, rebaseFileSource, runFileSource, type FileSourceRequest } from './file-source-intake';
 import { processingHref } from './processing-view';
+import { Icon } from './Icon';
 import type { SourceAccepted } from './source-intake';
 
 const phaseLabels = { reserving: 'Creating a private upload…', uploading: 'Uploading the original document…', verifying: 'Checking the stored document…',
@@ -22,7 +23,7 @@ export function FileSourceIntake({ spec, canWrite, uploadPurposes, storageOrigin
   const [selected, setSelected] = useState<File | null>(null); const [busy, setBusy] = useState(false); const [pending, setPending] = useState(false);
   const [needsReload, setNeedsReload] = useState(false); const [error, setError] = useState(''); const [status, setStatus] = useState('');
   const [accepted, setAccepted] = useState<SourceAccepted | null>(null);
-  const [hasRequest, setHasRequest] = useState(false);
+  const [hasRequest, setHasRequest] = useState(false); const [dragging, setDragging] = useState(false);
   const request = useRef<FileSourceRequest | null>(null); const active = useRef(false); const mounted = useRef(true);
   const controller = useRef<AbortController | null>(null);
   const allowed = canWrite && uploadPurposes.includes('specs') && Boolean(storageOrigin);
@@ -100,12 +101,22 @@ export function FileSourceIntake({ spec, canWrite, uploadPurposes, storageOrigin
     clearLocal(); setAccepted(null); setError(''); setStatus('Local file selection discarded. Any saved original remains private.');
   }
   return <div className="source-intake-form source-file-intake">
-    <div className="field"><label htmlFor={inputId}>Document source</label><input ref={input} id={inputId} className="file-input" type="file" tabIndex={-1}
+    <div className="field source-drop-field"><label htmlFor={inputId} className="sr-only">Document source</label><input ref={input} id={inputId} className="file-input" type="file" tabIndex={-1}
       accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
       disabled={!allowed || busy || hasRequest} aria-describedby={helpId} onChange={event => { const file = event.target.files?.[0]; if (file) choose(file); }} />
-      <p id={helpId} className="small muted">PDF, DOCX or UTF-8 text · up to 20 MiB. Save legacy .doc as DOCX. Scanned pages need vision processing; review the transcribed wording. If vision processing is unavailable, paste the brief.</p>
-      <div className="button-row"><button className="button button-small button-quiet" type="button" disabled={!allowed || busy || hasRequest} onClick={() => input.current?.click()}>Choose document</button>
-        {selected && <span className="small" dir="auto">{selected.name}</span>}</div></div>
+      {/* The whole card is the picker and the drop target (owner 2026-12-03: a full upload card, not a text button). */}
+      <button type="button" className="source-drop" data-empty={!selected || undefined} data-dragging={dragging || undefined} data-busy={busy || undefined}
+        disabled={!allowed || busy || hasRequest} aria-describedby={helpId} onClick={() => input.current?.click()}
+        onDragOver={event => { if (!allowed || busy || hasRequest) return; event.preventDefault(); setDragging(true); }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={event => { event.preventDefault(); setDragging(false); const file = event.dataTransfer.files?.[0]; if (file) choose(file); }}>
+        {selected ? <span className="source-drop-file"><span className="source-drop-doc" aria-hidden="true"><Icon name="file" /><b>{extension(selected.name)}</b></span>
+          <span className="source-drop-text"><strong dir="auto">{selected.name}</strong><small>{readableSize(selected.size)} · {hasRequest ? 'Ready to process' : 'Click or drop to replace'}</small></span></span>
+          : <span className="source-drop-empty"><span className="source-drop-stack" aria-hidden="true"><i>PDF</i><i>DOCX</i><i>TXT</i></span>
+            <span className="source-drop-plus" aria-hidden="true"><Icon name="upload" /></span>
+            <strong>Choose document</strong><small>or drop the brief here · PDF, DOCX or text up to 20 MiB</small></span>}
+      </button>
+      <p id={helpId} className="small muted">Save legacy .doc as DOCX. Scanned pages need vision processing; review the transcribed wording. If vision processing is unavailable, paste the brief.</p></div>
     {!allowed && <p className="small muted">Document uploads are not available with the current workspace access. Paste text or edit requirements manually.</p>}
     <p className="save-state" role="status" aria-live="polite">{busy ? status || 'Saving file request…' : pending ? 'File request unconfirmed' : status}</p>
     {manualEditsPending && <p className="small muted">Save or resolve the other requirement edits before submitting or reloading a source.</p>}
@@ -117,3 +128,5 @@ export function FileSourceIntake({ spec, canWrite, uploadPurposes, storageOrigin
     {accepted && <div className="notice" role="status"><p>Source request recorded.</p><Link className="button button-small" href={processingHref({ job: accepted.job_id })}>View accepted processing</Link></div>}
   </div>;
 }
+const extension = (name: string) => (/\.([a-z0-9]{1,5})$/i.exec(name)?.[1] ?? 'doc').toUpperCase();
+const readableSize = (bytes: number) => bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;

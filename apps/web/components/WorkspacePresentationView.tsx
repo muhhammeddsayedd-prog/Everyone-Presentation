@@ -216,7 +216,7 @@ function PresentationScope({ projectId, workspaceId, actor, initialOutput, reque
 
   const createForm = <div className="series-create">
     <button className={`button${series.length ? '' : ' button-primary'}`} type="button" disabled={!canCreate || locked || choicesLoading} onClick={() => void createSeries()}><Icon name="plus" />Start the {outputName(output)}</button>
-    {!canCreate && <p className="small">Creating a series requires presentation generation permission.</p>}
+    {!canCreate && <p className="small">{previewOnly ? 'Starting a presentation is available after release.' : 'Creating a series requires presentation generation permission.'}</p>}
     {audienceMissing && <div className="notice notice-warning" role="status" data-testid="audience-default-recovery"><p>No default review audience is set yet. Choose the Client audience as the default in Settings, then start the presentation here.</p>
       <span className="button-row"><Link className="button button-small" href="/settings#studio-defaults">Choose default audience in Settings</Link></span></div>}
   </div>;

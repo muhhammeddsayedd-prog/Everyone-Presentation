@@ -126,9 +126,9 @@ export function WorkspaceEditor({ lane, base, project, workspace, actor, storage
       <WorkspaceCandidatesView workspaceId={workspaceId} projectId={project.id} actor={actor} storageOrigin={storageOrigin} onDirtyChange={() => undefined} onWorkspaceChanged={workspaceChanged} onOpenProfile={setProfile} />
     </SideSheet>}
     {sheet === 'brief' && <SideSheet mode={LANE_TITLE[lane]} icon="file" title="Brief & sources" description="The brief, source documents, general instructions, roles and scenes. Changes show on the slides." onClose={() => { setSheet(null); draft?.refresh(true); }}>
-      <SpecsView workspaceId={workspaceId} projectId={project.id} canWrite={canWrite} uploadPurposes={actor.upload_purposes ?? []} storageOrigin={storageOrigin} onDirtyChange={() => undefined} onWorkspaceChanged={workspaceChanged} />
+      <SpecsView workspaceId={workspaceId} projectId={project.id} canWrite={canWrite} uploadPurposes={actor.upload_purposes ?? []} storageOrigin={storageOrigin} onDirtyChange={() => undefined} onWorkspaceChanged={workspaceChanged} inSheet />
     </SideSheet>}
-    {sheet === 'project' && <SideSheet mode={LANE_TITLE[lane]} icon="brief" title="Project & logos" description="The central project record and the logos on the cover." onClose={() => setSheet(null)}>
+    {sheet === 'project' && <SideSheet mode={LANE_TITLE[lane]} icon="brief" title="Project & logos" description="The central project record and the logos on the cover." size="medium" onClose={() => setSheet(null)}>
       <ProjectSheet project={project} logos={logos} onProjectSaved={onProjectSaved} />
     </SideSheet>}
     {sheet === 'generate' && <SideSheet mode={LANE_TITLE[lane]} icon="sparkle" title={`Generate · ${LANE_TITLE[lane]}`} description="Server checks and the layout measurement run with Generate. Saved versions never change." onClose={() => { setSheet(null); draft?.refresh(true); }}>

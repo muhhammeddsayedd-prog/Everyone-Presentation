@@ -14,6 +14,7 @@ import { SpecsProcessing } from './SpecsProcessing';
 import { RetirementUndo } from './RetirementUndo';
 import { useConfirm } from './ui/Confirm';
 import { StepFooter } from './workspace/StepFlow';
+import { AccordionSection } from './slide-editor/SheetAccordion';
 import { m as motion, useReducedMotion } from 'motion/react';
 import { glide, rise } from './motion/presets';
 import { RevealItem, RevealList } from './motion/Reveal';
@@ -87,14 +88,17 @@ function AddRole({ workspaceId, onCreated, onDirtyChange }: { workspaceId: strin
   </form>;
 }
 
-export function SpecsView({ workspaceId, projectId, canWrite, uploadPurposes = [], storageOrigin, onDirtyChange, onWorkspaceChanged }: {
+export function SpecsView({ workspaceId, projectId, canWrite, uploadPurposes = [], storageOrigin, onDirtyChange, onWorkspaceChanged, inSheet = false }: {
   workspaceId: string; projectId: string; canWrite: boolean; uploadPurposes?: readonly string[]; storageOrigin?: string; onDirtyChange: (dirty: boolean) => void; onWorkspaceChanged: () => void;
+  /** Inside the slide editor's side sheet: one collapsible chapter open at a time, no step navigation. */
+  inSheet?: boolean;
 }) {
   const confirm = useConfirm();
   const settled = useReducedMotion() === true;
   const [sceneCount, setSceneCount] = useState<number | null>(null);
   const [spec, setSpec] = useState<Spec | null>(null); const [roles, setRoles] = useState<Role[]>([]);
   const [ordering, setOrdering] = useState(false);
+  const [picked, setPicked] = useState<SheetChapter | null | 'auto'>('auto');
   const [cursor, setCursor] = useState<string | null>(null); const [loading, setLoading] = useState(true); const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(''); const [refresh, setRefresh] = useState(0);
   const [reordering, setReordering] = useState(false); const [orderPending, setOrderPending] = useState(false);
@@ -202,19 +206,15 @@ export function SpecsView({ workspaceId, projectId, canWrite, uploadPurposes = [
   if (loading) return <Loading label="Opening saved requirements…" />;
   if (!spec) return <ErrorNotice message={error || 'Requirements are unavailable.'} retry={reload} />;
   const orderBlocked = hasUnsaved || Boolean(cursor) || loadingMore || orderNeedsReload;
-  return <div className="specs-view">{retirement && <RetirementUndo workspaceId={workspaceId} resourceId={retirement.resourceId} label={retirement.label} canWrite={canWrite} disabled={otherEdits} onDirtyChange={retirementDirty} onDismiss={() => setRetirement(null)} onRestored={() => { setRetirement(null); setUndoLocked(false); setLoading(true); setRefresh(value => value + 1); onWorkspaceChanged(); }} />}
-    <fieldset className="presentation-read-lock" disabled={undoLocked}>{error && <ErrorNotice message={error} retry={() => void reload()} />}
-    <SectionJump sections={SPEC_SECTIONS} counts={{ 'specs-roles': roles.length, 'specs-scenes': sceneCount }} />
-    <div className="specs-layout">
-      <div className="specs-source stack-lg" id="specs-brief">
-        <SourceIntake key={`${workspaceId}/${spec.id}/${refresh}`} spec={spec} canWrite={canWrite} uploadPurposes={uploadPurposes} storageOrigin={storageOrigin} manualEditsPending={manualEditsPending} onDirtyChange={dirtyChanged} onLockChange={sourceLockChanged}
-          onPersisted={(saved, savedRoles, nextCursor) => { setSpec(saved); setRoles(savedRoles); setCursor(nextCursor); setSourceEpoch(value => value + 1); onWorkspaceChanged(); }} />
-        {spec.processing_job_id && <SpecsProcessing key={`${workspaceId}/${spec.id}/${spec.processing_job_id}`} workspaceId={workspaceId} specId={spec.id} jobId={spec.processing_job_id}
-          loadBlocked={hasUnsaved || sourceLocked || loadingMore} onReload={() => void reload()} />}
-      </div>
-      <div className="specs-editor stack-lg">
-        <div id="specs-general" className="specs-anchor"><Instructions key={`${spec.id}/${refresh}/${sourceEpoch}`} spec={spec} canWrite={canWrite && !reordering && !orderPending && !sourceLocked} onSaved={next => { setSpec(current => current && current.row_version > next.row_version ? current : next); onWorkspaceChanged(); }} onDirtyChange={dirtyChanged} /></div>
-        <section className="panel roles-panel specs-anchor specs-chapter" id="specs-roles" aria-labelledby="roles-heading">
+  const retirementUndo = retirement && <RetirementUndo workspaceId={workspaceId} resourceId={retirement.resourceId} label={retirement.label} canWrite={canWrite} disabled={otherEdits} onDirtyChange={retirementDirty} onDismiss={() => setRetirement(null)} onRestored={() => { setRetirement(null); setUndoLocked(false); setLoading(true); setRefresh(value => value + 1); onWorkspaceChanged(); }} />;
+  const sourceBlock = <>
+    <SourceIntake key={`${workspaceId}/${spec.id}/${refresh}`} spec={spec} canWrite={canWrite} uploadPurposes={uploadPurposes} storageOrigin={storageOrigin} manualEditsPending={manualEditsPending} onDirtyChange={dirtyChanged} onLockChange={sourceLockChanged}
+      onPersisted={(saved, savedRoles, nextCursor) => { setSpec(saved); setRoles(savedRoles); setCursor(nextCursor); setSourceEpoch(value => value + 1); onWorkspaceChanged(); }} />
+    {spec.processing_job_id && <SpecsProcessing key={`${workspaceId}/${spec.id}/${spec.processing_job_id}`} workspaceId={workspaceId} specId={spec.id} jobId={spec.processing_job_id}
+      loadBlocked={hasUnsaved || sourceLocked || loadingMore} onReload={() => void reload()} />}
+  </>;
+  const instructionsBlock = <Instructions key={`${spec.id}/${refresh}/${sourceEpoch}`} spec={spec} canWrite={canWrite && !reordering && !orderPending && !sourceLocked} onSaved={next => { setSpec(current => current && current.row_version > next.row_version ? current : next); onWorkspaceChanged(); }} onDirtyChange={dirtyChanged} />;
+  const rolesBlock = <section className="panel roles-panel specs-anchor specs-chapter" id="specs-roles" aria-labelledby="roles-heading">
           <header className="panel-header chapter-head"><span className="chapter-mark" aria-hidden="true"><Icon name="people" /></span><div><div className="chapter-title"><h2 id="roles-heading" ref={rolesHeading} tabIndex={-1}>Roles and individual slots</h2>{roles.length > 0 && <span className="chapter-count" aria-hidden="true">{roles.length}</span>}</div><p className="small muted">{roles.length} {roles.length === 1 ? 'role' : 'roles'}{cursor ? ' loaded' : ''} · A role may cover several scenes. Its headcount determines the number of slots.</p></div>
             <div className="button-row chapter-actions"><button className="button button-small button-quiet chapter-icon-button" title="Reload saved requirements" disabled={reordering || sourceLocked} onClick={() => void reload()}><Icon name="refresh" /><span className="sr-only">Reload saved requirements</span></button>
               {canWrite && roles.length > 1 && <button className="button button-small" aria-expanded={ordering} aria-controls="role-order-panel" onClick={() => setOrdering(value => !value)}><Icon name={ordering ? 'check' : 'order'} />{ordering ? 'Done ordering' : 'Change role order'}</button>}</div></header>
@@ -232,14 +232,47 @@ export function SpecsView({ workspaceId, projectId, canWrite, uploadPurposes = [
               : <div className="requirements-empty"><span className="chapter-mark" aria-hidden="true"><Icon name="people" /></span><h3>No casting requirements yet</h3><p className="muted">Add a role when its requirements are available. You can continue while information is missing.</p></div>}
             {cursor && <div className="load-more"><button className="button button-small" disabled={loadingMore} onClick={loadMore}>{loadingMore ? 'Loading…' : 'Load more roles'}</button></div>}
           </div>
-        </section>
-        <SpecsScenes workspaceId={workspaceId} projectId={projectId} canWrite={canWrite && !sourceLocked && !undoLocked} refreshKey={`${refresh}/${sourceEpoch}`} onWorkspaceChanged={onWorkspaceChanged} onCount={setSceneCount} />
-        {canWrite && !reordering && !orderPending && !sourceLocked && <AddRole workspaceId={workspaceId} onCreated={role => { roleSaved(role); onWorkspaceChanged(); }} onDirtyChange={dirtyChanged} />}
+        </section>;
+  const scenesBlock = <SpecsScenes workspaceId={workspaceId} projectId={projectId} canWrite={canWrite && !sourceLocked && !undoLocked} refreshKey={`${refresh}/${sourceEpoch}`} onWorkspaceChanged={onWorkspaceChanged} onCount={setSceneCount} />;
+  const addRoleBlock = canWrite && !reordering && !orderPending && !sourceLocked && <AddRole workspaceId={workspaceId} onCreated={role => { roleSaved(role); onWorkspaceChanged(); }} onDirtyChange={dirtyChanged} />;
+  if (inSheet) {
+    const slots = roles.reduce((sum, role) => sum + (role.headcount ?? 1), 0);
+    const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+    const summaries: Record<SheetChapter, string> = {
+      brief: spec.source_text !== null ? 'Brief saved' : spec.source_asset_id ? 'Document recorded' : 'No brief yet · paste or upload',
+      general: spec.normalized_instructions?.trim() ? spec.normalized_instructions.trim().replace(/\s+/g, ' ') : 'Not provided',
+      roles: roles.length ? `${plural(roles.length, 'role')}${cursor ? '+' : ''} · ${plural(slots, 'slot')}` : 'No roles yet',
+      scenes: sceneCount ? plural(sceneCount, 'scene') : 'No scenes yet',
+    };
+    // First open: the brief when none is supplied yet, otherwise the roles.
+    const chapter = picked === 'auto' ? (spec.source_text !== null || spec.source_asset_id ? 'roles' : 'brief') : picked;
+    const toggle = (next: SheetChapter) => setPicked(chapter === next ? null : next);
+    return <div className="specs-view specs-sheet">{retirementUndo}
+      <fieldset className="presentation-read-lock" disabled={undoLocked}>{error && <ErrorNotice message={error} retry={() => void reload()} />}
+        <div className="sa-list">
+          <AccordionSection id="specs-brief" index={1} icon="file" title="Source brief" summary={summaries.brief} open={chapter === 'brief'} onToggle={() => toggle('brief')}>{sourceBlock}</AccordionSection>
+          <AccordionSection id="specs-general" index={2} icon="checklist" title="General requirements" summary={summaries.general} open={chapter === 'general'} onToggle={() => toggle('general')}>{instructionsBlock}</AccordionSection>
+          <AccordionSection index={3} icon="people" title="Roles and individual slots" summary={summaries.roles} open={chapter === 'roles'} onToggle={() => toggle('roles')}>{rolesBlock}{addRoleBlock}</AccordionSection>
+          <AccordionSection index={4} icon="film" title="Scenes" summary={summaries.scenes} open={chapter === 'scenes'} onToggle={() => toggle('scenes')}>{scenesBlock}</AccordionSection>
+        </div>
+      </fieldset></div>;
+  }
+  return <div className="specs-view">{retirementUndo}
+    <fieldset className="presentation-read-lock" disabled={undoLocked}>{error && <ErrorNotice message={error} retry={() => void reload()} />}
+    <SectionJump sections={SPEC_SECTIONS} counts={{ 'specs-roles': roles.length, 'specs-scenes': sceneCount }} />
+    <div className="specs-layout">
+      <div className="specs-source stack-lg" id="specs-brief">{sourceBlock}</div>
+      <div className="specs-editor stack-lg">
+        <div id="specs-general" className="specs-anchor">{instructionsBlock}</div>
+        {rolesBlock}
+        {scenesBlock}
+        {addRoleBlock}
       </div>
     </div>
     <StepFooter back={{ href: `/projects/${projectId}/casting/${workspaceId}/project`, label: 'Project' }} next={{ href: `/projects/${projectId}/casting/${workspaceId}/cast`, label: 'Candidates' }}><p className="small muted">Missing requirements do not block preparation.</p></StepFooter>
     </fieldset></div>;
 }
+type SheetChapter = 'brief' | 'general' | 'roles' | 'scenes';
 
 // In page order: the brief, project-wide requirements, then roles.
 const SPEC_SECTIONS = [{ id: 'specs-brief', label: 'Brief' }, { id: 'specs-general', label: 'General' }, { id: 'specs-roles', label: 'Roles' }, { id: 'specs-scenes', label: 'Scenes' }];

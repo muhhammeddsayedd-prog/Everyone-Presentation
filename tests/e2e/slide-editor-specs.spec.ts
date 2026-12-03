@@ -55,3 +55,59 @@ test('Brief & sources opens the brief beside the deck', async ({ page }) => {
   await page.getByRole('button', { name: 'Brief & sources' }).click();
   await expect(page.getByRole('dialog', { name: 'Brief & sources' })).toBeVisible();
 });
+
+test('Brief & sources: one chapter open at a time, no step bar over the content, an upload card', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const model = await studio(page, { briefUpload: true }); await page.goto(specs);
+  await page.getByRole('button', { name: 'Brief & sources' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Brief & sources' });
+  const brief = sheet.getByRole('button', { name: /Source brief/ }); const roles = sheet.getByRole('button', { name: /Roles and individual slots/ });
+  await expect(brief).toHaveAttribute('aria-expanded', 'true');
+  await expect(roles).toHaveAttribute('aria-expanded', 'false');
+  // The old step bar ("Continue to Candidates") never shows inside the sheet.
+  await expect(sheet.locator('.step-footer')).toHaveCount(0);
+  await expect(sheet.getByText('Continue to Candidates')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/c11-sheets/brief-1600.png' });
+  await roles.click();
+  await expect(roles).toHaveAttribute('aria-expanded', 'true');
+  await expect(brief).toHaveAttribute('aria-expanded', 'false');
+  await expect(sheet.getByRole('heading', { name: 'Add a role' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/c11-sheets/brief-roles-1600.png' });
+  await sheet.getByRole('button', { name: /General requirements/ }).click();
+  await expect(roles).toHaveAttribute('aria-expanded', 'false');
+  await expect(sheet.getByLabel('General instructions')).toBeVisible();
+  // Collapsing the open chapter is allowed (all closed).
+  await sheet.getByRole('button', { name: /General requirements/ }).click();
+  await expect(sheet.locator('.sa-section[data-open]')).toHaveCount(0);
+  await brief.click();
+  const upload = sheet.getByRole('button', { name: 'Upload PDF, DOCX or text' });
+  await upload.click();
+  await expect(upload).toHaveAttribute('aria-pressed', 'true');
+  const drop = sheet.getByRole('button', { name: /Choose document/ }); await expect(drop).toBeVisible();
+  // A dropped brief shows as a document tile in the card, ready to process.
+  const transfer = await page.evaluateHandle(() => { const data = new DataTransfer(); data.items.add(new File(['Synthetic brief'], 'synthetic-brief.txt', { type: 'text/plain' })); return data; });
+  await drop.dispatchEvent('drop', { dataTransfer: transfer });
+  await expect(sheet.locator('.source-drop-file')).toContainText('synthetic-brief.txt');
+  await expect(sheet.getByRole('button', { name: 'Process document' })).toBeEnabled();
+  await page.waitForTimeout(400); await page.screenshot({ path: 'test-results/c11-sheets/brief-upload-1600.png' });
+  const axe = await new AxeBuilder({ page }).include('.se-sheet').analyze();
+  expect(axe.violations.filter(item => ['serious', 'critical'].includes(item.impact ?? ''))).toEqual([]);
+  expect(model.errors).toEqual([]);
+});
+
+for (const width of [1920, 1280]) test(`Project & logos is one centred column at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 960 });
+  await studio(page); await page.goto(specs);
+  await page.getByRole('button', { name: 'Project & logos' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Project & logos' });
+  const column = sheet.locator('.project-sheet'); await expect(column).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: 'Cover logos' })).toBeVisible();
+  // Measure once the sheet has finished sliding in.
+  await sheet.evaluate(node => Promise.all(node.getAnimations({ subtree: true }).map(animation => animation.finished)));
+  const body = await sheet.locator('.se-sheet-body').boundingBox(); const box = await column.boundingBox();
+  expect(Math.abs((box!.x + box!.width / 2) - (body!.x + body!.width / 2))).toBeLessThan(10);
+  // Agency and client logos sit side by side.
+  const [agency, client] = await Promise.all([sheet.locator('[data-logo-target="agency"]').boundingBox(), sheet.locator('[data-logo-target="client"]').boundingBox()]);
+  expect(Math.abs(agency!.y - client!.y)).toBeLessThan(4); expect(client!.x).toBeGreaterThan(agency!.x + agency!.width - 1);
+  await page.screenshot({ path: `test-results/c11-sheets/project-${width}.png` });
+});

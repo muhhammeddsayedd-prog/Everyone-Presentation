@@ -138,6 +138,8 @@
   .se-sheet-foot { padding: 14px 30px; }
   /* Step navigation from the old panel layout means nothing inside a sheet. */
   .se-sheet :is(.workspace-continue, .step-footer, .section-jump) { display: none; }
+  /* workspace.css / latest-b.css show the sticky step bar at (0,3,0); out-rank them so it never covers sheet content. */
+  .se-sheet .config-panel :is(.workspace-continue, .step-footer, .section-jump) { display: none; }
   @keyframes se-sheet-in { from { transform: translateX(40px); opacity: 0; } }
   @keyframes se-fade { from { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .se-sheet, .se-sheet-scrim { animation: none; transition: none; } .slide-editor { transition: none; } }
@@ -569,3 +571,118 @@
   }
 }
 
+/* Sheet chapters (owner 2026-12-03): Brief & sources as collapsible chapters, one open at a time. Each chapter is a
+   white card on the paper; its header is a numbered ink tile, a title and a one-line summary. The open chapter gets
+   the green underline of the sheet header and its tile turns ink with a green icon. */
+@layer screens {
+  .se-sheet .config-panel .specs-sheet { max-width: 920px; margin-inline: auto; }
+  .sa-list { display: grid; gap: 12px; }
+  .sa-section { position: relative; border: 1px solid var(--bi-paper-line, #d6d6d1); border-radius: var(--ui-radius-24, 24px); background: var(--brand-white, #fff);
+    transition: box-shadow .25s cubic-bezier(.2, .8, .2, 1), border-color .25s ease, transform .25s cubic-bezier(.2, .8, .2, 1); }
+  .sa-section:not([data-open]):hover { transform: translateY(-1px); border-color: rgb(0 0 0 / .18); box-shadow: 0 14px 30px -18px rgb(0 0 0 / .35); }
+  .sa-section[data-open] { border-color: rgb(0 0 0 / .12); box-shadow: 0 24px 50px -30px rgb(0 0 0 / .45), 0 0 0 1px rgb(0 205 109 / .18); }
+  .sa-heading { margin: 0; font: inherit; }
+  .sa-trigger { position: relative; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 14px; width: 100%; padding: 18px 20px; border: 0; border-radius: inherit; background: transparent; color: var(--bi-ink, #0b0b0c); font: inherit; text-align: left; cursor: pointer; }
+  .sa-trigger:focus-visible { outline: 3px solid var(--color-accent, #00cd6d); outline-offset: 2px; }
+  .sa-section[data-open] .sa-trigger::after { content: ""; position: absolute; left: 20px; right: 20px; bottom: 0; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--color-accent, #00cd6d) 0 56px, var(--bi-paper-line, #d6d6d1) 56px); }
+  .sa-index { min-width: 24px; color: var(--bi-ink-3, #626468); font-size: 12px; font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; letter-spacing: .04em; transition: color .2s ease; }
+  .sa-section[data-open] .sa-index { color: var(--color-accent-text, #176e45); }
+  .sa-icon { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--bi-paper-line, #d6d6d1); border-radius: 14px; background: var(--bi-paper, #f2f2ef); color: var(--bi-ink, #0b0b0c);
+    transition: background .25s ease, color .25s ease, border-color .25s ease, transform .3s cubic-bezier(.2, .8, .2, 1); }
+  .sa-icon .icon, .sa-icon svg { width: 19px; height: 19px; }
+  .sa-trigger:hover .sa-icon { transform: rotate(-6deg); }
+  .sa-section[data-open] .sa-icon { border-color: transparent; background: var(--bi-ink, #0b0b0c); color: var(--color-accent, #00cd6d); box-shadow: 0 10px 22px -10px rgb(0 205 109 / .55); }
+  .sa-text { display: grid; gap: 3px; min-width: 0; }
+  .sa-title { font-size: 18px; font-weight: var(--weight-medium); letter-spacing: -.015em; line-height: 1.2; }
+  .sa-summary { overflow: hidden; color: var(--bi-ink-3, #626468); font-size: 13px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+  .sa-chevron { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--bi-paper-line, #d6d6d1); border-radius: 99px; color: var(--bi-ink-2, #3d3f42);
+    transition: transform .3s cubic-bezier(.2, .8, .2, 1), background .2s ease, color .2s ease, border-color .2s ease; }
+  .sa-chevron .icon, .sa-chevron svg { width: 16px; height: 16px; }
+  .sa-trigger:hover .sa-chevron { border-color: var(--bi-ink, #0b0b0c); }
+  .sa-section[data-open] .sa-chevron { transform: rotate(180deg); border-color: var(--bi-ink, #0b0b0c); background: var(--bi-ink, #0b0b0c); color: #fff; }
+  /* Height animates 0fr -> 1fr; the content is clipped only while it moves, so menus inside an open chapter can overflow. */
+  .sa-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .34s cubic-bezier(.2, .8, .2, 1); }
+  .sa-section[data-open] .sa-panel { grid-template-rows: 1fr; }
+  .sa-panel-clip { min-height: 0; overflow: hidden; }
+  .sa-section[data-open] .sa-panel-clip { overflow: visible; animation: sa-clip .34s; }
+  .sa-section:not([data-open]) .sa-panel-clip { visibility: hidden; transition: visibility 0s .34s; }
+  .sa-panel-inner { display: grid; gap: var(--space-5, 20px); padding: 18px 20px 22px; opacity: 0; transform: translateY(-6px); transition: opacity .2s ease, transform .3s cubic-bezier(.2, .8, .2, 1); }
+  .sa-section[data-open] .sa-panel-inner { opacity: 1; transform: none; transition-delay: .06s; }
+  @keyframes sa-clip { from, to { overflow: hidden; } }
+  @media (prefers-reduced-motion: reduce) { .sa-section, .sa-panel, .sa-panel-inner, .sa-icon, .sa-chevron { transition: none; } .sa-section[data-open] .sa-panel-clip { animation: none; } }
+
+  /* The chapter's own header gives way to the accordion header: keep its description and actions, drop the repeated
+     icon and title (the title stays for screen readers and archive focus). */
+  .se-sheet .config-panel .specs-sheet .sa-panel-inner > * { min-width: 0; }
+  .se-sheet .config-panel .specs-sheet .sa-panel-inner :is(.editor-section, .panel).specs-chapter { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .se-sheet .config-panel .specs-sheet .sa-panel-inner > .add-role.specs-chapter { padding-top: var(--space-5, 20px); border-top: 1px solid var(--color-border); }
+  .se-sheet .config-panel .specs-sheet .sa-panel-inner > :not(.add-role) > .chapter-head { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "desc aside"; margin-bottom: var(--space-4, 16px); }
+  .se-sheet .config-panel .specs-sheet .sa-panel-inner > .roles-panel > .chapter-head { grid-template-areas: "desc" "aside"; grid-template-columns: minmax(0, 1fr); }
+  .se-sheet .config-panel .specs-sheet .sa-panel-inner > :not(.add-role) > .chapter-head > .chapter-mark { display: none; }
+  .se-sheet .config-panel .specs-sheet .sa-panel-inner > :not(.add-role) > .chapter-head > div > :is(h2, .chapter-title) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .se-sheet .config-panel .specs-sheet .sa-panel-inner > :not(.add-role) > .chapter-head > div > p { grid-area: desc; }
+  @media (max-width: 640px) { .sa-trigger { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; padding: 16px; } .sa-index { display: none; } }
+}
+
+/* Brief upload card: the whole card picks or takes a dropped document. Three file chips fan out on hover. */
+@layer screens {
+  .source-drop { position: relative; display: grid; place-items: center; width: 100%; min-height: 210px; padding: 26px 22px; overflow: hidden; border: 1.5px dashed rgb(0 0 0 / .24); border-radius: 20px; cursor: pointer; color: var(--bi-ink, #0b0b0c); font: inherit;
+    background: radial-gradient(120% 90% at 50% 0%, rgb(0 205 109 / .09), transparent 60%), conic-gradient(rgb(0 0 0 / .03) 25%, transparent 0 50%, rgb(0 0 0 / .03) 0 75%, transparent 0) 0 0 / 16px 16px, var(--bi-paper, #f2f2ef);
+    transition: transform .2s cubic-bezier(.2, .8, .2, 1), box-shadow .2s ease, border-color .2s ease; }
+  .source-drop:not(:disabled):hover, .source-drop:focus-visible { transform: translateY(-1px); border-color: transparent; box-shadow: 0 0 0 2px var(--color-accent, #00cd6d), 0 16px 34px -14px rgb(0 205 109 / .45); outline: none; }
+  .source-drop[data-dragging] { border-color: transparent; box-shadow: 0 0 0 3px var(--color-accent, #00cd6d), 0 0 0 10px rgb(0 205 109 / .18); transform: scale(1.01); }
+  .source-drop:disabled { cursor: not-allowed; opacity: .65; }
+  .source-drop[data-busy] { cursor: progress; }
+  .source-drop-empty { display: grid; justify-items: center; gap: 8px; text-align: center; }
+  .source-drop-empty strong { margin-top: 4px; font-size: 16px; font-weight: var(--weight-medium); letter-spacing: -.01em; }
+  .source-drop-empty small { color: var(--bi-ink-3, #626468); font-size: 12.5px; }
+  .source-drop-stack { position: relative; display: flex; justify-content: center; gap: 4px; height: 54px; margin-bottom: -16px; }
+  .source-drop-stack i { display: grid; place-items: start center; width: 40px; height: 50px; padding-top: 9px; border: 1px solid rgb(0 0 0 / .12); border-radius: 7px 14px 7px 7px; background: #fff; color: var(--bi-ink-2, #3d3f42); font-size: 8.5px; font-style: normal; font-weight: 700; letter-spacing: .06em;
+    box-shadow: 0 6px 14px -8px rgb(0 0 0 / .35); transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
+  .source-drop-stack i:nth-child(1) { transform: rotate(-12deg) translateY(4px); }
+  .source-drop-stack i:nth-child(2) { z-index: 1; transform: translateY(-2px); }
+  .source-drop-stack i:nth-child(3) { transform: rotate(12deg) translateY(4px); }
+  .source-drop:not(:disabled):hover .source-drop-stack i:nth-child(1), .source-drop[data-dragging] .source-drop-stack i:nth-child(1) { transform: rotate(-20deg) translate(-10px, 2px); }
+  .source-drop:not(:disabled):hover .source-drop-stack i:nth-child(2), .source-drop[data-dragging] .source-drop-stack i:nth-child(2) { transform: translateY(-9px); }
+  .source-drop:not(:disabled):hover .source-drop-stack i:nth-child(3), .source-drop[data-dragging] .source-drop-stack i:nth-child(3) { transform: rotate(20deg) translate(10px, 2px); }
+  .source-drop-plus { position: relative; z-index: 2; display: grid; place-items: center; width: 46px; height: 46px; border: 3px solid var(--bi-paper, #f2f2ef); border-radius: 99px; background: var(--bi-ink, #0b0b0c); color: var(--color-accent, #00cd6d); transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+  .source-drop-plus .icon, .source-drop-plus svg { width: 19px; height: 19px; }
+  .source-drop:not(:disabled):hover .source-drop-plus { transform: translateY(-2px) rotate(-6deg); }
+  .source-drop-file { display: flex; align-items: center; gap: 16px; width: min(100%, 460px); padding: 14px 18px 14px 14px; border: 1px solid rgb(0 0 0 / .1); border-radius: 18px; background: #fff; text-align: left; box-shadow: 0 12px 26px -18px rgb(0 0 0 / .4); }
+  .source-drop-doc { position: relative; display: grid; place-items: center; flex: none; width: 52px; height: 62px; border-radius: 9px 18px 9px 9px; background: var(--bi-ink, #0b0b0c); color: var(--color-accent, #00cd6d); }
+  .source-drop-doc .icon, .source-drop-doc svg { width: 20px; height: 20px; margin-top: -10px; }
+  .source-drop-doc b { position: absolute; bottom: 7px; color: #fff; font-size: 9px; letter-spacing: .08em; }
+  .source-drop-text { display: grid; gap: 3px; min-width: 0; }
+  .source-drop-text strong { overflow: hidden; font-size: 14.5px; font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+  .source-drop-text small { color: var(--bi-ink-3, #626468); font-size: 12.5px; }
+  .source-drop-field { display: grid; gap: 10px; }
+  @media (prefers-reduced-motion: reduce) { .source-drop, .source-drop-stack i, .source-drop-plus { transition: none; } }
+}
+
+/* Project & logos sheet (owner 2026-12-03): one centred column. The shared project record and the cover logos are two
+   white cards with the same numbered header language as the Brief & sources chapters. */
+@layer screens {
+  .se-sheet .config-panel .project-step.project-sheet { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; width: 100%; max-width: 700px; margin-inline: auto; padding-top: 6px; counter-reset: project-card; }
+  .se-sheet .config-panel .project-sheet > :is(.panel, .project-logos) { position: relative; margin: 0; padding: 22px 24px 24px; border: 1px solid var(--bi-paper-line, #d6d6d1); border-radius: var(--ui-radius-24, 24px); background: var(--brand-white, #fff); box-shadow: 0 24px 50px -36px rgb(0 0 0 / .45); counter-increment: project-card; }
+  .se-sheet .config-panel .project-sheet > .panel > .panel-header { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: none; justify-items: center; gap: 8px; margin: 0 0 18px; padding: 0 0 16px; border: 0; background: none; text-align: center; }
+  .se-sheet .config-panel .project-sheet > .panel > .panel-header::after, .project-sheet .project-logos-head::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--bi-paper-line, #d6d6d1) calc(50% - 28px), var(--color-accent, #00cd6d) calc(50% - 28px) calc(50% + 28px), var(--bi-paper-line, #d6d6d1) calc(50% + 28px)); }
+  .se-sheet .config-panel .project-sheet > .panel > .panel-header::before, .project-sheet .project-logos-mark::before { content: counter(project-card, decimal-leading-zero); }
+  .se-sheet .config-panel .project-sheet > .panel > .panel-header::before { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 2px; border-radius: 14px; background: var(--bi-ink, #0b0b0c); color: var(--color-accent, #00cd6d); font-size: 13px; font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
+  .se-sheet .config-panel .project-sheet > .panel > .panel-header h2 { margin: 0; font-size: 20px; font-weight: var(--weight-medium); letter-spacing: -.02em; }
+  .se-sheet .config-panel .project-sheet > .panel > .panel-header .save-state { justify-content: center; color: var(--bi-ink-3, #626468); font-size: 12.5px; }
+  .se-sheet .config-panel .project-sheet > .panel > .panel-body { padding: 0; }
+  .se-sheet .config-panel .project-sheet .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .se-sheet .config-panel .project-sheet .section-note { justify-content: center; text-align: center; }
+  .se-sheet .config-panel .project-sheet .technical-details > summary { width: max-content; margin-inline: auto; justify-content: center; }
+  .se-sheet .config-panel .project-sheet .technical-details > p { text-align: center; }
+  .project-logos-head { position: relative; display: grid; justify-items: center; gap: 10px; margin: 0 0 18px; padding-bottom: 16px; text-align: center; }
+  .project-logos-mark { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--bi-ink, #0b0b0c); color: var(--color-accent, #00cd6d); font-size: 13px; font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
+  .project-logos-head h2 { margin: 0; font-size: 20px; font-weight: var(--weight-medium); letter-spacing: -.02em; }
+  .project-logos-head p { margin: 4px 0 0; color: var(--bi-ink-3, #626468); font-size: 13px; }
+  .se-sheet .config-panel .project-sheet .logo-card-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; padding: 0; border: 0; border-radius: 0; background: none; }
+  .se-sheet .config-panel .project-sheet .logo-card { align-content: start; padding: 16px; border: 1px solid var(--bi-paper-line, #d6d6d1); border-radius: 20px; background: var(--bi-paper, #f2f2ef); }
+  .se-sheet .config-panel .project-sheet .logo-card-head { justify-items: center; text-align: center; }
+  .se-sheet .config-panel .project-sheet .logo-card-eyebrow { background: #fff; }
+  .se-sheet .config-panel .project-sheet .logo-card-stage { background-color: #fff; }
+  @media (max-width: 640px) { .se-sheet .config-panel .project-sheet :is(.form-grid, .logo-card-pair) { grid-template-columns: minmax(0, 1fr); } }
+}
