@@ -17,6 +17,11 @@ The details are in `docs/frontend/IMPLEMENTATION_RECORD.md` ("Cast Library page:
 - The workspace's embedded Library picker is unchanged.
 
 ## Status: implemented_unverified (synthetic e2e green; real video needs the owner signed in)
+Pushed a84f4377. The slides preview is `dpl_8c6NpiqQqsbCYGw6PQAtGDQfHPwD` (pilot-23wezzhuz) → https://everyone-presentation-slides.vercel.app. It was built from a84f4377 (which includes the other session's Settings commit 203b6864), with `APP_BASE_URL` = preview origin and Generate on.
+- Stage receipt `2026-12-04T23-13-17-044Z-a04593fd`: 587 files, 0 private hits. The private inputs were copied in for the stage and deleted afterwards.
+- Smoke: `/` 307, `/api/session` 200, `/api/v1/settings` 401. The served CSS contains `card-video-sound`, `profile-toggle-v` and `cast-add-manual`.
+- Rollback: `vc alias set everyone-presentation-pilot-i0ahkmsgo-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app --scope muhammed-abdelrahman` (dpl_8fuk3Pi1, workspace bar).
+- No staging alias or production change was made.
 Client-only: no migration, API or MCP change.
 
 ## Next
