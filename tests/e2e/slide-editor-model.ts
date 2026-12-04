@@ -12,7 +12,8 @@ const facts = (n: number) => ({ name: NAMES[n], casting_id: `EPS-${n + 1}`, age_
 
 interface Row { id: string; workspace_id: string; slot_id: string; workspace_candidate_id: string; position: 'main' | 'option' | 'backup'; shortlist_included: boolean; presentation_notes: string | null; internal_notes: string | null; slide_wording: Record<string, string>; sort_order: number; row_version: number; archived: boolean }
 export interface Options { failPatchOnce?: boolean; /** Brief document uploads are allowed (upload purpose "specs"). */ briefUpload?: boolean; readOnly?: boolean; series?: boolean; /** Both cover logos selected. */ logos?: boolean; /** The central client has a saved logo (ready) to offer. */ clientLogo?: boolean; /** Delay before logo/frame picture bytes arrive. */ mediaDelayMs?: number; /** Logo uploads are allowed; the byte transfer takes this long (ms). */ uploadDelayMs?: number; /** m38: role id -> cast filters. */ castFilters?: Record<string, Record<string, unknown>>; /** The user's last lane. */ activeOutput?: string;
-  /** Frame & picture: the first person has a pinned frame with a found face, a video with frames and an archive photo. 'fail' makes frame extraction fail. */ pictures?: boolean | 'fail' }
+  /** Frame & picture: the first person has a pinned frame with a found face, a video with frames and an archive photo. 'fail' makes frame extraction fail. */ pictures?: boolean | 'fail';
+  /** Slide management (copies): Kids gets a second slot (Kid 2) and a third role Mother is added, so the deck has four cast slides. */ slides?: boolean }
 type Filters = Record<string, unknown>;
 /** The m38 matching rule for the two facts this model has (gender, age). A fact that is not given does not fit. */
 function modelFit(person: { stated_gender: string | null; age_or_range: string | null }, filters: Filters) {
@@ -22,6 +23,7 @@ function modelFit(person: { stated_gender: string | null; age_or_range: string |
   if (age) { const value = person.age_or_range ? Number(person.age_or_range) : null; if (value === null) unknown.push('age'); else if (age.min !== null && value < age.min || age.max !== null && value > age.max) failed.push('age'); }
   return { fits: !failed.length && !unknown.length, failed, unknown };
 }
+export const R3 = id(30), S3 = id(31), S4 = id(32);
 export const SERIES = id(60), VERSION = id(61), VS1 = id(62), VS2 = id(63);
 
 export async function studio(page: Page, options: Options = {}) {
@@ -33,6 +35,17 @@ export async function studio(page: Page, options: Options = {}) {
     { id: R1, workspace_id: W, name: 'Father', headcount: 1, category: null, requirements: { ...requirements(), age_range: '35-45', gender_requirement: 'Male' } as Record<string, unknown>, clarifications: [], sort_order: 0, row_version: 1, archived: false, cast_filters: (options.castFilters?.[R1] ?? {}) as Filters },
     { id: R2, workspace_id: W, name: 'Kids', headcount: 1, category: null, requirements: requirements() as Record<string, unknown>, clarifications: [], sort_order: 1, row_version: 1, archived: false, cast_filters: (options.castFilters?.[R2] ?? {}) as Filters }];
   const slots = [{ id: S1, role_id: R1, label: 'Father', sort_order: 0, row_version: 1, archived: false }, { id: S2, role_id: R2, label: 'Kid 1', sort_order: 0, row_version: 1, archived: false }];
+  if (options.slides) {
+    roles[1].headcount = 2;
+    roles.push({ id: R3, workspace_id: W, name: 'Mother', headcount: 1, category: null, requirements: requirements() as Record<string, unknown>, clarifications: [], sort_order: 2, row_version: 1, archived: false, cast_filters: {} as Filters });
+    slots.push({ id: S4, role_id: R2, label: 'Kid 2', sort_order: 1, row_version: 1, archived: false }, { id: S3, role_id: R3, label: 'Mother', sort_order: 0, row_version: 1, archived: false });
+  }
+  // m41 copies: workspace-wide groups of slot slides (title null = automatic "Copy N").
+  const copies: { id: string; title: string | null; subtitle: string | null; slot_ids: string[]; row_version: number; archived: boolean }[] = [];
+  const activeSlot = (slotId: string) => slots.some(slot => slot.id === slotId && !slot.archived && !roles.find(role => role.id === slot.role_id)?.archived);
+  const copyList = () => ({ workspace_id: W, workspace_row_version: workspaceRow, copies: copies.filter(copy => !copy.archived && copy.slot_ids.some(activeSlot)).map(copy => ({ id: copy.id, workspace_id: W, title: copy.title, subtitle: copy.subtitle,
+    slot_ids: copy.slot_ids.filter(activeSlot), row_version: copy.row_version, created_at: stamp, updated_at: stamp })) });
+  const takeSlots = (ids: string[], except?: string) => { for (const copy of copies) if (!copy.archived && copy.id !== except) { copy.slot_ids = copy.slot_ids.filter(slotId => !ids.includes(slotId)); if (!copy.slot_ids.length) copy.archived = true; } };
   const rows: Row[] = [
     { id: id(50), workspace_id: W, slot_id: S1, workspace_candidate_id: POOL[0], position: 'main', shortlist_included: true, presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: 0, row_version: 1, archived: false },
     { id: id(51), workspace_id: W, slot_id: S1, workspace_candidate_id: POOL[1], position: 'option', shortlist_included: false, presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: 1, row_version: 1, archived: false }];
@@ -85,9 +98,27 @@ export async function studio(page: Page, options: Options = {}) {
     if (method === 'POST' && path === `/api/v1/uploads/${uploadId}/complete`) { uploaded = true; return ok({ asset: { id: uploadAsset, status: 'ready', purpose: 'client_logo' }, processing_job_id: null, status: 'ready' }); }
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/summary`) return fail(404, 'NOT_FOUND');
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/scenes`) return list([]);
+    // ---- m41 copies ----
+    if (path === `/api/v1/workspaces/${W}/copies`) {
+      if (method === 'GET') return ok(copyList());
+      const input = body() as { row_version: number; slot_ids: string[]; title?: string | null; subtitle?: string | null };
+      if (input.row_version !== workspaceRow) return fail(409, 'STALE_RESOURCE_VERSION');
+      takeSlots(input.slot_ids); const copy = { id: id(next++), title: input.title ?? null, subtitle: input.subtitle ?? null, slot_ids: [...input.slot_ids], row_version: 1, archived: false };
+      copies.push(copy); bump(); return route.fulfill({ status: 201, json: { request_id: 'synthetic-c11', data: { ...copyList(), copy_id: copy.id } } });
+    }
+    const copyMatch = /^\/api\/v1\/copies\/([^/]+)(\/slots|\/ungroup)?$/u.exec(path);
+    if (copyMatch && method !== 'GET') {
+      const copy = copies.find(item => item.id === copyMatch[1] && !item.archived); if (!copy) return fail(404, 'NOT_FOUND');
+      const input = body() as { row_version: number; slot_ids?: string[]; title?: string | null; subtitle?: string | null };
+      if (input.row_version !== workspaceRow) return fail(409, 'STALE_RESOURCE_VERSION');
+      if (copyMatch[2] === '/ungroup') copy.archived = true;
+      else if (copyMatch[2] === '/slots') { takeSlots(input.slot_ids ?? [], copy.id); copy.slot_ids = [...(input.slot_ids ?? [])]; if (!copy.slot_ids.length) copy.archived = true; }
+      else { if ('title' in input) copy.title = input.title ?? null; if ('subtitle' in input) copy.subtitle = input.subtitle ?? null; }
+      copy.row_version++; bump(); return ok(copyList());
+    }
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/specs`) return ok({ id: id(80), workspace_id: W, source_asset_id: null, source_text: null, normalized_instructions: null, clarifications: [], row_version: 1, processing_job_id: null });
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/roles`) return list(roles.filter(role => !role.archived).sort((a, b) => a.sort_order - b.sort_order));
-    if (method === 'GET' && path.startsWith('/api/v1/roles/') && path.endsWith('/slots')) return list(slots.filter(slot => path.includes(slot.role_id)));
+    if (method === 'GET' && path.startsWith('/api/v1/roles/') && path.endsWith('/slots')) return list(slots.filter(slot => path.includes(slot.role_id) && !slot.archived).sort((a, b) => a.sort_order - b.sort_order));
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/candidates`) return list(pool);
     if (method === 'PATCH' && path.startsWith('/api/v1/workspace-candidates/')) { const row = pool.find(item => path.endsWith(item.id))!; const input = body();
       if (input.row_version !== row.row_version) return fail(409, 'STALE_RESOURCE_VERSION');
@@ -171,10 +202,11 @@ export async function studio(page: Page, options: Options = {}) {
     }
     if (method === 'POST' && /\/main\/undo$/u.test(path) && undoMain) { for (const row of live()) if (undoMain.before[row.id]) { row.position = undoMain.before[row.id]; row.row_version++; } bump(undoMain.slot); undoMain = null; return ok({ success: true }); }
     if (method === 'PUT' && path === `/api/v1/workspaces/${W}/order`) {
-      const input = body() as { row_version: number; assignment_ids_by_slot?: Record<string, string[]>; role_ids?: string[] };
+      const input = body() as { row_version: number; assignment_ids_by_slot?: Record<string, string[]>; role_ids?: string[]; slot_ids_by_role?: Record<string, string[]> };
       if (input.row_version !== workspaceRow) return fail(409, 'STALE_RESOURCE_VERSION');
       for (const ids of Object.values(input.assignment_ids_by_slot ?? {})) ids.forEach((rowId, n) => { const row = rows.find(item => item.id === rowId); if (row) row.sort_order = n; });
       (input.role_ids ?? []).forEach((roleId, n) => { const role = roles.find(item => item.id === roleId); if (role) role.sort_order = n; });
+      for (const ids of Object.values(input.slot_ids_by_role ?? {})) ids.forEach((slotId, n) => { const slot = slots.find(item => item.id === slotId); if (slot) slot.sort_order = n; });
       bump(); return ok({ id: W, row_version: workspaceRow });
     }
     if (method === 'PATCH' && path.startsWith('/api/v1/roles/')) {
@@ -190,6 +222,10 @@ export async function studio(page: Page, options: Options = {}) {
       roles.push({ id: roleId, workspace_id: W, name: String(input.name), headcount: Number(input.headcount ?? 1), category: null, requirements: requirements() as Record<string, unknown>, cast_filters: {} as Filters, clarifications: [], sort_order: roles.length, row_version: 1, archived: false });
       slots.push({ id: slotId, role_id: roleId, label: 'Slot 1', sort_order: 0, row_version: 1, archived: false }); bump(); return ok(roles.at(-1));
     }
+    if (method === 'POST' && /^\/api\/v1\/roles\/[^/]+\/slots\/resize$/u.test(path)) { const role = roles.find(item => path.includes(item.id))!; const input = body() as { row_version: number; desired_count: number; retire_slot_ids?: string[] };
+      if (input.row_version !== role.row_version) return fail(409, 'STALE_RESOURCE_VERSION');
+      for (const slot of slots) if (input.retire_slot_ids?.includes(slot.id)) slot.archived = true;
+      role.headcount = input.desired_count; role.row_version++; bump(); return ok(role); }
     if (method === 'POST' && /^\/api\/v1\/roles\/[^/]+\/archive$/u.test(path)) { const role = roles.find(item => path.includes(item.id))!; role.archived = true; bump(); return ok(role); }
     if (method === 'PATCH' && path === `/api/v1/projects/${P}`) { const input = body(); if (typeof input.name === 'string') projectName = input.name; projectRow++; bump(); return ok({ id: P, name: projectName, client_id: null, client_name: 'Synthetic Client', client_logo_asset_id: null, row_version: projectRow, client_row_version: 1, casting_workspace_id: W, can_edit: true, presentation_type: 'casting' }); }
     if (method === 'PATCH' && path === `/api/v1/presentation-series/${SERIES}`) { const input = body(); if (input.row_version !== seriesRow) return fail(409, 'STALE_RESOURCE_VERSION'); coverNote = (input.cover_note as string | null) ?? null; seriesRow++; bump(); return ok(series()); }
@@ -204,6 +240,6 @@ export async function studio(page: Page, options: Options = {}) {
     if (method === 'POST' && path === `/api/v1/versions/${VERSION}/comments`) { const input = body(); const comment = { id: id(next++), series_id: SERIES, version_id: VERSION, version_slide_id: input.version_slide_id, guest_session_id: null, author_display_name: 'Synthetic Producer', company: null, visibility: input.visibility, body: input.body, parent_comment_id: input.parent_comment_id ?? null, resolved: false, row_version: 1, created_at: stamp, updated_at: stamp }; comments.push(comment); return ok(comment); }
     return fail(404, 'NOT_FOUND');
   });
-  return { writes, errors, live, pool, frames, PIC, roles, comments, candidateFacts, reviewed, project: () => projectName, coverNote: () => coverNote, laneNote: (output: string) => created[output]?.note ?? null, activeOutput: () => activeOutput };
+  return { writes, errors, live, pool, frames, PIC, roles, slots, copies, comments, candidateFacts, reviewed, project: () => projectName, coverNote: () => coverNote, laneNote: (output: string) => created[output]?.note ?? null, activeOutput: () => activeOutput };
 }
 

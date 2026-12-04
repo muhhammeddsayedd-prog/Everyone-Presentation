@@ -1,5 +1,5 @@
 // Pins every byte an Everyone Film editorial template version renders with (default 1.2.0;
-// `--version=1.3.0` for the slot-page template, `--version=1.4.0` for the Floward reference template, `--version=1.4.1` for it with name, age and height captions, `--version=1.4.2` for 1.4.1 with an agency logo on the cover, `--version=1.4.3` for framed portraits, `--version=1.4.4` for the slot grid). `node tools/editorial-template-registry.mjs` rewrites the registry;
+// `--version=1.3.0` for the slot-page template, `--version=1.4.0` for the Floward reference template, `--version=1.4.1` for it with name, age and height captions, `--version=1.4.2` for 1.4.1 with an agency logo on the cover, `--version=1.4.3` for framed portraits, `--version=1.4.4` for the slot grid, `--version=1.4.5` for the slot grid with Copy title pages). `node tools/editorial-template-registry.mjs` rewrites the registry;
 // `--check` exits non-zero when any pinned file changed without re-registration.
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -8,10 +8,10 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION = process.argv.find(arg => arg.startsWith('--version='))?.slice('--version='.length) ?? '1.2.0';
-if (!['1.2.0', '1.3.0', '1.4.0', '1.4.1', '1.4.2', '1.4.3', '1.4.4'].includes(VERSION)) throw new Error(`Unknown editorial template version ${VERSION}`);
+if (!['1.2.0', '1.3.0', '1.4.0', '1.4.1', '1.4.2', '1.4.3', '1.4.4', '1.4.5'].includes(VERSION)) throw new Error(`Unknown editorial template version ${VERSION}`);
 const REGISTRY = `packages/templates/versions/${VERSION}/registry.json`;
 // 1.4.3 adds its portrait framing rule (framing.ts); earlier versions keep their exact pinned file list.
-const RENDERER_FILES = ['tokens.ts', 'deck.ts', 'layouts.ts', 'compose-casting.ts', 'html.ts', 'render.ts', 'pptx.ts', 'static-images.ts', ...(VERSION === '1.4.3' || VERSION === '1.4.4' ? ['framing.ts'] : [])].map(file => `packages/templates/versions/${VERSION}/${file}`);
+const RENDERER_FILES = ['tokens.ts', 'deck.ts', 'layouts.ts', 'compose-casting.ts', 'html.ts', 'render.ts', 'pptx.ts', 'static-images.ts', ...(VERSION === '1.4.3' || VERSION === '1.4.4' || VERSION === '1.4.5' ? ['framing.ts'] : [])].map(file => `packages/templates/versions/${VERSION}/${file}`);
 const STATIC_IMAGES = { everyone_wordmark: 'apps/web/public/brand/everyone-logotype.svg', casting_placeholder: 'apps/web/public/templates/everyone-film/casting-placeholder.png', everyone_wordmark_raster: 'apps/web/public/templates/everyone-film/everyone-wordmark.png' };
 const LATIN = [[200, 'Extralight'], [300, 'Light'], [400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold']];
 const ARABIC = [[400, 'Regular'], [500, 'Medium'], [600, 'SemiBold']];

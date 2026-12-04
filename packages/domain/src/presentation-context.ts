@@ -1,12 +1,16 @@
+import { COPY_SLOT_LIMIT, COPY_SUBTITLE_LIMIT, COPY_TITLE_LIMIT } from './copies-types.ts';
 import type { PresentationContext } from './review-types.ts';
 
 /** Template versions whose review, snapshot, render context and manifest carry a `presentation` context.
  * Earlier versions never accept it, so their validation is unchanged. */
-export const PRESENTATION_CONTEXT_VERSIONS: readonly string[] = ['1.4.0', '1.4.1', '1.4.2', '1.4.3', '1.4.4'];
+export const PRESENTATION_CONTEXT_VERSIONS: readonly string[] = ['1.4.0', '1.4.1', '1.4.2', '1.4.3', '1.4.4', '1.4.5'];
 export const hasPresentationContext = (version: unknown) => typeof version === 'string' && PRESENTATION_CONTEXT_VERSIONS.includes(version);
 /** Template versions whose portraits always carry `framing` (with `zoom` for manual, `subject` for auto). Earlier versions reject those keys. */
-export const FRAMED_PORTRAIT_VERSIONS: readonly string[] = ['1.4.3', '1.4.4'];
+export const FRAMED_PORTRAIT_VERSIONS: readonly string[] = ['1.4.3', '1.4.4', '1.4.5'];
 export const hasFramedPortraits = (version: unknown) => typeof version === 'string' && FRAMED_PORTRAIT_VERSIONS.includes(version);
+/** Template versions whose presentation context always carries `copies` (see copies-types.ts). Earlier versions reject the key. */
+export const COPIES_VERSIONS: readonly string[] = ['1.4.5'];
+export const hasCopies = (version: unknown) => typeof version === 'string' && COPIES_VERSIONS.includes(version);
 const PORTRAIT_FRAMINGS: readonly string[] = ['manual', 'auto', 'pending', 'no_face'];
 
 const plain = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && [Object.prototype, null].includes(Object.getPrototypeOf(value));
@@ -22,7 +26,8 @@ export function parsePresentationContext(value: unknown, slides: number, fail: (
   const id = (input: unknown) => { if (typeof input !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9-]{0,199}$/u.test(input)) fail(); return input as string; };
   const words = (input: unknown, maximum: number) => { if (input === null) return null; if (typeof input !== 'string' || !input.trim() || input.length > maximum || !safe(input)) fail(); return input as string; };
   const integer = (input: unknown, min: number, max: number) => { if (typeof input !== 'number' || !Number.isSafeInteger(input) || input < min || input > max) fail(); return input as number; };
-  const row = record(value, ['cover_note', 'scenes', 'slides']);
+  const copied = hasCopies(version);
+  const row = record(value, ['cover_note', 'scenes', 'slides', ...(copied ? ['copies'] : [])]);
   words(row.cover_note, 500);
   if (!Array.isArray(row.scenes) || row.scenes.length > 1000 || !Array.isArray(row.slides) || row.slides.length !== slides) fail();
   const sceneIds = new Set<string>(); const occurrenceIds = new Set<string>();
@@ -62,6 +67,18 @@ export function parsePresentationContext(value: unknown, slides: number, fail: (
           for (const eye of subject.eyes as unknown[]) { if (!Array.isArray(eye) || eye.length !== 2) fail(); for (const value of eye as unknown[]) integer(value, 0, 1000); }
         }
       }
+    }
+  }
+  if (copied) {
+    // 1.4.5 copies: distinct ids, an optional title and subtitle, and at least one slot; a slot is in at most one copy.
+    if (!Array.isArray(row.copies) || row.copies.length > 1000) fail();
+    const copyIds = new Set<string>(); const slotIds = new Set<string>();
+    for (const copy of row.copies as unknown[]) {
+      const item = record(copy, ['copy_id', 'title', 'subtitle', 'slot_ids']);
+      if (copyIds.has(id(item.copy_id))) fail(); copyIds.add(item.copy_id as string);
+      words(item.title, COPY_TITLE_LIMIT); words(item.subtitle, COPY_SUBTITLE_LIMIT);
+      if (!Array.isArray(item.slot_ids) || !item.slot_ids.length || item.slot_ids.length > COPY_SLOT_LIMIT) fail();
+      for (const slot of item.slot_ids as unknown[]) { if (slotIds.has(id(slot))) fail(); slotIds.add(slot as string); }
     }
   }
   return structuredClone(row) as unknown as PresentationContext;

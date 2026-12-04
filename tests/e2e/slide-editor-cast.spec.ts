@@ -190,7 +190,7 @@ test('All pages is a gallery: one card per page, opening one returns to the slid
   await studio(page); await page.goto(cast);
   await page.getByRole('button', { name: 'All pages' }).click();
   await expect(page.getByRole('list', { name: 'All pages in print order' }).getByRole('listitem')).toHaveCount(4);
-  await page.getByRole('button', { name: /^Slide 2 of 4: Father$/ }).click();
+  await page.getByRole('list', { name: 'All pages in print order' }).getByRole('button', { name: /^Slide 2 of 4: Father\b/ }).click();
   await expect(card(page, NAMES[0])).toBeVisible();
 });
 

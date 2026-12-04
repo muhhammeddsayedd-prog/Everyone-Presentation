@@ -3,6 +3,7 @@ import captionedRegistry from '../../packages/templates/versions/1.4.1/registry.
 import agencyRegistry from '../../packages/templates/versions/1.4.2/registry.json';
 import framedRegistry from '../../packages/templates/versions/1.4.3/registry.json';
 import gridRegistry from '../../packages/templates/versions/1.4.4/registry.json';
+import copiesRegistry from '../../packages/templates/versions/1.4.5/registry.json';
 import type { PictureState, PresentationContext, PresentationScene, ReviewSlide, WorkspaceReview } from '../../packages/domain/src/review-types.ts';
 import { slideWordingFields } from '../../packages/domain/src/casting-types.ts';
 
@@ -12,7 +13,9 @@ export const refId = (n: number) => `60000000-0000-4000-8000-${String(n).padStar
 export interface RefPerson { position: 'main' | 'backup' | 'option'; name?: string; age?: string; height?: string; frame?: boolean; portrait?: 'frame' | 'photo' | null; state?: PictureState; focal?: [number, number] /* thousandths */ }
 export interface RefRole { name: string; slots: RefPerson[][]; note?: string | null; slotNotes?: (string | null)[] }
 export interface RefScene { title: string; sequence?: string | null; setting?: string | null; occurrences: { role: number; display?: string | null; setting?: string | null; note?: string | null; placement?: 'auto' | 'repeat' | 'hidden' }[] }
-export interface RefOptions { scenes?: RefScene[]; output?: 'shortlist' | 'selection'; coverNote?: string | null; logo?: boolean; projectName?: string; template?: typeof referenceTemplate }
+/** A 1.4.5 copy: its slots as [role index, slot index] (slot ids refId(1000 + r * 20 + s)); id refId(12000 + n). */
+export interface RefCopy { slots: [number, number][]; title?: string | null; subtitle?: string | null }
+export interface RefOptions { copies?: RefCopy[]; scenes?: RefScene[]; output?: 'shortlist' | 'selection'; coverNote?: string | null; logo?: boolean; projectName?: string; template?: typeof referenceTemplate }
 
 const requirements = () => ({ age_range: null, gender_requirement: null, appearance_performance: null, languages: [], accents: [], skills: [], scene_references: [], shoot_dates: [], location: null, availability_requirements: null, other_instructions: null });
 const blank = () => Object.fromEntries(slideWordingFields.map(key => [key, 'Not provided'])) as ReviewSlide['fields'];
@@ -24,6 +27,8 @@ export const agencyTemplate = { key: agencyRegistry.key, version: agencyRegistry
 export const framedTemplate = { key: framedRegistry.key, version: framedRegistry.version, content_sha256: framedRegistry.content_sha256, font_key: framedRegistry.font_key };
 /** Template 1.4.4: 1.4.3 portraits with one grid page per slot holding everyone on it. */
 export const gridTemplate = { key: gridRegistry.key, version: gridRegistry.version, content_sha256: gridRegistry.content_sha256, font_key: gridRegistry.font_key };
+/** Template 1.4.5: 1.4.4 with Copy title pages (`presentation.copies`). */
+export const copiesTemplate = { key: copiesRegistry.key, version: copiesRegistry.version, content_sha256: copiesRegistry.content_sha256, font_key: copiesRegistry.font_key };
 
 /** Asset identities: frame of person p = refId(5000 + p), its video refId(6000 + p), photo refId(7000 + p), logo refId(9000). */
 export function referenceReview(roles: RefRole[], options: RefOptions = {}): WorkspaceReview {
@@ -53,12 +58,14 @@ export function referenceReview(roles: RefRole[], options: RefOptions = {}): Wor
   });
   const scenes: PresentationScene[] = (options.scenes ?? []).map((scene, n) => ({ scene_id: refId(10000 + n), scene_number: String(n + 1), title: scene.title, sequence_label: scene.sequence ?? null, setting: scene.setting ?? null,
     occurrences: scene.occurrences.map((item, m) => ({ occurrence_id: refId(11000 + n * 50 + m), role_id: refId(100 + item.role), display_title: item.display ?? null, setting_override: item.setting ?? null, presentation_note: item.note ?? null, deck_placement: item.placement ?? 'auto' })) }));
+  const template = options.template ?? referenceTemplate;
+  const copies = template.version === '1.4.5' ? { copies: (options.copies ?? []).map((copy, n) => ({ copy_id: refId(12000 + n), title: copy.title ?? null, subtitle: copy.subtitle ?? null, slot_ids: copy.slots.map(([r, s]) => refId(1000 + r * 20 + s)) })) } : {};
   const output = options.output ?? 'shortlist'; const candidates = slides.filter(slide => slide.kind === 'candidate');
   return { workspace_id: refId(1), series_id: refId(2), input_fingerprint: 'c'.repeat(64), draft_revision: 1, output_type: output,
     candidate_slide_count: candidates.length, pending_slide_count: slides.length - candidates.length, issues: [], can_generate: false, unreviewed_candidate_ids: [],
-    template: options.template ?? referenceTemplate, cover: { project_name: options.projectName ?? 'Synthetic Launch', client_name: 'Synthetic Client', title: 'Cast Shortlist', output_type: output, logo_asset_id: options.logo ? refId(9000) : null, logo_placement: 'cover' },
+    template, cover: { project_name: options.projectName ?? 'Synthetic Launch', client_name: 'Synthetic Client', title: 'Cast Shortlist', output_type: output, logo_asset_id: options.logo ? refId(9000) : null, logo_placement: 'cover' },
     slides, fit: { status: 'unmeasured', input_fingerprint: null, measured_at: null, overflows: [], error_code: 'FIT_MEASUREMENT_REQUIRED' },
-    presentation: { cover_note: options.coverNote ?? null, scenes, slides: contexts } };
+    presentation: { cover_note: options.coverNote ?? null, scenes, slides: contexts, ...copies } };
 }
 
 /** The Floward reference structure rebuilt with synthetic people (35 pages), used for the visual comparison. */

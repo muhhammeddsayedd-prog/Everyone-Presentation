@@ -33,6 +33,8 @@ export * from './profile.ts';
 export * from './role-cast-filters.ts';
 export * from './home.ts';
 export * from './onboarding.ts';
+export * from './copies-types.ts';
+export * from './copies.ts';
 export { createProfileFixture, PROFILE_FIXTURE_PEOPLE } from './profile-fixture.ts';
 export { createAppearanceFixture } from './appearance-fixture.ts';
 

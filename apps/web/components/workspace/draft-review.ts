@@ -4,6 +4,7 @@ import { inCastingOutput, slideWordingFields, type Assignment, type CastingOutpu
 import type { Candidate, CandidateMedia, WorkspaceCandidate } from '../../../../packages/domain/src/candidate-types.ts';
 import type { PresentationContext, PresentationScene, ReviewFields, ReviewProjectionInput, ReviewSlide, TemplateIdentity, WorkspaceReview } from '../../../../packages/domain/src/review-types.ts';
 import type { Scene, SceneOccurrence } from '../../../../packages/domain/src/scenes-types.ts';
+import type { PresentationCopy, PresentationCopyContext } from '../../../../packages/domain/src/copies-types.ts';
 import type { Role, RoleRequirements, Slot } from '../../../../packages/domain/src/specs-types.ts';
 import legacyRegistry from '../../../../packages/templates/registry.json';
 import completeRegistry from '../../../../packages/templates/versions/1.1.0/registry.json';
@@ -14,6 +15,7 @@ import captionedRegistry from '../../../../packages/templates/versions/1.4.1/reg
 import agencyRegistry from '../../../../packages/templates/versions/1.4.2/registry.json';
 import framedRegistry from '../../../../packages/templates/versions/1.4.3/registry.json';
 import gridRegistry from '../../../../packages/templates/versions/1.4.4/registry.json';
+import copiesRegistry from '../../../../packages/templates/versions/1.4.5/registry.json';
 import { drawsAgencyLogo } from './template-names.ts';
 
 /** Saved workspace records the live preview is projected from. Every value comes from the API; nothing is invented. */
@@ -29,6 +31,8 @@ export interface DraftSource {
   media: Record<string, CandidateMedia[]>;
   /** Confirmed scenes in order (templates 1.4.0 and later), when the scene API provides them. */
   scenes?: PresentationScene[];
+  /** Active copies (m41), when the copies API provides them. Printed by 1.4.5 and later only. */
+  copies?: PresentationCopy[];
 }
 /** A scene as the scenes API lists it. `status` may also read 'rejected' (always archived) on newer databases. */
 export type ListedScene = Omit<Scene, 'status' | 'occurrences'> & { status: string; occurrences: (Omit<SceneOccurrence, 'status'> & { status: string; archived?: boolean })[] };
@@ -66,10 +70,23 @@ export const draftKey = {
   presentationNotes: (assignmentId: string) => `assignment:${assignmentId}:presentation_notes`,
   /** A crop being saved from the slide (null = automatic framing), shown until the saved row arrives. */
   portraitCrop: (poolId: string) => `pool:${poolId}:portrait_crop`,
+  /** A copy's title or subtitle being typed on its title slide (null = automatic "Copy N" / no subtitle). */
+  copyTitle: (copyId: string) => `copy:${copyId}:title`,
+  copySubtitle: (copyId: string) => `copy:${copyId}:subtitle`,
 };
+/** Template versions that print copies (Copy title slides). */
+export const printsCopies = (version: string) => version === '1.4.5';
+/** The copies a 1.4.5 snapshot captures (m41), with unsaved title edits: active copies with at least one active slot,
+ * ordered by id, slot ids sorted. */
+export function draftCopies(source: Pick<DraftSource, 'copies' | 'slots'>, overlay: DraftOverlay = {}): PresentationCopyContext[] {
+  const active = new Set(source.slots.filter(slot => !slot.archived).map(slot => slot.id));
+  const text = (key: string, saved: string | null) => { const value = has(overlay, key) ? overlay[key] : saved; return typeof value === 'string' && value.trim() ? value.trim() : null; };
+  return (source.copies ?? []).map(copy => ({ copy_id: copy.id, title: text(draftKey.copyTitle(copy.id), copy.title), subtitle: text(draftKey.copySubtitle(copy.id), copy.subtitle), slot_ids: copy.slot_ids.filter(id => active.has(id)).sort() }))
+    .filter(copy => copy.slot_ids.length).sort((a, b) => a.copy_id < b.copy_id ? -1 : a.copy_id > b.copy_id ? 1 : 0);
+}
 export interface DraftMaterial { mediaId: string | null; frames: string[] }
 
-export const TEMPLATE_REGISTRY: Record<string, TemplateIdentity> = Object.fromEntries([legacyRegistry, completeRegistry, editorialRegistry, slotRegistry, referenceRegistry, captionedRegistry, agencyRegistry, framedRegistry, gridRegistry]
+export const TEMPLATE_REGISTRY: Record<string, TemplateIdentity> = Object.fromEntries([legacyRegistry, completeRegistry, editorialRegistry, slotRegistry, referenceRegistry, captionedRegistry, agencyRegistry, framedRegistry, gridRegistry, copiesRegistry]
   .map(row => [row.version, { key: row.key, version: row.version, content_sha256: row.content_sha256, font_key: row.font_key }]));
 export const supportedTemplate = (version: string) => Object.hasOwn(TEMPLATE_REGISTRY, version);
 
@@ -90,9 +107,9 @@ export interface DraftResult { review: Pick<WorkspaceReview, 'cover' | 'slides' 
 /** 1.4.0 presentation context for the live preview, from the same saved records the server captures: role/slot notes,
  * the series cover note, scenes when provided, and each person's pinned portrait or deliberately empty picture. The
  * portrait's pixel size and hash are only known to the server; the preview draws the image at the same crop focus. */
-function draftPresentation(source: DraftSource, context: DraftContext, slides: ReviewSlide[], framed = false, overlay: DraftOverlay = {}): PresentationContext {
+function draftPresentation(source: DraftSource, context: DraftContext, slides: ReviewSlide[], framed = false, overlay: DraftOverlay = {}, copies = false): PresentationContext {
   const note = (value: unknown) => typeof value === 'string' && value.trim() ? value : null;
-  return { cover_note: note(context.coverNote), scenes: source.scenes ?? [], slides: slides.map(slide => {
+  return { cover_note: note(context.coverNote), scenes: source.scenes ?? [], ...(copies ? { copies: draftCopies(source, overlay) } : {}), slides: slides.map(slide => {
     const role = source.roles.find(item => item.id === slide.role_id); const slot = source.slots.find(item => item.id === slide.slot_id);
     const saved = slide.kind === 'candidate' ? source.pool.find(item => item.id === slide.workspace_candidate_id) : undefined;
     const pool = saved && has(overlay, draftKey.portraitCrop(saved.id)) ? { ...saved, portrait_crop: overlay[draftKey.portraitCrop(saved.id)] as WorkspaceCandidate['portrait_crop'] } : saved;
@@ -152,7 +169,7 @@ export function buildDraftReview(source: DraftSource, overlay: DraftOverlay, con
     slide.fields = fields;
   }
   const output = context.output;
-  const presentation = template.version === '1.4.0' || template.version === '1.4.1' || template.version === '1.4.2' || template.version === '1.4.3' || template.version === '1.4.4' ? { presentation: draftPresentation(source, context, slides, template.version === '1.4.3' || template.version === '1.4.4', overlay) } : {};
+  const presentation = template.version === '1.4.0' || template.version === '1.4.1' || template.version === '1.4.2' || template.version === '1.4.3' || template.version === '1.4.4' || template.version === '1.4.5' ? { presentation: draftPresentation(source, context, slides, template.version === '1.4.3' || template.version === '1.4.4' || template.version === '1.4.5', overlay, printsCopies(template.version)) } : {};
   return { notes: [...new Set(notes)], review: { ...presentation, output_type: output, template, slides, candidate_slide_count: slides.filter(slide => slide.kind === 'candidate').length, pending_slide_count: slides.filter(slide => slide.kind === 'pending').length,
     cover: { project_name: textOr(overlay, draftKey.projectName, source.project.name) ?? source.project.name, client_name: textOr(overlay, draftKey.clientName, source.project.client_name), title: context.title, output_type: output,
       logo_asset_id: source.workspace.logo_asset_id, logo_placement: (has(overlay, draftKey.logoPlacement) ? overlay[draftKey.logoPlacement] : source.workspace.logo_placement) as 'cover' | 'every_slide',

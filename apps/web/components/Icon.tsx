@@ -4,7 +4,7 @@ export type IconName = 'projects' | 'people' | 'slides' | 'processing' | 'settin
   | 'close' | 'more' | 'menu' | 'plus' | 'minus' | 'star' | 'star-filled' | 'chevron-right' | 'chevron-left' | 'chevron-down' | 'chevron-up' | 'eye' | 'drag'
   | 'clock' | 'info' | 'alert' | 'trash' | 'link' | 'download' | 'play' | 'film' | 'file' | 'copy' | 'comment' | 'refresh' | 'filter' | 'image' | 'order' | 'external'
   | 'brief' | 'user-plus' | 'board' | 'checklist' | 'history' | 'share' | 'bell' | 'panel-left' | 'panel-right' | 'layers' | 'sparkle' | 'edit' | 'archive' | 'reply' | 'crop'
-  | 'home' | 'help' | 'compass';
+  | 'home' | 'help' | 'compass' | 'group' | 'ungroup' | 'pin' | 'arrow-up' | 'arrow-down' | 'select';
 const paths: Record<IconName, React.ReactNode> = {
   projects: <><path d="M3 7h7l2-3h9v15H3z" /><path d="M3 7V4h7l2 3" /></>,
   people: <><circle cx="9" cy="8" r="3" /><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M21 21v-3a6 6 0 0 0-4-5" /></>,
@@ -64,6 +64,12 @@ const paths: Record<IconName, React.ReactNode> = {
   home: <><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" /></>,
   help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.7v.3M12 16.8v.2" /></>,
   compass: <><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></>,
+  group: <><rect x="3" y="3" width="18" height="5" rx="1.5" /><rect x="6" y="11" width="15" height="4" rx="1.2" /><rect x="6" y="18" width="15" height="3" rx="1.2" /><path d="M3.5 10v9" /></>,
+  ungroup: <><rect x="3" y="3" width="18" height="5" rx="1.5" /><rect x="3" y="12" width="18" height="4" rx="1.2" strokeDasharray="2 2" /><path d="M8 19.5h8" /></>,
+  pin: <><path d="M9 3h6l-1 6 4 3v2H6v-2l4-3z" /><path d="M12 14v7" /></>,
+  'arrow-up': <><path d="M12 19V5" /><path d="m6 11 6-6 6 6" /></>,
+  'arrow-down': <><path d="M12 5v14" /><path d="m6 13 6 6 6-6" /></>,
+  select: <><rect x="3" y="3" width="18" height="18" rx="3" /><path d="m8 12 3 3 5-6" /></>,
 };
 
 export function Icon({ name, className, style }: { name: IconName; className?: string; style?: CSSProperties }) {

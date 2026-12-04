@@ -27,6 +27,7 @@ import { FeedbackBadges, Thread, commentCount, feedbackSlide, pageComments, useL
 import { SideSheet } from './SideSheet';
 import { SlideEditor } from './SlideEditor';
 import { AddRole, SpecsLayer } from './SpecsMode';
+import { CopyLayer } from './CopyLayer';
 import { useFirstVisitTour } from '../onboarding/useOnboarding';
 
 type Sheet = 'people' | 'brief' | 'project' | 'generate' | null;
@@ -122,6 +123,8 @@ export function WorkspaceEditor({ lane, base, project, workspace, actor, storage
         <CastLayer key={`${lane}:${slotOf(layer.page) ?? layer.page.key}`} layer={layer} context={context} onProfile={setProfile} onPeople={() => setSheet('people')} tools={tools} />
         <PresentationLayer key={`p:${lane}:${layer.page.key}`} layer={layer} workspaceId={workspaceId} />
         <SpecsLayer key={`s:${lane}:${layer.page.key}`} layer={layer} workspaceId={workspaceId} onDetails={setRoleId} band={false} />
+        {layer.page.kind === 'copy' && layer.page.copyId && (() => { const copy = draft?.source?.copies?.find(row => row.id === layer.page.copyId);
+          return copy && canWrite ? <CopyLayer key={`copy:${copy.id}`} layer={layer} workspaceId={workspaceId} copy={copy} shown={layer.page.label} /> : null; })()}
         {current && <FeedbackBadges layer={layer} feedback={current} />}
       </>} />
     {addingRole && <AddRole workspaceId={workspaceId} onClose={() => setAddingRole(false)} />}

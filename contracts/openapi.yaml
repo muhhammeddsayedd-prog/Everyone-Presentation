@@ -13887,6 +13887,469 @@ paths:
               $ref: '#/components/schemas/OnboardingPatch'
       description: 'Record what the acting user did with the guidance: finished or reopened the welcome guide, completed or reset tutorials (workspace,
         cast, presentation, share, library), dismissed the checklist or tips, or reset everything. Own record only; send the row_version you read.'
+  /workspaces/{workspace_id}/copies:
+    get:
+      operationId: list_copies
+      summary: List the presentation copies
+      description: 'The workspace''s copies: named groups of slot slides that the deck (template 1.4.5+) prints after a Copy title slide. Copies
+        are shared by the Shortlist, Selection and Final lanes; a slot is in at most one copy. Also returns the workspace row_version every copy
+        write needs.'
+      tags:
+      - copies
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CopyList'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.read
+      x-mcp-exposed: true
+      x-shared-service-operation: list_copies
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    post:
+      operationId: create_copy
+      summary: Group slots into a copy
+      description: Creates a copy of the given active slots (1-200) with an optional title and subtitle (no title = automatic "Copy N"). Slots
+        already in another copy move into the new one; a copy left with no slot is ungrouped. Send the workspace row_version; the draft gets unpublished
+        changes.
+      tags:
+      - copies
+      responses:
+        '201':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CopyCreated'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.write
+      x-mcp-exposed: true
+      x-shared-service-operation: create_copy
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopyCreate'
+  /copies/{copy_id}:
+    patch:
+      operationId: update_copy
+      summary: Rename a copy
+      description: Changes the title and/or subtitle printed on the Copy title slide. A blank or null title returns to the automatic "Copy N".
+        Send the workspace row_version.
+      tags:
+      - copies
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CopyList'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.write
+      x-mcp-exposed: true
+      x-shared-service-operation: update_copy
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: copy_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopyPatch'
+  /copies/{copy_id}/slots:
+    put:
+      operationId: set_copy_slots
+      summary: Replace a copy's slots
+      description: Sets exactly which active slots belong to the copy. Slots in another copy move here (an emptied copy is ungrouped); an empty
+        list ungroups this copy. Send the workspace row_version.
+      tags:
+      - copies
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CopyList'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.write
+      x-mcp-exposed: true
+      x-shared-service-operation: set_copy_slots
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: copy_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopySlotsSet'
+  /copies/{copy_id}/ungroup:
+    post:
+      operationId: ungroup_copy
+      summary: Ungroup a copy
+      description: Removes the copy and its title slide; the slides stay in the deck. Send the workspace row_version.
+      tags:
+      - copies
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CopyList'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.write
+      x-mcp-exposed: true
+      x-shared-service-operation: ungroup_copy
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: copy_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopyUngroup'
 components:
   securitySchemes:
     InternalBearer:
@@ -18248,6 +18711,7 @@ components:
           - 1.4.2
           - 1.4.3
           - 1.4.4
+          - 1.4.5
       required:
       - version_id
       - download_url
@@ -21907,4 +22371,174 @@ components:
       - row_version
       minProperties: 2
       description: Say what happened; the server stamps the times.
+    PresentationCopy:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        workspace_id:
+          $ref: '#/components/schemas/Id'
+        title:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+          - type: 'null'
+          description: Null = the automatic name "Copy N" (N = order of appearance in the deck).
+        subtitle:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 240
+          - type: 'null'
+        slot_ids:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/Id'
+          description: Active slots of the workspace, in no particular order (the deck orders them).
+        row_version:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - workspace_id
+      - title
+      - subtitle
+      - slot_ids
+      - row_version
+      - created_at
+      - updated_at
+      description: A named group of slot slides printed after a Copy title slide (template 1.4.5+). A slot is in at most one copy.
+    CopyList:
+      type: object
+      additionalProperties: false
+      properties:
+        workspace_id:
+          $ref: '#/components/schemas/Id'
+        workspace_row_version:
+          type: integer
+          minimum: 1
+        copies:
+          type: array
+          items:
+            $ref: '#/components/schemas/PresentationCopy'
+      required:
+      - workspace_id
+      - workspace_row_version
+      - copies
+      description: The workspace's active copies and its current row_version (send it with the next copy write).
+    CopyCreated:
+      type: object
+      additionalProperties: false
+      properties:
+        workspace_id:
+          $ref: '#/components/schemas/Id'
+        workspace_row_version:
+          type: integer
+          minimum: 1
+        copies:
+          type: array
+          items:
+            $ref: '#/components/schemas/PresentationCopy'
+        copy_id:
+          $ref: '#/components/schemas/Id'
+      required:
+      - workspace_id
+      - workspace_row_version
+      - copies
+      - copy_id
+      description: CopyList plus the id of the new copy.
+    CopyCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        row_version:
+          type: integer
+          minimum: 1
+          description: The WORKSPACE row_version you read; a stale value returns 409 STALE_RESOURCE_VERSION.
+        slot_ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Id'
+        title:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+          description: 'Copy title (null = automatic "Copy N"): trimmed; blank or null clears it.'
+        subtitle:
+          anyOf:
+          - type: string
+            maxLength: 240
+          - type: 'null'
+          description: 'Copy subtitle: trimmed; blank or null clears it.'
+      required:
+      - row_version
+      - slot_ids
+      description: Group active slots of the workspace. Slots already in another copy move here; a copy left empty is ungrouped.
+    CopyPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        row_version:
+          type: integer
+          minimum: 1
+          description: The WORKSPACE row_version you read; a stale value returns 409 STALE_RESOURCE_VERSION.
+        title:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+          description: 'Copy title (null = automatic "Copy N"): trimmed; blank or null clears it.'
+        subtitle:
+          anyOf:
+          - type: string
+            maxLength: 240
+          - type: 'null'
+          description: 'Copy subtitle: trimmed; blank or null clears it.'
+      required:
+      - row_version
+      minProperties: 2
+      description: Rename the copy or change its subtitle.
+    CopySlotsSet:
+      type: object
+      additionalProperties: false
+      properties:
+        row_version:
+          type: integer
+          minimum: 1
+          description: The WORKSPACE row_version you read; a stale value returns 409 STALE_RESOURCE_VERSION.
+        slot_ids:
+          type: array
+          minItems: 0
+          maxItems: 200
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Id'
+      required:
+      - row_version
+      - slot_ids
+      description: Replace the copy's slots. Slots in another copy move here; an empty list ungroups the copy.
+    CopyUngroup:
+      type: object
+      additionalProperties: false
+      properties:
+        row_version:
+          type: integer
+          minimum: 1
+          description: The WORKSPACE row_version you read; a stale value returns 409 STALE_RESOURCE_VERSION.
+      required:
+      - row_version
+      description: Ungroup the copy; its slides stay in the deck.
 x-contract-status: implementation specification; verify with generated routes and contract tests

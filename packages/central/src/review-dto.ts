@@ -72,7 +72,7 @@ export function workspaceReviewDto(value: unknown): WorkspaceReview {
   if (agencySelected && !isId(cover.agency_logo_asset_id)) fail();
   if (!string(cover.project_name) || !nullable(cover.client_name, string) || !string(cover.title) || cover.output_type !== row.output_type || !nullable(cover.logo_asset_id, isId) || !['cover', 'every_slide'].includes(cover.logo_placement as string)) fail();
   const slides = row.slides.map(slide); const candidateSlides = slides.filter(row => row.kind === 'candidate');
-  if (['1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.4.1', '1.4.2', '1.4.3', '1.4.4'].includes(template.version as string) && slides.some(item => !Object.hasOwn(item, 'role_category'))) fail();
+  if (['1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.4.1', '1.4.2', '1.4.3', '1.4.4', '1.4.5'].includes(template.version as string) && slides.some(item => !Object.hasOwn(item, 'role_category'))) fail();
   // 1.4.0/1.4.1/1.4.2/1.4.3: notes, scenes and pinned portraits accompany the slides one to one.
   const presentation = contextual ? parsePresentationContext(row.presentation, slides.length, fail, template.version) : undefined;
   if (candidateSlides.length !== row.candidate_slide_count || slides.length - candidateSlides.length !== row.pending_slide_count || new Set(candidateSlides.map(row => row.assignment_id)).size !== candidateSlides.length || new Set(candidateSlides.map(row => `${row.slot_id}:${row.candidate_id}`)).size !== candidateSlides.length) fail();

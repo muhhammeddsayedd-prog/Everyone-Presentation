@@ -26601,7 +26601,9 @@
                   "1.4.0",
                   "1.4.1",
                   "1.4.2",
-                  "1.4.3"
+                  "1.4.3",
+                  "1.4.4",
+                  "1.4.5"
                 ]
               }
             },
@@ -37906,6 +37908,1109 @@
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_copies",
+      "description": "List the presentation copies. The workspace's copies: named groups of slot slides that the deck (template 1.4.5+) prints after a Copy title slide. Copies are shared by the Shortlist, Selection and Final lanes; a slot is in at most one copy. Also returns the workspace row_version every copy write needs.",
+      "operationId": "list_copies",
+      "http": {
+        "method": "GET",
+        "path": "/workspaces/{workspace_id}/copies"
+      },
+      "capability": "workspaces.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace_id": {
+            "$ref": "#/$defs/Id"
+          }
+        },
+        "required": [
+          "workspace_id"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/CopyList"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "CopyList": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "workspace_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "workspace_row_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "copies": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/PresentationCopy"
+                }
+              }
+            },
+            "required": [
+              "workspace_id",
+              "workspace_row_version",
+              "copies"
+            ],
+            "description": "The workspace's active copies and its current row_version (send it with the next copy write)."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "PresentationCopy": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "workspace_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "title": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null = the automatic name \"Copy N\" (N = order of appearance in the deck)."
+              },
+              "subtitle": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "slot_ids": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/Id"
+                },
+                "description": "Active slots of the workspace, in no particular order (the deck orders them)."
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "workspace_id",
+              "title",
+              "subtitle",
+              "slot_ids",
+              "row_version",
+              "created_at",
+              "updated_at"
+            ],
+            "description": "A named group of slot slides printed after a Copy title slide (template 1.4.5+). A slot is in at most one copy."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "create_copy",
+      "description": "Group slots into a copy. Creates a copy of the given active slots (1-200) with an optional title and subtitle (no title = automatic \"Copy N\"). Slots already in another copy move into the new one; a copy left with no slot is ungrouped. Send the workspace row_version; the draft gets unpublished changes.",
+      "operationId": "create_copy",
+      "http": {
+        "method": "POST",
+        "path": "/workspaces/{workspace_id}/copies"
+      },
+      "capability": "workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          },
+          "body": {
+            "$ref": "#/$defs/CopyCreate"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "idempotency_key",
+          "body"
+        ],
+        "$defs": {
+          "CopyCreate": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "row_version": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "The WORKSPACE row_version you read; a stale value returns 409 STALE_RESOURCE_VERSION."
+              },
+              "slot_ids": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 200,
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/Id"
+                }
+              },
+              "title": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Copy title (null = automatic \"Copy N\"): trimmed; blank or null clears it."
+              },
+              "subtitle": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 240
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Copy subtitle: trimmed; blank or null clears it."
+              }
+            },
+            "required": [
+              "row_version",
+              "slot_ids"
+            ],
+            "description": "Group active slots of the workspace. Slots already in another copy move here; a copy left empty is ungrouped."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/CopyCreated"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "CopyCreated": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "workspace_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "workspace_row_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "copies": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/PresentationCopy"
+                }
+              },
+              "copy_id": {
+                "$ref": "#/$defs/Id"
+              }
+            },
+            "required": [
+              "workspace_id",
+              "workspace_row_version",
+              "copies",
+              "copy_id"
+            ],
+            "description": "CopyList plus the id of the new copy."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "PresentationCopy": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "workspace_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "title": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null = the automatic name \"Copy N\" (N = order of appearance in the deck)."
+              },
+              "subtitle": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "slot_ids": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/Id"
+                },
+                "description": "Active slots of the workspace, in no particular order (the deck orders them)."
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "workspace_id",
+              "title",
+              "subtitle",
+              "slot_ids",
+              "row_version",
+              "created_at",
+              "updated_at"
+            ],
+            "description": "A named group of slot slides printed after a Copy title slide (template 1.4.5+). A slot is in at most one copy."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "update_copy",
+      "description": "Rename a copy. Changes the title and/or subtitle printed on the Copy title slide. A blank or null title returns to the automatic \"Copy N\". Send the workspace row_version.",
+      "operationId": "update_copy",
+      "http": {
+        "method": "PATCH",
+        "path": "/copies/{copy_id}"
+      },
+      "capability": "workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "copy_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          },
+          "body": {
+            "$ref": "#/$defs/CopyPatch"
+          }
+        },
+        "required": [
+          "copy_id",
+          "idempotency_key",
+          "body"
+        ],
+        "$defs": {
+          "CopyPatch": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "row_version": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "The WORKSPACE row_version you read; a stale value returns 409 STALE_RESOURCE_VERSION."
+              },
+              "title": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Copy title (null = automatic \"Copy N\"): trimmed; blank or null clears it."
+              },
+              "subtitle": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 240
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Copy subtitle: trimmed; blank or null clears it."
+              }
+            },
+            "required": [
+              "row_version"
+            ],
+            "minProperties": 2,
+            "description": "Rename the copy or change its subtitle."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/CopyList"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "CopyList": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "workspace_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "workspace_row_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "copies": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/PresentationCopy"
+                }
+              }
+            },
+            "required": [
+              "workspace_id",
+              "workspace_row_version",
+              "copies"
+            ],
+            "description": "The workspace's active copies and its current row_version (send it with the next copy write)."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "PresentationCopy": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "workspace_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "title": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null = the automatic name \"Copy N\" (N = order of appearance in the deck)."
+              },
+              "subtitle": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "slot_ids": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/Id"
+                },
+                "description": "Active slots of the workspace, in no particular order (the deck orders them)."
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "workspace_id",
+              "title",
+              "subtitle",
+              "slot_ids",
+              "row_version",
+              "created_at",
+              "updated_at"
+            ],
+            "description": "A named group of slot slides printed after a Copy title slide (template 1.4.5+). A slot is in at most one copy."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_copy_slots",
+      "description": "Replace a copy's slots. Sets exactly which active slots belong to the copy. Slots in another copy move here (an emptied copy is ungrouped); an empty list ungroups this copy. Send the workspace row_version.",
+      "operationId": "set_copy_slots",
+      "http": {
+        "method": "PUT",
+        "path": "/copies/{copy_id}/slots"
+      },
+      "capability": "workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "copy_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          },
+          "body": {
+            "$ref": "#/$defs/CopySlotsSet"
+          }
+        },
+        "required": [
+          "copy_id",
+          "idempotency_key",
+          "body"
+        ],
+        "$defs": {
+          "CopySlotsSet": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "row_version": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "The WORKSPACE row_version you read; a stale value returns 409 STALE_RESOURCE_VERSION."
+              },
+              "slot_ids": {
+                "type": "array",
+                "minItems": 0,
+                "maxItems": 200,
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/Id"
+                }
+              }
+            },
+            "required": [
+              "row_version",
+              "slot_ids"
+            ],
+            "description": "Replace the copy's slots. Slots in another copy move here; an empty list ungroups the copy."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/CopyList"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "CopyList": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "workspace_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "workspace_row_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "copies": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/PresentationCopy"
+                }
+              }
+            },
+            "required": [
+              "workspace_id",
+              "workspace_row_version",
+              "copies"
+            ],
+            "description": "The workspace's active copies and its current row_version (send it with the next copy write)."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "PresentationCopy": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "workspace_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "title": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null = the automatic name \"Copy N\" (N = order of appearance in the deck)."
+              },
+              "subtitle": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "slot_ids": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/Id"
+                },
+                "description": "Active slots of the workspace, in no particular order (the deck orders them)."
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "workspace_id",
+              "title",
+              "subtitle",
+              "slot_ids",
+              "row_version",
+              "created_at",
+              "updated_at"
+            ],
+            "description": "A named group of slot slides printed after a Copy title slide (template 1.4.5+). A slot is in at most one copy."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "ungroup_copy",
+      "description": "Ungroup a copy. Removes the copy and its title slide; the slides stay in the deck. Send the workspace row_version.",
+      "operationId": "ungroup_copy",
+      "http": {
+        "method": "POST",
+        "path": "/copies/{copy_id}/ungroup"
+      },
+      "capability": "workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "copy_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          },
+          "body": {
+            "$ref": "#/$defs/CopyUngroup"
+          }
+        },
+        "required": [
+          "copy_id",
+          "idempotency_key",
+          "body"
+        ],
+        "$defs": {
+          "CopyUngroup": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "row_version": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "The WORKSPACE row_version you read; a stale value returns 409 STALE_RESOURCE_VERSION."
+              }
+            },
+            "required": [
+              "row_version"
+            ],
+            "description": "Ungroup the copy; its slides stay in the deck."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/CopyList"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "CopyList": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "workspace_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "workspace_row_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "copies": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/PresentationCopy"
+                }
+              }
+            },
+            "required": [
+              "workspace_id",
+              "workspace_row_version",
+              "copies"
+            ],
+            "description": "The workspace's active copies and its current row_version (send it with the next copy write)."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "PresentationCopy": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "workspace_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "title": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null = the automatic name \"Copy N\" (N = order of appearance in the deck)."
+              },
+              "subtitle": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "slot_ids": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/Id"
+                },
+                "description": "Active slots of the workspace, in no particular order (the deck orders them)."
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "workspace_id",
+              "title",
+              "subtitle",
+              "slot_ids",
+              "row_version",
+              "created_at",
+              "updated_at"
+            ],
+            "description": "A named group of slot slides printed after a Copy title slide (template 1.4.5+). A slot is in at most one copy."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": false
       }

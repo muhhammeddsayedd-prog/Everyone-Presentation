@@ -11,7 +11,8 @@ export const LAYOUT_CHECK_CODES = ['FIT_MEASUREMENT_REQUIRED', 'FIT_MEASUREMENT_
 
 const editorialLabels: Record<string, string> = { role_name: 'Role / slot title', project_name: 'Cover title', client_name: 'Client name', title: 'Presentation title', layout: 'Page layout',
   'presentation.subtitle': 'Page subtitle (scene | setting | role)', 'presentation.note': 'Highlighted note', cover_note: 'Cover note', scene_title: 'Scene divider',
-  'presentation.caption_name': 'Name under the portrait', 'presentation.caption_details': 'Age | height under the portrait' };
+  'presentation.caption_name': 'Name under the portrait', 'presentation.caption_details': 'Age | height under the portrait',
+  'copy.title': 'Copy title', 'copy.subtitle': 'Copy subtitle' };
 
 export function fitFieldLabel(field: string) {
   const key = field.replace(/^requirements\./, '');

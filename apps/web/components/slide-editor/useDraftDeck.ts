@@ -5,7 +5,7 @@ import { deckAssetIds, useEditorialAssets, type AssetFetch, type LoadedAsset } f
 import { buildDraftReview, type DraftContext } from '../workspace/draft-review';
 import { stageDeck, type StageDeck } from '../workspace/stage-pages';
 import { renderDeck, type RenderedDeck } from '../workspace/StageSlide';
-import { CURRENT_TEMPLATE } from '../workspace/template-names';
+import { EDITOR_TEMPLATE } from '../workspace/template-names';
 import { photoPortraitIds, workspaceMediaFetch } from '../workspace/useStageDeck';
 import { useWorkspaceDraft } from '../workspace/WorkspaceDraftProvider';
 import { LANE_TITLE, laneSeries } from '../workspace/lanes';
@@ -34,7 +34,7 @@ export function useDraftDeck(): DraftDeck {
   const source = draft?.source ?? null; const overlay = useDeferredValue(draft?.overlay); const profilesReadable = draft?.profilesReadable ?? false;
   const built = useMemo(() => {
     if (!source || !overlay) return null;
-    const context: DraftContext = { output, title, templateVersion: CURRENT_TEMPLATE, coverNote };
+    const context: DraftContext = { output, title, templateVersion: EDITOR_TEMPLATE, coverNote };
     try { const result = buildDraftReview(source, overlay, context); return { deck: stageDeck(result.review), notes: result.notes, error: '' }; }
     catch (reason) { return { deck: null, notes: [] as string[], error: reason instanceof Error && reason.message === 'DRAFT_PROFILE_UNAVAILABLE' ? (profilesReadable ? 'A profile on this draft could not be read.' : 'Showing people on slides needs Cast Library access.') : 'An edit is not consistent yet (for example, a record changed elsewhere).' }; }
   }, [source, overlay, profilesReadable, output, title, coverNote]);

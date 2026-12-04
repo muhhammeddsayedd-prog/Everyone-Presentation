@@ -1,3 +1,4 @@
+import type { PresentationCopyContext } from './copies-types.ts';
 import type { Actor, AudiencePreset, MutationContext, Page } from './types.ts';
 import type { Assignment, AssignmentPosition, CastingOutput, SlideWordingField } from './casting-types.ts';
 import type { CandidateFacts } from './candidate-types.ts';
@@ -45,7 +46,8 @@ export interface PresentationOccurrence {
   deck_placement: 'auto' | 'repeat' | 'hidden';
 }
 export interface PresentationScene { scene_id: string; scene_number: string | null; title: string; sequence_label: string | null; setting: string | null; occurrences: PresentationOccurrence[] }
-export interface PresentationContext { cover_note: string | null; scenes: PresentationScene[]; slides: PresentationSlideContext[] }
+/** `copies`: template 1.4.5 and later only (absent from every earlier snapshot), see copies-types.ts. */
+export interface PresentationContext { cover_note: string | null; scenes: PresentationScene[]; slides: PresentationSlideContext[]; copies?: PresentationCopyContext[] }
 export interface ReviewFit {
   status: 'unmeasured' | 'measured' | 'failed'; input_fingerprint: string | null; measured_at: string | null;
   overflows: { slide_index: number; field: string; axis: 'horizontal' | 'vertical'; overflow_px: number }[];

@@ -5,6 +5,7 @@ import { usePortraitFraming } from './usePortraitFraming';
 import type { Candidate, CandidateMedia, WorkspaceCandidate } from '../../../../packages/domain/src/candidate-types';
 import type { Assignment, CastingOutput } from '../../../../packages/domain/src/casting-types';
 import type { PresentationSeries } from '../../../../packages/domain/src/review-types';
+import type { CopyList, PresentationCopy } from '../../../../packages/domain/src/copies-types';
 import type { Role, Slot } from '../../../../packages/domain/src/specs-types';
 import { api, ApiError, errorMessage, type Envelope, type Workspace } from '../api';
 import { readCandidateMedia } from '../candidate-pages';
@@ -55,6 +56,16 @@ async function readScenes(base: string, signal: AbortSignal): Promise<ListedScen
     return undefined;
   }
 }
+/** Copies (m41) where the Studio offers them: `null` when this deployment has none (no Copy title slides), `undefined`
+ * when they could not be read this time (the last copies read are kept). */
+async function readCopies(base: string, signal: AbortSignal): Promise<PresentationCopy[] | null | undefined> {
+  try { const result = await api<CopyList>(`${base}/copies`, { signal }); return Array.isArray(result.data?.copies) ? result.data.copies : null; }
+  catch (reason) {
+    if (reason instanceof ApiError && (reason.status === 404 || reason.status === 403 || reason.status === 501 || reason.code === 'FEATURE_NOT_IMPLEMENTED')) return null;
+    if (signal.aborted) throw reason;
+    return undefined;
+  }
+}
 async function batched<T>(ids: string[], size: number, read: (id: string) => Promise<T>) {
   const found: Record<string, T> = {}; let missing = 0;
   for (let index = 0; index < ids.length; index += size) {
@@ -84,7 +95,7 @@ export function WorkspaceDraftProvider({ enabled, workspaceId, projectId, canRea
   const [selection, setSelection] = useState<DraftSelection | null>(null); const [sceneFocus, setSceneFocus] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null); const pending = useRef(false); const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const deferred = useRef(new Set<string>()); const profiles = useRef(new Map<string, Candidate>()); const media = useRef(new Map<string, CandidateMedia[]>());
-  const sceneRows = useRef<ListedScene[] | null>(null); const settingsRead = useRef(false); const loadedRevision = useRef<number | null>(null); const mounted = useRef(true);
+  const sceneRows = useRef<ListedScene[] | null>(null); const copiesRead = useRef<PresentationCopy[] | null>(null); const settingsRead = useRef(false); const loadedRevision = useRef<number | null>(null); const mounted = useRef(true);
   const knownRevision = useRef<number | null>(workspace.draft_revision);
   const seq = useRef(0);
 
@@ -94,7 +105,7 @@ export function WorkspaceDraftProvider({ enabled, workspaceId, projectId, canRea
     setRefreshing(true);
     try {
       const base = `/api/v1/workspaces/${encode(workspaceId)}`;
-      let snapshot: { roles: Role[]; slots: Slot[]; pool: WorkspaceCandidate[]; assignments: Assignment[]; scenes: ListedScene[] | null | undefined; revision: number } | null = null;
+      let snapshot: { roles: Role[]; slots: Slot[]; pool: WorkspaceCandidate[]; assignments: Assignment[]; scenes: ListedScene[] | null | undefined; copies: PresentationCopy[] | null | undefined; revision: number } | null = null;
       // The studio defaults do not depend on the draft: read them beside it instead of after it.
       const settingsReading = settingsRead.current ? null : api<{ template_version: string }>('/api/v1/settings', { signal }).catch(() => null);
       for (let attempt = 0; attempt < 3 && !snapshot; attempt++) {
@@ -115,14 +126,14 @@ export function WorkspaceDraftProvider({ enabled, workspaceId, projectId, canRea
           for (let index = 0; index < roles.length; index += 4) slots.push(...(await Promise.all(roles.slice(index, index + 4).map(role => pages<Slot>(`/api/v1/roles/${encode(role.id)}/slots`, signal)))).flat());
           return slots;
         });
-        const [roles, slots, pool, assignments, seriesRows, scenes] = await Promise.all([rolesReading, slotsReading, pages<WorkspaceCandidate>(`${base}/candidates`, signal),
+        const [roles, slots, pool, assignments, seriesRows, scenes, copies] = await Promise.all([rolesReading, slotsReading, pages<WorkspaceCandidate>(`${base}/candidates`, signal),
           pages<Assignment>(`${base}/assignments`, signal), pages<PresentationSeries>(`/api/v1/presentation-series?workspace_id=${encode(workspaceId)}`, signal).catch(() => null),
-          readScenes(base, signal)]);
+          readScenes(base, signal), readCopies(base, signal)]);
         const after = await api<Workspace>(base, { signal });
         if (after.data.id !== workspaceId || after.data.project_id !== projectId) throw new Error('This workspace does not belong to the requested project.');
         if (after.data.draft_revision !== beforeRevision) continue;
         if (seriesRows && current()) setSeries(seriesRows.filter(row => row.workspace_id === workspaceId && !row.archived));
-        snapshot = { roles: roles.filter(row => !row.archived), slots: slots.filter(row => !row.archived), pool, assignments: assignments.filter(row => !row.archived), scenes, revision: after.data.draft_revision };
+        snapshot = { roles: roles.filter(row => !row.archived), slots: slots.filter(row => !row.archived), pool, assignments: assignments.filter(row => !row.archived), scenes, copies, revision: after.data.draft_revision };
       }
       if (!snapshot) throw new Error('The workspace kept changing while the preview was loading.');
       if (settingsReading) {
@@ -144,13 +155,15 @@ export function WorkspaceDraftProvider({ enabled, workspaceId, projectId, canRea
       if (!current()) return;
       // Scenes are read inside the same draft revision as the casting (scene edits move it too) and mapped with the
       // snapshot's rules. Unavailable scenes leave the deck without dividers; a failed read keeps the last scenes read.
-      const { scenes: listed, ...records } = snapshot; const activeRoles = new Set(records.roles.map(role => role.id));
+      const { scenes: listed, copies: copyRows, ...records } = snapshot; const activeRoles = new Set(records.roles.map(role => role.id));
       if (listed !== undefined) sceneRows.current = listed;
+      if (copyRows !== undefined) copiesRead.current = copyRows;
       const scenes = sceneRows.current ? toPresentationScenes(sceneRows.current, activeRoles) : undefined;
-      setLoaded({ ...records, ...(scenes ? { scenes } : {}), candidates: Object.fromEntries(profiles.current), media: Object.fromEntries(media.current) });
+      setLoaded({ ...records, ...(scenes ? { scenes } : {}), ...(copiesRead.current ? { copies: copiesRead.current } : {}), candidates: Object.fromEntries(profiles.current), media: Object.fromEntries(media.current) });
       loadedRevision.current = snapshot.revision;
       const unread = [missing ? `${missing} ${missing === 1 ? 'profile or introduction' : 'profiles or introductions'} could not be read.` : '',
-        listed === undefined ? `The scenes could not be read${sceneRows.current ? ', so the last scenes read are shown' : ''}.` : ''].filter(Boolean);
+        listed === undefined ? `The scenes could not be read${sceneRows.current ? ', so the last scenes read are shown' : ''}.` : '',
+        copyRows === undefined ? `The copies could not be read${copiesRead.current ? ', so the last copies read are shown' : ''}.` : ''].filter(Boolean);
       setStatus('ready'); setError(''); setStale(unread.length ? `${unread.join(' ')} The preview may be incomplete.` : '');
     } catch (reason) {
       if (!current()) return;
@@ -218,7 +231,7 @@ export function WorkspaceDraftProvider({ enabled, workspaceId, projectId, canRea
   // 1.4.3 framing geometry for the preview, only when a 1.4.3 deck can be drawn here (a series on 1.4.3, or the Studio
   // default for a project without one): the request queues detection, so it is never sent just because a page opened.
   // Asked again whenever the saved draft changes (a picture may have been pinned).
-  const framed = enabled && (series.some(row => row.template_version === '1.4.3' || row.template_version === '1.4.4') || !series.length && (defaultTemplate === '1.4.3' || defaultTemplate === '1.4.4'));
+  const framed = enabled && (series.some(row => row.template_version === '1.4.3' || row.template_version === '1.4.4' || row.template_version === '1.4.5') || !series.length && (defaultTemplate === '1.4.3' || defaultTemplate === '1.4.4' || defaultTemplate === '1.4.5'));
   const framing = usePortraitFraming(workspace.id, framed); const refreshFraming = framing.refresh;
   useEffect(() => { if (framed) refreshFraming(); }, [framed, workspace.draft_revision, refreshFraming]);
   const source = useMemo<DraftSource | null>(() => loaded && { ...loaded, project, portraitSubjects: framing.subjects, workspace: { id: workspace.id, logo_asset_id: workspace.logo_asset_id, agency_logo_asset_id: workspace.agency_logo_asset_id ?? null, logo_placement: workspace.logo_placement, draft_revision: loaded.revision } },
