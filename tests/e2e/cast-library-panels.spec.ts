@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
-// Synthetic checks for the Cast Library page (owner 2026-12-05): a one-line toolbar, cards whose picture plays the
-// introduction muted (a click pauses it, one card heard at a time), the card text opening the profile panel, and the
+// Synthetic checks for the Cast Library page (owner 2026-12-05): a one-line toolbar, cards whose videos are stopped
+// until the picture is clicked (a click plays or stops it, one card heard at a time), the card text opening the profile panel, and the
 // corner "+ / −" collecting profile panels in the minimized dock. All data and the video are synthetic.
 const VIDEO = readFileSync(join(__dirname, 'fixtures', 'synthetic-card.webm'));
 const NAMES = ['Synthetic person 1', 'Synthetic person 2', 'Synthetic person 3', 'Synthetic person 4'];
@@ -82,20 +82,29 @@ test('card text opens the profile panel; + collects panels in the dock, − clos
   expect(errors).toEqual([]);
 });
 
-test('pictures play muted; a click pauses; one card is heard at a time; no video leaves the portrait', async ({ page }) => {
+test('videos are stopped by default; a picture click plays and stops it; one card is heard at a time; no video leaves the portrait', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  const playbacks: string[] = []; page.on('request', request => { if (request.url().includes('/playback')) playbacks.push(request.url()); });
   await mock(page); await page.setViewportSize({ width: 1440, height: 1000 }); await page.goto('/library/cast');
-  await expect.poll(() => video(page, 1).evaluate((element: HTMLVideoElement) => !element.paused && element.muted)).toBe(true);
-  await expect.poll(() => video(page, 4).evaluate((element: HTMLVideoElement) => !element.paused)).toBe(true);
-  // Playback refused (card 2) and no tapes (card 3): the portrait only, without video buttons.
-  await expect(video(page, 2)).toHaveCount(0); await expect(card(page, 2).getByRole('button', { name: /video/u })).toHaveCount(0);
-  await expect(video(page, 3)).toHaveCount(0);
+  await expect(card(page, 4)).toBeVisible(); await page.waitForTimeout(800);
+  // Nothing plays and no link is asked for until a click.
+  await expect(page.locator('video')).toHaveCount(0); expect(playbacks).toEqual([]);
+  // No tapes (card 3): the portrait only, without a play button.
+  await expect(card(page, 3).getByRole('button', { name: /video/u })).toHaveCount(0);
 
-  await card(page, 1).getByRole('button', { name: `Pause ${NAMES[0]}’s video` }).click();
+  await card(page, 1).getByRole('button', { name: `Play ${NAMES[0]}’s video` }).click();
+  await expect.poll(() => video(page, 1).evaluate((element: HTMLVideoElement) => !element.paused && element.muted)).toBe(true);
+  await expect(video(page, 4)).toHaveCount(0);
+  await card(page, 1).getByRole('button', { name: `Stop ${NAMES[0]}’s video` }).click();
   await expect.poll(() => video(page, 1).evaluate((element: HTMLVideoElement) => element.paused)).toBe(true);
   await card(page, 1).getByRole('button', { name: `Play ${NAMES[0]}’s video` }).click();
   await expect.poll(() => video(page, 1).evaluate((element: HTMLVideoElement) => element.paused)).toBe(false);
 
+  // Playback refused (card 2): the play button goes away and the portrait stays.
+  await card(page, 2).getByRole('button', { name: `Play ${NAMES[1]}’s video` }).click();
+  await expect(card(page, 2).getByRole('button', { name: /video/u })).toHaveCount(0); await expect(video(page, 2)).toHaveCount(0);
+
+  await card(page, 4).getByRole('button', { name: `Play ${NAMES[3]}’s video` }).click();
   await card(page, 1).getByRole('button', { name: `Unmute ${NAMES[0]}’s video` }).click();
   await expect.poll(() => video(page, 1).evaluate((element: HTMLVideoElement) => element.muted)).toBe(false);
   await card(page, 4).getByRole('button', { name: `Unmute ${NAMES[3]}’s video` }).click();

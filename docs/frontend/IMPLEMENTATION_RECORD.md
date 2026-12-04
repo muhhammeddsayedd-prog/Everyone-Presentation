@@ -557,3 +557,10 @@ Owner request: no Open profile button. The card text opens the profile in a side
   - `test:unit` 664 passed, 1 failed. The failure is `auth-sign-in.test.ts`, which cannot import `DotGrid.css` under Node; it fails the same way since 13bb9260 and is unrelated.
   - Screens checked at 1440 px (grid, list, panel, dock) and 390 px.
   - Real videos with real data need the owner's signed-in check.
+- **Change, same day (owner): videos are stopped by default.**
+  - Every card shows its portrait, with a play mark on hover or focus (always on touch screens).
+  - A click on the picture asks for the playback link (only then) and plays the video muted. The next click stops it.
+  - Mute/unmute, one card heard at a time, the off-screen pause and the link renewal are unchanged.
+  - The reduced-motion exception is no longer needed.
+  - A card whose link is refused loses its play button and keeps the portrait.
+  - The `cast-library-panels` e2e now checks: no `<video>` and no playback request before a click; play → stop → play; the refused card. `cast-library-panels` + `cast-library-ui`: 4 passed.

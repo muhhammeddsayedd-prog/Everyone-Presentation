@@ -8,6 +8,9 @@ Owner request (message + screenshot of `/library/cast`):
 Plan: `C:\Users\iway\.claude\plans\pasted-content-id-513c-cast-l-swift-elephant-of-f9307c82-0466-4c1b-b50a-7edcdd07b247.md`.
 The details are in `docs/frontend/IMPLEMENTATION_RECORD.md` ("Cast Library page: profile panels…").
 
+## Follow-up the same day (owner)
+All videos are stopped by default. A click on the picture plays it (the playback link is asked for only then), and the next click stops it. The play mark shows on hover or focus, and always on touch screens.
+
 ## Choices made without asking
 - Only cards on screen play. At most 4 link requests run at once.
 - Only one card is heard at a time.

@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { useReducedMotion } from 'motion/react';
 import { api, mutation } from '../api';
 import { readCandidateMedia } from '../candidate-pages';
 import { CandidatePortrait, type PortraitHint } from '../CandidatePortrait';
@@ -9,13 +8,11 @@ import { Icon } from '../Icon';
 
 /** Cast Library card picture that plays the person's introduction (owner 2026-12-05).
  *
- * - Every card plays its video muted as soon as it is on screen; off screen it pauses, so a long page never plays
- *   dozens of videos at once. The portrait stays underneath as the poster and as the fallback.
- * - A click on the picture pauses the video; another click plays it again.
+ * - Every video is stopped by default (owner 2026-12-05): the card shows the portrait. A click on the picture plays it
+ *   muted (the link is asked for only then); another click stops it. Scrolled off screen it pauses until it is back.
  * - The speaker button (bottom right) unmutes it. Only one card is heard at a time: unmuting one mutes the rest.
  * - The playback link is short-lived (90 s). If the video stops loading because it expired, a fresh link is asked for
- *   once and the video continues where it was. Anything else leaves the portrait: nothing is invented, no error shown.
- * - With reduced motion the videos wait to be clicked. */
+ *   once and the video continues where it was. Anything else leaves the portrait: nothing is invented, no error shown. */
 
 // ── One card heard at a time ─────────────────────────────────────────────────────────────────────────────────────────
 let audible: string | null = null; const listeners = new Set<() => void>();
@@ -58,32 +55,32 @@ export function CardVideo({ candidateId, name, hint, tapeCount, size = 'thumb', 
   /** Small list rows: no speaker button (the row is too small); a click still pauses and plays. */
   compact?: boolean; children?: ReactNode;
 }) {
-  const instance = useId(); const reduced = useReducedMotion();
+  const instance = useId();
   const box = useRef<HTMLSpanElement>(null); const video = useRef<HTMLVideoElement>(null);
   const [status, setStatus] = useState<Status>(tapeCount === 0 ? 'none' : 'idle');
   const [url, setUrl] = useState<string | null>(null);
-  const [near, setNear] = useState(false); const [visible, setVisible] = useState(false);
-  // Until the user clicks, a video plays; with reduced motion it waits to be clicked.
-  const [chosen, setPaused] = useState<boolean | null>(null); const paused = chosen ?? Boolean(reduced);
+  const [visible, setVisible] = useState(false);
+  // Stopped until the user clicks the picture.
+  const [paused, setPaused] = useState(true);
   const [shown, setShown] = useState(false);
   const heard = useSyncExternalStore(audibleStore.subscribe, () => audibleStore.get() === instance, () => false);
   const retried = useRef(false); const resumeAt = useRef(0); const asset = useRef<string | null>(null);
   const label = name ?? 'this person';
 
-  // Near the screen: read the link. On screen: play.
-  const none = status === 'none';
+  // Only a video that was started needs to know whether it is on screen.
+  const started = status === 'loading' || status === 'ready';
   useEffect(() => {
-    const node = box.current; if (!node || none) return;
-    const nearby = new IntersectionObserver(entries => setNear(entries.some(entry => entry.isIntersecting)), { rootMargin: '200px 0px' });
+    const node = box.current; if (!node || !started) return;
     const onScreen = new IntersectionObserver(entries => setVisible(entries.some(entry => entry.isIntersecting)), { threshold: 0.15 });
-    nearby.observe(node); onScreen.observe(node);
-    return () => { nearby.disconnect(); onScreen.disconnect(); };
-  }, [none]);
+    onScreen.observe(node);
+    return () => onScreen.disconnect();
+  }, [started]);
 
-  const started = useRef(false);
+  // The first click on the picture reads the link.
+  const [wanted, setWanted] = useState(false); const loadStarted = useRef(false);
   useEffect(() => {
-    if (!near || started.current || tapeCount === 0) return;
-    started.current = true; const controller = new AbortController(); setStatus('loading');
+    if (!wanted || loadStarted.current || tapeCount === 0) return;
+    loadStarted.current = true; const controller = new AbortController(); setStatus('loading');
     void (async () => {
       try {
         const found = await queued(() => playableAsset(candidateId, controller.signal), controller.signal);
@@ -92,12 +89,12 @@ export function CardVideo({ candidateId, name, hint, tapeCount, size = 'thumb', 
         const link = await queued(() => playbackLink(found, controller.signal), controller.signal);
         setUrl(link); setStatus('ready');
       } catch {
-        // Scrolled away (or unmounted) before the link came: try again when it is near the screen again.
-        if (controller.signal.aborted) { started.current = false; setStatus('idle'); } else setStatus('none');
+        if (!controller.signal.aborted) setStatus('none');
       }
     })();
-    return () => controller.abort();
-  }, [near, candidateId, tapeCount]);
+    // Cleared at once, so a remount (or React's development double run) can ask again.
+    return () => { controller.abort(); loadStarted.current = false; };
+  }, [wanted, candidateId, tapeCount]);
 
   // Play while on screen and not paused by the user; pause otherwise.
   useEffect(() => {
@@ -116,7 +113,8 @@ export function CardVideo({ candidateId, name, hint, tapeCount, size = 'thumb', 
     try { setUrl(await playbackLink(current, new AbortController().signal)); } catch { setStatus('none'); }
   }
 
-  const playing = status === 'ready' && !paused;
+  const playing = started && !paused;
+  function toggle() { if (status === 'idle') { setWanted(true); setPaused(false); } else setPaused(!paused); }
   return <span ref={box} className="card-video" data-shown={shown || undefined} data-paused={status === 'ready' && paused ? '' : undefined}>
     <CandidatePortrait candidateId={candidateId} name={name} size={size} hint={hint} />
     {status === 'ready' && url && <video ref={video} className="card-video-media" src={url} muted={!heard} loop playsInline preload="metadata" aria-hidden="true"
@@ -124,8 +122,8 @@ export function CardVideo({ candidateId, name, hint, tapeCount, size = 'thumb', 
       onLoadedMetadata={event => { if (resumeAt.current) { event.currentTarget.currentTime = resumeAt.current; resumeAt.current = 0; } }}
       onError={() => void expired()} />}
     {children}
-    {status === 'ready' && <button type="button" className="card-video-toggle" aria-label={playing ? `Pause ${label}’s video` : `Play ${label}’s video`}
-      onClick={event => { event.stopPropagation(); setPaused(!paused); }}>
+    {status !== 'none' && <button type="button" className="card-video-toggle" aria-label={playing ? `Stop ${label}’s video` : `Play ${label}’s video`}
+      aria-busy={status === 'loading' || undefined} onClick={event => { event.stopPropagation(); toggle(); }}>
       {!playing && <span className="card-video-play" aria-hidden="true"><Icon name="play" /></span>}
     </button>}
     {status === 'ready' && !compact && <button type="button" className="card-video-sound" aria-pressed={heard} aria-label={heard ? `Mute ${label}’s video` : `Unmute ${label}’s video`}
