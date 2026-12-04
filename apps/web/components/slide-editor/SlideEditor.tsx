@@ -45,9 +45,17 @@ const BASE_SHORTCUTS: Shortcut[] = [{ keys: '← →  ·  PgUp PgDn', does: 'Pre
 /** The workspace is the deck: a collapsible slide strip, the live slide with the mode's handles drawn over it, and the
  * save status. It fills the window under the phases bar. Modes decide what can be clicked and what sits below the slide;
  * the slide itself is always the registered template's markup. */
-export function SlideEditor({ modeLabel, layer, railFooter, badge, drop, hint, aside, shortcuts = [] }: {
+export function SlideEditor({ modeLabel, heading, layer, railFooter, badge, drop, hint, aside, center, tools, shortcuts = [] }: {
   modeLabel: string; layer?: (context: LayerContext) => ReactNode; railFooter?: ReactNode;
-  badge?: (page: StagePage) => string | undefined; drop?: RailDrop; hint?: ReactNode;
+  /** The page heading (the project name), kept for screen readers now that the header band is gone. */
+  heading?: string;
+  badge?: (page: StagePage) => string | undefined; drop?: RailDrop;
+  /** How editing works, shown at the top of the shortcuts dialog. */
+  hint?: ReactNode;
+  /** Centred in the slide bar (the workspace: Shortlist · Selection · Final). */
+  center?: ReactNode;
+  /** At the end of the slide bar, after Slide / All pages (the workspace: Project settings and Share). */
+  tools?: ReactNode;
   /** Mode content in the collapsible panel on the right, mirroring the slide strip (Cast: the people tray). */
   aside?: (context: { page: StagePage | null; collapsed: boolean; toggle: () => void }) => ReactNode;
   shortcuts?: Shortcut[];
@@ -89,18 +97,23 @@ export function SlideEditor({ modeLabel, layer, railFooter, badge, drop, hint, a
   const page = deck.pages[index] ?? null;
   const go = (next: number) => { const target = deck.pages[Math.max(0, Math.min(deck.pages.length - 1, next))]; if (target) setCurrentKey(target.key); };
   const people = page ? peopleOn(page) : 0;
-  return <section ref={root} className="slide-editor" data-rail={collapsed ? 'collapsed' : 'open'} data-side={aside ? (sideCollapsed ? 'collapsed' : 'open') : undefined} aria-label={`${modeLabel} · slides`}>
+  return <section ref={root} className="slide-editor" data-enter="" data-rail={collapsed ? 'collapsed' : 'open'} data-side={aside ? (sideCollapsed ? 'collapsed' : 'open') : undefined} aria-label={`${modeLabel} · slides`}>
+    {heading && <h1 className="sr-only">{heading}</h1>}
     <SlideRail deck={deck} rendered={rendered} current={index} onPick={n => { go(n); setView('slide'); }} badge={badge} drop={drop} footer={railFooter} collapsed={collapsed} organizer={organizer} onOpen={goTo} />
     <div className="se-main" data-view={view}>
-      <header className="se-bar">
-        <SaveStatus refreshing={draft.refreshing} />
-        <div className="se-title"><b>{page?.label || `Slide ${index + 1}`}</b><span>Slide {index + 1} of {deck.pages.length}{page && (page.kind === 'detail' || page.kind === 'pending') ? ` · ${people ? `${people} ${people === 1 ? 'person' : 'people'}` : 'nobody yet'}` : ''}</span></div>
-        <span className="se-bar-spacer" />
-        {hint && <span className="se-hint"><Icon name="info" />{hint}</span>}
-        <button type="button" className="se-bar-icon" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" onClick={() => setHelp(true)}>?</button>
-        <div className="segmented se-view" role="group" aria-label="Stage layout"><SegmentIndicator />
-          <button type="button" aria-pressed={view === 'slide'} onClick={() => setView('slide')}><Icon name="slides" />Slide</button>
-          <button type="button" aria-pressed={view === 'pages'} onClick={() => setView('pages')}><Icon name="layers" />All pages</button></div>
+      <header className="se-bar" data-center={center ? '' : undefined}>
+        <div className="se-bar-start">
+          <SaveStatus refreshing={draft.refreshing} />
+          <div className="se-title"><b>{page?.label || `Slide ${index + 1}`}</b><span>Slide {index + 1} of {deck.pages.length}{page && (page.kind === 'detail' || page.kind === 'pending') ? ` · ${people ? `${people} ${people === 1 ? 'person' : 'people'}` : 'nobody yet'}` : ''}</span></div>
+        </div>
+        {center && <div className="se-bar-center">{center}</div>}
+        <div className="se-bar-end">
+          <button type="button" className="se-bar-icon" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" onClick={() => setHelp(true)}>?</button>
+          <div className="segmented se-view" role="group" aria-label="Stage layout"><SegmentIndicator />
+            <button type="button" aria-pressed={view === 'slide'} onClick={() => setView('slide')}><Icon name="slides" />Slide</button>
+            <button type="button" aria-pressed={view === 'pages'} onClick={() => setView('pages')}><Icon name="layers" />All pages</button></div>
+          {tools && <div className="se-bar-tools" role="toolbar" aria-label="Project and sharing">{tools}</div>}
+        </div>
       </header>
       {paused && <div className="notice notice-warning se-notice" role="status"><p><strong>Slides paused.</strong> {paused}</p><button className="button button-small" type="button" onClick={() => draft.refresh(true)}>Reload slides</button></div>}
       {draft.stale && <div className="notice se-notice"><p>{draft.stale}</p><button className="button button-small" type="button" disabled={draft.refreshing} onClick={() => draft.refresh(true)}>Retry</button></div>}
@@ -113,6 +126,7 @@ export function SlideEditor({ modeLabel, layer, railFooter, badge, drop, hint, a
     <span className="sr-only" role="status" aria-live="polite">{organizer.announce}</span>
     {aside && <div className="se-side">{aside({ page, collapsed: sideCollapsed, toggle: () => SIDE.set(!sideCollapsed) })}</div>}
     {help && <Modal title="Keyboard shortcuts" description={`${modeLabel} mode. Every action also has a button.`} onClose={() => setHelp(false)} footer={<button type="button" className="button button-primary" onClick={() => setHelp(false)}>Done</button>}>
+      {hint && <p className="se-keys-hint"><Icon name="info" />{hint}</p>}
       <dl className="se-keys">{[...BASE_SHORTCUTS, ...shortcuts].map(item => <div key={item.keys}><dt>{item.keys.split('  ·  ').map(part => <kbd key={part}>{part}</kbd>)}</dt><dd>{item.does}</dd></div>)}</dl>
     </Modal>}
   </section>;
@@ -121,10 +135,19 @@ export function SlideEditor({ modeLabel, layer, railFooter, badge, drop, hint, a
 function SaveStatus({ refreshing }: { refreshing: boolean }) {
   const { status, error, failed, retry, dismiss, history, undo, busy } = useCommands(); const [open, setOpen] = useState(false);
   const text = status === 'saving' ? 'Saving…' : status === 'uncertain' ? 'Change may not have saved' : status === 'error' ? 'Change not saved' : refreshing ? 'Updating…' : history.length ? 'All changes saved' : 'Live · every change saves as you go';
+  const tone = status === 'error' || status === 'uncertain' ? 'error' : status === 'saving' || refreshing ? 'info' : 'ok';
+  const state = status === 'saving' || refreshing ? 'saving' : tone === 'error' ? 'error' : 'saved';
+  // A new key replays the one-shot ripple each time a change lands.
+  const [pulse, setPulse] = useState(0); const [seen, setSeen] = useState(state);
+  if (seen !== state) { setSeen(state); if (state !== 'saving') setPulse(pulse + 1); }
   const time = (at: number) => new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(at);
   return <span className="se-status-wrap">
-    <button type="button" className={`stage-chip se-status stage-chip-${status === 'error' || status === 'uncertain' ? 'error' : status === 'saving' || refreshing ? 'info' : 'ok'}`} aria-expanded={open} aria-haspopup="true" title={error || 'Your recent changes'} onClick={() => setOpen(!open)}>
-      <span className="stage-chip-dot" aria-hidden="true" /><span role="status">{text}</span>{history.length > 0 && <Icon name="chevron-down" />}</button>
+    {/* Only the dot and the arrow show (owner 2026-12-04); the words are the button's name, its tooltip and a live
+        region, so the state is still announced and testable. */}
+    <button type="button" className={`stage-chip se-status stage-chip-${tone}`} data-state={state} aria-expanded={open} aria-haspopup="true" aria-label={text}
+      title={error ? `${text}: ${error}` : `${text} · your recent changes`} onClick={() => setOpen(!open)}>
+      <span className="se-status-dot" aria-hidden="true"><span key={pulse} className={pulse ? 'stage-chip-dot se-status-ripple' : 'stage-chip-dot'} /></span><Icon name="chevron-down" /></button>
+    <span className="sr-only" role="status">{text}</span>
     {failed && <><button type="button" className="button button-small button-primary" onClick={() => { void retry(); }}>Retry same change</button><button type="button" className="button button-small button-quiet" onClick={dismiss}>Dismiss</button></>}
     {open && <div className="se-history" role="dialog" aria-label="Your recent changes">
       <div className="se-history-head"><b>Your recent changes</b><button type="button" className="icon-button icon-button-small" aria-label="Close" onClick={() => setOpen(false)}><Icon name="close" /></button></div>

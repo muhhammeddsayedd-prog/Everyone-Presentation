@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { api, errorMessage, mutation, type Actor, type Project, type Workspace } from './api';
 import { ErrorNotice, Loading } from './Feedback';
 import { ProjectDetails } from './ProjectDetails';
@@ -86,14 +86,22 @@ function WorkspaceScope({ projectId, workspaceId, step, actor, storageOrigin, on
   if (former) return <Loading label="Opening the presentation…" />;
   const canWrite = actor.capabilities?.includes('workspaces.write') ?? project.can_edit;
   const canUpload = canWrite && (actor.upload_purposes?.includes('client_logo') ?? false);
-  const header = <div className="workspace-top">
-    <div className="workspace-title"><h1>{project.name}</h1>{workspace.has_unpublished_changes && <span className="badge badge-dot badge-warn" title="Changes since the last saved version of a presentation">Unpublished changes</span>}</div>
-    <nav className="workspace-breadcrumb" aria-label="Breadcrumb"><Link href="/projects">Projects</Link><Icon name="chevron-right" /><span>{project.client_name ?? 'Client not provided'}</span><Icon name="chevron-right" /><span aria-current="page">Presentations</span></nav>
-  </div>;
-  if (!lane) return <><FramePortal slot="top">{header}</FramePortal>
+  // The header band is gone (owner 2026-12-04): one breadcrumb line. The client crumb opens the projects of that
+  // client and is plain text when the project has none; the project name is this page.
+  const crumbs: { key: string; node: ReactNode }[] = [
+    { key: 'projects', node: <Link href="/projects">Projects</Link> },
+    { key: 'client', node: project.client_name ? <Link href={`/projects?q=${encodeURIComponent(project.client_name)}`} title={`Projects for ${project.client_name}`}>{project.client_name}</Link> : <span className="crumb-off">Client not provided</span> },
+    { key: 'presentations', node: <Link href="/presentations">Presentations</Link> },
+    { key: 'project', node: <span className="crumb-current" aria-current="page" data-text={project.name}>{project.name}</span> },
+  ];
+  const header = <nav className="workspace-breadcrumb" aria-label="Breadcrumb"><ol>
+    {crumbs.map((crumb, n) => <li key={crumb.key} style={{ '--crumb': n } as CSSProperties}>{n > 0 && <Icon name="chevron-right" />}{crumb.node}</li>)}
+  </ol></nav>;
+  const heading = <h1 className="sr-only">{project.name}</h1>;
+  if (!lane) return <><FramePortal slot="top">{header}</FramePortal>{heading}
     <div className="notice notice-warning step-missing" role="alert"><Icon name="alert" /><p>This page does not exist in the workspace.</p><Link className="button button-small" href={`${base}/${lastLane}`}>Open the presentations</Link></div></>;
   // Development fixture mode has no central connection: only the project record and logos can be edited.
-  if (!central) return <><FramePortal slot="top">{header}</FramePortal>
+  if (!central) return <><FramePortal slot="top">{header}</FramePortal>{heading}
     <div className="project-step">
       <div className="notice" role="note"><p>The slides use the central business connection, which this development session does not have. Sign in to the connected Studio to work on the presentations.</p></div>
       <ProjectDetails key={project.id} project={project} onSaved={projectSaved} onDirtyChange={detailsChanged} />

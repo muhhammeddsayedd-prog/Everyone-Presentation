@@ -50,9 +50,9 @@ test('a card opens the profile in a stacked sheet; the sheet behind comes back t
   await page.getByRole('dialog', { name: 'People in this project' }).getByRole('button', { name: `Open profile: ${NAMES[1]}` }).click();
   const profile = page.getByRole('dialog', { name: 'Profile' }); await expect(profile).toBeVisible();
   const behind = page.locator('.se-sheet.is-behind'); await expect(behind).toHaveCount(1);
-  // The sheet behind is wider than the one in front, so its edge shows.
-  const [front, back] = await Promise.all([profile.boundingBox(), behind.boundingBox()]);
-  expect(back!.width).toBeGreaterThan(front!.width); expect(back!.x).toBeLessThan(front!.x);
+  // The sheet behind is wider than the one in front, so its edge shows (once their width transition settles).
+  await expect.poll(async () => { const [front, back] = await Promise.all([profile.boundingBox(), behind.boundingBox()]);
+    return Boolean(front && back && back.width > front.width && back.x < front.x); }).toBe(true);
   // A person clicks the visible edge of the sheet behind.
   await page.getByRole('button', { name: 'Show People in this project' }).click({ position: { x: 18, y: 320 } });
   await expect(page.locator('.se-sheet.is-behind')).toHaveCount(1);

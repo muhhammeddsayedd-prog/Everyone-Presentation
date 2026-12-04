@@ -16,7 +16,20 @@ Owner decision (2026-11-19): motion should be **expressive but purposeful**. Eve
 ## Not allowed
 
 - Confetti, parallax, cursor effects, WebGL backgrounds, autoplaying loops or decorative shimmer.
-  - Scoped exception (owner request, 2026-12-03): the slide editor's Add person control (`slide-editor/AddPersonSlot.tsx`) uses React Bits `Magnet` (a small pull of 6 px or less on the "+" circle) and `ClickSpark` (a burst on click). Both are off under reduced motion. Use them nowhere else.
+  - Scoped exception (owner request, 2026-12-03): the slide editor's Add person control (`slide-editor/AddPersonSlot.tsx`) uses React Bits `Magnet` (a small pull of 6 px or less on the "+" circle) and `ClickSpark` (a burst on click). Both are off under reduced motion. Use them nowhere else except the workspace bar menus below.
+  - Scoped exception (owner request, 2026-12-04, "cleaning UI workspace"): the workspace slide bar's two menus (`slide-editor/WorkspaceMenus.tsx`): Project settings and Share.
+    - Each popup grows out of its button (scale, clip and blur, `settle` spring) and its tiles stagger in.
+    - A React Bits `GlareHover` glare sweeps a tile on hover or focus.
+    - The two buttons have a `Magnet` pull of 5 px or less.
+    - The Generate tile sparks (`ClickSpark`).
+    - The Share button's unpublished dot pings slowly.
+
+    Around them, all in CSS:
+    - the save dot breathes while saving, ripples once when a change lands and shakes once on error;
+    - the breadcrumb crumbs rise in once, and their underline draws on hover;
+    - the current project crumb glints green on hover only.
+
+    All of it is off under reduced motion.
 - Bounce on content. A small overshoot is fine only on a toggle knob or a toast.
 - Animating `width`, `height`, `top` or `left` directly. Use Motion `layout` instead, which works by transform.
 - Hiding content before script runs. Every entrance must start from rendered content.

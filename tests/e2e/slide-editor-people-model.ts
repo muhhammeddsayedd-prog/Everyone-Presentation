@@ -43,7 +43,8 @@ export async function people(page: Page) {
 }
 export async function openPeople(page: Page) {
   await page.goto(cast);
-  await page.getByRole('button', { name: 'People & uploads' }).click();
+  await page.getByRole('button', { name: 'Project settings' }).click();
+  await page.getByRole('dialog', { name: 'Project settings' }).getByRole('button', { name: /^People & uploads/ }).click();
   const sheet = page.getByRole('dialog', { name: 'People in this project' }); await expect(sheet).toBeVisible(); return sheet;
 }
 

@@ -1,7 +1,7 @@
 'use client';
 /* Vendored from React Bits (Magnet-TS-CSS, https://reactbits.dev/r/Magnet-TS-CSS.json, fetched 2026-12-03).
    Licence: MIT + Commons Clause (internal product use). Unchanged except this header.
-   Studio usage: the slide editor's Add person control only (owner request 2026-12-03). */
+   Studio usage: the slide editor's Add person control (owner request 2026-12-03) and the workspace bar menus (2026-12-04). */
 
 import { useEffect, useRef, type HTMLAttributes, type ReactNode } from 'react';
 

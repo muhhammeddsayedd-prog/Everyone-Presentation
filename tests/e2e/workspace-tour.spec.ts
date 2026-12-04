@@ -24,26 +24,26 @@ test('the workspace tutorial starts on the first visit, rings each landmark, and
   await page.goto(lane);
   const card = page.getByRole('dialog', { name: 'This is your presentation' });
   await expect(card).toBeVisible({ timeout: 15000 });
-  await expect(card.getByText('The casting workspace · 1 of 7')).toBeVisible();
+  await expect(card.getByText('The casting workspace · 1 of 6')).toBeVisible();
   await card.getByRole('button', { name: 'Next' }).click();
-  await expect(page.getByRole('dialog', { name: 'People, brief and project' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Project settings' })).toBeVisible();
   await expect(page.locator('.tour-spot')).toBeVisible();
-  // The ring settles around the toolbar (it follows the landmark while the header finishes laying out).
+  // The ring settles around the Project settings button (it follows the landmark while the bar finishes laying out).
   await expect.poll(async () => {
-    const tools = await page.getByRole('toolbar', { name: 'Workspace' }).boundingBox(); const spot = await page.locator('.tour-spot').boundingBox();
+    const tools = await page.getByRole('button', { name: 'Project settings' }).boundingBox(); const spot = await page.locator('.tour-spot').boundingBox();
     return Boolean(spot && tools && spot.x <= tools.x && spot.y <= tools.y && spot.x + spot.width >= tools.x + tools.width && spot.y + spot.height >= tools.y + tools.height);
   }).toBe(true);
-  for (const title of ['Shortlist · Selection · Final', 'Edit on the slide', 'Every slide, in print order', 'Generate a version']) {
+  for (const title of ['Shortlist · Selection · Final', 'Edit on the slide', 'Every slide, in print order']) {
     await page.getByRole('dialog').getByRole('button', { name: 'Next' }).click();
     await expect(page.getByRole('dialog', { name: title })).toBeVisible();
   }
   await page.getByRole('dialog').getByRole('button', { name: 'Next' }).click();
-  const last = page.getByRole('dialog', { name: 'Share for review' });
+  const last = page.getByRole('dialog', { name: 'Generate and share' });
   await last.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect.poll(() => patches).toEqual([{ row_version: 1, complete_tours: ['workspace'] }]);
   await page.reload();
-  await expect(page.getByRole('toolbar', { name: 'Workspace' })).toBeVisible();
+  await expect(page.getByRole('toolbar', { name: 'Project and sharing' })).toBeVisible();
   await page.waitForTimeout(1500);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(model.errors).toEqual([]);
@@ -65,7 +65,7 @@ test('Escape skips without recording; Help replays the tutorial on demand', asyn
 test('a user who finished the tutorial is not interrupted', async ({ page }) => {
   await studio(page); await progress(page, { workspace: '2026-12-02T00:00:00.000Z' });
   await page.goto(lane);
-  await expect(page.getByRole('toolbar', { name: 'Workspace' })).toBeVisible();
+  await expect(page.getByRole('toolbar', { name: 'Project and sharing' })).toBeVisible();
   await page.waitForTimeout(1500);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });

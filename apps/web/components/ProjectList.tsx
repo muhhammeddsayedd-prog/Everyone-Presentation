@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useState, useSyncExternalStore } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import type { PresentationSeries } from '@eps/domain';
 import { api, errorMessage, mutation, type Actor, type Project, type Workspace } from './api';
 import { laneTitle } from './workspace/lanes';
@@ -27,7 +27,9 @@ const filters: { value: Filter; label: string; icon: IconName }[] = [{ value: 'a
 export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyChange: (dirty: boolean) => void }) {
   const central = useRuntimeMode() === 'supabase';
   const router = useRouter();
-  const [query, setQuery] = useState('');
+  // ?q= opens the list already searched (the workspace breadcrumb's client crumb links here).
+  const params = useSearchParams();
+  const [query, setQuery] = useState(() => params.get('q') ?? '');
   const [filter, setFilter] = useState<Filter>('all');
   const [opening, setOpening] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);

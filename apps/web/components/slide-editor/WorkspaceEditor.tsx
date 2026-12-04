@@ -6,13 +6,13 @@ import { inCastingOutput } from '../../../../packages/domain/src/casting-types';
 import { api, type Actor, type Project, type Workspace } from '../api';
 import type { Candidate } from '@eps/domain';
 import { CandidateDetailView } from '../CandidateDetailView';
-import { Icon, type IconName } from '../Icon';
+import { Icon } from '../Icon';
+import { AnimatedNumber } from '../motion/AnimatedNumber';
 import { ReviewLinksPanel } from '../ReviewLinksPanel';
 import { RoleEditor } from '../RoleEditor';
 import { SpecsView } from '../SpecsView';
 import { FramePortal } from '../shell/Frame';
 import { SegmentIndicator } from '../motion/SegmentIndicator';
-import { ActionMenu } from '../ui/Menu';
 import { Modal } from '../ui/Overlay';
 import { WorkspaceCandidatesView } from '../WorkspaceCandidatesView';
 import { WorkspacePresentationView } from '../WorkspacePresentationView';
@@ -31,6 +31,7 @@ import { ReplacePicture } from './ReplacePicture';
 import { announceManualAdd, SheetHost, SheetsProvider, useSheets } from './sheets/WorkspaceSheets';
 import { labelSheet, type SheetEntry } from './sheets/sheet-store';
 import { SlideEditor } from './SlideEditor';
+import { BarMenu, PopItem, PopTile, afterBeat } from './WorkspaceMenus';
 import { AddRole, SpecsLayer } from './SpecsMode';
 import { CopyLayer } from './CopyLayer';
 import { useFirstVisitTour } from '../onboarding/useOnboarding';
@@ -44,10 +45,10 @@ interface Props {
   onLaneChosen: (lane: Lane) => void;
 }
 
-/** The presentation workspace (owner decision 2026-12-02): no steps. The top band holds the three presentations —
- * Shortlist, Selection and Final — and the current one's Generate, Download, Share and Feedback; everything else is
- * done on the slides (title, logos, cover note, roles, people, positions, captions, pictures, notes, guest comments)
- * or in a sheet opened from the band (people and uploads, brief and sources, project and logos). */
+/** The presentation workspace (owner decisions 2026-12-02 and 2026-12-04): no steps and no header band. Only the
+ * breadcrumb sits above the editor. The slide bar holds the three presentations (Shortlist, Selection, Final) in its
+ * centre and two menus at its end: Project settings (people and uploads, brief and sources, project and logos) and
+ * Share (version, Generate, Download, review link, guest feedback). Everything else is done on the slides. */
 export function WorkspaceEditor(props: Props) {
   const draft = useWorkspaceDraft(); const source = draft?.source ?? null;
   // Panels whose record is gone (an archived role, a person taken out of the project) are not brought back.
@@ -95,38 +96,53 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
   };
 
   const generateLabel = PREVIEW_ONLY ? 'Generate (after release)' : 'Generate';
-  const top = <FramePortal slot="top">
-    {header}
-    <div className="workspace-actions workspace-tools" role="toolbar" aria-label="Workspace">
-      <ToolButton icon="people" label="People & uploads" onClick={() => openSheet('people')} />
-      <ToolButton icon="file" label="Brief & sources" onClick={() => openSheet('brief')} />
-      <ToolButton icon="brief" label="Project & logos" onClick={() => openSheet('project')} />
-    </div>
-    <div className="workspace-lanes">
-      <nav className="segmented lane-tabs" aria-label="Presentations"><SegmentIndicator />
-        {LANES.map(item => <Link key={item} href={`${base}/${item}`} className="lane-tab" aria-current={item === lane ? 'page' : undefined} title={LANE_HINT[item]} onClick={event => {
-          // Same page, another presentation: switch at once (Next.js keeps usePathname in step with pushState).
-          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-          event.preventDefault(); if (item === lane) return; window.history.pushState(null, '', `${base}/${item}`); onLaneChosen(item); }}>
-          <span className="lane-tab-name">{LANE_LABEL[item]}</span>{counts && <span className="segment-count"><span className="sr-only">, </span>{counts[item]}<span className="sr-only"> {counts[item] === 1 ? 'person' : 'people'}</span></span>}
-        </Link>)}
-      </nav>
-      <div className="lane-actions" role="toolbar" aria-label={`${LANE_TITLE[lane]} actions`}>
-        <span className={`stage-chip lane-version stage-chip-${readyVersion ? 'ok' : 'info'}`} title={series ? `${series.title} · ${series.audience_snapshot.label}` : `No ${LANE_TITLE[lane]} saved yet`}>
-          <span className="stage-chip-dot" aria-hidden="true" />{series?.latest_ready_version_no ? `v${series.latest_ready_version_no} · ready` : 'Not generated yet'}</span>
-        <button type="button" className="button button-primary button-small" onClick={() => openSheet('generate')} title={`Checks, versions and Generate for the ${LANE_TITLE[lane]}`}><Icon name="sparkle" />{generateLabel}</button>
-        <ActionMenu label={readyVersion ? `Download the ${LANE_TITLE[lane]}` : `Download: generate the ${LANE_TITLE[lane]} first`} disabled={!readyVersion} triggerClassName="icon-button lane-icon"
-          trigger={<Icon name="download" />} items={readyVersion ? [
-            { label: `PDF · v${series?.latest_ready_version_no}`, description: 'All pages, as guests see them', onSelect: () => { window.location.href = `/api/v1/versions/${encode(readyVersion)}/pdf/content`; } },
-            { label: `PowerPoint · v${series?.latest_ready_version_no}`, description: 'Editable copy of the saved version', onSelect: () => { window.location.href = `/api/v1/versions/${encode(readyVersion)}/pptx/content`; } },
-          ] : []} />
-        <button type="button" className="icon-button lane-icon" aria-label={`Share the ${LANE_TITLE[lane]}`} title={`Share the ${LANE_TITLE[lane]}: create a review link`} onClick={() => setSharing(true)}><Icon name="share" /></button>
-        <button type="button" className="icon-button lane-icon" aria-pressed={showFeedback} disabled={!readyVersion}
-          aria-label={showFeedback ? 'Hide guest feedback on the slides' : 'Show guest feedback on the slides'} title={readyVersion ? (showFeedback ? 'Guest feedback shown on the cards' : 'Show guest feedback on the cards') : 'Guest feedback appears after the first version is shared'}
-          onClick={() => setShowFeedback(!showFeedback)}><Icon name="comment" /></button>
+  const version = series?.latest_ready_version_no ?? null;
+  const download = (kind: 'pdf' | 'pptx') => { if (readyVersion) window.location.href = `/api/v1/versions/${encode(readyVersion)}/${kind}/content`; };
+  // The header band is gone (owner 2026-12-04): only the breadcrumb stays above the editor.
+  const top = <FramePortal slot="top">{header}</FramePortal>;
+  // Shortlist · Selection · Final, centred in the slide bar.
+  const lanes = <nav className="segmented lane-tabs se-lanes" aria-label="Presentations"><SegmentIndicator />
+    {LANES.map(item => <Link key={item} href={`${base}/${item}`} className="lane-tab" aria-current={item === lane ? 'page' : undefined} title={LANE_HINT[item]} onClick={event => {
+      // Same page, another presentation: switch at once (Next.js keeps usePathname in step with pushState).
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+      event.preventDefault(); if (item === lane) return; window.history.pushState(null, '', `${base}/${item}`); onLaneChosen(item); }}>
+      <span className="lane-tab-name">{LANE_LABEL[item]}</span>{counts && <span className="segment-count"><span className="sr-only">, </span><AnimatedNumber value={counts[item]} /><span className="sr-only"> {counts[item] === 1 ? 'person' : 'people'}</span></span>}
+    </Link>)}
+  </nav>;
+  // Two menus beside Slide / All pages: Project settings and Share.
+  const barMenus = <>
+    <BarMenu icon="settings" label="Project settings" title="Project settings: people, brief and project">{close => <>
+      <PopItem className="bar-pop-head"><span className="bar-pop-kicker">Project settings</span><b>{project.name}</b></PopItem>
+      <PopTile icon="people" title="People & uploads" description="Upload videos, choose from the Cast Library or add someone manually" onSelect={() => { close(); openSheet('people'); }} />
+      <PopTile icon="file" title="Brief & sources" description="The brief, source documents, instructions, roles and scenes" onSelect={() => { close(); openSheet('brief'); }} />
+      <PopTile icon="brief" title="Project & logos" description="The central project record and the logos on the cover" onSelect={() => { close(); openSheet('project'); }} />
+    </>}</BarMenu>
+    <BarMenu icon="share" label={`Share the ${LANE_TITLE[lane]}`} popupLabel={`Share options · ${LANE_TITLE[lane]}`} title={`Share the ${LANE_TITLE[lane]}: generate, download, review link and feedback`}
+      dot={workspace.has_unpublished_changes} dotLabel="unpublished changes">{close => <>
+      <PopItem className="bar-pop-head">
+        <span className="bar-pop-kicker">Share</span><b>{LANE_TITLE[lane]}</b>
+        <span className="bar-pop-status">
+          <span className={`stage-chip lane-version stage-chip-${readyVersion ? 'ok' : 'info'}`} title={series ? `${series.title} · ${series.audience_snapshot.label}` : `No ${LANE_TITLE[lane]} saved yet`}>
+            <span className="stage-chip-dot" aria-hidden="true" />{version ? `v${version} · ready` : 'Not generated yet'}</span>
+          {workspace.has_unpublished_changes && <span className="badge badge-dot badge-warn bar-pop-unpublished" title="Changes since the last saved version of a presentation">Unpublished changes</span>}
+        </span>
+      </PopItem>
+      <PopTile icon="sparkle" tone="primary" spark title={generateLabel} description={`Checks, versions and Generate for the ${LANE_TITLE[lane]}`} onSelect={() => afterBeat(() => { close(); openSheet('generate'); })} />
+      <div className="bar-pop-pair">
+        <PopTile icon="download" title={version ? `PDF · v${version}` : 'PDF'} description={readyVersion ? 'All pages, as guests see them' : 'Generate first'} disabled={!readyVersion} onSelect={() => { close(); download('pdf'); }} />
+        <PopTile icon="slides" title={version ? `PowerPoint · v${version}` : 'PowerPoint'} description={readyVersion ? 'Editable copy of the saved version' : 'Generate first'} disabled={!readyVersion} onSelect={() => { close(); download('pptx'); }} />
       </div>
-    </div>
-  </FramePortal>;
+      <PopTile icon="link" title="Review link" description="Create or manage the guest link. It always opens the newest ready version" onSelect={() => { close(); setSharing(true); }} />
+      <PopItem className="bar-pop-switch">
+        <label className="bar-switch" data-disabled={!readyVersion || undefined}>
+          <span className="bar-switch-text"><b><Icon name="comment" />Guest feedback on the slides</b>
+            <span>{readyVersion ? (current ? `Feedback on ${LANE_TITLE[lane]} v${current.version.version_no}, as guests saw it · click a person for comments` : 'Show guest comments and preferences on the cards') : 'Appears after the first version is shared'}</span></span>
+          <input type="checkbox" role="switch" checked={showFeedback && Boolean(readyVersion)} disabled={!readyVersion} onChange={event => setShowFeedback(event.target.checked)} />
+          <span className="bar-switch-track" aria-hidden="true"><span className="bar-switch-knob" /></span>
+        </label>
+      </PopItem>
+    </>}</BarMenu>
+  </>;
 
   // Panels that lost their record while open (a role archived elsewhere) close.
   useEffect(() => { if (draft?.status !== 'ready') return; const gone = Object.values(sheets.store.get().entries).filter(entry => !exists(entry)).map(entry => entry.key);
@@ -164,10 +180,10 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
     }
   }
 
-  const hint = current ? `Feedback on ${LANE_TITLE[lane]} v${current.version.version_no}, as guests saw it · click a person for comments` : 'Click anything on the slide to change it · + adds people · drag to move them';
+  const hint = 'Click anything on the slide to change it · + adds people · drag to move them';
   return <FitContext.Provider value={fit}>
     {top}{notice}
-    <SlideEditor modeLabel={LANE_TITLE[lane]} drop={drop} hint={hint} shortcuts={CAST_SHORTCUTS}
+    <SlideEditor modeLabel={LANE_TITLE[lane]} heading={project.name} drop={drop} hint={hint} shortcuts={CAST_SHORTCUTS} center={lanes} tools={barMenus}
       badge={page => { const comments = current ? pageComments(current, page) : 0; return comments ? `${comments} comment${comments === 1 ? '' : 's'}` : page.kind === 'pending' ? 'Open' : undefined; }}
       aside={({ page, collapsed, toggle }) => <PeopleTray page={page} context={context} onPeople={() => openSheet('people')} collapsed={collapsed} onToggle={toggle} />}
       railFooter={canWrite ? <div className="se-rail-actions"><button type="button" className="se-rail-action" onClick={() => setAddingRole(true)}><Icon name="plus" />Role</button></div> : undefined}
@@ -201,10 +217,6 @@ function ProfileLabel({ candidateId, entryKey }: { candidateId: string; entryKey
     return () => controller.abort();
   }, [candidateId, entryKey, sheets]);
   return null;
-}
-
-function ToolButton({ icon, label, onClick }: { icon: IconName; label: string; onClick: () => void }) {
-  return <button type="button" className="button button-small button-quiet workspace-tool" title={label} onClick={onClick}><Icon name={icon} /><span>{label}</span></button>;
 }
 
 /** People per lane, from the saved assignments the slides are drawn from (active slots and roles only). */

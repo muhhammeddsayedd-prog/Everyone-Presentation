@@ -3,28 +3,34 @@ import AxeBuilder from '@axe-core/playwright';
 import { id, NAMES, P, studio, W } from './slide-editor-model';
 
 // Owner decision 2026-12-02: no steps. One workspace with three presentations — Shortlist (everyone cast),
-// Selection (picked from it) and Final (picked Main and Backup) — and every action on the slides or in the top band.
+// Selection (picked from it) and Final (picked Main and Backup) — and every action on the slides or in the slide bar
+// (owner 2026-12-04: no header band; the lanes are centred in the bar, beside Project settings and Share).
 // Synthetic in-memory model: Actor One is Main and picked; Actor Two is Option and not picked.
 test.use({ actionTimeout: 10000 });
 const lane = (name: string) => `/projects/${P}/casting/${W}/${name}`;
 const card = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}, (Main|Option|Backup)\\. Open actions$`) });
 async function openSlot(page: Page, slot: RegExp) { await page.getByRole('navigation', { name: 'Slides' }).getByRole('button', { name: slot }).first().click(); }
 const tabs = (page: Page) => page.getByRole('navigation', { name: 'Presentations' });
+const bar = (page: Page) => page.getByRole('toolbar', { name: 'Project and sharing' });
+async function shareMenu(page: Page, title: string) { await bar(page).getByRole('button', { name: `Share the ${title}` }).click(); const menu = page.getByRole('dialog', { name: `Share options · ${title}` }); await expect(menu).toBeVisible(); return menu; }
 
-test('no step bar: three presentations with their own actions, and everything else in the band', async ({ page }) => {
+test('no step bar and no band: three presentations in the slide bar, everything else in two menus', async ({ page }) => {
   const model = await studio(page); await page.goto(lane('shortlist'));
   await expect(page.getByRole('region', { name: /Cast Shortlist · slides/ })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Casting workspace steps' })).toHaveCount(0);
   await expect(tabs(page).getByRole('link')).toHaveText(['Shortlist, 2 people', 'Selection, 1 person', 'Final, 1 person']);
   await expect(tabs(page).getByRole('link', { name: /Shortlist/ })).toHaveAttribute('aria-current', 'page');
-  const actions = page.getByRole('toolbar', { name: 'Cast Shortlist actions' });
-  await expect(actions.getByRole('button', { name: /Generate/ })).toBeVisible();
-  await expect(actions.getByRole('button', { name: 'Share the Cast Shortlist' })).toBeVisible();
-  await expect(actions.getByRole('button', { name: /Download: generate the Cast Shortlist first/ })).toBeDisabled();
-  const tools = page.getByRole('toolbar', { name: 'Workspace' });
-  await expect(tools.getByRole('button', { name: 'People & uploads' })).toBeVisible();
-  await expect(tools.getByRole('button', { name: 'Brief & sources' })).toBeVisible();
-  await expect(tools.getByRole('button', { name: 'Project & logos' })).toBeVisible();
+  const share = await shareMenu(page, 'Cast Shortlist');
+  await expect(share.getByRole('button', { name: /^Generate/ })).toBeVisible();
+  await expect(share.getByRole('button', { name: /^PDF/ })).toBeDisabled();
+  await expect(share.getByRole('button', { name: /^Review link/ })).toBeVisible();
+  await page.keyboard.press('Escape'); await expect(share).toHaveCount(0);
+  await bar(page).getByRole('button', { name: 'Project settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Project settings' });
+  await expect(settings.getByRole('button', { name: /^People & uploads/ })).toBeVisible();
+  await expect(settings.getByRole('button', { name: /^Brief & sources/ })).toBeVisible();
+  await expect(settings.getByRole('button', { name: /^Project & logos/ })).toBeVisible();
+  await page.keyboard.press('Escape');
   const axe = await new AxeBuilder({ page }).include('.slide-editor').include('.frame-top-slot').analyze();
   expect(axe.violations.filter(item => ['serious', 'critical'].includes(item.impact ?? ''))).toEqual([]);
   expect(model.errors).toEqual([]);
@@ -92,19 +98,19 @@ test('adding in the Selection picks the person; the picker offers people already
 
 test('Share opens the link popup for this presentation; without a saved version it says to generate first', async ({ page }) => {
   const model = await studio(page, { series: true }); await page.goto(lane('shortlist'));
-  await page.getByRole('button', { name: 'Share the Cast Shortlist' }).click();
+  await (await shareMenu(page, 'Cast Shortlist')).getByRole('button', { name: /^Review link/ }).click();
   const share = page.getByRole('dialog', { name: 'Share the Cast Shortlist' });
   await expect(share.getByRole('heading', { name: 'Nothing to share yet' })).toBeVisible();
   await share.getByRole('button', { name: 'Done' }).click();
   await tabs(page).getByRole('link', { name: /Selection/ }).click();
-  await expect(page.getByRole('toolbar', { name: 'Cast Selection actions' }).getByText('v3 · ready')).toBeVisible();
-  await page.getByRole('button', { name: 'Share the Cast Selection' }).click();
+  const menu = await shareMenu(page, 'Cast Selection');
+  await expect(menu.getByText('v3 · ready')).toBeVisible();
+  // Download offers the saved version's PDF and PowerPoint.
+  await expect(menu.getByRole('button', { name: /^PDF · v3/ })).toBeEnabled();
+  await expect(menu.getByRole('button', { name: /^PowerPoint · v3/ })).toBeEnabled();
+  await menu.getByRole('button', { name: /^Review link/ }).click();
   await expect(page.getByRole('dialog', { name: 'Share the Cast Selection' }).getByText(/review link/i).first()).toBeVisible();
   await page.getByRole('dialog', { name: 'Share the Cast Selection' }).getByRole('button', { name: 'Done' }).click();
-  // Download offers the saved version's PDF and PowerPoint.
-  await page.getByRole('button', { name: 'Download the Cast Selection' }).click();
-  await expect(page.getByRole('menuitem', { name: /PDF · v3/ })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: /PowerPoint · v3/ })).toBeVisible();
   expect(model.errors).toEqual([]);
 });
 
@@ -118,7 +124,8 @@ test('guest feedback shows on the cards of the shared presentation, and comments
   await thread.getByRole('textbox').fill('Checking availability.'); await thread.getByRole('button', { name: 'Add note' }).click();
   await expect.poll(() => model.comments.length).toBe(2);
   // Hiding feedback takes the badges off the cards.
-  await page.getByRole('button', { name: 'Hide guest feedback on the slides' }).click();
+  const menu = await shareMenu(page, 'Cast Selection');
+  await menu.getByRole('switch', { name: /Guest feedback on the slides/ }).uncheck();
   await expect(page.getByLabel(`Guest feedback on ${NAMES[0]}`)).toHaveCount(0);
   expect(model.errors).toEqual([]);
 });

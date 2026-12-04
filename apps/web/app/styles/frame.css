@@ -49,10 +49,24 @@
   .workspace-top { display: grid; gap: var(--space-2); min-width: 0; }
   .workspace-title { display: flex; align-items: center; gap: var(--space-3); min-width: 0; flex-wrap: wrap; }
   .workspace-title h1 { font-size: clamp(28px, 2vw + 12px, 40px); line-height: 1.05; letter-spacing: -0.03em; font-weight: var(--weight-medium); overflow-wrap: anywhere; }
-  .workspace-breadcrumb { order: -1; display: flex; align-items: center; gap: 6px; font-size: var(--ui-text-meta); color: var(--color-text-muted); white-space: nowrap; overflow: hidden; }
-  .workspace-breadcrumb a { color: var(--color-text-secondary); }
-  .workspace-breadcrumb a:hover { color: var(--color-text-primary); text-decoration: underline; }
-  .workspace-breadcrumb svg { width: 12px; height: 12px; flex: none; }
+  /* The workspace breadcrumb is the whole band (owner 2026-12-04): one slim line. Crumbs rise in once; the underline
+     draws from the left on hover; the current project glints green on hover. */
+  .frame-top-slot:has(> .workspace-breadcrumb) { display: block; padding: 10px 0 10px; }
+  .workspace-breadcrumb { order: -1; min-width: 0; font-size: var(--ui-text-meta); color: var(--color-text-muted); white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .workspace-breadcrumb ol { display: flex; align-items: center; gap: 2px; margin: 0; padding: 0; list-style: none; }
+  .workspace-breadcrumb li { display: inline-flex; align-items: center; gap: 2px; animation: crumb-in .42s cubic-bezier(0, 0, 0, 1) backwards; animation-delay: calc(var(--crumb, 0) * 45ms); }
+  .workspace-breadcrumb a, .workspace-breadcrumb .crumb-off, .workspace-breadcrumb .crumb-current { position: relative; padding: 3px 6px; border-radius: 8px; }
+  .workspace-breadcrumb a { color: var(--color-text-secondary); text-decoration: none; transition: color var(--duration-fast, .12s), background var(--duration-fast, .12s); }
+  .workspace-breadcrumb a::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: 1px; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform var(--duration-slow, .32s) var(--ease-standard, ease); }
+  .workspace-breadcrumb a:hover { color: var(--color-text-primary); background: var(--color-surface-2); text-decoration: none; }
+  .workspace-breadcrumb a:hover::after, .workspace-breadcrumb a:focus-visible::after { transform: scaleX(1); }
+  .workspace-breadcrumb .crumb-off { color: var(--color-text-muted); opacity: .7; cursor: default; }
+  .workspace-breadcrumb .crumb-current { color: var(--color-text-primary); font-weight: var(--weight-medium); background-image: linear-gradient(100deg, currentColor 40%, var(--color-accent, #00cd6d) 50%, currentColor 60%); background-size: 250% 100%; background-position: 100% 0;
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; transition: background-position .9s var(--ease-standard, ease); }
+  .workspace-breadcrumb .crumb-current:hover { background-position: 0 0; }
+  .workspace-breadcrumb svg { width: 12px; height: 12px; flex: none; opacity: .6; }
+  @keyframes crumb-in { from { opacity: 0; transform: translateX(-6px); filter: blur(3px); } }
+  @media (prefers-reduced-motion: reduce) { .workspace-breadcrumb li { animation: none; } .workspace-breadcrumb a::after, .workspace-breadcrumb .crumb-current { transition: none; } }
   .workspace-actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; justify-content: flex-end; }
   .segment-count { color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
   [aria-pressed="true"] > .segment-count { color: inherit; opacity: .7; }

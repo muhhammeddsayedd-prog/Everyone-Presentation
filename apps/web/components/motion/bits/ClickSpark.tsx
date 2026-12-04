@@ -1,7 +1,7 @@
 'use client';
 /* Vendored from React Bits (ClickSpark-TS-CSS, https://reactbits.dev/r/ClickSpark-TS-CSS.json, fetched 2026-12-03).
    Licence: MIT + Commons Clause (internal product use). Unchanged except this header.
-   Studio usage: the slide editor's Add person control only (owner request 2026-12-03). */
+   Studio usage: the slide editor's Add person control (owner request 2026-12-03) and the Generate tile of the workspace Share menu (2026-12-04). */
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, type CSSProperties, type ReactNode } from 'react';
 

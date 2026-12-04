@@ -52,14 +52,14 @@ test('+ Role adds a role with its slides at the end', async ({ page }) => {
 
 test('Brief & sources opens the brief beside the deck', async ({ page }) => {
   await studio(page); await page.goto(specs);
-  await page.getByRole('button', { name: 'Brief & sources' }).click();
+  await page.getByRole('button', { name: 'Project settings' }).click(); await page.getByRole('dialog', { name: 'Project settings' }).getByRole('button', { name: /^Brief & sources/ }).click();
   await expect(page.getByRole('dialog', { name: 'Brief & sources' })).toBeVisible();
 });
 
 test('Brief & sources: one chapter open at a time, no step bar over the content, an upload card', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   const model = await studio(page, { briefUpload: true }); await page.goto(specs);
-  await page.getByRole('button', { name: 'Brief & sources' }).click();
+  await page.getByRole('button', { name: 'Project settings' }).click(); await page.getByRole('dialog', { name: 'Project settings' }).getByRole('button', { name: /^Brief & sources/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Brief & sources' });
   const brief = sheet.getByRole('button', { name: /Source brief/ }); const roles = sheet.getByRole('button', { name: /Roles and individual slots/ });
   await expect(brief).toHaveAttribute('aria-expanded', 'true');
@@ -98,7 +98,7 @@ test('Brief & sources: one chapter open at a time, no step bar over the content,
 for (const width of [1920, 1280]) test(`Project & logos is one centred column at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 960 });
   await studio(page); await page.goto(specs);
-  await page.getByRole('button', { name: 'Project & logos' }).click();
+  await page.getByRole('button', { name: 'Project settings' }).click(); await page.getByRole('dialog', { name: 'Project settings' }).getByRole('button', { name: /^Project & logos/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Project & logos' });
   const column = sheet.locator('.project-sheet'); await expect(column).toBeVisible();
   await expect(sheet.getByRole('heading', { name: 'Cover logos' })).toBeVisible();
