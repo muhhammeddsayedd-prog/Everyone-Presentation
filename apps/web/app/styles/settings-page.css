@@ -1,0 +1,76 @@
+/* Settings (owner request 2026-12-05): the Sections panel and the cards form one centred block; one spacing rhythm
+   (32 heading → 24 between cards → 32 card padding → 24 between card parts); quiet accents in the one green.
+   Motion stays inside components/motion/README.md: cards and preset rows rise in (Reveal), the nav pill glides (layoutId). */
+@layer screens {
+  /* ---------- One centred block ---------- */
+  .page-frame.settings-page { --settings-column: 920px; width: 100%; max-width: calc(var(--panel-width) + var(--space-6) + var(--settings-column)); margin-inline: auto; gap: var(--space-6); }
+  .settings-page > .page-frame-main { max-width: none; padding-top: var(--space-6); gap: 32px; }
+  .page-frame.settings-page > .config-panel:not([data-overlay]) { margin-top: var(--space-6); }
+  .settings-page .page-heading { margin: 0; }
+  .settings-page .page-heading p { max-width: 60ch; margin-top: var(--space-3); line-height: 1.45; color: var(--color-text-secondary); }
+  .settings-cards { display: grid; gap: var(--space-6); min-width: 0; }
+  .settings-cards > * { min-width: 0; }
+
+  /* ---------- Sections nav: the ink pill is one element that glides between links ---------- */
+  .settings-nav a { position: relative; isolation: isolate; transition: color var(--duration-base) var(--ease-standard), box-shadow var(--duration-base) var(--ease-standard); }
+  .settings-nav a[aria-current] { background: var(--brand-white); }
+  .settings-nav-pill { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--bi-ink); }
+  .settings-nav-icon { transition: background-color var(--duration-base) var(--ease-standard); }
+  .settings-nav-icon svg { transition: color var(--duration-base) var(--ease-standard); }
+  .settings-nav a:not([aria-current]):hover .settings-nav-icon { background: color-mix(in srgb, var(--color-accent) 22%, var(--bi-paper-2)); }
+  .settings-nav .settings-nav-go { transition: transform var(--duration-base) var(--ease-standard), color var(--duration-base) var(--ease-standard); }
+  .settings-nav a:hover .settings-nav-go, .settings-nav a[aria-current] .settings-nav-go { transform: translateX(2px); }
+
+  /* ---------- Cards ---------- */
+  .settings-page .settings-section.editor-section, .settings-page #studio-defaults > .editor-section { display: grid; gap: var(--space-6); padding: 32px; border: 1px solid transparent; transition: border-color var(--duration-base) var(--ease-standard); }
+  .settings-page .settings-section.editor-section:focus-within, .settings-page #studio-defaults > .editor-section:focus-within { border-color: var(--bi-card-line); }
+  .settings-page #studio-defaults { display: block; }
+  .settings-page .editor-section > * { margin: 0; }
+  .settings-page .section-heading { align-items: flex-start; gap: 18px; margin: 0; }
+  .settings-page .section-heading h2 { line-height: 1.15; }
+  .settings-page .section-heading p { max-width: 62ch; margin-top: 6px; line-height: 1.45; color: var(--color-text-muted); }
+  .settings-page .section-icon { transition: background-color var(--duration-base) var(--ease-standard), border-color var(--duration-base) var(--ease-standard), color var(--duration-base) var(--ease-standard); }
+  .settings-page :is(.settings-section.editor-section, #studio-defaults > .editor-section):is(:hover, :focus-within) .section-icon { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-text-on-accent); }
+
+  /* "What this changes": a clean list with green ticks between two hairlines, not a filled box. */
+  .settings-page .settings-scope-list, #studio-defaults .settings-scope-list { margin: 0; padding: 16px 0; list-style: none; display: grid; gap: 10px; border-radius: 0; border-block: 1px solid var(--bi-card-line); background: none; color: var(--color-text-secondary); font-size: var(--ui-text-small); line-height: 1.45; }
+  .settings-page .settings-scope-list li { position: relative; padding-left: 28px; }
+  .settings-page .settings-scope-list li::before { content: ""; position: absolute; left: 0; top: 0.15em; width: 18px; height: 18px; border-radius: 50%; background: color-mix(in srgb, var(--color-accent) 18%, transparent); }
+  .settings-page .settings-scope-list li::after { content: ""; position: absolute; left: 6px; top: calc(0.15em + 4px); width: 5px; height: 8px; border: solid var(--color-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+
+  /* ---------- Audience presets ---------- */
+  .settings-page .preset-list { display: grid; gap: 8px; }
+  .settings-page .preset-row { gap: var(--space-4); padding: 16px 12px 16px 20px; border: 1px solid var(--bi-card-line); transition: border-color var(--duration-base) var(--ease-standard), background-color var(--duration-base) var(--ease-standard); }
+  .settings-page .preset-row:hover { border-color: var(--color-border-strong); background: color-mix(in srgb, var(--brand-white) 2%, transparent); }
+  .settings-page .preset-row > div:first-child { display: grid; gap: 2px; min-width: 0; }
+  .settings-page .preset-row h3 { margin: 0; line-height: 1.25; }
+  .settings-page .preset-actions { gap: 6px; }
+  .settings-page .preset-scope[data-scope="external"] { background: color-mix(in srgb, var(--color-accent) 16%, transparent); color: var(--color-accent-text); }
+  .settings-page .preset-create { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; align-items: end; gap: var(--space-3); margin: 0; padding-top: var(--space-6); border-top: 1px solid var(--bi-card-line); }
+  .settings-page .preset-create .field { min-width: 0; margin: 0; }
+  .settings-page .preset-create .button { min-height: var(--ui-input); padding-inline: 24px; }
+
+  /* ---------- Studio defaults ---------- */
+  #studio-defaults .form-grid { gap: var(--space-6) 20px; margin: 0; }
+  #studio-defaults .field > .small { margin-top: var(--space-2); font-size: 13px; line-height: 1.45; }
+  #studio-defaults form { display: grid; gap: var(--space-6); }
+  #studio-defaults form > * { margin: 0; }
+  .settings-page .action-row { margin-top: 0; }
+
+  /* ---------- Connections ---------- */
+  .settings-page .connection-list > div { gap: 6px; padding: 18px 22px; }
+
+  /* Without the side panel the column is still centred. */
+  @media (max-width: 1279px) {
+    .page-frame.settings-page { max-width: var(--settings-column); }
+  }
+  @media (max-width: 767px) {
+    .settings-page > .page-frame-main { padding-top: var(--space-2); gap: var(--space-6); }
+    .settings-cards { gap: var(--space-4); }
+    .settings-page .settings-section.editor-section, .settings-page #studio-defaults > .editor-section { gap: var(--space-5); padding: 20px; }
+    .settings-page .preset-row { padding: 12px 10px 12px 16px; }
+  }
+  @media (max-width: 640px) {
+    .settings-page .preset-create { grid-template-columns: minmax(0, 1fr); }
+  }
+}

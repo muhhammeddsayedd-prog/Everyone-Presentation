@@ -219,14 +219,11 @@
   .settings-page .section-heading { justify-content: flex-start; align-items: flex-start; gap: var(--space-4); }
   .settings-page .section-heading > div { flex: 1; min-width: 0; }
   .settings-page .section-heading h2 { font-size: var(--ui-text-section); font-weight: var(--weight-medium); letter-spacing: -0.01em; }
-  .settings-scope-list { border-radius: var(--ui-radius-18); }
   .settings-page .preset-list { display: grid; gap: 10px; }
   .settings-page .preset-row { padding: 12px 12px 12px 22px; border: 1px solid var(--bi-card-line); border-radius: var(--ui-radius-24); }
   .settings-page .preset-row:last-child { border-bottom: 1px solid var(--bi-card-line); }
   .settings-page .preset-row h3 { font-size: var(--ui-text-sub); font-weight: var(--weight-medium); }
   .settings-page .preset-actions { display: flex; align-items: center; gap: 8px; }
-  .settings-page .preset-create { display: flex; align-items: flex-end; gap: var(--space-3); flex-wrap: wrap; padding-top: var(--space-2); }
-  .settings-page .preset-create .field { flex: 1 1 200px; }
   .settings-page .connection-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--bi-card-line); border-radius: var(--ui-radius-20); }
   .settings-page .connection-list > div { flex-direction: column; justify-content: flex-start; gap: 6px; padding: 16px 20px; border-bottom: 1px solid var(--bi-card-line); }
   .settings-page .connection-list > div:nth-child(odd) { border-right: 1px solid var(--bi-card-line); }

@@ -505,3 +505,28 @@ The whole app now follows `Latest design elements` (bi layer) and the mockups in
   - CountUp was replaced by the CSS-counter `KpiNumber`.
 - **Shell:** the Studio is mounted from `app/(studio)/layout.tsx`, so it persists across navigations.
 - **Accessible names changed:** only Cast Library "Add to project: <name>" (WCAG 2.5.3).
+
+## Settings: centred layout and spacing (2026-12-05)
+
+Owner request: centre the Settings page, check its spacing and padding, and add the creative style. Client-only, with no API, MCP or migration change.
+- **Layout:**
+  - The Sections panel and the cards form one block, centred at up to `--panel-width + 24 + 920` px.
+  - Below 1280 px the panel becomes a drawer and the 920 px column is centred instead.
+- **Spacing:**
+  - The rhythm is 32 px under the heading, 24 px between cards, 32 px card padding (20 px on phones) and 24 px between the parts of a card.
+  - The scope list is now ticked rows between hairlines.
+  - The Add preset button is as tall as the inputs, so their bottoms line up.
+- **Style and motion:** this stays within `components/motion/README.md`.
+  - Cards and preset rows rise in (`RevealList`/`RevealItem`).
+  - The Sections pill glides between links (`layoutId`, `glide`).
+  - Section icon discs turn green on hover or focus.
+  - The External scope badge is tinted green.
+- **Files:**
+  - `app/styles/settings-page.css`, imported last;
+  - `SettingsView.tsx`;
+  - `AudiencePresetRow.tsx` (adds `data-scope`);
+  - three rules it replaces were removed from `latest-d.css`.
+- **Evidence:**
+  - Capture at 2576, 1920, 1440, 1280, 1024, 768 and 390 px: the left and right margins are equal, there is no horizontal overflow, and the button and input bottoms are equal (stacked at 390).
+  - `m07-settings`, `global-pages-ui` and `motion-ui`: 14 passed.
+  - `review-audience-ui` fails 5 tests. They still expect template 1.4.3, but the branch's current template is 1.4.5, so they were already stale.
