@@ -10,7 +10,7 @@ import { useWorkspaceDraft } from '../workspace/WorkspaceDraftProvider';
 import { useCommands } from './commands';
 import { clock, frameAt, parseSecond } from './frame-geometry';
 import { pinPicture } from './picture-commands';
-import { SideSheet } from './SideSheet';
+import { SideSheet, type SheetPlace } from './SideSheet';
 
 interface Photo { id: string; position: number; cover: boolean; asset_id: string; thumb_asset_id: string }
 interface Playback { url: string; expires_at: string }
@@ -22,7 +22,7 @@ const wait = (ms: number, signal: AbortSignal) => new Promise<void>((done, fail)
 /** Replace a person's picture for this project, from the slide (owner 2026-12-03): a frame or archive photo already on
  * their profile, or a frame taken at the exact second chosen in their video. The new picture starts with automatic
  * framing; `onPinned` hands back to framing on the slide. Nothing is changed until a picture is chosen. */
-export function ReplacePicture({ pool, name, onClose, onPinned }: { pool: WorkspaceCandidate; name: string; onClose: () => void; onPinned: () => void }) {
+export function ReplacePicture({ pool, name, onClose, onPinned, place }: { pool: WorkspaceCandidate; name: string; onClose: () => void; onPinned: () => void; place?: SheetPlace }) {
   const [tab, setTab] = useState<'profile' | 'video'>('profile');
   const [media, setMedia] = useState<CandidateMedia[] | null>(null); const [photos, setPhotos] = useState<Photo[] | null>(null); const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
@@ -39,7 +39,7 @@ export function ReplacePicture({ pool, name, onClose, onPinned }: { pool: Worksp
     if (ok) { draft?.refreshFraming(); draft?.refresh(true); onPinned(); }
   }
   const busy = commands.busy || !commands.canWrite;
-  return <SideSheet mode="Picture" icon="image" title={`Replace picture · ${name}`} description="For this project only. The Cast Library keeps its own pictures. A new picture starts with automatic framing." onClose={onClose}>
+  return <SideSheet mode="Picture" icon="image" title={`Replace picture · ${name}`} description="For this project only. The Cast Library keeps its own pictures. A new picture starts with automatic framing." onClose={onClose} place={place}>
     <div className="se-replace">
       <div className="segmented" role="tablist" aria-label="Where the picture comes from">
         <button type="button" role="tab" aria-selected={tab === 'profile'} aria-pressed={tab === 'profile'} onClick={() => setTab('profile')}><Icon name="image" />From profile</button>

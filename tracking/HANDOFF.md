@@ -1,5 +1,9 @@
 # Everyone Presentation Studio - current English-output handoff
 
+## Latest — 2026-12-04 Cycle 11 side panels: minimize + minimized list (cycle11/slide-editor, uncommitted)
+
+Several workspace panels can be open at once, with no duplicates. Each can be minimized to a bottom-right dock. The minimized list has grid/list, live previews, selection, a right-click bar, groups and Undo, and the arrangement is saved per workspace. Client only. Next exact action: owner review, then commit and a slides preview. Details: [tracking/handoffs/2026-12-04-cycle11-side-panels.md](handoffs/2026-12-04-cycle11-side-panels.md).
+
 ## Latest — 2026-12-04 Cycle 11 slide selection, action bars and Copies — released (cycle11/slide-editor)
 
 Multi-select in the strip and All pages, right-click icon bar, Copy groups with a title slide; m41 + m41b live (history 84), worker dpl_9WMANHpL with 1.4.5 (native f4301b25), Studio default 1.4.5, slides preview dpl_FuPWjy2V. Next exact action: owner signs in, groups slides and generates a 1.4.5 version. Details: [tracking/handoffs/2026-12-04-cycle11-copies.md](handoffs/2026-12-04-cycle11-copies.md).

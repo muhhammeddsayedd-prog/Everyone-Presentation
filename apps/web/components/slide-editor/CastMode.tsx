@@ -20,6 +20,7 @@ import { AddPersonSlot } from './AddPersonSlot';
 import { FrameMode, shownPicture } from './FrameMode';
 import { Popover } from './Popover';
 import { ReplacePicture } from './ReplacePicture';
+import { useSheets } from './sheets/WorkspaceSheets';
 import { DRAG_TYPE, type LayerContext, type RailDrop } from './SlideEditor';
 
 type Position = 'main' | 'option' | 'backup';
@@ -89,6 +90,8 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
   const [dragOver, setDragOver] = useState<string | null>(null); const [tool, setTool] = useState<string | null>(null);
   // Framing the picture inside its frame on the slide, and the Replace picture sheet (owner 2026-12-03).
   const [framing, setFraming] = useState<string | null>(null); const [replacing, setReplacing] = useState<{ id: string; thenFrame: boolean } | null>(null);
+  // In the workspace, Replace picture is one of the stacked panels (it can be minimized and outlives this slide).
+  const sheets = useSheets();
   // While someone is being added the previewed layout is held until the page redraws with them (or the add settles).
   const [awaiting, setAwaiting] = useState<number | null>(null);
   const slotId = slotOf(page); const slot = slotId ? source.slots.find(row => row.id === slotId) ?? null : null;
@@ -149,11 +152,16 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
   const framable = framedPool && framedPicture ? framedPool : null;
   const replacePool = replacing ? poolOf(replacing.id) : null;
   const replaceTarget = replacing ? people.find(target => target.slide.assignment_id === replacing.id) ?? null : null;
+  function requestReplace(id: string, thenFrame: boolean) {
+    const pool = poolOf(id); const target = people.find(item => item.slide.assignment_id === id);
+    if (sheets && pool) { sheets.open({ kind: 'replace', id: pool.id, label: target ? name(target) : undefined }, { onPinned: () => { if (thenFrame) { setSelected(id); setFraming(id); } } }); return; }
+    setReplacing({ id, thenFrame });
+  }
   // Frame & picture: the picture the slide shows is framed in place (Replace sits in the frame bar); only a person with
   // no picture on the slide goes straight to choosing one.
   function startFraming(target: PersonTarget) {
     const id = target.slide.assignment_id; const pool = poolOf(id); if (!id || !pool) return; setTool(null); setMoving(null);
-    if (target.photo && shownPicture(pool, target.slide.frames, target.placeholder)) setFraming(id); else setReplacing({ id, thenFrame: Boolean(target.photo) });
+    if (target.photo && shownPicture(pool, target.slide.frames, target.placeholder)) setFraming(id); else requestReplace(id, Boolean(target.photo));
   }
   return <>
     {editable && <div className="se-drop-zone" aria-hidden="true" onDragOver={acceptPerson} onDrop={dropPerson} />}
@@ -182,7 +190,7 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
       <PeoplePicker context={context} roleId={slot.role_id} slotId={slot.id} slotLabel={slot.label} onDone={adding => { if (adding) setAwaiting(people.length); setPicking(false); }} onPeople={onPeople} />
     </Popover>}
     {chosen && framable && framedPicture && chosen.photo && <FrameMode key={`${framable.id}:${framedPicture.asset_id}`} photo={chosen.photo} stage={stage} pool={framable} picture={framedPicture} name={name(chosen)}
-      onDone={() => setFraming(null)} onReplace={() => setReplacing({ id: framing!, thenFrame: true })} />}
+      onDone={() => setFraming(null)} onReplace={() => requestReplace(framing!, true)} />}
     {replacing && replacePool && <ReplacePicture pool={replacePool} name={replaceTarget ? name(replaceTarget) : 'this person'} onClose={() => setReplacing(null)}
       onPinned={() => { const next = replacing; setReplacing(null); if (next.thenFrame) { setSelected(next.id); setFraming(next.id); } }} />}
     {moving && chosen && <Popover anchor={chosen.card} bounds={stage} label={`Move ${name(chosen)}`} onClose={() => setMoving(null)} width={360}>

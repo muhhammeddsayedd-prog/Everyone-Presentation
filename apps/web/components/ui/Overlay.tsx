@@ -17,16 +17,20 @@ export function raiseFocusTrap(container: HTMLElement) {
 }
 
 /** Keeps Tab inside the container, closes on Escape and returns focus to the opener on unmount.
- * Keys are handled at document level so a control disabled mid-write (focus falls to body) cannot strand the user. */
-export function useFocusTrap(ref: RefObject<HTMLElement | null>, onEscape?: () => void, initialFocus?: RefObject<HTMLElement | null>) {
+ * Keys are handled at document level so a control disabled mid-write (focus falls to body) cannot strand the user.
+ * `active: false` steps out of the trap while staying mounted (a side panel behind or minimized); turning it back on
+ * takes the trap again and focuses the container itself. */
+export function useFocusTrap(ref: RefObject<HTMLElement | null>, onEscape?: () => void, initialFocus?: RefObject<HTMLElement | null>, active = true) {
+  const activations = useRef(0);
   const escape = useRef(onEscape);
   useEffect(() => { escape.current = onEscape; });
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     const container = ref.current;
-    if (!container) return;
+    if (!container || !active) return;
     trapStack.push(container);
-    const first = initialFocus?.current ?? container.querySelector<HTMLElement>('[data-autofocus]') ?? container;
+    const again = activations.current++ > 0;
+    const first = again ? container : initialFocus?.current ?? container.querySelector<HTMLElement>('[data-autofocus]') ?? container;
     first.focus();
     function keydown(event: KeyboardEvent) {
       if (!container || trapStack[trapStack.length - 1] !== container || event.defaultPrevented) return;
@@ -47,7 +51,7 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, onEscape?: () =
       const index = trapStack.lastIndexOf(container); if (index >= 0) trapStack.splice(index, 1);
       if (opener && document.contains(opener)) opener.focus();
     };
-  }, [ref, initialFocus]);
+  }, [ref, initialFocus, active]);
 }
 
 function usePortal() { return typeof document === 'undefined' ? null : document.body; }

@@ -11,6 +11,7 @@ import { useCommands, type Command, type Send } from './commands';
 import type { PersonTarget, Rect } from './hit-map';
 import { Popover } from './Popover';
 import { ReplacePicture } from './ReplacePicture';
+import { useSheets } from './sheets/WorkspaceSheets';
 import { FitContext } from './CastMode';
 import { fitView } from './cast-people';
 import type { LayerContext } from './SlideEditor';
@@ -78,6 +79,7 @@ interface Alert { key: 'reviewed' | 'name' | 'age' | 'picture' | 'fit'; text: st
  * the cast cards, so these spots open their own forms. */
 export function PresentationLayer({ layer, workspaceId }: { layer: LayerContext; workspaceId: string }) {
   const draft = useWorkspaceDraft()!; const commands = useCommands(); const source = draft.source!; const [open, setOpen] = useState<Open>(null); const record = usePersonRecord();
+  const sheets = useSheets();
   const fit = useContext(FitContext);
   const alertsOf = (person: PersonTarget): Alert[] => {
     const { assignment, pool, candidate } = record(person); if (!assignment) return [];
@@ -122,7 +124,8 @@ export function PresentationLayer({ layer, workspaceId }: { layer: LayerContext;
             if (alert.key === 'reviewed') setOpen({ kind: 'reviewed', person: open.person });
             else if (alert.key === 'name' || alert.key === 'age') setOpen({ kind: 'caption', person: open.person });
             else if (alert.key === 'fit' && roleId) { setOpen(null); fit?.openRequirements(roleId); }
-            else if (alert.key === 'picture') setOpen({ kind: 'replace', person: open.person });
+            else if (alert.key === 'picture') { const pool = record(open.person).pool;
+              if (sheets && pool) { setOpen(null); sheets.open({ kind: 'replace', id: pool.id, label: personName(open.person) }); } else setOpen({ kind: 'replace', person: open.person }); }
           }} />
       </Popover>; })()}
     {open?.kind === 'replace' && (() => { const { pool } = record(open.person); return pool && <ReplacePicture pool={pool} name={personName(open.person)} onClose={() => setOpen(null)} onPinned={() => setOpen(null)} />; })()}

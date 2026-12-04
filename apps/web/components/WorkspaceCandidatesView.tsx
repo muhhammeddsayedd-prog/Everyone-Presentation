@@ -29,6 +29,7 @@ import { useDraftValue, useWorkspaceDraft } from './workspace/WorkspaceDraftProv
 import { useRouter } from 'next/navigation';
 import { useConfirm } from './ui/Confirm';
 import { ManualCandidateSheet } from './ManualCandidateSheet';
+import { MANUAL_ADDED_EVENT, useSheets } from './slide-editor/sheets/WorkspaceSheets';
 import { draftKey } from './workspace/draft-review';
 import { Drawer } from './ui/Overlay';
 import { useUnsavedChanges, useUnsavedEditor } from './ui/UnsavedChanges';
@@ -96,6 +97,10 @@ export function WorkspaceCandidatesView({workspaceId,actor,storageOrigin,onDirty
   function openUpload(){uploadControls.current?.choose();}
   const tabProps=(value:Tab)=>({id:`candidates-tab-${value}`,role:'tab' as const,type:'button' as const,className:'cast-panel-action','aria-selected':tab===value,'aria-controls':`candidates-panel-${value}`,tabIndex:tab===value?0:-1,onClick:()=>void chooseTab(value)});
   const canCreate=canWrite&&!!actor.capabilities?.includes('cast.write');
+  // In the workspace, Add manually is one of the stacked panels and reports each person it adds with an event.
+  const sheets=useSheets();
+  useEffect(()=>{const added=(event:Event)=>{const detail=(event as CustomEvent<WorkspaceCandidateAdded>).detail;if(detail?.workspace_id!==workspaceId)return;libraryAdded(detail);setLibraryRefresh(value=>value+1);};
+    window.addEventListener(MANUAL_ADDED_EVENT,added);return()=>window.removeEventListener(MANUAL_ADDED_EVENT,added);},[libraryAdded,workspaceId]);
   const openProfile=useCallback((candidateId:string)=>{if(onOpenProfile)onOpenProfile(candidateId);else router.push(`/library/cast/${candidateId}`);},[onOpenProfile,router]);
   /** The Library card's "−": removes the membership. Asks first only when the person is on a slide; Undo follows. */
   const removeMember=useCallback(async(candidate:{id:string;name:string},memberId:string):Promise<boolean>=>{
@@ -116,7 +121,7 @@ export function WorkspaceCandidatesView({workspaceId,actor,storageOrigin,onDirty
       {canWrite&&<button {...tabProps('library')}><Icon name="people"/>Choose from Library</button>}
       <button {...tabProps('project')}><Icon name="check"/>In this project <span className="count">{items.length}{next?'+':''}</span></button>
     </div>
-    {canCreate&&<button type="button" className="cast-panel-action" aria-haspopup="dialog" aria-expanded={manualOpen} onClick={()=>setManualOpen(true)}><Icon name="plus"/>Add manually</button>}
+    {canCreate&&<button type="button" className="cast-panel-action" aria-haspopup="dialog" aria-expanded={manualOpen} onClick={()=>{if(sheets)sheets.open({kind:'manual'});else setManualOpen(true);}}><Icon name="plus"/>Add manually</button>}
     {/* Owner 2026-12-03: the whole upload process lives behind one animated icon. Kept mounted so transfers keep
         running and the chooser opens from the same click while the popup is closed. */}
     <UploadTray summary={uploadSummary} queued={queuedLocal} bytes={transferBytes} canUpload={!!canUpload} catchToken={catchToken}>

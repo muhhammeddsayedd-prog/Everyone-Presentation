@@ -11,6 +11,7 @@ Owner decision (2026-11-19): motion should be **expressive but purposeful**. Eve
 - Fade and rise for panels and step content with `Reveal`, or `useReveal` in `motion.ts`.
 - One hero text reveal per surface with `TextReveal` (React Bits BlurText). It is used only on the sign-in hero and the guest review title.
 - Overlay entrances (in CSS, `styles/latest.css`) and exits (`useExitMotion` in `motion.ts`).
+- Side panel window motion (owner request, 2026-12-04), in `slide-editor/sheets/sheet-motion.ts`: a panel pinches and flies into the minimized-panels dock ("genie"), grows back from its card or the dock, and the dock gives one small pulse when a panel lands. The list's cards move with Motion `layout`/`layoutId` (grouping folds them into one stack). The dock button may overshoot slightly, like a toggle; content never bounces. All of it is off under reduced motion.
 
 ## Not allowed
 
