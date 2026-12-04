@@ -17,7 +17,7 @@ import { hasRoleCastFilters, parseRoleFit, roleFilterSummary, roleFitReason } fr
 import type { Role } from '../../../../packages/domain/src/specs-types';
 import { nextCellPlan, type PersonTarget, type Rect } from './hit-map';
 import { AddPersonSlot } from './AddPersonSlot';
-import { FrameMode } from './FrameMode';
+import { FrameMode, shownPicture } from './FrameMode';
 import { Popover } from './Popover';
 import { ReplacePicture } from './ReplacePicture';
 import { DRAG_TYPE, type LayerContext, type RailDrop } from './SlideEditor';
@@ -144,13 +144,16 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
   const openTool = chosenTools.find(item => item.key === tool) ?? null;
   const poolOf = (assignmentId: string | null) => { const item = assignmentId ? source.assignments.find(entry => entry.id === assignmentId) : null; return item ? source.pool.find(entry => entry.id === item.workspace_candidate_id) ?? null : null; };
   const framedPool = framing && chosen?.slide.assignment_id === framing ? poolOf(framing) : null;
-  const framable = framedPool && framedPool.portrait_asset_id && framedPool.portrait_source && framedPool.media_selection_state !== 'intentionally_empty' ? framedPool as typeof framedPool & { portrait_asset_id: string; portrait_source: 'frame' | 'photo' } : null;
+  // Every person whose slide shows a picture is framed in place: the pinned picture, else the first chosen frame.
+  const framedPicture = framedPool && chosen ? shownPicture(framedPool, chosen.slide.frames, chosen.placeholder) : null;
+  const framable = framedPool && framedPicture ? framedPool : null;
   const replacePool = replacing ? poolOf(replacing.id) : null;
   const replaceTarget = replacing ? people.find(target => target.slide.assignment_id === replacing.id) ?? null : null;
-  // Frame & picture: a pinned picture is framed on the slide; without one the picture is chosen first.
+  // Frame & picture: the picture the slide shows is framed in place (Replace sits in the frame bar); only a person with
+  // no picture on the slide goes straight to choosing one.
   function startFraming(target: PersonTarget) {
     const id = target.slide.assignment_id; const pool = poolOf(id); if (!id || !pool) return; setTool(null); setMoving(null);
-    if (pool.portrait_asset_id && pool.portrait_source && pool.media_selection_state !== 'intentionally_empty' && target.photo) setFraming(id); else setReplacing({ id, thenFrame: Boolean(target.photo) });
+    if (target.photo && shownPicture(pool, target.slide.frames, target.placeholder)) setFraming(id); else setReplacing({ id, thenFrame: Boolean(target.photo) });
   }
   return <>
     {editable && <div className="se-drop-zone" aria-hidden="true" onDragOver={acceptPerson} onDrop={dropPerson} />}
@@ -178,7 +181,7 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
     {picking && anchor && <Popover anchor={anchor} bounds={stage} label={`Add person to ${slot.label}`} onClose={() => setPicking(false)} width={420}>
       <PeoplePicker context={context} roleId={slot.role_id} slotId={slot.id} slotLabel={slot.label} onDone={adding => { if (adding) setAwaiting(people.length); setPicking(false); }} onPeople={onPeople} />
     </Popover>}
-    {chosen && framable && chosen.photo && <FrameMode key={`${framable.id}:${framable.portrait_asset_id}`} photo={chosen.photo} stage={stage} pool={framable} name={name(chosen)}
+    {chosen && framable && framedPicture && chosen.photo && <FrameMode key={`${framable.id}:${framedPicture.asset_id}`} photo={chosen.photo} stage={stage} pool={framable} picture={framedPicture} name={name(chosen)}
       onDone={() => setFraming(null)} onReplace={() => setReplacing({ id: framing!, thenFrame: true })} />}
     {replacing && replacePool && <ReplacePicture pool={replacePool} name={replaceTarget ? name(replaceTarget) : 'this person'} onClose={() => setReplacing(null)}
       onPinned={() => { const next = replacing; setReplacing(null); if (next.thenFrame) { setSelected(next.id); setFraming(next.id); } }} />}

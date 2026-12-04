@@ -19,11 +19,15 @@ export function frameCommand(pool: WorkspaceCandidate, crop: PortraitCrop | null
     run: async send => { await write({ portrait_crop: crop }, 'frame')(send); return { run: write({ portrait_crop: before }, 'undo-frame') }; } };
 }
 
-/** A new picture for this project (an archive photo or a video frame). It starts with automatic framing. */
-export function pinPicture(pool: WorkspaceCandidate, assetId: string, source: PortraitSource, name: string): Command {
+/** A new picture for this project (an archive photo or a video frame). It starts with automatic framing unless a crop
+ * is given (framing the first chosen frame shown on the slide pins that frame with the crop in one write). */
+export function pinPicture(pool: WorkspaceCandidate, assetId: string, source: PortraitSource, name: string, crop: PortraitCrop | null = null): Command {
   const write = writer(pool);
-  return { label: `Picture for ${name}`, done: `New picture for ${name} in this project. It is framed automatically; adjust it on the slide.`, run: async send => {
-    await write({ portrait_asset_id: assetId, portrait_source: source, media_selection_state: 'pinned', portrait_crop: null }, 'picture')(send);
+  return { label: crop ? `Framing for ${name}` : `Picture for ${name}`,
+    done: crop ? `${name}’s picture is framed by hand in this project.` : `New picture for ${name} in this project. It is framed automatically; adjust it on the slide.`, run: async send => {
+    await write({ portrait_asset_id: assetId, portrait_source: source, media_selection_state: 'pinned', portrait_crop: crop }, 'picture')(send);
     if (pool.portrait_asset_id && pool.portrait_source) return { run: write({ portrait_asset_id: pool.portrait_asset_id, portrait_source: pool.portrait_source, media_selection_state: 'pinned', portrait_crop: pool.portrait_crop ?? null }, 'undo-picture') };
+    // Nothing was pinned before: undo returns to the slide's default (the first chosen frame, unpinned).
+    return { run: write({ portrait_asset_id: null, portrait_source: null, portrait_crop: null }, 'undo-picture') };
   } };
 }

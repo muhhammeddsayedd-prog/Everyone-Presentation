@@ -11,7 +11,7 @@ import { draftKey } from '../workspace/draft-review';
 import { useCommands } from './commands';
 import { dragFocal, imageStyle, resolveFrame, slotOfPhoto, toCrop, zoomAround } from './frame-geometry';
 import type { Rect } from './hit-map';
-import { frameCommand } from './picture-commands';
+import { frameCommand, pinPicture } from './picture-commands';
 
 const LIMIT_TEXT: Record<FramingLimit, string> = {
   close: 'The person fills this picture, so it cannot be zoomed out to match the others.',
@@ -25,19 +25,28 @@ const BAR_WIDTH = 600; const BAR_HEIGHT = 44;
 /** Framing a person's picture inside its frame on the slide (owner 2026-12-03). The picture is drawn with the deck's own
  * crop rule, so what is shown is what prints. Drag to move it, scroll or pinch to zoom (never past the whole picture),
  * Auto returns to the house framing. Save writes the crop for this project (with Undo); Cancel or Escape leaves it. */
-export function FrameMode({ photo, stage, pool, name, onDone, onReplace }: {
-  photo: Rect; stage: { width: number; height: number }; pool: WorkspaceCandidate & { portrait_asset_id: string; portrait_source: NonNullable<WorkspaceCandidate['portrait_source']> };
+export interface ShownPicture { asset_id: string; source: NonNullable<WorkspaceCandidate['portrait_source']>; pinned: boolean }
+/** The picture the slide draws for a person: the pinned project picture, else the first chosen video frame (the deck's
+ * own fallback). Null when the slide shows the silhouette. Framing an unpinned frame pins it on Save. */
+export function shownPicture(pool: WorkspaceCandidate, frames: readonly { asset_id: string }[], placeholder: boolean | undefined): ShownPicture | null {
+  if (pool.media_selection_state === 'intentionally_empty') return null;
+  if (pool.portrait_asset_id && pool.portrait_source) return { asset_id: pool.portrait_asset_id, source: pool.portrait_source, pinned: true };
+  const first = frames[0]; return first && !placeholder ? { asset_id: first.asset_id, source: 'frame', pinned: false } : null;
+}
+
+export function FrameMode({ photo, stage, pool, picture, name, onDone, onReplace }: {
+  photo: Rect; stage: { width: number; height: number }; pool: WorkspaceCandidate; picture: ShownPicture;
   name: string; onDone: () => void; onReplace: () => void;
 }) {
   const draft = useWorkspaceDraft()!; const commands = useCommands(); const statusId = useId();
-  const state = draft.source?.portraitSubjects?.find(item => item.asset_id === pool.portrait_asset_id);
+  const state = draft.source?.portraitSubjects?.find(item => item.asset_id === picture.asset_id);
   const subject = framingSubject(state);
   const [loaded, setLoaded] = useState<readonly [number, number] | null>(null);
   const natural = state && state.width > 0 && state.height > 0 ? [state.width, state.height] as const : loaded;
-  const saved = pool.portrait_crop ?? null; const [crop, setCrop] = useState<PortraitCrop | null>(saved);
+  const saved = picture.pinned ? pool.portrait_crop ?? null : null; const [crop, setCrop] = useState<PortraitCrop | null>(saved);
   const frame = useRef<HTMLDivElement>(null); const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<{ focal: readonly [number, number]; zoom: number; x: number; y: number; spread: number | null } | null>(null);
-  const src = pictureUrl(pool.portrait_asset_id, pool.portrait_source);
+  const src = pictureUrl(picture.asset_id, picture.source);
   const aspect = photo.w / photo.h; const slot = slotOfPhoto(photo, stage.width);
   const current = natural ? resolveFrame(natural, crop, subject, slot) : null;
   const manual = current?.mode === 'manual';
@@ -62,6 +71,7 @@ export function FrameMode({ photo, stage, pool, name, onDone, onReplace }: {
 
   function save() {
     if (same(crop, saved)) { onDone(); return; }
+    if (!picture.pinned) { onDone(); void commands.run(pinPicture(pool, picture.asset_id, picture.source, name, crop)); return; }
     const key = draftKey.portraitCrop(pool.id); draft.setDraft(key, crop); onDone();
     void commands.run(frameCommand(pool, crop, name)).finally(() => draft.clearDraft(key));
   }

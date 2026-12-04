@@ -41,6 +41,27 @@ test('Frame & picture frames the picture in place: drag by hand, save, undo', as
   expect(model.errors).toEqual([]);
 });
 
+// Owner 2026-12-04: a person added later shows their first chosen video frame without a pinned picture. Frame & picture
+// still frames it in place (Replace stays in the frame bar); Save pins that frame with the crop in one write.
+test('a person without a pinned picture is framed in place on the frame the slide shows', async ({ page }) => {
+  const model = await studio(page, { pictures: true });
+  Object.assign(model.pool[0], { portrait_asset_id: null, portrait_source: null, media_selection_state: 'unset', selected_candidate_media_id: model.PIC.media, selected_frame_asset_ids: [model.PIC.frame] });
+  await page.goto(cast); await openFraming(page);
+  await expect(page.getByRole('dialog', { name: `Replace picture · ${NAMES[0]}` })).toHaveCount(0);
+  await expect(frameWindow(page).locator('img')).toHaveAttribute('src', new RegExp(`/api/v1/media/${model.PIC.frame}/content`));
+  await expect(frameBar(page).getByRole('button', { name: 'Replace' })).toBeEnabled();
+  await drag(page, -40, -30);
+  await frameBar(page).getByRole('button', { name: 'Save' }).click();
+  await expect(frameWindow(page)).toHaveCount(0);
+  await expect.poll(() => pictureWrites(model).length).toBe(1);
+  expect(pictureWrites(model)[0].body).toMatchObject({ portrait_asset_id: model.PIC.frame, portrait_source: 'frame', media_selection_state: 'pinned' });
+  expect(Object.keys(pictureWrites(model)[0].body.portrait_crop as object).sort()).toEqual(['focal_x', 'focal_y', 'zoom']);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => pictureWrites(model).length).toBe(2);
+  expect(pictureWrites(model)[1].body).toMatchObject({ portrait_asset_id: null, portrait_source: null, portrait_crop: null });
+  expect(model.errors).toEqual([]);
+});
+
 test('Auto clears a crop by hand; zoom out stops at the whole picture; Escape leaves without saving', async ({ page }) => {
   const model = await studio(page, { pictures: true }); model.pool[0].portrait_crop = { focal_x: 0.2, focal_y: 0.3, zoom: 2 };
   await page.goto(cast); await openFraming(page);
