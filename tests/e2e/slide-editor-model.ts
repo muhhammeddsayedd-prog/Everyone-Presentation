@@ -69,7 +69,7 @@ export async function studio(page: Page, options: Options = {}) {
   const created: Record<string, { id: string; output: string; note: string | null; row: number }> = {};
   const laneSeries = (item: { id: string; output: string; note: string | null; row: number }) => ({ ...series(), id: item.id, output_type: item.output, title: item.output === 'final' ? 'Final Cast' : item.output === 'shortlist' ? 'Cast Shortlist' : 'Cast Selection', latest_ready_version_id: null, latest_ready_version_no: null, cover_note: item.note, row_version: item.row });
   const series = () => ({ id: SERIES, workspace_id: W, title: 'Cast Selection', output_type: 'selection', audience_preset_id: id(64), audience_snapshot: { id: id(64), key: 'client', label: 'Client', scope: 'external', archived: false, settings: {}, row_version: 1 },
-    template_key: 'everyone-casting', template_version: '1.4.4', template_content_sha256: 'x', font_key: 'x', latest_ready_version_id: VERSION, latest_ready_version_no: 3, archived: false, cover_note: coverNote, row_version: seriesRow });
+    template_key: 'everyone-casting', template_version: '1.4.5', template_content_sha256: 'x', font_key: 'x', latest_ready_version_id: VERSION, latest_ready_version_no: 3, archived: false, cover_note: coverNote, row_version: seriesRow });
   await page.route('**/api/**', async route => {
     const request = route.request(); const url = new URL(request.url()); const path = url.pathname; const method = request.method();
     const ok = (data: unknown) => route.fulfill({ json: { request_id: 'synthetic-c11', data } });
@@ -137,7 +137,7 @@ export async function studio(page: Page, options: Options = {}) {
     if (other && method === 'PATCH') { const input = body(); if (input.row_version !== other.row) return fail(409, 'STALE_RESOURCE_VERSION'); other.note = (input.cover_note as string | null) ?? null; other.row++; bump(); return ok(laneSeries(other)); }
     if (method === 'GET' && path === `/api/v1/presentation-series/${SERIES}`) return ok(series());
     if (method === 'GET' && path === `/api/v1/presentation-series/${SERIES}/versions`) return list([]);
-    if (method === 'GET' && path === '/api/v1/settings') return ok({ template_version: '1.4.4', default_timezone: 'Africa/Cairo', row_version: 1 });
+    if (method === 'GET' && path === '/api/v1/settings') return ok({ template_version: '1.4.5', default_timezone: 'Africa/Cairo', row_version: 1 });
     if (method === 'POST' && path === `/api/v1/workspaces/${W}/portrait-framing`) { const subjects = pool.filter(row => row.portrait_asset_id).map(row => ({ asset_id: row.portrait_asset_id, status: 'found', width: 1280, height: 720, face: [430, 180, 140, 300], eyes: [[470, 290], [530, 290]] }));
       return ok({ enabled: true, detector_version: 'x', portraits: subjects.length, framed: subjects.length, no_face: 0, pending: 0, queued_jobs: 0, subjects }); }
     if (method === 'GET' && path === `/api/v1/candidates/${CAND[0]}/media` && options.pictures) return list([introduction()]);
