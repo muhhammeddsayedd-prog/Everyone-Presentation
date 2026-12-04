@@ -1,5 +1,10 @@
 # Everyone Presentation Studio - current English-output rollout
 
+## Cycle 11 — Slide selection, action bars and Copies (2026-12-04, branch cycle11/slide-editor)
+- Status: released 2026-12-04 (owner approved), implemented_unverified until signed in: m41+m41b live (history 84), worker dpl_9WMANHpL (native f4301b25), default 1.4.5, slides preview dpl_FuPWjy2V. Multi-select in the strip and All pages, right-click icon action bar, docked bar for several slides, Copy groups with a title slide (m41 + template 1.4.5), ungroup, move and delete.
+- Evidence: tsc/lint clean; unit 653/654 (pre-existing auth-sign-in); contracts 13/13; central 228/228; worker 325/1 skip; m41 replica 43/43; 1.4.5 SQL mirror 504 decks; e2e slide-editor-copies 5/5, cast+modes+copies 32/32.
+- Next: owner signs in on the preview, groups slides and generates a 1.4.5 version. Handoff: tracking/handoffs/2026-12-04-cycle11-copies.md.
+
 ## Cycle 11 — Sheets redesign and template 1.4.4 live (2026-12-03, branch cycle11/slide-editor)
 - Status: implemented_unverified. Brief & sources is a single-open accordion with an upload card. Project & logos is one centred column. e2e slide-editor 56/56.
 - Live: m37 (1.4.4) and m37b (review_fit grant) are applied, history 82. Worker dpl_nSBQnzvP (native a79fc0fb). The Studio default is 1.4.4. The slides preview is dpl_6amr3H5h with Generate on.

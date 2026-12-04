@@ -1,0 +1,74 @@
+{
+ "action": "state",
+ "db": {
+  "config": {
+   "candidate_asset_config": {
+    "enabled": true
+   },
+   "frame_extraction_config": {
+    "enabled": true,
+    "native_image_id": "sha256:a79fc0fbf2bcc0672ee4b986ae786cabb919c48c0e978f9dabc7dd76230cf8f6"
+   },
+   "presentation_processing_config": {
+    "enabled": true
+   },
+   "review_processing_config": {
+    "enabled": true
+   },
+   "specs_pipeline_config": {
+    "enabled": true
+   }
+  },
+  "counters": {
+   "generic_retry": 0,
+   "leased_outbox": 0,
+   "pending_outbox": 0,
+   "presentation_retry": 0,
+   "queued": 0,
+   "running": 0,
+   "waiting_for_input": 5
+  },
+  "history": 84,
+  "versions": "71c6578a2d71f4b550af509fcde934f4d5f1685529f60ad564244352700429f9"
+ },
+ "deployments": [
+  {
+   "created": 1796297651176,
+   "id": "dpl_nSBQnzvPQbNEdzAJKqqyS7ehwcjS",
+   "meta_run": "b0cb4f64-2098-447c-bbcd-185fb3f5c010",
+   "state": "READY"
+  },
+  {
+   "created": 1795944718792,
+   "id": "dpl_J1j8rNZbegc6hggjyQ6mbaABRCx5",
+   "meta_run": "1edd7aee-7e07-4ecd-ae6d-af47eaa4498a",
+   "state": "READY"
+  },
+  {
+   "created": 1795791092174,
+   "id": "dpl_9JfdZzVxH1bpRDVBsgh3UNEuJvT4",
+   "meta_run": "fc00ae54-05f8-4e12-b3ee-16095094ef28",
+   "state": "READY"
+  },
+  {
+   "created": 1795056324658,
+   "id": "dpl_FxwaeT3qjCAv7Bokw1Lf6HEkMjs4",
+   "meta_run": "b6aee335-bfa7-44a3-9c20-f59c3bd9648f",
+   "state": "READY"
+  },
+  {
+   "created": 1795042989717,
+   "id": "dpl_F6oR6XKhFbyVYv5991KDUmTH7hoo",
+   "meta_run": "607083c4-c814-4d36-b8c2-0aec23c284ce",
+   "state": "READY"
+  }
+ ],
+ "env": {
+  "EPS_DAEMON_SOURCE_SHA256": "149c327211b57911601ed900c10c51198b465f95b14aa05444fb78c3d8adf6cf",
+  "EPS_NATIVE_COMPATIBILITY_SHA256": "c5e1901e8ec78e0568931d48ae93f6b32c8baa30eda3553d8fc503af8fa2d3a3",
+  "EPS_NATIVE_MANIFEST_SHA256": "560badfebc51ab1278feeaa5785061d63829dfdfe7dd10746bb9d758749abd73"
+ },
+ "recorded_at": "2026-12-04T16:07:23.041873+00:00",
+ "result": "observed",
+ "schema_version": "eps-m08-worker-rollout.v1"
+}

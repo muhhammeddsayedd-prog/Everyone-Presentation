@@ -1,5 +1,9 @@
 # Everyone Presentation Studio - current English-output handoff
 
+## Latest — 2026-12-04 Cycle 11 slide selection, action bars and Copies — released (cycle11/slide-editor)
+
+Multi-select in the strip and All pages, right-click icon bar, Copy groups with a title slide; m41 + m41b live (history 84), worker dpl_9WMANHpL with 1.4.5 (native f4301b25), Studio default 1.4.5, slides preview dpl_FuPWjy2V. Next exact action: owner signs in, groups slides and generates a 1.4.5 version. Details: [tracking/handoffs/2026-12-04-cycle11-copies.md](handoffs/2026-12-04-cycle11-copies.md).
+
 ## Latest — 2026-12-03 Cycle 11 sheets + template 1.4.4 live (cycle11/slide-editor)
 
 Brief & sources accordion + upload card, centred Project & logos; m37 (1.4.4) and m37b (review_fit grant) live (history 82); worker dpl_nSBQnzvP (native a79fc0fb); default 1.4.4; slides preview dpl_6amr3H5h with Generate on (rollback pilot-jf2bcnai9). Signed-in Generate not yet verified. Details: [tracking/handoffs/2026-12-03-cycle11-sheets-and-generate.md](handoffs/2026-12-03-cycle11-sheets-and-generate.md).

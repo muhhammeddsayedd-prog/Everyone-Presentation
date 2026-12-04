@@ -5328,7 +5328,8 @@
     "2026-11-19 cycle 9: latest everyone. design across the whole web app (branch cycle9/latest-design, ddbe1f28). Gates: e2e 218/218, unit 551/551, typecheck/lint clean. Staging preview dpl_2s8AapuKSc8qgUVDPtEa4M9afqRz aliased to everyone-presentation-staging.vercel.app; production unchanged. Handoff tracking/handoffs/2026-11-19-cycle9-latest-design.md.",
     "ProductionB5L2/1c72/05a398 and workerCp/source056/native46/daemon2d66/a317 serve canonical39. Normal UI-only build/deploy/equalalias-directReady passed13:11:38; actual Escape/Keep/archive focus accepted, ten public checks passed. All old10Ready/57slides/42pins/Reviewed plus all six hashes of3newhumanversions preserved. Main45c81ba independently pushed; later source/evidence commits local. Contributor/mobile skipped; full M07 false. Generation/SQL40 local proofs and owner/guest/direct/manual/AT069 scopes remain open.",
     "2026-12-03 cycle12/home: Home dashboard + onboarding implemented_unverified (local/fixture). m40 user_onboarding replica 20/20, NOT applied. Handoff tracking/handoffs/2026-12-03-cycle12-home-onboarding.md.",
-    "2026-12-03 cycle11/slide-editor: Brief/Project sheets redesigned (e2e 56/56); m37 template 1.4.4 + m37b review_fit grant applied live (history 82); worker dpl_nSBQnzvP native a79fc0fb; default 1.4.4; slides preview dpl_6amr3H5h Generate on. implemented_unverified until a signed-in Generate is observed. Handoff tracking/handoffs/2026-12-03-cycle11-sheets-and-generate.md."
+    "2026-12-03 cycle11/slide-editor: Brief/Project sheets redesigned (e2e 56/56); m37 template 1.4.4 + m37b review_fit grant applied live (history 82); worker dpl_nSBQnzvP native a79fc0fb; default 1.4.4; slides preview dpl_6amr3H5h Generate on. implemented_unverified until a signed-in Generate is observed. Handoff tracking/handoffs/2026-12-03-cycle11-sheets-and-generate.md.",
+    "2026-12-04 cycle11/slide-editor: slide selection, action bars and Copies (m41 + template 1.4.5) released 2026-12-04 (m41/m41b history 84, worker dpl_9WMANHpL, default 1.4.5, slides preview dpl_FuPWjy2V); signed-in check pending. Handoff tracking/handoffs/2026-12-04-cycle11-copies.md."
   ],
   "historical_checkpoint_before_production39": {
     "milestone": "M07",
@@ -16621,5 +16622,40 @@
       "signed_in_check": false
     },
     "handoff": "tracking/handoffs/2026-12-02-cycle11-presentation-lanes.md"
+  },
+  "cycle11_copies": {
+    "status": "released_unverified",
+    "branch": "cycle11/slide-editor",
+    "committed": true,
+    "commits": ["738f83b2", "cd213866"],
+    "decisions": "UI name Copy; title null = automatic 'Copy N'; copies workspace-wide across lanes; PDF via template 1.4.5.",
+    "migrations": {
+      "m41": "supabase/migrations/20261204120000_m41_presentation_copies.sql",
+      "m41b": "supabase/migrations/20261204121000_m41b_template_1_4_5.sql",
+      "applied_cloud": true,
+      "history": 84,
+      "replica_test": "tests/db/cycle11/m41-presentation-copies.sql 43/43"
+    },
+    "template": {
+      "version": "1.4.5",
+      "content_sha256": "c503ecc95927748f42c6fb7b278f1dd093eb39db6eb76b2e5b70201a1069b7d0",
+      "default": true,
+      "worker_deployment": "dpl_9WMANHpLd1VTphYGMRdZT21FbAuD",
+      "native": "sha256:f4301b258aa6a3ff1543a5c72ce2af30b124b4048e4664e5b3073522c90b7530"
+    },
+    "tests": {
+      "unit": "653/654 (auth-sign-in pre-existing)",
+      "contracts": "13/13",
+      "central": "228/228",
+      "worker": "325 pass, 1 skipped",
+      "e2e_slide_editor_copies": "5/5",
+      "e2e_cast_modes_copies": "32/32"
+    },
+    "preview": {
+      "deployed": true,
+      "deployment": "dpl_FuPWjy2VbMz5Bh3kRwnq6hKgrHmC",
+      "rollback": "pilot-8b0p371tg"
+    },
+    "handoff": "tracking/handoffs/2026-12-04-cycle11-copies.md"
   }
 }

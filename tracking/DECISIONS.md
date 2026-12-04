@@ -546,3 +546,10 @@ Owner request: audit the home page, plan full onboarding (welcome guide, in-work
 - **Owner:** Brief & sources chapters open one at a time; the brief upload is a full card; Project & logos is one centred column.
 - **Owner approved the full live release:** m37 (1.4.4 registration, `20261203190000`, after the live m40), the worker with 1.4.4, the Studio default 1.4.4 (shared by staging and production), and the slides preview with Generate on.
 - **m37b `20261203191000` (approved separately):** EXECUTE on `eps.profile_slide_facts` for `eps_review_stage_owner`. m28 had left the worker's layout check failing since 2026-11-29.
+
+## 2026-12-04 — Slide selection, action bars and Copies
+- **Owner:** slides are chosen in the strip and in All pages (click, Ctrl/Cmd click, Shift range); right click opens an icon action bar; two or more chosen slides dock the same bar; "Group into a copy" adds a Copy title slide (title + subtitle, edited on the slide) before the group; a copy opens under the pointer in the strip and stays open after a click; copies can be ungrouped.
+- **Owner:** the UI name is **Copy**; the default title is "Copy N" and renumbers itself until renamed. Copies are shared by Shortlist, Selection and Final.
+- **Owner:** copies also print in the PDF: migration m41 (copies) and template 1.4.5 (1.4.4 + copy title page; 1.4.4 stays hash-locked). Preview first; the live migration, worker release and default template change need owner approval.
+- **Implementation:** a copy prints at its first slide and pulls its slides together there. Move/delete reuse the order, slot retirement and role archive endpoints; deleting spans one role at a time and goes through the retirement review.
+- **Owner approved the full release (2026-12-04):** m41 + m41b live (history 84), worker with 1.4.5, Studio default 1.4.5 (shared by staging and production), slides preview. 1.4.5 is the only generation template; earlier series stay readable.
