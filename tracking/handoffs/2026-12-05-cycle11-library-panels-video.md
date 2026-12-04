@@ -47,3 +47,9 @@ Choices made without asking:
 - Auto stays the default for the grid, and Cozy for the list.
 - The detail card beside the list shows only in Compact, Cozy and Detailed.
 - Phones cap at 2 across.
+
+Release:
+- Commit 849a9569 is on the slides preview `dpl_4VhCphXcgzGmwyqWyXpRbWz3rFP7` (pilot-kuiqzupm4).
+- Stage receipt `2026-12-04T23-48-12-411Z-dcf2c1e8`: 591 files, 0 private hits.
+- Smoke: 307 / 200 / 401. The served CSS contains `cast-size-preview` and `cast-density-skeleton`.
+- Rollback: `vc alias set everyone-presentation-pilot-g3z0y6dtl-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app --scope muhammed-abdelrahman`.
