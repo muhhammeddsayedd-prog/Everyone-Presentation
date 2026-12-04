@@ -10,6 +10,10 @@ The details are in `docs/frontend/IMPLEMENTATION_RECORD.md` ("Cast Library page:
 
 ## Follow-up the same day (owner)
 All videos are stopped by default. A click on the picture plays it (the playback link is asked for only then), and the next click stops it. The play mark shows on hover or focus, and always on touch screens.
+- Commit 441d5c0b is on the slides preview `dpl_5MZZw3nqfe2hs5t55Jngwj4SxYdc` (pilot-g3z0y6dtl).
+- Stage receipt `2026-12-04T23-29-40-652Z-ef811cd9`: 0 private hits.
+- Smoke: 307 / 200 / 401.
+- Rollback to the autoplay build: pilot-23wezzhuz. Rollback to before this work: pilot-i0ahkmsgo.
 
 ## Choices made without asking
 - Only cards on screen play. At most 4 link requests run at once.
