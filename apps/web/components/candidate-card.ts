@@ -23,3 +23,6 @@ export function cardLines(facts: CandidateFacts): { primary: string; secondary: 
   const secondary = [facts.classification?.trim(), facts.height_measurements?.trim(), facts.languages.filter(Boolean).join(', ')].filter(Boolean).join(' · ');
   return { primary, secondary };
 }
+
+/** How a talent type reads on cards and rows. */
+export const TALENT_TYPE: Record<string, string> = { talent: 'Talent', real_family: 'Real family', group: 'Group' };

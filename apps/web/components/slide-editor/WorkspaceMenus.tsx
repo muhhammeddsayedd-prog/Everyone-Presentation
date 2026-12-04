@@ -24,8 +24,10 @@ const GAP = 10;
 interface Place { top: number; right: number; maxHeight: number }
 
 /** An icon button in the slide bar that opens an anchored popup. */
-export function BarMenu({ icon, label, popupLabel, title, dot, dotLabel, className, children }: {
+export function BarMenu({ icon, label, popupLabel, title, dot, dotLabel, className, triggerClassName = 'se-bar-tool', glyph, children }: {
   icon: IconName; label: string; /** The popup's own name (defaults to the button's). */ popupLabel?: string; title?: string; dot?: boolean; dotLabel?: string; className?: string;
+  /** The button's class (the slide bar's tool by default) and, optionally, a drawn glyph in place of the icon. */
+  triggerClassName?: string; glyph?: ReactNode;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -34,9 +36,9 @@ export function BarMenu({ icon, label, popupLabel, title, dot, dotLabel, classNa
   const close = useCallback(() => setOpen(false), []);
   return <span className={`bar-menu${className ? ` ${className}` : ''}`}>
     <Magnet wrapperClassName="bar-menu-magnet" innerClassName="bar-menu-magnet-inner" padding={24} magnetStrength={5} maxOffset={5} disabled={still}>
-      <button ref={trigger} type="button" className="se-bar-tool" aria-label={dot && dotLabel ? `${label}, ${dotLabel}` : label} title={title ?? label} aria-haspopup="dialog" aria-expanded={open}
+      <button ref={trigger} type="button" className={triggerClassName} aria-label={dot && dotLabel ? `${label}, ${dotLabel}` : label} title={title ?? label} aria-haspopup="dialog" aria-expanded={open}
         data-open={open || undefined} onClick={() => setOpen(value => !value)}>
-        <Icon name={icon} />
+        {glyph ?? <Icon name={icon} />}
         {dot && <span className="se-bar-tool-dot" aria-hidden="true" />}
       </button>
     </Magnet>

@@ -564,3 +564,35 @@ Owner request: no Open profile button. The card text opens the profile in a side
   - The reduced-motion exception is no longer needed.
   - A card whose link is refused loses its play button and keeps the portrait.
   - The `cast-library-panels` e2e now checks: no `<video>` and no playback request before a click; play → stop → play; the refused card. `cast-library-panels` + `cast-library-ui`: 4 passed.
+
+## Cast Library page: card size and row height (2026-12-05)
+
+Owner request: a third icon button after Filters and Add manually. In Grid it sets the number of cards across, and the picture grows the most. In List it picks one of five row heights, each showing more and laid out differently. Both should move smoothly. Client-only, with no API, MCP or migration change.
+- **Button:** `library/CastSizeMenu.tsx`. The toolbar is now search · Filters · + · Size · Grid/List.
+  - It reuses `BarMenu`, which gained `triggerClassName` and `glyph`. The slide bar's menus are unchanged.
+  - Its accessible name is "Card size" in Grid and "Row height" in List. The new `columns` / `rows` glyph turns over when the view changes.
+  - Choices apply live behind the popup. They are radio groups with arrow keys and a gliding green pill.
+- **Grid:** Auto (today's auto-fill) or 2–8 across.
+  - A live mini grid in the popup reflows to the choice.
+  - The count is a ceiling: `minmax(max(150px, share), 1fr)` fits fewer on narrow screens (2 on phones), so there is never overflow.
+  - Cards are size containers. The picture keeps its shape and grows 1:1 with the card, while text, padding and buttons grow through small `cqi` clamps. The e2e checks that from 6 to 3 across the picture grows more than 1.6× and more than 1.3× the growth of the name.
+  - Cards under 190 px drop the tapes line and the second facts line.
+  - Cards and pictures are `layout`-animated with a spring and a stagger by index (14 ms, up to 16 cards), so resizing ripples across the grid.
+- **List:** `library/ListRow.tsx`, with five templates (`data-density`):
+  - 1 Compact: one line.
+  - 2 Cozy: today's row; the default.
+  - 3 Detailed: a 96 px square, two fact lines, language chips, the Reviewed badge and the casting ID.
+  - 4 Large: a 4:5 playable picture, a subtitle and a six-fact grid.
+  - 5 Showcase: a 272 px picture, a display-size name and every supplied fact.
+  - In 4–5 a missing fact reads "Not provided".
+  - Blocks move with `layout`, and blocks that appear or go fade and rise.
+  - In 4–5 the dark detail card slides out and the list takes the full width (`data-full`).
+  - Phones stack the fact grid under the picture.
+- **Preferences:** `eps.library.gridColumns` and `eps.library.listDensity` in this browser. `cast-view-prefs.ts` parses them, and anything invalid falls back to the default. `useCastViewPrefs.ts` keeps them in sync across the tab.
+- **Shared:** `TALENT_TYPE` moved to `candidate-card.ts`.
+- **Evidence:**
+  - Unit `cast-view-prefs`: 2/2 passed.
+  - E2E `cast-library-panels` (5 tests, 2 of them new): button order and names; 3 across puts 3 in a row; keyboard arrows; picture vs text growth; Escape returns focus; the choice is kept after a reload; at 390 px there is no overflow and 2 across. Row heights grow strictly 1→5; Accents shows only in 4–5 and Skills only in 5; the detail card is hidden in 4–5.
+  - With `cast-library-ui`, `slide-editor-side-panels` and `slide-editor-modes`: 23 passed.
+  - `test:unit` 666 passed, 1 failed. The failure is the pre-existing `auth-sign-in` DotGrid.css import.
+  - Screens checked at 1440 px (grid 2/4/8, list 1–5) and 390 px (Showcase).

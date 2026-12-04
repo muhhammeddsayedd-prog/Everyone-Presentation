@@ -10,7 +10,7 @@ import { liveFilterDelay, liveFilterValues } from '../lib/live-search';
 import { SearchField, useLiveResults, useLiveSearch, useSettledValue } from './ui/useLiveSearch';
 import { useConfirm } from './ui/Confirm';
 import { Icon } from './Icon';
-import { cardAge, cardCastingId, cardLines } from './candidate-card';
+import { cardAge, cardCastingId, cardLines, TALENT_TYPE } from './candidate-card';
 import { AnimatePresence, m as motion, useReducedMotion } from 'motion/react';
 import { glide, list as listVariants, listItem, seconds, settle } from './motion/presets';
 import { PageFrame, PanelToggle } from './shell/PageFrame';
@@ -24,6 +24,9 @@ import { sheetKey, type SheetEntry } from './slide-editor/sheets/sheet-store';
 import { ProfileLabel } from './slide-editor/sheets/ProfileLabel';
 import { CardVideo } from './library/CardVideo';
 import { ProfileToggle } from './library/ProfileToggle';
+import { CastSizeMenu } from './library/CastSizeMenu';
+import { ListRow } from './library/ListRow';
+import { useGridColumns, useListDensity } from './library/useCastViewPrefs';
 
 type Props = { actor: Actor; onDirtyChange: (dirty: boolean) => void; workspaceId?: string; onAdded?: (candidate: WorkspaceCandidateAdded) => void;
   /** Membership changed in this session (added: row id, removed: null); wins over the loaded rows. */
@@ -38,7 +41,6 @@ type Props = { actor: Actor; onDirtyChange: (dirty: boolean) => void; workspaceI
    * search parameters unchanged; the search endpoint must accept them. */
   renderFacets?: (facets: { params: Record<string, string>; setParam: (key: string, value: string) => void; search: Record<string, string> }) => ReactNode };
 type AddState = { status: 'adding' | 'added' | 'error'; already?: boolean; error?: string };
-const TALENT_TYPE: Record<string, string> = { talent: 'Talent', real_family: 'Real family', group: 'Group' };
 const filterFields = [{key:'age_or_range',label:'Age / range'},{key:'stated_gender',label:'Stated gender'}, {key:'height_measurements',label:'Height / measurements'},
   {key:'language',label:'Language'},{key:'accent',label:'Accent'},{key:'skill',label:'Skill / experience'},{key:'city',label:'City'}, {key:'previous_project_role',label:'Previous project / role'},{key:'classification',label:'Classification'}];
 const TYPED_FILTERS = filterFields.map(field => field.key);
@@ -165,7 +167,11 @@ function CastLibraryContent({ actor, onDirtyChange, workspaceId, onAdded, member
   const [facetsOpen, setFacetsOpen] = useState(false); const facetsId = useId(); const layoutPill = useId();
   // List view on the Library page: the row under the pointer or focus opens in the dark detail card (no new controls).
   const reduce = useReducedMotion(); const [openId, setOpenId] = useState<string | null>(null);
-  const masterDetail = !workspaceId && layout === 'list';
+  // Card size and row height (owner 2026-12-05), kept in this browser. Large and Showcase rows already show every
+  // fact, so the dark detail card beside the list is only there for the shorter rows.
+  const [columns, setColumns] = useGridColumns(); const [density, setDensity] = useListDensity();
+  const pageList = !workspaceId && layout === 'list';
+  const masterDetail = pageList && density <= 3;
   const openCandidate = masterDetail ? items.find(item => item.id === openId) ?? items[0] : undefined;
   const filterToggle = workspaceId ? <button type="button" className="icon-button filter-toggle" aria-label={activeCount ? `Filters · ${activeCount} applied` : 'Filters'} aria-expanded={facetsOpen} aria-controls={facetsId} data-tip={facetsOpen ? 'Hide filters' : 'Show filters'} data-tip-side="end" onClick={() => setFacetsOpen(value => !value)}><Icon name="filter" />{activeCount > 0 && <span className="filter-toggle-count" aria-hidden="true">{activeCount}</span>}</button> : <PanelToggle />;
   // Inside a project the panel's own header carries the actions (owner 2026-12-02); only the Library page has a heading.
@@ -186,17 +192,22 @@ function CastLibraryContent({ actor, onDirtyChange, workspaceId, onAdded, member
   const results = <div className="stack-lg facet-results">
     <div className="cast-toolbar"><SearchField id="cast-search" label="Search cast" value={query} maxLength={500} onValueChange={setQuery} busy={loading} placeholder="Name, casting ID or supplied facts" />
       {filterToggle}{addManually}
+      {!embedded && <CastSizeMenu layout={layout} columns={columns} onColumns={setColumns} density={density} onDensity={setDensity} />}
       <div className="segmented cast-layout-toggle" role="group" aria-label="Cast layout">{(['grid', 'list'] as const).map(value => <button key={value} type="button" aria-pressed={layout === value} onClick={() => setLayout(value)}>{layout === value && <motion.span layoutId={layoutPill} className="segment-pill" transition={glide} aria-hidden="true" />}<span className="segment-label">{value === 'grid' ? 'Grid' : 'List'}</span></button>)}</div></div>
     {(activeCount > 0) && <div className="cluster applied-filters" role="group" aria-label="Applied filters">{filters.review_status && <span className="chip on">{filters.review_status === 'reviewed' ? 'Reviewed' : 'Unreviewed'}<button type="button" aria-label="Remove Fact review filter" onClick={() => setFilter('review_status', '')}><Icon name="close" /></button></span>}{applied.map(field => <span key={field.key} className="chip on" dir="auto">{field.label}: {filters[field.key]}<button type="button" aria-label={`Remove ${field.label} filter`} onClick={() => setFilter(field.key, '')}><Icon name="close" /></button></span>)}</div>}
     <p className="small muted" role="status" aria-live="polite">{loading ? 'Searching…' : `${items.length}${next ? '+' : ''} ${items.length === 1 ? 'profile' : 'profiles'} shown`}</p>
     {initial || (loading && items.length === 0) ? <Loading label="Opening Cast Library…" /> : !items.length && !error ? <div className="empty-state"><Icon name="people" /><h2>No matching candidates</h2><p>Upload an introduction in a project, add a manual candidate, or adjust the filters.</p></div>
-      : <div className={masterDetail ? 'cast-master-detail' : 'cast-results-wrap'}><motion.ul key={layout} className={`cast-results cast-results-${layout}`} aria-label="Cast Library results" variants={listVariants} initial={reduce ? false : 'hidden'} animate="shown"><AnimatePresence mode="popLayout" initial={false}>{items.map(candidate => <motion.li key={candidate.id} className="cast-card notched" layout={reduce ? false : 'position'} variants={listItem} transition={settle} exit={reduce ? undefined : { opacity: 0, scale: 0.96, transition: { duration: seconds.fast } }}
+      : <div className={pageList ? 'cast-master-detail' : 'cast-results-wrap'} data-full={pageList && !masterDetail ? '' : undefined}><motion.ul key={layout} layout={!embedded && !reduce ? 'size' : false} className={`cast-results cast-results-${layout}`} aria-label="Cast Library results" variants={listVariants} initial={reduce ? false : 'hidden'} animate="shown"
+        data-cols={!embedded && layout === 'grid' && columns !== 'auto' ? columns : undefined} data-density={pageList ? density : undefined}
+        style={!embedded && layout === 'grid' && columns !== 'auto' ? { '--cast-cols': columns } as React.CSSProperties : undefined}><AnimatePresence mode="popLayout" initial={false}>{items.map((candidate, index) => <motion.li key={candidate.id} className="cast-card notched" layout={reduce ? false : embedded ? 'position' : true} variants={listItem}
+          // Resizing ripples from the first card across the grid (and down the list).
+          transition={{ ...settle, layout: { ...settle, delay: Math.min(index, 16) * 0.014 } }} exit={reduce ? undefined : { opacity: 0, scale: 0.96, transition: { duration: seconds.fast } }}
         data-open={openCandidate?.id === candidate.id ? '' : undefined} onMouseEnter={masterDetail ? () => setOpenId(candidate.id) : undefined} onFocus={masterDetail ? () => setOpenId(candidate.id) : undefined}>
         {embedded ? <ProjectCard candidate={candidate} layout={layout} canAdd={!!canAdd} state={adds[candidate.id]} removing={removing.has(candidate.id)}
           member={Object.hasOwn(membershipOverrides, candidate.id) ? membershipOverrides[candidate.id] : candidate.membership?.workspace_candidate_id ?? null}
           onOpen={() => onOpenProfile?.(candidate.id)} onAdd={() => void add(candidate)} onRemove={member => void remove({ id: candidate.id, name: candidate.facts.name ?? 'This person' }, member)} />
-        : <PageCard candidate={candidate} layout={layout} />}</motion.li>)}</AnimatePresence></motion.ul>
-        {openCandidate && <CastDetailCard candidate={openCandidate} />}</div>}
+        : layout === 'list' ? <ListRow candidate={candidate} density={density} /> : <PageCard candidate={candidate} layout={layout} />}</motion.li>)}</AnimatePresence></motion.ul>
+        <AnimatePresence>{openCandidate && <CastDetailCard key="detail" candidate={openCandidate} />}</AnimatePresence></div>}
     {next && <div className="load-more"><button className="button" disabled={search.loadingMore} onClick={() => void search.loadMore()}>{search.loadingMore ? 'Loading…' : 'Load more'}</button></div>}
   </div>;
   if (workspaceId) return <section className="cast-library cast-library-embedded">
@@ -278,7 +289,8 @@ const DETAIL_FACTS = ['age_or_range', 'stated_gender', 'height_measurements', 'l
 /** List view: the open person as a dark detail card. It repeats facts already in the row; missing ones read "Not provided". */
 function CastDetailCard({ candidate }: { candidate: LibraryCandidate }) {
   const facts = candidate.facts; const reviewed = candidate.review_status === 'reviewed'; const sheets = useSheets();
-  return <section className="cast-detail-card" aria-label={`${facts.name ?? 'Name not provided'} details`}>
+  const reduce = useReducedMotion();
+  return <motion.section initial={reduce ? false : { opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, x: 32, transition: { duration: seconds.base } }} transition={settle} className="cast-detail-card" aria-label={`${facts.name ?? 'Name not provided'} details`}>
     <header className="cast-detail-head">
       <div><span className="cast-detail-label">Casting ID</span><p className="cast-detail-id" dir="auto">{facts.casting_id ?? 'Not provided'}{reviewed && <span className="badge badge-dot badge-ok">Reviewed</span>}</p></div>
       <div><span className="cast-detail-label">Talent type</span><p className={`cast-detail-type${candidate.talent_type ? '' : ' is-missing'}`}>{candidate.talent_type ? TALENT_TYPE[candidate.talent_type] ?? candidate.talent_type : 'Not provided'}</p>{facts.city && <p className="small muted" dir="auto">{facts.city}</p>}</div>
@@ -293,5 +305,5 @@ function CastDetailCard({ candidate }: { candidate: LibraryCandidate }) {
         <button type="button" className="button button-small cast-detail-open" onClick={() => sheets?.open({ kind: 'profile', id: candidate.id, label: facts.name ?? undefined })}>Open profile<Icon name="arrow" /></button>
       </div>
     </div>
-  </section>;
+  </motion.section>;
 }

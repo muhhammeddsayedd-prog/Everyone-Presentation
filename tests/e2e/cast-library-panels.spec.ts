@@ -114,3 +114,69 @@ test('videos are stopped by default; a picture click plays and stops it; one car
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+// Card size and row height (owner 2026-12-05).
+const settled = async (read: () => Promise<number>) => { let last = NaN; for (let n = 0; n < 40; n++) { const now = await read(); if (Math.abs(now - last) < 0.5) return now; last = now; await new Promise(resolve => setTimeout(resolve, 120)); } return last; };
+const portraitWidth = (page: Page, n: number) => settled(async () => (await card(page, n).locator('.cast-card-portrait').boundingBox())!.width);
+const nameSize = (page: Page, n: number) => card(page, n).locator('h3').evaluate(element => parseFloat(getComputedStyle(element).fontSize));
+
+test('card size: columns are a choice; the picture grows more than the text; the choice is kept; phones never overflow', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  await mock(page); await page.setViewportSize({ width: 1440, height: 900 }); await page.goto('/library/cast');
+  const size = page.getByRole('button', { name: 'Card size', exact: true });
+  const add = (await page.getByRole('button', { name: 'Add manually', exact: true }).boundingBox())!; const toggle = (await page.getByRole('group', { name: 'Cast layout' }).boundingBox())!;
+  const own = (await size.boundingBox())!; expect(own.x).toBeGreaterThan(add.x); expect(own.x).toBeLessThan(toggle.x);
+
+  await size.click();
+  const popup = page.getByRole('dialog', { name: 'Card size' }); await expect(popup).toBeVisible();
+  await expect(popup.getByRole('radio', { name: 'Auto: fits the screen' })).toHaveAttribute('aria-checked', 'true');
+  await popup.getByRole('radio', { name: '3 across' }).click();
+  await expect(popup.getByRole('radio', { name: '3 across' })).toHaveAttribute('aria-checked', 'true');
+  const wide = await portraitWidth(page, 1); const wideName = await nameSize(page, 1);
+  const tops = await Promise.all([1, 2, 3, 4].map(async n => (await card(page, n).boundingBox())!.y));
+  expect(Math.abs(tops[0] - tops[2])).toBeLessThan(2); expect(tops[3]).toBeGreaterThan(tops[0] + 50);
+
+  // Keyboard: arrows move the choice.
+  await popup.getByRole('radio', { name: '3 across' }).focus(); for (let n = 0; n < 3; n++) await page.keyboard.press('ArrowRight');
+  await expect(popup.getByRole('radio', { name: '6 across' })).toHaveAttribute('aria-checked', 'true');
+  const narrow = await portraitWidth(page, 1); const narrowName = await nameSize(page, 1);
+  expect(wide / narrow).toBeGreaterThan(1.6);
+  expect(wide / narrow).toBeGreaterThan((wideName / narrowName) * 1.3);
+
+  await page.keyboard.press('Escape'); await expect(popup).toHaveCount(0); await expect(size).toBeFocused();
+  await page.reload();
+  await expect(page.getByRole('list', { name: 'Cast Library results' })).toHaveAttribute('data-cols', '6');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await settled(async () => (await card(page, 3).boundingBox())!.y);
+  const phone = await Promise.all([1, 2, 3].map(async n => (await card(page, n).boundingBox())!.y));
+  expect(Math.abs(phone[0] - phone[1])).toBeLessThan(2); expect(phone[2]).toBeGreaterThan(phone[0] + 50);
+  expect(errors).toEqual([]);
+});
+
+test('row height: five templates grow and show more; Large and Showcase take the full width; the choice is kept', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  await mock(page); await page.setViewportSize({ width: 1440, height: 900 }); await page.goto('/library/cast');
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  const size = page.getByRole('button', { name: 'Row height', exact: true }); await expect(size).toBeVisible();
+  await size.click();
+  const popup = page.getByRole('dialog', { name: 'Row height' });
+  await expect(popup.getByRole('radio', { name: /^Cozy/u })).toHaveAttribute('aria-checked', 'true');
+  const detail = page.getByRole('region', { name: `${NAMES[0]} details` });
+  let previous = 0;
+  for (const [n, name] of (['Compact', 'Cozy', 'Detailed', 'Large', 'Showcase'] as const).entries()) {
+    await popup.getByRole('radio', { name: new RegExp(`^${name}`, 'u') }).click();
+    const height = await settled(async () => (await card(page, 1).boundingBox())!.height);
+    expect(height).toBeGreaterThan(previous + 10); previous = height;
+    await expect(card(page, 1).getByText('Accents', { exact: true })).toHaveCount(n >= 3 ? 1 : 0);
+    await expect(card(page, 1).getByText('Skills / experience', { exact: true })).toHaveCount(n === 4 ? 1 : 0);
+    await expect(detail).toHaveCount(n >= 3 ? 0 : 1);
+  }
+  await page.keyboard.press('Escape');
+  await page.reload(); await page.getByRole('button', { name: 'List', exact: true }).click();
+  await expect(page.getByRole('list', { name: 'Cast Library results' })).toHaveAttribute('data-density', '5');
+  // The row text still opens the profile.
+  await card(page, 2).getByRole('button', { name: `Open profile: ${NAMES[1]}` }).click();
+  await expect(page.getByRole('dialog', { name: `Profile · ${NAMES[1]}` })).toBeVisible();
+  expect(errors).toEqual([]);
+});

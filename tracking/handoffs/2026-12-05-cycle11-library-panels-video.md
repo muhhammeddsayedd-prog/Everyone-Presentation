@@ -34,3 +34,16 @@ Client-only: no migration, API or MCP change.
 ## Next
 1. The owner checks `/library/cast` signed in, with real videos (playback links, autoplay, sound).
 2. If the many playback requests are too heavy on real data, add the preview asset id to the search row. That needs a cast_library_dto migration, so it was not done here.
+
+## Follow-up: card size and row height (owner, same day)
+A third toolbar button sits after Filters and Add manually:
+- **Grid:** Auto or 2–8 cards across, with the picture growing most.
+- **List:** five row heights (Compact, Cozy, Detailed, Large, Showcase).
+- Both are kept in this browser.
+
+The details are in `docs/frontend/IMPLEMENTATION_RECORD.md` ("card size and row height").
+
+Choices made without asking:
+- Auto stays the default for the grid, and Cozy for the list.
+- The detail card beside the list shows only in Compact, Cozy and Detailed.
+- Phones cap at 2 across.
