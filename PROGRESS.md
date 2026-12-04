@@ -1,9 +1,9 @@
 # Everyone Presentation Studio - current English-output rollout
 
 ## Cycle 11 — Side panels: many open, minimize, minimized list (2026-12-04, branch cycle11/slide-editor)
-- Status: implemented locally, uncommitted, not hosted. Several workspace panels can be open at once, with no duplicates. Each can be minimized into the bottom-right dock (with a count). The minimized list offers grid/list, live previews, Ctrl/Shift selection, a right-click bar, named groups, drag to arrange and close with Undo. The arrangement is saved per workspace. Client only: no migration.
+- Status: committed fe90a34d, slides preview dpl_AnWdB4ix (rollback pilot-1k36f2b0x); implemented_unverified until a signed-in check. Several workspace panels can be open at once, with no duplicates. Each can be minimized into the bottom-right dock (with a count). The minimized list offers grid/list, live previews, Ctrl/Shift selection, a right-click bar, named groups, drag to arrange and close with Undo. The arrangement is saved per workspace. Client only: no migration.
 - Evidence: typecheck and lint pass; sheet-store unit tests 10/10; e2e slide-editor-side-panels 5/5. The existing slide-editor specs were rerun.
-- Next: owner review, then commit and a slides preview. Handoff: tracking/handoffs/2026-12-04-cycle11-side-panels.md.
+- Next: owner signs in on the slides preview and tries minimize, groups and reload. Handoff: tracking/handoffs/2026-12-04-cycle11-side-panels.md.
 
 ## Cycle 11 — Slide selection, action bars and Copies (2026-12-04, branch cycle11/slide-editor)
 - Status: released 2026-12-04 (owner approved), implemented_unverified until signed in: m41+m41b live (history 84), worker dpl_9WMANHpL (native f4301b25), default 1.4.5, slides preview dpl_FuPWjy2V. Multi-select in the strip and All pages, right-click icon action bar, docked bar for several slides, Copy groups with a title slide (m41 + template 1.4.5), ungroup, move and delete.

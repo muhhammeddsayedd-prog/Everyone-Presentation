@@ -12,8 +12,11 @@ Plan: `C:\Users\iway\.claude\plans\i-want-to-develop-silly-zephyr-of-635c8bcd-90
 - Group: a named stack ("Group N" until renamed) that opens, minimizes and closes together.
 - Persistence: per workspace in this browser (keys, ids, labels, groups, order, grid/list). Drafts are never saved.
 
-## Status: implemented locally, uncommitted, nothing hosted
-Worktree `D:/Everyone/Presentation/EPS-c11-slides`, branch `cycle11/slide-editor` (on 9afc4141). Client-only: no
+## Status: committed fe90a34d (pushed) and on the slides preview; implemented_unverified until the owner checks it signed in
+Worktree `D:/Everyone/Presentation/EPS-c11-slides`, branch `cycle11/slide-editor`.
+
+Slides preview `dpl_AnWdB4ixB77VvsxYwibxaU8U6CJN` (pilot-d7n76zqwa) → https://everyone-presentation-slides.vercel.app, built from fe90a34d with `APP_BASE_URL` = preview origin, Generate on. Stage receipt `2026-12-04T18-11-12-365Z-f36eaa39` (581 files, 0 private hits). Smoke: `/` 307, `/api/session` 200, `/api/v1/settings` 401; served CSS contains the new dock and minimize classes. Rollback: `vc alias set everyone-presentation-pilot-1k36f2b0x-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app --scope muhammed-abdelrahman`.
+ Client-only: no
 migration, API or MCP change (window management is not a domain operation).
 
 ### What changed
@@ -45,5 +48,5 @@ migration, API or MCP change (window management is not a domain operation).
 - Visual check at 1440 and 390 px (screenshots in the session scratchpad, not committed).
 
 ### Next exact action
-The owner reviews this locally or on a slides preview. Then commit on `cycle11/slide-editor` and deploy a slides preview.
-Every staging/preview deploy needs `APP_BASE_URL` set to its own origin, or sign-in breaks.
+The owner signs in on https://everyone-presentation-slides.vercel.app, opens two profiles, minimizes, groups and reloads.
+No staging alias or production change was made.
