@@ -189,7 +189,25 @@
   .se-person { display: grid; flex: 1; min-width: 0; }
   .se-person b { font-weight: var(--weight-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .se-add { color: var(--color-accent); font-size: 12.5px; font-weight: var(--weight-semibold); }
-  .se-picker-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--color-border); }
+  /* Add-person picker: one row of tabs + icon buttons, "Add as", and the list takes the rest of a fixed-height card. */
+  .se-popover-fill { display: flex; flex-direction: column; height: min(640px, 82vh); overflow: hidden; }
+  .se-popover-fill .se-picker { display: flex; flex: 1; flex-direction: column; gap: 10px; min-height: 0; }
+  .se-picker-top { display: flex; align-items: center; gap: 6px; }
+  .se-picker-top .segmented { flex: 1; min-width: 0; }
+  .se-picker-top .segmented button { flex: 1; min-height: 34px; padding-inline: 10px; white-space: nowrap; }
+  .se-picker-icon { position: relative; flex: none; width: 36px; height: 36px; border: 1px solid var(--color-border-strong); border-radius: 999px; }
+  .se-picker-icon[aria-expanded="true"], .se-picker-icon[data-active], .se-picker-icon[data-set] { border-color: var(--color-accent); color: var(--color-accent); }
+  .se-picker-dot { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 99px; background: var(--color-accent); }
+  .se-picker-badge { position: absolute; top: -4px; right: -4px; display: grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: var(--color-accent); color: #04130a; font-size: 10px; font-weight: var(--weight-semibold); }
+  .se-picker-search { animation: se-picker-rise .16s ease-out; }
+  @keyframes se-picker-rise { from { opacity: 0; transform: translateY(-4px); } }
+  @media (prefers-reduced-motion: reduce) { .se-picker-search { animation: none; } }
+  .se-picker-as { display: flex; align-items: center; gap: 8px; }
+  .se-picker-as .segmented button { min-height: 30px; }
+  .se-picker-scroll { flex: 1; min-height: 0; margin: 0 -6px; padding: 4px 6px 0; overflow: auto; border-top: 1px solid var(--color-border); }
+  .se-picker-scroll .se-people { max-height: none; overflow: visible; }
+  .se-picker-scroll .se-picker-waiting { margin-bottom: 8px; }
+  .se-picker-empty { padding: 10px; }
 
   /* ---------- Specs: role name, requirement band (edit-only) ---------- */
   .se-dim { position: absolute; background: rgb(241 241 241 / .5); pointer-events: none !important; }

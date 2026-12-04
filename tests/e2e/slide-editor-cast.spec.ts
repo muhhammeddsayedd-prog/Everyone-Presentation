@@ -211,7 +211,7 @@ test('the Cast Library tab pages through the whole library, not just the first p
   const picker = page.getByRole('dialog', { name: 'Add person to Father' });
   await picker.getByRole('tab', { name: 'Cast Library' }).click();
   await expect(picker.getByRole('button', { name: /Library Person 40/ })).toBeVisible();
-  await picker.locator('.se-people').last().evaluate(list => { list.scrollTop = list.scrollHeight; });
+  await picker.locator('.se-picker-scroll').evaluate(list => { list.scrollTop = list.scrollHeight; });
   await expect(picker.getByRole('button', { name: /Library Person 55/ })).toBeVisible();
   await expect(picker.getByRole('button', { name: 'Show more' })).toHaveCount(0);
   expect(cursors.filter(Boolean)).toEqual(['page-2']);

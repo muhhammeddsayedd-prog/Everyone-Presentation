@@ -186,7 +186,7 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
     {chosen && openTool && <Popover key={openTool.key} anchor={chosen.photo ?? chosen.card} bounds={stage} label={`${openTool.label} · ${name(chosen)}`} onClose={() => setTool(null)} width={420}>
       {openTool.render(() => setTool(null))}
     </Popover>}
-    {picking && anchor && <Popover anchor={anchor} bounds={stage} label={`Add person to ${slot.label}`} onClose={() => setPicking(false)} width={420}>
+    {picking && anchor && <Popover anchor={anchor} bounds={stage} label={`Add person to ${slot.label}`} onClose={() => setPicking(false)} width={420} className="se-popover-fill">
       <PeoplePicker context={context} roleId={slot.role_id} slotId={slot.id} slotLabel={slot.label} onDone={adding => { if (adding) setAwaiting(people.length); setPicking(false); }} onPeople={onPeople} />
     </Popover>}
     {chosen && framable && framedPicture && chosen.photo && <FrameMode key={`${framable.id}:${framedPicture.asset_id}`} photo={chosen.photo} stage={stage} pool={framable} picture={framedPicture} name={name(chosen)}
@@ -250,7 +250,7 @@ function PeoplePicker({ context, roleId, slotId, slotLabel, onDone, onPeople }: 
   const draft = useWorkspaceDraft()!; const commands = useCommands(); const confirm = useConfirm(); const fit = useFit(); const source = draft.source!;
   const lane = context.output;
   const [tab, setTab] = useState<'project' | 'library'>('project'); const [position, setPos] = useState<Position>(laneDefaultPosition(lane)); const [query, setQuery] = useState('');
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useState(false); const [searchOpen, setSearchOpen] = useState(false);
   const role = fit.roles.find(item => item.id === roleId) ?? null; const filtered = Boolean(role && hasRoleCastFilters(role.cast_filters));
   const onSlot = new Set(source.assignments.filter(row => row.slot_id === slotId).map(row => row.workspace_candidate_id));
   const profiles = usePoolProfiles(source.pool, source.candidates);
@@ -269,8 +269,28 @@ function PeoplePicker({ context, roleId, slotId, slotLabel, onDone, onPeople }: 
     const override = await confirmFit(confirm, view, label, role); if (override === null) return;
     onDone(true); void commands.run(addPerson(context, roleId, slotId, poolId, position, label, slotLabel, override));
   }
+  const requirements = role?.cast_filters && hasRoleCastFilters(role.cast_filters) ? roleFilterSummary(role.cast_filters) : [];
+  const requirementsLabel = requirements.length ? 'Edit requirements' : 'Set requirements';
+  const requirementsTip = requirements.length ? `Who fits: ${requirements.map(item => item.text).join(' · ')}` : 'No requirements · everyone fits';
+  const searching = query.trim().length > 0;
+  function closeSearch(clear: boolean) { setSearchOpen(false); if (clear) setQuery(''); }
   return <div className="se-pop-body se-picker"><h3>Add to {slotLabel}</h3>
-    <RequirementsLine role={role} onEdit={() => { onDone(); fit.openRequirements(roleId); }} />
+    <div className="se-picker-top">
+      <div className="segmented" role="tablist" aria-label="Where to find people"><button type="button" role="tab" aria-selected={tab === 'project'} aria-pressed={tab === 'project'} onClick={() => setTab('project')}>In project <span className="segment-count">{filtered ? shown.length : source.pool.length}</span></button>
+        <button type="button" role="tab" aria-selected={tab === 'library'} aria-pressed={tab === 'library'} onClick={() => setTab('library')}>Cast Library</button></div>
+      <button type="button" className="icon-button se-picker-icon" aria-expanded={searchOpen} data-active={(!searchOpen && searching) || undefined}
+        aria-label={searchOpen ? 'Close search' : searching ? `Search: “${query.trim()}” (open to change)` : 'Search'} title={searchOpen ? 'Close search' : searching ? `Search: “${query.trim()}”` : 'Search'}
+        onClick={() => searchOpen ? closeSearch(true) : setSearchOpen(true)}><Icon name={searchOpen ? 'close' : 'search'} />{!searchOpen && searching && <span className="se-picker-dot" aria-hidden="true" />}</button>
+      <button type="button" className="icon-button se-picker-icon" aria-label="Upload or manage" title="Upload or manage people" onClick={() => { onDone(); onPeople(); }}><Icon name="upload" /></button>
+      <button type="button" className="icon-button se-picker-icon" aria-label={requirementsLabel} title={requirementsTip} data-set={requirements.length > 0 || undefined} onClick={() => { onDone(); fit.openRequirements(roleId); }}>
+        <Icon name="settings" />{requirements.length > 0 && <span className="se-picker-badge" aria-hidden="true">{requirements.length}</span>}</button>
+    </div>
+    {searchOpen && <label className="se-search se-picker-search"><Icon name="search" /><span className="sr-only">Search people</span>
+      <input value={query} onChange={event => setQuery(event.target.value)} placeholder={tab === 'project' ? 'Filter by name or casting ID' : 'Search the Cast Library'} autoFocus
+        onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); closeSearch(false); } else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeSearch(false); } }} /></label>}
+    <div className="se-picker-as"><span className="small muted">Add as</span>
+      <div className="segmented" role="group" aria-label="Position">{lanePositions(lane).map(value => <button key={value} type="button" aria-pressed={position === value} onClick={() => setPos(value)}>{WORD[value]}</button>)}</div></div>
+    <div className="se-picker-scroll">
     {waiting.length > 0 && <section className="se-picker-waiting" aria-label={lane === 'final' ? 'In the Selection for this slot' : 'On the Shortlist for this slot'}>
       <p className="se-band-label">{lane === 'final' ? 'In the Selection for this slot' : 'On the Shortlist for this slot'}</p>
       <ul className="se-list se-people">{waiting.map(row => { const pool = source.pool.find(item => item.id === row.workspace_candidate_id); const picture = pool ? poolPicture(pool) : null; const label = poolName(row.workspace_candidate_id);
@@ -279,32 +299,19 @@ function PeoplePicker({ context, roleId, slotId, slotLabel, onDone, onPeople }: 
           <span className="se-person"><b>{label}</b><span className="small muted">{row.shortlist_included ? `In the Selection as ${WORD[row.position]}` : `On the Shortlist as ${WORD[row.position]}`}</span></span>
           <span className="se-add">{lane === 'final' ? `Make ${position === 'main' ? 'Main' : 'Backup'}` : 'Pick'}</span></button></li>; })}</ul>
     </section>}
-    <div className="segmented" role="tablist" aria-label="Where to find people"><button type="button" role="tab" aria-selected={tab === 'project'} aria-pressed={tab === 'project'} onClick={() => setTab('project')}>In project <span className="segment-count">{filtered ? shown.length : source.pool.length}</span></button>
-      <button type="button" role="tab" aria-selected={tab === 'library'} aria-pressed={tab === 'library'} onClick={() => setTab('library')}>Cast Library</button></div>
-    <label className="se-search"><Icon name="search" /><span className="sr-only">Search people</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder={tab === 'project' ? 'Filter by name or casting ID' : 'Search the Cast Library'} autoFocus /></label>
     {tab === 'project' ? <>{checking && <p className="small muted" role="status">Checking who fits…</p>}
       <ul className="se-list se-people">{(checking ? [] : pool).map(({ item, profile, view }) => { const picture = poolPicture(item); return <li key={item.id}>
       <button type="button" className="se-list-item" data-nofit={view.fits === false || undefined} disabled={commands.busy} onClick={() => void add(item.id, profile?.facts.name ?? 'This person', view)}>
         <span className="se-avatar">{picture ? <img src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : <CandidatePortrait candidateId={item.candidate_id} name={profile?.facts.name ?? null} />}</span>
         <span className="se-person"><b>{profile?.facts.name ?? 'Loading…'}</b><span className="small muted">{view.fits === false ? view.reason : personDetails(profile?.facts) || ' '}</span></span>
         <FitBadge view={view} /><span className="se-add">Add</span></button></li>; })}
-      {!checking && !pool.length && <li className="small muted">{hidden.length ? `Nobody in the project fits ${role?.name ?? 'this role'} yet. Search the Cast Library, or show everyone.` : source.pool.length ? 'Everyone in the project is already on this slide, or no name matches.' : 'Nobody is in the project yet. Search the Cast Library or upload.'}</li>}</ul>
+      {!checking && !pool.length && <li className="small muted se-picker-empty">{hidden.length ? `Nobody in the project fits ${role?.name ?? 'this role'} yet. Search the Cast Library, or show everyone.` : source.pool.length ? 'Everyone in the project is already on this slide, or no name matches.' : 'Nobody is in the project yet. Search the Cast Library or upload.'}</li>}</ul>
       {filtered && hidden.length > 0 && <HiddenToggle hidden={hidden.length} showAll={showAll} onToggle={() => setShowAll(!showAll)} />}</>
       : <LibraryResults query={query} context={context} role={role} slotId={slotId} slotLabel={slotLabel} position={position} onDone={onDone} />}
-    <div className="se-picker-foot"><span className="small muted">Add as</span>
-      <div className="segmented" role="group" aria-label="Position">{lanePositions(lane).map(value => <button key={value} type="button" aria-pressed={position === value} onClick={() => setPos(value)}>{WORD[value]}</button>)}</div>
-      <button type="button" className="button button-small button-quiet" onClick={() => { onDone(); onPeople(); }}><Icon name="upload" />Upload or manage</button></div>
+    </div>
   </div>;
 }
 
-/** The role's requirements above every cast list, with the way to change them. */
-function RequirementsLine({ role, onEdit }: { role: Role | null; onEdit: () => void }) {
-  const items = role?.cast_filters && hasRoleCastFilters(role.cast_filters) ? roleFilterSummary(role.cast_filters) : [];
-  return <div className="se-req-line"><span className="se-band-label">Who fits</span>
-    {items.length ? items.slice(0, 5).map(item => <span key={item.key} className="se-chip" title={item.label}>{item.text}</span>) : <span className="se-chip se-chip-empty">No requirements · everyone fits</span>}
-    {items.length > 5 && <span className="se-chip">+{items.length - 5}</span>}
-    <button type="button" className="se-chip se-chip-action" onClick={onEdit}><Icon name="edit" />{items.length ? 'Edit requirements' : 'Set requirements'}</button></div>;
-}
 function FitBadge({ view }: { view: FitView }) {
   if (view.fits === null) return null;
   return view.fits ? <span className="se-fit se-fit-all">Fits</span> : <span className="se-fit se-fit-no" title={view.reason}>Doesn’t fit</span>;

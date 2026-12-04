@@ -13,7 +13,7 @@ test('the cast picker lists only people who fit the role; everyone else is one c
   await page.goto(cast); await openSlot(page, /Kid/);
   await page.getByRole('button', { name: 'Add person to Kid 1' }).click();
   const picker = page.getByRole('dialog', { name: 'Add person to Kid 1' });
-  await expect(picker.getByText('31–40')).toBeVisible();
+  await expect(picker.getByRole('button', { name: 'Edit requirements' })).toHaveAttribute('title', /31–40/);
   await expect(person(picker, 1)).toBeVisible(); await expect(person(picker, 2)).toBeVisible();
   await expect(person(picker, 0)).toHaveCount(0);
   await picker.getByRole('button', { name: 'Show everyone (1 hidden)' }).click();

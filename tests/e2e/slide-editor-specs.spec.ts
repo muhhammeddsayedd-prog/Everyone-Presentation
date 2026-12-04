@@ -15,8 +15,9 @@ test('the role name is editable on its slide and its requirements show where peo
   // One workspace: no band over the cards; the requirements show in the people picker (and the role sheet).
   await expect(page.locator('.se-band')).toHaveCount(0);
   await page.getByRole('button', { name: 'Add person to Father' }).click();
-  const line = page.getByRole('dialog', { name: 'Add person to Father' }).locator('.se-req-line');
-  await expect(line).toContainText('Who fits'); await page.keyboard.press('Escape');
+  // The requirements sit behind the picker's settings icon: its tooltip says who fits.
+  const requirements = page.getByRole('dialog', { name: 'Add person to Father' }).getByRole('button', { name: /^(Set|Edit) requirements$/ });
+  await expect(requirements).toHaveAttribute('title', /Who fits|everyone fits/); await page.keyboard.press('Escape');
   const axe = await new AxeBuilder({ page }).include('.slide-editor').analyze();
   expect(axe.violations.filter(item => ['serious', 'critical'].includes(item.impact ?? ''))).toEqual([]);
   expect(model.errors).toEqual([]);

@@ -9,9 +9,9 @@ import type { Rect } from './hit-map';
  * to stay inside the stage, traps focus, and closes on Escape, the close button or a click anywhere outside it (a click
  * inside another open dialog, such as a confirmation it opened, does not count; another hotspot on the slide swaps it
  * for its own card). Nothing else on screen moves. */
-export function Popover({ anchor, bounds, label, onClose, children, width = 380, placement = 'auto' }: {
+export function Popover({ anchor, bounds, label, onClose, children, width = 380, placement = 'auto', className }: {
   anchor: Rect; bounds: { width: number; height: number }; label: string; onClose: () => void; children: ReactNode; width?: number;
-  placement?: 'auto' | 'below' | 'right';
+  placement?: 'auto' | 'below' | 'right'; className?: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
   useFocusTrap(box, onClose);
@@ -50,7 +50,7 @@ export function Popover({ anchor, bounds, label, onClose, children, width = 380,
   const style: CSSProperties = side === 'right' ? { left: anchor.x + anchor.w + gap, top: clampY(anchor.y), width }
     : side === 'left' ? { left: anchor.x - gap - width, top: clampY(anchor.y), width }
     : { left: clampX(anchor.x + anchor.w / 2 - width / 2), top: anchor.y + anchor.h + gap, width };
-  return <div ref={box} className={`se-popover se-popover-${side}`} role="dialog" aria-label={label} style={lift ? { ...style, top: Number(style.top) - lift } : style}>
+  return <div ref={box} className={`se-popover se-popover-${side}${className ? ` ${className}` : ''}`} role="dialog" aria-label={label} style={lift ? { ...style, top: Number(style.top) - lift } : style}>
     <button type="button" className="icon-button se-popover-close" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
     {children}
   </div>;
