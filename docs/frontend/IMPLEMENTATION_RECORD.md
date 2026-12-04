@@ -374,6 +374,18 @@ The owner asked for the central sign-in to match the Everyone Bidding stage exac
 - Dependency: `gsap` 3.15.1 (exact) in `apps/web/package.json`.
 - Evidence (2026-12-03, local `next dev` test server, mocked session): `npm run typecheck` clean; eslint clean on changed files; `motion-ui.spec.ts` 5/5 and `oauth-consent.spec.ts` 8/8 pass; screenshots at 1440×900 and 390×844 checked for intro ripple, rise-in, glare sweep, pointer tint, error box and reduced motion. Real Google round-trip not exercised.
 
+### Workspace bar: no header band (owner exception, 2026-12-04)
+
+The owner asked for the header band to go so the slide gets bigger (sketch `cleaning UI workspace.pdf`).
+- One breadcrumb line remains: Projects › Client › Presentations › Project. The client crumb is a link only when a client is set.
+- The slide bar:
+  - starts with the dot-only save status;
+  - centres Shortlist · Selection · Final, kept centred by container queries;
+  - ends with `?`, Slide / All pages and two icon menus. **Project settings** holds People & uploads, Brief & sources and Project & logos. **Share** holds the version, Unpublished changes, Generate, Download, Review link and the Guest feedback switch.
+- Motion: the popup grows from its button, its tiles stagger in, GlareHover crosses the tiles, the buttons have a Magnet pull, and Generate fires ClickSpark. All of it is off under reduced motion. The rules are in `components/motion/README.md`.
+- Status: Implemented, verified with mocks only (86/86 e2e in the slide-editor group); signed-in check pending.
+- Evidence: `tracking/handoffs/2026-12-04-cycle11-workspace-bar.md`.
+
 ## Backend dependencies for Codex
 
 1. **`GET /workspaces/{id}/summary`** (requires `workspaces.read`).
