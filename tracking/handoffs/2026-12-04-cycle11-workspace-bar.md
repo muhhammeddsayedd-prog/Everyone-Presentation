@@ -16,7 +16,12 @@ Plan: `C:\Users\iway\.claude\plans\in-the-presentation-workspace-pure-kay-of-daa
   - **Share** opens a popup with the version, Unpublished changes, Generate, the PDF/PowerPoint downloads, the review link and the guest feedback switch. The button shows an amber dot while there are unpublished changes.
 - Creative motion is a scoped exception, recorded in `apps/web/components/motion/README.md`.
 
-## Status: committed locally, not pushed, not deployed. implemented_unverified (no signed-in check)
+## Status: pushed (6dfb9d8d + 5b0a49e4) and on the slides preview; implemented_unverified until the owner checks it signed in
+Slides preview `dpl_8fuk3Pi1FFrLKWctSTUUiHZxTaM3` (pilot-i0ahkmsgo) → https://everyone-presentation-slides.vercel.app, built from 5b0a49e4 with `APP_BASE_URL` = preview origin, Generate on.
+- Stage receipt `2026-12-04T20-39-34-795Z-12f33b75`: 582 files, 0 private hits. The private inputs were copied in for the stage and deleted afterwards.
+- Smoke: `/` 307, `/api/session` 200, `/api/v1/settings` 401. The served CSS contains `bar-popover`, `se-bar-tool` and `crumb-current`.
+- Rollback: `vc alias set everyone-presentation-pilot-d7n76zqwa-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app --scope muhammed-abdelrahman` (dpl_AnWdB4ix, side panels).
+- No staging alias or production change was made.
 Client-only: no migration, API or MCP change.
 
 ### What changed
@@ -49,5 +54,4 @@ Client-only: no migration, API or MCP change.
 - Screenshots were taken at 1920, 1440, 1024 and 390 (mock data) and are not committed.
 
 ### Next
-1. Owner review on the slides preview. Deploy with `development/m07/controlled-pilot/stage-web.mjs` and `APP_BASE_URL` set to the preview origin.
-2. Do a signed-in check of both popups and the breadcrumb.
+1. The owner signs in on https://everyone-presentation-slides.vercel.app and checks the breadcrumb, the centred lanes, and both popups (Project settings, Share).
