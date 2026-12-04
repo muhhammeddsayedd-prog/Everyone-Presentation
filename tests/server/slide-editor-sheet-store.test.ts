@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  EMPTY_SHEETS, arrangeDock, closeSheets, createSheetStore, dockUnits, groupLabel, groupMates, groupUnitId, groupUnits, hydrateSheets, minimizeSheets, moveDockUnit,
+  EMPTY_SHEETS, addMinimized, arrangeDock, closeSheets, createSheetStore, dockUnits, groupLabel, groupMates, groupUnitId, groupUnits, hydrateSheets, minimizeSheets, moveDockUnit,
   openSheet, raiseSheet, renameGroup, reopenMinimized, restoreSheets, serializeSheets, sheetKey, ungroup, unitKeys, type SheetState,
 } from '../../apps/web/components/slide-editor/sheets/sheet-store.ts';
 
@@ -137,4 +137,18 @@ test('the store notifies only on a real change', () => {
   store.set(state => openSheet(state, A)); store.set(state => raiseSheet(state, 'profile:cand-a'));
   assert.equal(changes, 1); stop(); store.set(state => openSheet(state, B)); assert.equal(changes, 1);
   assert.deepEqual(store.get().stack, ['profile:cand-a', 'profile:cand-b']);
+});
+
+test('addMinimized puts a panel straight into the dock, never twice; an open one is minimized', () => {
+  let state = addMinimized(EMPTY_SHEETS, A);
+  assert.deepEqual(state.dock, ['profile:cand-a']); assert.deepEqual(state.stack, []);
+  assert.equal(state.entries['profile:cand-a'].minimized, true); assert.equal(state.entries['profile:cand-a'].label, 'Adam');
+  assert.equal(addMinimized(state, A), state, 'already in the dock: nothing changes');
+  state = addMinimized(state, B);
+  assert.deepEqual(state.dock, ['profile:cand-a', 'profile:cand-b']);
+  state = openSheet(state, A);
+  assert.deepEqual(state.stack, ['profile:cand-a']); assert.deepEqual(state.dock, ['profile:cand-b']);
+  state = addMinimized(state, A);
+  assert.deepEqual(state.stack, []); assert.deepEqual(state.dock, ['profile:cand-b', 'profile:cand-a']);
+  assert.equal(Object.keys(state.entries).length, 2);
 });

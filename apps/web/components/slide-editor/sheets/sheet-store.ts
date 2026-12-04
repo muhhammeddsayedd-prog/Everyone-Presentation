@@ -56,6 +56,15 @@ export function openSheet(state: SheetState, request: SheetRequest): SheetState 
   return entry.minimized ? restoreSheets(labelled, [key]) : raiseSheet(labelled, key);
 }
 
+/** Puts a panel straight into the dock without showing it (the Cast Library's corner "+", owner 2026-12-05): a new
+ * key joins the end of the dock minimized; an open one is minimized; one already in the dock stays where it is. */
+export function addMinimized(state: SheetState, request: SheetRequest): SheetState {
+  const key = sheetKey(request); const entry = state.entries[key];
+  if (entry) return entry.minimized ? state : minimizeSheets(state, [key]);
+  const next: SheetEntry = { key, kind: request.kind, id: WITH_ID.has(request.kind) ? request.id ?? null : null, label: request.label ?? null, minimized: true, group: null };
+  return { ...state, entries: { ...state.entries, [key]: next }, dock: [...state.dock, key] };
+}
+
 /** Names a panel (for example a profile once the person's name is known) without moving it. */
 export function labelSheet(state: SheetState, key: string, label: string): SheetState {
   const entry = state.entries[key]; if (!entry || !label || entry.label === label) return state;

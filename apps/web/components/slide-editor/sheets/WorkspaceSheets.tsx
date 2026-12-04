@@ -8,7 +8,7 @@ import { useToast } from '../../ui/Toast';
 import type { SheetPlace } from '../SideSheet';
 import { catchPulse, dockRect, genieToDock } from './sheet-motion';
 import {
-  closeSheets, createSheetStore, groupMates, hydrateSheets, minimizeSheets, openSheet, raiseSheet, reopenMinimized, restoreSheets, serializeSheets, sheetKey,
+  addMinimized, closeSheets, createSheetStore, groupMates, hydrateSheets, minimizeSheets, openSheet, raiseSheet, reopenMinimized, restoreSheets, serializeSheets, sheetKey,
   type SheetEntry, type SheetRequest, type SheetState, type SheetStore,
 } from './sheet-store';
 import { MinimizedDock } from './MinimizedDock';
@@ -26,6 +26,8 @@ export interface SheetsApi {
   /** Closing from the minimized list: a toast offers Undo. */
   closeWithUndo: (keys: readonly string[]) => void;
   minimize: (keys: readonly string[]) => Promise<void>;
+  /** Puts a panel straight into the dock without showing it (the Cast Library's corner "+"). */
+  dock: (request: SheetRequest) => void;
   /** Restores panels in front, growing each from `from` (its card in the list) or the dock. */
   restore: (keys: readonly string[], from?: Readonly<Record<string, DOMRect>>) => void;
   raise: (key: string) => void;
@@ -54,6 +56,7 @@ const storageKey = (workspaceId: string) => `eps:sheets:v1:${workspaceId}`;
 /** Holds the workspace's panels (owner 2026-12-04): which are open and in what order, which are minimized, the groups,
  * and the list's grid/list view. The arrangement is saved per workspace in this browser; drafts are not. */
 export function SheetsProvider({ workspaceId, ready, exists, onClosed, children }: {
+  /** The workspace whose arrangement is saved, or another scope name (the Cast Library page uses "library"). */
   workspaceId: string; ready: boolean; exists: (entry: SheetEntry) => boolean; onClosed?: (entries: readonly SheetEntry[]) => void; children: ReactNode;
 }) {
   const store = useMemo(() => { void workspaceId; return createSheetStore(); }, [workspaceId]);
@@ -133,6 +136,13 @@ export function SheetsProvider({ workspaceId, ready, exists, onClosed, children 
     restore: (keys, from) => {
       if (from) for (const [key, rect] of Object.entries(from)) enterFrom.current.set(key, rect);
       store.set(state => restoreSheets(state, keys));
+    },
+    dock: request => {
+      const key = sheetKey(request); const before = store.get().entries[key];
+      if (before && !before.minimized) { void api.minimize([key]); return; }
+      store.set(state => addMinimized(state, request));
+      // The dock may only appear with this panel: pulse it once it has rendered.
+      if (!before) requestAnimationFrame(() => requestAnimationFrame(() => catchPulse(dockRef.current)));
     },
     raise: key => store.set(state => raiseSheet(state, key)),
     hooks: key => hooks.current.get(key),

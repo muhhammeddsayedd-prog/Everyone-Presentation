@@ -17,6 +17,13 @@ import { PageFrame, PanelToggle } from './shell/PageFrame';
 import { CandidatePortrait } from './CandidatePortrait';
 import { useUnsavedChanges, useUnsavedEditor } from './ui/UnsavedChanges';
 import { useFirstVisitTour } from './onboarding/useOnboarding';
+import { CandidateDetailView } from './CandidateDetailView';
+import { SideSheet } from './slide-editor/SideSheet';
+import { SheetHost, SheetsProvider, useSheets, useSheetState } from './slide-editor/sheets/WorkspaceSheets';
+import { sheetKey, type SheetEntry } from './slide-editor/sheets/sheet-store';
+import { ProfileLabel } from './slide-editor/sheets/ProfileLabel';
+import { CardVideo } from './library/CardVideo';
+import { ProfileToggle } from './library/ProfileToggle';
 
 type Props = { actor: Actor; onDirtyChange: (dirty: boolean) => void; workspaceId?: string; onAdded?: (candidate: WorkspaceCandidateAdded) => void;
   /** Membership changed in this session (added: row id, removed: null); wins over the loaded rows. */
@@ -36,7 +43,26 @@ const filterFields = [{key:'age_or_range',label:'Age / range'},{key:'stated_gend
   {key:'language',label:'Language'},{key:'accent',label:'Accent'},{key:'skill',label:'Skill / experience'},{key:'city',label:'City'}, {key:'previous_project_role',label:'Previous project / role'},{key:'classification',label:'Classification'}];
 const TYPED_FILTERS = filterFields.map(field => field.key);
 
-export function CastLibraryView({ actor, onDirtyChange, workspaceId, onAdded, membershipOverrides = {}, onOpenProfile, onRemove, refreshToken = 0, renderFacets }: Props) {
+/** Only profile panels are kept for the Cast Library page. */
+const libraryPanel = (entry: SheetEntry) => entry.kind === 'profile';
+
+/** The Cast Library. On its own page (owner 2026-12-05) profiles open in side panels that can be collected in the
+ * minimized panels at the bottom right, saved in this browser like a workspace's panels; inside a project the
+ * workspace's own panels are used. */
+export function CastLibraryView(props: Props) {
+  if (props.workspaceId) return <CastLibraryContent {...props} />;
+  return <SheetsProvider workspaceId="library" ready exists={libraryPanel}>
+    <CastLibraryContent {...props} />
+    <SheetHost render={(entry, place, close) => entry.kind === 'profile' && entry.id
+      ? <SideSheet place={place} mode="Cast Library" icon="people" title="Profile" description="Facts here are Cast Library facts, shared with every project." onClose={close}
+        footer={<Link className="button button-small" href={`/library/cast/${entry.id}`}>Open full page<Icon name="arrow" /></Link>}>
+        {!entry.label && <ProfileLabel candidateId={entry.id} entryKey={entry.key} />}
+        <CandidateDetailView candidateId={entry.id} actor={props.actor} onDirtyChange={() => undefined} />
+      </SideSheet> : null} />
+  </SheetsProvider>;
+}
+
+function CastLibraryContent({ actor, onDirtyChange, workspaceId, onAdded, membershipOverrides = {}, onOpenProfile, onRemove, refreshToken = 0, renderFacets }: Props) {
   const [extraParams, setExtraParams] = useState<Record<string, string>>({});
   const setParam = useCallback((key: string, value: string) => setExtraParams(current => current[key] === value ? current : { ...current, [key]: value }), []);
   const [removing, setRemoving] = useState<ReadonlySet<string>>(new Set());
@@ -65,13 +91,6 @@ export function CastLibraryView({ actor, onDirtyChange, workspaceId, onAdded, me
   // m38: inside a project the Library lists people who fit at least one open role (by its requirements); the
   // producer can show everyone, and adding someone who fits no role asks first.
   const confirm = useConfirm(); const [fitOnly, setFitOnly] = useState(true);
-  const [roleNames, setRoleNames] = useState<Record<string, string>>({});
-  useEffect(() => {
-    if (!workspaceId) return; let live = true;
-    api<{ id: string; name: string; archived: boolean }[]>(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/roles?limit=100`)
-      .then(result => { if (live) setRoleNames(Object.fromEntries(result.data.filter(role => !role.archived).map(role => [role.id, role.name || 'Unnamed role']))); }).catch(() => undefined);
-    return () => { live = false; };
-  }, [workspaceId]);
   // Live search: the box and the typed fact filters search ~250 ms after typing stops; clearing either, choosing a
   // radio/toggle or removing a chip applies at once. The previous results stay visible until the new ones arrive.
   const { term } = useLiveSearch(query);
@@ -150,7 +169,11 @@ export function CastLibraryView({ actor, onDirtyChange, workspaceId, onAdded, me
   const openCandidate = masterDetail ? items.find(item => item.id === openId) ?? items[0] : undefined;
   const filterToggle = workspaceId ? <button type="button" className="icon-button filter-toggle" aria-label={activeCount ? `Filters · ${activeCount} applied` : 'Filters'} aria-expanded={facetsOpen} aria-controls={facetsId} data-tip={facetsOpen ? 'Hide filters' : 'Show filters'} data-tip-side="end" onClick={() => setFacetsOpen(value => !value)}><Icon name="filter" />{activeCount > 0 && <span className="filter-toggle-count" aria-hidden="true">{activeCount}</span>}</button> : <PanelToggle />;
   // Inside a project the panel's own header carries the actions (owner 2026-12-02); only the Library page has a heading.
-  const heading = <header className="page-heading"><div><h1>Cast Library</h1><p>Reusable supplied facts and original introductions across all projects. Missing facts stay “Not provided.”</p></div><div className="button-row">{canWrite && <button className={creating ? 'button' : 'button button-primary'} onClick={() => creating ? cancelManual() : setCreating(true)} disabled={busy}><Icon name={creating ? 'close' : 'plus'} />{creating ? 'Close manual entry' : 'Add manually'}</button>}</div></header>;
+  const heading = <header className="page-heading"><div><h1>Cast Library</h1><p>Reusable supplied facts and original introductions across all projects. Missing facts stay “Not provided.”</p></div></header>;
+  // Toolbar (owner 2026-12-05): the search fills the row; filters, Add manually (the plus alone) and Grid/List follow.
+  const addManually = !embedded && canWrite && <button type="button" className="icon-button filter-toggle cast-add-manual" data-open={creating || undefined} aria-expanded={creating}
+    aria-label={creating ? 'Close manual entry' : 'Add manually'} data-tip={creating ? 'Close manual entry' : 'Add manually'} data-tip-side="end" disabled={busy}
+    onClick={() => creating ? cancelManual() : setCreating(true)}><Icon name="plus" /></button>;
   const manual = creating && <form className="panel manual-candidate" onSubmit={create}><header className="panel-header"><div><h2>Manual candidate</h2><p className="small muted">Enter only information supplied by the candidate. A video and a name are optional.</p></div></header><div className="panel-body stack"><CandidateFactsEditor facts={facts} onChange={setFacts} disabled={busy} /><div className="button-row"><button className="button button-primary" disabled={busy}>{busy ? 'Saving…' : 'Save candidate'}</button><button type="button" className="button" disabled={busy} onClick={cancelManual}>Cancel</button></div></div></form>;
   const clear = activeCount > 0 && <button type="button" className="text-button small" onClick={() => setFilters({ include_unknown: filters.include_unknown ?? 'true' })}>Clear {activeCount}</button>;
   const facets = <div className="cast-filters">
@@ -162,9 +185,9 @@ export function CastLibraryView({ actor, onDirtyChange, workspaceId, onAdded, me
   </div>;
   const results = <div className="stack-lg facet-results">
     <div className="cast-toolbar"><SearchField id="cast-search" label="Search cast" value={query} maxLength={500} onValueChange={setQuery} busy={loading} placeholder="Name, casting ID or supplied facts" />
-      {filterToggle}
-      <div className="cluster applied-filters" role="group" aria-label="Applied filters">{filters.review_status && <span className="chip on">{filters.review_status === 'reviewed' ? 'Reviewed' : 'Unreviewed'}<button type="button" aria-label="Remove Fact review filter" onClick={() => setFilter('review_status', '')}><Icon name="close" /></button></span>}{applied.map(field => <span key={field.key} className="chip on" dir="auto">{field.label}: {filters[field.key]}<button type="button" aria-label={`Remove ${field.label} filter`} onClick={() => setFilter(field.key, '')}><Icon name="close" /></button></span>)}</div>
+      {filterToggle}{addManually}
       <div className="segmented cast-layout-toggle" role="group" aria-label="Cast layout">{(['grid', 'list'] as const).map(value => <button key={value} type="button" aria-pressed={layout === value} onClick={() => setLayout(value)}>{layout === value && <motion.span layoutId={layoutPill} className="segment-pill" transition={glide} aria-hidden="true" />}<span className="segment-label">{value === 'grid' ? 'Grid' : 'List'}</span></button>)}</div></div>
+    {(activeCount > 0) && <div className="cluster applied-filters" role="group" aria-label="Applied filters">{filters.review_status && <span className="chip on">{filters.review_status === 'reviewed' ? 'Reviewed' : 'Unreviewed'}<button type="button" aria-label="Remove Fact review filter" onClick={() => setFilter('review_status', '')}><Icon name="close" /></button></span>}{applied.map(field => <span key={field.key} className="chip on" dir="auto">{field.label}: {filters[field.key]}<button type="button" aria-label={`Remove ${field.label} filter`} onClick={() => setFilter(field.key, '')}><Icon name="close" /></button></span>)}</div>}
     <p className="small muted" role="status" aria-live="polite">{loading ? 'Searching…' : `${items.length}${next ? '+' : ''} ${items.length === 1 ? 'profile' : 'profiles'} shown`}</p>
     {initial || (loading && items.length === 0) ? <Loading label="Opening Cast Library…" /> : !items.length && !error ? <div className="empty-state"><Icon name="people" /><h2>No matching candidates</h2><p>Upload an introduction in a project, add a manual candidate, or adjust the filters.</p></div>
       : <div className={masterDetail ? 'cast-master-detail' : 'cast-results-wrap'}><motion.ul key={layout} className={`cast-results cast-results-${layout}`} aria-label="Cast Library results" variants={listVariants} initial={reduce ? false : 'hidden'} animate="shown"><AnimatePresence mode="popLayout" initial={false}>{items.map(candidate => <motion.li key={candidate.id} className="cast-card notched" layout={reduce ? false : 'position'} variants={listItem} transition={settle} exit={reduce ? undefined : { opacity: 0, scale: 0.96, transition: { duration: seconds.fast } }}
@@ -172,20 +195,7 @@ export function CastLibraryView({ actor, onDirtyChange, workspaceId, onAdded, me
         {embedded ? <ProjectCard candidate={candidate} layout={layout} canAdd={!!canAdd} state={adds[candidate.id]} removing={removing.has(candidate.id)}
           member={Object.hasOwn(membershipOverrides, candidate.id) ? membershipOverrides[candidate.id] : candidate.membership?.workspace_candidate_id ?? null}
           onOpen={() => onOpenProfile?.(candidate.id)} onAdd={() => void add(candidate)} onRemove={member => void remove({ id: candidate.id, name: candidate.facts.name ?? 'This person' }, member)} />
-        : <>
-        {layout === 'grid' && <span className="notched-corner" aria-hidden="true"><Link className="notched-go" href={`/library/cast/${candidate.id}`} tabIndex={-1}><Icon name="arrow" /></Link></span>}
-        <Link className="cast-card-portrait" href={`/library/cast/${candidate.id}`} tabIndex={-1} aria-hidden="true"><CandidatePortrait candidateId={candidate.id} name={candidate.facts.name} hint={'portrait_photo' in candidate ? { photo: candidate.portrait_photo, frameAssetId: candidate.portrait_frame_asset_id } : undefined} />{candidate.review_status === 'reviewed' && <span className="cast-card-reviewed"><Icon name="check" />Reviewed</span>}</Link>
-        <div className="cast-result-details">{candidate.talent_type && <span className="cast-card-type small muted">{TALENT_TYPE[candidate.talent_type] ?? candidate.talent_type}</span>}<h3 dir="auto"><Link href={`/library/cast/${candidate.id}`}>{candidate.facts.name ?? 'Name not provided'}</Link>{candidate.review_status === 'reviewed' && <span className="reviewed-mark" title="Reviewed facts"><Icon name="check" /></span>}</h3>
-          {candidate.name_ar && <p className="cast-card-name-ar" dir="rtl" lang="ar">{candidate.name_ar}</p>}
-          {(() => { const lines = cardLines(candidate.facts); const castingId = cardCastingId(candidate.facts.casting_id); return <>
-            {(lines.primary || castingId) && <p className="small muted cast-card-facts" dir="auto">{[lines.primary, castingId].filter(Boolean).join(' · ')}</p>}
-            {lines.secondary && <p className="small cast-card-facts" dir="auto">{lines.secondary}</p>}</>; })()}
-          <span className="sr-only">{candidate.review_status === 'reviewed' ? 'Reviewed' : 'Unreviewed'}</span>
-          {typeof candidate.tape_count === 'number' && <p className="small muted cast-card-tapes"><Icon name="film" />{candidate.tape_count === 0 ? 'No tapes yet' : `${candidate.tape_count} ${candidate.tape_count === 1 ? 'tape' : 'tapes'}`}{candidate.processing ? ' · new tape processing' : ''}</p>}
-          {!!candidate.search_match?.unknown_filter_fields.length && <p className="small text-warn">Unknown: {candidate.search_match.unknown_filter_fields.join(', ')}</p>}
-          {workspaceId && candidate.fitting_role_ids && (() => { const fitting = candidate.fitting_role_ids.filter(id => roleNames[id]).map(id => roleNames[id]);
-            return <p className="small cast-card-fit" data-fits={candidate.fitting_role_ids.length > 0 || undefined}><Icon name={candidate.fitting_role_ids.length ? 'check' : 'alert'} />{candidate.fitting_role_ids.length ? `Fits ${fitting.length ? fitting.slice(0, 3).join(', ') + (fitting.length > 3 ? ` +${fitting.length - 3}` : '') : `${candidate.fitting_role_ids.length} ${candidate.fitting_role_ids.length === 1 ? 'role' : 'roles'}`}` : 'Fits no open role'}</p>; })()}</div>
-        <div className="button-row cast-card-actions"><Link className="button button-small button-quiet" href={`/library/cast/${candidate.id}`}>Open profile</Link></div></>}</motion.li>)}</AnimatePresence></motion.ul>
+        : <PageCard candidate={candidate} layout={layout} />}</motion.li>)}</AnimatePresence></motion.ul>
         {openCandidate && <CastDetailCard candidate={openCandidate} />}</div>}
     {next && <div className="load-more"><button className="button" disabled={search.loadingMore} onClick={() => void search.loadMore()}>{search.loadingMore ? 'Loading…' : 'Load more'}</button></div>}
   </div>;
@@ -229,23 +239,58 @@ function ProjectCard({ candidate, layout, canAdd, state, removing, member, onOpe
   </>;
 }
 
+/** A card on the Cast Library page (owner 2026-12-05). The picture plays the person's introduction (a click pauses
+ * it). A click anywhere on the name and facts opens the profile in a side panel in front. The corner "+" puts the
+ * profile straight into the minimized panels instead, and turns into "−", which closes that panel again. */
+function PageCard({ candidate, layout }: { candidate: LibraryCandidate; layout: 'grid' | 'list' }) {
+  // Always inside the page's SheetsProvider (see CastLibraryView).
+  const sheets = useSheets()!; const state = useSheetState(sheets.store);
+  const request = { kind: 'profile' as const, id: candidate.id, label: candidate.facts.name ?? undefined };
+  const on = Boolean(state.entries[sheetKey(request)]);
+  const name = candidate.facts.name ?? 'Name not provided';
+  const open = () => sheets.open(request);
+  const toggle = <ProfileToggle name={candidate.facts.name ?? 'this person'} on={on} onToggle={() => on ? sheets.close([sheetKey(request)]) : sheets.dock(request)} />;
+  const lines = cardLines(candidate.facts); const castingId = cardCastingId(candidate.facts.casting_id);
+  return <>
+    {layout === 'grid' && <span className="notched-corner">{toggle}</span>}
+    <div className="cast-card-portrait">
+      <CardVideo candidateId={candidate.id} name={candidate.facts.name} tapeCount={candidate.tape_count} compact={layout === 'list'}
+        hint={'portrait_photo' in candidate ? { photo: candidate.portrait_photo, frameAssetId: candidate.portrait_frame_asset_id } : undefined}>
+        {candidate.review_status === 'reviewed' && <span className="cast-card-reviewed"><Icon name="check" />Reviewed</span>}
+      </CardVideo>
+    </div>
+    {/* The whole text area opens the profile; the name is the keyboard and screen-reader way in. */}
+    <div className="cast-result-details cast-card-open-area" onClick={open}>
+      {candidate.talent_type && <span className="cast-card-type small muted">{TALENT_TYPE[candidate.talent_type] ?? candidate.talent_type}</span>}
+      <h3 dir="auto"><button type="button" className="cast-card-name" aria-label={`Open profile: ${name}`} onClick={event => { event.stopPropagation(); open(); }}>{name}</button>{candidate.review_status === 'reviewed' && <span className="reviewed-mark" title="Reviewed facts"><Icon name="check" /></span>}</h3>
+      {candidate.name_ar && <p className="cast-card-name-ar" dir="rtl" lang="ar">{candidate.name_ar}</p>}
+      {(lines.primary || castingId) && <p className="small muted cast-card-facts" dir="auto">{[lines.primary, castingId].filter(Boolean).join(' · ')}</p>}
+      {lines.secondary && <p className="small cast-card-facts" dir="auto">{lines.secondary}</p>}
+      <span className="sr-only">{candidate.review_status === 'reviewed' ? 'Reviewed' : 'Unreviewed'}</span>
+      {typeof candidate.tape_count === 'number' && <p className="small muted cast-card-tapes"><Icon name="film" />{candidate.tape_count === 0 ? 'No tapes yet' : `${candidate.tape_count} ${candidate.tape_count === 1 ? 'tape' : 'tapes'}`}{candidate.processing ? ' · new tape processing' : ''}</p>}
+      {!!candidate.search_match?.unknown_filter_fields.length && <p className="small text-warn">Unknown: {candidate.search_match.unknown_filter_fields.join(', ')}</p>}
+    </div>
+    {layout === 'list' && <div className="cast-card-actions">{toggle}</div>}
+  </>;
+}
+
 const DETAIL_FACTS = ['age_or_range', 'stated_gender', 'height_measurements', 'languages', 'accents', 'city'] as const;
 /** List view: the open person as a dark detail card. It repeats facts already in the row; missing ones read "Not provided". */
 function CastDetailCard({ candidate }: { candidate: LibraryCandidate }) {
-  const facts = candidate.facts; const reviewed = candidate.review_status === 'reviewed';
+  const facts = candidate.facts; const reviewed = candidate.review_status === 'reviewed'; const sheets = useSheets();
   return <section className="cast-detail-card" aria-label={`${facts.name ?? 'Name not provided'} details`}>
     <header className="cast-detail-head">
       <div><span className="cast-detail-label">Casting ID</span><p className="cast-detail-id" dir="auto">{facts.casting_id ?? 'Not provided'}{reviewed && <span className="badge badge-dot badge-ok">Reviewed</span>}</p></div>
       <div><span className="cast-detail-label">Talent type</span><p className={`cast-detail-type${candidate.talent_type ? '' : ' is-missing'}`}>{candidate.talent_type ? TALENT_TYPE[candidate.talent_type] ?? candidate.talent_type : 'Not provided'}</p>{facts.city && <p className="small muted" dir="auto">{facts.city}</p>}</div>
     </header>
     <div className="cast-detail-body">
-      <div className="cast-detail-portrait"><CandidatePortrait key={candidate.id} candidateId={candidate.id} name={facts.name} size="large" hint={'portrait_photo' in candidate ? { photo: candidate.portrait_photo, frameAssetId: candidate.portrait_frame_asset_id } : undefined} /></div>
+      <div className="cast-detail-portrait"><CardVideo key={candidate.id} candidateId={candidate.id} name={facts.name} size="large" tapeCount={candidate.tape_count} hint={'portrait_photo' in candidate ? { photo: candidate.portrait_photo, frameAssetId: candidate.portrait_frame_asset_id } : undefined} /></div>
       <div className="cast-detail-identity">
         <p className="cast-detail-name" dir="auto">{facts.name ?? 'Name not provided'}</p>
         {candidate.name_ar && <p className="cast-card-name-ar" dir="rtl" lang="ar">{candidate.name_ar}</p>}
         <dl className="cast-detail-facts">{DETAIL_FACTS.map(key => { const value = Array.isArray(facts[key]) ? (facts[key] as string[]).join(', ') : facts[key] as string | null;
           return <div key={key} className={value ? undefined : 'is-missing'}><dt>{factLabels[key]}</dt><dd dir="auto">{value || 'Not provided'}</dd></div>; })}</dl>
-        <Link className="button button-small cast-detail-open" href={`/library/cast/${candidate.id}`}>Open full profile<Icon name="arrow" /></Link>
+        <button type="button" className="button button-small cast-detail-open" onClick={() => sheets?.open({ kind: 'profile', id: candidate.id, label: facts.name ?? undefined })}>Open profile<Icon name="arrow" /></button>
       </div>
     </div>
   </section>;

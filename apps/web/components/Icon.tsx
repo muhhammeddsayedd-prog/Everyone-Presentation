@@ -4,7 +4,7 @@ export type IconName = 'projects' | 'people' | 'slides' | 'processing' | 'settin
   | 'close' | 'more' | 'menu' | 'plus' | 'minus' | 'star' | 'star-filled' | 'chevron-right' | 'chevron-left' | 'chevron-down' | 'chevron-up' | 'eye' | 'drag'
   | 'clock' | 'info' | 'alert' | 'trash' | 'link' | 'download' | 'play' | 'film' | 'file' | 'copy' | 'comment' | 'refresh' | 'filter' | 'image' | 'order' | 'external'
   | 'brief' | 'user-plus' | 'board' | 'checklist' | 'history' | 'share' | 'bell' | 'panel-left' | 'panel-right' | 'layers' | 'sparkle' | 'edit' | 'archive' | 'reply' | 'crop'
-  | 'home' | 'help' | 'compass' | 'group' | 'ungroup' | 'pin' | 'arrow-up' | 'arrow-down' | 'select';
+  | 'home' | 'help' | 'compass' | 'group' | 'ungroup' | 'pin' | 'arrow-up' | 'arrow-down' | 'select' | 'volume' | 'volume-off';
 const paths: Record<IconName, React.ReactNode> = {
   projects: <><path d="M3 7h7l2-3h9v15H3z" /><path d="M3 7V4h7l2 3" /></>,
   people: <><circle cx="9" cy="8" r="3" /><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M21 21v-3a6 6 0 0 0-4-5" /></>,
@@ -70,6 +70,8 @@ const paths: Record<IconName, React.ReactNode> = {
   'arrow-up': <><path d="M12 19V5" /><path d="m6 11 6-6 6 6" /></>,
   'arrow-down': <><path d="M12 5v14" /><path d="m6 13 6 6 6-6" /></>,
   select: <><rect x="3" y="3" width="18" height="18" rx="3" /><path d="m8 12 3 3 5-6" /></>,
+  volume: <><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /></>,
+  'volume-off': <><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="m16 9.5 5 5M21 9.5l-5 5" /></>,
 };
 
 export function Icon({ name, className, style }: { name: IconName; className?: string; style?: CSSProperties }) {

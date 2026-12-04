@@ -1,0 +1,72 @@
+/* Cast Library page (owner 2026-12-05): one-line toolbar, cards whose picture plays the introduction, the corner
+   "+ / −" that collects profile panels, and the click-anywhere text area. Motion is short and off under reduced motion. */
+@layer screens {
+  /* ---------- Toolbar: search fills the row; filter, Add manually and Grid/List follow ---------- */
+  .cast-toolbar { flex-wrap: nowrap; }
+  .cast-toolbar > .search-field { flex: 1 1 auto; width: auto; min-width: 0; }
+  .cast-toolbar > :not(.search-field) { flex: none; }
+  .cast-toolbar + .applied-filters { margin-top: calc(-1 * var(--space-2)); }
+  .cast-add-manual svg { transition: transform var(--duration-base, .24s) cubic-bezier(.34, 1.56, .64, 1); }
+  .cast-add-manual[data-open] svg { transform: rotate(45deg); }
+
+  /* ---------- Corner + / − ---------- */
+  .profile-toggle { position: relative; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 1px solid var(--color-border-strong); border-radius: 50%;
+    background: transparent; color: var(--color-text-primary); cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), transform var(--duration-base) var(--ease-standard); }
+  .profile-toggle:hover { background: var(--brand-white); border-color: var(--brand-white); color: var(--bi-ink); transform: scale(1.06); }
+  .profile-toggle:active { transform: scale(.94); }
+  .profile-toggle:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+  .profile-toggle-glyph { transition: transform .38s cubic-bezier(.34, 1.56, .64, 1); }
+  .profile-toggle-glyph line { transform-box: fill-box; transform-origin: center; }
+  .profile-toggle-v { transition: transform .22s var(--ease-standard), opacity .22s var(--ease-standard); }
+  .profile-toggle[data-on] { background: var(--color-accent, #00cd6d); border-color: var(--color-accent, #00cd6d); color: #000; }
+  .profile-toggle[data-on]:hover { background: #fff; border-color: #fff; color: #000; }
+  .profile-toggle[data-on] .profile-toggle-glyph { transform: rotate(180deg); }
+  .profile-toggle[data-on] .profile-toggle-v { transform: scaleY(0); opacity: 0; }
+  .cast-results-list .profile-toggle { width: 40px; height: 40px; }
+
+  /* ---------- Click-anywhere text area ---------- */
+  .cast-library-page .cast-card-open-area { cursor: pointer; }
+  .cast-library-page .cast-card-name { display: inline; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: start; cursor: pointer; }
+  .cast-library-page .cast-card-open-area:hover .cast-card-name { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+  .cast-library-page .cast-card-name:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; border-radius: 4px; }
+
+  /* ---------- Playing picture ---------- */
+  .card-video { position: absolute; inset: 0; display: block; overflow: hidden; border-radius: inherit; }
+  .card-video > .library-portrait { border-radius: inherit; }
+  .card-video-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; pointer-events: none; }
+  .card-video[data-shown] .card-video-media { opacity: 1; }
+  .card-video .cast-card-reviewed { z-index: 2; pointer-events: none; }
+  .card-video-toggle { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
+  .card-video-toggle:focus-visible { outline: 3px solid var(--color-accent); outline-offset: -3px; }
+  .card-video-play { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: color-mix(in srgb, var(--brand-black) 58%, transparent); color: #fff;
+    backdrop-filter: blur(6px); animation: card-video-pop .28s cubic-bezier(.34, 1.56, .64, 1); }
+  .card-video-play svg { width: 20px; height: 20px; margin-left: 3px; fill: currentColor; }
+  .card-video-sound { position: absolute; right: 10px; bottom: 10px; z-index: 2; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
+    background: color-mix(in srgb, var(--brand-black) 58%, transparent); color: #fff; backdrop-filter: blur(6px); cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard); }
+  .card-video-sound:hover { transform: scale(1.08); }
+  .card-video-sound[aria-pressed="true"] { background: var(--color-accent, #00cd6d); color: #000; }
+  .card-video-sound:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+  .card-video-sound svg { width: 18px; height: 18px; }
+  .cast-results-list .card-video-play { width: 24px; height: 24px; }
+  .cast-results-list .card-video-play svg { width: 11px; height: 11px; margin-left: 1px; }
+  .cast-library-page .cast-results-grid .cast-card-portrait { overflow: hidden; }
+  .cast-library-page .cast-results-grid .cast-card-portrait:hover > .card-video .card-video-media { transform: scale(1.02); }
+  .card-video-media { transition: opacity .45s var(--ease-standard), transform var(--duration-slow) var(--ease-standard); }
+  @keyframes card-video-pop { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: scale(1); } }
+
+  @media (max-width: 640px) {
+    /* Too narrow for one row: the search takes the first line, the buttons sit under it on the right. */
+    .cast-toolbar { flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+    .cast-toolbar > .search-field { flex: 1 1 100%; width: 100%; }
+    .profile-toggle { width: 36px; height: 36px; }
+    .card-video-sound { right: 6px; bottom: 6px; width: 32px; height: 32px; }
+  }
+  /* Phones: the page's tab bar floats at the bottom, so the minimized panels button sits above it. */
+  @media (max-width: 767px) { body:has(.cast-library-page) .sp-dock-wrap { bottom: calc(12px + 64px + 12px + env(safe-area-inset-bottom, 0px)); } }
+  @media (prefers-reduced-motion: reduce) {
+    .profile-toggle, .profile-toggle-glyph, .profile-toggle-v, .cast-add-manual svg, .card-video-media, .card-video-sound { transition: none; }
+    .card-video-play { animation: none; }
+  }
+}

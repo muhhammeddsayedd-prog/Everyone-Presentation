@@ -530,3 +530,30 @@ Owner request: centre the Settings page, check its spacing and padding, and add 
   - Capture at 2576, 1920, 1440, 1280, 1024, 768 and 390 px: the left and right margins are equal, there is no horizontal overflow, and the button and input bottoms are equal (stacked at 390).
   - `m07-settings`, `global-pages-ui` and `motion-ui`: 14 passed.
   - `review-audience-ui` fails 5 tests. They still expect template 1.4.3, but the branch's current template is 1.4.5, so they were already stale.
+
+## Cast Library page: profile panels, one-line toolbar, playing pictures (2026-12-05)
+
+Owner request: no Open profile button. The card text opens the profile in a side panel, the corner circle becomes an animated + / − that collects profile panels in the minimized dock, the toolbar is one row, and every picture plays its introduction muted. Client-only, with no API, MCP or migration change.
+- **Panels:** the Library page now has its own `SheetsProvider` (`workspaceId="library"`, saved as `eps:sheets:v1:library`, profiles only) and `SheetHost`. It reuses the workspace's SideSheet, dock, minimized list and groups.
+  - A click anywhere on the card text opens the profile in front. The name is a real button for keyboard and screen-reader users.
+  - The corner **+** (`library/ProfileToggle.tsx`) calls the new `sheets.dock(request)`. It adds the panel already minimized (`addMinimized` in `sheet-store.ts`) and pulses the dock.
+  - **−** closes the panel. The plus folds into the minus: the upright stroke shrinks away, the glyph turns over, and the circle fills green. The state is also in `aria-pressed` and the label.
+  - The list view's detail card button opens the panel. The panel footer links to the full profile page.
+  - `ProfileLabel` moved to `slide-editor/sheets/ProfileLabel.tsx` and is shared with the workspace.
+- **Toolbar:** search (fills the row) · Filters · **+** (Add manually, icon only; it turns into × while the form is open) · Grid/List. The applied-filter chips sit on their own line under it, only when filters apply. Below 640 px the search takes the first line.
+- **Playing pictures (`library/CardVideo.tsx`):**
+  - The portrait stays underneath as the poster and fallback.
+  - Near the screen, a card reads its media and asks for a playback link: the preview, else the original. At most 4 requests run at once.
+  - Only cards on screen play, muted and looping.
+  - A picture click pauses or plays. The speaker button (bottom right) unmutes, and only one card is heard at a time.
+  - An expired 90 s link is renewed once and resumes at the same time. Otherwise the portrait stays, with no error shown.
+  - Accessibility exception: with reduced motion the videos wait for a click.
+  - Small list rows have no speaker button.
+- **Styles:** `app/styles/cast-library-cards.css`. On phones the dock sits above the floating tab bar on this page.
+- **Evidence:**
+  - New `tests/e2e/cast-library-panels.spec.ts` (synthetic data and a synthetic 2 s WebM fixture) checks: toolbar geometry, card text → panel, + → dock 1 → 2, list of 2, − → 1, dock kept after a reload, playing muted, pause/play, one card heard, a 403 and no tapes fall back to the portrait.
+  - With `cast-library-ui` and `slide-editor-side-panels`: 9 passed.
+  - Unit `addMinimized`: sheet-store 11/11 passed.
+  - `test:unit` 664 passed, 1 failed. The failure is `auth-sign-in.test.ts`, which cannot import `DotGrid.css` under Node; it fails the same way since 13bb9260 and is unrelated.
+  - Screens checked at 1440 px (grid, list, panel, dock) and 390 px.
+  - Real videos with real data need the owner's signed-in check.

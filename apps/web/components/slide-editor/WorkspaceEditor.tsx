@@ -3,8 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { inCastingOutput } from '../../../../packages/domain/src/casting-types';
-import { api, type Actor, type Project, type Workspace } from '../api';
-import type { Candidate } from '@eps/domain';
+import { type Actor, type Project, type Workspace } from '../api';
 import { CandidateDetailView } from '../CandidateDetailView';
 import { Icon } from '../Icon';
 import { AnimatedNumber } from '../motion/AnimatedNumber';
@@ -29,7 +28,8 @@ import { SideSheet, type SheetPlace } from './SideSheet';
 import { ManualCandidateSheet } from '../ManualCandidateSheet';
 import { ReplacePicture } from './ReplacePicture';
 import { announceManualAdd, SheetHost, SheetsProvider, useSheets } from './sheets/WorkspaceSheets';
-import { labelSheet, type SheetEntry } from './sheets/sheet-store';
+import { type SheetEntry } from './sheets/sheet-store';
+import { ProfileLabel } from './sheets/ProfileLabel';
 import { SlideEditor } from './SlideEditor';
 import { BarMenu, PopItem, PopTile, afterBeat } from './WorkspaceMenus';
 import { AddRole, SpecsLayer } from './SpecsMode';
@@ -205,18 +205,6 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
           <button type="button" className="button button-primary" onClick={() => { setSharing(false); openSheet('generate'); }}><Icon name="sparkle" />{generateLabel}</button></div>}
     </Modal>}
   </FitContext.Provider>;
-}
-
-/** Names a profile panel once the person is known (a Cast Library person outside this project). */
-function ProfileLabel({ candidateId, entryKey }: { candidateId: string; entryKey: string }) {
-  const sheets = useSheets();
-  useEffect(() => {
-    const controller = new AbortController();
-    api<Candidate>(`/api/v1/candidates/${encode(candidateId)}`, { signal: controller.signal })
-      .then(result => { const name = result.data?.facts?.name; if (name) sheets?.store.set(state => labelSheet(state, entryKey, name)); }).catch(() => undefined);
-    return () => controller.abort();
-  }, [candidateId, entryKey, sheets]);
-  return null;
 }
 
 /** People per lane, from the saved assignments the slides are drawn from (active slots and roles only). */
