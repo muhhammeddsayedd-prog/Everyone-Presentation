@@ -30,7 +30,7 @@ function FeedbackScope({ versionId, versionNo, slides, slideId, access, canWrite
   const [refresh, setRefresh] = useState(0), [loading, setLoading] = useState(true), [cursor, setCursor] = useState<string | null>(null);
   // A guest's unsent comment on this slide survives a session refresh or reload in this tab (cycle 12). The scope is
   // keyed per version, session and slide, so the saved draft is read once when it mounts.
-  const draftKey = guest ? `eps-review-draft:${versionId}:${slideId ?? selected}` : '';
+  const draftKey = guest ? guestDraftKey(versionId, slideId ?? selected) : '';
   const [body, setBody] = useState(() => draftKey ? readDraft(draftKey) : '');
   const [opened, setOpened] = useState(() => Boolean(body)), [name, setName] = useState(''), [company, setCompany] = useState('');
   const [visibility, setVisibility] = useState<'internal' | 'external'>('internal');
@@ -90,7 +90,7 @@ function FeedbackScope({ versionId, versionNo, slides, slideId, access, canWrite
       onIdentified?.(identified);
       try { localStorage.setItem('eps-review-label', JSON.stringify({ display_name: name.trim(), company: company.trim() })); } catch { /* Viewing and feedback do not depend on local storage. */ }
     } else {
-      if (pendingKind.current === 'comment') { setBody(''); setEditing(null); setReply(null); if (draftKey) writeDraft(draftKey, ''); }
+      if (pendingKind.current === 'comment') { if (draftKey && !editing && !reply) writeDraft(draftKey, ''); setBody(''); setEditing(null); setReply(null); }
       reload();
     }
     pendingKind.current = '';
@@ -156,5 +156,8 @@ function FeedbackScope({ versionId, versionNo, slides, slideId, access, canWrite
 /** Up to two initials for the comment avatar (decorative; the name is the visible author). */
 function initials(name: string) { return name.trim().split(/\s+/u).slice(0, 2).map(part => part[0] ?? '').join('').toUpperCase() || '·'; }
 
+const guestDraftKey = (versionId: string, slideId: string) => `eps-review-draft:${versionId}:${slideId}`;
+/** Forget a guest's unsent comment on one slide (the guest chose to discard it). */
+export function discardGuestDraft(versionId: string, slideId: string) { writeDraft(guestDraftKey(versionId, slideId), ''); }
 function readDraft(key: string) { try { return window.sessionStorage.getItem(key)?.slice(0, 10000) ?? ''; } catch { return ''; } }
 function writeDraft(key: string, value: string) { try { if (value.trim()) window.sessionStorage.setItem(key, value); else window.sessionStorage.removeItem(key); } catch { /* drafts are a convenience only */ } }

@@ -18,35 +18,31 @@ import type { ReviewSlide } from '../../../packages/domain/src/review-types';
 import { EditorialPage, useEditorialAssets, type AssetFetch, type LoadedAsset } from './EditorialSlide';
 import { ApiError } from './api';
 import { ErrorNotice, Loading } from './Feedback';
-import { ReviewFeedbackPanel } from './ReviewFeedbackPanel';
+import { discardGuestDraft, ReviewFeedbackPanel } from './ReviewFeedbackPanel';
 import { GuestPdfDownload } from './GuestPdfDownload';
 import { SourceTranscript } from './SourceTranscript';
 import { reviewError, reviewRequest, sameOriginReviewUrl } from './review-client';
 
 const identifier = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const browserHeaders = { 'X-EPS-Review-Browser': '1' };
-/** The link this tab was opened with, kept per tab (sessionStorage) so an ended session can be reopened without the
- * guest returning to the original link. It never leaves the browser except to reopen the same link. */
-const entryKey = (sessionId: string) => `eps-review-entry:${sessionId}`;
-function storedEntryToken(sessionId: string): string | null {
-  try { const value = window.sessionStorage.getItem(entryKey(sessionId)); return value && /^[A-Za-z0-9_-]{43}$/u.test(value) ? value : null; } catch { return null; }
-}
-function rememberEntryToken(sessionId: string, token: string, previous?: string) {
-  try { if (previous) window.sessionStorage.removeItem(entryKey(previous)); window.sessionStorage.setItem(entryKey(sessionId), token); } catch { /* storage unavailable: reopening falls back to the link */ }
-}
 async function openReview(token: string): Promise<GuestBrowserAccess> {
-  const access = (await reviewRequest<GuestBrowserAccess>('/api/v1/review/open', undefined,
+  return (await reviewRequest<GuestBrowserAccess>('/api/v1/review/open', undefined,
     { method: 'POST', headers: { ...browserHeaders, 'X-Review-Token': token }, signal: AbortSignal.timeout(30000) })).data;
-  if (identifier.test(access.guest_session_id)) rememberEntryToken(access.guest_session_id, token);
-  return access;
 }
+/** One reopen per ended session, shared by every check that notices it (the poll and the button can overlap). The
+ * server reopens from its HttpOnly reopen cookie; the link token is never readable by the page. */
+const reopening = new Map<string, Promise<GuestBrowserAccess>>();
 function denied(reason: unknown) { return reason instanceof ApiError && [401, 403, 404, 410].includes(reason.status); }
 async function reopenReview(sessionId: string): Promise<GuestBrowserAccess> {
-  const token = storedEntryToken(sessionId); if (!token) throw new ApiError(404, 'REVIEW_UNAVAILABLE', 'Unavailable');
-  const access = await openReview(token);
-  rememberEntryToken(access.guest_session_id, token, sessionId);
-  window.history.replaceState(null, '', `/r/review?session=${access.guest_session_id}`);
-  return access;
+  let pending = reopening.get(sessionId);
+  if (!pending) {
+    pending = reviewRequest<GuestBrowserAccess>('/api/v1/review/reopen', sessionId, { method: 'POST', headers: browserHeaders, signal: AbortSignal.timeout(30000) }).then(result => {
+      if (!identifier.test(result.data.guest_session_id)) throw new Error('The review session response could not be confirmed.');
+      window.history.replaceState(null, '', `/r/review?session=${result.data.guest_session_id}`); return result.data;
+    });
+    reopening.set(sessionId, pending); pending.catch(() => reopening.delete(sessionId));
+  }
+  return pending;
 }
 export function GuestReviewView(props: { entryToken: string }) {
   return <ConfirmProvider><GuestReview {...props} /></ConfirmProvider>;
@@ -74,7 +70,7 @@ function GuestReview({ entryToken }: { entryToken: string }) {
             if (!identifier.test(context)) throw new ApiError(404, 'REVIEW_UNAVAILABLE', 'Unavailable');
             // A session that ended (idle tab, reload after hours) is replaced by reopening this tab's link (m42).
             opening.current = reviewRequest<GuestBrowserAccess>('/api/v1/review/session', context, { headers: browserHeaders, signal: AbortSignal.timeout(30000) }).then(result => result.data)
-              .catch(reason => { if (denied(reason) && storedEntryToken(context)) return reopenReview(context); throw reason; });
+              .catch(reason => { if (denied(reason)) return reopenReview(context); throw reason; });
           } else {
             if (!/^[A-Za-z0-9_-]{43}$/u.test(entryToken)) throw new ApiError(404, 'REVIEW_UNAVAILABLE', 'Unavailable');
             opening.current = openReview(entryToken);
@@ -110,9 +106,10 @@ function GuestReview({ entryToken }: { entryToken: string }) {
     } catch (reason) {
       if (sequence !== updateSequence.current) return;
       let failure = reason;
-      if (denied(reason) && storedEntryToken(access.guest_session_id)) {
+      if (denied(reason)) {
         // The session ended but the link may still be live: reopen quietly; only a dead link shows "no longer available".
-        try { const fresh = await reopenReview(access.guest_session_id); if (sequence !== updateSequence.current) return; setAccess(fresh); setError(''); return; }
+        // A check that went stale meanwhile still adopts the shared reopen, so the page never stays on the ended session.
+        try { const fresh = await reopenReview(access.guest_session_id); setAccess(current => current?.guest_session_id === access.guest_session_id ? fresh : current); setError(''); return; }
         catch (again) { if (sequence !== updateSequence.current) return; failure = again; }
       }
       if (denied(failure)) { setUnavailable(true); setVersion(null); setAccess(null); } else setError(reviewError(failure));
@@ -123,7 +120,11 @@ function GuestReview({ entryToken }: { entryToken: string }) {
     function beforeUnload(event: BeforeUnloadEvent) { if (feedbackState.dirty || navigationLocked) { event.preventDefault(); event.returnValue = ''; } }
     window.addEventListener('beforeunload', beforeUnload); return () => window.removeEventListener('beforeunload', beforeUnload);
   }, [feedbackState.dirty, navigationLocked]);
-  async function canNavigate() { return !navigationLocked && (!feedbackState.dirty || await confirm({ title: 'Discard your unsent comment?', description: 'Changing the viewed slide or version discards the comment you have not posted. Posted feedback stays on its version.', confirmLabel: 'Discard comment', cancelLabel: 'Keep writing', danger: true })); }
+  async function canNavigate() {
+    if (navigationLocked) return false; if (!feedbackState.dirty) return true;
+    const discard = await confirm({ title: 'Discard your unsent comment?', description: 'Changing the viewed slide or version discards the comment you have not posted. Posted feedback stays on its version.', confirmLabel: 'Discard comment', cancelLabel: 'Keep writing', danger: true });
+    if (discard && version) discardGuestDraft(version.id, version.slides[slideIndex].id); return discard;
+  }
   async function go(index: number) { if (version && index >= 0 && index < version.slides.length && await canNavigate()) setSlideIndex(index); }
   const retry = () => { opening.current = null; setLoading(true); setRefresh(value => value + 1); };
   if (unavailable) return <GuestShell><GuestStateCard icon={<Icon name="lock" />} className="guest-unavailable"><h1>This review link is no longer available.</h1><p>Please ask the producer for a new review link.</p><p className="small muted">Links last 30 days unless the producer sets another date.</p></GuestStateCard></GuestShell>;

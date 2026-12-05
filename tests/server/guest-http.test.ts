@@ -85,3 +85,22 @@ test('session check renews the cookie to the slid expiry; header sessions get no
   const viaHeader = await handleGuestReviewRequest(request('review/session', 'GET', { 'X-Review-Session': credential }), ['review', 'session'], guest, context, options);
   assert.equal(viaHeader.headers.get('set-cookie'), null);
 });
+test('reopen uses only the HttpOnly reopen cookie of the ended session and rotates both cookies (m42)', async () => {
+  const fresh = { ...access, guest_session_id: otherSessionId, access_token: Buffer.alloc(32, 7).toString('base64url') };
+  let opened = '';
+  const guest = service({ async openReview(raw) { opened = raw; return fresh; } });
+  const opening = await handleGuestReviewRequest(request('review/open', 'POST', { 'X-Review-Token': credential, 'X-EPS-Review-Browser': '1' }), ['review', 'open'], service({ async openReview() { return access; } }), context, options);
+  const reopenCookie = opening.headers.getSetCookie().find(value => value.startsWith('eps_review_reopen_'))!;
+  assert.ok(reopenCookie.includes('HttpOnly') && reopenCookie.includes('Path=/api/v1/review/reopen;') && reopenCookie.includes('SameSite=Strict') && !reopenCookie.includes('Expires='));
+  const pair = reopenCookie.split(';')[0];
+  const result = await handleGuestReviewRequest(request('review/reopen', 'POST', { Cookie: pair, 'X-Review-Context': sessionId, 'X-EPS-Review-Browser': '1' }), ['review', 'reopen'], guest, context, options);
+  assert.equal(opened, credential); const body = await result.json(); assert.equal(body.data.guest_session_id, otherSessionId); assert.ok(!JSON.stringify(body).includes(credential));
+  const cookies = result.headers.getSetCookie();
+  assert.ok(cookies.some(value => value.startsWith(`${guestSessionCookieName(otherSessionId)}=`)));
+  assert.ok(cookies.some(value => value.startsWith('eps_review_reopen_' + otherSessionId.replaceAll('-', '') + '=')));
+  assert.ok(cookies.some(value => value.startsWith('eps_review_reopen_' + sessionId.replaceAll('-', '') + '=;') && value.includes('Max-Age=0')));
+  // No cookie, a cross-origin request or a non-browser request cannot reopen.
+  await assert.rejects(() => handleGuestReviewRequest(request('review/reopen', 'POST', { 'X-Review-Context': sessionId, 'X-EPS-Review-Browser': '1' }), ['review', 'reopen'], guest, context, options));
+  await assert.rejects(() => handleGuestReviewRequest(request('review/reopen', 'POST', { Cookie: pair, Origin: 'https://other.example', 'X-Review-Context': sessionId, 'X-EPS-Review-Browser': '1' }), ['review', 'reopen'], guest, context, options));
+  await assert.rejects(() => handleGuestReviewRequest(request('review/reopen', 'POST', { Cookie: pair, 'X-Review-Context': sessionId }), ['review', 'reopen'], guest, context, options));
+});

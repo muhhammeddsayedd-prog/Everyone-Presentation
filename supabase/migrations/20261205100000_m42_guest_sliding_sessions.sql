@@ -46,18 +46,21 @@ do $m42_forward$declare source text;needle text:='least(link.expires_at,clock_ti
  execute replace(source,needle,patch);
 end$m42_forward$;
 
--- 4. Expired sessions that never left feedback are removed a week after they end (bounded per call).
+-- 4. Expired sessions that never left feedback are removed a week after they end. Bounded per call: only sessions that
+--    ended 7 to 30 days ago are scanned (kept sessions with feedback never pile up in front of the scan), at most 100,
+--    and rows another request is already deleting are skipped instead of waited on.
 create or replace function eps.guest_cleanup_credentials()returns void language plpgsql volatile security definer set search_path=''as $$
 declare stale uuid[];begin
  update eps.review_link_replays set response_encrypted=null where expires_at<=clock_timestamp()and response_encrypted is not null;
  delete from eps.review_gateway_nonces where expires_at<=clock_timestamp();
  delete from eps.review_gateway_rates where window_start<clock_timestamp()-interval'2minutes';
  delete from eps.guest_asset_grants where expires_at<=clock_timestamp();
- select coalesce(array_agg(s.id),'{}') into stale from(select g.id from eps.guest_sessions g where g.expires_at<clock_timestamp()-interval'7days'
+ select coalesce(array_agg(s.id),'{}') into stale from(select g.id from eps.guest_sessions g
+  where g.expires_at>=clock_timestamp()-interval'30days' and g.expires_at<clock_timestamp()-interval'7days'
   and not exists(select 1 from eps.feedback_comments c where c.guest_session_id=g.id)
   and not exists(select 1 from eps.feedback_preferences f where f.guest_session_id=g.id)
   and not exists(select 1 from eps.guest_asset_grants a where a.session_id=g.id)
-  order by g.expires_at limit 100)s;
+  order by g.expires_at limit 100 for update of g skip locked)s;
  if cardinality(stale)>0 then
   delete from eps.guest_idempotency where session_id=any(stale);
   delete from eps.guest_sessions where id=any(stale);

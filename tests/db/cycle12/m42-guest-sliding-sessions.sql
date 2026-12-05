@@ -80,10 +80,21 @@ do $t$declare series jsonb;link jsonb;link_id uuid;a jsonb;before timestamptz;af
  perform pg_temp.ok('reopen_after_expiry',pg_temp.guest('session',jsonb_build_object('session_digest',repeat('2',64)))->>'series_id'=series->>'id');
 
  -- Revoking the link ends live sessions and reopening at once.
+ update eps.guest_sessions set expires_at=clock_timestamp()+interval'2minutes' where session_token_digest=repeat('2',64);before:=pg_temp.expiry(repeat('2',64));
  perform pg_temp.as_user(format($q$select public.eps_revoke_review_link(%L,'{"row_version":1}','m42-link-revoke-key')$q$,link_id));
  perform pg_temp.ok('revoke_ends_session',pg_temp.guest_err('session',jsonb_build_object('session_digest',repeat('2',64)))='REVIEW_UNAVAILABLE');
  perform pg_temp.ok('revoke_ends_reopen',pg_temp.guest_err('open',jsonb_build_object('token_digest',repeat('a',64),'session_digest',repeat('3',64)))='REVIEW_UNAVAILABLE');
- perform pg_temp.ok('revoked_session_not_slid',pg_temp.expiry(repeat('2',64))<=clock_timestamp()+interval'61minutes');
+ perform pg_temp.ok('revoked_session_not_slid',pg_temp.expiry(repeat('2',64))=before);
+end$t$;
+
+-- A rotated link refuses reopening with the old token, and its sessions end.
+do $t$declare series jsonb;link_id uuid;begin
+ series:=pg_temp.as_user($q$select public.eps_create_presentation_series(jsonb_build_object('workspace_id','c42a0000-0000-4000-8000-00000000d001','output_type','final','audience_preset_id','c42a0000-0000-4000-8000-0000000a1c01'),'m42-series-create-key-3')$q$);
+ link_id:=pg_temp.link((series->>'id')::uuid,repeat('c',64));
+ perform pg_temp.guest('open',jsonb_build_object('token_digest',repeat('c',64),'session_digest',repeat('6',64)));
+ update eps.review_links set token_digest=repeat('d',64),token_generation=token_generation+1 where id=link_id; -- what rotate does to the token
+ perform pg_temp.ok('rotated_old_token_refused',pg_temp.guest_err('open',jsonb_build_object('token_digest',repeat('c',64),'session_digest',repeat('7',64)))='REVIEW_UNAVAILABLE');
+ perform pg_temp.ok('rotated_session_ends',pg_temp.guest_err('session',jsonb_build_object('session_digest',repeat('6',64)))='REVIEW_UNAVAILABLE');
 end$t$;
 
 -- The TTL is configurable within 900..14400 seconds and open uses it.
@@ -105,6 +116,11 @@ do $t$declare stale uuid;begin
  perform pg_temp.guest('session',jsonb_build_object('session_digest',repeat('4',64)));
  perform pg_temp.ok('stale_session_cleaned',not exists(select 1 from eps.guest_sessions where id=stale) and not exists(select 1 from eps.guest_idempotency where session_id=stale));
  perform pg_temp.ok('live_session_kept',exists(select 1 from eps.guest_sessions where session_token_digest=repeat('4',64)));
+ -- Outside the 7..30 day window nothing is scanned (bounded cost per gateway call).
+ insert into eps.guest_sessions(review_link_id,session_token_digest,link_token_generation,expires_at)
+  select review_link_id,repeat('8',64),link_token_generation,clock_timestamp()-interval'40days' from eps.guest_sessions where session_token_digest=repeat('4',64) returning id into stale;
+ perform pg_temp.guest('session',jsonb_build_object('session_digest',repeat('4',64)));
+ perform pg_temp.ok('cleanup_window_bounded',exists(select 1 from eps.guest_sessions where id=stale));
 end$t$;
 
 select jsonb_object_agg(key,value) from m42_result;

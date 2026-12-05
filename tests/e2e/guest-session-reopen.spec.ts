@@ -19,6 +19,12 @@ async function mock(page: import('@playwright/test').Page, state: { sessions: Se
       if (!state.linkLive) return route.fulfill(gone());
       const id = state.opens++ === 0 ? first : second; state.sessions.add(id); return ok(access(id));
     }
+    if (path === '/api/v1/review/reopen') {
+      // The page never holds the link token: reopening is keyed by the ended session only.
+      expect(request.headers()['x-review-token']).toBeUndefined(); expect(request.method()).toBe('POST');
+      if (!state.linkLive) return route.fulfill(gone());
+      const id = state.opens++ === 0 ? first : second; state.sessions.add(id); return ok(access(id));
+    }
     if (path === '/api/v1/review/session') return state.sessions.has(context) ? ok(access(context)) : route.fulfill(gone());
     if (path === '/api/v1/review/presentation') return state.sessions.has(context) ? ok(external) : route.fulfill(gone());
     if (path === '/api/v1/review/identity') { state.named = true; return ok(access(context)); }
@@ -39,6 +45,7 @@ test('reload after the session ended reopens the same link quietly', async ({ pa
   await expect(page.getByText('Slide 1 of', { exact: false }).first()).toBeVisible();
   await expect(page.getByText('This review link is no longer available.')).toHaveCount(0);
   expect(state.opens).toBe(2);
+  expect(await page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('eps-review-entry')))).toEqual([]);
 });
 
 test('a revoked link still ends access: reopening fails and the guest sees the ended state', async ({ page }) => {

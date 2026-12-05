@@ -81,6 +81,9 @@ function authorizeOrigin(request: Request, origin: string, cookie: boolean, brow
   if (supplied !== null && supplied !== origin || request.method !== 'GET' && (cookie || browserMode) && supplied !== origin) throw new DomainError('ACCESS_DENIED', 'Use the configured review origin for this request.', 403);
 }
 function browserAccess(access: GuestAccess) { const { access_token: _, ...safe } = access; void _; return safe; }
+/** The link token for quietly reopening an ended session: HttpOnly, sent only to the reopen route, gone with the browser session. */
+function reopenCookieName(sessionId: string): string { return `eps_review_reopen_${contextId(sessionId).replaceAll('-', '')}`; }
+function reopenCookie(name: string, value: string, origin: string) { return `${name}=${token(value)}; Path=/api/v1/review/reopen; HttpOnly; SameSite=Strict${origin.startsWith('https:') ? '; Secure' : ''}`; }
 function cookie(name: string, value: string, path: string, expires: string, origin: string) { return `${name}=${token(value)}; Path=${path}; HttpOnly; SameSite=Strict; Expires=${new Date(expires).toUTCString()}${origin.startsWith('https:') ? '; Secure' : ''}`; }
 export function createGuestRateLimiter(now: () => number = Date.now) {
   const buckets = new Map<string, { start: number; count: number }>();
@@ -98,11 +101,21 @@ export async function handleGuestReviewRequest(request: Request, s: string[], se
   options: { origin: string; rateLimit?: ReturnType<typeof createGuestRateLimiter> }): Promise<Response> {
   if (!isGuestReviewRoute(s)) invalid(); s.forEach(guestIdentifier); const method = request.method; const browserMode = browser(request);
   const emit = (value: unknown, status = 200) => Response.json({ request_id: context.requestId, data: value }, { status, headers: PRIVATE_HEADERS });
-  if (s[0] === 'review' && s.length === 2 && s[1] === 'open' && method === 'POST') {
-    parameters(request, []); authorizeOrigin(request, options.origin, false, browserMode); await readBoundedBody(request, 0);
-    const raw = token(request.headers.get('x-review-token')); (options.rateLimit ?? throttle)(raw, true); const access = await service.openReview(raw);
+  if (s[0] === 'review' && s.length === 2 && (s[1] === 'open' || s[1] === 'reopen') && method === 'POST') {
+    parameters(request, []); authorizeOrigin(request, options.origin, s[1] === 'reopen', browserMode); await readBoundedBody(request, 0);
+    // Reopen (m42): a browser whose session ended opens the same link again from its HttpOnly reopen cookie, so the raw
+    // link token never sits in page-readable storage. A revoked, rotated or expired link refuses both.
+    const previous = s[1] === 'reopen' ? contextId(request.headers.get('x-review-context')) : null;
+    if (previous && !browserMode) invalid();
+    const raw = previous ? readCookie(request, reopenCookieName(previous)) ?? denied() : token(request.headers.get('x-review-token'));
+    (options.rateLimit ?? throttle)(raw, true); const access = await service.openReview(raw);
     const result = emit(browserMode ? browserAccess(access) : access);
-    if (browserMode) result.headers.set('Set-Cookie', cookie(guestSessionCookieName(access.guest_session_id), access.access_token, '/api/v1/review', access.expires_at, options.origin)); return result;
+    if (browserMode) {
+      result.headers.append('Set-Cookie', cookie(guestSessionCookieName(access.guest_session_id), access.access_token, '/api/v1/review', access.expires_at, options.origin));
+      result.headers.append('Set-Cookie', reopenCookie(reopenCookieName(access.guest_session_id), raw, options.origin));
+      if (previous && previous !== access.guest_session_id) result.headers.append('Set-Cookie', `${reopenCookieName(previous)}=; Path=/api/v1/review/reopen; HttpOnly; SameSite=Strict; Max-Age=0${options.origin.startsWith('https:') ? '; Secure' : ''}`);
+    }
+    return result;
   }
   const grantRoute = s[0] === 'review-media' && s.length === 6 && s[1] === 'versions' && s[3] === 'media' && ['playback', 'content'].includes(s[5]);
   if (s[0] === 'review-media' && !grantRoute) invalid();
