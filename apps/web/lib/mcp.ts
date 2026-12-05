@@ -35,6 +35,8 @@ import type { HomeOperations } from './home';
 import type { OnboardingOperations } from '@eps/domain';
 import { handleCopiesRequest, isCopiesRoute } from './copies-http';
 import type { CopyOperations } from '@eps/domain';
+import { handleMembersRequest, isMembersRoute } from './members-http';
+import type { MemberOperations } from '@eps/domain';
 
 const IMPLEMENTED = new Set(['get_capabilities','list_projects','list_clients','list_presentation_types','create_project','get_project','update_project','list_workspaces','create_workspace',
   'get_workspace','get_workspace_summary','update_workspace','get_specs','submit_specs','update_specs','list_roles','create_role','update_role',
@@ -60,10 +62,13 @@ const SCENE_TOOLS = new Set(['list_scenes', 'create_scene', 'update_scene', 'reo
 const HOME_TOOLS = new Set(['get_home_overview', 'get_onboarding', 'update_onboarding']);
 /** Presentation copies (cycle 11, m41). Always advertised; a composition without the central copy service answers FEATURE_NOT_IMPLEMENTED. */
 const COPY_TOOLS = new Set(['list_copies', 'create_copy', 'update_copy', 'set_copy_slots', 'ungroup_copy']);
-const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || HOME_TOOLS.has(tool.name) || COPY_TOOLS.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
+/** Project members and invitations (cycle 12, m46). Always advertised; a composition without the member service answers FEATURE_NOT_IMPLEMENTED. */
+const MEMBER_TOOLS = new Set(['invite_to_project', 'list_project_members', 'update_project_member', 'revoke_project_member', 'revoke_project_invitation',
+  'resend_project_invite', 'accept_project_invitation', 'get_my_project_access']);
+const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || HOME_TOOLS.has(tool.name) || COPY_TOOLS.has(tool.name) || MEMBER_TOOLS.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
 const ajv = new Ajv2020({ allErrors: true, strict: false }); addFormats(ajv);
 const checks = new Map(entries.map(tool => [tool.name, ajv.compile(tool.inputSchema)]));
-export interface McpServices { studio: Awaited<ReturnType<typeof createCentralStudio>>; specs: SpecsOperations; jobs: JobOperations; candidates: CandidatesOperations; casting?: CastingOperations; review?: ReviewOperations; presentation?: PresentationOperations; sharing?: ReviewLinkOperations; settings?: SettingsOperations; scenes?: ScenesOperations; appearance?: AppearanceOperations; profile?: ProfileOperations; home?: HomeOperations; onboarding?: OnboardingOperations; copies?: CopyOperations }
+export interface McpServices { studio: Awaited<ReturnType<typeof createCentralStudio>>; specs: SpecsOperations; jobs: JobOperations; candidates: CandidatesOperations; casting?: CastingOperations; review?: ReviewOperations; presentation?: PresentationOperations; sharing?: ReviewLinkOperations; settings?: SettingsOperations; scenes?: ScenesOperations; appearance?: AppearanceOperations; profile?: ProfileOperations; home?: HomeOperations; onboarding?: OnboardingOperations; copies?: CopyOperations; members?: MemberOperations }
 export interface McpToolCompleted { operation: string; result: Record<string, unknown> }
 export interface McpAuthority { allowedCapabilities?: readonly string[];
   onToolCompleted?(event: McpToolCompleted): void | Promise<void> }
@@ -127,6 +132,10 @@ export async function invokeMcpTool(name: string, supplied: unknown, actor: Acto
     else if (isCopiesRoute(s) || COPY_TOOLS.has(name)) {
       if (!services.copies) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Copies are not available in this server composition.', 503);
       response = await handleCopiesRequest(request, s, actor, services.copies, context);
+    }
+    else if (isMembersRoute(s) || MEMBER_TOOLS.has(name)) {
+      if (!services.members) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Project members are not available in this server composition.', 503);
+      response = await handleMembersRequest(request, s, actor, services.members, context);
     }
     else if (isWorkspaceSummaryRoute(s)) response = await handleWorkspaceSummaryRequest(request, s, actor, services.studio, requestId);
     else if (isSettingsRoute(s) && services.settings) response = await handleSettingsRequest(request, s, actor, services.settings, context);

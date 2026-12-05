@@ -21,6 +21,7 @@ import { getSettingsService } from '../../lib/settings';
 import { getHomeService } from '../../lib/home';
 import { getOnboardingService } from '../../lib/onboarding';
 import { getCopiesService } from '../../lib/copies';
+import { getMembersService } from '../../lib/members';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -36,7 +37,7 @@ async function handle(request: Request) {
       return { studio, specs: await getSpecsService(), jobs: await getJobs(), candidates: await getCandidatesService(), appearance: await getAppearanceService(), profile: await getProfileService(),
         casting: await getCastingService(), review: await getReviewService(), presentation: await getPresentationService(),
         sharing: await optionalSharing(getReviewLinkService), settings: await getSettingsService(), scenes: await getScenesService(),
-        home: await getHomeService(), onboarding: await getOnboardingService(), copies: await getCopiesService() };
+        home: await getHomeService(), onboarding: await getOnboardingService(), copies: await getCopiesService(), members: await getMembersService() };
     }
     return createMcpHttpHandler({ config, runtime: runtimeConfig, authorizationTrace,
       verifiedTokenLog: value => console.info('EPS MCP verified token', JSON.stringify(value)),

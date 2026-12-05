@@ -15,20 +15,26 @@ function timezone(value: unknown): string {
   return value;
 }
 export function parseSettingsPatch(value: unknown): SettingsPatch {
-  const input = object(value, ['row_version', 'default_timezone', 'template_version', 'default_audience_preset_id']);
+  const input = object(value, ['row_version', 'default_timezone', 'template_version', 'default_audience_preset_id', 'org_domain_auto_project_access']);
+  if (Object.hasOwn(input, 'org_domain_auto_project_access') && typeof input.org_domain_auto_project_access !== 'boolean') invalid();
   return { row_version: revision(input.row_version),
     ...(Object.hasOwn(input, 'default_timezone') ? { default_timezone: timezone(input.default_timezone) } : {}),
     ...(Object.hasOwn(input, 'template_version') ? { template_version: template(input.template_version) } : {}),
     ...(Object.hasOwn(input, 'default_audience_preset_id') ? { default_audience_preset_id: audience(input.default_audience_preset_id) } : {}),
+    ...(Object.hasOwn(input, 'org_domain_auto_project_access') ? { org_domain_auto_project_access: input.org_domain_auto_project_access as boolean } : {}),
   };
 }
 /** Strict projection; never spreads provider configuration into API/MCP/UI. */
 export function settingsDto(value: unknown): Settings {
-  const input = object(value, ['template_version', 'default_timezone', 'default_review_expiry_days', 'models', 'row_version', 'default_audience_preset_id']);
+  const input = object(value, ['template_version', 'default_timezone', 'default_review_expiry_days', 'models', 'row_version', 'default_audience_preset_id', 'org_domain_auto_project_access']);
   const withAudience = Object.hasOwn(input, 'default_audience_preset_id');
-  if (Object.keys(input).length !== (withAudience ? 6 : 5) || input.default_review_expiry_days !== 30) invalid();
+  // m46 adds the automatic domain project access switch; absent before m46.
+  const withAutoAccess = Object.hasOwn(input, 'org_domain_auto_project_access');
+  if (withAutoAccess && typeof input.org_domain_auto_project_access !== 'boolean') invalid();
+  if (Object.keys(input).length !== 5 + (withAudience ? 1 : 0) + (withAutoAccess ? 1 : 0) || input.default_review_expiry_days !== 30) invalid();
   if (!input.models || typeof input.models !== 'object' || Array.isArray(input.models) || ![Object.prototype, null].includes(Object.getPrototypeOf(input.models))) invalid();
   const models = Object.entries(input.models);
   if (models.length > 20 || models.some(([key, model]) => !/^[a-z][a-z0-9_]{0,49}$/u.test(key) || typeof model !== 'string' || !/^[A-Za-z0-9._-]{1,200}$/u.test(model))) invalid();
-  return { template_version: template(input.template_version), default_timezone: timezone(input.default_timezone), default_review_expiry_days: 30, models: Object.fromEntries(models) as Record<string, string>, row_version: revision(input.row_version), ...(withAudience ? { default_audience_preset_id: audience(input.default_audience_preset_id) } : {}) };
+  return { template_version: template(input.template_version), default_timezone: timezone(input.default_timezone), default_review_expiry_days: 30, models: Object.fromEntries(models) as Record<string, string>, row_version: revision(input.row_version), ...(withAudience ? { default_audience_preset_id: audience(input.default_audience_preset_id) } : {}),
+    ...(withAutoAccess ? { org_domain_auto_project_access: input.org_domain_auto_project_access as boolean } : {}) };
 }

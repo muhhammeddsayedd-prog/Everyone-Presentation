@@ -4,6 +4,7 @@ import { getCentralClient } from '../../../../lib/central-client';
 import { readRuntimeConfig } from '../../../../lib/config';
 import { failure, json, requireSameOrigin } from '../../../../lib/http';
 import { startGoogleSignIn } from '../../../../lib/auth-sign-in';
+import { rememberNext } from '../../../../lib/auth-next';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,6 +16,10 @@ export async function POST(request: Request) {
     requireSameOrigin(request);
     const config = readRuntimeConfig();
     if (config.adapterMode !== 'supabase') throw new DomainError('ACCESS_DENIED', 'Business sign-in is disabled in fixture mode.', 403);
+    // Optional { next: '/invite' }: the callback returns there (fixed allowlist, see lib/auth-next).
+    let body: unknown = null;
+    try { body = await request.json(); } catch { body = null; }
+    await rememberNext(body && typeof body === 'object' ? (body as { next?: unknown }).next : null, config.baseUrl.startsWith('https:'));
     const client = await getCentralClient(false);
     return json({ url: await startGoogleSignIn(config.baseUrl, readCentralConfig(process.env).url, input => client.auth.signInWithOAuth(input)) });
   } catch (e) { return failure(e); }

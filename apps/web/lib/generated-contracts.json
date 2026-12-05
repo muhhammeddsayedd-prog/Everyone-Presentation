@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "12a1941a29b237bdabf203a3d04dcf0a5efd892fc71e8e12d9ee812f48172b5f",
+  "x-source-sha256": "fcd7697b43fbc5bd34356a1e9aa4af2d7145d3ed87a63a89acd3e678346445b4",
   "$defs": {
     "Id": {
       "type": "string",
@@ -5203,6 +5203,10 @@
               "type": "null"
             }
           ]
+        },
+        "org_domain_auto_project_access": {
+          "type": "boolean",
+          "description": "m46: true = confirmed organisation-domain members join every project automatically; false stops new automatic memberships (existing ones stay)."
         }
       },
       "required": [
@@ -5236,6 +5240,10 @@
               "type": "null"
             }
           ]
+        },
+        "org_domain_auto_project_access": {
+          "type": "boolean",
+          "description": "m46: true = confirmed organisation-domain members join every project automatically; false stops new automatic memberships (existing ones stay)."
         }
       },
       "required": [
@@ -12366,6 +12374,621 @@
         "row_version"
       ],
       "description": "Ungroup the copy; its slides stay in the deck."
+    },
+    "MemberPerson": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "description": "A person by id and display name."
+    },
+    "ProjectInvitation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "project_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "label": {
+          "type": "string",
+          "enum": [
+            "team",
+            "guest"
+          ],
+          "description": "team = an address at the organisation domain; guest = anyone else."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "viewer",
+            "editor",
+            "manager"
+          ]
+        },
+        "access_expires_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When the invitee's access will end; null = never."
+        },
+        "invite_expires_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When this link stops working (14 days after creation or the last resend)."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "accepted",
+            "revoked",
+            "expired"
+          ]
+        },
+        "message": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 1000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "invited_by": {
+          "$ref": "#/$defs/MemberPerson"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "accepted_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "row_version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "project_id",
+        "email",
+        "label",
+        "role",
+        "access_expires_at",
+        "invite_expires_at",
+        "status",
+        "message",
+        "invited_by",
+        "created_at",
+        "accepted_at",
+        "row_version"
+      ],
+      "description": "A single-use project invitation. Only the digest of its link token is stored."
+    },
+    "InvitationLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "invitation": {
+          "$ref": "#/$defs/ProjectInvitation"
+        },
+        "invite_url": {
+          "type": "string",
+          "format": "uri",
+          "description": "The invite link, shown once. Copy it to the invitee; the app sends no email."
+        }
+      },
+      "required": [
+        "invitation",
+        "invite_url"
+      ],
+      "description": "The invitation and its copy-once link."
+    },
+    "ProjectMember": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "principal_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Visible to managers and to the member themselves."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "internal",
+            "external"
+          ],
+          "description": "internal = Team (organisation domain); external = Guest."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "viewer",
+            "editor",
+            "manager"
+          ]
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Access end; null = never."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "expired"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "domain",
+            "invitation",
+            "legacy",
+            "creator"
+          ]
+        },
+        "invited_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MemberPerson"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_active_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "row_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "is_self": {
+          "type": "boolean"
+        },
+        "can_change_role": {
+          "type": "boolean"
+        },
+        "can_change_expiry": {
+          "type": "boolean"
+        },
+        "can_revoke": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "principal_id",
+        "name",
+        "email",
+        "kind",
+        "role",
+        "expires_at",
+        "status",
+        "source",
+        "invited_by",
+        "last_active_at",
+        "row_version",
+        "is_self",
+        "can_change_role",
+        "can_change_expiry",
+        "can_revoke"
+      ],
+      "description": "A project member with what the caller may change."
+    },
+    "ProjectMembers": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "can_manage": {
+          "type": "boolean"
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProjectMember"
+          }
+        },
+        "invitations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProjectInvitation"
+          }
+        }
+      },
+      "required": [
+        "project_id",
+        "can_manage",
+        "members",
+        "invitations"
+      ],
+      "description": "Members and pending invitations (all for managers; the caller's own otherwise)."
+    },
+    "InviteCreate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "viewer",
+            "editor",
+            "manager"
+          ]
+        },
+        "access_expires_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Access end (future, within five years) or null for never."
+        },
+        "message": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 1000
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional note shown on the accept page."
+        }
+      },
+      "required": [
+        "email",
+        "role",
+        "access_expires_at"
+      ],
+      "description": "Invite one email address. A pending invitation for the same address is replaced."
+    },
+    "MemberPatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "row_version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The row_version you read; a stale value returns 409 STALE_RESOURCE_VERSION."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "viewer",
+            "editor",
+            "manager"
+          ]
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "New access end, or null for never."
+        }
+      },
+      "required": [
+        "row_version"
+      ],
+      "minProperties": 2,
+      "description": "Change the role (managers) and/or the access end (the inviter or a manager)."
+    },
+    "MemberVersionInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "row_version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The row_version you read; a stale value returns 409 STALE_RESOURCE_VERSION."
+        }
+      },
+      "required": [
+        "row_version"
+      ],
+      "description": "The row_version you read."
+    },
+    "InvitationAcceptInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "token": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "description": "The token from the invite link."
+        }
+      },
+      "required": [
+        "token"
+      ],
+      "description": "Accept with the signed-in account whose confirmed email is the invited address."
+    },
+    "InvitationAccepted": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "viewer",
+            "editor",
+            "manager"
+          ]
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "internal",
+            "external"
+          ]
+        },
+        "invitation_id": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "project_id",
+        "role",
+        "expires_at",
+        "kind",
+        "invitation_id"
+      ],
+      "description": "The membership the invitation granted."
+    },
+    "InvitationPreview": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "project": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/Id"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name"
+          ]
+        },
+        "inviter_name": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "viewer",
+            "editor",
+            "manager"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "enum": [
+            "team",
+            "guest"
+          ]
+        },
+        "email_hint": {
+          "type": "string"
+        },
+        "access_expires_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "invite_expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "accepted",
+            "revoked",
+            "expired"
+          ]
+        },
+        "message": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "signed_in": {
+          "type": "boolean"
+        },
+        "email_matches": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "project",
+        "inviter_name",
+        "role",
+        "label",
+        "email_hint",
+        "access_expires_at",
+        "invite_expires_at",
+        "status",
+        "message",
+        "signed_in",
+        "email_matches"
+      ],
+      "description": "What the accept page shows to anyone holding the link."
+    },
+    "MyProjectAccess": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "expired",
+            "revoked",
+            "none"
+          ]
+        },
+        "project_name": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "viewer",
+            "editor",
+            "manager"
+          ]
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "inviter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MemberPerson"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "status"
+      ],
+      "description": "The caller's own access to a project (none: never a member)."
     }
   }
 }
