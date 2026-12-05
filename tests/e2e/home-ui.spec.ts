@@ -144,3 +144,22 @@ test('an unavailable overview says so and recovers on Retry', async ({ page }) =
   await page.getByRole('alert').getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('list', { name: 'Needs you now' }).getByRole('link')).toHaveCount(3);
 });
+
+test('Needs you now is as tall as Pulse and scrolls when the list is longer (owner, 2026-12-06)', async ({ page }) => {
+  const many = Array.from({ length: 8 }, (_, index) => ({ kind: 'roles_unclear', tone: 'warning', count: index + 2, title: `${index + 2} roles need clarification`, project_name: `Synthetic project ${index + 1}`, href: projectHref }));
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const { errors } = await mock(page, { onboarding: { ...fresh, is_new: false, row_version: 1, welcome_completed_at: '2026-12-01T00:00:00.000Z' } });
+  await page.route('**/api/v1/home', route => route.fulfill({ json: { request_id: 'synthetic-home', data: { ...overview, attention: many } } }));
+  await page.goto('/home');
+  const list = page.getByRole('list', { name: 'Needs you now' });
+  await expect(list.getByRole('link')).toHaveCount(8);
+  const needs = page.getByRole('region', { name: 'Needs you now' }); const pulse = page.getByRole('region', { name: 'Pulse' });
+  await expect.poll(async () => Math.abs((await needs.boundingBox())!.height - (await pulse.boundingBox())!.height)).toBeLessThan(1.5);
+  const scroll = await list.evaluate(node => ({ client: node.clientHeight, full: node.scrollHeight, overflow: getComputedStyle(node).overflowY }));
+  expect(scroll.overflow).toBe('auto');
+  expect(scroll.full).toBeGreaterThan(scroll.client);
+  await list.getByRole('link').last().scrollIntoViewIfNeeded();
+  await expect(list.getByRole('link').last()).toBeInViewport();
+  await page.screenshot({ path: 'test-results/home-needs-equal-height.png' });
+  expect(errors).toEqual([]);
+});
