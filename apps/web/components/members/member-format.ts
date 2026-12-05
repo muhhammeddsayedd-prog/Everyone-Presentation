@@ -1,0 +1,52 @@
+import type { MemberRole } from '../../../../packages/domain/src/members-types';
+
+/* Shared wording and date helpers for the members panel, the invite form and the accept page (m46). */
+
+export const ROLE_LABEL: Record<MemberRole, string> = { viewer: 'Viewer', editor: 'Editor', manager: 'Manager' };
+export const ROLE_HINT: Record<MemberRole, string> = {
+  viewer: 'Sees the project and its presentations.',
+  editor: 'Builds the presentation: people, slides and sharing.',
+  manager: 'Everything an editor does, plus inviting and managing people.',
+};
+export type Duration = '7' | '30' | '90' | 'custom' | 'never';
+export const DURATIONS: { value: Duration; label: string }[] = [
+  { value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: '90', label: '90 days' },
+  { value: 'custom', label: 'Until a date' }, { value: 'never', label: 'Never ends' },
+];
+
+/** The access end for a duration choice: end of the chosen day (local time) or null for never. */
+export function accessEnd(duration: Duration, customDate: string, now = new Date()): string | null {
+  if (duration === 'never') return null;
+  if (duration === 'custom') {
+    if (!/^\d{4}-\d{2}-\d{2}$/u.test(customDate)) throw new Error('Choose the last day of access.');
+    const [y, m, d] = customDate.split('-').map(Number);
+    const end = new Date(y, m - 1, d, 23, 59, 0, 0);
+    if (Number.isNaN(end.getTime()) || end.getTime() <= now.getTime()) throw new Error('Choose a day in the future.');
+    return end.toISOString();
+  }
+  const end = new Date(now); end.setDate(end.getDate() + Number(duration)); end.setHours(23, 59, 0, 0);
+  return end.toISOString();
+}
+
+export function formatDay(value: string | null | undefined): string {
+  if (!value) return 'Never';
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value));
+}
+export function formatWhen(value: string | null | undefined): string {
+  if (!value) return 'Not yet';
+  const days = Math.floor((Date.now() - Date.parse(value)) / 86_400_000);
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  if (days < 30) return `${days} days ago`;
+  return formatDay(value);
+}
+/** Emails typed or pasted as a list: commas, semicolons, spaces or new lines; lower-cased and de-duplicated. */
+export function splitEmails(value: string): string[] {
+  return [...new Set(value.split(/[\s,;]+/u).map(item => item.trim().toLowerCase()).filter(Boolean))];
+}
+export const looksLikeEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(value);
+
+/** Copy text to the clipboard; false when the browser refuses (the link stays selectable on screen). */
+export async function copyText(value: string): Promise<boolean> {
+  try { await navigator.clipboard.writeText(value); return true; } catch { return false; }
+}

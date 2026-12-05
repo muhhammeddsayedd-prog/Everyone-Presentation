@@ -13,6 +13,7 @@ export { createCentralCasting } from './casting.ts';
 export { createCentralReview } from './review.ts';
 export { createCentralOnboarding } from './onboarding.ts';
 export { createCentralCopies } from './copies.ts';
+export { createCentralMembers, createCentralInvitationLookup, readPrincipalKind, newInviteToken, inviteTokenDigest, inviteUrl } from './members.ts';
 export { createCentralPresentations } from './presentation.ts';
 export type { CentralPresentationOptions } from './presentation.ts';
 export { createCentralGuestReviews, createCentralReviewLinks } from './guest-reviews.ts';

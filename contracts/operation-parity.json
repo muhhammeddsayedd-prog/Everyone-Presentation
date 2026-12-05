@@ -1017,6 +1017,66 @@
           "http_source": "apps/web/lib/guest-http.ts"
         }
       ]
+    },
+    {
+      "id": "members",
+      "label": "Project members: invite by copy-link, accept, list, change role or access end, remove, withdraw or renew an invitation",
+      "ui_sources": [
+        "apps/web/components/members/ProjectMembers.tsx",
+        "apps/web/components/members/InviteForm.tsx",
+        "apps/web/components/members/InviteAccept.tsx",
+        "apps/web/components/members/AccessEnded.tsx"
+      ],
+      "operations": [
+        {
+          "operation": "invite_to_project",
+          "domain_symbol": "inviteToProject",
+          "domain_source": "packages/central/src/members.ts",
+          "http_source": "apps/web/lib/members-http.ts"
+        },
+        {
+          "operation": "list_project_members",
+          "domain_symbol": "listProjectMembers",
+          "domain_source": "packages/central/src/members.ts",
+          "http_source": "apps/web/lib/members-http.ts"
+        },
+        {
+          "operation": "update_project_member",
+          "domain_symbol": "updateProjectMember",
+          "domain_source": "packages/central/src/members.ts",
+          "http_source": "apps/web/lib/members-http.ts"
+        },
+        {
+          "operation": "revoke_project_member",
+          "domain_symbol": "revokeProjectMember",
+          "domain_source": "packages/central/src/members.ts",
+          "http_source": "apps/web/lib/members-http.ts"
+        },
+        {
+          "operation": "get_my_project_access",
+          "domain_symbol": "getMyProjectAccess",
+          "domain_source": "packages/central/src/members.ts",
+          "http_source": "apps/web/lib/members-http.ts"
+        },
+        {
+          "operation": "revoke_project_invitation",
+          "domain_symbol": "revokeInvitation",
+          "domain_source": "packages/central/src/members.ts",
+          "http_source": "apps/web/lib/members-http.ts"
+        },
+        {
+          "operation": "resend_project_invite",
+          "domain_symbol": "resendInvitation",
+          "domain_source": "packages/central/src/members.ts",
+          "http_source": "apps/web/lib/members-http.ts"
+        },
+        {
+          "operation": "accept_project_invitation",
+          "domain_symbol": "acceptInvitation",
+          "domain_source": "packages/central/src/members.ts",
+          "http_source": "apps/web/lib/members-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {
@@ -1345,6 +1405,14 @@
       "introduced_m07": false,
       "sources": [
         "apps/web/lib/guest-http.ts"
+      ]
+    },
+    "lookup_project_invitation": {
+      "implementation": "pre_sign_in_invitation_preview",
+      "reason": "Read before anyone signs in (the accept page); the bearer is the single-use link token in X-Invite-Token, not a delegated user.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/members-http.ts"
       ]
     }
   },

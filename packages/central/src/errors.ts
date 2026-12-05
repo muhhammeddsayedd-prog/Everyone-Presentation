@@ -19,6 +19,8 @@ const KNOWN: Record<string, { status: number; message: string }> = {
   SPECS_STATE_INVALID: { status: 409, message: 'The requirements changed unexpectedly. Reload before trying again.' },
   WORKSPACE_SUMMARY_INVALID: { status: 503, message: 'Workspace summary data is inconsistent. Reload or contact your workspace administrator.' },
   WORKSPACE_SUMMARY_LIMIT_EXCEEDED: { status: 503, message: 'Workspace summary exceeds its supported response budget.' },
+  // m46b: externals (Guests) never reach the global talent library.
+  LIBRARY_UNAVAILABLE: { status: 403, message: 'The talent library is available to the Everyone team only. People in your projects are still available there.' },
   ROLE_REQUIREMENTS_NOT_MET: { status: 409, message: 'This person does not fit the role requirements. Confirm to place them anyway.' },
   IDEMPOTENCY_WINDOW_EXPIRED: { status: 409, message: 'This idempotency replay window expired. Refresh the saved state before creating another request.' },
 };

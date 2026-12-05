@@ -129,3 +129,16 @@
 - **Hosted check pending** (`implemented_unverified`): PowerPoint download of a realistic deck with photos on staging.
   - Steps: deploy web; open a lane with 10+ people with photos; Share → Download → PowerPoint.
   - Expect a file larger than 4.5 MB that opens in PowerPoint and Keynote.
+
+## Phase 4 — project invitations (merged from cycle12/invite)
+- Details: `tracking/handoffs/2026-12-05-cycle12-invitations.md`.
+- **Migrations** (local only):
+  - m46 `20261205140000`: invitations, membership role/expiry/source, the expiry predicate in every membership reader, principal kind, the `org_domain_auto_project_access` setting.
+  - m46b `20261205141000`: externals limited to their projects' talent; library operations closed with `LIBRARY_UNAVAILABLE`; the `client_access` fix.
+- **Deviation:** externals hold `cast.read` (the workspace review needs it). The library stays closed to them through m46b.
+- **Share popup:** a new "Invite to the project" tile opens the Members panel; it is also in Project settings → Project & logos.
+- **Merge:** generated contracts were rebuilt by running the share script, then the invitations script, then `generate_runtime_contracts.py`. Parity PASS with 140 tools.
+- **Combined replica** (m42 → m46b in order):
+  - m42 17, m43/44 43, m45 5, m46 71, m46b 27, m41 43, m39 18.
+- **Combined gates:** unit 685/686 (auth-sign-in pre-existing), central 228/228, contracts 13/13; typecheck and lint clean.
+- **e2e:** invitations, slide-editor, guest, home and workspace-tour 103/103.

@@ -6,6 +6,8 @@ import { api, type Actor, type Project, type Workspace } from '../api';
 import { Icon } from '../Icon';
 import { LogoCard } from '../LogoPanel';
 import { ProjectDetails } from '../ProjectDetails';
+import { ProjectMembers } from '../members/ProjectMembers';
+import { useRuntimeMode } from '../RuntimeMode';
 import { useWorkspaceDraft } from '../workspace/WorkspaceDraftProvider';
 import { LANE_TITLE, laneSeries, type Lane } from '../workspace/lanes';
 import { useCommands, type Command, type Send } from './commands';
@@ -42,11 +44,14 @@ export const PREVIEW_ONLY = process.env.NEXT_PUBLIC_EPS_PREVIEW_GENERATION === '
 /** The project record and both cover logos (the "Project & logos" sheet). */
 export function ProjectSheet({ project, logos, onProjectSaved }: { project: Project; logos: (side: LogoSide) => ReactNode; onProjectSaved: (project: Project) => void | Promise<void> }) {
   // One centred column (owner 2026-12-03): the shared project record, then the two cover logos side by side.
+  const central = useRuntimeMode() === 'supabase';
   return <div className="project-step project-sheet"><ProjectDetails key={project.id} project={project} onSaved={onProjectSaved} onDirtyChange={() => undefined} />
     <section className="project-logos" aria-labelledby="project-logos-heading">
       <header className="project-logos-head"><span className="project-logos-mark" aria-hidden="true" /><div><h2 id="project-logos-heading">Cover logos</h2><p>Agency in the lower left, client in the lower right of the cover.</p></div></header>
       <div className="logo-card-pair">{logos('agency')}{logos('client')}</div>
-    </section></div>;
+    </section>
+    {/* m46: who can open this project, their roles and when their access ends. */}
+    {central && <ProjectMembers projectId={project.id} />}</div>;
 }
 /** Both logo cards for a workspace. */
 export function logoCards(project: Project, workspace: Workspace, actor: Actor, canWrite: boolean, onWorkspaceSaved: (workspace: Workspace) => void) {

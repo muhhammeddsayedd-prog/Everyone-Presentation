@@ -16,6 +16,7 @@ import { Modal } from '../ui/Overlay';
 import { api } from '../api';
 import type { PresentationVersion } from '../../../../packages/domain/src/presentation-types';
 import { DownloadDialog } from './DownloadDialog';
+import { ProjectMembers } from '../members/ProjectMembers';
 import { WorkspaceCandidatesView } from '../WorkspaceCandidatesView';
 import { LANE_HINT, LANE_LABEL, LANE_TITLE, LANES, laneSeries, type Lane } from '../workspace/lanes';
 import { useWorkspaceDraft } from '../workspace/WorkspaceDraftProvider';
@@ -71,7 +72,7 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
   const openSheet = (kind: 'people' | 'brief' | 'project') => sheets.open({ kind });
   const openProfile = (candidateId: string) => sheets.open({ kind: 'profile', id: candidateId, label: draft?.source?.candidates[candidateId]?.facts.name ?? undefined });
   const openRole = (roleId: string) => sheets.open({ kind: 'role', id: roleId });
-  const [sharing, setSharing] = useState(false); const [showFeedback, setShowFeedback] = useState(true); const [downloading, setDownloading] = useState(false);
+  const [sharing, setSharing] = useState(false); const [showFeedback, setShowFeedback] = useState(true); const [downloading, setDownloading] = useState(false); const [members, setMembers] = useState(false);
   const workspaceId = workspace.id; const context: CastingContext = { workspaceId, output: lane };
   const fit = useCastFit(workspaceId, openRole); const drop = useCastDrop(context, fit);
   const series = laneSeries(draft?.series ?? [], lane);
@@ -131,6 +132,7 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
       </PopItem>
       <PopTile icon="download" tone="primary" spark title="Download" description="PDF, PowerPoint or Keynote of the presentation as it is now" onSelect={() => afterBeat(() => { close(); setDownloading(true); })} />
       <PopTile icon="link" title="Review link" description="Share it live: guests see the presentation as you build it" onSelect={() => { close(); setSharing(true); }} />
+      <PopTile icon="people" title="Invite to the project" description="Team members and guests who build it with you, for as long as you choose" onSelect={() => { close(); setMembers(true); }} />
       <PopItem className="bar-pop-switch">
         <label className="bar-switch" data-disabled={!series || undefined}>
           <span className="bar-switch-text"><b><Icon name="comment" />Guest feedback on the slides</b>
@@ -192,6 +194,10 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
         {current && <FeedbackBadges layer={layer} feedback={current} />}
       </>} />
     {addingRole && <AddRole workspaceId={workspaceId} onClose={() => setAddingRole(false)} />}
+    {members && <Modal title="People in this project" description="Invite team members or guests to build this project with you. Only you or a project manager can change how long their access lasts." onClose={() => setMembers(false)}
+      footer={<button type="button" className="button button-primary" onClick={() => setMembers(false)}>Done</button>}>
+      <ProjectMembers projectId={project.id} />
+    </Modal>}
     {downloading && <DownloadDialog seriesId={series?.id ?? null} title={LANE_TITLE[lane]} onClose={() => setDownloading(false)} onDownloaded={() => draft?.refresh()}
       ensureSeries={async () => { let id: string | null = null; const ok = await commands.run({ label: 'Prepare download', done: 'Ready to package.',
         run: async send => { id = (await ensureLaneSeries(send, workspaceId, lane, null)).id; } }); if (ok) draft?.refresh(); return id; }} />}
