@@ -28,7 +28,7 @@ async function fixture(page: Page, initialStatus: number, hold?: ReturnType<type
     const request = route.request(), url = new URL(request.url()), path = url.pathname;
     const ok = (data: unknown, headers?: Record<string, string>) => route.fulfill({ json: { data, request_id: 'synthetic-pdf-download' }, headers });
     if (path.endsWith('/review/open') || path.endsWith('/review/session')) return ok({ expires_at: '2026-11-29T00:00:00Z', guest_session_id: sessionId, series_id: snapshot.series_id, version_id: snapshot.version_id, display_name: null, download_enabled: true }, { 'Set-Cookie': `eps_review_${sessionId.replaceAll('-', '')}=${credential}; Path=/api/v1/review; HttpOnly; SameSite=Strict` });
-    if (path.endsWith('/review/presentation')) return ok(saved());
+    if ((path.endsWith('/review/presentation') || path.endsWith('/review/live'))) return ok(saved());
     if (path.endsWith('/feedback')) return ok({ version_id: snapshot.version_id, comments: [], preferences: [], page: { next_cursor: null } });
     if (path.endsWith('/pdf-exports') && request.method() === 'POST') { prepareCalls++; return ok({ export: exported, job_id: exported.job_id, cached: false }); }
     if (path === `/api/v1/review/pdf-exports/${exportId}`) return ok(exported);

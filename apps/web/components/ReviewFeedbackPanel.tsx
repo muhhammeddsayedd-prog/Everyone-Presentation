@@ -14,7 +14,7 @@ import { feedbackSummaryDto, type FeedbackSummary } from '../../../packages/doma
 
 const preferenceLabels: Record<PreferenceValue, string> = { preferred: 'Preferred', maybe: 'Maybe', not_preferred: 'Not preferred' };
 interface Props {
-  versionId: string; versionNo: number; slides: VersionSlide[]; slideId?: string;
+  versionId: string; versionNo: number; slides: Pick<VersionSlide, 'id' | 'kind' | 'role_label' | 'slot_label'>[]; slideId?: string;
   access?: GuestBrowserAccess; canWrite?: boolean; onIdentified?: (value: GuestBrowserAccess) => void;
   onStateChange?: (value: { locked: boolean; dirty: boolean }) => void;
   /** Called when the reader picks another candidate here, so a stage beside the feedback can follow. */
@@ -122,7 +122,7 @@ function FeedbackScope({ versionId, versionNo, slides, slideId, access, canWrite
   const preferences = feedback?.preferences.filter(item => item.version_slide_id === active) ?? [];
   const ownPreference = preferences.find(item => item.guest_session_id === context);
   const slideCounts = summary?.per_slide.find(item => item.version_slide_id === active);
-  const optionLabel = (item: VersionSlide) => { const counts = summary?.per_slide.find(row => row.version_slide_id === item.id); return `${item.role_label} / ${item.slot_label}${counts?.comment_count ? ` · ${counts.comment_count} ${counts.comment_count === 1 ? 'comment' : 'comments'}` : ''}`; };
+  const optionLabel = (item: Pick<VersionSlide, 'id' | 'role_label' | 'slot_label'>) => { const counts = summary?.per_slide.find(row => row.version_slide_id === item.id); return `${item.role_label} / ${item.slot_label}${counts?.comment_count ? ` · ${counts.comment_count} ${counts.comment_count === 1 ? 'comment' : 'comments'}` : ''}`; };
   const canCompose = canWrite && (!guest || access.display_name);
   return <section className="review-feedback" aria-label={`Feedback on version ${versionNo}`}>
     <header className="section-heading"><div><h2>Feedback</h2><p>Version {versionNo} · {slide?.role_label ?? 'Choose a candidate'}{slide?.slot_label ? ` / ${slide.slot_label}` : ''}</p></div><button className="button" disabled={write.locked || loading} onClick={reload}>Refresh feedback</button></header>

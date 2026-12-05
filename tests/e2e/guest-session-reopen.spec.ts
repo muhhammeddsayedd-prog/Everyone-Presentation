@@ -26,7 +26,7 @@ async function mock(page: import('@playwright/test').Page, state: { sessions: Se
       const id = state.opens++ === 0 ? first : second; state.sessions.add(id); return ok(access(id));
     }
     if (path === '/api/v1/review/session') return state.sessions.has(context) ? ok(access(context)) : route.fulfill(gone());
-    if (path === '/api/v1/review/presentation') return state.sessions.has(context) ? ok(external) : route.fulfill(gone());
+    if ((path === '/api/v1/review/presentation' || path === '/api/v1/review/live')) return state.sessions.has(context) ? ok(external) : route.fulfill(gone());
     if (path === '/api/v1/review/identity') { state.named = true; return ok(access(context)); }
     if (path.endsWith('/feedback')) return ok({ version_id: snapshot.version_id, comments: [], preferences: [], page: { next_cursor: null } });
     return route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND', message: 'Synthetic route unavailable' } } });

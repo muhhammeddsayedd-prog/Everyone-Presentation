@@ -98,7 +98,8 @@ test('unchanged expiry is omitted from download-only edits while an explicit exp
   expect(state.expiry).toBe(original);
   await state.row('Synthetic target').getByRole('button', { name: 'Edit access', exact: true }).click();
   const changed = '2026-12-05T10:15';
-  await page.getByLabel(/Access expires \(your local time\)/u).fill(changed);
+  await page.getByLabel('Access', { exact: true }).selectOption('custom');
+  await page.getByLabel(/Access ends \(your local time\)/u).fill(changed);
   const expected = await page.evaluate(value => new Date(value).toISOString(), changed);
   await page.getByRole('button', { name: 'Save review link', exact: true }).click();
   await expect.poll(() => state.patches.length).toBe(2);

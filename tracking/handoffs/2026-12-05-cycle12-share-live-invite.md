@@ -47,3 +47,48 @@
   - The cleanup scan is bounded.
   - A discarded comment clears its stored draft.
   - The guest's name after a reopen is handled in Phase 2: reviewer continuity copies it to the new session.
+
+## Phase 2 — person feedback and the live link (done, local)
+
+### m43 `20261205110000_m43_live_snapshots_person_feedback.sql`
+- **Live snapshots** are `presentation_versions` rows of kind `live`:
+  - status `live`; no job and no number;
+  - not listed by `eps_list_versions`, not readable by `eps_get_version`, and not exportable as guest PDFs.
+- **`eps.live_capture(series, actor)`** is owned by `eps_review_owner`:
+  - It runs as the link's creator: their JWT claims are set for the call and restored afterwards, so their capabilities, membership and row access apply.
+  - It reuses the last snapshot for 15 s, or for 60 s while the draft is unchanged, and also whenever the review fingerprint is unchanged.
+  - If a picture is still processing (or on a size or template error), it keeps showing the last good snapshot.
+  - Transcripts are not captured for live snapshots: capture is limited to queued versions. Guests still get them on generated versions.
+- **Guest DTO:** internal ids are removed from guest slides and from the presentation context. A `person_key` is added: the first 32 characters of HMAC(link, assignment) with the review gateway key.
+- **Feedback tables:**
+  - Comments and preferences gain `assignment_id`, `review_link_id` and `reviewer_digest` (backfilled). Preferences also accept `like`/`dislike`; old rows are not rewritten.
+  - New tables `eps.staff_picks` and `eps.availability_requests` (one status per person per lane), with RLS forced.
+  - Links gain `feedback_visibility` (existing links backfilled to `shared`; new links default to `private`) and `held_version_id`.
+  - Guests no longer see staff preferences.
+
+### m44 `20261205120000_m44_live_links_person_operations.sql`
+- **Guest gateway `public.eps_guest_person_operation`:** `claim_reviewer`, `identify` (reserved names such as "Production", "Everyone…" or staff names are refused with `GUEST_NAME_RESERVED`), `live_presentation` (live or held), `person_feedback` (cursor), `react`, `comment` (reply to any visible comment), `edit_comment`, `request_availability`.
+- **Staff operations:** `eps_list_person_feedback`, `eps_create_person_comment` (signed with the name from the JWT), `eps_set_staff_pick`, `eps_answer_availability`, `eps_hold_review_link`.
+- **Links:** `eps.review_link_expiry` allows at most 180 days, or Never (stored as `infinity`) with `confirm_never: true`. The DTO returns `expires_at: null` and `never_expires`.
+- **Old version-based guest feedback** now respects private links (`feedback_page_for_link`, `feedback_summary_for_link`).
+
+### Web, API and MCP
+- **Domain:** `packages/domain/src/person-feedback.ts` holds the strict validators. In `guest.ts`, guest slides have no internal ids, plus `livePresentationDto` and the link settings.
+- **Central:** the staff and guest methods in `guest-reviews.ts`.
+- **HTTP routes:** `/review/{reviewer,live}`, `/review/snapshots/{id}/people-feedback|people/{key}/{reaction,comments,availability}`, `/review/person-comments/{id}`, `/presentation-series/{id}/{person-feedback,person-comments,staff-picks,availability}` and `/review-links/{id}/hold`.
+- **MCP:** five new staff tools, 131 in total. The contracts come from `tools/update_cycle12_share_contracts.py`, and `check_m07_parity.py` passes.
+- **Editor:**
+  - Person feedback on the cards: Like/Dislike counts, comments and availability.
+  - The person thread offers reply to any comment, resolve/reopen, an "earlier version" marker, answering availability and private team picks.
+  - Share now works without Generate ("Start sharing"). Internal-audience lanes get an explanation instead of a link form.
+  - The links panel offers durations of 7/30/90/180 days, a custom date or Never (confirmed in a dialog), Private/Shared feedback, and Hold/Release.
+- **Current guest page:** it reads `/review/live` and updates in place ("Updated just now"), staying on the same person. Phase 5 replaces this page.
+
+### Evidence
+- **DB:** `tests/db/cycle12/m43-m44-live-person-feedback.sql` 36/36. A second apply of m43 or m44 is refused. On the same replica: m42 17/17, m41 43/43, m39 18/18.
+- **Server:** `person-feedback-http.test.ts` 5/5.
+- **Suites:** unit 676/677 (the auth-sign-in failure is pre-existing), central 228/228, contracts 13/13, parity PASS. Typecheck and lint are clean.
+- **e2e:**
+  - slide-editor, guest and m06 suites plus share-drawer: 103/103.
+  - Updated tests: lanes ("Start sharing", Like counts, Guest feedback thread), modes, m06-link expiry/confirmation, share-drawer, guest-sharing-recovery.
+  - `summary-contracts-ui` (4 tests) fails on the removed workspace header. It was already failing before this cycle and is not touched by it.

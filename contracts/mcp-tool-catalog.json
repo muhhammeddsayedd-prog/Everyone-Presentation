@@ -2794,188 +2794,6 @@
               "archived"
             ]
           },
-          "RoleRequirements": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "age_range": {
-                "$ref": "#/$defs/NullableText"
-              },
-              "gender_requirement": {
-                "$ref": "#/$defs/NullableText"
-              },
-              "appearance_performance": {
-                "$ref": "#/$defs/NullableText"
-              },
-              "languages": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "accents": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "skills": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "scene_references": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "shoot_dates": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "location": {
-                "$ref": "#/$defs/NullableText"
-              },
-              "availability_requirements": {
-                "$ref": "#/$defs/NullableText"
-              },
-              "other_instructions": {
-                "$ref": "#/$defs/NullableText"
-              }
-            },
-            "required": [
-              "age_range",
-              "gender_requirement",
-              "appearance_performance",
-              "languages",
-              "accents",
-              "skills",
-              "scene_references",
-              "shoot_dates",
-              "location",
-              "availability_requirements",
-              "other_instructions"
-            ]
-          },
-          "RowVersion": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "Optimistic version from the last read of the mutated resource; stale write returns 409."
-          },
-          "SourceReference": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "asset_id": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/Id"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "page": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 1
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "paragraph": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "segment_index": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "start_ms": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "end_ms": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "quote": {
-                "$ref": "#/$defs/NullableText"
-              }
-            },
-            "required": [
-              "asset_id",
-              "page",
-              "paragraph",
-              "segment_index",
-              "start_ms",
-              "end_ms",
-              "quote"
-            ]
-          },
-          "Warning": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              },
-              "entity_id": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/Id"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            "required": [
-              "code",
-              "message",
-              "entity_id"
-            ]
-          },
           "RoleCastFilters": {
             "description": "Structured role requirements that decide which cast fit a role (cycle 11, m38). Chosen from closed options, stored library values, ranges and yes-only flags; never free text. OR within a field, AND across fields. A person whose profile lacks a filtered value does not fit. Nationality and lookalike come only from stated or supplied values and are never inferred.",
             "type": "object",
@@ -3343,6 +3161,188 @@
                 }
               }
             }
+          },
+          "RoleRequirements": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "age_range": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "gender_requirement": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "appearance_performance": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "languages": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "accents": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "skills": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "scene_references": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "shoot_dates": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "location": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "availability_requirements": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "other_instructions": {
+                "$ref": "#/$defs/NullableText"
+              }
+            },
+            "required": [
+              "age_range",
+              "gender_requirement",
+              "appearance_performance",
+              "languages",
+              "accents",
+              "skills",
+              "scene_references",
+              "shoot_dates",
+              "location",
+              "availability_requirements",
+              "other_instructions"
+            ]
+          },
+          "RowVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optimistic version from the last read of the mutated resource; stale write returns 409."
+          },
+          "SourceReference": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "asset_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "page": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "paragraph": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "segment_index": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "start_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "end_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "quote": {
+                "$ref": "#/$defs/NullableText"
+              }
+            },
+            "required": [
+              "asset_id",
+              "page",
+              "paragraph",
+              "segment_index",
+              "start_ms",
+              "end_ms",
+              "quote"
+            ]
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
           }
         }
       },
@@ -3645,188 +3645,6 @@
               "archived"
             ]
           },
-          "RoleRequirements": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "age_range": {
-                "$ref": "#/$defs/NullableText"
-              },
-              "gender_requirement": {
-                "$ref": "#/$defs/NullableText"
-              },
-              "appearance_performance": {
-                "$ref": "#/$defs/NullableText"
-              },
-              "languages": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "accents": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "skills": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "scene_references": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "shoot_dates": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "location": {
-                "$ref": "#/$defs/NullableText"
-              },
-              "availability_requirements": {
-                "$ref": "#/$defs/NullableText"
-              },
-              "other_instructions": {
-                "$ref": "#/$defs/NullableText"
-              }
-            },
-            "required": [
-              "age_range",
-              "gender_requirement",
-              "appearance_performance",
-              "languages",
-              "accents",
-              "skills",
-              "scene_references",
-              "shoot_dates",
-              "location",
-              "availability_requirements",
-              "other_instructions"
-            ]
-          },
-          "RowVersion": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "Optimistic version from the last read of the mutated resource; stale write returns 409."
-          },
-          "SourceReference": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "asset_id": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/Id"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "page": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 1
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "paragraph": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "segment_index": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "start_ms": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "end_ms": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "quote": {
-                "$ref": "#/$defs/NullableText"
-              }
-            },
-            "required": [
-              "asset_id",
-              "page",
-              "paragraph",
-              "segment_index",
-              "start_ms",
-              "end_ms",
-              "quote"
-            ]
-          },
-          "Warning": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              },
-              "entity_id": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/Id"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            "required": [
-              "code",
-              "message",
-              "entity_id"
-            ]
-          },
           "RoleCastFilters": {
             "description": "Structured role requirements that decide which cast fit a role (cycle 11, m38). Chosen from closed options, stored library values, ranges and yes-only flags; never free text. OR within a field, AND across fields. A person whose profile lacks a filtered value does not fit. Nationality and lookalike come only from stated or supplied values and are never inferred.",
             "type": "object",
@@ -4194,6 +4012,188 @@
                 }
               }
             }
+          },
+          "RoleRequirements": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "age_range": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "gender_requirement": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "appearance_performance": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "languages": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "accents": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "skills": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "scene_references": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "shoot_dates": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "location": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "availability_requirements": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "other_instructions": {
+                "$ref": "#/$defs/NullableText"
+              }
+            },
+            "required": [
+              "age_range",
+              "gender_requirement",
+              "appearance_performance",
+              "languages",
+              "accents",
+              "skills",
+              "scene_references",
+              "shoot_dates",
+              "location",
+              "availability_requirements",
+              "other_instructions"
+            ]
+          },
+          "RowVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optimistic version from the last read of the mutated resource; stale write returns 409."
+          },
+          "SourceReference": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "asset_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "page": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "paragraph": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "segment_index": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "start_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "end_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "quote": {
+                "$ref": "#/$defs/NullableText"
+              }
+            },
+            "required": [
+              "asset_id",
+              "page",
+              "paragraph",
+              "segment_index",
+              "start_ms",
+              "end_ms",
+              "quote"
+            ]
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
           }
         }
       },
@@ -4425,6 +4425,374 @@
               }
             ]
           },
+          "RoleCastFilters": {
+            "description": "Structured role requirements that decide which cast fit a role (cycle 11, m38). Chosen from closed options, stored library values, ranges and yes-only flags; never free text. OR within a field, AND across fields. A person whose profile lacks a filtered value does not fit. Nationality and lookalike come only from stated or supplied values and are never inferred.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "gender": {
+                "description": "Gender: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "female",
+                    "male"
+                  ]
+                }
+              },
+              "age": {
+                "description": "Age (years): whole-number minimum and/or maximum.",
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "min": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 110
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "max": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 110
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "playing_age": {
+                "description": "Playing age: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "baby",
+                    "kids",
+                    "child",
+                    "teen_13_17",
+                    "age_18_24",
+                    "age_25_34",
+                    "age_35_44",
+                    "age_45_54",
+                    "age_55_64",
+                    "age_65_plus"
+                  ]
+                }
+              },
+              "nationality": {
+                "description": "Nationality: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "lookalike": {
+                "description": "Lookalike: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "languages": {
+                "description": "Languages: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "dialects": {
+                "description": "Dialects: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "najdi",
+                    "hejazi",
+                    "southern_saudi",
+                    "gulf",
+                    "egyptian",
+                    "levantine",
+                    "iraqi",
+                    "sudanese",
+                    "yemeni",
+                    "maghrebi",
+                    "modern_standard",
+                    "other"
+                  ]
+                }
+              },
+              "accents": {
+                "description": "Accents: any of these stored library values (get_cast_filter_options).",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "skill_categories": {
+                "description": "Skills: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "sport",
+                    "dance",
+                    "instrument",
+                    "combat",
+                    "water",
+                    "riding",
+                    "stunt",
+                    "other"
+                  ]
+                }
+              },
+              "driving": {
+                "description": "Driving: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "car_licence",
+                    "manual",
+                    "motorbike_licence",
+                    "heavy_vehicle_licence"
+                  ]
+                }
+              },
+              "singing": {
+                "description": "Sings: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "voice_over": {
+                "description": "Does voice-over: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "height_cm": {
+                "description": "Height (cm): whole-number minimum and/or maximum.",
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "min": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 40,
+                        "maximum": 230
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "max": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 40,
+                        "maximum": 230
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "build": {
+                "description": "Build: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "slim",
+                    "average",
+                    "athletic",
+                    "broad",
+                    "larger"
+                  ]
+                }
+              },
+              "hair_length": {
+                "description": "Hair length: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "bald_or_shaved",
+                    "short",
+                    "shoulder_length",
+                    "long"
+                  ]
+                }
+              },
+              "hair_colour": {
+                "description": "Hair colour: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "black",
+                    "dark",
+                    "dark_brown",
+                    "brown",
+                    "light_brown",
+                    "blonde",
+                    "auburn",
+                    "red",
+                    "grey",
+                    "white"
+                  ]
+                }
+              },
+              "hair_texture": {
+                "description": "Hair texture: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "straight",
+                    "wavy",
+                    "curly",
+                    "coily"
+                  ]
+                }
+              },
+              "skin_tone": {
+                "description": "Visible skin tone: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "very_light",
+                    "light",
+                    "medium",
+                    "tan",
+                    "brown",
+                    "dark"
+                  ]
+                }
+              },
+              "will_cut_hair": {
+                "description": "Will cut or change hair: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "will_shave": {
+                "description": "Will shave or change facial hair: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "will_travel": {
+                "description": "Will travel for a shoot: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "water_scenes": {
+                "description": "Comfortable with water scenes: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "stunt_scenes": {
+                "description": "Comfortable with stunt scenes: yes only.",
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "hijab_on_camera": {
+                "description": "Hijab on camera: any of these options.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "always",
+                    "flexible",
+                    "not_applicable"
+                  ]
+                }
+              }
+            }
+          },
           "RolePatch": {
             "type": "object",
             "additionalProperties": false,
@@ -4622,6 +4990,153 @@
               "end_ms",
               "quote"
             ]
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/Role"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Clarification": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "field_path": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "source": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SourceReference"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "resolved": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "field_path",
+              "reason",
+              "source",
+              "resolved"
+            ]
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "NullableText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "Role": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "workspace_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              },
+              "headcount": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "category": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "requirements": {
+                "$ref": "#/$defs/RoleRequirements"
+              },
+              "clarifications": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Clarification"
+                }
+              },
+              "sort_order": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "row_version": {
+                "$ref": "#/$defs/RowVersion"
+              },
+              "presentation_note": {
+                "description": "Highlighted note printed on this role's last template 1.4.0 page.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "archived": {
+                "type": "boolean"
+              },
+              "cast_filters": {
+                "$ref": "#/$defs/RoleCastFilters"
+              }
+            },
+            "required": [
+              "id",
+              "workspace_id",
+              "name",
+              "headcount",
+              "category",
+              "requirements",
+              "clarifications",
+              "sort_order",
+              "row_version",
+              "archived"
+            ]
           },
           "RoleCastFilters": {
             "description": "Structured role requirements that decide which cast fit a role (cycle 11, m38). Chosen from closed options, stored library values, ranges and yes-only flags; never free text. OR within a field, AND across fields. A person whose profile lacks a filtered value does not fit. Nationality and lookalike come only from stated or supplied values and are never inferred.",
@@ -4990,153 +5505,6 @@
                 }
               }
             }
-          }
-        }
-      },
-      "outputSchema": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "request_id": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/$defs/Role"
-          },
-          "warnings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/Warning"
-            }
-          }
-        },
-        "required": [
-          "request_id",
-          "data"
-        ],
-        "$defs": {
-          "Clarification": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "field_path": {
-                "type": "string"
-              },
-              "reason": {
-                "type": "string"
-              },
-              "source": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/SourceReference"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "resolved": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "field_path",
-              "reason",
-              "source",
-              "resolved"
-            ]
-          },
-          "Id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
-          },
-          "NullableText": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "Role": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "$ref": "#/$defs/Id"
-              },
-              "workspace_id": {
-                "$ref": "#/$defs/Id"
-              },
-              "name": {
-                "type": "string"
-              },
-              "headcount": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 1
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "category": {
-                "$ref": "#/$defs/NullableText"
-              },
-              "requirements": {
-                "$ref": "#/$defs/RoleRequirements"
-              },
-              "clarifications": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Clarification"
-                }
-              },
-              "sort_order": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "row_version": {
-                "$ref": "#/$defs/RowVersion"
-              },
-              "presentation_note": {
-                "description": "Highlighted note printed on this role's last template 1.4.0 page.",
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 500
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "archived": {
-                "type": "boolean"
-              },
-              "cast_filters": {
-                "$ref": "#/$defs/RoleCastFilters"
-              }
-            },
-            "required": [
-              "id",
-              "workspace_id",
-              "name",
-              "headcount",
-              "category",
-              "requirements",
-              "clarifications",
-              "sort_order",
-              "row_version",
-              "archived"
-            ]
           },
           "RoleRequirements": {
             "type": "object",
@@ -5319,374 +5687,6 @@
               "message",
               "entity_id"
             ]
-          },
-          "RoleCastFilters": {
-            "description": "Structured role requirements that decide which cast fit a role (cycle 11, m38). Chosen from closed options, stored library values, ranges and yes-only flags; never free text. OR within a field, AND across fields. A person whose profile lacks a filtered value does not fit. Nationality and lookalike come only from stated or supplied values and are never inferred.",
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "gender": {
-                "description": "Gender: any of these options.",
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 50,
-                "uniqueItems": true,
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "female",
-                    "male"
-                  ]
-                }
-              },
-              "age": {
-                "description": "Age (years): whole-number minimum and/or maximum.",
-                "type": "object",
-                "additionalProperties": false,
-                "minProperties": 1,
-                "properties": {
-                  "min": {
-                    "anyOf": [
-                      {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 110
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "max": {
-                    "anyOf": [
-                      {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 110
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                }
-              },
-              "playing_age": {
-                "description": "Playing age: any of these options.",
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 50,
-                "uniqueItems": true,
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "baby",
-                    "kids",
-                    "child",
-                    "teen_13_17",
-                    "age_18_24",
-                    "age_25_34",
-                    "age_35_44",
-                    "age_45_54",
-                    "age_55_64",
-                    "age_65_plus"
-                  ]
-                }
-              },
-              "nationality": {
-                "description": "Nationality: any of these stored library values (get_cast_filter_options).",
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 50,
-                "uniqueItems": true,
-                "items": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 200
-                }
-              },
-              "lookalike": {
-                "description": "Lookalike: any of these stored library values (get_cast_filter_options).",
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 50,
-                "uniqueItems": true,
-                "items": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 200
-                }
-              },
-              "languages": {
-                "description": "Languages: any of these stored library values (get_cast_filter_options).",
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 50,
-                "uniqueItems": true,
-                "items": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 200
-                }
-              },
-              "dialects": {
-                "description": "Dialects: any of these options.",
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 50,
-                "uniqueItems": true,
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "najdi",
-                    "hejazi",
-                    "southern_saudi",
-                    "gulf",
-                    "egyptian",
-                    "levantine",
-                    "iraqi",
-                    "sudanese",
-                    "yemeni",
-                    "maghrebi",
-                    "modern_standard",
-                    "other"
-                  ]
-                }
-              },
-              "accents": {
-                "description": "Accents: any of these stored library values (get_cast_filter_options).",
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 50,
-                "uniqueItems": true,
-                "items": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 200
-                }
-              },
-              "skill_categories": {
-                "description": "Skills: any of these options.",
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 50,
-                "uniqueItems": true,
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "sport",
-                    "dance",
-                    "instrument",
-                    "combat",
-                    "water",
-                    "riding",
-                    "stunt",
-                    "other"
-                  ]
-                }
-              },
-              "driving": {
-                "description": "Driving: any of these options.",
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 50,
-                "uniqueItems": true,
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "car_licence",
-                    "manual",
-                    "motorbike_licence",
-                    "heavy_vehicle_licence"
-                  ]
-                }
-              },
-              "singing": {
-                "description": "Sings: yes only.",
-                "type": "boolean",
-                "enum": [
-                  true
-                ]
-              },
-              "voice_over": {
-                "description": "Does voice-over: yes only.",
-                "type": "boolean",
-                "enum": [
-                  true
-                ]
-              },
-              "height_cm": {
-                "description": "Height (cm): whole-number minimum and/or maximum.",
-                "type": "object",
-                "additionalProperties": false,
-                "minProperties": 1,
-                "properties": {
-                  "min": {
-                    "anyOf": [
-                      {
-                        "type": "integer",
-                        "minimum": 40,
-                        "maximum": 230
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "max": {
-                    "anyOf": [
-                      {
-                        "type": "integer",
-                        "minimum": 40,
-                        "maximum": 230
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                }
-              },
-              "build": {
-                "description": "Build: any of these options.",
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 50,
-                "uniqueItems": true,
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "slim",
-                    "average",
-                    "athletic",
-                    "broad",
-                    "larger"
-                  ]
-                }
-              },
-              "hair_length": {
-                "description": "Hair length: any of these options.",
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 50,
-                "uniqueItems": true,
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "bald_or_shaved",
-                    "short",
-                    "shoulder_length",
-                    "long"
-                  ]
-                }
-              },
-              "hair_colour": {
-                "description": "Hair colour: any of these options.",
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 50,
-                "uniqueItems": true,
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "black",
-                    "dark",
-                    "dark_brown",
-                    "brown",
-                    "light_brown",
-                    "blonde",
-                    "auburn",
-                    "red",
-                    "grey",
-                    "white"
-                  ]
-                }
-              },
-              "hair_texture": {
-                "description": "Hair texture: any of these options.",
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 50,
-                "uniqueItems": true,
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "straight",
-                    "wavy",
-                    "curly",
-                    "coily"
-                  ]
-                }
-              },
-              "skin_tone": {
-                "description": "Visible skin tone: any of these options.",
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 50,
-                "uniqueItems": true,
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "very_light",
-                    "light",
-                    "medium",
-                    "tan",
-                    "brown",
-                    "dark"
-                  ]
-                }
-              },
-              "will_cut_hair": {
-                "description": "Will cut or change hair: yes only.",
-                "type": "boolean",
-                "enum": [
-                  true
-                ]
-              },
-              "will_shave": {
-                "description": "Will shave or change facial hair: yes only.",
-                "type": "boolean",
-                "enum": [
-                  true
-                ]
-              },
-              "will_travel": {
-                "description": "Will travel for a shoot: yes only.",
-                "type": "boolean",
-                "enum": [
-                  true
-                ]
-              },
-              "water_scenes": {
-                "description": "Comfortable with water scenes: yes only.",
-                "type": "boolean",
-                "enum": [
-                  true
-                ]
-              },
-              "stunt_scenes": {
-                "description": "Comfortable with stunt scenes: yes only.",
-                "type": "boolean",
-                "enum": [
-                  true
-                ]
-              },
-              "hijab_on_camera": {
-                "description": "Hijab on camera: any of these options.",
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 50,
-                "uniqueItems": true,
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "always",
-                    "flexible",
-                    "not_applicable"
-                  ]
-                }
-              }
-            }
           }
         }
       },
@@ -6241,188 +6241,6 @@
               "archived"
             ]
           },
-          "RoleRequirements": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "age_range": {
-                "$ref": "#/$defs/NullableText"
-              },
-              "gender_requirement": {
-                "$ref": "#/$defs/NullableText"
-              },
-              "appearance_performance": {
-                "$ref": "#/$defs/NullableText"
-              },
-              "languages": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "accents": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "skills": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "scene_references": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "shoot_dates": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "location": {
-                "$ref": "#/$defs/NullableText"
-              },
-              "availability_requirements": {
-                "$ref": "#/$defs/NullableText"
-              },
-              "other_instructions": {
-                "$ref": "#/$defs/NullableText"
-              }
-            },
-            "required": [
-              "age_range",
-              "gender_requirement",
-              "appearance_performance",
-              "languages",
-              "accents",
-              "skills",
-              "scene_references",
-              "shoot_dates",
-              "location",
-              "availability_requirements",
-              "other_instructions"
-            ]
-          },
-          "RowVersion": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "Optimistic version from the last read of the mutated resource; stale write returns 409."
-          },
-          "SourceReference": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "asset_id": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/Id"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "page": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 1
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "paragraph": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "segment_index": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "start_ms": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "end_ms": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "quote": {
-                "$ref": "#/$defs/NullableText"
-              }
-            },
-            "required": [
-              "asset_id",
-              "page",
-              "paragraph",
-              "segment_index",
-              "start_ms",
-              "end_ms",
-              "quote"
-            ]
-          },
-          "Warning": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              },
-              "entity_id": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/Id"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            "required": [
-              "code",
-              "message",
-              "entity_id"
-            ]
-          },
           "RoleCastFilters": {
             "description": "Structured role requirements that decide which cast fit a role (cycle 11, m38). Chosen from closed options, stored library values, ranges and yes-only flags; never free text. OR within a field, AND across fields. A person whose profile lacks a filtered value does not fit. Nationality and lookalike come only from stated or supplied values and are never inferred.",
             "type": "object",
@@ -6790,6 +6608,188 @@
                 }
               }
             }
+          },
+          "RoleRequirements": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "age_range": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "gender_requirement": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "appearance_performance": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "languages": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "accents": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "skills": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "scene_references": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "shoot_dates": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "location": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "availability_requirements": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "other_instructions": {
+                "$ref": "#/$defs/NullableText"
+              }
+            },
+            "required": [
+              "age_range",
+              "gender_requirement",
+              "appearance_performance",
+              "languages",
+              "accents",
+              "skills",
+              "scene_references",
+              "shoot_dates",
+              "location",
+              "availability_requirements",
+              "other_instructions"
+            ]
+          },
+          "RowVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optimistic version from the last read of the mutated resource; stale write returns 409."
+          },
+          "SourceReference": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "asset_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "page": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "paragraph": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "segment_index": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "start_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "end_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "quote": {
+                "$ref": "#/$defs/NullableText"
+              }
+            },
+            "required": [
+              "asset_id",
+              "page",
+              "paragraph",
+              "segment_index",
+              "start_ms",
+              "end_ms",
+              "quote"
+            ]
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
           }
         }
       },
@@ -7440,36 +7440,29 @@
               "next_cursor"
             ]
           },
-          "RowVersion": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "Optimistic version from the last read of the mutated resource; stale write returns 409."
-          },
-          "Warning": {
+          "RoleFilterSummary": {
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              },
-              "entity_id": {
+              "hidden_count": {
                 "anyOf": [
                   {
-                    "$ref": "#/$defs/Id"
+                    "type": "integer",
+                    "minimum": 0
                   },
                   {
                     "type": "null"
                   }
-                ]
+                ],
+                "description": "People hidden by the role filter (first page only)."
+              },
+              "show_all": {
+                "type": "boolean"
               }
             },
             "required": [
-              "code",
-              "message",
-              "entity_id"
+              "hidden_count",
+              "show_all"
             ]
           },
           "RoleFit": {
@@ -7550,29 +7543,36 @@
               "unknown"
             ]
           },
-          "RoleFilterSummary": {
+          "RowVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optimistic version from the last read of the mutated resource; stale write returns 409."
+          },
+          "Warning": {
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "hidden_count": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
                 "anyOf": [
                   {
-                    "type": "integer",
-                    "minimum": 0
+                    "$ref": "#/$defs/Id"
                   },
                   {
                     "type": "null"
                   }
-                ],
-                "description": "People hidden by the role filter (first page only)."
-              },
-              "show_all": {
-                "type": "boolean"
+                ]
               }
             },
             "required": [
-              "hidden_count",
-              "show_all"
+              "code",
+              "message",
+              "entity_id"
             ]
           }
         }
@@ -19853,7 +19853,15 @@
                 "type": "string"
               },
               "expires_at": {
-                "$ref": "#/$defs/DateTime"
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DateTime"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null when the link never expires."
               },
               "download_enabled": {
                 "type": "boolean"
@@ -19883,6 +19891,31 @@
               },
               "created_at": {
                 "$ref": "#/$defs/DateTime"
+              },
+              "never_expires": {
+                "type": "boolean"
+              },
+              "feedback_visibility": {
+                "type": "string",
+                "enum": [
+                  "private",
+                  "shared"
+                ],
+                "description": "Private: guests see only feedback from their own link (plus the team's replies). Shared: every link of the lane."
+              },
+              "held": {
+                "type": "boolean",
+                "description": "Held links show one frozen snapshot instead of the live lane."
+              },
+              "held_snapshot_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -19894,7 +19927,11 @@
               "revoked_at",
               "latest_ready_version_id",
               "row_version",
-              "created_at"
+              "created_at",
+              "never_expires",
+              "feedback_visibility",
+              "held",
+              "held_snapshot_id"
             ]
           },
           "RowVersion": {
@@ -19987,11 +20024,32 @@
                 "maxLength": 160
               },
               "expires_at": {
-                "$ref": "#/$defs/DateTime"
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DateTime"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "At most 180 days ahead (default 30 on create). Null = never expires and needs confirm_never: true."
               },
               "download_enabled": {
                 "type": "boolean",
                 "default": true
+              },
+              "confirm_never": {
+                "type": "boolean",
+                "const": true,
+                "description": "Required with expires_at: null."
+              },
+              "feedback_visibility": {
+                "type": "string",
+                "enum": [
+                  "private",
+                  "shared"
+                ],
+                "description": "Private: guests see only feedback from their own link (plus the team's replies). Shared: every link of the lane."
               }
             },
             "required": [
@@ -20046,7 +20104,15 @@
                 "type": "string"
               },
               "expires_at": {
-                "$ref": "#/$defs/DateTime"
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DateTime"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null when the link never expires."
               },
               "download_enabled": {
                 "type": "boolean"
@@ -20076,6 +20142,31 @@
               },
               "created_at": {
                 "$ref": "#/$defs/DateTime"
+              },
+              "never_expires": {
+                "type": "boolean"
+              },
+              "feedback_visibility": {
+                "type": "string",
+                "enum": [
+                  "private",
+                  "shared"
+                ],
+                "description": "Private: guests see only feedback from their own link (plus the team's replies). Shared: every link of the lane."
+              },
+              "held": {
+                "type": "boolean",
+                "description": "Held links show one frozen snapshot instead of the live lane."
+              },
+              "held_snapshot_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -20087,7 +20178,11 @@
               "revoked_at",
               "latest_ready_version_id",
               "row_version",
-              "created_at"
+              "created_at",
+              "never_expires",
+              "feedback_visibility",
+              "held",
+              "held_snapshot_id"
             ]
           },
           "ReviewLinkCreated": {
@@ -20205,10 +20300,31 @@
                 "maxLength": 160
               },
               "expires_at": {
-                "$ref": "#/$defs/DateTime"
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DateTime"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "At most 180 days ahead (default 30 on create). Null = never expires and needs confirm_never: true."
               },
               "download_enabled": {
                 "type": "boolean"
+              },
+              "confirm_never": {
+                "type": "boolean",
+                "const": true,
+                "description": "Required with expires_at: null."
+              },
+              "feedback_visibility": {
+                "type": "string",
+                "enum": [
+                  "private",
+                  "shared"
+                ],
+                "description": "Private: guests see only feedback from their own link (plus the team's replies). Shared: every link of the lane."
               }
             },
             "required": [
@@ -20268,7 +20384,15 @@
                 "type": "string"
               },
               "expires_at": {
-                "$ref": "#/$defs/DateTime"
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DateTime"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null when the link never expires."
               },
               "download_enabled": {
                 "type": "boolean"
@@ -20298,6 +20422,31 @@
               },
               "created_at": {
                 "$ref": "#/$defs/DateTime"
+              },
+              "never_expires": {
+                "type": "boolean"
+              },
+              "feedback_visibility": {
+                "type": "string",
+                "enum": [
+                  "private",
+                  "shared"
+                ],
+                "description": "Private: guests see only feedback from their own link (plus the team's replies). Shared: every link of the lane."
+              },
+              "held": {
+                "type": "boolean",
+                "description": "Held links show one frozen snapshot instead of the live lane."
+              },
+              "held_snapshot_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -20309,7 +20458,11 @@
               "revoked_at",
               "latest_ready_version_id",
               "row_version",
-              "created_at"
+              "created_at",
+              "never_expires",
+              "feedback_visibility",
+              "held",
+              "held_snapshot_id"
             ]
           },
           "RowVersion": {
@@ -20468,7 +20621,15 @@
                 "type": "string"
               },
               "expires_at": {
-                "$ref": "#/$defs/DateTime"
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DateTime"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null when the link never expires."
               },
               "download_enabled": {
                 "type": "boolean"
@@ -20498,6 +20659,31 @@
               },
               "created_at": {
                 "$ref": "#/$defs/DateTime"
+              },
+              "never_expires": {
+                "type": "boolean"
+              },
+              "feedback_visibility": {
+                "type": "string",
+                "enum": [
+                  "private",
+                  "shared"
+                ],
+                "description": "Private: guests see only feedback from their own link (plus the team's replies). Shared: every link of the lane."
+              },
+              "held": {
+                "type": "boolean",
+                "description": "Held links show one frozen snapshot instead of the live lane."
+              },
+              "held_snapshot_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -20509,7 +20695,11 @@
               "revoked_at",
               "latest_ready_version_id",
               "row_version",
-              "created_at"
+              "created_at",
+              "never_expires",
+              "feedback_visibility",
+              "held",
+              "held_snapshot_id"
             ]
           },
           "RowVersion": {
@@ -20668,7 +20858,15 @@
                 "type": "string"
               },
               "expires_at": {
-                "$ref": "#/$defs/DateTime"
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DateTime"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null when the link never expires."
               },
               "download_enabled": {
                 "type": "boolean"
@@ -20698,6 +20896,31 @@
               },
               "created_at": {
                 "$ref": "#/$defs/DateTime"
+              },
+              "never_expires": {
+                "type": "boolean"
+              },
+              "feedback_visibility": {
+                "type": "string",
+                "enum": [
+                  "private",
+                  "shared"
+                ],
+                "description": "Private: guests see only feedback from their own link (plus the team's replies). Shared: every link of the lane."
+              },
+              "held": {
+                "type": "boolean",
+                "description": "Held links show one frozen snapshot instead of the live lane."
+              },
+              "held_snapshot_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -20709,7 +20932,11 @@
               "revoked_at",
               "latest_ready_version_id",
               "row_version",
-              "created_at"
+              "created_at",
+              "never_expires",
+              "feedback_visibility",
+              "held",
+              "held_snapshot_id"
             ]
           },
           "ReviewLinkCreated": {
@@ -39011,6 +39238,1361 @@
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_person_feedback",
+      "description": "List guest feedback on people. Everything said about each person on this lane's review links, across snapshots: comments (internal notes included, with link, snapshot and 'from an earlier version'), Like/Dislike counts and who reacted, old Maybe votes, the team's private picks and the availability answer.",
+      "operationId": "list_person_feedback",
+      "http": {
+        "method": "GET",
+        "path": "/presentation-series/{series_id}/person-feedback"
+      },
+      "capability": "workspaces.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "series_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "assignment_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "cursor": {
+            "type": "string",
+            "pattern": "^[0-9]{13}\\|[a-f0-9-]{36}$"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 100
+          }
+        },
+        "required": [
+          "series_id"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/StaffPersonFeedback"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Availability": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "requested",
+                  "available",
+                  "not_available",
+                  "checking"
+                ]
+              },
+              "note": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "requested_at": {
+                "$ref": "#/$defs/DateTime"
+              },
+              "answered_at": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DateTime"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "status",
+              "note",
+              "requested_at",
+              "answered_at",
+              "row_version"
+            ]
+          },
+          "DateTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "NullableText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "StaffAvailability": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/Availability"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "request_count": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "answered_by": {
+                    "$ref": "#/$defs/NullableText"
+                  }
+                },
+                "required": [
+                  "request_count",
+                  "answered_by"
+                ]
+              }
+            ]
+          },
+          "StaffPerson": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "assignment_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "likes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "dislikes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "old_maybe": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "reactions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "string",
+                      "enum": [
+                        "like",
+                        "dislike",
+                        "maybe"
+                      ]
+                    },
+                    "link_label": {
+                      "$ref": "#/$defs/NullableText"
+                    },
+                    "updated_at": {
+                      "$ref": "#/$defs/DateTime"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "value",
+                    "link_label",
+                    "updated_at"
+                  ]
+                }
+              },
+              "comment_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unresolved_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "my_pick": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "like",
+                      "dislike"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "picks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "string",
+                      "enum": [
+                        "like",
+                        "dislike"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "value"
+                  ]
+                }
+              },
+              "availability": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/StaffAvailability"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "assignment_id",
+              "likes",
+              "dislikes",
+              "old_maybe",
+              "reactions",
+              "comment_count",
+              "unresolved_count",
+              "my_pick",
+              "picks",
+              "availability"
+            ]
+          },
+          "StaffPersonComment": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "assignment_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "snapshot_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "snapshot_kind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "live",
+                      "rendered"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "version_no": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "from_earlier_snapshot": {
+                "type": "boolean"
+              },
+              "parent_comment_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "author_display_name": {
+                "type": "string"
+              },
+              "company": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "from_team": {
+                "type": "boolean"
+              },
+              "own": {
+                "type": "boolean"
+              },
+              "visibility": {
+                "type": "string",
+                "enum": [
+                  "internal",
+                  "external"
+                ]
+              },
+              "link_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "link_label": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "body": {
+                "type": "string"
+              },
+              "resolved": {
+                "type": "boolean"
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "created_at": {
+                "$ref": "#/$defs/DateTime"
+              },
+              "updated_at": {
+                "$ref": "#/$defs/DateTime"
+              }
+            },
+            "required": [
+              "id",
+              "assignment_id",
+              "snapshot_id",
+              "parent_comment_id",
+              "author_display_name",
+              "from_team",
+              "own",
+              "visibility",
+              "link_id",
+              "body",
+              "resolved",
+              "row_version",
+              "created_at",
+              "updated_at"
+            ]
+          },
+          "StaffPersonFeedback": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "series_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "latest_snapshot_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "comments": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/StaffPersonComment"
+                }
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/StaffPerson"
+                }
+              },
+              "page": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "next_cursor": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "next_cursor"
+                ]
+              }
+            },
+            "required": [
+              "series_id",
+              "latest_snapshot_id",
+              "comments",
+              "people",
+              "page"
+            ]
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "create_person_comment",
+      "description": "Comment on a person or reply. Adds an internal note (default) or a message guests can read about one person, or replies to a specific comment (the reply keeps its visibility and reaches the link the comment came from). Signed with the acting user's name.",
+      "operationId": "create_person_comment",
+      "http": {
+        "method": "POST",
+        "path": "/presentation-series/{series_id}/person-comments"
+      },
+      "capability": "workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "series_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          },
+          "body": {
+            "$ref": "#/$defs/StaffPersonCommentCreate"
+          }
+        },
+        "required": [
+          "series_id",
+          "idempotency_key",
+          "body"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "StaffPersonCommentCreate": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "assignment_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "body": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "visibility": {
+                "type": "string",
+                "enum": [
+                  "internal",
+                  "external"
+                ],
+                "default": "internal"
+              },
+              "parent_comment_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "assignment_id",
+              "body"
+            ],
+            "description": "A new note (internal by default) or a message to guests, or a reply to any comment (the reply keeps its visibility). Signed with your name."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/StaffPersonComment"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "DateTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "NullableText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "StaffPersonComment": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "assignment_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "snapshot_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "snapshot_kind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "live",
+                      "rendered"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "version_no": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "from_earlier_snapshot": {
+                "type": "boolean"
+              },
+              "parent_comment_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "author_display_name": {
+                "type": "string"
+              },
+              "company": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "from_team": {
+                "type": "boolean"
+              },
+              "own": {
+                "type": "boolean"
+              },
+              "visibility": {
+                "type": "string",
+                "enum": [
+                  "internal",
+                  "external"
+                ]
+              },
+              "link_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "link_label": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "body": {
+                "type": "string"
+              },
+              "resolved": {
+                "type": "boolean"
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "created_at": {
+                "$ref": "#/$defs/DateTime"
+              },
+              "updated_at": {
+                "$ref": "#/$defs/DateTime"
+              }
+            },
+            "required": [
+              "id",
+              "assignment_id",
+              "snapshot_id",
+              "parent_comment_id",
+              "author_display_name",
+              "from_team",
+              "own",
+              "visibility",
+              "link_id",
+              "body",
+              "resolved",
+              "row_version",
+              "created_at",
+              "updated_at"
+            ]
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_staff_pick",
+      "description": "Set the team's private pick. The acting user's Like/Dislike on a person (null clears it). Picks are internal: guests never see them.",
+      "operationId": "set_staff_pick",
+      "http": {
+        "method": "PUT",
+        "path": "/presentation-series/{series_id}/staff-picks"
+      },
+      "capability": "workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "series_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "body": {
+            "$ref": "#/$defs/StaffPickSet"
+          }
+        },
+        "required": [
+          "series_id",
+          "body"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "StaffPickSet": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "assignment_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "like",
+                      "dislike"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "assignment_id",
+              "value"
+            ]
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/StaffPickSet"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "StaffPickSet": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "assignment_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "like",
+                      "dislike"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "assignment_id",
+              "value"
+            ]
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "answer_availability",
+      "description": "Answer an availability question. Sets Available, Not available or Checking (with an optional note) for a person; guests of every link on the lane see it on that person.",
+      "operationId": "answer_availability",
+      "http": {
+        "method": "PUT",
+        "path": "/presentation-series/{series_id}/availability"
+      },
+      "capability": "workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "series_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "body": {
+            "$ref": "#/$defs/AvailabilityAnswer"
+          }
+        },
+        "required": [
+          "series_id",
+          "body"
+        ],
+        "$defs": {
+          "AvailabilityAnswer": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "assignment_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "available",
+                  "not_available",
+                  "checking"
+                ]
+              },
+              "note": {
+                "$ref": "#/$defs/NullableText",
+                "description": "Optional note guests see (max 1000)."
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "assignment_id",
+              "status"
+            ]
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "NullableText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/AvailabilityAnswered"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Availability": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "requested",
+                  "available",
+                  "not_available",
+                  "checking"
+                ]
+              },
+              "note": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "requested_at": {
+                "$ref": "#/$defs/DateTime"
+              },
+              "answered_at": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DateTime"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "status",
+              "note",
+              "requested_at",
+              "answered_at",
+              "row_version"
+            ]
+          },
+          "AvailabilityAnswered": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "assignment_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "availability": {
+                "$ref": "#/$defs/StaffAvailability"
+              }
+            },
+            "required": [
+              "assignment_id",
+              "availability"
+            ]
+          },
+          "DateTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "NullableText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "StaffAvailability": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/Availability"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "request_count": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "answered_by": {
+                    "$ref": "#/$defs/NullableText"
+                  }
+                },
+                "required": [
+                  "request_count",
+                  "answered_by"
+                ]
+              }
+            ]
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "hold_review_link",
+      "description": "Hold or release a review link. Hold captures the lane now and keeps guests on that snapshot while you keep editing; release shows the live lane again.",
+      "operationId": "hold_review_link",
+      "http": {
+        "method": "POST",
+        "path": "/review-links/{review_link_id}/hold"
+      },
+      "capability": "review_links.manage",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "review_link_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "body": {
+            "$ref": "#/$defs/ReviewLinkHold"
+          }
+        },
+        "required": [
+          "review_link_id",
+          "body"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "ReviewLinkHold": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "held": {
+                "type": "boolean"
+              },
+              "row_version": {
+                "$ref": "#/$defs/RowVersion"
+              }
+            },
+            "required": [
+              "held",
+              "row_version"
+            ],
+            "description": "Hold freezes what guests see on the current moment; release shows the live lane again."
+          },
+          "RowVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optimistic version from the last read of the mutated resource; stale write returns 409."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/ReviewLink"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "DateTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "ReviewLink": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "series_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "label": {
+                "type": "string"
+              },
+              "expires_at": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DateTime"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null when the link never expires."
+              },
+              "download_enabled": {
+                "type": "boolean"
+              },
+              "revoked_at": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DateTime"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "latest_ready_version_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "$ref": "#/$defs/RowVersion"
+              },
+              "created_at": {
+                "$ref": "#/$defs/DateTime"
+              },
+              "never_expires": {
+                "type": "boolean"
+              },
+              "feedback_visibility": {
+                "type": "string",
+                "enum": [
+                  "private",
+                  "shared"
+                ],
+                "description": "Private: guests see only feedback from their own link (plus the team's replies). Shared: every link of the lane."
+              },
+              "held": {
+                "type": "boolean",
+                "description": "Held links show one frozen snapshot instead of the live lane."
+              },
+              "held_snapshot_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "series_id",
+              "label",
+              "expires_at",
+              "download_enabled",
+              "revoked_at",
+              "latest_ready_version_id",
+              "row_version",
+              "created_at",
+              "never_expires",
+              "feedback_visibility",
+              "held",
+              "held_snapshot_id"
+            ]
+          },
+          "RowVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optimistic version from the last read of the mutated resource; stale write returns 409."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": false
       }

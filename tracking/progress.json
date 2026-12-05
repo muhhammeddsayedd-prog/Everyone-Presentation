@@ -5330,7 +5330,8 @@
     "2026-12-03 cycle12/home: Home dashboard + onboarding implemented_unverified (local/fixture). m40 user_onboarding replica 20/20, NOT applied. Handoff tracking/handoffs/2026-12-03-cycle12-home-onboarding.md.",
     "2026-12-03 cycle11/slide-editor: Brief/Project sheets redesigned (e2e 56/56); m37 template 1.4.4 + m37b review_fit grant applied live (history 82); worker dpl_nSBQnzvP native a79fc0fb; default 1.4.4; slides preview dpl_6amr3H5h Generate on. implemented_unverified until a signed-in Generate is observed. Handoff tracking/handoffs/2026-12-03-cycle11-sheets-and-generate.md.",
     "2026-12-04 cycle11/slide-editor: slide selection, action bars and Copies (m41 + template 1.4.5) released 2026-12-04 (m41/m41b history 84, worker dpl_9WMANHpL, default 1.4.5, slides preview dpl_FuPWjy2V); signed-in check pending. Handoff tracking/handoffs/2026-12-04-cycle11-copies.md.",
-    "2026-12-05 cycle12/share-live-invite: Phase 1 guest link reliability (m42 local) done; phases 2-5 in progress. Handoff tracking/handoffs/2026-12-05-cycle12-share-live-invite.md."
+    "2026-12-05 cycle12/share-live-invite: Phase 1 guest link reliability (m42 local) done; phases 2-5 in progress. Handoff tracking/handoffs/2026-12-05-cycle12-share-live-invite.md.",
+    "2026-12-05 cycle12/share-live-invite: Phase 2 person feedback + live link (m43/m44 local) done."
   ],
   "historical_checkpoint_before_production39": {
     "milestone": "M07",
@@ -16683,7 +16684,21 @@
         "hosted": "not applied"
       },
       "2_feedback_live_link": {
-        "status": "not_started"
+        "status": "implemented_unverified",
+        "migrations": [
+          "supabase/migrations/20261205110000_m43_live_snapshots_person_feedback.sql (local replica only)",
+          "supabase/migrations/20261205120000_m44_live_links_person_operations.sql (local replica only)"
+        ],
+        "tests": {
+          "db_m43_m44": "36/36",
+          "person_feedback_http": "5/5",
+          "unit": "676/677 (auth-sign-in pre-existing)",
+          "central": "228/228",
+          "contracts": "13/13",
+          "parity": "PASS (131 tools)",
+          "e2e": "103/103 slide-editor+guest+m06+share-drawer"
+        },
+        "hosted": "not applied"
       },
       "3_packaging": {
         "status": "not_started"

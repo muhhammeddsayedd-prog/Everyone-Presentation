@@ -35,7 +35,7 @@ test('sharing keeps the same create request through lost acknowledgement and den
   await expect(page.getByLabel('New review URL', { exact: true })).toHaveValue(new RegExp(`/r/${'d'.repeat(43)}$`));
   expect(allocations).toBe(1); expect(attempts).toHaveLength(3);
   expect(attempts[0]).toEqual(attempts[1]); expect(attempts[0]).toEqual(attempts[2]);
-  expect(attempts[0].body).toEqual({ series_id: snapshot.series_id, label: '', download_enabled: true });
+  expect(attempts[0].body).toEqual({ series_id: snapshot.series_id, label: '', download_enabled: true, feedback_visibility: 'private' });
 });
 
 test('guest frame retry and PDF acknowledgement retain context and download disable keeps viewing', async ({ page }) => {
@@ -49,7 +49,7 @@ test('guest frame retry and PDF acknowledgement retain context and download disa
     const request = route.request(), path = new URL(request.url()).pathname;
     const ok = (data: unknown) => route.fulfill({ json: { data, request_id: 'synthetic-export' } });
     if (path === '/api/v1/review/open' || path === '/api/v1/review/session') return ok({ expires_at: '2026-11-29T00:00:00Z', series_id: snapshot.series_id, version_id: snapshot.version_id, download_enabled: downloadEnabled, display_name: null, guest_session_id: sessionId });
-    if (path === '/api/v1/review/presentation') return ok({ id: snapshot.version_id, series_id: snapshot.series_id, version_no: 1, title: snapshot.cover.title, output_type: 'selection',
+    if ((path === '/api/v1/review/presentation' || path === '/api/v1/review/live')) return ok({ id: snapshot.version_id, series_id: snapshot.series_id, version_no: 1, title: snapshot.cover.title, output_type: 'selection',
       status: 'ready', slides: snapshot.slides, cover: snapshot.cover, template_version: '1.1.0', template_content_hash: snapshot.template.content_sha256, created_at: snapshot.created_at, download_enabled: downloadEnabled });
     if (path.endsWith('/feedback')) return ok({ version_id: snapshot.version_id, comments: [], preferences: [], page: { next_cursor: null } });
     if (path.endsWith('/content')) {

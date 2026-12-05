@@ -96,11 +96,12 @@ test('adding in the Selection picks the person; the picker offers people already
   expect(model.errors).toEqual([]);
 });
 
-test('Share opens the link popup for this presentation; without a saved version it says to generate first', async ({ page }) => {
+test('Share opens the link popup for this presentation; a lane without sharing yet offers to start, no Generate needed', async ({ page }) => {
   const model = await studio(page, { series: true }); await page.goto(lane('shortlist'));
   await (await shareMenu(page, 'Cast Shortlist')).getByRole('button', { name: /^Review link/ }).click();
   const share = page.getByRole('dialog', { name: 'Share the Cast Shortlist' });
-  await expect(share.getByRole('heading', { name: 'Nothing to share yet' })).toBeVisible();
+  await expect(share.getByRole('heading', { name: 'Ready to share' })).toBeVisible();
+  await expect(share.getByRole('button', { name: 'Start sharing' })).toBeEnabled();
   await share.getByRole('button', { name: 'Done' }).click();
   await tabs(page).getByRole('link', { name: /Selection/ }).click();
   const menu = await shareMenu(page, 'Cast Selection');
@@ -116,12 +117,12 @@ test('Share opens the link popup for this presentation; without a saved version 
 
 test('guest feedback shows on the cards of the shared presentation, and comments open from the card', async ({ page }) => {
   const model = await studio(page, { series: true }); await page.goto(lane('selection')); await openSlot(page, /Father/);
-  await expect(page.getByLabel(`Guest feedback on ${NAMES[0]}`)).toContainText('Preferred · 2');
+  await expect(page.getByLabel(`Guest feedback on ${NAMES[0]}`)).toContainText('Like · 2');
   await card(page, NAMES[0]).click();
-  await page.getByRole('toolbar', { name: `Actions for ${NAMES[0]}, Father` }).getByRole('button', { name: /Guest comments \(1\)/ }).click();
-  const thread = page.getByRole('dialog', { name: /Guest comments/ });
+  await page.getByRole('toolbar', { name: `Actions for ${NAMES[0]}, Father` }).getByRole('button', { name: /Guest feedback \(1\)/ }).click();
+  const thread = page.getByRole('dialog', { name: /Guest feedback/ });
   await expect(thread.getByText('Love the energy.')).toBeVisible();
-  await thread.getByRole('textbox').fill('Checking availability.'); await thread.getByRole('button', { name: 'Add note' }).click();
+  await thread.getByRole('textbox', { name: 'Message' }).fill('Checking availability.'); await thread.getByRole('button', { name: 'Add note' }).click();
   await expect.poll(() => model.comments.length).toBe(2);
   // Hiding feedback takes the badges off the cards.
   const menu = await shareMenu(page, 'Cast Selection');

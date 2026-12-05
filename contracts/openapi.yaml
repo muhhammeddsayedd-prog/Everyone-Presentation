@@ -14350,6 +14350,1217 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CopyUngroup'
+  /presentation-series/{series_id}/person-feedback:
+    get:
+      operationId: list_person_feedback
+      summary: List guest feedback on people
+      tags:
+      - feedback
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/StaffPersonFeedback'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.read
+      x-mcp-exposed: true
+      x-shared-service-operation: list_person_feedback
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: assignment_id
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^[0-9]{13}\|[a-f0-9-]{36}$
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 100
+      description: 'Everything said about each person on this lane''s review links, across snapshots: comments (internal notes included, with
+        link, snapshot and ''from an earlier version''), Like/Dislike counts and who reacted, old Maybe votes, the team''s private picks and the
+        availability answer.'
+  /presentation-series/{series_id}/person-comments:
+    post:
+      operationId: create_person_comment
+      summary: Comment on a person or reply
+      tags:
+      - feedback
+      responses:
+        '201':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/StaffPersonComment'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.write
+      x-mcp-exposed: true
+      x-shared-service-operation: create_person_comment
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffPersonCommentCreate'
+      description: Adds an internal note (default) or a message guests can read about one person, or replies to a specific comment (the reply
+        keeps its visibility and reaches the link the comment came from). Signed with the acting user's name.
+  /presentation-series/{series_id}/staff-picks:
+    put:
+      operationId: set_staff_pick
+      summary: Set the team's private pick
+      tags:
+      - feedback
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/StaffPickSet'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.write
+      x-mcp-exposed: true
+      x-shared-service-operation: set_staff_pick
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffPickSet'
+      description: 'The acting user''s Like/Dislike on a person (null clears it). Picks are internal: guests never see them.'
+  /presentation-series/{series_id}/availability:
+    put:
+      operationId: answer_availability
+      summary: Answer an availability question
+      tags:
+      - feedback
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/AvailabilityAnswered'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.write
+      x-mcp-exposed: true
+      x-shared-service-operation: answer_availability
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvailabilityAnswer'
+      description: Sets Available, Not available or Checking (with an optional note) for a person; guests of every link on the lane see it on
+        that person.
+  /review-links/{review_link_id}/hold:
+    post:
+      operationId: hold_review_link
+      summary: Hold or release a review link
+      tags:
+      - feedback
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ReviewLink'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: review_links.manage
+      x-mcp-exposed: true
+      x-shared-service-operation: hold_review_link
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: review_link_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewLinkHold'
+      description: Hold captures the lane now and keeps guests on that snapshot while you keep editing; release shows the live lane again.
+  /review/reopen:
+    post:
+      operationId: guest_reopen
+      summary: Reopen an ended guest session
+      tags:
+      - review
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/GuestAccess'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-mcp-exposed: false
+      security:
+      - ReviewSession: []
+      parameters: []
+      x-browser-cookie-adapter: eps_review_<guest_session_id without dashes>; HttpOnly; SameSite=Strict; Path=/api/v1/review; Secure on HTTPS;
+        expires no later than session/link
+      description: 'Browser only: reopens the same link from the HttpOnly reopen cookie of the ended session (X-Review-Context).'
+  /review/reviewer:
+    post:
+      operationId: guest_claim_reviewer
+      summary: Remember this reviewer
+      tags:
+      - review
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/GuestAccess'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-mcp-exposed: false
+      security:
+      - ReviewSession: []
+      parameters: []
+      x-browser-cookie-adapter: eps_review_<guest_session_id without dashes>; HttpOnly; SameSite=Strict; Path=/api/v1/review; Secure on HTTPS;
+        expires no later than session/link
+      description: Binds the browser's reviewer key (X-Review-Reviewer) to the session so reactions, comments and the name carry across reopened
+        sessions.
+  /review/live:
+    get:
+      operationId: guest_get_live_presentation
+      summary: Open the live presentation
+      tags:
+      - review
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    anyOf:
+                    - $ref: '#/components/schemas/LivePresentation'
+                    - type: 'null'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-mcp-exposed: false
+      security:
+      - ReviewSession: []
+      parameters: []
+      x-browser-cookie-adapter: eps_review_<guest_session_id without dashes>; HttpOnly; SameSite=Strict; Path=/api/v1/review; Secure on HTTPS;
+        expires no later than session/link
+      description: The lane as it is now (or the held snapshot), with person keys and what the guest sees about each person; null while nothing
+        can be shown yet.
+  /review/snapshots/{snapshot_id}/people-feedback:
+    get:
+      operationId: guest_list_person_feedback
+      summary: Guest feedback on people
+      tags:
+      - review
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/PersonFeedbackPage'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-mcp-exposed: false
+      security:
+      - ReviewSession: []
+      parameters:
+      - name: snapshot_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^[0-9]{13}\|[a-f0-9-]{36}$
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+      x-browser-cookie-adapter: eps_review_<guest_session_id without dashes>; HttpOnly; SameSite=Strict; Path=/api/v1/review; Secure on HTTPS;
+        expires no later than session/link
+      description: Comments visible to this link on the people of the snapshot, oldest first, with each person's counts.
+  /review/snapshots/{snapshot_id}/people/{person_key}/reaction:
+    put:
+      operationId: guest_react
+      summary: Like or dislike a person
+      tags:
+      - review
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/GuestPerson'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-mcp-exposed: false
+      security:
+      - ReviewSession: []
+      parameters:
+      - name: snapshot_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: person_key
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{32}$
+          description: Opaque person key for this link (HMAC of link and assignment); never an internal id.
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-browser-cookie-adapter: eps_review_<guest_session_id without dashes>; HttpOnly; SameSite=Strict; Path=/api/v1/review; Secure on HTTPS;
+        expires no later than session/link
+      description: One reaction per reviewer per person (Like and Dislike are exclusive; null clears).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestReaction'
+  /review/snapshots/{snapshot_id}/people/{person_key}/comments:
+    post:
+      operationId: guest_comment_on_person
+      summary: Comment on a person
+      tags:
+      - review
+      responses:
+        '201':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/PersonComment'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-mcp-exposed: false
+      security:
+      - ReviewSession: []
+      parameters:
+      - name: snapshot_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: person_key
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{32}$
+          description: Opaque person key for this link (HMAC of link and assignment); never an internal id.
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-browser-cookie-adapter: eps_review_<guest_session_id without dashes>; HttpOnly; SameSite=Strict; Path=/api/v1/review; Secure on HTTPS;
+        expires no later than session/link
+      description: A comment or a reply to a visible comment on this person.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonCommentCreate'
+  /review/snapshots/{snapshot_id}/people/{person_key}/availability:
+    post:
+      operationId: guest_request_availability
+      summary: Ask whether a person is available
+      tags:
+      - review
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/AvailabilityResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-mcp-exposed: false
+      security:
+      - ReviewSession: []
+      parameters:
+      - name: snapshot_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: person_key
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{32}$
+          description: Opaque person key for this link (HMAC of link and assignment); never an internal id.
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-browser-cookie-adapter: eps_review_<guest_session_id without dashes>; HttpOnly; SameSite=Strict; Path=/api/v1/review; Secure on HTTPS;
+        expires no later than session/link
+      description: Asks the team; the answer appears on the person.
+  /review/person-comments/{comment_id}:
+    patch:
+      operationId: guest_edit_person_comment
+      summary: Edit your comment
+      tags:
+      - review
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/PersonComment'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-mcp-exposed: false
+      security:
+      - ReviewSession: []
+      parameters:
+      - name: comment_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-browser-cookie-adapter: eps_review_<guest_session_id without dashes>; HttpOnly; SameSite=Strict; Path=/api/v1/review; Secure on HTTPS;
+        expires no later than session/link
+      description: Edits a comment this reviewer wrote.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonCommentPatch'
 components:
   securitySchemes:
     InternalBearer:
@@ -15737,7 +16948,7 @@ components:
         internal_notes:
           $ref: '#/components/schemas/NullableText'
         portrait_asset_id:
-          anyOf: &id030
+          anyOf: &id032
           - $ref: '#/components/schemas/Id'
           - type: 'null'
           description: 'Project presentation picture: a ready extracted frame or archive photo asset of this person. Library edits never change
@@ -16505,7 +17716,7 @@ components:
           type: boolean
         template_key: *id008
         template_version: *id008
-        template_content_sha256: &id031
+        template_content_sha256: &id033
           type: string
           pattern: ^[a-f0-9]{64}$
         font_key: *id008
@@ -16789,8 +18000,11 @@ components:
         series_id:
           $ref: '#/components/schemas/Id'
         version_no:
-          type: integer
-          minimum: 1
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+          description: Null for a live snapshot.
         title:
           type: string
         output_type:
@@ -16805,7 +18019,7 @@ components:
         slides:
           type: array
           items:
-            $ref: '#/components/schemas/VersionSlide'
+            $ref: '#/components/schemas/GuestVersionSlide'
         created_at:
           $ref: '#/components/schemas/DateTime'
         download_enabled:
@@ -16817,6 +18031,9 @@ components:
         template_content_hash:
           type: string
           pattern: ^[a-f0-9]{64}$
+        live:
+          type: boolean
+          description: True when this is the live lane (no version number).
       required:
       - id
       - series_id
@@ -16830,6 +18047,7 @@ components:
       - cover
       - template_version
       - template_content_hash
+      - live
       description: Closed external projection from the exact immutable external-audience version. Frozen branding is included; private render
         destinations, internal notes and review diagnostics are excluded.
     PdfDownload:
@@ -16982,7 +18200,11 @@ components:
         label:
           type: string
         expires_at:
-          $ref: '#/components/schemas/DateTime'
+          anyOf:
+          - &id029
+            $ref: '#/components/schemas/DateTime'
+          - type: 'null'
+          description: Null when the link never expires.
         download_enabled:
           type: boolean
         revoked_at:
@@ -16997,6 +18219,21 @@ components:
           $ref: '#/components/schemas/RowVersion'
         created_at:
           $ref: '#/components/schemas/DateTime'
+        never_expires:
+          type: boolean
+        feedback_visibility: &id030
+          type: string
+          enum:
+          - private
+          - shared
+          description: 'Private: guests see only feedback from their own link (plus the team''s replies). Shared: every link of the lane.'
+        held:
+          type: boolean
+          description: Held links show one frozen snapshot instead of the live lane.
+        held_snapshot_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
       required:
       - id
       - series_id
@@ -17007,6 +18244,10 @@ components:
       - latest_ready_version_id
       - row_version
       - created_at
+      - never_expires
+      - feedback_visibility
+      - held
+      - held_snapshot_id
     ReviewLinkCreated:
       type: object
       additionalProperties: false
@@ -17033,10 +18274,18 @@ components:
           type: string
           maxLength: 160
         expires_at:
-          $ref: '#/components/schemas/DateTime'
+          anyOf:
+          - *id029
+          - type: 'null'
+          description: 'At most 180 days ahead (default 30 on create). Null = never expires and needs confirm_never: true.'
         download_enabled:
           type: boolean
           default: true
+        confirm_never:
+          type: boolean
+          const: true
+          description: 'Required with expires_at: null.'
+        feedback_visibility: *id030
       required:
       - series_id
     ReviewLinkPatch:
@@ -17049,9 +18298,17 @@ components:
           type: string
           maxLength: 160
         expires_at:
-          $ref: '#/components/schemas/DateTime'
+          anyOf:
+          - *id029
+          - type: 'null'
+          description: 'At most 180 days ahead (default 30 on create). Null = never expires and needs confirm_never: true.'
         download_enabled:
           type: boolean
+        confirm_never:
+          type: boolean
+          const: true
+          description: 'Required with expires_at: null.'
+        feedback_visibility: *id030
       required:
       - row_version
     GuestAccess:
@@ -17075,6 +18332,7 @@ components:
           $ref: '#/components/schemas/NullableText'
         guest_session_id:
           $ref: '#/components/schemas/Id'
+        feedback_visibility: *id030
       required:
       - access_token
       - expires_at
@@ -17384,12 +18642,12 @@ components:
           description: 'Present on a succeeded candidate_scan: the person and the project row the upload produced (workspace_candidate_id is null
             for a re-scan) and the recorded outcomes (null for jobs finished before outcomes were recorded).'
           properties:
-            candidate_id: &id029
+            candidate_id: &id031
               $ref: '#/components/schemas/Id'
-            candidate_media_id: *id029
-            workspace_candidate_id: &id042
-              anyOf: *id030
-            candidate_outcome: &id044
+            candidate_media_id: *id031
+            workspace_candidate_id: &id044
+              anyOf: *id032
+            candidate_outcome: &id046
               anyOf:
               - type: string
                 enum:
@@ -17399,7 +18657,7 @@ components:
               - type: 'null'
               description: 'What processing did, recorded by the save step: created a new person, added a tape to the existing person, or re-scanned
                 a stored tape. null = unknown (finished before outcomes were recorded, or not finished).'
-            membership_outcome: &id045
+            membership_outcome: &id047
               anyOf:
               - type: string
                 enum:
@@ -17949,7 +19207,7 @@ components:
       properties:
         key: *id008
         version: *id008
-        content_sha256: *id031
+        content_sha256: *id033
         font_key: *id008
       required:
       - key
@@ -17962,7 +19220,7 @@ components:
       properties:
         asset_id: *id008
         source_asset_id: *id008
-        timestamp_ms: &id033
+        timestamp_ms: &id035
           type: integer
           minimum: 0
         width:
@@ -17971,7 +19229,7 @@ components:
         height:
           type: integer
           minimum: 1
-        sha256: *id031
+        sha256: *id033
       required:
       - asset_id
       - source_asset_id
@@ -17992,13 +19250,13 @@ components:
           anyOf:
           - *id008
           - type: 'null'
-        role_name: &id032
+        role_name: &id034
           type: string
         slot_id:
           anyOf:
           - *id008
           - type: 'null'
-        slot_label: *id032
+        slot_label: *id034
         assignment_id:
           anyOf:
           - *id008
@@ -18044,7 +19302,7 @@ components:
           - type: 'null'
         requirements:
           $ref: '#/components/schemas/RoleRequirements'
-        provisional: &id034
+        provisional: &id036
           type: boolean
         fields:
           $ref: '#/components/schemas/ReviewFields'
@@ -18088,7 +19346,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        slide_index: *id033
+        slide_index: *id035
         field: *id008
         axis:
           type: string
@@ -18115,7 +19373,7 @@ components:
           - failed
         input_fingerprint:
           anyOf:
-          - *id031
+          - *id033
           - type: 'null'
         measured_at:
           anyOf:
@@ -18140,12 +19398,12 @@ components:
       type: object
       additionalProperties: false
       properties:
-        project_name: *id032
+        project_name: *id034
         client_name:
           anyOf:
-          - *id032
+          - *id034
           - type: 'null'
-        title: *id032
+        title: *id034
         output_type:
           type: string
           enum:
@@ -18177,7 +19435,7 @@ components:
       additionalProperties: false
       properties:
         series_id: *id008
-        expected_input_fingerprint: *id031
+        expected_input_fingerprint: *id033
       required:
       - series_id
       - expected_input_fingerprint
@@ -18206,12 +19464,12 @@ components:
           uniqueItems: true
           maxItems: 1000
           items: *id008
-        main_count: *id033
-        shortlist_count: *id033
-        can_undo: *id034
+        main_count: *id035
+        shortlist_count: *id035
+        can_undo: *id036
         unavailable_reason:
           anyOf:
-          - *id032
+          - *id034
           - type: 'null'
       required:
       - workspace_id
@@ -18368,7 +19626,7 @@ components:
           - not_captured
         original_text:
           anyOf:
-          - &id035
+          - &id037
             type: string
             minLength: 1
             maxLength: 200000
@@ -18389,7 +19647,7 @@ components:
           const: source_transcript
         source_sha256:
           anyOf:
-          - &id036
+          - &id038
             type: string
             pattern: ^[a-f0-9]{64}$
           - type: 'null'
@@ -18432,8 +19690,8 @@ components:
           - status
         then:
           properties:
-            original_text: *id035
-            source_sha256: *id036
+            original_text: *id037
+            source_sha256: *id038
         else:
           properties:
             original_text:
@@ -18478,35 +19736,35 @@ components:
       type: object
       additionalProperties: false
       properties:
-        workspace_id: &id038
+        workspace_id: &id040
           type: string
           format: uuid
           pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
-        row_version: &id039
+        row_version: &id041
           type: integer
           minimum: 1
           maximum: 9007199254740991
-        draft_revision: &id037
+        draft_revision: &id039
           type: integer
           minimum: 0
           maximum: 9007199254740991
-        roles_needing_clarification: *id037
-        project_candidate_count: *id037
+        roles_needing_clarification: *id039
+        project_candidate_count: *id039
         unreviewed_candidate_count:
           anyOf:
-          - *id037
+          - *id039
           - type: 'null'
-        open_slot_count: *id037
+        open_slot_count: *id039
         assignment_count:
           type: object
           additionalProperties: false
           properties:
-            selection: *id037
-            shortlist: *id037
+            selection: *id039
+            shortlist: *id039
             final:
               description: Picked Main and Backup assignments (Final lane). Null when the database predates the lanes migration (m39).
               anyOf:
-              - *id037
+              - *id039
               - type: 'null'
           required:
           - selection
@@ -18519,14 +19777,14 @@ components:
             type: object
             additionalProperties: false
             properties:
-              series_id: *id038
+              series_id: *id040
               output_type:
                 enum:
                 - selection
                 - shortlist
                 - final
                 type: string
-              version_no: *id039
+              version_no: *id041
             required:
             - series_id
             - output_type
@@ -18578,7 +19836,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        version_id: &id040
+        version_id: &id042
           type: string
           format: uuid
           pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
@@ -18589,7 +19847,7 @@ components:
             type: object
             additionalProperties: false
             properties:
-              version_slide_id: *id040
+              version_slide_id: *id042
               preferred:
                 type: integer
                 minimum: 0
@@ -18631,7 +19889,7 @@ components:
           type: string
           minLength: 1
           maxLength: 500
-        presentation_type: &id041
+        presentation_type: &id043
           type: string
           enum:
           - casting
@@ -18668,7 +19926,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        key: *id041
+        key: *id043
         label:
           type: string
         status:
@@ -19028,15 +20286,15 @@ components:
           - type: object
             additionalProperties: false
             properties:
-              photo_id: *id029
-              asset_id: *id029
-              thumb_asset_id: *id029
+              photo_id: *id031
+              asset_id: *id031
+              thumb_asset_id: *id031
             required:
             - photo_id
             - asset_id
             - thumb_asset_id
           - type: 'null'
-        portrait_frame_asset_id: *id042
+        portrait_frame_asset_id: *id044
         processing:
           type: boolean
           description: A new introduction for this person is still being processed.
@@ -19045,7 +20303,7 @@ components:
           - type: object
             additionalProperties: false
             properties:
-              workspace_candidate_id: *id029
+              workspace_candidate_id: *id031
               state:
                 type: string
                 enum:
@@ -19086,9 +20344,9 @@ components:
       additionalProperties: false
       description: One of the caller's candidate video uploads in a project, with its processing state.
       properties:
-        upload_id: *id029
-        workspace_id: *id029
-        asset_id: *id029
+        upload_id: *id031
+        workspace_id: *id031
+        asset_id: *id031
         filename:
           anyOf:
           - type: string
@@ -19098,8 +20356,8 @@ components:
           minimum: 1
         mime_type:
           type: string
-        target_candidate_id: *id042
-        created_at: &id043
+        target_candidate_id: *id044
+        created_at: &id045
           $ref: '#/components/schemas/DateTime'
         upload_status:
           type: string
@@ -19123,7 +20381,7 @@ components:
           - type: object
             additionalProperties: false
             properties:
-              id: *id029
+              id: *id031
               status:
                 type: string
                 enum:
@@ -19143,7 +20401,7 @@ components:
                 type: boolean
               row_version:
                 $ref: '#/components/schemas/RowVersion'
-              updated_at: *id043
+              updated_at: *id045
             required:
             - id
             - status
@@ -19153,10 +20411,10 @@ components:
             - row_version
             - updated_at
           - type: 'null'
-        candidate_id: *id042
-        workspace_candidate_id: *id042
-        candidate_outcome: *id044
-        membership_outcome: *id045
+        candidate_id: *id044
+        workspace_candidate_id: *id044
+        candidate_outcome: *id046
+        membership_outcome: *id047
       required:
       - upload_id
       - workspace_id
@@ -19179,8 +20437,8 @@ components:
       description: A legacy project row with nothing chosen and the default it would receive (newest ready introduction, its frames, cover photo
         else first frame).
       properties:
-        workspace_candidate_id: *id029
-        candidate_id: *id029
+        workspace_candidate_id: *id031
+        candidate_id: *id031
         row_version:
           $ref: '#/components/schemas/RowVersion'
         reason:
@@ -19193,13 +20451,13 @@ components:
           - type: object
             additionalProperties: false
             properties:
-              selected_candidate_media_id: *id042
+              selected_candidate_media_id: *id044
               selected_frame_asset_ids:
                 type: array
-                items: *id029
+                items: *id031
                 maxItems: 3
                 uniqueItems: true
-              portrait_asset_id: *id042
+              portrait_asset_id: *id044
               portrait_source:
                 anyOf:
                 - type: string
@@ -19231,7 +20489,7 @@ components:
             type: object
             additionalProperties: false
             properties:
-              workspace_candidate_id: *id029
+              workspace_candidate_id: *id031
               row_version:
                 $ref: '#/components/schemas/RowVersion'
             required:
@@ -19254,7 +20512,7 @@ components:
             type: object
             additionalProperties: false
             properties:
-              workspace_candidate_id: *id029
+              workspace_candidate_id: *id031
               reason:
                 type: string
                 enum:
@@ -19798,7 +21056,7 @@ components:
           maximum: 9
         position_note:
           anyOf:
-          - &id046
+          - &id048
             type: string
           - type: 'null'
         attribute:
@@ -19820,7 +21078,7 @@ components:
           - piercings
         suggested_value:
           type: string
-          enum: &id047
+          enum: &id049
           - age_18_24
           - age_25_34
           - age_35_44
@@ -19895,7 +21153,7 @@ components:
           - high
         evidence:
           anyOf:
-          - *id046
+          - *id048
           - type: 'null'
         status:
           type: string
@@ -19907,12 +21165,12 @@ components:
         override_value:
           anyOf:
           - type: string
-            enum: *id047
+            enum: *id049
           - type: 'null'
         effective_value:
           anyOf:
           - type: string
-            enum: *id047
+            enum: *id049
           - type: 'null'
         reviewed_by:
           anyOf:
@@ -19962,7 +21220,7 @@ components:
           - type: 'null'
         frame_timestamp_ms:
           anyOf:
-          - &id048
+          - &id050
             type: integer
             minimum: 0
           - type: 'null'
@@ -19994,10 +21252,10 @@ components:
           - type: 'null'
         quality_note:
           anyOf:
-          - *id046
+          - *id048
           - type: 'null'
-        model: *id046
-        prompt_version: *id046
+        model: *id048
+        prompt_version: *id048
         analyzed_at:
           $ref: '#/components/schemas/DateTime'
         row_version:
@@ -20045,11 +21303,11 @@ components:
                     - archive_import
                   source_project:
                     anyOf:
-                    - *id046
+                    - *id048
                     - type: 'null'
                   source_id:
                     anyOf:
-                    - *id046
+                    - *id048
                     - type: 'null'
                   imported_at:
                     anyOf:
@@ -20062,38 +21320,38 @@ components:
                 - imported_at
               name_ar:
                 anyOf:
-                - *id046
+                - *id048
                 - type: 'null'
-              talent_type: *id046
+              talent_type: *id048
               look:
                 anyOf:
-                - *id046
+                - *id048
                 - type: 'null'
               skin_tone:
                 anyOf:
-                - *id046
+                - *id048
                 - type: 'null'
               playing_age:
                 type: array
-                items: *id046
+                items: *id048
               hair_length:
                 type: array
-                items: *id046
+                items: *id048
               hair_texture:
                 type: array
-                items: *id046
+                items: *id048
               hair_colour:
                 type: array
-                items: *id046
+                items: *id048
               hair_style:
                 type: array
-                items: *id046
+                items: *id048
               hair_colouring:
                 type: array
-                items: *id046
+                items: *id048
               tags:
                 type: array
-                items: *id046
+                items: *id048
             required:
             - source
             - name_ar
@@ -20124,9 +21382,9 @@ components:
                   - languages
                 value:
                   anyOf:
-                  - *id046
+                  - *id048
                   - type: array
-                    items: *id046
+                    items: *id048
                   - type: 'null'
                 source:
                   anyOf:
@@ -20583,7 +21841,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        total: *id048
+        total: *id050
         filters:
           type: object
           additionalProperties: false
@@ -20592,12 +21850,12 @@ components:
               type: object
               additionalProperties:
                 type: array
-                items: *id046
+                items: *id048
             include_unknown:
               type: boolean
             q:
               anyOf:
-              - *id046
+              - *id048
               - type: 'null'
             search:
               type: object
@@ -20652,22 +21910,22 @@ components:
                 - water_scenes
                 - stunt_scenes
                 - hijab_on_camera
-              matched: *id048
-              unknown: *id048
+              matched: *id050
+              unknown: *id050
               values:
                 type: array
                 items:
                   type: object
                   additionalProperties: false
                   properties:
-                    value: *id046
-                    count: *id048
+                    value: *id048
+                    count: *id050
                   required:
                   - value
                   - count
               selected:
                 type: array
-                items: *id046
+                items: *id048
             required:
             - key
             - matched
@@ -20732,9 +21990,9 @@ components:
         spend_cap_cents:
           type: integer
           minimum: 1
-        spent_micro_usd: *id048
-        model: *id046
-        prompt_version: *id046
+        spent_micro_usd: *id050
+        model: *id048
+        prompt_version: *id048
         created_at:
           $ref: '#/components/schemas/DateTime'
         updated_at:
@@ -20749,14 +22007,14 @@ components:
           type: object
           additionalProperties: false
           properties:
-            total: *id048
-            pending: *id048
-            queued: *id048
-            succeeded: *id048
-            failed: *id048
-            skipped: *id048
-            input_tokens: *id048
-            output_tokens: *id048
+            total: *id050
+            pending: *id050
+            queued: *id050
+            succeeded: *id050
+            failed: *id050
+            skipped: *id050
+            input_tokens: *id050
+            output_tokens: *id050
           required:
           - total
           - pending
@@ -20792,9 +22050,9 @@ components:
                 - type: 'null'
               error_code:
                 anyOf:
-                - *id046
+                - *id048
                 - type: 'null'
-              cost_micro_usd: *id048
+              cost_micro_usd: *id050
             required:
             - candidate_id
             - position
@@ -22541,4 +23799,585 @@ components:
       required:
       - row_version
       description: Ungroup the copy; its slides stay in the deck.
+    GuestVersionSlide:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        version_id:
+          $ref: '#/components/schemas/Id'
+        order:
+          type: integer
+          minimum: 0
+        kind:
+          type: string
+          enum:
+          - cover
+          - candidate
+          - pending
+        role_label:
+          $ref: '#/components/schemas/NullableText'
+        slot_label:
+          $ref: '#/components/schemas/NullableText'
+        position:
+          anyOf:
+          - $ref: '#/components/schemas/Position'
+          - type: 'null'
+        fields:
+          anyOf:
+          - $ref: '#/components/schemas/SlideFields'
+          - type: 'null'
+        requirements:
+          anyOf:
+          - $ref: '#/components/schemas/RoleRequirements'
+          - type: 'null'
+        frame_asset_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          maxItems: 3
+        video_asset_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        logo_asset_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        role_category:
+          anyOf:
+          - type: string
+          - type: 'null'
+        person_key:
+          anyOf:
+          - type: string
+            pattern: ^[A-Za-z0-9_-]{32}$
+            description: Opaque person key for this link (HMAC of link and assignment); never an internal id.
+          - type: 'null'
+      required:
+      - id
+      - version_id
+      - order
+      - kind
+      - role_label
+      - slot_label
+      - position
+      - fields
+      - requirements
+      - frame_asset_ids
+      - video_asset_id
+      - logo_asset_id
+      - role_category
+      - person_key
+      description: 'A shared slide: candidate slides carry a person key for this link instead of internal assignment/candidate ids.'
+    Availability:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum:
+          - requested
+          - available
+          - not_available
+          - checking
+        note:
+          $ref: '#/components/schemas/NullableText'
+        requested_at:
+          $ref: '#/components/schemas/DateTime'
+        answered_at:
+          anyOf:
+          - $ref: '#/components/schemas/DateTime'
+          - type: 'null'
+        row_version:
+          type: integer
+          minimum: 1
+      required:
+      - status
+      - note
+      - requested_at
+      - answered_at
+      - row_version
+    GuestPerson:
+      type: object
+      additionalProperties: false
+      properties:
+        person_key:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{32}$
+          description: Opaque person key for this link (HMAC of link and assignment); never an internal id.
+        my_reaction:
+          anyOf:
+          - type: string
+            enum:
+            - like
+            - dislike
+          - type: 'null'
+        likes:
+          type: integer
+          minimum: 0
+        dislikes:
+          type: integer
+          minimum: 0
+        comment_count:
+          type: integer
+          minimum: 0
+        availability:
+          anyOf:
+          - $ref: '#/components/schemas/Availability'
+          - type: 'null'
+      required:
+      - person_key
+      - my_reaction
+      - likes
+      - dislikes
+      - comment_count
+      - availability
+      description: 'What this guest sees about one person: their own reaction, the Like/Dislike counts and comments visible to the link, and the
+        team''s availability answer.'
+    PersonComment:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        person_key:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{32}$
+          description: Opaque person key for this link (HMAC of link and assignment); never an internal id.
+        snapshot_id:
+          $ref: '#/components/schemas/Id'
+        parent_comment_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        author_display_name:
+          type: string
+        company:
+          $ref: '#/components/schemas/NullableText'
+        from_team:
+          type: boolean
+        own:
+          type: boolean
+        body:
+          type: string
+        row_version:
+          type: integer
+          minimum: 1
+        created_at:
+          $ref: '#/components/schemas/DateTime'
+        updated_at:
+          $ref: '#/components/schemas/DateTime'
+      required:
+      - id
+      - person_key
+      - snapshot_id
+      - parent_comment_id
+      - author_display_name
+      - company
+      - from_team
+      - own
+      - body
+      - row_version
+      - created_at
+      - updated_at
+    PersonFeedbackPage:
+      type: object
+      additionalProperties: false
+      properties:
+        snapshot_id:
+          $ref: '#/components/schemas/Id'
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PersonComment'
+        people:
+          type: array
+          items:
+            $ref: '#/components/schemas/GuestPerson'
+        page:
+          type: object
+          additionalProperties: false
+          properties:
+            next_cursor:
+              anyOf:
+              - type: string
+              - type: 'null'
+          required:
+          - next_cursor
+      required:
+      - snapshot_id
+      - comments
+      - people
+      - page
+    LivePresentation:
+      allOf:
+      - $ref: '#/components/schemas/ExternalPresentationVersion'
+      - type: object
+        properties:
+          snapshot_id:
+            $ref: '#/components/schemas/Id'
+          held:
+            type: boolean
+          updated_at:
+            $ref: '#/components/schemas/DateTime'
+          feedback_visibility:
+            type: string
+            enum:
+            - private
+            - shared
+            description: 'Private: guests see only feedback from their own link (plus the team''s replies). Shared: every link of the lane.'
+          people:
+            type: array
+            items:
+              $ref: '#/components/schemas/GuestPerson'
+        required:
+        - snapshot_id
+        - held
+        - updated_at
+        - feedback_visibility
+        - people
+      description: The lane as it is now (or the held snapshot) with what the guest sees about each person. Captured without Generate.
+    StaffAvailability:
+      allOf:
+      - $ref: '#/components/schemas/Availability'
+      - type: object
+        properties:
+          request_count:
+            type: integer
+            minimum: 1
+          answered_by:
+            $ref: '#/components/schemas/NullableText'
+        required:
+        - request_count
+        - answered_by
+    StaffPerson:
+      type: object
+      additionalProperties: false
+      properties:
+        assignment_id:
+          $ref: '#/components/schemas/Id'
+        likes:
+          type: integer
+          minimum: 0
+        dislikes:
+          type: integer
+          minimum: 0
+        old_maybe:
+          type: integer
+          minimum: 0
+        reactions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              name:
+                type: string
+              value:
+                type: string
+                enum:
+                - like
+                - dislike
+                - maybe
+              link_label:
+                $ref: '#/components/schemas/NullableText'
+              updated_at:
+                $ref: '#/components/schemas/DateTime'
+            required:
+            - name
+            - value
+            - link_label
+            - updated_at
+        comment_count:
+          type: integer
+          minimum: 0
+        unresolved_count:
+          type: integer
+          minimum: 0
+        my_pick:
+          anyOf:
+          - type: string
+            enum:
+            - like
+            - dislike
+          - type: 'null'
+        picks:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              name:
+                type: string
+              value:
+                type: string
+                enum:
+                - like
+                - dislike
+            required:
+            - name
+            - value
+        availability:
+          anyOf:
+          - $ref: '#/components/schemas/StaffAvailability'
+          - type: 'null'
+      required:
+      - assignment_id
+      - likes
+      - dislikes
+      - old_maybe
+      - reactions
+      - comment_count
+      - unresolved_count
+      - my_pick
+      - picks
+      - availability
+    StaffPersonComment:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        assignment_id:
+          $ref: '#/components/schemas/Id'
+        snapshot_id:
+          $ref: '#/components/schemas/Id'
+        snapshot_kind:
+          anyOf:
+          - type: string
+            enum:
+            - live
+            - rendered
+          - type: 'null'
+        version_no:
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+        from_earlier_snapshot:
+          type: boolean
+        parent_comment_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        author_display_name:
+          type: string
+        company:
+          $ref: '#/components/schemas/NullableText'
+        from_team:
+          type: boolean
+        own:
+          type: boolean
+        visibility:
+          type: string
+          enum:
+          - internal
+          - external
+        link_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        link_label:
+          $ref: '#/components/schemas/NullableText'
+        body:
+          type: string
+        resolved:
+          type: boolean
+        row_version:
+          type: integer
+          minimum: 1
+        created_at:
+          $ref: '#/components/schemas/DateTime'
+        updated_at:
+          $ref: '#/components/schemas/DateTime'
+      required:
+      - id
+      - assignment_id
+      - snapshot_id
+      - parent_comment_id
+      - author_display_name
+      - from_team
+      - own
+      - visibility
+      - link_id
+      - body
+      - resolved
+      - row_version
+      - created_at
+      - updated_at
+    StaffPersonFeedback:
+      type: object
+      additionalProperties: false
+      properties:
+        series_id:
+          $ref: '#/components/schemas/Id'
+        latest_snapshot_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffPersonComment'
+        people:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffPerson'
+        page:
+          type: object
+          additionalProperties: false
+          properties:
+            next_cursor:
+              anyOf:
+              - type: string
+              - type: 'null'
+          required:
+          - next_cursor
+      required:
+      - series_id
+      - latest_snapshot_id
+      - comments
+      - people
+      - page
+    StaffPersonCommentCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        assignment_id:
+          $ref: '#/components/schemas/Id'
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        visibility:
+          type: string
+          enum:
+          - internal
+          - external
+          default: internal
+        parent_comment_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+      required:
+      - assignment_id
+      - body
+      description: A new note (internal by default) or a message to guests, or a reply to any comment (the reply keeps its visibility). Signed
+        with your name.
+    StaffPickSet:
+      type: object
+      additionalProperties: false
+      properties:
+        assignment_id:
+          $ref: '#/components/schemas/Id'
+        value:
+          anyOf:
+          - type: string
+            enum:
+            - like
+            - dislike
+          - type: 'null'
+      required:
+      - assignment_id
+      - value
+    AvailabilityAnswer:
+      type: object
+      additionalProperties: false
+      properties:
+        assignment_id:
+          $ref: '#/components/schemas/Id'
+        status:
+          type: string
+          enum:
+          - available
+          - not_available
+          - checking
+        note:
+          $ref: '#/components/schemas/NullableText'
+          description: Optional note guests see (max 1000).
+        row_version:
+          type: integer
+          minimum: 1
+      required:
+      - assignment_id
+      - status
+    AvailabilityAnswered:
+      type: object
+      additionalProperties: false
+      properties:
+        assignment_id:
+          $ref: '#/components/schemas/Id'
+        availability:
+          $ref: '#/components/schemas/StaffAvailability'
+      required:
+      - assignment_id
+      - availability
+    ReviewLinkHold:
+      type: object
+      additionalProperties: false
+      properties:
+        held:
+          type: boolean
+        row_version:
+          $ref: '#/components/schemas/RowVersion'
+      required:
+      - held
+      - row_version
+      description: Hold freezes what guests see on the current moment; release shows the live lane again.
+    GuestReaction:
+      type: object
+      additionalProperties: false
+      properties:
+        value:
+          anyOf:
+          - type: string
+            enum:
+            - like
+            - dislike
+          - type: 'null'
+      required:
+      - value
+    PersonCommentCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        parent_comment_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+      required:
+      - body
+    PersonCommentPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        row_version:
+          type: integer
+          minimum: 1
+      required:
+      - body
+      - row_version
+    AvailabilityResult:
+      type: object
+      additionalProperties: false
+      properties:
+        person_key:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{32}$
+          description: Opaque person key for this link (HMAC of link and assignment); never an internal id.
+        availability:
+          $ref: '#/components/schemas/Availability'
+      required:
+      - person_key
+      - availability
 x-contract-status: implementation specification; verify with generated routes and contract tests

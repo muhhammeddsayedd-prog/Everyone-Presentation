@@ -32,7 +32,7 @@ test('share drawer creates a link with the shared controls and returns focus on 
   await drawer.getByLabel('Link label', { exact: true }).fill('Agency');
   await drawer.getByRole('button', { name: 'Create review link', exact: true }).click();
   await expect(drawer.getByLabel('New review URL', { exact: true })).toHaveValue(new RegExp(`/r/${'s'.repeat(43)}$`));
-  expect(model.created).toEqual([{ series_id: model.snapshot.series_id, label: 'Agency', download_enabled: true }]);
+  expect(model.created).toEqual([{ series_id: model.snapshot.series_id, label: 'Agency', download_enabled: true, feedback_visibility: 'private' }]);
   await expect(drawer.getByRole('link', { name: /Open sharing and feedback page/ })).toHaveAttribute('href', `/presentations/series/${model.snapshot.series_id}/sharing`);
   // The drawer ignores Escape while the link list is still refreshing after the create (aria-busy).
   await expect(drawer).not.toHaveAttribute('aria-busy', 'true');

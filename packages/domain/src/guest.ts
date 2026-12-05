@@ -3,7 +3,8 @@ import { parseVersionSlide } from './presentation.ts';
 import { hasPresentationContext, parsePresentationContext } from './presentation-context.ts';
 import type { CommentCreate, CommentPatch, ExportPreparation, ExportPrepare, ExternalPresentationVersion, Feedback,
   FeedbackComment, FeedbackListOptions, FeedbackPreference, GuestAccess, GuestCommentCreate, GuestCommentPatch,
-  GuestIdentity, PreferenceResult, PreferenceSet, PresentationExport, ReviewLink, ReviewLinkCreate, ReviewLinkListOptions, ReviewLinkPatch } from './guest-types.ts';
+  GuestIdentity, GuestVersionSlide, LivePresentation, PreferenceResult, PreferenceSet, PresentationExport, ReviewLink, ReviewLinkCreate, ReviewLinkListOptions, ReviewLinkPatch } from './guest-types.ts';
+import { guestPeopleDto } from './person-feedback.ts';
 
 function invalid(): never { throw new DomainError('VALIDATION_FAILED', 'Review data does not match the supported contract.', 400); }
 export function guestResponseInvalid(): never { throw new DomainError('DEPENDENCY_UNAVAILABLE', 'The review service returned an invalid response.', 503); }
@@ -40,17 +41,24 @@ function array(value: unknown, maximum = 100): unknown[] { if (!Array.isArray(va
 function page(value: unknown) { const row = guestRecord(value, ['next_cursor']); return { next_cursor: row.next_cursor === null ? null : guestText(row.next_cursor, 4000, true) }; }
 function projected<T>(action: () => T): T { try { return action(); } catch { return guestResponseInvalid(); } }
 
+/** Expiry and feedback settings shared by link create and update: a date (at most 180 days ahead, checked by the
+ * database), or `null` = Never with `confirm_never: true`; feedback private or shared. */
+function linkSettings(row: Record<string, unknown>) {
+  if (Object.hasOwn(row, 'confirm_never') && row.confirm_never !== true) invalid();
+  if (row.expires_at === null && row.confirm_never !== true || Object.hasOwn(row, 'confirm_never') && row.expires_at !== null) invalid();
+  if (Object.hasOwn(row, 'feedback_visibility') && row.feedback_visibility !== 'private' && row.feedback_visibility !== 'shared') invalid();
+  return { ...(Object.hasOwn(row, 'label') ? { label: guestText(row.label, 160) } : {}),
+    ...(Object.hasOwn(row, 'expires_at') ? row.expires_at === null ? { expires_at: null, confirm_never: true as const } : { expires_at: guestTimestamp(row.expires_at) } : {}),
+    ...(Object.hasOwn(row, 'download_enabled') ? { download_enabled: bool(row.download_enabled) } : {}),
+    ...(Object.hasOwn(row, 'feedback_visibility') ? { feedback_visibility: row.feedback_visibility as 'private' | 'shared' } : {}) };
+}
 export function parseReviewLinkCreate(value: unknown): ReviewLinkCreate {
-  const row = guestRecord(value, ['series_id', 'label', 'expires_at', 'download_enabled'], ['series_id']);
-  return { series_id: guestIdentifier(row.series_id), ...(Object.hasOwn(row, 'label') ? { label: guestText(row.label, 160) } : {}),
-    ...(Object.hasOwn(row, 'expires_at') ? { expires_at: guestTimestamp(row.expires_at) } : {}),
-    ...(Object.hasOwn(row, 'download_enabled') ? { download_enabled: bool(row.download_enabled) } : {}) };
+  const row = guestRecord(value, ['series_id', 'label', 'expires_at', 'confirm_never', 'download_enabled', 'feedback_visibility'], ['series_id']);
+  return { series_id: guestIdentifier(row.series_id), ...linkSettings(row) };
 }
 export function parseReviewLinkPatch(value: unknown): ReviewLinkPatch {
-  const row = guestRecord(value, ['row_version', 'label', 'expires_at', 'download_enabled'], ['row_version']);
-  return { row_version: guestInteger(row.row_version), ...(Object.hasOwn(row, 'label') ? { label: guestText(row.label, 160) } : {}),
-    ...(Object.hasOwn(row, 'expires_at') ? { expires_at: guestTimestamp(row.expires_at) } : {}),
-    ...(Object.hasOwn(row, 'download_enabled') ? { download_enabled: bool(row.download_enabled) } : {}) };
+  const row = guestRecord(value, ['row_version', 'label', 'expires_at', 'confirm_never', 'download_enabled', 'feedback_visibility'], ['row_version']);
+  return { row_version: guestInteger(row.row_version), ...linkSettings(row) };
 }
 export function parseGuestRowVersion(value: unknown): { row_version: number } { const row = guestRecord(value, ['row_version']); return { row_version: guestInteger(row.row_version) }; }
 export function parseGuestIdentity(value: unknown): GuestIdentity {
@@ -92,16 +100,21 @@ export function parseReviewLinkListOptions(value: unknown = {}): ReviewLinkListO
 export function parseExportPrepare(value: unknown): ExportPrepare { const row = guestRecord(value, ['version_id', 'review_link_id']); return { version_id: guestIdentifier(row.version_id), review_link_id: guestIdentifier(row.review_link_id) }; }
 export function reviewLinkDto(value: unknown): ReviewLink {
   return projected(() => {
-    const row = guestRecord(value, ['id', 'series_id', 'label', 'expires_at', 'download_enabled', 'revoked_at', 'latest_ready_version_id', 'row_version', 'created_at']);
-    return { id: guestIdentifier(row.id), series_id: guestIdentifier(row.series_id), label: guestText(row.label, 160), expires_at: guestTimestamp(row.expires_at), download_enabled: bool(row.download_enabled),
-      revoked_at: nullableTimestamp(row.revoked_at), latest_ready_version_id: nullableId(row.latest_ready_version_id), row_version: guestInteger(row.row_version), created_at: guestTimestamp(row.created_at) };
+    const row = guestRecord(value, ['id', 'series_id', 'label', 'expires_at', 'never_expires', 'download_enabled', 'revoked_at', 'latest_ready_version_id', 'row_version', 'created_at', 'feedback_visibility', 'held', 'held_snapshot_id']);
+    const never = bool(row.never_expires); if (never !== (row.expires_at === null) || row.feedback_visibility !== 'private' && row.feedback_visibility !== 'shared') invalid();
+    const held = bool(row.held); const snapshot = nullableId(row.held_snapshot_id); if (held !== (snapshot !== null)) invalid();
+    return { id: guestIdentifier(row.id), series_id: guestIdentifier(row.series_id), label: guestText(row.label, 160), expires_at: nullableTimestamp(row.expires_at), never_expires: never, download_enabled: bool(row.download_enabled),
+      revoked_at: nullableTimestamp(row.revoked_at), latest_ready_version_id: nullableId(row.latest_ready_version_id), row_version: guestInteger(row.row_version), created_at: guestTimestamp(row.created_at),
+      feedback_visibility: row.feedback_visibility as 'private' | 'shared', held, held_snapshot_id: snapshot };
   });
 }
 export function guestAccessDto(value: unknown, accessToken: string): GuestAccess {
   return projected(() => {
-    const row = guestRecord(value, ['expires_at', 'series_id', 'version_id', 'download_enabled', 'display_name', 'guest_session_id']);
+    const row = guestRecord(value, ['expires_at', 'series_id', 'version_id', 'download_enabled', 'display_name', 'guest_session_id', 'feedback_visibility'], ['expires_at', 'series_id', 'version_id', 'download_enabled', 'display_name', 'guest_session_id']);
+    if (Object.hasOwn(row, 'feedback_visibility') && row.feedback_visibility !== 'private' && row.feedback_visibility !== 'shared') invalid();
     return { access_token: accessToken, expires_at: guestTimestamp(row.expires_at), series_id: guestIdentifier(row.series_id), version_id: nullableId(row.version_id),
-      download_enabled: bool(row.download_enabled), display_name: nullableText(row.display_name, 120), guest_session_id: guestIdentifier(row.guest_session_id) };
+      download_enabled: bool(row.download_enabled), display_name: nullableText(row.display_name, 120), guest_session_id: guestIdentifier(row.guest_session_id),
+      ...(Object.hasOwn(row, 'feedback_visibility') ? { feedback_visibility: row.feedback_visibility as 'private' | 'shared' } : {}) };
   });
 }
 function context(row: Record<string, unknown>, count: number) {
@@ -112,20 +125,44 @@ function context(row: Record<string, unknown>, count: number) {
 export function externalVersionDto(value: unknown): ExternalPresentationVersion {
   return projected(() => {
     const contextual = hasPresentationContext((value as { template_version?: unknown } | null)?.template_version);
-    const row = guestRecord(value, ['id', 'series_id', 'version_no', 'title', 'output_type', 'status', 'slides', 'created_at', 'download_enabled', 'cover', 'template_version', 'template_content_hash', ...(contextual ? ['presentation', 'presentation_role_keys'] : [])]);
+    const row = guestRecord(value, ['id', 'series_id', 'version_no', 'live', 'title', 'output_type', 'status', 'slides', 'created_at', 'download_enabled', 'cover', 'template_version', 'template_content_hash', ...(contextual ? ['presentation', 'presentation_role_keys'] : [])]);
     if (row.status !== 'ready' || !['selection', 'shortlist', 'final'].includes(row.output_type as string)) invalid();
-    const slides = array(row.slides, 1000).map(parseVersionSlide); const id = guestIdentifier(row.id);
+    const live = bool(row.live); if (live !== (row.version_no === null)) invalid();
+    const slides = array(row.slides, 1000).map(guestSlide); const id = guestIdentifier(row.id);
     if (slides.length < 2 || slides[0].kind !== 'cover' || slides.slice(1).some(slide => slide.kind === 'cover')
       || slides.some((slide, n) => slide.version_id !== id || slide.order !== n) || new Set(slides.map(slide => slide.id)).size !== slides.length) invalid();
     const agencySelected = !!row.cover && typeof row.cover === 'object' && Object.hasOwn(row.cover, 'agency_logo_asset_id');
     const cover = guestRecord(row.cover, ['project_name', 'client_name', 'title', 'output_type', 'logo_asset_id', 'logo_placement', ...(agencySelected ? ['agency_logo_asset_id'] : [])]);
     if (cover.output_type !== row.output_type || cover.title !== row.title || !['cover', 'every_slide'].includes(cover.logo_placement as string)
       || typeof row.template_content_hash !== 'string' || !/^[a-f0-9]{64}$/u.test(row.template_content_hash)) invalid();
-    return { id, series_id: guestIdentifier(row.series_id), version_no: guestInteger(row.version_no), title: guestText(row.title), output_type: row.output_type as 'selection' | 'shortlist' | 'final',
+    return { id, series_id: guestIdentifier(row.series_id), version_no: live ? null : guestInteger(row.version_no), live, title: guestText(row.title), output_type: row.output_type as 'selection' | 'shortlist' | 'final',
       status: 'ready', slides, created_at: guestTimestamp(row.created_at), download_enabled: bool(row.download_enabled),
       cover: { project_name: guestText(cover.project_name), client_name: nullableText(cover.client_name), title: guestText(cover.title), output_type: cover.output_type as 'selection' | 'shortlist' | 'final',
         logo_asset_id: nullableId(cover.logo_asset_id), logo_placement: cover.logo_placement as 'cover' | 'every_slide', ...(agencySelected ? { agency_logo_asset_id: guestIdentifier(cover.agency_logo_asset_id) } : {}) },
       template_version: guestText(row.template_version, 200, true), template_content_hash: row.template_content_hash, ...(contextual ? context(row, slides.length - 1) : {}) };
+  });
+}
+/** A shared slide carries a person key instead of internal ids; everything else is checked like a saved slide. */
+const PLACEHOLDER = '00000000-0000-4000-8000-000000000000';
+function guestSlide(value: unknown): GuestVersionSlide {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) invalid();
+  const { person_key: key, ...rest } = value as Record<string, unknown>;
+  if (Object.hasOwn(rest, 'assignment_id') || Object.hasOwn(rest, 'candidate_id')) invalid();
+  const candidate = rest.kind === 'candidate';
+  if (candidate ? typeof key !== 'string' || !/^[A-Za-z0-9_-]{32}$/u.test(key) : key !== null) invalid();
+  const { assignment_id: _a, candidate_id: _c, ...checked } = parseVersionSlide({ ...rest, assignment_id: candidate ? PLACEHOLDER : null, candidate_id: candidate ? PLACEHOLDER : null }); void _a; void _c;
+  return { ...checked, person_key: key as string | null };
+}
+/** The live (or held) lane a guest sees, with what they see about each person. */
+export function livePresentationDto(value: unknown): LivePresentation {
+  return projected(() => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) invalid();
+    const { snapshot_id, held, updated_at, feedback_visibility, people, ...version } = value as Record<string, unknown>;
+    const base = externalVersionDto(version);
+    if (snapshot_id !== base.id || feedback_visibility !== 'private' && feedback_visibility !== 'shared') invalid();
+    const persons = guestPeopleDto(people); const keys = new Set(base.slides.flatMap(slide => slide.person_key ? [slide.person_key] : []));
+    if (persons.some(person => !keys.has(person.person_key))) invalid();
+    return { ...base, snapshot_id: base.id, held: bool(held), updated_at: guestTimestamp(updated_at), feedback_visibility, people: persons };
   });
 }
 export function feedbackCommentDto(value: unknown, externalOnly = false): FeedbackComment {

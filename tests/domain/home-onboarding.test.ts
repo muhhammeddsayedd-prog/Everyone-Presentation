@@ -15,7 +15,7 @@ const workspace = (n: number, updated: string, extra: Partial<Workspace> = {}): 
 const summary = (n: number, extra: Partial<WorkspaceSummary> = {}): WorkspaceSummary => ({ workspace_id: id(n + 100), row_version: 1, draft_revision: 1, roles_needing_clarification: 0, project_candidate_count: 4,
   unreviewed_candidate_count: 1, open_slot_count: 2, assignment_count: { shortlist: 5, selection: 3, final: 2 }, latest_ready_versions: [], review_issue_count: null, ...extra });
 const link = (n: number, expires: string, extra: Partial<ReviewLink> = {}): ReviewLink => ({ id: id(n + 200), series_id: id(n + 300), label: `Link ${n}`, expires_at: expires, download_enabled: false,
-  revoked_at: null, latest_ready_version_id: id(n + 400), row_version: 1, created_at: '2026-11-20T00:00:00Z', ...extra });
+  revoked_at: null, latest_ready_version_id: id(n + 400), row_version: 1, created_at: '2026-11-20T00:00:00Z', never_expires: false, feedback_visibility: 'shared', held: false, held_snapshot_id: null, ...extra });
 const job = (n: number, status: string, updated: string) => ({ id: id(n + 500), workspace_id: null, kind: 'candidate_scan', status, stage: 'transcribe', progress_completed: 1, progress_total: 4, updated_at: updated });
 
 function sources(extra: Partial<HomeSources> = {}): HomeSources {

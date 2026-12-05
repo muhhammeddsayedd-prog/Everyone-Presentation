@@ -168,13 +168,13 @@ test('Presentation mode: + Slide note saves to the slot', async ({ page }) => {
 
 test('Share: guest choices and comments sit on the cards of the shared presentation; internal notes stay private', async ({ page }) => {
   const model = await studio(page, { series: true }); await page.goto(mode('share')); await openSlot(page, /Father/);
-  await expect(page.locator('.se-fb-p', { hasText: 'Preferred · 2' })).toHaveCount(1);
-  // Actor Two was in the saved version but is not picked for the Selection now, so no card carries their feedback.
-  await expect(page.locator('.se-fb-n', { hasText: 'Not preferred · 2' })).toHaveCount(0);
+  await expect(page.locator('.se-fb-p', { hasText: 'Like · 2' })).toHaveCount(1);
+  // Actor Two has guest feedback but is not picked for the Selection now, so no card carries it.
+  await expect(page.locator('.se-fb-n', { hasText: 'Dislike · 2' })).toHaveCount(0);
   await page.getByRole('button', { name: new RegExp(`^${NAMES[0]}, Main\\. Open actions$`) }).click();
-  await page.getByRole('toolbar', { name: `Actions for ${NAMES[0]}, Father` }).getByRole('button', { name: 'Guest comments (1)' }).click();
-  const dialog = page.getByRole('dialog', { name: `Guest comments (1) · ${NAMES[0]}` });
-  await expect(dialog).toContainText('Love the energy.'); await expect(dialog).toContainText('On version 3');
+  await page.getByRole('toolbar', { name: `Actions for ${NAMES[0]}, Father` }).getByRole('button', { name: 'Guest feedback (1)' }).click();
+  const dialog = page.getByRole('dialog', { name: `Guest feedback (1) · ${NAMES[0]}` });
+  await expect(dialog).toContainText('Love the energy.'); await expect(dialog).toContainText('2 likes');
   await dialog.getByLabel('Message').fill('Check her dates before the client call.');
   await dialog.getByRole('button', { name: 'Add note' }).click();
   await expect.poll(() => model.comments.at(-1)).toMatchObject({ visibility: 'internal', version_slide_id: VS1 });

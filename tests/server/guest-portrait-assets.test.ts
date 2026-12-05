@@ -7,12 +7,12 @@ import gridRegistry from '../../packages/templates/versions/1.4.4/registry.json'
 import framedRegistry from '../../packages/templates/versions/1.4.3/registry.json' with { type: 'json' };
 import slotRegistry from '../../packages/templates/versions/1.3.0/registry.json' with { type: 'json' };
 import type { ExternalPresentationVersion } from '../../packages/domain/src/guest-types.ts';
-import type { VersionSlide } from '../../packages/domain/src/presentation-types.ts';
+import type { GuestVersionSlide } from '../../packages/domain/src/guest-types.ts';
 
-const slide = (order: number, kind: VersionSlide['kind'], frame: string | null, role = 'Lead'): VersionSlide => ({
+const slide = (order: number, kind: GuestVersionSlide['kind'], frame: string | null, role = 'Lead'): GuestVersionSlide => ({
   id: `slide-${order}`, order, kind, role_label: kind === 'cover' ? null : role, slot_label: kind === 'cover' ? null : `Slot ${order}`,
   frame_asset_ids: frame ? [frame] : [], logo_asset_id: null, video_asset_id: null,
-} as unknown as VersionSlide);
+} as unknown as GuestVersionSlide);
 
 /** A 1.4.5 guest version: cover + three people in one role (each with a framed portrait) + one person in another role. */
 function version(template: { key: string; version: string; content_sha256: string }): ExternalPresentationVersion {

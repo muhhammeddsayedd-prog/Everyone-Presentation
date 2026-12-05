@@ -92,7 +92,7 @@ test('guest feedback counts come from the version summary, not the loaded page',
     const ok = (data: unknown, extra: Record<string, unknown> = {}) => route.fulfill({ json: { data, request_id: 'synthetic-feedback-summary', ...extra } });
     const access = { expires_at: '2026-11-29T00:00:00Z', series_id: snapshot.series_id, version_id: snapshot.version_id, download_enabled: true, display_name: 'Synthetic Reviewer', guest_session_id: '00000000-0000-4000-8000-000000000961' };
     if (path === '/api/v1/review/open' || path === '/api/v1/review/session') return ok(access);
-    if (path === '/api/v1/review/presentation') return ok({ id: snapshot.version_id, series_id: snapshot.series_id, version_no: 1, title: snapshot.cover.title, cover: snapshot.cover,
+    if ((path === '/api/v1/review/presentation' || path === '/api/v1/review/live')) return ok({ id: snapshot.version_id, series_id: snapshot.series_id, version_no: 1, title: snapshot.cover.title, cover: snapshot.cover,
       output_type: 'selection', template_version: '1.1.0', template_content_hash: snapshot.template.content_sha256, status: 'ready', slides: snapshot.slides, created_at: snapshot.created_at, download_enabled: true });
     // One loaded page that is not the whole story (next_cursor present).
     if (path === `/api/v1/review/versions/${snapshot.version_id}/feedback`) return ok({ version_id: snapshot.version_id, comments: [], preferences: [], page: { next_cursor: '00000000-0000-4000-8000-000000000962' } });

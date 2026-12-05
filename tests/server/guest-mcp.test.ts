@@ -8,7 +8,7 @@ import { DomainError } from '../../packages/domain/src/types.ts';
 import { syntheticMcpStudio } from '../fixtures/mcp-capabilities.ts';
 
 const actor = { principal_id: 'producer' }; const key = 'synthetic-sharing-request-key'; const timestamp = '2026-10-30T00:00:00Z';
-const link = { id: 'link-1', series_id: 'series-1', label: 'Client', expires_at: '2026-11-29T00:00:00Z', download_enabled: true, revoked_at: null, latest_ready_version_id: 'version-1', row_version: 1, created_at: timestamp };
+const link = { id: 'link-1', series_id: 'series-1', label: 'Client', expires_at: '2026-11-29T00:00:00Z', download_enabled: true, revoked_at: null, latest_ready_version_id: 'version-1', row_version: 1, created_at: timestamp, never_expires: false, feedback_visibility: 'shared', held: false, held_snapshot_id: null };
 const created = { link, token: Buffer.alloc(32, 5).toString('base64url'), url: 'http://127.0.0.1:3000/r/synthetic' };
 const comment = { id: 'comment-1', series_id: 'series-1', version_id: 'version-1', version_slide_id: 'slide-1', guest_session_id: null, author_display_name: 'Producer', company: null,
   visibility: 'internal' as const, body: 'Internal note', parent_comment_id: null, resolved: false, row_version: 1, created_at: timestamp, updated_at: timestamp };

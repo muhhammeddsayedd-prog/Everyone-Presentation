@@ -22,12 +22,15 @@ test('Cairo DST expiry shows the correct hour and download-only edits preserve e
   });
   await page.goto(`/presentations/series/${snapshot.series_id}/sharing`);
   await page.getByRole('button', { name: 'Edit access', exact: true }).click();
-  const expiry = page.getByLabel(/Access expires \(your local time\)/u);
+  const expiry = page.getByLabel(/Access ends \(your local time\)/u);
+  await expect(page.getByLabel('Access', { exact: true })).toHaveValue('keep');
+  await page.getByLabel('Access', { exact: true }).selectOption('custom');
   await expect(expiry).toHaveValue('2026-10-29T21:00');
+  await page.getByLabel('Access', { exact: true }).selectOption('keep');
   await page.getByLabel('Allow PDF downloads', { exact: true }).uncheck(); await page.getByRole('button', { name: 'Save review link', exact: true }).click();
   await expect.poll(() => patches.length).toBe(1);
   expect(patches[0]).toEqual({ row_version: 4, label: 'Synthetic DST link', download_enabled: false }); expect(link.expires_at).toBe(original);
-  await page.getByRole('button', { name: 'Edit access', exact: true }).click(); await expiry.fill('2026-10-29T21:15');
+  await page.getByRole('button', { name: 'Edit access', exact: true }).click(); await page.getByLabel('Access', { exact: true }).selectOption('custom'); await expiry.fill('2026-10-29T21:15');
   await page.getByRole('button', { name: 'Save review link', exact: true }).click(); await expect.poll(() => patches.length).toBe(2);
   expect(patches[1]).toEqual({ row_version: 5, label: 'Synthetic DST link', download_enabled: false, expires_at: '2026-10-29T18:15:00.000Z' });
 });

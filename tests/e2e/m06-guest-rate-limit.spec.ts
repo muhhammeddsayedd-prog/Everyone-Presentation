@@ -15,7 +15,7 @@ test('a throttled guest entry explains how to retry without presenting an expire
   await page.route('**/api/**', route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/v1/review/open' && throttled) return route.fulfill({ status: 429, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' }, json: { error: { code: 'RATE_LIMITED', message: 'Synthetic provider rate limit', retryable: true } } });
-    const data = path === '/api/v1/review/presentation' ? version : path.endsWith('/feedback')
+    const data = (path === '/api/v1/review/presentation' || path === '/api/v1/review/live') ? version : path.endsWith('/feedback')
       ? { version_id: snapshot.version_id, comments: [], preferences: [], page: { next_cursor: null } } : access;
     return route.fulfill({ json: { data, request_id: 'synthetic-rate-entry' } });
   });
@@ -36,7 +36,7 @@ test('a 429 comment preserves the draft and freezes navigation until the same id
     const request = route.request(), path = new URL(request.url()).pathname;
     const ok = (data: unknown) => route.fulfill({ json: { data, request_id: 'synthetic-rate-comment' } });
     if (path.endsWith('/review/open') || path.endsWith('/review/session')) return ok(access);
-    if (path.endsWith('/review/presentation')) return ok(version);
+    if ((path.endsWith('/review/presentation') || path.endsWith('/review/live'))) return ok(version);
     if (path.endsWith('/feedback')) return ok({ version_id: snapshot.version_id, comments, preferences: [], page: { next_cursor: null } });
     if (path.endsWith('/comments') && request.method() === 'POST') {
       attempts.push({ path, method: request.method(), key: request.headers()['idempotency-key'], context: request.headers()['x-review-context'], body: request.postDataJSON() });

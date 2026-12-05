@@ -5,8 +5,9 @@ import { MotionRoot } from './motion/MotionRoot';
 import { Reveal } from './motion/Reveal';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ExternalPresentationVersion, GuestBrowserAccess } from '../../../packages/domain/src/guest-types';
-import type { VersionSlide, VersionMediaPlayback, VersionTranscriptCompanion } from '@eps/domain';
+import type { ExternalPresentationVersion, GuestBrowserAccess, GuestVersionSlide } from '../../../packages/domain/src/guest-types';
+import type { VersionMediaPlayback, VersionTranscriptCompanion } from '@eps/domain';
+type VersionSlide = GuestVersionSlide;
 import { slideWordingFields } from '../../../packages/domain/src/casting-types';
 import { REVIEW_FIELD_LABELS } from '../../../packages/templates/src/render';
 import { PENDING_REQUIREMENT_LABELS } from '../../../packages/templates/versions/1.1.0/render';
@@ -53,7 +54,8 @@ function GuestReview({ entryToken }: { entryToken: string }) {
   const [loading, setLoading] = useState(true), [unavailable, setUnavailable] = useState(false), [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0), [nextVersion, setNextVersion] = useState<ExternalPresentationVersion | null>(null);
   const [slideIndex, setSlideIndex] = useState(0), [feedbackState, setFeedbackState] = useState({ locked: false, dirty: false });
-  const [pdfLocked, setPdfLocked] = useState(false);
+  const [pdfLocked, setPdfLocked] = useState(false), [updated, setUpdated] = useState(0);
+  useEffect(() => { if (!updated) return; const timer = setTimeout(() => setUpdated(0), 4000); return () => clearTimeout(timer); }, [updated]);
   const opening = useRef<Promise<GuestBrowserAccess> | null>(null), currentVersion = useRef<ExternalPresentationVersion | null>(null);
   const updateSequence = useRef(0);
   const invalidateUpdates = useCallback(() => { updateSequence.current++; }, []);
@@ -79,7 +81,7 @@ function GuestReview({ entryToken }: { entryToken: string }) {
         const session = await opening.current;
         if (!identifier.test(session.guest_session_id) || !identifier.test(session.series_id)) throw new Error('The review session response could not be confirmed.');
         window.history.replaceState(null, '', `/r/review?session=${session.guest_session_id}`);
-        const saved = (await reviewRequest<ExternalPresentationVersion | null>('/api/v1/review/presentation', session.guest_session_id, { signal: AbortSignal.timeout(30000) })).data;
+        const saved = (await reviewRequest<ExternalPresentationVersion | null>('/api/v1/review/live', session.guest_session_id, { signal: AbortSignal.timeout(30000) })).data;
         if (saved && (saved.series_id !== session.series_id || saved.status !== 'ready' || !saved.slides.length)) throw new Error('The shared version response could not be confirmed.');
         if (!current) return;
         currentVersion.current = saved; setAccess(session); setVersion(saved); setError(''); setUnavailable(false);
@@ -94,13 +96,18 @@ function GuestReview({ entryToken }: { entryToken: string }) {
       const session = (await reviewRequest<GuestBrowserAccess>('/api/v1/review/session', access.guest_session_id, { headers: browserHeaders, signal: AbortSignal.timeout(30000) })).data;
       if (sequence !== updateSequence.current) return;
       if (session.guest_session_id !== access.guest_session_id || session.series_id !== access.series_id) throw new Error('Review scope changed. Reopen the original shared link.');
-      const latest = (await reviewRequest<ExternalPresentationVersion | null>('/api/v1/review/presentation', access.guest_session_id, { signal: AbortSignal.timeout(30000) })).data;
+      const latest = (await reviewRequest<ExternalPresentationVersion | null>('/api/v1/review/live', access.guest_session_id, { signal: AbortSignal.timeout(30000) })).data;
       if (sequence !== updateSequence.current) return;
       if (latest && (latest.series_id !== access.series_id || latest.status !== 'ready' || !latest.slides.length)) throw new Error('The shared version response could not be confirmed.');
       setAccess(session);
       if (!currentVersion.current && latest) { currentVersion.current = latest; setVersion(latest); }
-      else if (latest && currentVersion.current && latest.id !== currentVersion.current.id && latest.version_no > currentVersion.current.version_no) {
-        setNextVersion(previous => !previous || latest.version_no > previous.version_no ? latest : previous);
+      // A live link (cycle 12) changes in place while the producer edits: keep the guest on the same slide when it still exists.
+      else if (latest && currentVersion.current && latest.id !== currentVersion.current.id && latest.live && !feedbackState.dirty && !navigationLocked) {
+        const shown = currentVersion.current.slides[slideIndex]; const same = shown?.person_key ? latest.slides.findIndex(item => item.person_key === shown.person_key) : -1;
+        currentVersion.current = latest; setVersion(latest); setSlideIndex(Math.max(0, Math.min(same >= 0 ? same : slideIndex, latest.slides.length - 1))); setUpdated(Date.now());
+      }
+      else if (latest && currentVersion.current && latest.id !== currentVersion.current.id && !latest.live && (latest.version_no ?? 0) > (currentVersion.current.version_no ?? 0)) {
+        setNextVersion(previous => !previous || (latest.version_no ?? 0) > (previous.version_no ?? 0) ? latest : previous);
       }
       setError('');
     } catch (reason) {
@@ -114,7 +121,7 @@ function GuestReview({ entryToken }: { entryToken: string }) {
       }
       if (denied(failure)) { setUnavailable(true); setVersion(null); setAccess(null); } else setError(reviewError(failure));
     }
-  }, [access]);
+  }, [access, feedbackState.dirty, navigationLocked, slideIndex]);
   useEffect(() => { if (!access) return; const timer = setInterval(() => void checkUpdates(), 30000); return () => clearInterval(timer); }, [access, checkUpdates]);
   useEffect(() => {
     function beforeUnload(event: BeforeUnloadEvent) { if (feedbackState.dirty || navigationLocked) { event.preventDefault(); event.returnValue = ''; } }
@@ -140,6 +147,7 @@ function GuestReview({ entryToken }: { entryToken: string }) {
       {version.cover.client_name ? <span className="guest-tag guest-tag-client" dir="auto"><span className="guest-tag-initial" aria-hidden="true">{initial(version.cover.client_name)}</span><span className="guest-tag-text">{version.cover.client_name}</span></span> : null}
       {access.display_name ? <span className="guest-tag guest-tag-reviewer" dir="auto"><span className="guest-tag-initial" aria-hidden="true">{initial(access.display_name)}</span><span className="guest-tag-text">{access.display_name} · self-declared</span></span> : null}</>}
     top={<>
+      {updated > 0 && <p className="notice guest-updated" role="status">Updated just now</p>}
       {nextVersion && <div className="notice guest-version-banner" role="status"><span className="guest-banner-icon" aria-hidden="true"><Icon name="sparkle" /></span><p className="guest-banner-title">A new version is available.</p><button className="button guest-banner-open" disabled={navigationLocked} onClick={async () => { if (await canNavigate()) { updateSequence.current++; currentVersion.current = nextVersion; setVersion(nextVersion); setSlideIndex(0); setNextVersion(null); setFeedbackState({ locked: false, dirty: false }); } }}>Open version {nextVersion.version_no}<Icon name="arrow" /></button><p className="small guest-banner-note">Your feedback stays on the version you viewed.</p></div>}
       <div className="guest-top-title">
         <p className="guest-hero-tags" aria-hidden="true"><span className="guest-pill"><span className="status-dot" />{output}</span><span className="guest-pill guest-pill-version"><span className="status-dot status-dot-ok" />Version {version.version_no}</span></p>
@@ -166,7 +174,7 @@ function GuestReview({ entryToken }: { entryToken: string }) {
           <button type="button" className="icon-button" aria-label="Next slide" disabled={slideIndex === version.slides.length - 1 || navigationLocked} onClick={() => go(slideIndex + 1)}><Icon name="chevron-right" /></button></div>
       </section>
       <aside className="right-panel paper-surface guest-feedback" aria-label="Feedback">
-        <div className="config-panel-body"><ReviewFeedbackPanel versionId={version.id} versionNo={version.version_no} slides={version.slides} slideId={slide.id} access={access} onIdentified={setAccess} onStateChange={onFeedbackState} /></div>
+        <div className="config-panel-body"><ReviewFeedbackPanel versionId={version.id} versionNo={version.version_no ?? 0} slides={version.slides} slideId={slide.id} access={access} onIdentified={setAccess} onStateChange={onFeedbackState} /></div>
         <footer className="config-panel-foot guest-feedback-note"><Icon name="lock" /><p className="small">Your comments are shared with the Everyone team and other reviewers on this link.</p></footer>
       </aside>
     </div></GuestShell>;
@@ -237,7 +245,7 @@ function GuestEditorial({ slide, version, context }: { slide: VersionSlide; vers
   const { assets, failed } = useEditorialAssets(ids, fetchAsset);
   const template = guestTemplate(version)!;
   const agency = version.cover.agency_logo_asset_id ? assets[version.cover.agency_logo_asset_id] : undefined;
-  const deck = useMemo(() => template.compose(guestDeckReview(version, assets), { versionLabel: `Version ${version.version_no}`, versionNumber: version.version_no, dateLabel: editorialDateLabel(version.created_at),
+  const deck = useMemo(() => template.compose(guestDeckReview(version, assets), { versionLabel: version.live ? 'Live' : `Version ${version.version_no}`, versionNumber: version.version_no ?? undefined, dateLabel: editorialDateLabel(version.created_at),
     ...(agency?.width && agency.height ? { agencyNatural: [agency.width, agency.height] as const } : {}) }), [template, version, assets, agency]);
   // In 1.3.0 a slot page shows this person beside the rest of the slot.
   const page = pagesForSlide(deck, slide.order)[0];

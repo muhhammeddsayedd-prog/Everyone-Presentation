@@ -37,8 +37,10 @@ export function createHomeOperations(reads: HomeReads, now: () => Date = () => n
       ]);
       const recent = [...(workspaces ?? [])].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, HOME_WORKSPACE_LIMIT);
       const time = now();
-      const versions = [...new Set((links ?? []).filter(link => link.revoked_at === null && Date.parse(link.expires_at) > time.getTime() && link.latest_ready_version_id)
-        .sort((a, b) => a.expires_at.localeCompare(b.expires_at)).slice(0, HOME_LINK_LIMIT).map(link => link.latest_ready_version_id as string))];
+      // A link that never expires sorts last (cycle 12).
+      const ends = (link: { expires_at: string | null }) => link.expires_at === null ? Number.POSITIVE_INFINITY : Date.parse(link.expires_at);
+      const versions = [...new Set((links ?? []).filter(link => link.revoked_at === null && ends(link) > time.getTime() && link.latest_ready_version_id)
+        .sort((a, b) => ends(a) - ends(b)).slice(0, HOME_LINK_LIMIT).map(link => link.latest_ready_version_id as string))];
       const [summaries, feedback] = await Promise.all([
         Promise.all(recent.map(async workspace => [workspace.id, await optional(() => reads.getWorkspaceSummary(actor, workspace.id))] as const)),
         Promise.all(versions.map(async id => [id, await optional(() => reads.getFeedbackCounts(actor, id))] as const)),

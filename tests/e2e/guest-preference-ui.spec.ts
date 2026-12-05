@@ -17,7 +17,7 @@ async function guest(page: Page, options: { failFirstSave?: boolean } = {}) {
     const ok = (data: unknown) => route.fulfill({ json: { data, request_id: 'synthetic-guest-preference' } });
     const access = { expires_at: '2026-11-29T00:00:00Z', series_id: snapshot.series_id, version_id: snapshot.version_id, download_enabled: true, display_name: 'Synthetic Reviewer', guest_session_id: sessionId };
     if (path === '/api/v1/review/open' || path === '/api/v1/review/session') return ok(access);
-    if (path === '/api/v1/review/presentation') return ok({ id: snapshot.version_id, series_id: snapshot.series_id, version_no: 1, title: snapshot.cover.title, cover: snapshot.cover,
+    if ((path === '/api/v1/review/presentation' || path === '/api/v1/review/live')) return ok({ id: snapshot.version_id, series_id: snapshot.series_id, version_no: 1, title: snapshot.cover.title, cover: snapshot.cover,
       output_type: 'selection', template_version: '1.1.0', template_content_hash: snapshot.template.content_sha256, status: 'ready', slides: snapshot.slides, created_at: snapshot.created_at, download_enabled: true });
     if (path.endsWith('/feedback')) return ok({ version_id: snapshot.version_id, comments: [], page: { next_cursor: null },
       preferences: current ? [{ id: '00000000-0000-4000-8000-000000000952', version_slide_id: slideId, guest_session_id: sessionId, author_display_name: 'Synthetic Reviewer', value: current.value, row_version: current.row_version, updated_at: snapshot.created_at }] : [] });

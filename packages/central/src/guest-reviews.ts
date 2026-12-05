@@ -17,6 +17,10 @@ import { createGuestAssetProxy, guestAssetRead, guestByteRange } from './guest-s
 import { decryptReviewReplay, encryptReviewReplay, newReviewToken, reviewToken, reviewTokenDigest, signReviewGateway } from './review-credentials.ts';
 import { versionTranscript } from './presentation-transcript.ts';
 import { feedbackSummaryDto, parseFeedbackSummaryVersionId } from '../../domain/src/feedback-summary.ts';
+import { livePresentationDto } from '../../domain/src/guest.ts';
+import { availabilityAnswerDto, availabilityResultDto, guestPersonDto, parseAvailabilityAnswer, parseGuestReaction, parsePersonCommentCreate, parsePersonCommentPatch,
+  parsePersonFeedbackOptions, parsePersonKey, parseReviewerSecret, parseReviewLinkHold, parseStaffPersonCommentCreate, parseStaffPersonFeedbackOptions, parseStaffPickSet,
+  personCommentDto, personFeedbackPageDto, staffPersonCommentDto, staffPersonFeedbackDto, staffPickResultDto } from '../../domain/src/person-feedback.ts';
 
 export interface ReviewServiceOptions { central: CentralConfig; applicationOrigin: string; replayKey: Uint8Array; gatewayKey: Uint8Array; now?: () => number; fetch?: typeof fetch }
 const known: Record<string, { status: number; message: string; retryable?: boolean; code?: string }> = {
@@ -26,6 +30,8 @@ const known: Record<string, { status: number; message: string; retryable?: boole
   REVIEW_LINK_ROTATED: { status: 403, message: 'This review link was replaced. Request the current link.' },
   REVIEW_UNAVAILABLE: { status: 404, message: 'This review access is unavailable, expired or revoked.' },
   GUEST_IDENTITY_REQUIRED: { status: 422, message: 'Enter your name before adding feedback.' },
+  GUEST_NAME_RESERVED: { status: 422, message: 'Please use your own name. That name belongs to the Everyone team.' },
+  PRESENTATION_NOT_READY: { status: 409, message: 'Nothing can be held yet: the presentation is still being prepared.' },
   EXTERNAL_SERIES_REQUIRED: { status: 422, message: 'Choose an external-audience presentation series before sharing.' },
   LINK_REVOKED: { status: 409, message: 'This link was revoked. Create a separate link to share again.' },
   TOKEN_REPLAY_EXPIRED: { status: 409, message: 'The creation-response replay expired. Refresh link management before rotating or creating another link.' },
@@ -109,6 +115,19 @@ export async function createCentralReviewLinks(client: SupabaseClient, options: 
     async updateComment(actor, id, value, context) { const trace = context ? mutation(context) : undefined; const result = feedbackCommentDto(await rpc(actor, 'eps_update_comment', { p_comment_id: guestIdentifier(id), p_input: parseCommentPatch(value), ...(trace ? { p_idempotency_key: trace.idempotencyKey } : {}) }, trace)); if (result.id !== id) guestResponseInvalid(); return result; },
     async setPreference(actor, versionId, value, context) { const trace = mutation(context); const input = parsePreferenceSet(value); const result = preferenceResultDto(await rpc(actor, 'eps_set_preference', { p_version_id: guestIdentifier(versionId), p_input: input, p_idempotency_key: trace.idempotencyKey }, trace)); if (result.preference && result.preference.version_slide_id !== input.version_slide_id) guestResponseInvalid(); return result; },
     async preparePdfExport(actor, value, context) { const trace = mutation(context); const input = parseExportPrepare(value); const result = exportPreparationDto(await rpc(actor, 'eps_prepare_pdf_export', { p_input: input, p_idempotency_key: trace.idempotencyKey }, trace)); if (result.export.version_id !== input.version_id || result.export.review_link_id !== input.review_link_id) guestResponseInvalid(); return result; },
+    async listPersonFeedback(actor, seriesId, value = {}) {
+      const id = guestIdentifier(seriesId); const options = parseStaffPersonFeedbackOptions(value);
+      const result = staffPersonFeedbackDto(await rpc(actor, 'eps_list_person_feedback', { p_series_id: id, p_options: options }));
+      if (result.series_id !== id || options.assignment_id && result.comments.some(item => item.assignment_id !== options.assignment_id)) guestResponseInvalid(); return result;
+    },
+    async createPersonComment(actor, seriesId, value, context) {
+      const trace = mutation(context); const input = parseStaffPersonCommentCreate(value);
+      const result = staffPersonCommentDto(await rpc(actor, 'eps_create_person_comment', { p_series_id: guestIdentifier(seriesId), p_input: input, p_idempotency_key: trace.idempotencyKey }, trace));
+      if (result.assignment_id !== input.assignment_id || !result.from_team) guestResponseInvalid(); return result;
+    },
+    async setStaffPick(actor, seriesId, value) { const input = parseStaffPickSet(value); const result = staffPickResultDto(await rpc(actor, 'eps_set_staff_pick', { p_series_id: guestIdentifier(seriesId), p_input: input })); if (result.assignment_id !== input.assignment_id) guestResponseInvalid(); return result; },
+    async answerAvailability(actor, seriesId, value) { const input = parseAvailabilityAnswer(value); const result = availabilityAnswerDto(await rpc(actor, 'eps_answer_availability', { p_series_id: guestIdentifier(seriesId), p_input: input })); if (result.assignment_id !== input.assignment_id || result.availability.status !== input.status) guestResponseInvalid(); return result; },
+    async holdReviewLink(actor, id, value) { const input = parseReviewLinkHold(value); const result = reviewLinkDto(await rpc(actor, 'eps_hold_review_link', { p_review_link_id: guestIdentifier(id), p_input: input })); if (result.id !== id || result.held !== input.held) guestResponseInvalid(); return result; },
     async getPdfExport(actor, id) { const result = presentationExportDto(await rpc(actor, 'eps_get_pdf_export', { p_export_id: guestIdentifier(id) })); if (result.id !== id) guestResponseInvalid(); return result; },
     async downloadPdfExport(actor, id) { const result = presentationExportDto(await rpc(actor, 'eps_get_pdf_export', { p_export_id: guestIdentifier(id) })); const asset = await exportAsset(actor, id); if (result.status !== 'ready' || result.pdf_asset_id !== asset.asset.id) guestResponseInvalid(); return { version_id: result.version_id, download_url: contentPath(config.origin, result.id), expires_at: new Date(config.now() + 60000).toISOString(), filename: filename(result.version_id), size_bytes: asset.asset.size_bytes }; },
     async getPdfExportContent(actor, id, rangeValue) { const asset = await exportAsset(actor, id); const result = await storage.read(asset); const range = guestByteRange(rangeValue, result.bytes.byteLength); const selected = range ? result.bytes.subarray(range.start, range.end + 1) : result.bytes; return { body: new Response(new Uint8Array(selected)).body!, mimeType: result.mimeType, size: selected.byteLength, status: range ? 206 : 200, ...(range ? { contentRange: `bytes ${range.start}-${range.end}/${result.bytes.byteLength}` } : {}), filename: `everyone-review-${guestIdentifier(id)}.pdf` }; },
@@ -128,6 +147,13 @@ export function createCentralGuestReviews(options: ReviewServiceOptions): GuestR
     catch (error) { if (error instanceof DomainError) throw error; throw new DomainError('DEPENDENCY_UNAVAILABLE', 'Guest review is temporarily unavailable.', 503, {}, true); }
   }
   const sessionInput = (session: string) => ({ session_digest: reviewTokenDigest(session) });
+  /** Live-link person operations go through their own fixed gateway function (m44). */
+  async function personRpc(operation: string, input: Record<string, unknown>): Promise<unknown> {
+    const proof = signReviewGateway(operation, input, options.gatewayKey, config.now());
+    try { const result = await client.rpc('eps_guest_person_operation', { p_operation: operation, p_input: input, p_proof: proof }); if (result.error) throw rpcError(result.error); return result.data; }
+    catch (error) { if (error instanceof DomainError) throw error; throw new DomainError('DEPENDENCY_UNAVAILABLE', 'Guest review is temporarily unavailable.', 503, {}, true); }
+  }
+  const keyInput = (context?: GuestMutationContext) => context ? { idempotency_key: mutation(context).idempotencyKey } : {};
   async function sessionData(session: string) { return guestAccessDto(await rpc('session', sessionInput(session)), reviewToken(session)); }
   async function asset(session: string, versionId: string, assetId: string, purpose: 'frame' | 'logo' | 'video') {
     const id = guestIdentifier(assetId); const result = guestAssetRead(await rpc('get_asset', { ...sessionInput(session), version_id: guestIdentifier(versionId), asset_id: id, purpose }), config.now());
@@ -140,7 +166,32 @@ export function createCentralGuestReviews(options: ReviewServiceOptions): GuestR
   return {
     async openReview(value) { const token = reviewToken(value); const session = newReviewToken(); return guestAccessDto(await rpc('open', { token_digest: reviewTokenDigest(token), session_digest: reviewTokenDigest(session) }), session); },
     getSession: sessionData,
-    async identify(session, value, context) { const trace = context ? mutation(context) : undefined; return guestAccessDto(await rpc('identify', { ...sessionInput(session), ...parseGuestIdentity(value), ...(trace ? { idempotency_key: trace.idempotencyKey } : {}) }), reviewToken(session)); },
+    // Names are checked against the team's (m44): a guest cannot sign as Production or a staff member.
+    async identify(session, value, context) { const trace = context ? mutation(context) : undefined; return guestAccessDto(await personRpc('identify', { ...sessionInput(session), ...parseGuestIdentity(value), ...(trace ? { idempotency_key: trace.idempotencyKey } : {}) }), reviewToken(session)); },
+    async claimReviewer(session, secret) { return guestAccessDto(await personRpc('claim_reviewer', { ...sessionInput(session), reviewer_digest: reviewTokenDigest(parseReviewerSecret(secret)) }), reviewToken(session)); },
+    async getLivePresentation(session) { const result = await personRpc('live_presentation', sessionInput(session)); return result === null ? null : livePresentationDto(result); },
+    async listPersonFeedback(session, snapshotId, value = {}) {
+      const id = guestIdentifier(snapshotId); const result = personFeedbackPageDto(await personRpc('person_feedback', { ...sessionInput(session), version_id: id, options: parsePersonFeedbackOptions(value) }));
+      if (result.snapshot_id !== id) guestResponseInvalid(); return result;
+    },
+    async react(session, snapshotId, personKey, value, context) {
+      const key = parsePersonKey(personKey); const input = parseGuestReaction({ value });
+      const result = guestPersonDto(await personRpc('react', { ...sessionInput(session), version_id: guestIdentifier(snapshotId), person_key: key, value: input.value, ...keyInput(context) }));
+      if (result.person_key !== key || result.my_reaction !== input.value) guestResponseInvalid(); return result;
+    },
+    async commentOnPerson(session, snapshotId, personKey, value, context) {
+      const key = parsePersonKey(personKey); const input = parsePersonCommentCreate(value);
+      const result = personCommentDto(await personRpc('comment', { ...sessionInput(session), version_id: guestIdentifier(snapshotId), person_key: key, ...input, ...keyInput(context) }));
+      if (result.person_key !== key || !result.own) guestResponseInvalid(); return result;
+    },
+    async editPersonComment(session, commentId, value, context) {
+      const input = parsePersonCommentPatch(value); const result = personCommentDto(await personRpc('edit_comment', { ...sessionInput(session), comment_id: guestIdentifier(commentId), ...input, ...keyInput(context) }));
+      if (result.id !== commentId || !result.own) guestResponseInvalid(); return result;
+    },
+    async requestAvailability(session, snapshotId, personKey, context) {
+      const key = parsePersonKey(personKey); const result = availabilityResultDto(await personRpc('request_availability', { ...sessionInput(session), version_id: guestIdentifier(snapshotId), person_key: key, ...keyInput(context) }));
+      if (result.person_key !== key) guestResponseInvalid(); return result;
+    },
     async getCurrentVersion(session) { const result = await rpc('get_current_version', sessionInput(session)); return result === null ? null : externalVersionDto(result); },
     async getVersion(session, id) { const result = externalVersionDto(await rpc('get_version', { ...sessionInput(session), version_id: guestIdentifier(id) })); if (result.id !== id) guestResponseInvalid(); return result; },
     async listFeedback(session, versionId, value = {}) { const id = guestIdentifier(versionId); const input = parseGuestListOptions(value); const result = guestFeedbackDto(await rpc('list_feedback', { ...sessionInput(session), version_id: id, options: input }), true); if (result.version_id !== id || result.comments.length + result.preferences.length > (input.limit ?? 25)) guestResponseInvalid(); return result; },

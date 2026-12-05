@@ -11,7 +11,7 @@ import { DomainError } from '../../domain/src/types.ts';
 const central = { url: 'https://synthetic-sharing.invalid', publishableKey: 'sb_publishable_synthetic_sharing' };
 const now = Date.parse('2026-10-30T00:00:00Z'); const actor = { principal_id: 'producer' }; const key = 'synthetic-sharing-idempotency';
 const options = { central, applicationOrigin: 'http://127.0.0.1:3000', gatewayKey: Buffer.alloc(32, 3), replayKey: Buffer.alloc(32, 4), now: () => now };
-const link = { id: 'link-1', series_id: 'series-1', label: 'Client', expires_at: '2026-11-29T00:00:00Z', download_enabled: true, revoked_at: null, latest_ready_version_id: null, row_version: 1, created_at: '2026-10-30T00:00:00Z' };
+const link = { id: 'link-1', series_id: 'series-1', label: 'Client', expires_at: '2026-11-29T00:00:00Z', download_enabled: true, revoked_at: null, latest_ready_version_id: null, row_version: 1, created_at: '2026-10-30T00:00:00Z', never_expires: false, feedback_visibility: 'shared', held: false, held_snapshot_id: null };
 const access = { expires_at: '2026-10-30T01:00:00Z', series_id: 'series-1', version_id: null, download_enabled: true, display_name: null, guest_session_id: '11111111-1111-4111-8111-111111111111' };
 const code = (name: string) => (error: unknown) => error instanceof DomainError && error.code === name;
 test('create/rotate credentials are encrypted in RPC input and cached exact replay returns original token', async () => {
@@ -76,11 +76,15 @@ test('guest current Preparing is null, fixed historical reads remain exact and p
   let result: unknown = null;
   const api = createCentralGuestReviews({ ...options, fetch: async () => Response.json(result) });
   assert.equal(await api.getCurrentVersion(token), null);
-  const external = { id: version.id, series_id: version.series_id, version_no: version.version_no, title: version.render_context.cover.title, output_type: version.render_context.cover.output_type,
-    status: 'ready', slides: version.slides, created_at: version.created_at, download_enabled: true, cover: version.render_context.cover, template_version: version.template_version, template_content_hash: version.render_context.template.content_sha256 };
+  // Guest slides carry person keys, never internal ids (cycle 12).
+  const guestSlides = version.slides.map(({ assignment_id: _a, candidate_id: _c, ...slide }) => { void _a; void _c; return { ...slide, person_key: slide.kind === 'candidate' ? 'A'.repeat(32) : null }; });
+  const external = { id: version.id, series_id: version.series_id, version_no: version.version_no, live: false, title: version.render_context.cover.title, output_type: version.render_context.cover.output_type,
+    status: 'ready', slides: guestSlides, created_at: version.created_at, download_enabled: true, cover: version.render_context.cover, template_version: version.template_version, template_content_hash: version.render_context.template.content_sha256 };
   result = external; assert.deepEqual(await api.getVersion(token, version.id), external);
   result = { ...external, render_context: version.render_context }; await assert.rejects(api.getVersion(token, version.id), code('DEPENDENCY_UNAVAILABLE'));
   result = { ...external, id: 'different' }; await assert.rejects(api.getVersion(token, version.id));
+  // An internal id on a shared slide is rejected.
+  result = { ...external, slides: version.slides }; await assert.rejects(api.getVersion(token, version.id), code('DEPENDENCY_UNAVAILABLE'));
 });
 test('guest errors are allowlisted without raw SQL details and malformed credentials never call RPC', async () => {
   let calls = 0; const api = createCentralGuestReviews({ ...options, fetch: async () => { calls++; return Response.json({ code: 'P0001', message: 'DOWNLOAD_DISABLED', details: 'private SQL text' }, { status: 400 }); } });

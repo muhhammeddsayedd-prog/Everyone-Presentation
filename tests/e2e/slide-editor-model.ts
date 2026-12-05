@@ -237,6 +237,22 @@ export async function studio(page: Page, options: Options = {}) {
       { id: VS2, version_id: VERSION, order: 2, kind: 'candidate', assignment_id: id(51), candidate_id: CAND[1], role_label: 'Father', role_category: null, slot_label: 'Father', position: 'option', fields: null, requirements: null, frame_asset_ids: [], video_asset_id: null, logo_asset_id: null }] });
     if (method === 'GET' && path === `/api/v1/versions/${VERSION}/feedback/summary`) return ok({ version_id: VERSION, per_slide: [{ version_slide_id: VS1, preferred: 2, maybe: 0, not_preferred: 0, comment_count: 1, unresolved_count: 1 }, { version_slide_id: VS2, preferred: 0, maybe: 0, not_preferred: 2, comment_count: 0, unresolved_count: 0 }], totals: { preferred: 2, maybe: 0, not_preferred: 2, comment_count: 1, unresolved_count: 1 } });
     if (method === 'GET' && path === `/api/v1/versions/${VERSION}/feedback`) return ok({ comments, preferences: [], version_id: VERSION, page: { next_cursor: null } });
+    // Person feedback of the Selection lane (cycle 12): one row per person with feedback, comments per person.
+    if (method === 'GET' && path === `/api/v1/presentation-series/${SERIES}/person-feedback`) {
+      const assignment = new URL(request.url()).searchParams.get('assignment_id');
+      const slideOf = (row: Record<string, unknown>) => row.version_slide_id === VS2 ? id(51) : id(50);
+      const staff = comments.filter(row => !assignment || slideOf(row) === assignment).map(row => ({ id: row.id, assignment_id: slideOf(row), snapshot_id: VERSION, snapshot_kind: 'rendered', version_no: 3, from_earlier_snapshot: false,
+        parent_comment_id: row.parent_comment_id ?? null, author_display_name: row.author_display_name, company: row.company ?? null, from_team: row.guest_session_id === null, own: row.guest_session_id === null,
+        visibility: row.visibility, link_id: null, link_label: null, body: row.body, resolved: row.resolved, row_version: row.row_version, created_at: row.created_at, updated_at: row.updated_at }));
+      const person = (assignmentId: string, likes: number, dislikes: number) => ({ assignment_id: assignmentId, likes, dislikes, old_maybe: 0, reactions: [], comment_count: comments.filter(row => slideOf(row) === assignmentId).length,
+        unresolved_count: 0, my_pick: null, picks: [], availability: null });
+      return ok({ series_id: SERIES, latest_snapshot_id: VERSION, comments: staff, people: [person(id(50), 2, 0), person(id(51), 0, 2)].filter(row => !assignment || row.assignment_id === assignment), page: { next_cursor: null } });
+    }
+    if (method === 'POST' && path === `/api/v1/presentation-series/${SERIES}/person-comments`) {
+      const input = body(); const comment = { id: id(next++), series_id: SERIES, version_id: VERSION, version_slide_id: input.assignment_id === id(51) ? VS2 : VS1, guest_session_id: null, author_display_name: 'Synthetic Producer', company: null,
+        visibility: input.visibility ?? 'internal', body: input.body, parent_comment_id: input.parent_comment_id ?? null, resolved: false, row_version: 1, created_at: stamp, updated_at: stamp };
+      comments.push(comment); return ok({ ...comment, assignment_id: input.assignment_id, snapshot_id: VERSION, from_team: true, own: true, link_id: null });
+    }
     if (method === 'POST' && path === `/api/v1/versions/${VERSION}/comments`) { const input = body(); const comment = { id: id(next++), series_id: SERIES, version_id: VERSION, version_slide_id: input.version_slide_id, guest_session_id: null, author_display_name: 'Synthetic Producer', company: null, visibility: input.visibility, body: input.body, parent_comment_id: input.parent_comment_id ?? null, resolved: false, row_version: 1, created_at: stamp, updated_at: stamp }; comments.push(comment); return ok(comment); }
     return fail(404, 'NOT_FOUND');
   });

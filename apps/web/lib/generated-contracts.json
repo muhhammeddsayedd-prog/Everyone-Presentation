@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "12a1941a29b237bdabf203a3d04dcf0a5efd892fc71e8e12d9ee812f48172b5f",
+  "x-source-sha256": "862eb3cf2ca362a2162c59c2764d4b781995c5781b662d9d90ea9f5aa30b4266",
   "$defs": {
     "Id": {
       "type": "string",
@@ -3668,8 +3668,16 @@
           "$ref": "#/$defs/Id"
         },
         "version_no": {
-          "type": "integer",
-          "minimum": 1
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null for a live snapshot."
         },
         "title": {
           "type": "string"
@@ -3689,7 +3697,7 @@
         "slides": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/VersionSlide"
+            "$ref": "#/$defs/GuestVersionSlide"
           }
         },
         "created_at": {
@@ -3707,6 +3715,10 @@
         "template_content_hash": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
+        },
+        "live": {
+          "type": "boolean",
+          "description": "True when this is the live lane (no version number)."
         }
       },
       "required": [
@@ -3721,7 +3733,8 @@
         "download_enabled",
         "cover",
         "template_version",
-        "template_content_hash"
+        "template_content_hash",
+        "live"
       ],
       "description": "Closed external projection from the exact immutable external-audience version. Frozen branding is included; private render destinations, internal notes and review diagnostics are excluded."
     },
@@ -3942,7 +3955,15 @@
           "type": "string"
         },
         "expires_at": {
-          "$ref": "#/$defs/DateTime"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DateTime"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when the link never expires."
         },
         "download_enabled": {
           "type": "boolean"
@@ -3972,6 +3993,31 @@
         },
         "created_at": {
           "$ref": "#/$defs/DateTime"
+        },
+        "never_expires": {
+          "type": "boolean"
+        },
+        "feedback_visibility": {
+          "type": "string",
+          "enum": [
+            "private",
+            "shared"
+          ],
+          "description": "Private: guests see only feedback from their own link (plus the team's replies). Shared: every link of the lane."
+        },
+        "held": {
+          "type": "boolean",
+          "description": "Held links show one frozen snapshot instead of the live lane."
+        },
+        "held_snapshot_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -3983,7 +4029,11 @@
         "revoked_at",
         "latest_ready_version_id",
         "row_version",
-        "created_at"
+        "created_at",
+        "never_expires",
+        "feedback_visibility",
+        "held",
+        "held_snapshot_id"
       ]
     },
     "ReviewLinkCreated": {
@@ -4020,11 +4070,32 @@
           "maxLength": 160
         },
         "expires_at": {
-          "$ref": "#/$defs/DateTime"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DateTime"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "At most 180 days ahead (default 30 on create). Null = never expires and needs confirm_never: true."
         },
         "download_enabled": {
           "type": "boolean",
           "default": true
+        },
+        "confirm_never": {
+          "type": "boolean",
+          "const": true,
+          "description": "Required with expires_at: null."
+        },
+        "feedback_visibility": {
+          "type": "string",
+          "enum": [
+            "private",
+            "shared"
+          ],
+          "description": "Private: guests see only feedback from their own link (plus the team's replies). Shared: every link of the lane."
         }
       },
       "required": [
@@ -4043,10 +4114,31 @@
           "maxLength": 160
         },
         "expires_at": {
-          "$ref": "#/$defs/DateTime"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DateTime"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "At most 180 days ahead (default 30 on create). Null = never expires and needs confirm_never: true."
         },
         "download_enabled": {
           "type": "boolean"
+        },
+        "confirm_never": {
+          "type": "boolean",
+          "const": true,
+          "description": "Required with expires_at: null."
+        },
+        "feedback_visibility": {
+          "type": "string",
+          "enum": [
+            "private",
+            "shared"
+          ],
+          "description": "Private: guests see only feedback from their own link (plus the team's replies). Shared: every link of the lane."
         }
       },
       "required": [
@@ -4085,6 +4177,14 @@
         },
         "guest_session_id": {
           "$ref": "#/$defs/Id"
+        },
+        "feedback_visibility": {
+          "type": "string",
+          "enum": [
+            "private",
+            "shared"
+          ],
+          "description": "Private: guests see only feedback from their own link (plus the team's replies). Shared: every link of the lane."
         }
       },
       "required": [
@@ -12366,6 +12466,912 @@
         "row_version"
       ],
       "description": "Ungroup the copy; its slides stay in the deck."
+    },
+    "GuestVersionSlide": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "version_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "cover",
+            "candidate",
+            "pending"
+          ]
+        },
+        "role_label": {
+          "$ref": "#/$defs/NullableText"
+        },
+        "slot_label": {
+          "$ref": "#/$defs/NullableText"
+        },
+        "position": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Position"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fields": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SlideFields"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requirements": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoleRequirements"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "frame_asset_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "maxItems": 3
+        },
+        "video_asset_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "logo_asset_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "role_category": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "person_key": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{32}$",
+              "description": "Opaque person key for this link (HMAC of link and assignment); never an internal id."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "version_id",
+        "order",
+        "kind",
+        "role_label",
+        "slot_label",
+        "position",
+        "fields",
+        "requirements",
+        "frame_asset_ids",
+        "video_asset_id",
+        "logo_asset_id",
+        "role_category",
+        "person_key"
+      ],
+      "description": "A shared slide: candidate slides carry a person key for this link instead of internal assignment/candidate ids."
+    },
+    "Availability": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "requested",
+            "available",
+            "not_available",
+            "checking"
+          ]
+        },
+        "note": {
+          "$ref": "#/$defs/NullableText"
+        },
+        "requested_at": {
+          "$ref": "#/$defs/DateTime"
+        },
+        "answered_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DateTime"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "row_version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "status",
+        "note",
+        "requested_at",
+        "answered_at",
+        "row_version"
+      ]
+    },
+    "GuestPerson": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "person_key": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{32}$",
+          "description": "Opaque person key for this link (HMAC of link and assignment); never an internal id."
+        },
+        "my_reaction": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "like",
+                "dislike"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "likes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dislikes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "comment_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "availability": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Availability"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "person_key",
+        "my_reaction",
+        "likes",
+        "dislikes",
+        "comment_count",
+        "availability"
+      ],
+      "description": "What this guest sees about one person: their own reaction, the Like/Dislike counts and comments visible to the link, and the team's availability answer."
+    },
+    "PersonComment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "person_key": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{32}$",
+          "description": "Opaque person key for this link (HMAC of link and assignment); never an internal id."
+        },
+        "snapshot_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "parent_comment_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "author_display_name": {
+          "type": "string"
+        },
+        "company": {
+          "$ref": "#/$defs/NullableText"
+        },
+        "from_team": {
+          "type": "boolean"
+        },
+        "own": {
+          "type": "boolean"
+        },
+        "body": {
+          "type": "string"
+        },
+        "row_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "created_at": {
+          "$ref": "#/$defs/DateTime"
+        },
+        "updated_at": {
+          "$ref": "#/$defs/DateTime"
+        }
+      },
+      "required": [
+        "id",
+        "person_key",
+        "snapshot_id",
+        "parent_comment_id",
+        "author_display_name",
+        "company",
+        "from_team",
+        "own",
+        "body",
+        "row_version",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "PersonFeedbackPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "snapshot_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "comments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PersonComment"
+          }
+        },
+        "people": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GuestPerson"
+          }
+        },
+        "page": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "next_cursor": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "next_cursor"
+          ]
+        }
+      },
+      "required": [
+        "snapshot_id",
+        "comments",
+        "people",
+        "page"
+      ]
+    },
+    "LivePresentation": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/ExternalPresentationVersion"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "snapshot_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "held": {
+              "type": "boolean"
+            },
+            "updated_at": {
+              "$ref": "#/$defs/DateTime"
+            },
+            "feedback_visibility": {
+              "type": "string",
+              "enum": [
+                "private",
+                "shared"
+              ],
+              "description": "Private: guests see only feedback from their own link (plus the team's replies). Shared: every link of the lane."
+            },
+            "people": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/GuestPerson"
+              }
+            }
+          },
+          "required": [
+            "snapshot_id",
+            "held",
+            "updated_at",
+            "feedback_visibility",
+            "people"
+          ]
+        }
+      ],
+      "description": "The lane as it is now (or the held snapshot) with what the guest sees about each person. Captured without Generate."
+    },
+    "StaffAvailability": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Availability"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "request_count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "answered_by": {
+              "$ref": "#/$defs/NullableText"
+            }
+          },
+          "required": [
+            "request_count",
+            "answered_by"
+          ]
+        }
+      ]
+    },
+    "StaffPerson": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "assignment_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "likes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dislikes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "old_maybe": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reactions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "like",
+                  "dislike",
+                  "maybe"
+                ]
+              },
+              "link_label": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "updated_at": {
+                "$ref": "#/$defs/DateTime"
+              }
+            },
+            "required": [
+              "name",
+              "value",
+              "link_label",
+              "updated_at"
+            ]
+          }
+        },
+        "comment_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unresolved_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "my_pick": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "like",
+                "dislike"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "picks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "like",
+                  "dislike"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "value"
+            ]
+          }
+        },
+        "availability": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StaffAvailability"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "assignment_id",
+        "likes",
+        "dislikes",
+        "old_maybe",
+        "reactions",
+        "comment_count",
+        "unresolved_count",
+        "my_pick",
+        "picks",
+        "availability"
+      ]
+    },
+    "StaffPersonComment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "assignment_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "snapshot_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "snapshot_kind": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "live",
+                "rendered"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "version_no": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "from_earlier_snapshot": {
+          "type": "boolean"
+        },
+        "parent_comment_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "author_display_name": {
+          "type": "string"
+        },
+        "company": {
+          "$ref": "#/$defs/NullableText"
+        },
+        "from_team": {
+          "type": "boolean"
+        },
+        "own": {
+          "type": "boolean"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "internal",
+            "external"
+          ]
+        },
+        "link_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "link_label": {
+          "$ref": "#/$defs/NullableText"
+        },
+        "body": {
+          "type": "string"
+        },
+        "resolved": {
+          "type": "boolean"
+        },
+        "row_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "created_at": {
+          "$ref": "#/$defs/DateTime"
+        },
+        "updated_at": {
+          "$ref": "#/$defs/DateTime"
+        }
+      },
+      "required": [
+        "id",
+        "assignment_id",
+        "snapshot_id",
+        "parent_comment_id",
+        "author_display_name",
+        "from_team",
+        "own",
+        "visibility",
+        "link_id",
+        "body",
+        "resolved",
+        "row_version",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "StaffPersonFeedback": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "series_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "latest_snapshot_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "comments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StaffPersonComment"
+          }
+        },
+        "people": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StaffPerson"
+          }
+        },
+        "page": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "next_cursor": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "next_cursor"
+          ]
+        }
+      },
+      "required": [
+        "series_id",
+        "latest_snapshot_id",
+        "comments",
+        "people",
+        "page"
+      ]
+    },
+    "StaffPersonCommentCreate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "assignment_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "internal",
+            "external"
+          ],
+          "default": "internal"
+        },
+        "parent_comment_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "assignment_id",
+        "body"
+      ],
+      "description": "A new note (internal by default) or a message to guests, or a reply to any comment (the reply keeps its visibility). Signed with your name."
+    },
+    "StaffPickSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "assignment_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "like",
+                "dislike"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "assignment_id",
+        "value"
+      ]
+    },
+    "AvailabilityAnswer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "assignment_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "available",
+            "not_available",
+            "checking"
+          ]
+        },
+        "note": {
+          "$ref": "#/$defs/NullableText",
+          "description": "Optional note guests see (max 1000)."
+        },
+        "row_version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "assignment_id",
+        "status"
+      ]
+    },
+    "AvailabilityAnswered": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "assignment_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "availability": {
+          "$ref": "#/$defs/StaffAvailability"
+        }
+      },
+      "required": [
+        "assignment_id",
+        "availability"
+      ]
+    },
+    "ReviewLinkHold": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "held": {
+          "type": "boolean"
+        },
+        "row_version": {
+          "$ref": "#/$defs/RowVersion"
+        }
+      },
+      "required": [
+        "held",
+        "row_version"
+      ],
+      "description": "Hold freezes what guests see on the current moment; release shows the live lane again."
+    },
+    "GuestReaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "like",
+                "dislike"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "value"
+      ]
+    },
+    "PersonCommentCreate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "parent_comment_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "body"
+      ]
+    },
+    "PersonCommentPatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "row_version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "body",
+        "row_version"
+      ]
+    },
+    "AvailabilityResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "person_key": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{32}$",
+          "description": "Opaque person key for this link (HMAC of link and assignment); never an internal id."
+        },
+        "availability": {
+          "$ref": "#/$defs/Availability"
+        }
+      },
+      "required": [
+        "person_key",
+        "availability"
+      ]
     }
   }
 }

@@ -18,7 +18,7 @@ test('guest opens without internal sign-in and feedback stays on the viewed vers
     const request = route.request(), path = new URL(request.url()).pathname;
     const ok = (data: unknown) => route.fulfill({ json: { data, request_id: 'synthetic-guest' } });
     if (path === '/api/v1/review/open' || path === '/api/v1/review/session') return ok(access());
-    if (path === '/api/v1/review/presentation') return ok(external());
+    if ((path === '/api/v1/review/presentation' || path === '/api/v1/review/live')) return ok(external());
     if (path === '/api/v1/review/identity') { expect(request.method()).toBe('PUT'); named = true; return ok(access()); }
     if (path.endsWith('/feedback')) return ok({ version_id: snapshot.version_id, comments: [], preferences, page: { next_cursor: null } });
     if (path.endsWith('/preferences')) {
@@ -66,7 +66,7 @@ test('invalid guest link is neutral and mobile Preparing requires no identity', 
   let ready = false;
   await page.route('**/api/v1/review/**', route => {
     if (!ready) return route.fulfill({ status: 404, json: { error: { code: 'REVIEW_UNAVAILABLE', message: 'Unavailable' } } });
-    const data = new URL(route.request().url()).pathname.endsWith('/presentation') ? null : {
+    const data = /\/(presentation|live)$/u.test(new URL(route.request().url()).pathname) ? null : {
       expires_at: '2026-11-29T00:00:00Z', series_id: '00000000-0000-4000-8000-000000000910', version_id: null,
       download_enabled: true, display_name: null, guest_session_id: '00000000-0000-4000-8000-000000000911' };
     return route.fulfill({ json: { data, request_id: 'synthetic-preparing' } });

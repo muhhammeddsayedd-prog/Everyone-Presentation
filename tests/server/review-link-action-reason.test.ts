@@ -20,7 +20,7 @@ const origin = 'http://127.0.0.1:3000';
 const context = { idempotencyKey: 'synthetic-review-action-key', requestId: 'synthetic-action-request', clientType: 'api' as const };
 const link = { id, series_id: '30000000-0000-4000-8000-000000000001', label: 'Synthetic',
   expires_at: '2026-12-01T00:00:00Z', download_enabled: false, revoked_at: null,
-  latest_ready_version_id: null, row_version: 2, created_at: '2026-11-01T00:00:00Z' };
+  latest_ready_version_id: null, row_version: 2, created_at: '2026-11-01T00:00:00Z', never_expires: false, feedback_visibility: 'shared', held: false, held_snapshot_id: null };
 type Call = { name: string; body: Record<string, unknown>; headers: Headers };
 
 // Only the network boundary is a fixture. Real user verification, central RPC

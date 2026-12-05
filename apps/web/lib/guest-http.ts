@@ -6,6 +6,8 @@ import { guestIdentifier, parseCommentCreate, parseCommentPatch, parseExportPrep
 import { json, NO_STORE, readBoundedBody, readJson } from './http';
 import { parseReviewLinkAction } from '../../../packages/domain/src/review-link-action.ts';
 import { parseFeedbackSummaryVersionId } from '../../../packages/domain/src/feedback-summary';
+import { parseAvailabilityAnswer, parseGuestReaction, parsePersonCommentCreate, parsePersonCommentPatch, parseReviewerSecret, parseReviewLinkHold,
+  parseStaffPersonCommentCreate, parseStaffPickSet } from '../../../packages/domain/src/person-feedback';
 
 type Context = MutationContext & { requestId: string };
 const PRIVATE_HEADERS = { ...NO_STORE, 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' };
@@ -22,7 +24,9 @@ function parameters(request: Request, names: string[]) {
   return value;
 }
 export function isReviewLinkRoute(s: string[]): boolean {
-  return s[0] === 'review-links' && (s.length === 1 || s.length === 2 || s.length === 3 && ['revoke', 'rotate'].includes(s[2]))
+  return s[0] === 'review-links' && (s.length === 1 || s.length === 2 || s.length === 3 && ['revoke', 'rotate', 'hold'].includes(s[2]))
+    // Person feedback of a lane (cycle 12): staff comments, picks and availability answers.
+    || s[0] === 'presentation-series' && s.length === 3 && ['person-feedback', 'person-comments', 'staff-picks', 'availability'].includes(s[2])
     || s[0] === 'versions' && s.length === 4 && s[2] === 'feedback' && s[3] === 'summary'
     || s[0] === 'versions' && s.length === 3 && ['feedback', 'comments', 'preferences'].includes(s[2])
     || s[0] === 'comments' && s.length === 2
@@ -38,7 +42,14 @@ export async function handleReviewLinkRequest(request: Request, s: string[], act
   if (method === 'GET' && s.length === 4 && s[0] === 'versions' && s[2] === 'feedback' && s[3] === 'summary') { const version = parseFeedbackSummaryVersionId(s[1]); parameters(request, []); await readBoundedBody(request, 0); return json(await service.getFeedbackSummary(actor, version), context.requestId); }
   if (method === 'GET' && s[0] === 'review-links' && s.length === 1) return Response.json({ request_id: context.requestId, ...await service.listReviewLinks(actor, parseReviewLinkListOptions(parameters(request, ['workspace_id', 'cursor', 'limit']))) }, { headers: PRIVATE_HEADERS });
   if (method === 'GET' && s[0] === 'versions' && s[2] === 'feedback') return json(await service.listFeedback(actor, s[1], parseGuestListOptions(parameters(request, ['cursor', 'limit']))), context.requestId);
+  if (method === 'GET' && s[0] === 'presentation-series' && s[2] === 'person-feedback') return json(await service.listPersonFeedback(actor, s[1], parameters(request, ['assignment_id', 'cursor', 'limit'])), context.requestId);
   parameters(request, []);
+  if (s[0] === 'presentation-series') {
+    if (method === 'POST' && s[2] === 'person-comments') return json(await service.createPersonComment(actor, s[1], parseStaffPersonCommentCreate(await readJson(request)), requiredKey(context)), context.requestId, 201);
+    if (method === 'PUT' && s[2] === 'staff-picks') return json(await service.setStaffPick(actor, s[1], parseStaffPickSet(await readJson(request))), context.requestId);
+    if (method === 'PUT' && s[2] === 'availability') return json(await service.answerAvailability(actor, s[1], parseAvailabilityAnswer(await readJson(request))), context.requestId);
+  }
+  if (s[0] === 'review-links' && s.length === 3 && s[2] === 'hold' && method === 'POST') return json(await service.holdReviewLink(actor, s[1], parseReviewLinkHold(await readJson(request))), context.requestId);
   if (s[0] === 'review-links') {
     if (method === 'POST' && s.length === 1) return json(await service.createReviewLink(actor, parseReviewLinkCreate(await readJson(request)), requiredKey(context)), context.requestId, 201);
     if (method === 'PATCH' && s.length === 2) return json(await service.updateReviewLink(actor, s[1], parseReviewLinkPatch(await readJson(request)), optionalKey(context)), context.requestId);
@@ -134,7 +145,21 @@ export async function handleGuestReviewRequest(request: Request, s: string[], se
   }
   if (method === 'GET' && s.length === 4 && s[1] === 'versions' && s[3] === 'feedback') return emit(await service.listFeedback(auth.credential, s[2], parseGuestListOptions(parameters(request, ['cursor', 'limit']))));
   if (method === 'GET' && s.length === 5 && s[1] === 'versions' && s[3] === 'feedback' && s[4] === 'summary') { const version = parseFeedbackSummaryVersionId(s[2]); parameters(request, []); await readBoundedBody(request, 0); return emit(await service.getFeedbackSummary(auth.credential, version)); }
+  // Live links (cycle 12): the lane now, and feedback on people.
+  if (method === 'GET' && s.length === 4 && s[1] === 'snapshots' && s[3] === 'people-feedback') return emit(await service.listPersonFeedback(auth.credential, s[2], parameters(request, ['cursor', 'limit'])));
   parameters(request, []);
+  if (s[1] === 'snapshots' && s.length === 6 && s[3] === 'people') {
+    if (method === 'PUT' && s[5] === 'reaction') return emit(await service.react(auth.credential, s[2], s[4], parseGuestReaction(await readJson(request)).value, optionalKey(context)));
+    if (method === 'POST' && s[5] === 'comments') return emit(await service.commentOnPerson(auth.credential, s[2], s[4], parsePersonCommentCreate(await readJson(request)), optionalKey(context)), 201);
+    if (method === 'POST' && s[5] === 'availability') { await readBoundedBody(request, 0); return emit(await service.requestAvailability(auth.credential, s[2], s[4], optionalKey(context))); }
+  }
+  if (method === 'PATCH' && s.length === 3 && s[1] === 'person-comments') return emit(await service.editPersonComment(auth.credential, s[2], parsePersonCommentPatch(await readJson(request)), optionalKey(context)));
+  if (s.length === 2 && method === 'GET' && s[1] === 'live') return emit(await service.getLivePresentation(auth.credential));
+  if (s.length === 2 && method === 'POST' && s[1] === 'reviewer') {
+    await readBoundedBody(request, 0);
+    const access = await service.claimReviewer(auth.credential, parseReviewerSecret(request.headers.get('x-review-reviewer')));
+    return emit(browserMode || auth.cookie ? browserAccess(access) : access);
+  }
   if (s.length === 2) {
     if (method === 'GET' && s[1] === 'session') {
       // Sessions slide forward on use (m42): a cookie session gets its cookie renewed to the new expiry.

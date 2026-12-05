@@ -182,7 +182,7 @@ function GuestReview({ overview }: { overview: HomeOverview | null }) {
     {!overview ? <Skeleton /> : !overview.available.sharing ? <Unavailable>Guest review links live in the central Everyone workspace.</Unavailable>
       : links.length ? <ul className="home-links">{links.map(link => <li key={link.id}>
         <Link className="home-link" href={link.href}>
-          <span className="home-link-head"><strong dir="auto">{link.label}</strong><span className={`badge${link.expires_in_days <= 7 ? ' badge-warn' : ''}`}>{link.expires_in_days === 0 ? 'Expires today' : `${link.expires_in_days} ${link.expires_in_days === 1 ? 'day' : 'days'} left`}</span></span>
+          <span className="home-link-head"><strong dir="auto">{link.label}</strong><span className={`badge${link.expires_in_days !== null && link.expires_in_days <= 7 ? ' badge-warn' : ''}`}>{link.expires_in_days === null ? 'Never expires' : link.expires_in_days === 0 ? 'Expires today' : `${link.expires_in_days} ${link.expires_in_days === 1 ? 'day' : 'days'} left`}</span></span>
           {link.feedback ? <FeedbackBar counts={link.feedback} /> : <p className="home-muted small">{link.latest_ready_version_id ? 'Feedback not available.' : 'No ready version yet.'}</p>}
         </Link></li>)}</ul>
       : <div className="home-quiet"><Icon name="share" /><p>No guest links are live. Share a ready presentation from its Share mode.</p></div>}

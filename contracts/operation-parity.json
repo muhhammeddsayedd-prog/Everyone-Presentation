@@ -962,6 +962,46 @@
           "http_source": "apps/web/lib/copies-http.ts"
         }
       ]
+    },
+    {
+      "id": "person_feedback",
+      "label": "Live review links: guest feedback on people, team replies, picks, availability, hold",
+      "ui_sources": [
+        "apps/web/components/slide-editor/ShareMode.tsx",
+        "apps/web/components/ReviewLinksPanel.tsx"
+      ],
+      "operations": [
+        {
+          "operation": "list_person_feedback",
+          "domain_symbol": "listPersonFeedback",
+          "domain_source": "packages/central/src/guest-reviews.ts",
+          "http_source": "apps/web/lib/guest-http.ts"
+        },
+        {
+          "operation": "create_person_comment",
+          "domain_symbol": "createPersonComment",
+          "domain_source": "packages/central/src/guest-reviews.ts",
+          "http_source": "apps/web/lib/guest-http.ts"
+        },
+        {
+          "operation": "set_staff_pick",
+          "domain_symbol": "setStaffPick",
+          "domain_source": "packages/central/src/guest-reviews.ts",
+          "http_source": "apps/web/lib/guest-http.ts"
+        },
+        {
+          "operation": "answer_availability",
+          "domain_symbol": "answerAvailability",
+          "domain_source": "packages/central/src/guest-reviews.ts",
+          "http_source": "apps/web/lib/guest-http.ts"
+        },
+        {
+          "operation": "hold_review_link",
+          "domain_symbol": "holdReviewLink",
+          "domain_source": "packages/central/src/guest-reviews.ts",
+          "http_source": "apps/web/lib/guest-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {
@@ -1223,6 +1263,70 @@
     "guest_get_feedback_summary": {
       "implementation": "guest_session_only",
       "reason": "Guest review session operation behind the review gateway; not an acting-user tool (get_feedback_summary is).",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/guest-http.ts"
+      ]
+    },
+    "guest_reopen": {
+      "implementation": "external_review_or_pdf_grant_identity",
+      "reason": "External audience/session scope (live review link), intentionally separate from delegated internal users.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/guest-http.ts"
+      ]
+    },
+    "guest_claim_reviewer": {
+      "implementation": "external_review_or_pdf_grant_identity",
+      "reason": "External audience/session scope (live review link), intentionally separate from delegated internal users.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/guest-http.ts"
+      ]
+    },
+    "guest_get_live_presentation": {
+      "implementation": "external_review_or_pdf_grant_identity",
+      "reason": "External audience/session scope (live review link), intentionally separate from delegated internal users.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/guest-http.ts"
+      ]
+    },
+    "guest_list_person_feedback": {
+      "implementation": "external_review_or_pdf_grant_identity",
+      "reason": "External audience/session scope (live review link), intentionally separate from delegated internal users.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/guest-http.ts"
+      ]
+    },
+    "guest_react": {
+      "implementation": "external_review_or_pdf_grant_identity",
+      "reason": "External audience/session scope (live review link), intentionally separate from delegated internal users.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/guest-http.ts"
+      ]
+    },
+    "guest_comment_on_person": {
+      "implementation": "external_review_or_pdf_grant_identity",
+      "reason": "External audience/session scope (live review link), intentionally separate from delegated internal users.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/guest-http.ts"
+      ]
+    },
+    "guest_request_availability": {
+      "implementation": "external_review_or_pdf_grant_identity",
+      "reason": "External audience/session scope (live review link), intentionally separate from delegated internal users.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/guest-http.ts"
+      ]
+    },
+    "guest_edit_person_comment": {
+      "implementation": "external_review_or_pdf_grant_identity",
+      "reason": "External audience/session scope (live review link), intentionally separate from delegated internal users.",
       "introduced_m07": false,
       "sources": [
         "apps/web/lib/guest-http.ts"

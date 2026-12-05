@@ -31,7 +31,7 @@ test('PDF busy and uncertain intent locks slide/version/unload navigation until 
     const request = route.request(), path = new URL(request.url()).pathname;
     const ok = (data: unknown) => route.fulfill({ json: { request_id: 'synthetic-pdf-navigation', data } });
     if (path.endsWith('/review/open') || path.endsWith('/review/session')) return ok(access(newer ? 2 : 1));
-    if (path.endsWith('/review/presentation')) return ok(external(newer ? 2 : 1));
+    if ((path.endsWith('/review/presentation') || path.endsWith('/review/live'))) return ok(external(newer ? 2 : 1));
     if (path.endsWith('/feedback')) return ok({ version_id: path.includes(nextId) ? nextId : snapshot.version_id, comments: [], preferences: [], page: { next_cursor: null } });
     if (path.endsWith('/pdf-exports') && request.method() === 'POST') {
       attempts.push({ key: request.headers()['idempotency-key'], path, body: request.postData() });
@@ -73,7 +73,7 @@ test('a delayed older update response cannot offer a downgrade after a newer che
     const request = route.request(), path = new URL(request.url()).pathname;
     const ok = (data: unknown) => route.fulfill({ json: { request_id: 'synthetic-update-order', data } });
     if (path.endsWith('/review/open') || path.endsWith('/review/session')) return ok(access(newer ? 2 : 1));
-    if (path.endsWith('/review/presentation')) {
+    if ((path.endsWith('/review/presentation') || path.endsWith('/review/live'))) {
       if (holdNext) { holdNext = false; delayedRequest = request; await old.promise; return ok(external(1)); }
       return ok(external(newer ? 2 : 1));
     }
@@ -99,12 +99,12 @@ test('a lower latest version number is ignored rather than offered as a new vers
     const path = new URL(route.request().url()).pathname;
     const ok = (data: unknown) => route.fulfill({ json: { request_id: 'synthetic-no-downgrade', data } });
     if (path.endsWith('/review/open') || path.endsWith('/review/session')) return ok(access(latest));
-    if (path.endsWith('/review/presentation')) return ok(external(latest));
+    if ((path.endsWith('/review/presentation') || path.endsWith('/review/live'))) return ok(external(latest));
     if (path.endsWith('/feedback')) return ok({ version_id: nextId, comments: [], preferences: [], page: { next_cursor: null } });
     return route.fulfill({ status: 404, json: { error: { code: 'RESOURCE_NOT_FOUND', message: 'Synthetic unavailable route' } } });
   });
   await page.goto(entry); await expect(page.getByText('Viewing version 2', { exact: true })).toBeVisible();
-  latest = 1; const refreshed = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/review/presentation'));
+  latest = 1; const refreshed = page.waitForResponse(response => /\/review\/(presentation|live)$/.test(new URL(response.url()).pathname));
   await page.getByRole('button', { name: 'Check for updates', exact: true }).click(); await (await refreshed).finished();
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   await expect(page.getByRole('button', { name: 'Open version 1', exact: true })).toHaveCount(0); await expect(page.getByText('Viewing version 2', { exact: true })).toBeVisible();
@@ -116,7 +116,7 @@ test('checking the same version identity never swaps already viewed frozen conte
     const path = new URL(route.request().url()).pathname;
     const ok = (data: unknown) => route.fulfill({ json: { request_id: 'synthetic-fixed-content', data } });
     if (path.endsWith('/review/open') || path.endsWith('/review/session')) return ok(access());
-    if (path.endsWith('/review/presentation')) {
+    if ((path.endsWith('/review/presentation') || path.endsWith('/review/live'))) {
       const value = structuredClone(external());
       if (changed) {
         value.cover.project_name = 'Unexpected mutable project'; value.title = value.cover.title = 'Unexpected mutable title';
@@ -144,7 +144,7 @@ test('a cancelled export is terminal and offers no failed-job retry action', asy
     const request = route.request(), path = new URL(request.url()).pathname;
     const ok = (data: unknown) => route.fulfill({ json: { request_id: 'synthetic-cancelled-export', data } });
     if (path.endsWith('/review/open') || path.endsWith('/review/session')) return ok(access());
-    if (path.endsWith('/review/presentation')) return ok(external());
+    if ((path.endsWith('/review/presentation') || path.endsWith('/review/live'))) return ok(external());
     if (path.endsWith('/feedback')) return ok({ version_id: snapshot.version_id, comments: [], preferences: [], page: { next_cursor: null } });
     if (path.endsWith('/pdf-exports') && request.method() === 'POST') { prepares++; return ok({ export: queued(), job_id: presentationId(954), cached: false }); }
     if (path === `/api/v1/review/pdf-exports/${exportId}`) return ok({ ...queued(), status: 'failed', failure_code: 'JOB_CANCELLED' });

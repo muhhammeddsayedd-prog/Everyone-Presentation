@@ -42,7 +42,7 @@ export interface HomeJob {
   stage: string; progress_completed: number; progress_total: number | null; updated_at: string; href: string;
 }
 export interface HomeLink {
-  id: string; series_id: string; label: string; expires_at: string; expires_in_days: number;
+  id: string; series_id: string; label: string; expires_at: string | null; expires_in_days: number | null;
   latest_ready_version_id: string | null; href: string;
   feedback: FeedbackCounts | null;
 }
@@ -125,14 +125,16 @@ export function composeHomeOverview(sources: HomeSources): HomeOverview {
       title: 'Changes not in a saved version yet' });
   }
 
-  const active = (sources.links ?? []).filter(link => link.revoked_at === null && Date.parse(link.expires_at) > now);
-  const links: HomeLink[] = [...active].sort((a, b) => a.expires_at.localeCompare(b.expires_at)).slice(0, HOME_LINK_LIMIT).map(link => ({
+  // A link that never expires (cycle 12) has no end date and never raises an expiry alert.
+  const ends = (link: { expires_at: string | null }) => link.expires_at === null ? Number.POSITIVE_INFINITY : Date.parse(link.expires_at);
+  const active = (sources.links ?? []).filter(link => link.revoked_at === null && ends(link) > now);
+  const links: HomeLink[] = [...active].sort((a, b) => ends(a) - ends(b)).slice(0, HOME_LINK_LIMIT).map(link => ({
     id: link.id, series_id: link.series_id, label: link.label, expires_at: link.expires_at,
-    expires_in_days: Math.max(0, Math.ceil((Date.parse(link.expires_at) - now) / DAY)), latest_ready_version_id: link.latest_ready_version_id,
+    expires_in_days: link.expires_at === null ? null : Math.max(0, Math.ceil((ends(link) - now) / DAY)), latest_ready_version_id: link.latest_ready_version_id,
     href: `/presentations/series/${segment(link.series_id)}/sharing`,
     feedback: link.latest_ready_version_id ? sources.feedback.get(link.latest_ready_version_id) ?? null : null }));
   for (const link of links) {
-    if (link.expires_in_days <= HOME_EXPIRY_WINDOW_DAYS) attention.push({ kind: 'link_expiring', tone: 'warning', count: link.expires_in_days, project_name: link.label, href: link.href,
+    if (link.expires_in_days !== null && link.expires_in_days <= HOME_EXPIRY_WINDOW_DAYS) attention.push({ kind: 'link_expiring', tone: 'warning', count: link.expires_in_days, project_name: link.label, href: link.href,
       title: link.expires_in_days === 0 ? 'Guest link expires today' : `Guest link expires in ${plural(link.expires_in_days, 'day', 'days')}` });
     if (link.feedback?.unresolved_count && link.latest_ready_version_id) attention.push({ kind: 'feedback_unresolved', tone: 'info', count: link.feedback.unresolved_count,
       project_name: link.label, href: `/presentations/versions/${segment(link.latest_ready_version_id)}`,

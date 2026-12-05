@@ -23,7 +23,7 @@ async function wire(page: Page, mode: 'guest' | 'grant' | 'internal', transcript
     if (path === `/api/v1/versions/${snapshot.version_id}`) return ok({ ...presentationVersionFixture(snapshot), status: 'ready' });
     if (path === '/api/v1/review/open' || path === '/api/v1/review/session') return ok({ expires_at: '2026-11-29T00:00:00Z', series_id: snapshot.series_id,
       version_id: snapshot.version_id, download_enabled: true, display_name: null, guest_session_id: session });
-    if (path === '/api/v1/review/presentation') return ok({ id: snapshot.version_id, series_id: snapshot.series_id, version_no: 1, title: snapshot.cover.title,
+    if ((path === '/api/v1/review/presentation' || path === '/api/v1/review/live')) return ok({ id: snapshot.version_id, series_id: snapshot.series_id, version_no: 1, title: snapshot.cover.title,
       cover: snapshot.cover, output_type: 'selection', status: 'ready', slides: snapshot.slides, created_at: snapshot.created_at,
       download_enabled: true, template_version: snapshot.template.version, template_content_hash: snapshot.template.content_sha256 });
     if (path.endsWith('/feedback')) return ok({ version_id: snapshot.version_id, comments: [], preferences: [], page: { next_cursor: null } });

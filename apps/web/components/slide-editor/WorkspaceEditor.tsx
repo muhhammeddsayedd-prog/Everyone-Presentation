@@ -22,8 +22,8 @@ import { CAST_SHORTCUTS, CastLayer, FitContext, PeopleTray, slotOf, useCastDrop,
 import { useCommands } from './commands';
 import type { PersonTarget } from './hit-map';
 import { PresentationLayer, ReviewFacts, isReviewed, personName } from './PresentationMode';
-import { CoverLayer, PREVIEW_ONLY, ProjectSheet, logoCards } from './ProjectMode';
-import { FeedbackBadges, Thread, commentCount, feedbackSlide, pageComments, useLaneFeedback } from './ShareMode';
+import { CoverLayer, PREVIEW_ONLY, ProjectSheet, ensureLaneSeries, logoCards } from './ProjectMode';
+import { FeedbackBadges, Thread, commentCount, pageComments, useLaneFeedback } from './ShareMode';
 import { SideSheet, type SheetPlace } from './SideSheet';
 import { ManualCandidateSheet } from '../ManualCandidateSheet';
 import { ReplacePicture } from './ReplacePicture';
@@ -74,7 +74,8 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
   const fit = useCastFit(workspaceId, openRole); const drop = useCastDrop(context, fit);
   const series = laneSeries(draft?.series ?? [], lane);
   const readyVersion = series?.latest_ready_version_id ?? null;
-  const feedback = useLaneFeedback(readyVersion, showFeedback);
+  // Guest feedback is anchored to people on the lane (cycle 12), so it shows as soon as the lane has a series.
+  const feedback = useLaneFeedback(series?.id ?? null, showFeedback);
   const current = showFeedback ? feedback.feedback : null;
   const logos = logoCards(project, workspace, actor, canWrite, next => { onWorkspaceSaved(next); draft?.refresh(); });
   const workspaceChanged = () => { onWorkspaceChanged(); draft?.refresh(); };
@@ -88,10 +89,10 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
     const list: CardTool[] = [
       { key: 'reviewed', icon: isReviewed(candidate) ? 'check' : 'alert', label: isReviewed(candidate) ? 'Facts reviewed' : 'Review facts', render: close => <ReviewFacts person={target} onDone={close} /> },
     ];
-    const slide = current ? feedbackSlide(current, target) : null;
-    if (current && slide) { const count = commentCount(current, target);
-      list.push({ key: 'comments', icon: 'comment', label: `Guest comments (${count})`,
-        render: () => <Thread feedback={current} slideId={slide.id} name={personName(target)} onChanged={feedback.reload} /> }); }
+    const assignmentId = target.slide.assignment_id;
+    if (current && assignmentId) { const count = commentCount(current, target);
+      list.push({ key: 'comments', icon: 'comment', label: count ? `Guest feedback (${count})` : 'Guest feedback',
+        render: () => <Thread feedback={current} assignmentId={assignmentId} name={personName(target)} onChanged={feedback.reload} /> }); }
     return list;
   };
 
@@ -134,10 +135,10 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
       </div>
       <PopTile icon="link" title="Review link" description="Create or manage the guest link. It always opens the newest ready version" onSelect={() => { close(); setSharing(true); }} />
       <PopItem className="bar-pop-switch">
-        <label className="bar-switch" data-disabled={!readyVersion || undefined}>
+        <label className="bar-switch" data-disabled={!series || undefined}>
           <span className="bar-switch-text"><b><Icon name="comment" />Guest feedback on the slides</b>
-            <span>{readyVersion ? (current ? `Feedback on ${LANE_TITLE[lane]} v${current.version.version_no}, as guests saw it · click a person for comments` : 'Show guest comments and preferences on the cards') : 'Appears after the first version is shared'}</span></span>
-          <input type="checkbox" role="switch" checked={showFeedback && Boolean(readyVersion)} disabled={!readyVersion} onChange={event => setShowFeedback(event.target.checked)} />
+            <span>{series ? (current ? 'Likes, comments and availability on each person · click a person to answer' : 'Show guest likes, comments and availability on the cards') : 'Appears once this presentation is shared'}</span></span>
+          <input type="checkbox" role="switch" checked={showFeedback && Boolean(series)} disabled={!series} onChange={event => setShowFeedback(event.target.checked)} />
           <span className="bar-switch-track" aria-hidden="true"><span className="bar-switch-knob" /></span>
         </label>
       </PopItem>
@@ -198,11 +199,13 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
       </>} />
     {addingRole && <AddRole workspaceId={workspaceId} onClose={() => setAddingRole(false)} />}
     <SheetHost render={renderSheet} />
-    {sharing && <Modal title={`Share the ${LANE_TITLE[lane]}`} description="A review link always opens the newest ready version of this presentation. Links expire after 30 days unless you choose otherwise." onClose={() => { setSharing(false); feedback.reload(); }}
+    {sharing && <Modal title={`Share the ${LANE_TITLE[lane]}`} description="A review link shows this presentation live, as you build it. Links last 30 days unless you choose otherwise." onClose={() => { setSharing(false); feedback.reload(); }}
       footer={<button type="button" className="button button-primary" onClick={() => setSharing(false)}>Done</button>}>
-      {series && readyVersion ? <ReviewLinksPanel seriesId={series.id} workspaceId={workspaceId} actor={actor} onDirtyChange={() => undefined} />
-        : <div className="empty-state lane-share-empty"><Icon name="share" /><h2>Nothing to share yet</h2><p>Guests see saved versions only. Generate the {LANE_TITLE[lane]} first, then create its link here.</p>
-          <button type="button" className="button button-primary" onClick={() => { setSharing(false); openSheet('generate'); }}><Icon name="sparkle" />{generateLabel}</button></div>}
+      {series && series.audience_snapshot.scope === 'external' ? <ReviewLinksPanel seriesId={series.id} workspaceId={workspaceId} actor={actor} onDirtyChange={() => undefined} />
+        : series ? <div className="empty-state lane-share-empty"><Icon name="lock" /><h2>Internal audience</h2><p>The {LANE_TITLE[lane]} is set to an internal audience ({series.audience_snapshot.label}). Review links are for external audiences: choose an external audience preset in Settings, then share again.</p></div>
+        : <div className="empty-state lane-share-empty"><Icon name="share" /><h2>Ready to share</h2><p>Guests see the {LANE_TITLE[lane]} live, as you build it. No Generate step is needed.</p>
+          <button type="button" className="button button-primary" disabled={commands.busy || !canWrite} onClick={() => void commands.run({ label: 'Prepare sharing', done: `The ${LANE_TITLE[lane]} is ready to share. Create its link below.`,
+            run: async send => { await ensureLaneSeries(send, workspaceId, lane, null); } }).then(ok => { if (ok) draft?.refresh(); })}><Icon name="link" />Start sharing</button></div>}
     </Modal>}
   </FitContext.Provider>;
 }
