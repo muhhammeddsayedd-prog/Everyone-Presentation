@@ -28,3 +28,15 @@
 **Deploys (stage receipt `2026-12-05T22-57-52-981Z-b7b419d2`, 632 files, 0 private hits; signed-out smoke: /sign-in 200 and the new CSS served on both):**
 - Slides preview → `dpl_768rvUGPPPLatYfj14sQAPsDdAh4` (pilot-fhqbw4jl2). Rollback: `vc alias set everyone-presentation-pilot-dugo2lltz-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app --scope muhammed-abdelrahman`.
 - Staging → `dpl_3stBAsFH3VbmL6iACp9Nyz8uicre` (pilot-1z2rf7smz), APP_BASE_URL = staging origin. Rollback: `vc alias set everyone-presentation-pilot-pbx1i0hy2-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app --scope muhammed-abdelrahman`.
+
+## 2026-12-06 later — Projects: clicking the chosen folder again closes its details
+
+**Owner request:** when a folder is chosen and its details panel is open, clicking that folder again closes the panel and deselects it.
+
+**Change:** `apps/web/components/ProjectList.tsx` `onPick`: a plain click (no Ctrl/Shift, first click of a sequence) on the only chosen folder whose details are showing clears the selection and closes the panel. Double-click still opens the project. New e2e steps in `projects-folders.spec.ts` (close, then click again to reopen); all 7 folder tests pass locally; tsc + eslint clean on cycle 11.
+
+**Commits:** cycle11/slide-editor edca601a (pushed); cycle12/logo-swap merge 878b519e.
+
+**Deploys (stage receipt `2026-12-05T23-06-47-005Z-6857fd04`, 632 files, 0 private hits; private inputs copied in and deleted afterwards; signed-out smoke: /sign-in and /projects 200, POST /api/auth/google returns the Supabase authorize URL on both):**
+- Slides preview → `dpl_8HbfSWAPv1m3x3MuvzppoYk1tYuT` (pilot-348eh1ujz). Rollback: `vc alias set everyone-presentation-pilot-fhqbw4jl2-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app --scope muhammed-abdelrahman`.
+- Staging → `dpl_F3jxxp7jwN4FjBDyaCEsE3vfDJzB` (pilot-aozbqerz2), APP_BASE_URL = staging origin. Rollback: `vc alias set everyone-presentation-pilot-1z2rf7smz-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app --scope muhammed-abdelrahman`.
