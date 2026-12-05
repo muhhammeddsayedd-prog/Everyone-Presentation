@@ -31,6 +31,7 @@ import { MotionRoot } from './motion/MotionRoot';
 import { HomeView } from './home/HomeView';
 import { OnboardingProvider } from './onboarding/useOnboarding';
 import { HelpMenu, OnboardingLayer } from './onboarding/HelpMenu';
+import { ProjectAccessGate } from './members/AccessEnded';
 
 const globalEmpty: Record<string, { title: string; body: string; icon: IconName }> = {
   '/presentations': { title: 'No presentations generated', body: 'Presentation versions and real PDF generation are pending M05. Open a project to prepare its casting workspace.', icon: 'slides' },
@@ -111,7 +112,7 @@ function StudioShell() {
   return <StudioTimeZoneProvider timeZone={session?.timezone}><RuntimeMode.Provider value={central ? 'supabase' : 'local_fixture'}><OnboardingProvider actorId={actor?.id ?? null}><FrameSlotProvider value={slots}>
     <a className="skip-link" href="#main-content">Skip to content</a>
     <AppFrame layout={isWorkspace && actor ? 'workspace' : 'page'} environment={environment} setSlot={setTopSlot} setStepSlot={setStepSlot}
-      top={<TopBar nav={actor ? <IconRail pathname={pathname} /> : null} recent={actor ? recent : []} help={actor ? <HelpMenu recent={recent} /> : null} environment={environment} status={central ? 'Release verification in progress' : confirmedFixture ? 'Development · synthetic records' : 'Opening workspace'}
+      top={<TopBar nav={actor ? <IconRail pathname={pathname} guest={actor.kind === 'external'} /> : null} recent={actor ? recent : []} help={actor ? <HelpMenu recent={recent} /> : null} environment={environment} status={central ? 'Release verification in progress' : confirmedFixture ? 'Development · synthetic records' : 'Opening workspace'}
         session={actor ? { name: actor.name, initials: initials(actor.name), signOutLabel: central ? 'Sign out' : 'Sign out of development session', onSignOut: signOut } : null} />}>
       <main ref={mainRef} id="main-content" className="main-content" data-scope={scopeLabel} tabIndex={-1}>{loading || signingOut ? <Loading label="Opening Presentation Studio…" /> : error ? <ErrorNotice message={error} retry={() => setRefresh(value => value + 1)} /> : !actor ? (central ? null : <SessionGate actors={session?.actors ?? []} onSignedIn={setSession} />) : <Route pathname={pathname} segments={segments} isWorkspace={isWorkspace} central={central} actor={actor} storageOrigin={session?.storage_origin} onDirtyChange={dirtyChanged} />}</main>
     </AppFrame>
@@ -121,7 +122,22 @@ function StudioShell() {
 
 function initials(name: string) { return name.split(/\s+/u).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?'; }
 
-function Route({ pathname, segments, isWorkspace, central, actor, storageOrigin, onDirtyChange }: { pathname: string; segments: string[]; isWorkspace: boolean; central: boolean; actor: Actor; storageOrigin?: string; onDirtyChange: (dirty: boolean) => void }) {
+function Route(props: { pathname: string; segments: string[]; isWorkspace: boolean; central: boolean; actor: Actor; storageOrigin?: string; onDirtyChange: (dirty: boolean) => void }) {
+  const { segments, central, actor } = props;
+  // Guests (m46) never reach the talent library or Settings; the server refuses them too.
+  if (actor.kind === 'external' && (segments[0] === 'library' || segments[0] === 'settings')) return <GuestUnavailable />;
+  // A project whose access ended (or was removed) shows a calm screen instead of "not found".
+  if (segments[0] === 'projects' && segments.length >= 2) return <ProjectAccessGate key={segments[1]} projectId={segments[1]} enabled={central}><ProjectRoute {...props} /></ProjectAccessGate>;
+  return <ProjectRoute {...props} />;
+}
+
+function GuestUnavailable() {
+  return <div className="system-state guest-unavailable"><span className="global-empty-icon" aria-hidden="true"><Icon name="lock" /></span><h1>Not available for guests</h1>
+    <p>This part of the Studio is for the Everyone team. Your invited projects are on Home and in Projects.</p>
+    <div className="button-row"><Link className="button button-primary" href="/home">Go to Home<Icon name="arrow" /></Link><Link className="button" href="/projects">Open Projects</Link></div></div>;
+}
+
+function ProjectRoute({ pathname, segments, isWorkspace, central, actor, storageOrigin, onDirtyChange }: { pathname: string; segments: string[]; isWorkspace: boolean; central: boolean; actor: Actor; storageOrigin?: string; onDirtyChange: (dirty: boolean) => void }) {
   if (isWorkspace) return <WorkspaceView key={`${segments[1]}/${segments[3]}`} projectId={segments[1]} workspaceId={segments[3]} step={segments[4]} actor={actor} storageOrigin={storageOrigin} onDirtyChange={onDirtyChange} />;
   if (pathname === '/home') return <HomeView actor={actor} />;
   if (pathname === '/projects') return <ProjectList actor={actor} onDirtyChange={onDirtyChange} />;

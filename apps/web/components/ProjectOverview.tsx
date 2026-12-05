@@ -6,12 +6,15 @@ import { useEffect, useState } from 'react';
 import { api, errorMessage, mutation, type Actor, type Project, type Workspace } from './api';
 import { ErrorNotice, Loading } from './Feedback';
 import { ProjectDetails } from './ProjectDetails';
+import { ProjectMembers } from './members/ProjectMembers';
+import { useRuntimeMode } from './RuntimeMode';
 import { plannedPresentation, presentationTypeLabel } from './project-presentation';
 import { Icon } from './Icon';
 import { PageFrame } from './shell/PageFrame';
 import { CoverThumb } from './shell/Cover';
 
 export function ProjectOverview({ projectId, actor, onDirtyChange }: { projectId: string; actor: Actor; onDirtyChange: (dirty: boolean) => void }) {
+  const central = useRuntimeMode() === 'supabase';
   const router = useRouter(); const [project, setProject] = useState<Project | null>(null), [error, setError] = useState(''), [refresh, setRefresh] = useState(0);
   const [opening, setOpening] = useState(false), [output, setOutput] = useState<'selection' | 'shortlist' | 'final'>('selection');
   useEffect(() => { let current = true; api<Project>(`/api/v1/projects/${encodeURIComponent(projectId)}`).then(result => { if (current) { setProject(result.data); setError(''); } }).catch(reason => { if (current) setError(errorMessage(reason)); }); return () => { current = false; }; }, [projectId, refresh]);
@@ -42,5 +45,7 @@ export function ProjectOverview({ projectId, actor, onDirtyChange }: { projectId
         {(['Wardrobe', 'Art direction', 'Storyboard'] as const).filter(name => name !== label).map(name => <article key={name} className="module-card module-card-planned" aria-label={`${name} · Planned`}><header><span className="quick-action-icon"><Icon name="layers" /></span><div><h3>{name}</h3><p>Planned module</p></div></header><p className="small muted">Not available yet. Nothing is generated for this module.</p></article>)}
       </div>
     </section>
+    {/* m46: who can open this project. Hidden when the members service is not available (fixture mode). */}
+    {central && <ProjectMembers projectId={project.id} />}
   </PageFrame>;
 }

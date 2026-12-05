@@ -43,10 +43,12 @@ export function RailLink({ href, icon, current, iconOnly, children }: { href: st
 }
 
 /** The navigation pill. The current destination is green; the fill glides between destinations. */
-export function IconRail({ pathname }: { pathname: string }) {
+/** Guests (people invited from outside the organisation) have no Cast Library or Settings (m46). */
+export const GUEST_HIDDEN_DESTINATIONS = ['/library/cast', '/settings'];
+export function IconRail({ pathname, guest = false }: { pathname: string; guest?: boolean }) {
   return <nav className="rail" aria-label="Main navigation">
     <ul className="rail-group">
-      {destinations.map(item => <li key={item.path}><RailLink href={item.path} icon={item.icon} iconOnly={item.iconOnly} current={pathname.startsWith(item.path) && !pathname.includes('/casting/') ? 'page' : undefined}>{item.label}</RailLink></li>)}
+      {destinations.filter(item => !guest || !GUEST_HIDDEN_DESTINATIONS.includes(item.path)).map(item => <li key={item.path}><RailLink href={item.path} icon={item.icon} iconOnly={item.iconOnly} current={pathname.startsWith(item.path) && !pathname.includes('/casting/') ? 'page' : undefined}>{item.label}</RailLink></li>)}
     </ul>
   </nav>;
 }
