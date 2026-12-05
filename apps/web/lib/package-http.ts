@@ -42,7 +42,7 @@ export async function packagePresentation(actor: Actor, seriesId: string, value:
     message: `${review.fit.overflows.length} ${review.fit.overflows.length === 1 ? 'text does' : 'texts do'} not fit on the slides. Shorten ${review.fit.overflows.length === 1 ? 'it' : 'them'} to download.` }]);
   if (blocking.length) return { ...base, state: 'blocked', blocking };
   if (!fitCurrent) {
-    if (review.fit.status === 'failed' && review.fit.input_fingerprint === review.input_fingerprint) return { ...base, state: 'failed', blocking: [{ code: 'FIT_MEASUREMENT_FAILED', entity_id: null, message: 'The layout could not be measured. Try again in a moment.' }] };
+    // Unmeasured, measured for older content, or a measurement that failed: measure (again). A failed job reports itself.
     const fit = await deps.review.requestWorkspaceReviewFit(actor, series.workspace_id, { series_id: series.id, expected_input_fingerprint: review.input_fingerprint }, { ...context, idempotencyKey: `${context.idempotencyKey.slice(0, 190)}:fit` });
     return { ...base, state: 'measuring', job_id: fit.job_id };
   }

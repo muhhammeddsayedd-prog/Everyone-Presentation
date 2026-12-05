@@ -1,7 +1,8 @@
 -- m45 download anytime: one version per captured content (cycle 12, owner decisions 2026-12-05).
 -- Users no longer "Generate": Download packages the lane's current draft. eps_generate_version now reuses the newest
--- version of the series whose captured content is exactly this draft (same review input fingerprint and template),
--- unless it failed, instead of rendering it again. The check runs under the same workspace and series locks as
+-- version of the series whose captured content is exactly this draft (same review input fingerprint, template and
+-- renderer) instead of rendering it again: a ready one, or one whose render job is still active (seen in the last 15
+-- minutes). A failed version, or a render that stopped moving, is captured again. The check runs under the same workspace and series locks as
 -- generation, so two downloads (or two tabs, or Claude retrying with a new key) never make vN and vN+1 of the same
 -- content. The reuse is remembered under the caller's idempotency key like a new generation.
 -- Requires m44. Exact-once seam: one needle patch with an exact count; a second run is refused.
@@ -24,6 +25,9 @@ do $m45_forward$declare source text;item record;found_count integer;begin
  -- m45: reuse captured content (download anytime): the same draft content is never captured twice.
  select v.* into existing from eps.presentation_versions v where v.series_id=series.id and v.kind=''rendered''and v.status in(''queued'',''rendering'',''ready'')
   and v.input_fingerprint=review->>''input_fingerprint''and v.snapshot#>>''{template,version}''=series.template_version and v.snapshot#>>''{template,content_sha256}''=series.template_content_sha256
+  and v.snapshot#>>''{render_configuration,renderer_version}''=configuration.renderer_version
+  and(v.status=''ready''or exists(select 1 from eps.jobs j where j.id=v.generation_job_id and j.status in(''queued'',''running'',''waiting_for_input'')
+   and coalesce(j.heartbeat_at,j.updated_at)>clock_timestamp()-interval''15minutes''))
   order by v.version_number desc limit 1;
  if existing.id is not null then
   return eps.presentation_remember(p_idempotency_key,payload,jsonb_build_object(''job_id'',existing.generation_job_id,''resource_id'',existing.id,''status'',''queued'',''poll_url'',''/api/v1/jobs/''||existing.generation_job_id::text),existing.id);

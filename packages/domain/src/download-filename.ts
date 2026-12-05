@@ -1,6 +1,7 @@
 /** Download filenames (cycle 12): `everyone-{project}-{lane}-{yyyy-mm-dd}.{ext}`, ASCII only so every system keeps them.
  * Arabic project names are transliterated letter by letter; anything still unusable falls back to `project`. The same
- * name is reported by the API and sent in Content-Disposition (plus an RFC 5987 `filename*` with the original name). */
+ * name is reported by the API and sent in Content-Disposition. The date is the version's capture day (UTC); downloading an
+ * unchanged draft again reuses that version, so it keeps its first capture day. */
 const ARABIC: Record<string, string> = {
   'ا': 'a', 'أ': 'a', 'إ': 'i', 'آ': 'a', 'ب': 'b', 'ت': 't', 'ث': 'th', 'ج': 'j', 'ح': 'h', 'خ': 'kh', 'د': 'd', 'ذ': 'dh', 'ر': 'r', 'ز': 'z',
   'س': 's', 'ش': 'sh', 'ص': 's', 'ض': 'd', 'ط': 't', 'ظ': 'z', 'ع': 'a', 'غ': 'gh', 'ف': 'f', 'ق': 'q', 'ك': 'k', 'ل': 'l', 'م': 'm', 'ن': 'n',

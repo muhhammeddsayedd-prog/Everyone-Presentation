@@ -40,11 +40,13 @@ async function save(url: string, filename: string, signal: AbortSignal) {
   if (!response.ok) { let code = 'DOWNLOAD_FAILED', message = 'The file could not be downloaded.';
     try { const body = await response.json() as { error?: { code?: string; message?: string } }; code = body.error?.code ?? code; message = body.error?.message ?? message; } catch { /* not JSON */ }
     throw new ApiError(response.status, code, message); }
-  const blob = await response.blob(); const expected = response.headers.get('x-content-sha256');
+  // One copy in memory: the bytes are hashed, then handed to the Blob without another read.
+  const bytes = await response.arrayBuffer(); const expected = response.headers.get('x-content-sha256');
   if (expected && globalThis.crypto?.subtle) {
-    const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())), byte => byte.toString(16).padStart(2, '0')).join('');
+    const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), byte => byte.toString(16).padStart(2, '0')).join('');
     if (digest !== expected) throw new Error('The downloaded file did not arrive intact. Try again.');
   }
+  const blob = new Blob([bytes], { type: response.headers.get('content-type') ?? 'application/octet-stream' });
   const link = document.createElement('a'); const href = URL.createObjectURL(blob);
   link.href = href; link.download = filename; link.rel = 'noopener'; document.body.append(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(href), 60000);
@@ -52,8 +54,15 @@ async function save(url: string, filename: string, signal: AbortSignal) {
 /** Package the lane's current draft in one format and download it: measure the layout if needed, wait for the render, save the file. */
 export async function packageAndDownload(seriesId: string, format: DownloadFormat, signal: AbortSignal, progress: (label: string) => void): Promise<PackageStatus> {
   for (let round = 0; round < 6; round++) {
-    const status = (await api<PackageStatus>(`/api/v1/presentation-series/${encodeURIComponent(seriesId)}/packages`, { method: 'POST', signal,
-      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `download-${format}-${crypto.randomUUID()}` }, body: JSON.stringify({ format }) })).data;
+    let status: PackageStatus;
+    try {
+      status = (await api<PackageStatus>(`/api/v1/presentation-series/${encodeURIComponent(seriesId)}/packages`, { method: 'POST', signal,
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `download-${format}-${crypto.randomUUID()}` }, body: JSON.stringify({ format }) })).data;
+    } catch (reason) {
+      // The slides changed between the server's reads (someone is editing): package the new draft.
+      if (reason instanceof ApiError && ['INPUT_CHANGED', 'STALE_RESOURCE_VERSION'].includes(reason.code) && round < 5) { progress('The slides changed; packaging the latest…'); continue; }
+      throw reason;
+    }
     if (status.state === 'blocked' || status.state === 'failed') return status;
     if (status.state === 'ready' && status.download) { progress('Downloading…'); await save(status.download.content_url, status.download.filename, signal); return status; }
     if (!status.job_id) throw new Error('The presentation could not be packaged. Try again.');

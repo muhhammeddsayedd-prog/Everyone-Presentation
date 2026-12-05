@@ -84,5 +84,16 @@ do $t$declare series jsonb;sid uuid;fp text;first jsonb;second jsonb;third jsonb
  perform pg_temp.ok('changed_content_new_version',second->>'resource_id'<>third->>'resource_id' and (select count(*) from eps.presentation_versions where series_id=sid and kind='rendered')=count_before+1,second);
 end$t$;
 
+-- A render that stopped moving, or a renderer change, is captured again rather than reused.
+do $t$declare sid uuid;latest eps.presentation_versions;again jsonb;begin
+ sid:=(select id from eps.presentation_series where workspace_id='c45a0000-0000-4000-8000-00000000d001' and output_type='shortlist');
+ select * into latest from eps.presentation_versions where series_id=sid and kind='rendered' order by version_number desc limit 1;
+ update eps.jobs set updated_at=clock_timestamp()-interval'1hour',heartbeat_at=null where id=latest.generation_job_id;
+ again:=pg_temp.generate(sid,'m45-generate-key-00005');
+ perform pg_temp.ok('stuck_render_not_reused',again->>'resource_id'<>latest.id::text,again);
+ -- The renderer version is pinned by a constraint (one renderer today); reuse also requires it to match.
+ perform pg_temp.ok('renderer_checked',position('render_configuration,renderer_version' in pg_get_functiondef('public.eps_generate_version(uuid,jsonb,text)'::regprocedure))>0);
+end$t$;
+
 select jsonb_object_agg(key,value) from m45_result;
 rollback;

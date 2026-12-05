@@ -59,3 +59,9 @@ test('only real uncertainty offers "may still be running"; definite failures are
   for (const code of ['TEMPLATE_UNAVAILABLE', 'PRESENTATION_PROCESSING_UNAVAILABLE', 'ASSET_UNAVAILABLE', 'PDF_BUDGET_EXCEEDED', 'SNAPSHOT_INVALID']) assert.equal(maybeStillRunning(new ApiError(503, code, 'x')), false, code);
   assert.equal(maybeStillRunning(new ApiError(409, 'INPUT_CHANGED', 'x')), false);
 });
+
+test('a failed layout measurement is measured again instead of blocking downloads for good', async () => {
+  const failed = deps({ fit: { status: 'failed', input_fingerprint: 'f'.repeat(64), overflows: [] } });
+  const result = await packagePresentation(actor, series, { format: 'pdf' }, failed.deps, metadata);
+  assert.equal(result.state, 'measuring'); assert.deepEqual(failed.calls, ['fit:ffff:true']);
+});

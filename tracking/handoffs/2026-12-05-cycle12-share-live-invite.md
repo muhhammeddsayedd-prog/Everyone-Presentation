@@ -193,3 +193,10 @@
   1. Apply m42 → m46b to the cloud in order, with release authorization.
   2. Deploy web: staging with `APP_BASE_URL`, then the slides preview.
   3. Run the hosted checks above.
+- **Phase 3 review fixes (independent review of 50f4ab04):**
+  - A failed layout measurement is measured again instead of blocking downloads for good.
+  - Reuse also requires the same renderer, and skips a render whose job stopped moving (no activity for 15 minutes).
+  - "Changed since last download" compares content fingerprints (edits to other lanes or the client record no longer count), refreshes after each download, and skips failed versions.
+  - A download retries automatically when the slides change mid-package.
+  - The browser keeps a single copy of the file for the hash check.
+  - Results: DB m45 7/7, package 5/5, e2e workspace-bar, download and lanes 16/16.

@@ -70,8 +70,9 @@ test('Project settings: the popup traps focus, closes on Escape and outside clic
 
 test('Share: last download, changed since download, Download, review link and guest feedback in one popup', async ({ page }) => {
   const model = await studio(page, { series: true });
-  // The lane's last download (v3) captured an older draft than the one on screen: changed since last download.
-  await page.route(`**/api/v1/presentation-series/${SERIES}/versions**`, route => route.fulfill({ json: { request_id: 'synthetic-c12', data: [{ id: VERSION, series_id: SERIES, version_no: 3, status: 'ready', input_draft_revision: 0 }], page: { next_cursor: null } } }));
+  // The lane's last download (v3) holds older content than the lane now (review fingerprint): changed since last download.
+  await page.route(`**/api/v1/presentation-series/${SERIES}/versions**`, route => route.fulfill({ json: { request_id: 'synthetic-c12', data: [{ id: VERSION, series_id: SERIES, version_no: 3, status: 'ready', input_draft_revision: 0, input_fingerprint: 'a'.repeat(64) }], page: { next_cursor: null } } }));
+  await page.route(`**/api/v1/workspaces/${W}/review?series_id=*`, route => route.fulfill({ json: { request_id: 'synthetic-c12', data: { input_fingerprint: 'b'.repeat(64) } } }));
   await page.goto(lane('selection'));
   const trigger = bar(page).getByRole('button', { name: /^Share the Cast Selection/ });
   await expect(trigger).toHaveAccessibleName('Share the Cast Selection, changed since last download');

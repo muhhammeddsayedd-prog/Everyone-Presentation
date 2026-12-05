@@ -76,9 +76,10 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
   const workspaceId = workspace.id; const context: CastingContext = { workspaceId, output: lane };
   const fit = useCastFit(workspaceId, openRole); const drop = useCastDrop(context, fit);
   const series = laneSeries(draft?.series ?? [], lane);
-  // Changed since last download (cycle 12): the lane's newest captured version against the draft now.
-  const last = useLastDownload(series?.id ?? null, workspace.draft_revision);
-  const changed = Boolean(last && last.input_draft_revision < workspace.draft_revision);
+  // Changed since last download (cycle 12): the content of the lane now (review fingerprint) against what the newest
+  // captured version holds; edits elsewhere in the workspace (another lane, the client record) do not count.
+  const [downloads, setDownloads] = useState(0);
+  const { last, changed } = useLastDownload(workspaceId, series?.id ?? null, workspace.draft_revision, downloads);
   // Guest feedback is anchored to people on the lane (cycle 12), so it shows as soon as the lane has a series.
   const feedback = useLaneFeedback(series?.id ?? null, showFeedback);
   const current = showFeedback ? feedback.feedback : null;
@@ -198,7 +199,7 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
       footer={<button type="button" className="button button-primary" onClick={() => setMembers(false)}>Done</button>}>
       <ProjectMembers projectId={project.id} />
     </Modal>}
-    {downloading && <DownloadDialog seriesId={series?.id ?? null} title={LANE_TITLE[lane]} onClose={() => setDownloading(false)} onDownloaded={() => draft?.refresh()}
+    {downloading && <DownloadDialog seriesId={series?.id ?? null} title={LANE_TITLE[lane]} onClose={() => setDownloading(false)} onDownloaded={() => { setDownloads(value => value + 1); draft?.refresh(); }}
       ensureSeries={async () => { let id: string | null = null; const ok = await commands.run({ label: 'Prepare download', done: 'Ready to package.',
         run: async send => { id = (await ensureLaneSeries(send, workspaceId, lane, null)).id; } }); if (ok) draft?.refresh(); return id; }} />}
     <SheetHost render={renderSheet} />
@@ -220,14 +221,18 @@ function laneCounts(assignments: readonly { archived: boolean; shortlist_include
   return { shortlist: active.length, selection: active.filter(row => inCastingOutput('selection', row)).length, final: active.filter(row => inCastingOutput('final', row)).length };
 }
 
-/** The lane's newest captured version (what the last download packaged), refreshed when the draft changes. */
-function useLastDownload(seriesId: string | null, draftRevision: number) {
-  const [last, setLast] = useState<{ seriesId: string; version: PresentationVersion | null } | null>(null);
+/** The lane's newest captured version (what the last download packaged) and whether the lane's content changed since:
+ * refreshed when the draft changes and after each download. Failed versions are skipped. */
+function useLastDownload(workspaceId: string, seriesId: string | null, draftRevision: number, downloads: number) {
+  const [state, setState] = useState<{ seriesId: string; version: PresentationVersion | null; fingerprint: string | null } | null>(null);
   useEffect(() => {
     if (!seriesId) return; const controller = new AbortController();
-    api<PresentationVersion[]>(`/api/v1/presentation-series/${encode(seriesId)}/versions?limit=1`, { signal: controller.signal })
-      .then(result => setLast({ seriesId, version: result.data.find(row => row.status !== 'failed') ?? null })).catch(() => undefined);
+    Promise.all([
+      api<PresentationVersion[]>(`/api/v1/presentation-series/${encode(seriesId)}/versions?limit=10`, { signal: controller.signal }).then(result => result.data.find(row => row.status !== 'failed') ?? null),
+      api<{ input_fingerprint: string }>(`/api/v1/workspaces/${encode(workspaceId)}/review?series_id=${encode(seriesId)}`, { signal: controller.signal }).then(result => result.data.input_fingerprint).catch(() => null),
+    ]).then(([version, fingerprint]) => setState({ seriesId, version, fingerprint })).catch(() => undefined);
     return () => controller.abort();
-  }, [seriesId, draftRevision]);
-  return seriesId && last?.seriesId === seriesId ? last.version : null;
+  }, [workspaceId, seriesId, draftRevision, downloads]);
+  const current = seriesId && state?.seriesId === seriesId ? state : null;
+  return { last: current?.version ?? null, changed: Boolean(current?.version && current.fingerprint && current.version.input_fingerprint !== current.fingerprint) };
 }
