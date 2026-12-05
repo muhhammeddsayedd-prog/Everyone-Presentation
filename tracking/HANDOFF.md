@@ -1,8 +1,8 @@
 # Everyone Presentation Studio - current English-output handoff
 
-## Latest — 2026-12-06 Cycle 11 Hide / Show slides (cycle11/slide-editor, m49 local only)
+## Latest — 2026-12-06 Cycle 11 Hide / Show slides — released (m49 live, history 93; slides dpl_7kKSFMji, staging dpl_FpXdcGjj)
 
-The eye button in the slide action bars now hides or shows slides (the open eye hides, the closed eye shows), and Open is dropped. Hidden slides stay greyed and marked in the strip, All pages and the canvas, and the PDF leaves them out in every lane. m49 is replica-proven 29/29 and is not applied live. Next exact action: owner approval for m49 live and a slides preview deploy. Details: [tracking/handoffs/2026-12-06-cycle11-hidden-slides.md](handoffs/2026-12-06-cycle11-hidden-slides.md).
+The eye button in the slide action bars now hides or shows slides (the open eye hides, the closed eye shows), and Open is dropped. Hidden slides stay greyed and marked in the strip, All pages and the canvas, and the PDF leaves them out in every lane. m49 is live (history 93) and deployed to the slides preview and staging from cycle12/logo-swap d2415a98. Next exact action: owner signs in, hides a slide, generates, and confirms the PDF leaves it out. Details: [tracking/handoffs/2026-12-06-cycle11-hidden-slides.md](handoffs/2026-12-06-cycle11-hidden-slides.md).
 
 ## Latest — 2026-12-04 Cycle 11 side panels: minimize + minimized list (cycle11/slide-editor, fe90a34d, slides preview dpl_AnWdB4ix)
 

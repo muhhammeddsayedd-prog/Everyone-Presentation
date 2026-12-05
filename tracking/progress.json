@@ -5330,7 +5330,7 @@
     "2026-12-03 cycle12/home: Home dashboard + onboarding implemented_unverified (local/fixture). m40 user_onboarding replica 20/20, NOT applied. Handoff tracking/handoffs/2026-12-03-cycle12-home-onboarding.md.",
     "2026-12-03 cycle11/slide-editor: Brief/Project sheets redesigned (e2e 56/56); m37 template 1.4.4 + m37b review_fit grant applied live (history 82); worker dpl_nSBQnzvP native a79fc0fb; default 1.4.4; slides preview dpl_6amr3H5h Generate on. implemented_unverified until a signed-in Generate is observed. Handoff tracking/handoffs/2026-12-03-cycle11-sheets-and-generate.md.",
     "2026-12-04 cycle11/slide-editor: slide selection, action bars and Copies (m41 + template 1.4.5) released 2026-12-04 (m41/m41b history 84, worker dpl_9WMANHpL, default 1.4.5, slides preview dpl_FuPWjy2V); signed-in check pending. Handoff tracking/handoffs/2026-12-04-cycle11-copies.md.",
-    "2026-12-06 cycle11/slide-editor: Hide/Show slides (eye button, Open dropped, all lanes) implemented_unverified; m49 eps.slots.hidden + eps_set_slots_hidden replica 29/29, not applied live; uncommitted. Handoff tracking/handoffs/2026-12-06-cycle11-hidden-slides.md."
+    "2026-12-06 cycle11/slide-editor: Hide/Show slides (eye button, Open dropped, all lanes) released 2026-12-06: m49 live (history 93), f12b07a0 / logo-swap d2415a98, slides dpl_7kKSFMji, staging dpl_FpXdcGjj; signed-in check pending. Handoff tracking/handoffs/2026-12-06-cycle11-hidden-slides.md."
   ],
   "historical_checkpoint_before_production39": {
     "milestone": "M07",
@@ -16663,15 +16663,16 @@
     "handoff": "tracking/handoffs/2026-12-04-cycle11-copies.md"
   },
   "cycle11_hidden_slides": {
-    "status": "implemented_unverified",
+    "status": "released_unverified",
     "branch": "cycle11/slide-editor",
-    "committed": false,
+    "committed": true,
     "decisions": "Eye button in the slide action bars = Hide/Show (open eye hides, closed eye shows); Open dropped; hidden applies to all lanes; hidden slides greyed and marked in the editor, left out of PDF/PPTX.",
     "migrations": {
       "m49": "supabase/migrations/20261206120000_m49_hidden_slides.sql",
       "requires": "m48",
-      "applied_cloud": false,
-      "replica_test": "tests/db/cycle11/m49-hidden-slides.sql 29/29 (eps-c11-hidden-replica)"
+      "applied_cloud": true,
+      "replica_test": "tests/db/cycle11/m49-hidden-slides.sql 29/29 (eps-c11-hidden-replica)",
+      "history": 93
     },
     "api": {
       "rest": "POST /api/v1/workspaces/{workspace_id}/slides/hidden",
@@ -16686,6 +16687,17 @@
       "e2e_slide_editor_hide": "4/4",
       "e2e_slide_editor_all": "77/80 first run; the 3 failures passed on rerun (unrelated flakes)"
     },
-    "handoff": "tracking/handoffs/2026-12-06-cycle11-hidden-slides.md"
+    "handoff": "tracking/handoffs/2026-12-06-cycle11-hidden-slides.md",
+    "commits": [
+      "f12b07a0",
+      "d2415a98 (cycle12/logo-swap merge)"
+    ],
+    "preview": {
+      "deployed": true,
+      "slides": "dpl_7kKSFMjiZmSb2Te1v62dg5gNVRdB",
+      "slides_rollback": "pilot-hvfodtf9a",
+      "staging": "dpl_FpXdcGjjw2kJj2cKVaRDtyNQMuzL",
+      "staging_rollback": "pilot-o58omt1rq"
+    }
   }
 }
