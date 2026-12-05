@@ -553,3 +553,31 @@ Owner request: audit the home page, plan full onboarding (welcome guide, in-work
 - **Owner:** copies also print in the PDF: migration m41 (copies) and template 1.4.5 (1.4.4 + copy title page; 1.4.4 stays hash-locked). Preview first; the live migration, worker release and default template change need owner approval.
 - **Implementation:** a copy prints at its first slide and pulls its slides together there. Move/delete reuse the order, slot retirement and role archive endpoints; deleting spans one role at a time and goes through the retirement review.
 - **Owner approved the full release (2026-12-04):** m41 + m41b live (history 84), worker with 1.4.5, Studio default 1.4.5 (shared by staging and production), slides preview. 1.4.5 is the only generation template; earlier series stay readable.
+
+## 2026-12-05 Cycle 12 — Share rebuilt: download anytime, live client link, project invitations, new guest view
+Owner spec pasted 2026-12-05 (after the post-build audit); plan approved the same day; built on `cycle12/share-live-invite` from `cycle11/slide-editor` bd3d1ddd. Everything local/replica until the owner approves a release.
+
+**Owner decisions**
+- **No Generate for users.** A lane can be downloaded at any time as PDF, PowerPoint or Keynote. Download (lane + format) packages the current draft. The snapshot/render engine stays as an internal "packaging" step; old versions, links and feedback keep working.
+- **Live client link.** A link can be created at any point while building and shows the lane's current state; edits appear without a Generate step. Clients never edit content; their actions are Like, Dislike, Comment and Availability on each person. A producer can **hold** a link (freeze a snapshot) and release it.
+- **Project invitations** for internal (`@everyone.film`, "Team") and external ("Guest") people, per project, with role viewer / editor / manager and an access end date or **Never**. Only the inviter or a project manager changes or revokes it.
+- **Invites are copy-link only this cycle** (owner answer 2026-12-05): the app does not send email; the inviter copies the `/invite/…` link. The invitee signs in with Google or the existing email sign-in link. Invite links expire after 14 days and are single use.
+- **External rights** (owner answer 2026-12-05): a limited global capability set plus project membership, not the spec's zero-global-capability model. Externals hold the building capabilities but never `cast.read` (global Cast Library), project/client creation, settings or operations; every project operation already requires an active, unexpired membership, so they act only inside invited projects.
+- **New guest view:** fullscreen presentation, the four actions on each person's image, previous/next on desktop, swipe on mobile; must work reliably.
+
+**ASSUMED (owner to confirm)**
+- **Availability** = the client asks "Is this person available?"; staff answer Available / Not available / Checking with an optional note; the client sees the answer on that person.
+- **Externals and the talent library:** externals see only talent assigned in their invited projects plus talent they upload there; never library search, facets or "add from library".
+- **Keynote:** a real `.key` cannot be produced on Linux. "Keynote" downloads a `.pptx` tuned for Keynote (legacy font family names from `tokens.ts` `PPTX_FACES`, no features Keynote drops), named `…-keynote.pptx`; the UI says "Opens in Keynote".
+- **Reactions:** guests get Like / Dislike only. Existing rows are not rewritten: `preferred` reads as like, `not_preferred` as dislike, `maybe` shows to staff as "Maybe (old)".
+- **Link feedback visibility:** default `private` (guests see only their own link's feedback); `shared` is opt-in per link.
+- **Link expiry:** default 30 days, maximum 180 days; "Never" only for `review_links.manage` holders with an explicit confirmation.
+- **Person overlay on 1.4.5:** template HTML is hash-locked, so `data-person-key` is added at guest render time (mapped from `data-asset-id`); the template hash does not change.
+- **"Unpublished changes"** is replaced by a per-lane "changed since last download" (draft fingerprint vs last package). The column's existing writes stay (shared by many functions); nothing reads it any more.
+
+**OPEN (owner to decide)**
+- **`@everyone.film` auto-access to every project (m36):** unchanged; behind the new setting `org_domain_auto_project_access` (default `true` = today's behaviour).
+- **PDF video links:** templates 1.4.x put no video links in the PDF (documented in `docs/templates/1.4.1-composition.md`), which conflicts with the AGENTS.md rule that linked original videos are reachable from the PDF. Unchanged this cycle.
+- **Guest view style reference:** the owner will provide it; until then the guest view uses the existing tokens and the visual pass is `blocked: style reference`.
+
+**Migrations reserved (local/replica only):** m42 `20261205100000` guest sessions · m43 `20261205110000` person feedback · m44 `20261205120000` live links · m45 `20261205130000` packaging · m46 `20261205140000` invitations · m46b `20261205141000` library isolation + `client_access`.
