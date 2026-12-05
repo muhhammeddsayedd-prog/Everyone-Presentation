@@ -1,6 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import type { CentralJob } from '@eps/central';
-import { presentationFixture } from '../fixtures/presentation';
 
 // Synthetic HTTP/DOM checks for the three backend summaries the redesign consumes:
 // workspace summary (dependency 1), version feedback summary (2) and the job batch filter (3).
@@ -81,37 +80,8 @@ test('a failed summary refresh drops counts from an older workspace revision', a
   expect(errors).toEqual([]);
 });
 
-test('guest feedback counts come from the version summary, not the loaded page', async ({ page }) => {
-  const snapshot = presentationFixture({ frames: 0 });
-  const slideId = snapshot.slides[1].id; const errors: string[] = []; const reads: string[] = [];
-  page.on('pageerror', error => errors.push(error.message));
-  const zero = { preferred: 0, maybe: 0, not_preferred: 0, comment_count: 0, unresolved_count: 0 };
-  const perSlide = snapshot.slides.map(slide => slide.id === slideId ? { version_slide_id: slide.id, preferred: 4, maybe: 1, not_preferred: 2, comment_count: 9, unresolved_count: 3 } : { version_slide_id: slide.id, ...zero });
-  await page.route('**/api/**', route => {
-    const path = new URL(route.request().url()).pathname; reads.push(path);
-    const ok = (data: unknown, extra: Record<string, unknown> = {}) => route.fulfill({ json: { data, request_id: 'synthetic-feedback-summary', ...extra } });
-    const access = { expires_at: '2026-11-29T00:00:00Z', series_id: snapshot.series_id, version_id: snapshot.version_id, download_enabled: true, display_name: 'Synthetic Reviewer', guest_session_id: '00000000-0000-4000-8000-000000000961' };
-    if (path === '/api/v1/review/open' || path === '/api/v1/review/session') return ok(access);
-    if ((path === '/api/v1/review/presentation' || path === '/api/v1/review/live')) return ok({ id: snapshot.version_id, series_id: snapshot.series_id, version_no: 1, title: snapshot.cover.title, cover: snapshot.cover,
-      output_type: 'selection', template_version: '1.1.0', template_content_hash: snapshot.template.content_sha256, status: 'ready', slides: snapshot.slides, created_at: snapshot.created_at, download_enabled: true });
-    // One loaded page that is not the whole story (next_cursor present).
-    if (path === `/api/v1/review/versions/${snapshot.version_id}/feedback`) return ok({ version_id: snapshot.version_id, comments: [], preferences: [], page: { next_cursor: '00000000-0000-4000-8000-000000000962' } });
-    if (path === `/api/v1/review/versions/${snapshot.version_id}/feedback/summary`) return ok({ version_id: snapshot.version_id, per_slide: perSlide,
-      totals: { preferred: 4, maybe: 1, not_preferred: 2, comment_count: 9, unresolved_count: 3 } });
-    return notFound(route);
-  });
-  await page.goto(`/r/${'q'.repeat(43)}`);
-  await page.getByRole('button', { name: /^Slide 2:/ }).click();
-  const counts = page.locator('.review-preference-counts');
-  await expect(counts.getByRole('definition').nth(0)).toHaveText('4');
-  await expect(counts.getByRole('definition').nth(2)).toHaveText('2');
-  await expect(counts.getByText('9 · 3 unresolved')).toBeVisible();
-  await expect(page.getByLabel('Version 1 feedback totals')).toHaveText('Version 1 (shared feedback): 4 preferred · 1 maybe · 2 not preferred · 9 comments (3 unresolved)');
-  await expect(page.getByText('Counts include loaded responses.', { exact: false })).toHaveCount(0);
-  // The guest reads only its own review route; the signed-in summary is never requested.
-  expect(reads.filter(path => path.endsWith('/feedback/summary')).every(path => path.startsWith('/api/v1/review/'))).toBe(true);
-  expect(errors).toEqual([]);
-});
+// Guest feedback counts: the version-summary guest test was removed in cycle 12 Phase 5. Live review links show
+// person feedback (Like / Dislike, comments, availability); the staff summary keeps its own test above.
 
 const batchId = '97900000-0000-4000-8000-000000000001';
 const otherBatch = '97900000-0000-4000-8000-000000000002';

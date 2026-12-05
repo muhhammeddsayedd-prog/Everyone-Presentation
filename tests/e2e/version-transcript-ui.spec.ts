@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { presentationFixture, presentationId, presentationVersionFixture } from '../fixtures/presentation';
+import { liveLegacy } from '../fixtures/guest-live';
 
 const snapshot = presentationFixture({ frames: 0 });
 const asset = snapshot.slides[1].video_asset_id!;
@@ -23,10 +24,9 @@ async function wire(page: Page, mode: 'guest' | 'grant' | 'internal', transcript
     if (path === `/api/v1/versions/${snapshot.version_id}`) return ok({ ...presentationVersionFixture(snapshot), status: 'ready' });
     if (path === '/api/v1/review/open' || path === '/api/v1/review/session') return ok({ expires_at: '2026-11-29T00:00:00Z', series_id: snapshot.series_id,
       version_id: snapshot.version_id, download_enabled: true, display_name: null, guest_session_id: session });
-    if ((path === '/api/v1/review/presentation' || path === '/api/v1/review/live')) return ok({ id: snapshot.version_id, series_id: snapshot.series_id, version_no: 1, title: snapshot.cover.title,
-      cover: snapshot.cover, output_type: 'selection', status: 'ready', slides: snapshot.slides, created_at: snapshot.created_at,
-      download_enabled: true, template_version: snapshot.template.version, template_content_hash: snapshot.template.content_sha256 });
-    if (path.endsWith('/feedback')) return ok({ version_id: snapshot.version_id, comments: [], preferences: [], page: { next_cursor: null } });
+    if (path === '/api/v1/review/reviewer') return ok({ expires_at: '2026-11-29T00:00:00Z', series_id: snapshot.series_id, version_id: snapshot.version_id, download_enabled: true, display_name: null, guest_session_id: session });
+    if (path === '/api/v1/review/live') return ok(liveLegacy());
+    if (path.endsWith('/people-feedback')) return ok({ snapshot_id: snapshot.version_id, comments: [], people: liveLegacy().people, page: { next_cursor: null } });
     if (path.endsWith('/content')) {
       // Hold native media metadata: this suite checks companion presentation,
       // not media decoding. Live playback has separate actual-byte evidence.
@@ -46,7 +46,9 @@ async function wire(page: Page, mode: 'guest' | 'grant' | 'internal', transcript
   const open = async () => {
     if (mode === 'guest') {
       await page.goto(`/r/${'t'.repeat(43)}`);
-      await page.getByRole('button', { name: 'Slide 2: Synthetic Role / Synthetic Slot1', exact: true }).click();
+      // Cycle 12: the original video opens from the person's comment sheet.
+      await page.getByRole('button', { name: 'Next slide', exact: true }).click();
+      await page.getByRole('button', { name: 'Comments on Synthetic Candidate', exact: true }).click();
     } else {
       await page.goto(mode === 'grant' ? `/m/playback?version=${snapshot.version_id}&asset=${asset}` : `/presentations/versions/${snapshot.version_id}/media/${asset}`);
       if (mode === 'internal') await page.getByRole('button', { name: 'Open saved video', exact: true }).click();
@@ -114,7 +116,7 @@ test('refresh denial removes the previously delivered transcript from the guest 
   app.deny();
   await page.getByRole('button', { name: 'Refresh video access', exact: true }).click();
   await expect(page.getByText(english, { exact: true })).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Shared slide', exact: true }).getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Synthetic Candidate', exact: true }).getByRole('alert')).toBeVisible();
   expect(app.liveReads()).toBe(0);
   app.releaseMedia();
 });

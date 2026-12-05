@@ -158,6 +158,5 @@ function initials(name: string) { return name.trim().split(/\s+/u).slice(0, 2).m
 
 const guestDraftKey = (versionId: string, slideId: string) => `eps-review-draft:${versionId}:${slideId}`;
 /** Forget a guest's unsent comment on one slide (the guest chose to discard it). */
-export function discardGuestDraft(versionId: string, slideId: string) { writeDraft(guestDraftKey(versionId, slideId), ''); }
 function readDraft(key: string) { try { return window.sessionStorage.getItem(key)?.slice(0, 10000) ?? ''; } catch { return ''; } }
 function writeDraft(key: string, value: string) { try { if (value.trim()) window.sessionStorage.setItem(key, value); else window.sessionStorage.removeItem(key); } catch { /* drafts are a convenience only */ } }

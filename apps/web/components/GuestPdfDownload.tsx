@@ -8,7 +8,7 @@ import { Icon } from './Icon';
 import { reviewError, reviewRequest, sameOriginReviewUrl, useReviewMutation } from './review-client';
 import { GUEST_PDF_DOWNLOAD_ERROR, guestPdfFilename, readGuestPdfResponse } from './guest-pdf-transfer';
 
-export function GuestPdfDownload({ version, access, onStateChange }: { version: ExternalPresentationVersion; access: GuestBrowserAccess; onStateChange: (locked: boolean) => void }) {
+export function GuestPdfDownload({ version, access, onStateChange }: { version: Pick<ExternalPresentationVersion, 'id'>; access: GuestBrowserAccess; onStateChange: (locked: boolean) => void }) {
   const [exported, setExported] = useState<PresentationExport | null>(null), [download, setDownload] = useState('');
   const [error, setError] = useState(''), [refresh, setRefresh] = useState(0);
   const [transferring, setTransferring] = useState(false), [transferError, setTransferError] = useState('');

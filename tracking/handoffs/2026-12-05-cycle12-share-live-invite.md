@@ -142,3 +142,17 @@
   - m42 17, m43/44 43, m45 5, m46 71, m46b 27, m41 43, m39 18.
 - **Combined gates:** unit 685/686 (auth-sign-in pre-existing), central 228/228, contracts 13/13; typecheck and lint clean.
 - **e2e:** invitations, slide-editor, guest, home and workspace-tour 103/103.
+
+## Phase 5 — new guest view (merged from cycle12/guest-view)
+- Details: `tracking/handoffs/2026-12-05-cycle12-guest-view.md`.
+- **The view:**
+  - Fullscreen 16:9 deck that pages like the PDF.
+  - Like, Dislike, Comment and Availability on each person's image, positioned from the deck model; template files and hashes are untouched.
+  - Swipe and arrow/F/Esc keys.
+  - One 30 s live poll that keeps the guest on the same person.
+  - Unsent comments are kept per person.
+  - The reviewer key is claimed after every open and reopen.
+- **Guests see** their own reaction, comment counts and availability, but not Like/Dislike totals.
+- **PDF on a live link** appears only when the lane has a generated version.
+- **Visual pass:** `blocked: style reference`.
+- **After merge:** unit 693/694 (auth-sign-in pre-existing); e2e for guest, m06, transcript, share-drawer, lanes and download 54/54.

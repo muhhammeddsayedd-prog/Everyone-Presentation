@@ -5332,7 +5332,8 @@
     "2026-12-04 cycle11/slide-editor: slide selection, action bars and Copies (m41 + template 1.4.5) released 2026-12-04 (m41/m41b history 84, worker dpl_9WMANHpL, default 1.4.5, slides preview dpl_FuPWjy2V); signed-in check pending. Handoff tracking/handoffs/2026-12-04-cycle11-copies.md.",
     "2026-12-05 cycle12/share-live-invite: Phase 1 guest link reliability (m42 local) done; phases 2-5 in progress. Handoff tracking/handoffs/2026-12-05-cycle12-share-live-invite.md.",
     "2026-12-05 cycle12/share-live-invite: Phase 2 person feedback + live link (m43/m44 local) done.",
-    "2026-12-05 cycle12/share-live-invite: Phase 3 download anytime (m45 local) done."
+    "2026-12-05 cycle12/share-live-invite: Phase 3 download anytime (m45 local) done.",
+    "2026-12-05 cycle12/share-live-invite: Phase 4 invitations and Phase 5 fullscreen guest view merged (local only)."
   ],
   "historical_checkpoint_before_production39": {
     "milestone": "M07",
@@ -16719,11 +16720,29 @@
         "deviations": "PPTX/Keynote streamed from web (worker stage deferred); overflow blocks; lists drop old flag"
       },
       "4_invitations": {
-        "status": "in_progress",
-        "branch": "cycle12/invite"
+        "status": "implemented_unverified",
+        "branch": "cycle12/invite (merged 1f1163e6)",
+        "migrations": [
+          "supabase/migrations/20261205140000_m46_project_invitations.sql (local replica only)",
+          "supabase/migrations/20261205141000_m46b_external_library_isolation.sql (local replica only)"
+        ],
+        "tests": {
+          "db_m46": "71",
+          "db_m46b": "27",
+          "e2e": "103/103 incl. project-invitations-ui",
+          "parity": "PASS (140 tools)"
+        },
+        "hosted": "not applied; invites are copy-link only (owner decision)"
       },
       "5_guest_view": {
-        "status": "not_started"
+        "status": "implemented_unverified",
+        "branch": "cycle12/guest-view (merged)",
+        "visual_pass": "blocked: style reference",
+        "tests": {
+          "unit": "693/694 (auth-sign-in pre-existing)",
+          "e2e": "54/54 guest+m06+transcript+share+lanes+download"
+        },
+        "hosted": "no real-service guest check yet"
       }
     }
   }
