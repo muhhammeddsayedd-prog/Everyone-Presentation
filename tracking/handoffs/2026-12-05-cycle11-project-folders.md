@@ -118,3 +118,8 @@ Second pass released:
 - Smoke: 307 / 200 / 401 / 401. The served CSS contains `pf-tab-text` and `folder-dock`.
 - Rollback to the first folders build: `vc alias set everyone-presentation-pilot-9uaoufzk4-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app --scope muhammed-abdelrahman`.
 - No DB change; m42 stays as released (history 85).
+
+Tab fix (owner: "the top part is still off"): the back and tab are now one SVG outline. The stage is always 16:11, so the curves never stretch. a5458adc is on the slides preview `dpl_5XknuZw6JJ8oRUABaE74Df5Xv4pP` (pilot-arhgggc6w).
+- Stage receipt `2026-12-05T19-41-14-022Z-f6f2aba6`: 0 private hits.
+- Smoke: 307 / 200 / 401.
+- Rollback: pilot-2gu3pbg3j.
