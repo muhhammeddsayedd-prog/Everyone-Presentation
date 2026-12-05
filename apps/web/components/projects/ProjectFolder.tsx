@@ -74,7 +74,11 @@ export function ProjectFolder({ name, tab, client, status, count, color, papers,
   </span>;
   return <div className={`pf pf-${size} pf-kind-${kind}`} data-color={color} data-search={search} data-selected={selected || undefined} data-empty={papers.length === 0 || undefined}>
     <div ref={stage} className="pf-stage" onPointerMove={tilt} onPointerLeave={untilt} style={{ '--pf-count': shown.length } as CSSProperties}>
-      <div className="pf-back" aria-hidden="true"><span className="pf-tab"><span className="pf-tab-text" dir="auto"><Highlight text={tab} term={mark} /></span></span></div>
+      {/* The back and its tab are one outline (the stage is always 16:11, so the curves never stretch). */}
+      <svg className="pf-back" viewBox="0 0 160 110" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path d="M0 7Q0 0 7 0H84C89 0 91.5 1.2 94 4.4L99.6 11.4C101.6 13.4 103.4 14 106.5 14H146Q160 14 160 28V96Q160 110 146 110H14Q0 110 0 96Z" />
+      </svg>
+      <span className="pf-tab" aria-hidden="true"><span className="pf-tab-text" dir="auto"><Highlight text={tab} term={mark} /></span></span>
       <ul className="pf-papers" aria-label={interactive ? (kind === 'group' ? `Projects in ${name}` : `Presentations in ${name}`) : undefined} aria-hidden={interactive ? undefined : true}>
         {shown.map((paper, index) => { const hit = hits?.has(paper.id) ?? false;
           const body = <>

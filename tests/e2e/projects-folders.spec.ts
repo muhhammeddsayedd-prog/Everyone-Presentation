@@ -106,6 +106,9 @@ test('projects are standalone folders; papers are the saved presentations and op
   await expect(folder(page, 'Synthetic Spring Campaign').locator('.pf-tab-text')).toHaveText('Synthetic Spring Campaign');
   const spring = page.getByRole('list', { name: 'Presentations in Synthetic Spring Campaign' });
   await expect(spring.getByRole('link')).toHaveCount(3);
+  await page.mouse.move(5, 5); await page.waitForTimeout(400);
+  await folder(page, 'Synthetic Autumn Film').screenshot({ path: 'test-results/projects-folder-tab.png' });
+  await folder(page, 'Synthetic Spring Campaign').screenshot({ path: 'test-results/projects-folder-tab-green.png' });
   await folder(page, 'Synthetic Spring Campaign').hover();
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'test-results/projects-folders-hover.png' });
