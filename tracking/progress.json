@@ -16749,7 +16749,8 @@
     "release": {
       "date": "2026-12-05",
       "database": "m43-m47b history 91, m48 history 92 (latest 20261205200000)",
-      "staging": "dpl_2S6pqLGG8n4sxwpqsiy49M1Bba1f (pilot-oqg2pvn1j), rollback pilot-dtde4nal6",
+      "staging": "dpl_9raR56aoxUWgq65g8fMjxQo6wcMD (pilot-26bv2zflg) from 8c84fee4, rollback pilot-oqg2pvn1j",
+      "slides_preview": "dpl_6Evc7egYrBVnFgfKjydDGiw1jyPt (pilot-h5hqzno0b) from 8c84fee4, rollback pilot-o4p8coykg",
       "contract": "2026-12-cycle12 (m48 gates new response keys)",
       "smoke": "passed (signed out)",
       "pending": "signed-in owner checks: downloads incl. PPTX size, live link guest flow, invitations"

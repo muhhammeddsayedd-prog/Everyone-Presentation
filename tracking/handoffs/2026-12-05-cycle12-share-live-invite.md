@@ -253,3 +253,20 @@
   - Download PDF, PowerPoint and Keynote of a real lane, including the PowerPoint size check.
   - Create a live link; as a guest, react, comment and ask availability; answer it and hold the link.
   - Invite a guest by link and accept by email.
+
+### Slides preview and staging redeploy (2026-12-05, owner request)
+- Source: branch at 8c84fee4. It merges the cycle 11 big-folder fix (808529d1/532fe93b), so this build also has everything that was on the slides preview.
+  - Typecheck and lint are clean.
+  - e2e `projects-folders` and `slide-editor-download` passed 10/10.
+  - Stage receipt `2026-12-05T21-22-50-348Z-136a0b17`: 628 files, 0 private hits.
+- **Slides preview:** https://everyone-presentation-slides.vercel.app → `dpl_6Evc7egYrBVnFgfKjydDGiw1jyPt` (pilot-h5hqzno0b).
+  - `APP_BASE_URL` = the slides origin.
+  - Rollback: `vc alias set everyone-presentation-pilot-o4p8coykg-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app --scope muhammed-abdelrahman` (dpl_FDRJNNL8).
+- **Staging:** https://everyone-presentation-staging.vercel.app → `dpl_9raR56aoxUWgq65g8fMjxQo6wcMD` (pilot-26bv2zflg).
+  - Built from the same commit.
+  - Rollback: pilot-oqg2pvn1j (dpl_2S6pqLGG).
+- **Smoke (signed out, both domains):** all passed.
+  - `/` 307; `/api/session` 200; `/api/v1/projects` 401.
+  - `/home`, `/projects`, `/r`, `/invite/x` 200.
+  - Guest `Referrer-Policy: no-referrer`.
+- Production is untouched; it is still served the old shapes by m48.
