@@ -110,3 +110,11 @@ Tests:
 - Unit 11/11.
 - tsc and lint are clean.
 - No DB/API/MCP change: bulk actions run the existing per-folder operations in turn.
+
+Second pass released:
+- 8f898b8c is pushed.
+- The slides preview points to `dpl_DPk9tdtGusTneZ1GfQ634vY3SUMj` (pilot-2gu3pbg3j).
+- Stage receipt `2026-12-05T19-24-07-896Z-41964779`: 605 files, 0 private hits.
+- Smoke: 307 / 200 / 401 / 401. The served CSS contains `pf-tab-text` and `folder-dock`.
+- Rollback to the first folders build: `vc alias set everyone-presentation-pilot-9uaoufzk4-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app --scope muhammed-abdelrahman`.
+- No DB change; m42 stays as released (history 85).
