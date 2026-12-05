@@ -56,7 +56,7 @@ export function CastLibraryView(props: Props) {
   return <SheetsProvider workspaceId="library" ready exists={libraryPanel}>
     <CastLibraryContent {...props} />
     <SheetHost render={(entry, place, close) => entry.kind === 'profile' && entry.id
-      ? <SideSheet place={place} mode="Cast Library" icon="people" title="Profile" description="Facts here are Cast Library facts, shared with every project." onClose={close}
+      ? <SideSheet place={place} mode="Cast Library" icon="people" title="Profile" description="Facts here are Cast Library facts, shared with every project." descriptionTip onClose={close}
         footer={<Link className="button button-small" href={`/library/cast/${entry.id}`}>Open full page<Icon name="arrow" /></Link>}>
         {!entry.label && <ProfileLabel candidateId={entry.id} entryKey={entry.key} />}
         <CandidateDetailView candidateId={entry.id} actor={props.actor} onDirtyChange={() => undefined} />

@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore, type C
 import { createPortal } from 'react-dom';
 import { Icon, type IconName } from '../Icon';
 import { raiseFocusTrap, useFocusTrap } from '../ui/Overlay';
+import { InfoTip } from '../ui/InfoTip';
 import { emptySheetOrder, sheetDepth, sheetExtraWidth, sheetStack } from './sheet-stack';
 import { dockRect, growFrom } from './sheets/sheet-motion';
 
@@ -36,8 +37,10 @@ export interface SheetPlace {
   bind?: (element: HTMLElement | null) => void;
 }
 
-export function SideSheet({ mode, icon, title, description, onClose, children, footer, size = 'wide', place }: {
-  mode: string; icon: IconName; title: string; description?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; size?: 'wide' | 'medium';
+export function SideSheet({ mode, icon, title, description, descriptionTip = false, onClose, children, footer, size = 'wide', place }: {
+  mode: string; icon: IconName; title: string; description?: string;
+  /** Show the description as a small ? beside the title instead of a line under the title. */ descriptionTip?: boolean;
+  onClose: () => void; children: ReactNode; footer?: ReactNode; size?: 'wide' | 'medium';
   place?: SheetPlace;
 }) {
   const box = useRef<HTMLElement>(null); const titleId = useId(); const descriptionId = useId(); const id = useId();
@@ -84,13 +87,18 @@ export function SideSheet({ mode, icon, title, description, onClose, children, f
   return createPortal(<div className="se-sheet-layer" style={layer} data-depth={depth} data-front={front || undefined} data-minimized={minimized || undefined} data-leaving={leaving || undefined}>
     {bottom && <div className="se-sheet-scrim" aria-hidden="true" onMouseDown={scrim} />}
     <aside ref={box} tabIndex={-1} style={style} className={`se-sheet se-sheet-${size} workspace-frame${front ? '' : ' is-behind'}${managed ? ' is-managed' : ''}`} role="dialog"
-      aria-modal={front || undefined} aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined} aria-hidden={minimized || undefined} inert={minimized || leaving || undefined}
+      aria-modal={front || undefined} aria-labelledby={titleId} aria-describedby={description && !descriptionTip ? descriptionId : undefined} aria-hidden={minimized || undefined} inert={minimized || leaving || undefined}
       data-sheet-title={name}>
       <div className="config-panel config-panel-wide se-sheet-panel" inert={!front || undefined}>
         <header className="se-sheet-head">
           <div className="se-sheet-eyebrow"><span className="se-sheet-icon" aria-hidden="true"><Icon name={icon} /></span><span>{mode}</span></div>
-          <h2 id={titleId}>{title}{place?.label && <span className="se-sheet-title-label"> · {place.label}</span>}</h2>
-          {description && <p id={descriptionId}>{description}</p>}
+          {(() => {
+            const heading = <h2 id={titleId}>{title}{place?.label && <span className="se-sheet-title-label"> · {place.label}</span>}</h2>;
+            return description && descriptionTip
+              ? <div className="se-sheet-title-row">{heading}<InfoTip size="small" className="se-sheet-tip" body={description} label={`About ${title}`} /></div>
+              : heading;
+          })()}
+          {description && !descriptionTip && <p id={descriptionId}>{description}</p>}
           <div className="se-sheet-controls">
             {place && <button type="button" className="se-sheet-minimize" aria-label={`Minimize ${name}`} title="Minimize: keep it in the panels list at the bottom right" onClick={() => { if (!leaving) place.onMinimize(); }}>
               <Icon name="minus" /></button>}

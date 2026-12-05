@@ -51,7 +51,7 @@ test('desktop shared profile reads introductions and duplicate matches beyond th
   const state = await fixture(page);
   await page.goto(`/library/cast/${candidate}`);
   await expect(page.getByRole('heading', { name: facts.name, exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Play original video', exact: true })).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Play introduction video', exact: true })).toHaveCount(2);
   await expect(page.getByRole('link', { name: 'Second duplicate match', exact: true })).toBeVisible();
   expect(state.requests).toContain('media:media-next'); expect(state.requests).toContain('duplicates:duplicates-next'); expect(state.writes).toEqual([]);
 });

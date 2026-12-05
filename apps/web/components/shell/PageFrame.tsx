@@ -13,7 +13,7 @@ import { setPanelCollapsed, setPanelWidth, useMediaQuery, usePanelCollapsed, use
 
 /** `filters` marks a filter panel: it starts closed on every visit and opens from the filter button the page
  * places in its toolbar (`<PanelToggle />`), showing how many filters are applied. */
-export interface PanelSpec { title: string; subtitle?: string; actions?: ReactNode; footer?: ReactNode; body: ReactNode; wide?: boolean; label?: string; filters?: { count?: number } }
+export interface PanelSpec { title: string; /** A small ? beside the title. */ tip?: ReactNode; subtitle?: string; actions?: ReactNode; footer?: ReactNode; body: ReactNode; wide?: boolean; label?: string; filters?: { count?: number } }
 
 interface PanelControlValue { open: boolean; filters: boolean; count: number; id: string; name: string; toggle: (next: boolean) => void; claim: () => () => void; registerToggle: (node: HTMLButtonElement | null) => (() => void) | undefined }
 const PanelControl = createContext<PanelControlValue | null>(null);
@@ -114,7 +114,7 @@ export function PageFrame({ panel, right, children, className, inline = false }:
       {!wide && overlayOpen && <><div className="panel-scrim" aria-hidden="true" onClick={() => { focusToggle.current = true; setOverlayOpen(false); }} /><Trap target={panelRef} onClose={() => { focusToggle.current = true; setOverlayOpen(false); }} /></>}
       <aside ref={panelRef} id={id} className={`config-panel${panel.wide ? ' config-panel-wide' : ''}`} aria-label={name} tabIndex={-1} hidden={!open} data-overlay={!wide && !inline ? '' : undefined} data-resizable={resizable ? '' : undefined} data-filters={filters ? '' : undefined}>
         <header className="config-panel-head">
-          <div><h2>{panel.title}</h2>{panel.subtitle && <p>{panel.subtitle}</p>}</div>
+          <div>{panel.tip ? <div className="title-with-tip"><h2>{panel.title}</h2>{panel.tip}</div> : <h2>{panel.title}</h2>}{panel.subtitle && <p>{panel.subtitle}</p>}</div>
           {panel.actions}
           {(wide || !inline) && <button type="button" className="icon-button icon-button-small" aria-label={`Hide ${name}`} aria-controls={id} aria-expanded={open} onClick={() => { focusToggle.current = true; toggle(false); }}><Icon name={wide && !filters ? 'chevron-left' : 'close'} /></button>}
         </header>
