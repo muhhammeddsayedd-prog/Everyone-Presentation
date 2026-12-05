@@ -108,3 +108,9 @@ Local only: no cloud, no deploy, no push, no database or migration change.
 
 ## Screenshots
 `test-results/guest-live-desktop.png`, `test-results/guest-live-desktop-thread.png`, `test-results/guest-live-mobile.png` (local, ignored by git).
+
+## e2e results (port 3131, local fixture server, mocked `/api/**`)
+- Suite run: `guest-*.spec.ts`, `m06-*.spec.ts`, `version-transcript-ui`, `share-drawer-ui` and `summary-contracts-ui` gave 43 passed and 5 failed.
+  - 4 failures are in `summary-contracts-ui` (the workspace summary tests, removed workspace header). These are the pre-existing failures named in the Phase 2 handoff and are untouched here.
+  - 1 failure was the keyboard test of `guest-live-view`: a key was pressed before the listener attached after first paint. The test now retries the key until the page turns. After the fix, `guest-live-view` passed 3/3 in two further runs.
+- Individually after the edits: guest-review-ui 2/2, guest-preference-ui 3/3, guest-session-reopen 3/3, guest-sharing-recovery 2/2, m06-guest-rate-limit 2/2, m06-pdf-download-guard 3/3, m06-review-findings 4/4, version-transcript-ui 14/14.
