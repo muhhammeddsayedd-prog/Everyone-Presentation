@@ -123,3 +123,12 @@ Tab fix (owner: "the top part is still off"): the back and tab are now one SVG o
 - Stage receipt `2026-12-05T19-41-14-022Z-f6f2aba6`: 0 private hits.
 - Smoke: 307 / 200 / 401.
 - Rollback: pilot-2gu3pbg3j.
+
+Big-size audit (owner: "in big sizes and low numbers grid the animation and folder is completely off"):
+- **Cause:** a fixed 900px perspective, applied twice (on the stage and again in the flap's own transform). On folders 1000–2000px wide the flap tilt ballooned over its neighbours. Paper and label text also had fixed maxima, so they looked tiny on big folders.
+- **Fix:**
+  - Every size inside the folder is `max(floor, N cqw)`, with no ceiling.
+  - One perspective, of 500cqw (proportional), and a flap tilt of -18°.
+  - The folder height is capped to the window (`max-width: (100svh - 140px) * 16/11`, centred).
+- **New e2e audit** at 2560×1300 and 2/3/4/6 across: the open flap stays inside its cell (±3%), the folder fits the window, and the name-to-folder ratio stays constant within 10%. projects-folders passes 7/7, and live-search + global-pages pass 9/9.
+- **Release:** 808529d1 is on the slides preview `dpl_FDRJNNL8EuXQ3gvBHEz3d8As2xs9` (pilot-o4p8coykg). Stage receipt `2026-12-05T20-40-27-809Z-22e648e5`: 0 private hits. Rollback: pilot-arhgggc6w.

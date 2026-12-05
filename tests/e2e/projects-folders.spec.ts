@@ -142,6 +142,34 @@ test('folder text scales with the card size so it stays readable', async ({ page
   expect(small).toBeGreaterThanOrEqual(14);
 });
 
+test('big folders scale as a whole: at every card size the open flap stays in its cell, the folder fits the window and text keeps its proportion', async ({ page }) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 2560, height: 1300 });
+  await page.goto('/projects');
+  await expect(names(page)).toHaveCount(4);
+  const ratios: number[] = [];
+  for (const across of [2, 3, 4, 6]) {
+    await page.getByRole('button', { name: 'Card size' }).click();
+    await page.getByRole('dialog', { name: 'Card size' }).getByRole('radio', { name: `${across} across` }).click();
+    await page.keyboard.press('Escape');
+    const target = folder(page, 'Synthetic Autumn Film');
+    await target.hover(); await page.waitForTimeout(600);
+    const cell = (await target.locator('xpath=ancestor::li[1]').boundingBox())!;
+    const flap = (await target.locator('.pf-front').boundingBox())!;
+    const card = (await target.boundingBox())!;
+    expect(flap.x, `${across} across: flap left edge`).toBeGreaterThanOrEqual(cell.x - cell.width * 0.03);
+    expect(flap.x + flap.width, `${across} across: flap right edge`).toBeLessThanOrEqual(cell.x + cell.width * 1.03);
+    expect(card.height, `${across} across: folder fits the window`).toBeLessThanOrEqual(1300);
+    const name = await target.locator('.pf-name').evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+    const width = await target.locator('.pf').evaluate(node => node.getBoundingClientRect().width);
+    ratios.push(name / width);
+    if (across === 2) await page.screenshot({ path: 'test-results/projects-folders-big.png' });
+    await page.mouse.move(5, 5);
+  }
+  // Same proportion at every size (only very small folders use the readable minimum).
+  expect(Math.max(...ratios) / Math.min(...ratios)).toBeLessThan(1.1);
+});
+
 test('search dims non-matching folders in place, raises the matching papers, and clearing restores every folder', async ({ page }) => {
   const state = await fixture(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
