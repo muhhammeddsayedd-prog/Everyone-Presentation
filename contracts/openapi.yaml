@@ -16982,6 +16982,101 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ProjectGroupPatch'
+  /workspaces/{workspace_id}/slides/hidden:
+    post:
+      operationId: set_slides_hidden
+      summary: Hide or show slides
+      description: Hides (hidden=true) or shows (hidden=false) slides, given as their slot ids. A hidden slide stays in the workspace and the
+        editor, but every review and generated PDF/PPTX leaves it out, in the Shortlist, Selection and Final lanes alike; saved versions keep
+        what they captured. Send the workspace row_version; the draft gets unpublished changes.
+      tags:
+      - slides
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/SlidesHiddenResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.write
+      x-mcp-exposed: true
+      x-shared-service-operation: set_slides_hidden
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlidesHiddenSet'
 components:
   securitySchemes:
     InternalBearer:
@@ -17690,6 +17785,9 @@ components:
             minLength: 1
             maxLength: 500
           - type: 'null'
+        hidden:
+          type: boolean
+          description: 'Hidden slide (m49): kept in the editor, left out of every generated version. Change it with set_slides_hidden.'
       required:
       - id
       - role_id
@@ -26619,4 +26717,49 @@ components:
       - row_version
       minProperties: 2
       description: Rename, recolour, archive or move a group folder.
+    SlidesHiddenSet:
+      type: object
+      additionalProperties: false
+      properties:
+        row_version:
+          type: integer
+          minimum: 1
+          description: The WORKSPACE row_version you read; a stale value returns 409 STALE_RESOURCE_VERSION.
+        slot_ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Id'
+          description: Active slots of the workspace (one slide each).
+        hidden:
+          type: boolean
+          description: true hides the slides, false shows them again.
+      required:
+      - row_version
+      - slot_ids
+      - hidden
+      description: Hide or show slides. Hidden slides stay in the editor but are left out of every generated version, in every lane.
+    SlidesHiddenResult:
+      type: object
+      additionalProperties: false
+      properties:
+        workspace_id:
+          $ref: '#/components/schemas/Id'
+        workspace_row_version:
+          type: integer
+          minimum: 1
+        hidden:
+          type: boolean
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/Slot'
+      required:
+      - workspace_id
+      - workspace_row_version
+      - hidden
+      - slots
+      description: The workspace's new row_version and the requested slots as they are now.
 x-contract-status: implementation specification; verify with generated routes and contract tests

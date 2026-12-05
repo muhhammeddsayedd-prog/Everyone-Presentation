@@ -1,5 +1,9 @@
 # Everyone Presentation Studio - current English-output handoff
 
+## Latest — 2026-12-06 Cycle 11 Hide / Show slides (cycle11/slide-editor, m49 local only)
+
+The eye button in the slide action bars now hides or shows slides (the open eye hides, the closed eye shows), and Open is dropped. Hidden slides stay greyed and marked in the strip, All pages and the canvas, and the PDF leaves them out in every lane. m49 is replica-proven 29/29 and is not applied live. Next exact action: owner approval for m49 live and a slides preview deploy. Details: [tracking/handoffs/2026-12-06-cycle11-hidden-slides.md](handoffs/2026-12-06-cycle11-hidden-slides.md).
+
 ## Latest — 2026-12-05 Cycle 12 Share rebuilt (cycle12/share-live-invite, local only)
 
 All five phases are built and merged locally: guest links that stay open (m43), live links with feedback on people (m44/m45), download anytime as PDF/PowerPoint/Keynote (m46), project invitations (m47/m47b) and the fullscreen guest view. Nothing is hosted. Details and the next exact action: [tracking/handoffs/2026-12-05-cycle12-share-live-invite.md](handoffs/2026-12-05-cycle12-share-live-invite.md).

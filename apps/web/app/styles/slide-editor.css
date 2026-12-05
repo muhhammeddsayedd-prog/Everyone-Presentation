@@ -1071,3 +1071,21 @@
 .se-thread-actions { display: flex; gap: var(--space-2, 8px); }
 .se-resolved > p { opacity: 0.65; }
 .se-availability { display: grid; gap: var(--space-2, 8px); margin: var(--space-3, 12px) 0; }
+/* Hidden slides (m49, owner 2026-12-06): a hidden slide stays in the strip, All pages and on the canvas, greyed and
+   marked "Hidden" with the closed eye; every generated PDF leaves it out. The mark itself keeps full contrast. */
+@layer screens {
+  .se-thumb[data-hidden] .stage-slide, .se-page[data-hidden] .stage-slide, .se-canvas[data-hidden] .se-slide .stage-slide { opacity: .38; filter: grayscale(1); transition: opacity var(--duration-fast) var(--ease-standard), filter var(--duration-fast) var(--ease-standard); }
+  .se-thumb[data-hidden]:hover .stage-slide, .se-page[data-hidden]:hover .stage-slide { opacity: .6; }
+  .se-thumb[data-hidden] .se-thumb-name, .se-page[data-hidden] .se-page-text b { color: var(--color-text-muted); font-weight: var(--weight-regular, 400); }
+  .se-hidden-mark { display: inline-flex; flex: none; align-items: center; gap: 4px; margin-inline-start: auto; padding: 1px 7px 1px 5px; border: 1px solid var(--color-border-strong); border-radius: var(--ui-radius-pill); background: var(--color-surface-3, #1d1d21); color: var(--color-text-secondary); font-size: 10.5px; font-weight: var(--weight-medium); white-space: nowrap; }
+  .se-hidden-mark .icon { width: 12px; height: 12px; }
+  .se-hidden-mark + .se-badge { margin-inline-start: 4px; }
+  .se-page-meta .se-hidden-mark { align-self: center; }
+  .se-mini[data-hidden] { color: var(--color-text-muted); border-style: dashed; background: transparent; }
+  .se-mini[data-hidden][aria-current] { background: var(--color-surface-3, #1d1d21); color: var(--color-text-primary); border-color: var(--color-accent); }
+  .se-hidden-chip { position: absolute; top: 12px; left: 50%; z-index: 4; display: inline-flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; transform: translateX(-50%); border: 1px solid var(--color-border-strong); border-radius: var(--ui-radius-pill); background: rgb(14 14 16 / .9); color: var(--color-text-secondary); font-size: 12.5px; backdrop-filter: blur(6px); white-space: nowrap; }
+  .se-hidden-chip > .icon { width: 16px; height: 16px; color: var(--color-text-primary); }
+  .se-hidden-chip b { color: var(--color-text-primary); font-weight: var(--weight-medium); }
+  .se-hidden-chip .button .icon { width: 14px; height: 14px; }
+  @media (prefers-reduced-motion: reduce) { .se-thumb[data-hidden] .stage-slide, .se-page[data-hidden] .stage-slide, .se-canvas[data-hidden] .se-slide .stage-slide { transition: none; } }
+}

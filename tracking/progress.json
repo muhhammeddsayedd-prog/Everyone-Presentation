@@ -5334,7 +5334,8 @@
     "2026-12-05 cycle12/share-live-invite: Phase 2 person feedback + live link (m43/m44 local) done.",
     "2026-12-05 cycle12/share-live-invite: Phase 3 download anytime (m45 local) done.",
     "2026-12-05 cycle12/share-live-invite: Phase 4 invitations and Phase 5 fullscreen guest view merged (local only).",
-    "2026-12-05 cycle12 released to the live DB (history 92) and staging dpl_2S6pqLGG; signed-in checks pending."
+    "2026-12-05 cycle12 released to the live DB (history 92) and staging dpl_2S6pqLGG; signed-in checks pending.",
+    "2026-12-06 cycle11/slide-editor: Hide/Show slides (eye button, Open dropped, all lanes) implemented_unverified; m49 eps.slots.hidden + eps_set_slots_hidden replica 29/29, not applied live; uncommitted. Handoff tracking/handoffs/2026-12-06-cycle11-hidden-slides.md."
   ],
   "historical_checkpoint_before_production39": {
     "milestone": "M07",
@@ -16755,5 +16756,31 @@
       "smoke": "passed (signed out)",
       "pending": "signed-in owner checks: downloads incl. PPTX size, live link guest flow, invitations"
     }
+  },
+  "cycle11_hidden_slides": {
+    "status": "implemented_unverified",
+    "branch": "cycle11/slide-editor",
+    "committed": false,
+    "decisions": "Eye button in the slide action bars = Hide/Show (open eye hides, closed eye shows); Open dropped; hidden applies to all lanes; hidden slides greyed and marked in the editor, left out of PDF/PPTX.",
+    "migrations": {
+      "m49": "supabase/migrations/20261206120000_m49_hidden_slides.sql",
+      "requires": "m48",
+      "applied_cloud": false,
+      "replica_test": "tests/db/cycle11/m49-hidden-slides.sql 29/29 (eps-c11-hidden-replica)"
+    },
+    "api": {
+      "rest": "POST /api/v1/workspaces/{workspace_id}/slides/hidden",
+      "mcp": "set_slides_hidden",
+      "catalog_tools": 132,
+      "parity": "PASS"
+    },
+    "tests": {
+      "unit": "676/677 (auth-sign-in pre-existing)",
+      "contracts": "13/13",
+      "central": "230/230",
+      "e2e_slide_editor_hide": "4/4",
+      "e2e_slide_editor_all": "77/80 first run; the 3 failures passed on rerun (unrelated flakes)"
+    },
+    "handoff": "tracking/handoffs/2026-12-06-cycle11-hidden-slides.md"
   }
 }

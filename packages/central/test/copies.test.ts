@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DomainError } from '../../domain/src/types.ts';
-import { parseCopyCreate, parseCopyPatch, parseCopySlotsSet, parseCopyUngroup, copyListDto } from '../../domain/src/copies.ts';
+import { parseCopyCreate, parseCopyPatch, parseCopySlotsSet, parseCopyUngroup, copyListDto, parseSlidesHiddenSet, slidesHiddenDto } from '../../domain/src/copies.ts';
 import { createBearerUserClient } from '../src/client.ts';
 import { createCentralCopies } from '../src/copies.ts';
 
@@ -98,4 +98,40 @@ test('copies central facade: acting user, stable idempotency, RPC names and argu
   await assert.rejects(service.setCopySlots(actor, copyId, { row_version: 4, slot_ids: [slotA] }, trace), (error: unknown) => error instanceof DomainError && error.code === 'COPY_SLOTS_INVALID' && error.status === 409);
   reply = { error: { code: 'PGRST202', message: 'Could not find the function' }, status: 404 };
   await assert.rejects(service.listCopies(actor, ws), code('FEATURE_NOT_IMPLEMENTED'));
+});
+
+// Hidden slides (m49): the slot DTO as central answers it (current client: hidden + presentation_note).
+const slotRow = (id: string, hidden: boolean, version = 2) => ({ id, role_id: 'c4100000-0000-4000-8000-0000000e0101', label: 'Slot 1', presentation_note: null, sort_order: 0, row_version: version, archived: false, hidden });
+const hiddenAnswer = (version: number, hidden: boolean, ids = [slotA, slotB]) => ({ workspace_id: ws, workspace_row_version: version, hidden, slots: ids.map(id => slotRow(id, hidden)) });
+
+test('hidden slides: parser and strict answer', () => {
+  assert.deepEqual(parseSlidesHiddenSet({ row_version: 3, slot_ids: [slotA], hidden: true }), { row_version: 3, slot_ids: [slotA], hidden: true });
+  assert.throws(() => parseSlidesHiddenSet({ row_version: 3, slot_ids: [slotA] }), code('VALIDATION_FAILED'));
+  assert.throws(() => parseSlidesHiddenSet({ row_version: 3, slot_ids: [slotA], hidden: 1 }), code('VALIDATION_FAILED'));
+  assert.throws(() => parseSlidesHiddenSet({ row_version: 3, slot_ids: [], hidden: true }), code('VALIDATION_FAILED'));
+  assert.throws(() => parseSlidesHiddenSet({ row_version: 3, slot_ids: [slotA, slotA], hidden: true }), code('VALIDATION_FAILED'));
+  assert.throws(() => parseSlidesHiddenSet({ slot_ids: [slotA], hidden: true }), code('VALIDATION_FAILED'));
+  const input = { row_version: 3, slot_ids: [slotA, slotB], hidden: true };
+  assert.equal(slidesHiddenDto(hiddenAnswer(4, true), ws, input).slots.length, 2);
+  // Wrong state, missing or extra slot, foreign workspace, unknown key: a contract break.
+  assert.throws(() => slidesHiddenDto(hiddenAnswer(4, false), ws, input), code('CENTRAL_RESPONSE_INVALID'));
+  assert.throws(() => slidesHiddenDto({ ...hiddenAnswer(4, true), slots: [slotRow(slotA, false), slotRow(slotB, true)] }, ws, input), code('CENTRAL_RESPONSE_INVALID'));
+  assert.throws(() => slidesHiddenDto(hiddenAnswer(4, true, [slotA]), ws, input), code('CENTRAL_RESPONSE_INVALID'));
+  assert.throws(() => slidesHiddenDto(hiddenAnswer(4, true), 'c4100000-0000-4000-8000-00000000d002', input), code('CENTRAL_RESPONSE_INVALID'));
+  assert.throws(() => slidesHiddenDto({ ...hiddenAnswer(4, true), extra: 1 }, ws, input), code('CENTRAL_RESPONSE_INVALID'));
+});
+
+test('hidden slides central facade: RPC name, arguments, idempotency and acknowledged revision', async () => {
+  let reply: { data?: unknown; error?: unknown; status?: number } = { data: hiddenAnswer(4, true) };
+  const { client, calls } = fixture(() => reply);
+  const service = await createCentralCopies(client);
+  const trace = { idempotencyKey: 'synthetic-hidden-key-000001', requestId: 'synthetic-request-2', clientType: 'browser' as const };
+  const result = await service.setSlidesHidden(actor, ws, { row_version: 3, slot_ids: [slotA, slotB], hidden: true }, trace);
+  assert.equal(result.workspace_row_version, 4); assert.ok(result.slots.every(slot => slot.hidden === true));
+  assert.deepEqual(calls.map(call => [call.name, call.args]), [['eps_set_slots_hidden', { p_workspace_id: ws, p_input: { row_version: 3, slot_ids: [slotA, slotB], hidden: true }, p_idempotency_key: trace.idempotencyKey }]]);
+  await assert.rejects(service.setSlidesHidden(actor, ws, { row_version: 3, slot_ids: [slotA], hidden: true }, {}), code('IDEMPOTENCY_KEY_REQUIRED'));
+  reply = { data: hiddenAnswer(3, true) };
+  await assert.rejects(service.setSlidesHidden(actor, ws, { row_version: 3, slot_ids: [slotA, slotB], hidden: true }, trace), code('CENTRAL_RESPONSE_INVALID'));
+  reply = { error: { code: 'PGRST202', message: 'Could not find the function' }, status: 404 };
+  await assert.rejects(service.setSlidesHidden(actor, ws, { row_version: 3, slot_ids: [slotA], hidden: true }, trace), (error: unknown) => error instanceof DomainError && error.code === 'FEATURE_NOT_IMPLEMENTED' && /Hiding slides is not available/u.test(error.message));
 });

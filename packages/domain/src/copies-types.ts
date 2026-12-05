@@ -27,5 +27,10 @@ export interface CopyPatch { row_version: number; title?: string | null; subtitl
 export interface CopySlotsSet { row_version: number; slot_ids: string[] }
 export interface CopyUngroup { row_version: number }
 
+/** Hidden slides (m49): hide or show slides by slot id. A hidden slide stays in the editor but every review and generated
+ * version leaves it out, in every lane. Fenced by the WORKSPACE row_version like the copy writes. */
+export interface SlidesHiddenSet { row_version: number; slot_ids: string[]; hidden: boolean }
+export interface SlidesHiddenResult { workspace_id: string; workspace_row_version: number; hidden: boolean; slots: import('./specs-types.ts').Slot[] }
+
 /** What a 1.4.5 snapshot freezes (`presentation.copies`): active copies with at least one active slot, ordered by id. */
 export interface PresentationCopyContext { copy_id: string; title: string | null; subtitle: string | null; slot_ids: string[] }
