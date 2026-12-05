@@ -5,17 +5,27 @@
   /* Section labels inside panels: sentence case, quieter than headings, never a shouted eyebrow */
   .panel-eyebrow { font-size: var(--text-small); font-weight: var(--weight-semibold); letter-spacing: 0; color: var(--color-text-secondary); }
   .config-panel .search-field, .config-panel .search-field input { width: 100%; }
-  .segmented.segmented-vertical { display: grid; width: 100%; padding: 3px; gap: 2px; }
-  .segmented.segmented-vertical > button { display: flex; align-items: center; gap: 10px; justify-content: flex-start; min-height: 36px; padding: 0 10px; text-align: left; }
+  /* Vertical lists in side panels (Show, Folders): a rounded card, not a stadium. Nothing is clipped, so counts and the
+     active pill keep their full shape; item pills are 40px tall with a 20px radius, the card is that radius plus its padding. */
+  .segmented.segmented-vertical { display: grid; width: 100%; padding: 4px; gap: 2px; border-radius: 24px; overflow: visible; }
+  .segmented.segmented-vertical > button { display: flex; align-items: center; gap: 10px; justify-content: flex-start; min-height: 40px; padding: 0 14px 0 12px; border-radius: 20px; text-align: left; }
+  .segmented.segmented-vertical > .segment-indicator { border-radius: 20px; }
+  .segmented.segmented-vertical > button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -3px; }
   .segmented.segmented-vertical > button svg { width: 16px; height: 16px; flex: none; color: var(--color-text-muted); }
   .segmented.segmented-vertical > button[aria-pressed="true"] svg { color: var(--color-accent-text); }
   .segmented.segmented-vertical .segment-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .segmented.segmented-vertical .segment-count { margin-left: auto; }
+  .segmented.segmented-vertical .segment-count { flex: none; margin-left: auto; min-width: 2ch; text-align: right; font-size: var(--text-small); font-variant-numeric: tabular-nums; }
+  :is(.config-panel, .paper-surface) .segmented.segmented-vertical > [aria-pressed="true"] svg { color: var(--bi-p-green-bg, #bff3d4); }
+  :is(.config-panel, .paper-surface) .segmented.segmented-vertical > [aria-pressed="true"] > .segment-count { color: color-mix(in srgb, var(--brand-white) 72%, var(--bi-ink)); opacity: 1; }
+  /* Plain link lists (groups, recently opened) line up with the list above: same inset, height and pill shape. */
   .panel-links { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-  .panel-links a { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; border-radius: var(--radius-sm); color: var(--color-text-secondary); font-size: var(--text-small); }
+  .panel-links a { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 18px 0 16px; border-radius: 20px; color: var(--color-text-secondary); font-size: var(--text-small); }
   .panel-links a:hover { background: var(--color-surface-2); color: var(--color-text-primary); text-decoration: none; }
+  .panel-links a:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -3px; }
   .panel-links svg { width: 16px; height: 16px; flex: none; color: var(--color-text-muted); }
-  .panel-links span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .panel-links span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .panel-links span[dir] { flex: 1; }
+  .panel-links .segment-count { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
   .config-panel .section-note { margin-top: auto; }
   .config-panel-body .panel { border: 0; background: transparent; }
   .config-panel-body .panel > .panel-header, .config-panel-body .panel > .panel-body { padding-left: 0; padding-right: 0; }
