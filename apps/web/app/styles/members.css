@@ -46,8 +46,9 @@
   .invite-link-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .invite-link-copy { display: flex; gap: 8px; }
   .invite-link-url { flex: 1; min-width: 0; min-height: 34px; padding: 0 12px; border: 1px solid var(--color-border-strong); border-radius: 10px; background: var(--color-surface-1, #f7f7f4); font: inherit; font-size: 12px; font-family: var(--font-mono, ui-monospace, monospace); }
-  .invite-link-failed { color: var(--color-danger); }
-  .form-error { margin: 0; color: var(--color-danger); font-size: 13px; }
+  .invite-link-failed { color: #b42318; }
+  .form-error { margin: 0; color: #b42318; font-size: 13px; }
+  .members-unavailable { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; color: var(--bi-ink, #0b0b0c); font-size: 14px; }
 
   /* The accept page: a single calm card on the dark stage. */
   .invite-page { display: grid; place-items: center; min-height: 100dvh; padding: 32px 16px; background: var(--bi-ink, #0b0b0c); }

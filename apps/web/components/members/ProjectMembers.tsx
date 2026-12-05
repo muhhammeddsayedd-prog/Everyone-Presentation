@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useId, useState } from 'react';
 import type { InvitationLink, MemberRole, ProjectInvitation, ProjectMember, ProjectMembers as Members } from '../../../../packages/domain/src/members-types';
-import { api, errorMessage, mutation } from '../api';
-import { ErrorNotice, Loading } from '../Feedback';
+import { api, ApiError, errorMessage, mutation } from '../api';
+import { Loading } from '../Feedback';
 import { Icon } from '../Icon';
 import { useConfirm } from '../ui/Confirm';
 import { useToast } from '../ui/Toast';
@@ -19,6 +19,8 @@ export function ProjectMembers({ projectId, compact = false }: { projectId: stri
   const ids = useId();
   const [data, setData] = useState<Members | null>(null);
   const [error, setError] = useState('');
+  // Before m46 (or for a project the caller cannot list) there is no members service: the panel stays out of the way.
+  const [absent, setAbsent] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [inviting, setInviting] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -28,7 +30,8 @@ export function ProjectMembers({ projectId, compact = false }: { projectId: stri
   useEffect(() => {
     let current = true;
     api<Members>(`/api/v1/projects/${encode(projectId)}/members`).then(result => { if (current) { setData(result.data); setError(''); } })
-      .catch(reason => { if (current) setError(errorMessage(reason)); });
+      .catch(reason => { if (!current) return;
+        if (reason instanceof ApiError && (reason.status === 404 || reason.code === 'FEATURE_NOT_IMPLEMENTED')) setAbsent(true); else setError(errorMessage(reason)); });
     return () => { current = false; };
   }, [projectId, refresh]);
 
@@ -55,8 +58,9 @@ export function ProjectMembers({ projectId, compact = false }: { projectId: stri
     finally { setBusy(null); }
   }
 
+  if (absent) return null;
   if (!data) return <section className="members-panel" aria-labelledby={`${ids}-title`}><h2 id={`${ids}-title`} className="members-title">Members</h2>
-    {error ? <ErrorNotice message={error} retry={reload} /> : <Loading label="Loading members…" />}</section>;
+    {error ? <p className="members-unavailable" role="alert">{error} <button type="button" className="button button-small" onClick={reload}>Try again</button></p> : <Loading label="Loading members…" />}</section>;
   return <section className={`members-panel${compact ? ' members-compact' : ''}`} aria-labelledby={`${ids}-title`} data-members-panel="">
     <header className="members-head">
       <div><h2 id={`${ids}-title`} className="members-title">Members</h2>
