@@ -40,3 +40,15 @@
 **Deploys (stage receipt `2026-12-05T23-06-47-005Z-6857fd04`, 632 files, 0 private hits; private inputs copied in and deleted afterwards; signed-out smoke: /sign-in and /projects 200, POST /api/auth/google returns the Supabase authorize URL on both):**
 - Slides preview → `dpl_8HbfSWAPv1m3x3MuvzppoYk1tYuT` (pilot-348eh1ujz). Rollback: `vc alias set everyone-presentation-pilot-fhqbw4jl2-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app --scope muhammed-abdelrahman`.
 - Staging → `dpl_F3jxxp7jwN4FjBDyaCEsE3vfDJzB` (pilot-aozbqerz2), APP_BASE_URL = staging origin. Rollback: `vc alias set everyone-presentation-pilot-1z2rf7smz-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app --scope muhammed-abdelrahman`.
+
+## 2026-12-06 later — Projects folders: client logo instead of the Everyone wordmark
+
+**Owner request:** remove the Everyone wordmark from the Projects folders; show the client's logo in its place only when the project has a linked client with a logo.
+
+**Change:** `ProjectFolder` takes `logo` (media id) and draws `/api/v1/media/{id}/content` as `.pf-logo` (height max(14px, 6.5cqw), max 34% width, contained, right-aligned). `FolderViews` passes `client_logo_asset_id` only when `client_id` is set; group folders get none. No logo, or an image that fails to load: nothing is drawn. The `.pf-wordmark` rules are gone. Ink folders: a dark client logo may be hard to see (not handled). New e2e checks in `projects-folders.spec.ts`; all 7 pass locally; tsc + eslint clean.
+
+**Commits:** cycle11/slide-editor 3ae107ba (pushed); cycle12/logo-swap merge a39d14a0.
+
+**Deploys (stage receipt `2026-12-05T23-17-04-948Z-50bd9cf4`, 632 files, 0 private hits; private inputs deleted afterwards; signed-out smoke: /sign-in and /projects 200, Google sign-in starts, the new `.pf-logo` CSS is served):**
+- Slides preview → `dpl_2oW3nQ4Ghhy5QFMofenuQYEi1982` (pilot-m6kpmszo8). Rollback: `vc alias set everyone-presentation-pilot-348eh1ujz-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app --scope muhammed-abdelrahman`.
+- Staging → `dpl_7bjeqqSWh7k45mjdoSoo1WgXd1HA` (pilot-o58omt1rq), APP_BASE_URL = staging origin. Rollback: `vc alias set everyone-presentation-pilot-aozbqerz2-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app --scope muhammed-abdelrahman`.
