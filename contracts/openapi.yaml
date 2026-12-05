@@ -15561,6 +15561,101 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PersonCommentPatch'
+  /presentation-series/{series_id}/packages:
+    post:
+      operationId: package_presentation
+      summary: Download the presentation
+      tags:
+      - feedback
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/PackageStatus'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: presentations.generate
+      x-mcp-exposed: true
+      x-shared-service-operation: package_presentation
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackageRequest'
+      description: Packages the lane as it is now as PDF, PowerPoint or Keynote (download anytime; there is no separate Generate step). Measures
+        the layout when needed and reuses a version that already captured exactly this draft. Repeat after each returned job finishes until state
+        is ready.
 components:
   securitySchemes:
     InternalBearer:
@@ -24380,4 +24475,97 @@ components:
       required:
       - person_key
       - availability
+    PackageRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        format:
+          type: string
+          enum:
+          - pdf
+          - pptx
+          - keynote
+          description: keynote = a .pptx tuned for Keynote.
+      required:
+      - format
+      description: Package the lane as it is now in one format.
+    PackageStatus:
+      type: object
+      additionalProperties: false
+      properties:
+        state:
+          type: string
+          enum:
+          - measuring
+          - rendering
+          - ready
+          - blocked
+          - failed
+        format:
+          type: string
+          enum:
+          - pdf
+          - pptx
+          - keynote
+        series_id:
+          $ref: '#/components/schemas/Id'
+        version_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        version_no:
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+        job_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        download:
+          anyOf:
+          - type: object
+            additionalProperties: false
+            properties:
+              content_url:
+                type: string
+              filename:
+                type: string
+              download_url:
+                type: string
+              expires_at:
+                $ref: '#/components/schemas/DateTime'
+            required:
+            - content_url
+            - filename
+          - type: 'null'
+        blocking:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              entity_id:
+                anyOf:
+                - $ref: '#/components/schemas/Id'
+                - type: 'null'
+            required:
+            - code
+            - message
+            - entity_id
+      required:
+      - state
+      - format
+      - series_id
+      - version_id
+      - version_no
+      - job_id
+      - download
+      - blocking
+      description: 'measuring/rendering: wait for job_id (get_job), then call again. ready: download.content_url (signed-in session) or, for PDF,
+        download_url (a 90 s direct link). blocked: fix the listed slides first. The same draft is never rendered twice.'
 x-contract-status: implementation specification; verify with generated routes and contract tests

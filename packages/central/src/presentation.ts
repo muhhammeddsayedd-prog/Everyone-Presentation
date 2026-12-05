@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError, type Actor } from '@eps/domain';
+import { downloadFilename } from '../../domain/src/download-filename.ts';
 import type { PresentationOperations } from '../../domain/src/presentation-types.ts';
 import { parseGenerateVersion, parseVersionListOptions } from '../../domain/src/presentation.ts';
 import { parseCastingMutationContext } from '../../domain/src/casting.ts';
@@ -69,7 +70,7 @@ export async function createCentralPresentations(client: SupabaseClient, options
   async function pdfAsset(actor: Actor, versionId: string) {
     const version = await getVersion(actor, versionId);
     if (version.status !== 'ready' || !version.pdf_asset_id) throw new DomainError('VERSION_NOT_READY', 'This fixed version is not ready to download.', 409);
-    return { version, source: await asset(actor, version.id, version.pdf_asset_id, 'pdf'), filename: `everyone-${version.render_context.cover.output_type}-v${version.version_no}.pdf` };
+    return { version, source: await asset(actor, version.id, version.pdf_asset_id, 'pdf'), filename: downloadFilename(version.render_context.cover.project_name, version.render_context.cover.output_type, version.created_at, 'pdf') };
   }
   return {
     getVersion,

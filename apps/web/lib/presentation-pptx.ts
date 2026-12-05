@@ -1,4 +1,5 @@
 import { DomainError, type Actor } from '@eps/domain';
+import { downloadFilename } from '../../../packages/domain/src/download-filename';
 import type { PresentationOperations } from '../../../packages/domain/src/presentation-types';
 import { reviewFromPresentationVersion } from '../../../packages/domain/src/presentation';
 import editorialRegistry from '../../../packages/templates/versions/1.2.0/registry.json';
@@ -57,7 +58,10 @@ export const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presenta
 /** Editable PowerPoint for a Ready Everyone Film editorial version, composed from the
  * same frozen version data and template as its PDF. Every read goes through the
  * caller's own version and media permissions; nothing is stored or shared. */
-export async function versionPptx(actor: Actor, versionId: string, service: PresentationOperations, origin: string) {
+/** `keynote` is the same editable deck tuned for Keynote (cycle 12): the writers already name General Sans weights by the
+ * legacy family names Keynote resolves (tokens.ts PPTX_FACES) and use no feature Keynote drops; it differs in its name. */
+export type PptxVariant = 'pptx' | 'keynote';
+export async function versionPptx(actor: Actor, versionId: string, service: PresentationOperations, origin: string, variant: PptxVariant = 'pptx') {
   const version = await service.getVersion(actor, versionId);
   if (version.status !== 'ready') throw new DomainError('PRESENTATION_NOT_READY', 'The saved version is still processing. Try again when it is Ready.', 409);
   const template = version.render_context.template;
@@ -74,15 +78,15 @@ export async function versionPptx(actor: Actor, versionId: string, service: Pres
   }
   // Links open the retained original in the app, where the viewer's own access applies.
   const videoHrefs = Object.fromEntries(version.slides.flatMap(slide => slide.video_asset_id ? [[slide.video_asset_id, `${origin}/presentations/versions/${version.id}/media/${slide.video_asset_id}`]] : []));
-  const bytes = await write({ images, videoHrefs }, { subject: `${version.render_context.cover.project_name} — Version ${version.version_no}` });
-  const base = `${version.render_context.cover.project_name}-${version.render_context.cover.output_type}-v${version.version_no}`.replace(/[^A-Za-z0-9._-]+/gu, '-').replace(/^-+|-+$/gu, '').slice(0, 120) || 'presentation';
-  return { bytes, filename: `${base}.pptx`, slide_count: deck.pages.length, template_version: editorial.registry.version };
+  const bytes = await write({ images, videoHrefs }, { subject: `${version.render_context.cover.project_name} — Version ${version.version_no}${variant === 'keynote' ? ' (Keynote)' : ''}` });
+  const filename = downloadFilename(version.render_context.cover.project_name, version.render_context.cover.output_type, version.created_at, variant);
+  return { bytes, filename, project_name: version.render_context.cover.project_name, slide_count: deck.pages.length, template_version: editorial.registry.version };
 }
 /** Claude/MCP: the same build under the caller's authority, returned as a verified
  * summary plus the in-app content route. That link needs the same signed-in user;
  * no bearer URL or stored copy is created. */
-export async function versionPptxDownload(actor: Actor, versionId: string, service: PresentationOperations, origin: string) {
-  const built = await versionPptx(actor, versionId, service, origin);
-  return { version_id: versionId, download_url: `${origin}/api/v1/versions/${encodeURIComponent(versionId)}/pptx/content`, access: 'signed_in_session' as const,
+export async function versionPptxDownload(actor: Actor, versionId: string, service: PresentationOperations, origin: string, variant: PptxVariant = 'pptx') {
+  const built = await versionPptx(actor, versionId, service, origin, variant);
+  return { version_id: versionId, download_url: `${origin}/api/v1/versions/${encodeURIComponent(versionId)}/pptx/content${variant === 'keynote' ? '?variant=keynote' : ''}`, access: 'signed_in_session' as const,
     filename: built.filename, size_bytes: built.bytes.byteLength, slide_count: built.slide_count, template_version: built.template_version };
 }

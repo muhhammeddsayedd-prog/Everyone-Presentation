@@ -20,6 +20,7 @@ import { handleReviewRequest, isReviewRoute } from '../../../../lib/review-http'
 import { getReviewService } from '../../../../lib/review';
 import { getPresentationService } from '../../../../lib/presentation';
 import { handlePresentationRequest, isPresentationRoute } from '../../../../lib/presentation-http';
+import { handlePackageRequest, isPackageRoute } from '../../../../lib/package-http';
 import { getGuestReviewService, getReviewLinkService } from '../../../../lib/guest';
 import { handleGuestReviewRequest, handleReviewLinkRequest, isGuestReviewRoute, isReviewLinkRoute } from '../../../../lib/guest-http';
 import { readRuntimeConfig } from '../../../../lib/config';
@@ -83,6 +84,11 @@ async function handle(request: Request, context: Context) {
     if (isSettingsRoute(s)) return handleSettingsRequest(request, s, actor, await getSettingsService(), mutation);
     if (isReviewLinkRoute(s)) return await handleReviewLinkRequest(request, s, actor, await getReviewLinkService(), mutation);
     if (s[0] === 'jobs') return await handleJobRequest(request, s, actor, await getJobs(), mutation);
+    if (isPackageRoute(s)) {
+      const studio = await getStudio();
+      return await handlePackageRequest(request, s, actor, { review: await getReviewService(), presentation: await getPresentationService(),
+        workspaceRowVersion: async (who, id) => (await studio.getWorkspace(who, id)).row_version }, mutation);
+    }
     if (isPresentationRoute(s)) return await handlePresentationRequest(request, s, actor, await getPresentationService(), mutation);
     if (isReviewRoute(s)) return await handleReviewRequest(request, s, actor, await getReviewService(), mutation);
     if (isScenesRoute(s)) return await handleScenesRequest(request, s, actor, await getScenesService(), mutation);

@@ -21,8 +21,8 @@ test('no step bar and no band: three presentations in the slide bar, everything 
   await expect(tabs(page).getByRole('link')).toHaveText(['Shortlist, 2 people', 'Selection, 1 person', 'Final, 1 person']);
   await expect(tabs(page).getByRole('link', { name: /Shortlist/ })).toHaveAttribute('aria-current', 'page');
   const share = await shareMenu(page, 'Cast Shortlist');
-  await expect(share.getByRole('button', { name: /^Generate/ })).toBeVisible();
-  await expect(share.getByRole('button', { name: /^PDF/ })).toBeDisabled();
+  await expect(share.getByRole('button', { name: /^Generate/ })).toHaveCount(0);
+  await expect(share.getByRole('button', { name: /^Download/ })).toBeEnabled();
   await expect(share.getByRole('button', { name: /^Review link/ })).toBeVisible();
   await page.keyboard.press('Escape'); await expect(share).toHaveCount(0);
   await bar(page).getByRole('button', { name: 'Project settings' }).click();
@@ -105,10 +105,8 @@ test('Share opens the link popup for this presentation; a lane without sharing y
   await share.getByRole('button', { name: 'Done' }).click();
   await tabs(page).getByRole('link', { name: /Selection/ }).click();
   const menu = await shareMenu(page, 'Cast Selection');
-  await expect(menu.getByText('v3 · ready')).toBeVisible();
-  // Download offers the saved version's PDF and PowerPoint.
-  await expect(menu.getByRole('button', { name: /^PDF · v3/ })).toBeEnabled();
-  await expect(menu.getByRole('button', { name: /^PowerPoint · v3/ })).toBeEnabled();
+  // Download is always offered (PDF, PowerPoint or Keynote of the lane as it is now).
+  await expect(menu.getByRole('button', { name: /^Download/ })).toBeEnabled();
   await menu.getByRole('button', { name: /^Review link/ }).click();
   await expect(page.getByRole('dialog', { name: 'Share the Cast Selection' }).getByText(/review link/i).first()).toBeVisible();
   await page.getByRole('dialog', { name: 'Share the Cast Selection' }).getByRole('button', { name: 'Done' }).click();

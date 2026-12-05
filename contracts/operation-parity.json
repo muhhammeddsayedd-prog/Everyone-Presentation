@@ -503,7 +503,7 @@
       "id": "review",
       "label": "Series/output/audience; exact draft review; wording suggestions/fit; retirement Undo",
       "ui_sources": [
-        "apps/web/components/WorkspacePresentationView.tsx",
+        "apps/web/components/slide-editor/DownloadDialog.tsx",
         "apps/web/components/CastingRetirementReview.tsx",
         "apps/web/components/RetirementUndo.tsx",
         "apps/web/components/ReviewSharingView.tsx",
@@ -585,7 +585,7 @@
       "ui_sources": [
         "apps/web/components/SettingsView.tsx",
         "apps/web/components/AudiencePresetRow.tsx",
-        "apps/web/components/WorkspacePresentationView.tsx"
+        "apps/web/components/slide-editor/DownloadDialog.tsx"
       ],
       "operations": [
         {
@@ -618,7 +618,7 @@
       "id": "versions",
       "label": "Generate/poll/read immutable history; saved PDF/original video",
       "ui_sources": [
-        "apps/web/components/WorkspacePresentationView.tsx",
+        "apps/web/components/slide-editor/DownloadDialog.tsx",
         "apps/web/components/PresentationVersionView.tsx",
         "apps/web/components/PresentationIndex.tsx"
       ],
@@ -960,6 +960,21 @@
           "domain_symbol": "ungroupCopy",
           "domain_source": "packages/central/src/copies.ts",
           "http_source": "apps/web/lib/copies-http.ts"
+        }
+      ]
+    },
+    {
+      "id": "download_anytime",
+      "label": "Download anytime: package the lane as PDF, PowerPoint or Keynote",
+      "ui_sources": [
+        "apps/web/components/slide-editor/DownloadDialog.tsx"
+      ],
+      "operations": [
+        {
+          "operation": "package_presentation",
+          "domain_symbol": "packagePresentation",
+          "domain_source": "apps/web/lib/package-http.ts",
+          "http_source": "apps/web/lib/package-http.ts"
         }
       ]
     },

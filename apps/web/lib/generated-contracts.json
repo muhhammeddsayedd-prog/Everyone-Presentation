@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "862eb3cf2ca362a2162c59c2764d4b781995c5781b662d9d90ea9f5aa30b4266",
+  "x-source-sha256": "fc28fea8ea3d5e71a5ca8f4e89264adf9fb52b3666f30ceecc0c2f6b7884ad26",
   "$defs": {
     "Id": {
       "type": "string",
@@ -13372,6 +13372,153 @@
         "person_key",
         "availability"
       ]
+    },
+    "PackageRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": [
+            "pdf",
+            "pptx",
+            "keynote"
+          ],
+          "description": "keynote = a .pptx tuned for Keynote."
+        }
+      },
+      "required": [
+        "format"
+      ],
+      "description": "Package the lane as it is now in one format."
+    },
+    "PackageStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": [
+            "measuring",
+            "rendering",
+            "ready",
+            "blocked",
+            "failed"
+          ]
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "pdf",
+            "pptx",
+            "keynote"
+          ]
+        },
+        "series_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "version_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "version_no": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "job_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "download": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "content_url": {
+                  "type": "string"
+                },
+                "filename": {
+                  "type": "string"
+                },
+                "download_url": {
+                  "type": "string"
+                },
+                "expires_at": {
+                  "$ref": "#/$defs/DateTime"
+                }
+              },
+              "required": [
+                "content_url",
+                "filename"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "blocking": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "required": [
+        "state",
+        "format",
+        "series_id",
+        "version_id",
+        "version_no",
+        "job_id",
+        "download",
+        "blocking"
+      ],
+      "description": "measuring/rendering: wait for job_id (get_job), then call again. ready: download.content_url (signed-in session) or, for PDF, download_url (a 90 s direct link). blocked: fix the listed slides first. The same draft is never rendered twice."
     }
   }
 }

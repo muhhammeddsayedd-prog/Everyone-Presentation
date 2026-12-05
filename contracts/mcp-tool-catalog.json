@@ -18744,7 +18744,7 @@
     },
     {
       "name": "generate_version",
-      "description": "Capture immutable input and enqueue validated presentation rendering",
+      "description": "Capture immutable input and enqueue validated presentation rendering Prefer package_presentation: it measures the layout, reuses captured content and returns the download.",
       "operationId": "generate_version",
       "http": {
         "path": "/presentation-series/{series_id}/versions",
@@ -40371,6 +40371,260 @@
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "package_presentation",
+      "description": "Download the presentation. Packages the lane as it is now as PDF, PowerPoint or Keynote (download anytime; there is no separate Generate step). Measures the layout when needed and reuses a version that already captured exactly this draft. Repeat after each returned job finishes until state is ready.",
+      "operationId": "package_presentation",
+      "http": {
+        "method": "POST",
+        "path": "/presentation-series/{series_id}/packages"
+      },
+      "capability": "presentations.generate",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "series_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          },
+          "body": {
+            "$ref": "#/$defs/PackageRequest"
+          }
+        },
+        "required": [
+          "series_id",
+          "idempotency_key",
+          "body"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "PackageRequest": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "format": {
+                "type": "string",
+                "enum": [
+                  "pdf",
+                  "pptx",
+                  "keynote"
+                ],
+                "description": "keynote = a .pptx tuned for Keynote."
+              }
+            },
+            "required": [
+              "format"
+            ],
+            "description": "Package the lane as it is now in one format."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/PackageStatus"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "DateTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "PackageStatus": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "measuring",
+                  "rendering",
+                  "ready",
+                  "blocked",
+                  "failed"
+                ]
+              },
+              "format": {
+                "type": "string",
+                "enum": [
+                  "pdf",
+                  "pptx",
+                  "keynote"
+                ]
+              },
+              "series_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "version_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "version_no": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "job_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "download": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "content_url": {
+                        "type": "string"
+                      },
+                      "filename": {
+                        "type": "string"
+                      },
+                      "download_url": {
+                        "type": "string"
+                      },
+                      "expires_at": {
+                        "$ref": "#/$defs/DateTime"
+                      }
+                    },
+                    "required": [
+                      "content_url",
+                      "filename"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "blocking": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "entity_id": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/Id"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "entity_id"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "state",
+              "format",
+              "series_id",
+              "version_id",
+              "version_no",
+              "job_id",
+              "download",
+              "blocking"
+            ],
+            "description": "measuring/rendering: wait for job_id (get_job), then call again. ready: download.content_url (signed-in session) or, for PDF, download_url (a 90 s direct link). blocked: fix the listed slides first. The same draft is never rendered twice."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
         "openWorldHint": false
       }
     },

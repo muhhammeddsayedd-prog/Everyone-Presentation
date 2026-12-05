@@ -102,3 +102,30 @@
   - Reserved names are matched by a normalized key.
   - The 180-day check allows one day of clock skew.
   - DB test now 43/43.
+
+## Phase 3 — download anytime (done, local)
+- **m45 `20261205130000_m45_package_reuse.sql`:** `eps_generate_version` reuses the newest queued, rendering or ready version that captured exactly this draft (same fingerprint and template). It runs under the same locks, is remembered under the caller's key, and never reuses a failed version.
+- **API:**
+  - `POST /api/v1/presentation-series/{id}/packages {format: pdf|pptx|keynote}` (`apps/web/lib/package-http.ts`) answers `measuring` (fit job), `rendering` (render job), `ready` (content URL, plus a 90 s Storage link for PDF), `blocked` (reasons) or `failed`.
+  - MCP tool `package_presentation`: 132 tools, parity PASS.
+- **Files:**
+  - PDF downloads as an attachment, PPTX is streamed, and Keynote is `?variant=keynote`.
+  - Filenames are `everyone-{project}-{lane}-{yyyy-mm-dd}.{ext}` (`packages/domain/src/download-filename.ts`), with Arabic transliterated.
+  - Both send `X-Content-SHA256`, which the browser checks.
+- **UI:**
+  - The Generate tile, the version chip and the Generate panel (`WorkspacePresentationView.tsx`, deleted) are gone.
+  - Share → Download opens `DownloadDialog` with the formats, progress text, the blocking list and in-place errors. "May still be running" appears only for network loss or 408/429/502/504.
+  - The Share dot and the popup show "Changed since last download".
+  - The tours and glossary are updated.
+- **Evidence:**
+  - DB m45 5/5; second apply refused.
+  - Server `package-download.test.ts` 4/4; `presentation-http` 6/6.
+  - Unit 680/681 (auth-sign-in pre-existing), central 228/228, contracts 13/13, parity PASS; typecheck and lint clean.
+  - e2e: new `slide-editor-download.spec.ts` 3/3 (a real file for PDF, PowerPoint and Keynote, no tab navigation, blocked and definite errors).
+  - Regression run of slide-editor, guest, m06, share-drawer, presentation-ui, presentation-first-p3, workspace-tour and home: 118/121.
+    - Two failures need the step bar removed in cycle 11 (`presentation-first-p3` share, `presentation-ui` navigation); they were already failing.
+    - `slide-editor-workspace-bar` "Share…" failed once under load and passes alone 10/10.
+- **Removed tests:** those covering only the deleted Generate panel (`presentation-generate-ui.spec.ts`, one test each in `presentation-ui` and `presentation-first-p3`).
+- **Hosted check pending** (`implemented_unverified`): PowerPoint download of a realistic deck with photos on staging.
+  - Steps: deploy web; open a lane with 10+ people with photos; Share → Download → PowerPoint.
+  - Expect a file larger than 4.5 MB that opens in PowerPoint and Keynote.

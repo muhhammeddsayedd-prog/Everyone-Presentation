@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { P, studio, W } from './slide-editor-model';
+import { P, SERIES, studio, VERSION, W } from './slide-editor-model';
 
 // Owner decision 2026-12-04 ("cleaning UI workspace"): the workspace header band is gone. One breadcrumb line stays
 // above the editor (Projects › Client › Presentations › Project). The slide bar centres Shortlist · Selection · Final,
@@ -68,20 +68,23 @@ test('Project settings: the popup traps focus, closes on Escape and outside clic
   expect(model.errors).toEqual([]);
 });
 
-test('Share: version, unpublished changes, Generate, downloads, review link and guest feedback in one popup', async ({ page }) => {
-  const model = await studio(page, { series: true }); await page.goto(lane('selection'));
+test('Share: last download, changed since download, Download, review link and guest feedback in one popup', async ({ page }) => {
+  const model = await studio(page, { series: true });
+  // The lane's last download (v3) captured an older draft than the one on screen: changed since last download.
+  await page.route(`**/api/v1/presentation-series/${SERIES}/versions**`, route => route.fulfill({ json: { request_id: 'synthetic-c12', data: [{ id: VERSION, series_id: SERIES, version_no: 3, status: 'ready', input_draft_revision: 0 }], page: { next_cursor: null } } }));
+  await page.goto(lane('selection'));
   const trigger = bar(page).getByRole('button', { name: /^Share the Cast Selection/ });
-  // The workspace has unpublished changes: the button carries a dot and says so.
-  await expect(trigger).toHaveAccessibleName('Share the Cast Selection, unpublished changes');
+  await expect(trigger).toHaveAccessibleName('Share the Cast Selection, changed since last download');
   await expect(trigger.locator('.se-bar-tool-dot')).toBeVisible();
   await trigger.click();
   const menu = page.getByRole('dialog', { name: 'Share options · Cast Selection' });
-  await expect(menu.getByText('v3 · ready')).toBeVisible();
-  await expect(menu.getByText('Unpublished changes')).toBeVisible();
+  await expect(menu.getByText('Last downloaded as v3')).toBeVisible();
+  await expect(menu.getByText('Changed since last download')).toBeVisible();
   await expect(menu.getByRole('switch', { name: /Guest feedback on the slides/ })).toBeChecked();
-  await menu.getByRole('button', { name: /^Generate/ }).click();
+  await expect(menu.getByRole('button', { name: /^Generate/ })).toHaveCount(0);
+  await menu.getByRole('button', { name: /^Download/ }).click();
   await expect(menu).toHaveCount(0);
-  await expect(page.getByRole('dialog', { name: /^Generate · / })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Download · Cast Selection' })).toBeVisible();
   expect(model.errors).toEqual([]);
 });
 

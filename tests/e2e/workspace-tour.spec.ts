@@ -38,7 +38,7 @@ test('the workspace tutorial starts on the first visit, rings each landmark, and
     await expect(page.getByRole('dialog', { name: title })).toBeVisible();
   }
   await page.getByRole('dialog').getByRole('button', { name: 'Next' }).click();
-  const last = page.getByRole('dialog', { name: 'Generate and share' });
+  const last = page.getByRole('dialog', { name: 'Download and share' });
   await last.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect.poll(() => patches).toEqual([{ row_version: 1, complete_tours: ['workspace'] }]);

@@ -11,7 +11,7 @@ export const GLOSSARY = {
   checklist: { title: 'Getting started', body: 'The steps from a project to a shared presentation. Steps tick themselves once the Studio sees the work done.' },
   reviewed: { title: 'Reviewed', body: 'Someone confirmed the person’s facts are correct. It is not a casting decision.' },
   'main-backup': { title: 'Main, Backup and Option', body: 'Each slot has at most one Main and any number of Backups and Options. Only Main and Backup reach the Final presentation.' },
-  versions: { title: 'Saved versions', body: 'Generating saves a version that never changes. Later edits make a new version; guests always see the newest ready one.' },
+  versions: { title: 'Saved versions', body: 'Each download keeps a version that never changes. Downloading again without changes reuses it; guests see the presentation live.' },
   'open-slots': { title: 'Open slots', body: 'Places on a role that nobody fills yet. Open slots are allowed; the presentation shows them as Pending.' },
   'unreviewed': { title: 'Not reviewed', body: 'People in a project whose facts nobody has confirmed yet.' },
   'ready-versions': { title: 'Ready presentations', body: 'Presentations with at least one saved, ready version you can download or share.' },

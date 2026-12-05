@@ -1,0 +1,71 @@
+import { createHash } from 'node:crypto';
+import { expect, test, type Page } from '@playwright/test';
+import { P, SERIES, studio, VERSION, W } from './slide-editor-model';
+
+// Cycle 12, download anytime: Share → Download → PDF / PowerPoint / Keynote packages the lane as it is now (measuring the
+// layout first when needed), shows progress, saves a real file and explains what blocks it. Synthetic data only.
+test.use({ actionTimeout: 10000 });
+const lane = (name: string) => `/projects/${P}/casting/${W}/${name}`;
+const FILE = '%PDF-1.7 synthetic';
+
+async function openDownload(page: Page) {
+  await page.getByRole('toolbar', { name: 'Project and sharing' }).getByRole('button', { name: /^Share the Cast Selection/ }).click();
+  await page.getByRole('dialog', { name: 'Share options · Cast Selection' }).getByRole('button', { name: /^Download/ }).click();
+  return page.getByRole('dialog', { name: 'Download · Cast Selection' });
+}
+
+test('PDF: the layout is measured, the version renders, and the file downloads with its project, lane and day name', async ({ page }) => {
+  await studio(page, { series: true });
+  const calls: string[] = []; let packages = 0;
+  await page.route(`**/api/v1/presentation-series/${SERIES}/packages`, async route => {
+    const body = route.request().postDataJSON(); calls.push(`package:${body.format}:${Boolean(route.request().headers()['idempotency-key'])}`); packages++;
+    const base = { format: body.format, series_id: SERIES, version_id: null, version_no: null, job_id: null, download: null, blocking: [] };
+    const data = packages === 1 ? { ...base, state: 'measuring', job_id: 'fit-job' } : packages === 2 ? { ...base, state: 'rendering', version_id: VERSION, version_no: 4, job_id: 'render-job' }
+      : { ...base, state: 'ready', version_id: VERSION, version_no: 4, job_id: 'render-job', download: { content_url: `/api/v1/versions/${VERSION}/pdf/content`, filename: 'everyone-synthetic-summer-campaign-selection-2026-12-05.pdf' } };
+    return route.fulfill({ json: { request_id: 'synthetic-download', data } });
+  });
+  await page.route('**/api/v1/jobs/*', route => { calls.push(`job:${route.request().url().split('/').pop()}`); return route.fulfill({ json: { request_id: 'synthetic-download', data: { id: 'job', status: 'succeeded', stage: 'done' } } }); });
+  const hash = createHash('sha256').update(FILE).digest('hex');
+  await page.route(`**/api/v1/versions/${VERSION}/pdf/content`, route => route.fulfill({ body: FILE, headers: { 'Content-Type': 'application/pdf', 'X-Content-SHA256': hash, 'Content-Disposition': 'attachment; filename="x.pdf"' } }));
+  await page.goto(lane('selection'));
+  const dialog = await openDownload(page);
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: /^PDF/ }).click();
+  expect((await download).suggestedFilename()).toBe('everyone-synthetic-summer-campaign-selection-2026-12-05.pdf');
+  await expect(dialog.getByRole('status')).toContainText('Downloaded everyone-synthetic-summer-campaign-selection-2026-12-05.pdf');
+  expect(calls).toEqual(['package:pdf:true', 'job:fit-job', 'package:pdf:true', 'job:render-job', 'package:pdf:true']);
+  await expect(page).toHaveURL(new RegExp(`/casting/${W}/selection$`)); // no tab navigation
+});
+
+test('PowerPoint and Keynote download from the same packaged version', async ({ page }) => {
+  await studio(page, { series: true });
+  await page.route(`**/api/v1/presentation-series/${SERIES}/packages`, route => { const format = route.request().postDataJSON().format;
+    return route.fulfill({ json: { request_id: 'synthetic-download', data: { state: 'ready', format, series_id: SERIES, version_id: VERSION, version_no: 4, job_id: 'render-job', blocking: [],
+      download: { content_url: `/api/v1/versions/${VERSION}/pptx/content${format === 'keynote' ? '?variant=keynote' : ''}`, filename: `everyone-synthetic-summer-campaign-selection-2026-12-05${format === 'keynote' ? '-keynote' : ''}.pptx` } } } }); });
+  const requested: string[] = [];
+  await page.route(`**/api/v1/versions/${VERSION}/pptx/content**`, route => { requested.push(new URL(route.request().url()).search); return route.fulfill({ body: 'PK synthetic', headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.presentationml.presentation' } }); });
+  await page.goto(lane('selection'));
+  const dialog = await openDownload(page);
+  let download = page.waitForEvent('download'); await dialog.getByRole('button', { name: /^PowerPoint/ }).click();
+  expect((await download).suggestedFilename()).toBe('everyone-synthetic-summer-campaign-selection-2026-12-05.pptx');
+  await expect(dialog.getByRole('button', { name: /^Keynote/ })).toBeEnabled();
+  download = page.waitForEvent('download'); await dialog.getByRole('button', { name: /^Keynote/ }).click();
+  expect((await download).suggestedFilename()).toBe('everyone-synthetic-summer-campaign-selection-2026-12-05-keynote.pptx');
+  await expect(dialog.getByText('Opens in Keynote', { exact: false })).toBeVisible();
+  expect(requested).toEqual(['', '?variant=keynote']);
+});
+
+test('blocked: what stops a file is listed in place; a definite failure is not "may still be running"', async ({ page }) => {
+  await studio(page, { series: true }); let round = 0;
+  await page.route(`**/api/v1/presentation-series/${SERIES}/packages`, route => { round++;
+    if (round === 1) return route.fulfill({ json: { request_id: 'synthetic-download', data: { state: 'blocked', format: 'pdf', series_id: SERIES, version_id: null, version_no: null, job_id: null, download: null,
+      blocking: [{ code: 'LAYOUT_OVERFLOW', message: '2 texts do not fit on the slides. Shorten them to download.', entity_id: null }] } } });
+    return route.fulfill({ status: 503, json: { request_id: 'synthetic-download', error: { code: 'PRESENTATION_PROCESSING_UNAVAILABLE', message: 'Presentation rendering is not enabled.', retryable: false } } }); });
+  await page.goto(lane('selection'));
+  const dialog = await openDownload(page);
+  await dialog.getByRole('button', { name: /^PDF/ }).click();
+  await expect(dialog.getByText('2 texts do not fit on the slides. Shorten them to download.')).toBeVisible();
+  await dialog.getByRole('button', { name: /^PDF/ }).click();
+  await expect(dialog.getByText('Presentation rendering is not enabled.')).toBeVisible();
+  await expect(dialog.getByText(/may still be running/u)).toHaveCount(0);
+});

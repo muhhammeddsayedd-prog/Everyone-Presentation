@@ -64,36 +64,7 @@ async function studio(page: Page, options: Options = {}) {
   const base = `/projects/${P}/casting/${W}`;
   return { errors, state, base, S, SI, v1, moveDraft: () => { state.revision++; } };
 }
-const stage = (page: Page) => page.getByRole('region', { name: 'Slide preview' });
-const field = (page: Page, name: string) => page.locator(`.stage-frame .stage-slide [data-fit-field="${name}"]`);
 const axe = async (page: Page) => (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations.map(item => `${item.id}: ${item.nodes.map(node => node.target.join(' ')).join(', ')}`);
-
-test('versions: the stage shows either the server-checked draft or the selected saved snapshot, and a stale draft is refused', async ({ page }) => {
-  const model = await studio(page, { staleGeneration: true, badTemplate: true }); await page.goto(`${model.base}/presentations?series_id=${model.S}`);
-  await expect(stage(page).getByText('Working draft · revision 2')).toBeVisible();
-  await page.getByRole('navigation', { name: 'Slides' }).getByRole('button', { name: 'Slide 2 of 3: Current Draft Name' }).click();
-  await expect(field(page, 'name_or_id')).toHaveText('Current Draft Name');
-  // Version 1 is its own snapshot: nothing from the working draft appears while it is selected.
-  await page.getByRole('list', { name: 'Saved versions' }).getByRole('button', { name: /^Version 1 / }).click();
-  await expect(page.getByRole('heading', { name: 'Saved version 1', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Slide 2: Synthetic Role / Synthetic Slot1', exact: true }).click();
-  await expect(page.getByText('Saved Candidate Name', { exact: true })).toBeVisible();
-  await expect(page.getByText('Current Draft Name')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Download PDF' })).toHaveAttribute('href', `/api/v1/versions/${model.v1.id}/pdf/content`);
-  // A version whose template is not registered says so instead of drawing an approximation.
-  await page.getByRole('list', { name: 'Saved versions' }).getByRole('button', { name: /^Version 2 / }).click();
-  await expect(page.getByText('This saved template is unavailable in this viewer. Open the original PDF or restore its registered template.')).toBeVisible();
-  // Back to the draft; generating from a draft that changed meanwhile is refused by the server and stays refused.
-  await page.getByRole('button', { name: 'Show on stage' }).click();
-  await expect(stage(page).getByText('Working draft · revision 2')).toBeVisible();
-  await expect(page.getByRole('heading', { name: /^Saved version/ })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Generate saved version' }).click();
-  await expect(page.getByText('The presentation information changed since this draft was read. Refresh the working draft, check it, then generate.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Generate saved version' })).toBeDisabled();
-  expect(model.state.generations).toEqual([{ expected_workspace_row_version: 3, expected_draft_revision: 2, expected_input_fingerprint: 'c'.repeat(64) }]);
-  expect(await axe(page)).toEqual([]);
-  expect(model.errors).toEqual([]);
-});
 
 test('share: links stay in the panel, the stage shows the version guests see, and feedback follows the slide', async ({ page }) => {
   const model = await studio(page); await page.goto(`${model.base}/share?series_id=${model.S}`);

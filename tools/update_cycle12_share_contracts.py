@@ -130,6 +130,14 @@ SCHEMAS = {
                                'note': {**R('NullableText'), 'description': 'Optional note guests see (max 1000).'}, 'row_version': {'type': 'integer', 'minimum': 1}}, ['assignment_id', 'status']),
     'AvailabilityAnswered': obj({'assignment_id': R('Id'), 'availability': R('StaffAvailability')}),
     'ReviewLinkHold': {**obj({'held': {'type': 'boolean'}, 'row_version': R('RowVersion')}), 'description': 'Hold freezes what guests see on the current moment; release shows the live lane again.'},
+    'PackageRequest': {**obj({'format': {'type': 'string', 'enum': ['pdf', 'pptx', 'keynote'], 'description': 'keynote = a .pptx tuned for Keynote.'}}),
+                       'description': 'Package the lane as it is now in one format.'},
+    'PackageStatus': {**obj({'state': {'type': 'string', 'enum': ['measuring', 'rendering', 'ready', 'blocked', 'failed']}, 'format': {'type': 'string', 'enum': ['pdf', 'pptx', 'keynote']},
+                             'series_id': R('Id'), 'version_id': nullable(R('Id')), 'version_no': nullable({'type': 'integer', 'minimum': 1}), 'job_id': nullable(R('Id')),
+                             'download': nullable(obj({'content_url': {'type': 'string'}, 'filename': {'type': 'string'}, 'download_url': {'type': 'string'}, 'expires_at': STAMP}, ['content_url', 'filename'])),
+                             'blocking': {'type': 'array', 'items': obj({'code': {'type': 'string'}, 'message': {'type': 'string'}, 'entity_id': nullable(R('Id'))})}}),
+                      'description': 'measuring/rendering: wait for job_id (get_job), then call again. ready: download.content_url (signed-in session) or, for PDF, download_url (a 90 s direct link). '
+                                     'blocked: fix the listed slides first. The same draft is never rendered twice.'},
     'GuestReaction': obj({'value': nullable(REACTION)}),
     'PersonCommentCreate': obj({'body': {'type': 'string', 'minLength': 1, 'maxLength': 2000}, 'parent_comment_id': nullable(R('Id'))}, ['body']),
     'PersonCommentPatch': obj({'body': {'type': 'string', 'minLength': 1, 'maxLength': 2000}, 'row_version': {'type': 'integer', 'minimum': 1}}),
@@ -182,6 +190,10 @@ STAFF = [
     ('answer_availability', 'PUT', '/presentation-series/{series_id}/availability', ['series_id'], 'workspaces.write', 'Answer an availability question',
      'Sets Available, Not available or Checking (with an optional note) for a person; guests of every link on the lane see it on that person.',
      R('AvailabilityAnswered'), R('AvailabilityAnswer'), (), False, '200'),
+    ('package_presentation', 'POST', '/presentation-series/{series_id}/packages', ['series_id'], 'presentations.generate', 'Download the presentation',
+     'Packages the lane as it is now as PDF, PowerPoint or Keynote (download anytime; there is no separate Generate step). Measures the layout when '
+     'needed and reuses a version that already captured exactly this draft. Repeat after each returned job finishes until state is ready.',
+     R('PackageStatus'), R('PackageRequest'), (), True, '200'),
     ('hold_review_link', 'POST', '/review-links/{review_link_id}/hold', ['review_link_id'], 'review_links.manage', 'Hold or release a review link',
      'Hold captures the lane now and keeps guests on that snapshot while you keep editing; release shows the live lane again.', R('ReviewLink'), R('ReviewLinkHold'), (), False, '200'),
 ]
@@ -228,6 +240,8 @@ for tool in catalog['tools']:
             schema['$defs'] = closure(wanted)
     if tool['name'] == 'download_version_pptx':
         tool['description'] = re.sub(r'1\.2\.0[^.]*?1\.4\.3', '1.2.0 to 1.4.5', tool['description'])
+    if tool['name'] == 'generate_version' and 'package_presentation' not in tool['description']:
+        tool['description'] += ' Prefer package_presentation: it measures the layout, reuses captured content and returns the download.'
 for name, method, route, params, capability, summary, description, data, body, query, keyed, code in STAFF:
     props = {p: R('Id') for p in params}
     props.update({q: s for q, s in query})
@@ -248,11 +262,19 @@ write_source(path, json.dumps(catalog, indent=2) + '\n')
 
 path = ROOT / 'contracts/operation-parity.json'
 parity = json.loads(path.read_text(encoding='utf-8'))
+# Download anytime replaced the Generate panel (WorkspacePresentationView.tsx is gone): its operations are reached from
+# the Download dialog and the share popup now.
+for group in parity['groups']:
+    group['ui_sources'] = list(dict.fromkeys('apps/web/components/slide-editor/DownloadDialog.tsx' if source == 'apps/web/components/WorkspacePresentationView.tsx' else source
+                                             for source in group['ui_sources']))
 for name, *_ in GUEST:
     parity['excluded_operations'][name] = {'implementation': 'external_review_or_pdf_grant_identity',
         'reason': 'External audience/session scope (live review link), intentionally separate from delegated internal users.', 'introduced_m07': False,
         'sources': ['apps/web/lib/guest-http.ts']}
-parity['groups'] = [g for g in parity['groups'] if g['id'] != 'person_feedback']
+parity['groups'] = [g for g in parity['groups'] if g['id'] not in ('person_feedback', 'download_anytime')]
+parity['groups'].append({'id': 'download_anytime', 'label': 'Download anytime: package the lane as PDF, PowerPoint or Keynote',
+                         'ui_sources': ['apps/web/components/slide-editor/DownloadDialog.tsx'],
+                         'operations': [{'operation': 'package_presentation', 'domain_symbol': 'packagePresentation', 'domain_source': 'apps/web/lib/package-http.ts', 'http_source': 'apps/web/lib/package-http.ts'}]})
 symbols = {'list_person_feedback': 'listPersonFeedback', 'create_person_comment': 'createPersonComment', 'set_staff_pick': 'setStaffPick',
            'answer_availability': 'answerAvailability', 'hold_review_link': 'holdReviewLink'}
 parity['groups'].append({'id': 'person_feedback', 'label': 'Live review links: guest feedback on people, team replies, picks, availability, hold',

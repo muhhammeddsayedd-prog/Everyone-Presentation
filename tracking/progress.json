@@ -5331,7 +5331,8 @@
     "2026-12-03 cycle11/slide-editor: Brief/Project sheets redesigned (e2e 56/56); m37 template 1.4.4 + m37b review_fit grant applied live (history 82); worker dpl_nSBQnzvP native a79fc0fb; default 1.4.4; slides preview dpl_6amr3H5h Generate on. implemented_unverified until a signed-in Generate is observed. Handoff tracking/handoffs/2026-12-03-cycle11-sheets-and-generate.md.",
     "2026-12-04 cycle11/slide-editor: slide selection, action bars and Copies (m41 + template 1.4.5) released 2026-12-04 (m41/m41b history 84, worker dpl_9WMANHpL, default 1.4.5, slides preview dpl_FuPWjy2V); signed-in check pending. Handoff tracking/handoffs/2026-12-04-cycle11-copies.md.",
     "2026-12-05 cycle12/share-live-invite: Phase 1 guest link reliability (m42 local) done; phases 2-5 in progress. Handoff tracking/handoffs/2026-12-05-cycle12-share-live-invite.md.",
-    "2026-12-05 cycle12/share-live-invite: Phase 2 person feedback + live link (m43/m44 local) done."
+    "2026-12-05 cycle12/share-live-invite: Phase 2 person feedback + live link (m43/m44 local) done.",
+    "2026-12-05 cycle12/share-live-invite: Phase 3 download anytime (m45 local) done."
   ],
   "historical_checkpoint_before_production39": {
     "milestone": "M07",
@@ -16701,7 +16702,21 @@
         "hosted": "not applied"
       },
       "3_packaging": {
-        "status": "not_started"
+        "status": "implemented_unverified",
+        "migrations": [
+          "supabase/migrations/20261205130000_m45_package_reuse.sql (local replica only)"
+        ],
+        "tests": {
+          "db_m45": "5/5",
+          "package_download": "4/4",
+          "unit": "680/681 (auth-sign-in pre-existing)",
+          "central": "228/228",
+          "contracts": "13/13",
+          "parity": "PASS (132 tools)",
+          "e2e": "118/121 (2 pre-existing step-bar, 1 load flake passes alone)"
+        },
+        "hosted": "PowerPoint size check on staging pending",
+        "deviations": "PPTX/Keynote streamed from web (worker stage deferred); overflow blocks; lists drop old flag"
       },
       "4_invitations": {
         "status": "in_progress",

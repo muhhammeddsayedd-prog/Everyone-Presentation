@@ -155,7 +155,6 @@ function ContinueWorking({ overview }: { overview: HomeOverview | null }) {
           <p><span dir="auto">{item.client_name ?? 'Client not provided'}</span> · {relative(item.updated_at, timeZone)}</p>
           {item.lanes ? <LaneBar lanes={item.lanes} /> : <p className="home-muted small">Lane counts not available.</p>}
           <div className="home-workspace-flags">
-            {item.has_unpublished_changes && <span className="badge badge-dot badge-warn">Unsaved in a version</span>}
             {item.open_slots ? <span className="badge">{item.open_slots} open {item.open_slots === 1 ? 'slot' : 'slots'}</span> : null}
             {item.latest_ready.length > 0 && <span className="badge badge-dot badge-ok">v{Math.max(...item.latest_ready.map(ready => ready.version_no))} ready</span>}
           </div>

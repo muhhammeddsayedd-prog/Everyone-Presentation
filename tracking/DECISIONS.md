@@ -581,3 +581,13 @@ Owner spec pasted 2026-12-05 (after the post-build audit); plan approved the sam
 - **Guest view style reference:** the owner will provide it; until then the guest view uses the existing tokens and the visual pass is `blocked: style reference`.
 
 **Migrations reserved (local/replica only):** m42 `20261205100000` guest sessions · m43 `20261205110000` person feedback · m44 `20261205120000` live links · m45 `20261205130000` packaging · m46 `20261205140000` invitations · m46b `20261205141000` library isolation + `client_access`.
+
+### 2026-12-05 Cycle 12 Phase 3 — implementation decisions (owner to confirm)
+- **PowerPoint and Keynote are built in the web server and streamed**, not in a worker stage. They are built from the saved snapshot on each download, with a hash header and an attachment response.
+  - Streaming removes the hosted buffered-response limit, which was the reported failure.
+  - Moving the build into the worker needs a new stage across the hash-pinned m05 job pipeline, the worker contract, and an n8n Cloud workflow update (WF03). It is deferred as a separate release item.
+  - Until then Claude gets a direct link only for PDF (90 s). PowerPoint and Keynote use the signed-in content route.
+- **Keynote option:** the same editable deck with a Keynote file name. The writers already use the legacy family names Keynote resolves, and no feature it drops was found.
+- **Overflow and missing media still block a file.** The worker renderer refuses overflowing text (`overflow_count === 0` in the hash-locked render proof). Download lists what blocks it ("2 texts do not fit…"). Other warnings never block.
+- **Content-hash reuse is in `eps_generate_version` (m45).** The UI's `package_presentation` and MCP's `generate_version` share it.
+- **"Changed since last download"** compares the lane's newest captured version with the workspace draft revision, and shows on the Share button and in the popup. Home and the project list stop showing the old workspace flag, which never cleared. A per-lane signal there needs the workspace summary to carry download revisions (follow-up).

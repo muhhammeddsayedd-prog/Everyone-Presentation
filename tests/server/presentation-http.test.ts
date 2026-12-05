@@ -84,7 +84,9 @@ test('verified PDF above the hosted buffered-response limit streams exact bytes 
   const response = await handlePresentationRequest(h.request(), h.segments, actor, h.service, metadata);
   assert.equal(response.status, 200); assert.equal(response.headers.get('content-type'), 'application/pdf');
   assert.equal(response.headers.get('content-length'), String(h.bytes.length));
-  assert.equal(response.headers.get('content-disposition'), 'inline; filename="everyone-selection-v1.pdf"');
+  // Downloads as a file (cycle 12), with a hash the browser checks before saving.
+  assert.equal(response.headers.get('content-disposition'), 'attachment; filename="everyone-synthetic-project-selection-2026-10-29.pdf"');
+  assert.equal(response.headers.get('x-content-sha256'), createHash('sha256').update(h.bytes).digest('hex'));
   assert.match(response.headers.get('cache-control')!, /private.*no-store/u);
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
   const reader = response.body!.getReader(); const hash = createHash('sha256'); let size = 0; let chunks = 0;

@@ -13,8 +13,10 @@ import { SpecsView } from '../SpecsView';
 import { FramePortal } from '../shell/Frame';
 import { SegmentIndicator } from '../motion/SegmentIndicator';
 import { Modal } from '../ui/Overlay';
+import { api } from '../api';
+import type { PresentationVersion } from '../../../../packages/domain/src/presentation-types';
+import { DownloadDialog } from './DownloadDialog';
 import { WorkspaceCandidatesView } from '../WorkspaceCandidatesView';
-import { WorkspacePresentationView } from '../WorkspacePresentationView';
 import { LANE_HINT, LANE_LABEL, LANE_TITLE, LANES, laneSeries, type Lane } from '../workspace/lanes';
 import { useWorkspaceDraft } from '../workspace/WorkspaceDraftProvider';
 import type { CastingContext } from './casting-ops';
@@ -22,7 +24,7 @@ import { CAST_SHORTCUTS, CastLayer, FitContext, PeopleTray, slotOf, useCastDrop,
 import { useCommands } from './commands';
 import type { PersonTarget } from './hit-map';
 import { PresentationLayer, ReviewFacts, isReviewed, personName } from './PresentationMode';
-import { CoverLayer, PREVIEW_ONLY, ProjectSheet, ensureLaneSeries, logoCards } from './ProjectMode';
+import { CoverLayer, ProjectSheet, ensureLaneSeries, logoCards } from './ProjectMode';
 import { FeedbackBadges, Thread, commentCount, pageComments, useLaneFeedback } from './ShareMode';
 import { SideSheet, type SheetPlace } from './SideSheet';
 import { ManualCandidateSheet } from '../ManualCandidateSheet';
@@ -66,14 +68,16 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
   const [addingRole, setAddingRole] = useState(false);
   // Side panels (owner 2026-12-04): several can be open, each can be minimized, and asking for one already open or
   // minimized brings that same panel back.
-  const openSheet = (kind: 'people' | 'brief' | 'project' | 'generate') => sheets.open({ kind });
+  const openSheet = (kind: 'people' | 'brief' | 'project') => sheets.open({ kind });
   const openProfile = (candidateId: string) => sheets.open({ kind: 'profile', id: candidateId, label: draft?.source?.candidates[candidateId]?.facts.name ?? undefined });
   const openRole = (roleId: string) => sheets.open({ kind: 'role', id: roleId });
-  const [sharing, setSharing] = useState(false); const [showFeedback, setShowFeedback] = useState(true);
+  const [sharing, setSharing] = useState(false); const [showFeedback, setShowFeedback] = useState(true); const [downloading, setDownloading] = useState(false);
   const workspaceId = workspace.id; const context: CastingContext = { workspaceId, output: lane };
   const fit = useCastFit(workspaceId, openRole); const drop = useCastDrop(context, fit);
   const series = laneSeries(draft?.series ?? [], lane);
-  const readyVersion = series?.latest_ready_version_id ?? null;
+  // Changed since last download (cycle 12): the lane's newest captured version against the draft now.
+  const last = useLastDownload(series?.id ?? null, workspace.draft_revision);
+  const changed = Boolean(last && last.input_draft_revision < workspace.draft_revision);
   // Guest feedback is anchored to people on the lane (cycle 12), so it shows as soon as the lane has a series.
   const feedback = useLaneFeedback(series?.id ?? null, showFeedback);
   const current = showFeedback ? feedback.feedback : null;
@@ -96,9 +100,6 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
     return list;
   };
 
-  const generateLabel = PREVIEW_ONLY ? 'Generate (after release)' : 'Generate';
-  const version = series?.latest_ready_version_no ?? null;
-  const download = (kind: 'pdf' | 'pptx') => { if (readyVersion) window.location.href = `/api/v1/versions/${encode(readyVersion)}/${kind}/content`; };
   // The header band is gone (owner 2026-12-04): only the breadcrumb stays above the editor.
   const top = <FramePortal slot="top">{header}</FramePortal>;
   // Shortlist · Selection · Final, centred in the slide bar.
@@ -118,22 +119,18 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
       <PopTile icon="file" title="Brief & sources" description="The brief, source documents, instructions, roles and scenes" onSelect={() => { close(); openSheet('brief'); }} />
       <PopTile icon="brief" title="Project & logos" description="The central project record and the logos on the cover" onSelect={() => { close(); openSheet('project'); }} />
     </>}</BarMenu>
-    <BarMenu icon="share" label={`Share the ${LANE_TITLE[lane]}`} popupLabel={`Share options · ${LANE_TITLE[lane]}`} title={`Share the ${LANE_TITLE[lane]}: generate, download, review link and feedback`}
-      dot={workspace.has_unpublished_changes} dotLabel="unpublished changes">{close => <>
+    <BarMenu icon="share" label={`Share the ${LANE_TITLE[lane]}`} popupLabel={`Share options · ${LANE_TITLE[lane]}`} title={`Share the ${LANE_TITLE[lane]}: download, review link and feedback`}
+      dot={changed} dotLabel="changed since last download">{close => <>
       <PopItem className="bar-pop-head">
         <span className="bar-pop-kicker">Share</span><b>{LANE_TITLE[lane]}</b>
         <span className="bar-pop-status">
-          <span className={`stage-chip lane-version stage-chip-${readyVersion ? 'ok' : 'info'}`} title={series ? `${series.title} · ${series.audience_snapshot.label}` : `No ${LANE_TITLE[lane]} saved yet`}>
-            <span className="stage-chip-dot" aria-hidden="true" />{version ? `v${version} · ready` : 'Not generated yet'}</span>
-          {workspace.has_unpublished_changes && <span className="badge badge-dot badge-warn bar-pop-unpublished" title="Changes since the last saved version of a presentation">Unpublished changes</span>}
+          {last ? <span className={`stage-chip lane-version stage-chip-${changed ? 'info' : 'ok'}`} title={series ? `${series.title} · ${series.audience_snapshot.label}` : undefined}>
+            <span className="stage-chip-dot" aria-hidden="true" />Last downloaded as v{last.version_no}</span> : null}
+          {changed && <span className="badge badge-dot badge-warn bar-pop-unpublished" title="The slides changed after the last download">Changed since last download</span>}
         </span>
       </PopItem>
-      <PopTile icon="sparkle" tone="primary" spark title={generateLabel} description={`Checks, versions and Generate for the ${LANE_TITLE[lane]}`} onSelect={() => afterBeat(() => { close(); openSheet('generate'); })} />
-      <div className="bar-pop-pair">
-        <PopTile icon="download" title={version ? `PDF · v${version}` : 'PDF'} description={readyVersion ? 'All pages, as guests see them' : 'Generate first'} disabled={!readyVersion} onSelect={() => { close(); download('pdf'); }} />
-        <PopTile icon="slides" title={version ? `PowerPoint · v${version}` : 'PowerPoint'} description={readyVersion ? 'Editable copy of the saved version' : 'Generate first'} disabled={!readyVersion} onSelect={() => { close(); download('pptx'); }} />
-      </div>
-      <PopTile icon="link" title="Review link" description="Create or manage the guest link. It always opens the newest ready version" onSelect={() => { close(); setSharing(true); }} />
+      <PopTile icon="download" tone="primary" spark title="Download" description="PDF, PowerPoint or Keynote of the presentation as it is now" onSelect={() => afterBeat(() => { close(); setDownloading(true); })} />
+      <PopTile icon="link" title="Review link" description="Share it live: guests see the presentation as you build it" onSelect={() => { close(); setSharing(true); }} />
       <PopItem className="bar-pop-switch">
         <label className="bar-switch" data-disabled={!series || undefined}>
           <span className="bar-switch-text"><b><Icon name="comment" />Guest feedback on the slides</b>
@@ -161,9 +158,6 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
       </SideSheet>;
       case 'project': return <SideSheet place={place} mode={mode} icon="brief" title="Project & logos" description="The central project record and the logos on the cover." size="medium" onClose={done}>
         <ProjectSheet project={project} logos={logos} onProjectSaved={onProjectSaved} />
-      </SideSheet>;
-      case 'generate': return <SideSheet place={place} mode={mode} icon="sparkle" title={`Generate · ${mode}`} description="Server checks and the layout measurement run with Generate. Saved versions never change." onClose={done}>
-        <WorkspacePresentationView key={lane} workspaceId={workspaceId} projectId={project.id} actor={actor} initialOutput={lane} onDirtyChange={() => undefined} onOpenSlides={done} />
       </SideSheet>;
       case 'profile': return entry.id ? <SideSheet place={place} mode={mode} icon="people" title="Profile" description="Facts here are Cast Library facts, shared with every project." onClose={done}>
         {!entry.label && <ProfileLabel candidateId={entry.id} entryKey={entry.key} />}
@@ -198,6 +192,9 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
         {current && <FeedbackBadges layer={layer} feedback={current} />}
       </>} />
     {addingRole && <AddRole workspaceId={workspaceId} onClose={() => setAddingRole(false)} />}
+    {downloading && <DownloadDialog seriesId={series?.id ?? null} title={LANE_TITLE[lane]} onClose={() => setDownloading(false)} onDownloaded={() => draft?.refresh()}
+      ensureSeries={async () => { let id: string | null = null; const ok = await commands.run({ label: 'Prepare download', done: 'Ready to package.',
+        run: async send => { id = (await ensureLaneSeries(send, workspaceId, lane, null)).id; } }); if (ok) draft?.refresh(); return id; }} />}
     <SheetHost render={renderSheet} />
     {sharing && <Modal title={`Share the ${LANE_TITLE[lane]}`} description="A review link shows this presentation live, as you build it. Links last 30 days unless you choose otherwise." onClose={() => { setSharing(false); feedback.reload(); }}
       footer={<button type="button" className="button button-primary" onClick={() => setSharing(false)}>Done</button>}>
@@ -215,4 +212,16 @@ function laneCounts(assignments: readonly { archived: boolean; shortlist_include
   if (!assignments) return null;
   const active = assignments.filter(row => !row.archived);
   return { shortlist: active.length, selection: active.filter(row => inCastingOutput('selection', row)).length, final: active.filter(row => inCastingOutput('final', row)).length };
+}
+
+/** The lane's newest captured version (what the last download packaged), refreshed when the draft changes. */
+function useLastDownload(seriesId: string | null, draftRevision: number) {
+  const [last, setLast] = useState<{ seriesId: string; version: PresentationVersion | null } | null>(null);
+  useEffect(() => {
+    if (!seriesId) return; const controller = new AbortController();
+    api<PresentationVersion[]>(`/api/v1/presentation-series/${encode(seriesId)}/versions?limit=1`, { signal: controller.signal })
+      .then(result => setLast({ seriesId, version: result.data.find(row => row.status !== 'failed') ?? null })).catch(() => undefined);
+    return () => controller.abort();
+  }, [seriesId, draftRevision]);
+  return seriesId && last?.seriesId === seriesId ? last.version : null;
 }

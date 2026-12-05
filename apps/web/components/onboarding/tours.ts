@@ -14,21 +14,21 @@ export const TOURS: Record<TourId, Tour> = {
     { target: '.lane-tabs', title: 'Shortlist · Selection · Final', body: 'One cast, three presentations. Shortlist holds everyone placed; Selection is who you picked; Final is the picked Main and Backup.' },
     { target: '.se-canvas', title: 'Edit on the slide', body: 'Click a person to change their picture or position. + adds people to the slot. Drag a card to move it.' },
     { target: '.se-rail', title: 'Every slide, in print order', body: 'The cover, then one slide per slot. Open slots show as Pending; that is fine. + Role adds a role from the brief.' },
-    { target: '.se-bar-tools [aria-label^="Share the"]', title: 'Generate and share', body: 'Share holds Generate, PDF and PowerPoint downloads, the guest review link and guest feedback. A dot means changes are not in a version yet.' },
+    { target: '.se-bar-tools [aria-label^="Share the"]', title: 'Download and share', body: 'Share holds Download (PDF, PowerPoint or Keynote), the live guest link and guest feedback. A dot means the slides changed since the last download.' },
   ] },
   cast: { id: 'cast', title: 'Adding people', summary: 'Upload, pick from the library, place on a slot.', where: 'workspace', steps: [
     { target: '[aria-label="Project settings"]', title: 'People & uploads', body: 'Open Project settings, then People & uploads. Upload audition videos: the Studio reads the supplied facts and pulls frames. Or choose people already in the Cast Library.' },
     { target: '.se-canvas', title: 'Place them on a slot', body: 'Use + on a slot to add someone, then mark them Main, Backup or Option. Each slot has at most one Main.' },
     { target: '.se-side', title: 'People in this project', body: 'Everyone added to the project waits here. Drag a person onto the slide to place them.' },
   ] },
-  presentation: { id: 'presentation', title: 'Generating and downloading', summary: 'Versions, PDF and PowerPoint.', where: 'workspace', steps: [
-    { target: '.lane-tabs', title: 'Pick the presentation', body: 'Generate each presentation on its own: Shortlist, Selection or Final. The numbers show how many people each one holds.' },
-    { target: '.se-bar-tools [aria-label^="Share the"]', title: 'Generate', body: 'Generate is in Share. Checks run first: missing facts show as Not provided, never invented. Each Generate saves a new version; earlier ones stay as they were.' },
-    { target: '.se-bar-tools [aria-label^="Share the"]', title: 'Version and downloads', body: 'Share shows the newest ready version. Download it there as PDF with every frame, or as an editable PowerPoint.' },
+  presentation: { id: 'presentation', title: 'Downloading', summary: 'PDF, PowerPoint and Keynote, any time.', where: 'workspace', steps: [
+    { target: '.lane-tabs', title: 'Pick the presentation', body: 'Download each presentation on its own: Shortlist, Selection or Final. The numbers show how many people each one holds.' },
+    { target: '.se-bar-tools [aria-label^="Share the"]', title: 'Download', body: 'Download is in Share: choose PDF, PowerPoint or Keynote. The slides are checked first; missing facts show as Not provided, never invented. Text that does not fit is named so you can shorten it.' },
+    { target: '.se-bar-tools [aria-label^="Share the"]', title: 'Every download is kept', body: 'Each download keeps a copy that never changes. Downloading again without changes gives the same file.' },
   ] },
   share: { id: 'share', title: 'Sharing for review', summary: 'Guest links, feedback and expiry.', where: 'workspace', steps: [
-    { target: '.se-bar-tools [aria-label^="Share the"]', title: 'Create a guest link', body: 'Review link in Share. Guests see the newest ready version of this presentation, can mark preferences and comment. Links expire after 30 days by default.' },
-    { target: '.se-bar-tools [aria-label^="Share the"]', title: 'See their feedback', body: 'Turn on Guest feedback in Share to see it on the cards. Comments stay on the version the guest saw, so later versions start clean.' },
+    { target: '.se-bar-tools [aria-label^="Share the"]', title: 'Create a guest link', body: 'Review link in Share. Guests see this presentation live, as you build it: they can like, dislike, comment on and ask about each person. Links expire after 30 days unless you choose otherwise.' },
+    { target: '.se-bar-tools [aria-label^="Share the"]', title: 'See their feedback', body: 'Turn on Guest feedback in Share to see it on the cards. Click a person to reply, answer availability or resolve a comment.' },
   ] },
   library: { id: 'library', title: 'The Cast Library', summary: 'Everyone, across every project.', where: 'library', steps: [
     { title: 'One library for every project', body: 'Each person is stored once with their facts, videos and frames, and reused across projects. Facts here are shared with every project.' },

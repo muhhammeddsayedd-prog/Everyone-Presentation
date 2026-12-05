@@ -121,8 +121,8 @@ export function composeHomeOverview(sources: HomeSources): HomeOverview {
       title: `${plural(item.unreviewed_candidates, 'person', 'people')} not reviewed yet` });
     if (item.open_slots) attention.push({ kind: 'open_slots', tone: 'info', count: item.open_slots, ...at,
       title: `${plural(item.open_slots, 'slot is', 'slots are')} still open` });
-    if (item.has_unpublished_changes) attention.push({ kind: 'unpublished_changes', tone: 'info', count: 1, ...at,
-      title: 'Changes not in a saved version yet' });
+    // "Unpublished changes" is not raised any more (cycle 12): the workspace flag never cleared, and downloads are per
+    // lane; the Share button shows "changed since last download" for the open lane.
   }
 
   // A link that never expires (cycle 12) has no end date and never raises an expiry alert.
