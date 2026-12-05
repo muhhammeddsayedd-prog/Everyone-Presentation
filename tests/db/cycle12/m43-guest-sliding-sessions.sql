@@ -4,6 +4,8 @@
 -- on the disposable replica after m43; one transaction, rolled back; the last line is one JSON result.
 \set ON_ERROR_STOP on
 begin;
+-- A cycle 12 client (m48 gives the cycle 12 response shapes only to clients declaring this contract).
+select set_config('request.headers','{"x-eps-contract":"2026-12-cycle12"}',true);
 set local search_path='';
 alter table auth.users add column if not exists is_anonymous boolean not null default false,add column if not exists deleted_at timestamptz,add column if not exists banned_until timestamptz;
 -- The m35 replica image lacks the live database's usage grant on schema extensions for the guest gateway owner
