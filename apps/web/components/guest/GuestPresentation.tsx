@@ -168,7 +168,7 @@ export function GuestPresentation({ live, access, onAccess, onPeople, onPerson, 
   return <div ref={root} className={rootClass} data-chrome={chromeHidden && !active && !thread && !identity && !locked ? 'hidden' : 'shown'}>
     <a className="skip-link" href="#gv-people-list">Skip to the people on this slide</a>
     <header className="gv-bar">
-      <img className="gv-brand" src="/brand/everyone-logotype-white.svg" alt="everyone." />
+      <img className="gv-brand" src="/brand/everyone-wordmark-white.png" alt="everyone." />
       <div className="gv-title"><h1 dir="auto">{live.cover.project_name}</h1><p><span>{lane}</span>{live.cover.client_name ? <span dir="auto"> · {live.cover.client_name}</span> : null}</p></div>
       <div className="gv-bar-actions">
         {live.held ? <span className="gv-pill gv-pill-held" role="note"><Icon name="lock" />Paused by the producer</span> : <span className="gv-pill gv-pill-live"><span className="gv-live-dot" aria-hidden="true" />Live</span>}

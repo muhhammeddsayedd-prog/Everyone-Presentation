@@ -69,7 +69,7 @@ export function ProjectFolder({ name, tab, client, status, count, color, papers,
     <span className="pf-name" dir="auto"><Highlight text={name} term={mark} />.</span>
     <span className="pf-foot"><span className="pf-client" dir="auto">{kind === 'group' ? <span className="pf-count">{count}</span>
       : <>{client === null ? 'No client linked' : <Highlight text={client} term={mark} />}<span className="pf-count"> · {count}</span></>}</span>
-      <img className="pf-wordmark" src="/brand/everyone-logotype.svg" alt="" /></span>
+      <img className="pf-wordmark pf-wordmark-dark" src="/brand/everyone-wordmark-black.png" alt="" /><img className="pf-wordmark pf-wordmark-light" src="/brand/everyone-wordmark-white.png" alt="" /></span>
     {papers.length === 0 && interactive && <span className="pf-empty">{emptyLabel}</span>}
   </span>;
   return <div className={`pf pf-${size} pf-kind-${kind}`} data-color={color} data-search={search} data-selected={selected || undefined} data-empty={papers.length === 0 || undefined}>

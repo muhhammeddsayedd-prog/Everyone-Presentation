@@ -6,10 +6,9 @@
 
   /* ---------- Top bar ---------- */
   .frame-top { position: sticky; top: 0; z-index: var(--z-topbar); display: flex; align-items: center; gap: var(--space-5); min-height: var(--topbar-height); padding: 0 var(--gutter-lg); background: color-mix(in srgb, var(--color-bg) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-  .frame-brand { display: flex; align-items: baseline; gap: 10px; flex: none; color: var(--color-text-primary); }
+  .frame-brand { display: flex; align-items: center; gap: 10px; flex: none; color: var(--color-text-primary); }
   .frame-brand:hover { text-decoration: none; }
-  .brand-mark { font: italic var(--weight-bold) var(--ui-text-title-lg)/1 var(--font-sans); letter-spacing: -.045em; color: var(--color-text-primary); }
-  .brand-mark span { color: var(--color-accent-text); }
+  .brand-mark { display: block; align-self: center; width: auto; height: 24px; }
   .brand-product { color: var(--color-text-secondary); font-size: var(--ui-text-small); white-space: nowrap; }
   .topbar-env { display: inline-flex; align-items: center; gap: var(--space-2); height: var(--ui-tag); padding: 0 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); color: var(--color-text-secondary); font-size: var(--ui-text-tag); min-width: 0; max-width: 260px; }
   .topbar-env span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -148,7 +147,7 @@
   }
   @media (max-width: 767px) {
     .frame-top { gap: var(--space-3); padding: 0 var(--gutter); }
-    .brand-mark { font-size: 26px; }
+    .brand-mark { height: 21px; }
     .development-banner { display: flex; align-items: flex-start; }
     .development-banner .status-dot { margin-top: 5px; }
     /* Floating pill tab bar at the bottom */

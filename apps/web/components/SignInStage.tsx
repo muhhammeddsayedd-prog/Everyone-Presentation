@@ -20,7 +20,7 @@ export function SignInStage({ children, busy, labelledBy, stateKey, environment 
       <div className="si-glow" aria-hidden="true" />
       <section className="si-box" aria-labelledby={labelledBy} aria-busy={busy || undefined}>
         <AnimatedContent key={stateKey} className="si-box-in" trigger="mount" distance={18} blur={6} duration={0.8} stagger={0.07} ease="power3.out">
-          <img className="si-logo" src="/brand/everyone-lockup-ar.png" alt="everyone." width={124} height={60} fetchPriority="high" />
+          <img className="si-logo" src="/brand/everyone-calligraphy.png" alt="everyone. الناس كلها" width={457} height={240} fetchPriority="high" />
           {children}
           <p className="si-foot"><span className="si-env" title={environment.detail}>{environment.label}</span></p>
         </AnimatedContent>

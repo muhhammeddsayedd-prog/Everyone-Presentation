@@ -70,7 +70,7 @@ export function TopBar({ nav, recent, environment, status, session, help }: { na
   const router = useRouter();
   return <header className="frame-top">
     <Link className="frame-brand" href="/home">
-      <span className="brand-mark" aria-hidden="true">everyone<span>.</span></span>
+      <img className="brand-mark" src="/brand/everyone-wordmark-white.png" alt="" aria-hidden="true" width={800} height={143} />
       <span className="brand-product" aria-hidden="true">Presentation Studio</span>
       <span className="sr-only">Everyone Presentation Studio home</span>
     </Link>
