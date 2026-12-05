@@ -156,3 +156,40 @@
 - **PDF on a live link** appears only when the lane has a generated version.
 - **Visual pass:** `blocked: style reference`.
 - **After merge:** unit 693/694 (auth-sign-in pre-existing); e2e for guest, m06, transcript, share-drawer, lanes and download 54/54.
+
+## Summary — where cycle 12 stands (2026-12-05)
+- **Branch:** `cycle12/share-live-invite`. All five phases are built and merged locally.
+- **Not done:** nothing is pushed, deployed or applied to a cloud database.
+- **Migrations** (local replica only), applied in this order after the live history:
+  1. m42 `20261205100000`
+  2. m43 `20261205110000`
+  3. m44 `20261205120000`
+  4. m45 `20261205130000`
+  5. m46 `20261205140000`
+  6. m46b `20261205141000`
+  - Replica script: `development/cycle12/replica-reset.sh <container>`.
+- **ASSUMED (owner to confirm):**
+  - Availability meaning: ask, then the team answers.
+  - Externals see only their projects' talent (they hold `cast.read`; m46b closes the library).
+  - Keynote is a `.pptx` tuned for Keynote.
+  - Likes and Dislikes only; old Maybe is shown to staff.
+  - New links default to private feedback.
+  - At most 180 days, or a confirmed Never.
+  - Overflow and missing media still block downloads.
+  - PowerPoint is streamed from the web server (the worker stage is deferred).
+  - Home and the project list dropped the old unpublished flag.
+- **OPEN (owner to decide):**
+  - `@everyone.film` auto-access to every project (setting `org_domain_auto_project_access`, default true).
+  - PDF video links in the 1.4.x templates.
+  - Guest view style reference (visual pass blocked).
+  - Invitation emails (copy-link only this cycle).
+  - Moving the PowerPoint build to the worker and n8n.
+- **Blocked or unverified:**
+  - Hosted PowerPoint size check on staging.
+  - Real-service guest flows (reviewer claim, reactions, availability) on a hosted gateway.
+  - The live database grant `extensions` USAGE for `eps_guest_owner`: confirm read-only (the replica lacks it).
+  - Email sign-in for invitees on staging (Supabase email link).
+- **Next exact action:** the owner reviews this branch on a preview URL. On approval:
+  1. Apply m42 → m46b to the cloud in order, with release authorization.
+  2. Deploy web: staging with `APP_BASE_URL`, then the slides preview.
+  3. Run the hosted checks above.
