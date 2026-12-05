@@ -221,3 +221,35 @@
 - **Gates:** typecheck and lint clean; unit 703/704 (auth-sign-in pre-existing); central 228/228; contracts 13/13.
 - **e2e:** slide-editor, guest, invitations, home and folders 109/109.
 - **Live read-only check:** history 85 at 20261205120000; `eps_guest_owner` has `extensions` USAGE; the guest gateway is enabled with TTL 3600.
+
+## Released 2026-12-05 (owner approved)
+- **Database** (owner tool `Mostafa Database/migration/04-import/apply-migration.mjs`, backup `.bak-2026-12-05-c12`; steps `c12_m43` … `c12_m47b`, `c12_m48`; bytes pinned to 05ac1deb and 83f01bec):
+  - m43 → m47b applied: **history 91**.
+  - m48 applied: **history 92**, latest `20261205200000`.
+- **Live read-only post-check:**
+  - 8 new functions with the expected owners.
+  - Staff operations closed to anon; the guest gateway open to anon.
+  - RLS forced on the 4 new tables.
+  - TTL range 900–14400.
+  - The 19 existing links remain `shared`.
+  - 56 memberships backfilled as domain editors.
+  - 0 unstamped feedback rows.
+  - Generate reuse patch present.
+  - `org_domain_auto_project_access` = true.
+- **m48 (forward fix):** releasing m44/m45 changed the review-link, guest-version and settings response shapes for every web release. m48 gates the new keys behind contract `2026-12-cycle12`, which this build now declares.
+  - Live check: the older MCP client again receives the previous link and settings shapes.
+  - Between the m45 and m48 applies (about 30 minutes), older web builds (slides preview, production) could have failed on review links, guest pages and settings.
+- **Staging:** https://everyone-presentation-staging.vercel.app → `dpl_2S6pqLGG8n4sxwpqsiy49M1Bba1f` (pilot-oqg2pvn1j).
+  - Built from 83f01bec with `APP_BASE_URL` = the staging origin.
+  - Stage receipt `2026-12-05T20-47-33-157Z-c45081a8`: 628 files, 0 private hits.
+  - Rollback: `vc alias set everyone-presentation-pilot-dtde4nal6-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app --scope muhammed-abdelrahman` (dpl_2djsfmmr).
+  - The slides preview and production are untouched; they run older builds, served the old shapes by m48.
+- **Staging smoke (signed out):**
+  - `/` 307; `/api/session` 200.
+  - 401 for settings, person-feedback, packages, `review/live`, `review/reopen` and project members.
+  - `/r/…`, `/invite/…` and `/home` 200.
+  - Guest page headers: `no-referrer`, `DENY`, `robots noindex`.
+- **Pending (needs a signed-in owner):** checks that write real data were not run by Claude:
+  - Download PDF, PowerPoint and Keynote of a real lane, including the PowerPoint size check.
+  - Create a live link; as a guest, react, comment and ask availability; answer it and hold the link.
+  - Invite a guest by link and accept by email.

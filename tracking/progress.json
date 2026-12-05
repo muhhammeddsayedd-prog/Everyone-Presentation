@@ -5333,7 +5333,8 @@
     "2026-12-05 cycle12/share-live-invite: Phase 1 guest link reliability (m42 local) done; phases 2-5 in progress. Handoff tracking/handoffs/2026-12-05-cycle12-share-live-invite.md.",
     "2026-12-05 cycle12/share-live-invite: Phase 2 person feedback + live link (m43/m44 local) done.",
     "2026-12-05 cycle12/share-live-invite: Phase 3 download anytime (m45 local) done.",
-    "2026-12-05 cycle12/share-live-invite: Phase 4 invitations and Phase 5 fullscreen guest view merged (local only)."
+    "2026-12-05 cycle12/share-live-invite: Phase 4 invitations and Phase 5 fullscreen guest view merged (local only).",
+    "2026-12-05 cycle12 released to the live DB (history 92) and staging dpl_2S6pqLGG; signed-in checks pending."
   ],
   "historical_checkpoint_before_production39": {
     "milestone": "M07",
@@ -16744,6 +16745,14 @@
         },
         "hosted": "no real-service guest check yet"
       }
+    },
+    "release": {
+      "date": "2026-12-05",
+      "database": "m43-m47b history 91, m48 history 92 (latest 20261205200000)",
+      "staging": "dpl_2S6pqLGG8n4sxwpqsiy49M1Bba1f (pilot-oqg2pvn1j), rollback pilot-dtde4nal6",
+      "contract": "2026-12-cycle12 (m48 gates new response keys)",
+      "smoke": "passed (signed out)",
+      "pending": "signed-in owner checks: downloads incl. PPTX size, live link guest flow, invitations"
     }
   }
 }
