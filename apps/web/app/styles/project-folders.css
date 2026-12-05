@@ -134,7 +134,8 @@
   .pf-client { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--weight-medium); }
   .pf-count { font-weight: var(--weight-regular, 400); }
   .pf-wordmark { height: max(10px, 4.4cqw); width: auto; flex: none; }
-  [data-color="ink"] .pf-wordmark { filter: invert(1); }
+  .pf-wordmark-light, [data-color="ink"] .pf-wordmark-dark { display: none; }
+  [data-color="ink"] .pf-wordmark-light { display: block; }
   .pf-empty { position: absolute; top: max(8px, 4.4cqw); right: max(10px, 5.2cqw); font-size: max(9px, 3cqw); color: var(--pf-soft); }
 
   /* Open: hover, keyboard focus inside, a chosen folder, or a search match. The flap tips forward and the papers fan up. */
