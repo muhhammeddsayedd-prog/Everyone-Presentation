@@ -43,44 +43,49 @@ async function fixture(page: Page, options: { slowTerm?: string; delayMs?: numbe
   return { seen, aborted, errors, mutations, of: (path: string) => seen.filter(entry => entry.path === path) };
 }
 
-test('projects search as you type, ignore Enter, and return to every project the moment the box is cleared', async ({ page }) => {
+test('projects search as you type, ignore Enter, dim the other folders in place and restore them when the box is cleared', async ({ page }) => {
   const state = await fixture(page, { delayMs: 400 });
   await page.goto('/projects');
-  const cards = page.locator('.project-grid').getByRole('heading', { level: 2 });
+  // Before m42 the page reads the plain project list and shows it as folders.
+  const cards = page.locator('.folder-grid .fc-body').getByRole('heading', { level: 2 });
+  const matched = page.locator('.fc[data-search="match"] .fc-body').getByRole('heading', { level: 2 });
   await expect(cards).toHaveCount(4);
-  const box = page.getByRole('searchbox', { name: 'Search projects or clients' });
+  const box = page.getByRole('searchbox', { name: 'Search projects, clients or presentations' });
   const before = state.of('/api/v1/projects').length;
   await box.pressSequentially('winter', { delay: 40 });
-  // One request for the finished word after the pause, not one per keystroke; the old list stays while it loads.
+  // One request for the finished word after the pause, not one per keystroke; every folder stays in place (owner 2026-12-05).
+  await expect(matched).toHaveText(['Synthetic Winter Promo']);
   await expect(cards).toHaveCount(4);
-  await expect(cards).toHaveText(['Synthetic Winter Promo']);
+  await expect(page.locator('.fc[data-search="dim"]')).toHaveCount(3);
   const typed = state.of('/api/v1/projects').slice(before).map(entry => entry.q);
   expect(typed).toEqual(['winter']);
   await box.press('Enter');
   await expect(page).toHaveURL(/\/projects$/u);
   await box.fill('');
   await expect(cards).toHaveCount(4);
-  expect(state.of('/api/v1/projects').at(-1)?.q).toBe('');
+  await expect(page.locator('.fc[data-search="dim"], .fc[data-search="match"]')).toHaveCount(0);
   expect(state.mutations).toEqual([]); expect(state.errors).toEqual([]);
 });
 
 test('a slower earlier search is aborted and can never replace newer results', async ({ page }) => {
   const state = await fixture(page, { slowTerm: 'synthetic s' });
   await page.goto('/projects');
-  const cards = page.locator('.project-grid').getByRole('heading', { level: 2 });
+  const cards = page.locator('.folder-grid .fc-body').getByRole('heading', { level: 2 });
+  const matched = page.locator('.fc[data-search="match"] .fc-body').getByRole('heading', { level: 2 });
   await expect(cards).toHaveCount(4);
-  const box = page.getByRole('searchbox', { name: 'Search projects or clients' });
+  const box = page.getByRole('searchbox', { name: 'Search projects, clients or presentations' });
   await box.fill('synthetic s');
   await expect.poll(() => state.of('/api/v1/projects').at(-1)?.q).toBe('synthetic s');
   await box.fill('autumn');
-  await expect(cards).toHaveText(['Synthetic Autumn Film']);
+  await expect(matched).toHaveText(['Synthetic Autumn Film']);
   await expect.poll(() => state.aborted).toContain('synthetic s');
   await page.waitForTimeout(1700);
-  await expect(cards).toHaveText(['Synthetic Autumn Film']);
-  // Escape clears the box, and with it the filter.
+  await expect(matched).toHaveText(['Synthetic Autumn Film']);
+  // Escape clears the box, and with it the highlighting.
   await box.press('Escape');
   await expect(box).toHaveValue('');
   await expect(cards).toHaveCount(4);
+  await expect(matched).toHaveCount(0);
   expect(state.errors).toEqual([]);
 });
 

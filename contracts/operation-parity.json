@@ -962,6 +962,46 @@
           "http_source": "apps/web/lib/copies-http.ts"
         }
       ]
+    },
+    {
+      "id": "project_folders",
+      "label": "Projects page folders: colour, pin, archive/restore, group folders, move and reorder",
+      "ui_sources": [
+        "apps/web/components/ProjectList.tsx",
+        "apps/web/components/projects/folder-api.ts"
+      ],
+      "operations": [
+        {
+          "operation": "list_project_folders",
+          "domain_symbol": "listProjectFolders",
+          "domain_source": "packages/central/src/project-folders.ts",
+          "http_source": "apps/web/lib/project-folders-http.ts"
+        },
+        {
+          "operation": "update_project_folder",
+          "domain_symbol": "updateProjectFolder",
+          "domain_source": "packages/central/src/project-folders.ts",
+          "http_source": "apps/web/lib/project-folders-http.ts"
+        },
+        {
+          "operation": "list_project_groups",
+          "domain_symbol": "listProjectGroups",
+          "domain_source": "packages/central/src/project-folders.ts",
+          "http_source": "apps/web/lib/project-folders-http.ts"
+        },
+        {
+          "operation": "create_project_group",
+          "domain_symbol": "createProjectGroup",
+          "domain_source": "packages/central/src/project-folders.ts",
+          "http_source": "apps/web/lib/project-folders-http.ts"
+        },
+        {
+          "operation": "update_project_group",
+          "domain_symbol": "updateProjectGroup",
+          "domain_source": "packages/central/src/project-folders.ts",
+          "http_source": "apps/web/lib/project-folders-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {

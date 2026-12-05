@@ -1,0 +1,75 @@
+# 2026-12-05 — Cycle 11: Projects page as folders (cycle11/slide-editor)
+
+Owner request (message + screenshots of `/projects`):
+- Projects become folders, using motion modelled on React Bits "Folder". Hovering opens the folder and the files (presentations) come up.
+- The search is wide up to the icon buttons. It is live: matching folders come forward and their matching files point up, and clearing the search restores everything.
+- Grid/List toggle plus the Card size / Row height button, the same as on the Cast Library.
+- Each folder has an action bar: delete, move, colour, rename, and so on.
+- The top section (KPIs, Resume last workspace, Jump to) stays.
+
+Plan: `C:\Users\iway\.claude\plans\i-want-to-improve-wiggly-gizmo-of-6fd5587e-6199-4239-af7b-4395804dbab5.md`.
+
+## Owner decisions (asked)
+- Papers are the project's saved presentations. Clicking a paper opens that version. An unready paper is shown as "Not generated yet".
+- Search dims non-matching folders in place; they are not hidden.
+- Hover or focus opens the folder. Clicking the folder opens the details panel.
+- Delete means **Archive**: team-wide and restorable. The canonical project is never changed.
+- Move means **group folders + drag reorder**.
+- Colour, pin, groups and order are **team-wide**.
+- Action bar: Overview, Share latest, Colour, Pin, and a More menu with Rename or change client, Move to group…, Move earlier/later and Archive/Restore. Resume casting stays as the card button.
+
+## Choices made without asking
+- Card size Auto / 2–6 across. Row heights Compact, Cozy (default), Detailed and Large (a mini folder). Saved in this browser as `eps.projects.layout|gridColumns|listDensity`.
+- The last-opened project's folder is green unless the team picked a colour.
+- Pinned folders come first.
+- Search runs across every place (scope=all). Matches in another group or not yet loaded are appended under "Matches in other places".
+- Drag reorder only works with the active view, no search and the All filter. Keyboard users use More → Move earlier/later.
+- In the development fixture mode, folders have no papers (the synthetic adapter has no saved presentations).
+
+## Data, API, MCP
+- **m42** `supabase/migrations/20261205120000_m42_project_folders.sql` is additive. It adds `eps.project_folders` and `eps.project_groups`, plus 5 RPCs owned by eps_api_owner, and a read policy on `presentation_series` for eps_api_owner. `public.projects`/`clients` are untouched.
+  - Replica proof: `tests/db/cycle11/m42-project-folders.sql` **46/46** on container `eps-c11-folders-replica` (image `eps-c11-folders-base:m41b` = m35 base + m38, m39, m40, m37, m37b, m41, m41b; m36 skipped as in m40's proof). A second apply is refused with M42_ALREADY_APPLIED.
+  - **Not applied to the cloud.** That needs owner approval. Any next migration goes after 20261205120000.
+- REST:
+  - `GET /api/v1/project-folders`
+  - `PATCH /api/v1/projects/{id}/folder`
+  - `GET|POST /api/v1/project-groups`
+  - `PATCH /api/v1/project-groups/{id}`
+- MCP: `list_project_folders`, `update_project_folder`, `list_project_groups`, `create_project_group`, `update_project_group`. The catalog has 131 tools. `tools/update_cycle11_project_folders_contracts.py` generates them, and `check_m07_parity.py` PASS.
+- Before m42 is live the RPC is missing (PGRST202 → FEATURE_NOT_IMPLEMENTED). The page then falls back to `/api/v1/projects`: folders without papers, the actions disabled, and a note.
+
+## Files
+- UI:
+  - `components/ProjectList.tsx`
+  - `components/projects/*`: ProjectFolder, FolderViews, FolderActions, FolderDialogs, folder-api, project-view-prefs
+  - `components/ui/ViewSizeMenu.tsx` and `useStoredChoice.ts`. CastSizeMenu and useCastViewPrefs are now thin wrappers.
+  - `app/styles/project-folders.css`
+  - motion README exception
+- Server: `lib/project-folders*.ts`, `packages/domain/src/project-folders.ts` (+ `@eps/domain/project-folders` subpath), `packages/central/src/project-folders.ts`.
+
+## Tests (this worktree, Windows, local)
+- Unit: `tests/domain/project-folders.test.ts` + `tests/server/project-view-prefs.test.ts` + cast-view-prefs pass 11/11.
+- The full `test:unit` run: 675/676. The 1 failure is the pre-existing `auth-sign-in.test.ts` DotGrid.css import.
+- `test:contracts` 13/13, `test:central` 228/228, `tsc --noEmit` clean, eslint clean on the changed files.
+- e2e (local fixture server, mocked API):
+  - projects-folders, live-search-ui, global-pages-ui (incl. axe), motion-ui, cast-library-panels, frame-ui, appearance-ui: all pass (30 + 14 in the reruns).
+  - Fixed during verification:
+    - a render loop: `useLiveResults` now returns a stable empty list;
+    - the flap's accessible name (sr-only label, decorative face hidden);
+    - the list region keeps the name "Project list".
+- Pre-existing failures, proven on HEAD with these changes stashed:
+  - `cycle7-a1-intake-ui.spec.ts` (workspace upload rows);
+  - `project-create-ui.spec.ts:191`;
+  - `foundation.spec.ts` (old step-bar navigation).
+  None of these open the Projects page.
+- Screenshots are in `test-results/projects-folders-*.png` (not committed).
+
+## Status: implemented_unverified
+- Nothing is committed, pushed or deployed yet.
+- m42 is replica-only.
+- The real-data look (papers from real series) needs m42 live and the owner signed in.
+
+## Next
+1. The owner reviews (a preview deploy on request).
+2. Owner approval → apply m42 live (after 20261204121000 m41b) → verify the folder actions signed in.
+3. Remove the replica container `eps-c11-folders-replica` and the image `eps-c11-folders-base:m41b` when no longer needed.

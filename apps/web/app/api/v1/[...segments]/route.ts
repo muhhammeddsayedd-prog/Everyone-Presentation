@@ -37,6 +37,8 @@ import { getHomeService } from '../../../../lib/home';
 import { getOnboardingService } from '../../../../lib/onboarding';
 import { handleCopiesRequest, isCopiesRoute } from '../../../../lib/copies-http';
 import { getCopiesService } from '../../../../lib/copies';
+import { handleProjectFoldersRequest, isProjectFoldersRoute } from '../../../../lib/project-folders-http';
+import { getProjectFoldersService } from '../../../../lib/project-folders';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -80,6 +82,7 @@ async function handle(request: Request, context: Context) {
     if (isHomeRoute(s)) return await handleHomeRequest(request, s, actor, await getHomeService(), requestId);
     if (isOnboardingRoute(s)) return await handleOnboardingRequest(request, s, actor, await getOnboardingService(), mutation);
     if (isCopiesRoute(s)) return await handleCopiesRequest(request, s, actor, await getCopiesService(), mutation);
+    if (isProjectFoldersRoute(s)) return await handleProjectFoldersRequest(request, s, actor, await getProjectFoldersService(), mutation);
     if (isSettingsRoute(s)) return handleSettingsRequest(request, s, actor, await getSettingsService(), mutation);
     if (isReviewLinkRoute(s)) return await handleReviewLinkRequest(request, s, actor, await getReviewLinkService(), mutation);
     if (s[0] === 'jobs') return await handleJobRequest(request, s, actor, await getJobs(), mutation);

@@ -32,8 +32,9 @@ import { handleProfileRequest, isProfileRoute } from './profile-http';
 import type { ProfileOperations } from './profile';
 import { handleHomeRequest, handleOnboardingRequest, isHomeRoute, isOnboardingRoute } from './home-http';
 import type { HomeOperations } from './home';
-import type { OnboardingOperations } from '@eps/domain';
+import type { OnboardingOperations, ProjectFolderOperations } from '@eps/domain';
 import { handleCopiesRequest, isCopiesRoute } from './copies-http';
+import { handleProjectFoldersRequest, isProjectFoldersRoute } from './project-folders-http';
 import type { CopyOperations } from '@eps/domain';
 
 const IMPLEMENTED = new Set(['get_capabilities','list_projects','list_clients','list_presentation_types','create_project','get_project','update_project','list_workspaces','create_workspace',
@@ -60,10 +61,12 @@ const SCENE_TOOLS = new Set(['list_scenes', 'create_scene', 'update_scene', 'reo
 const HOME_TOOLS = new Set(['get_home_overview', 'get_onboarding', 'update_onboarding']);
 /** Presentation copies (cycle 11, m41). Always advertised; a composition without the central copy service answers FEATURE_NOT_IMPLEMENTED. */
 const COPY_TOOLS = new Set(['list_copies', 'create_copy', 'update_copy', 'set_copy_slots', 'ungroup_copy']);
-const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || HOME_TOOLS.has(tool.name) || COPY_TOOLS.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
+/** Project folders and group folders (cycle 11, m42). Always advertised; a composition without the folder service answers FEATURE_NOT_IMPLEMENTED. */
+const FOLDER_TOOLS = new Set(['list_project_folders', 'update_project_folder', 'list_project_groups', 'create_project_group', 'update_project_group']);
+const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || HOME_TOOLS.has(tool.name) || COPY_TOOLS.has(tool.name) || FOLDER_TOOLS.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
 const ajv = new Ajv2020({ allErrors: true, strict: false }); addFormats(ajv);
 const checks = new Map(entries.map(tool => [tool.name, ajv.compile(tool.inputSchema)]));
-export interface McpServices { studio: Awaited<ReturnType<typeof createCentralStudio>>; specs: SpecsOperations; jobs: JobOperations; candidates: CandidatesOperations; casting?: CastingOperations; review?: ReviewOperations; presentation?: PresentationOperations; sharing?: ReviewLinkOperations; settings?: SettingsOperations; scenes?: ScenesOperations; appearance?: AppearanceOperations; profile?: ProfileOperations; home?: HomeOperations; onboarding?: OnboardingOperations; copies?: CopyOperations }
+export interface McpServices { studio: Awaited<ReturnType<typeof createCentralStudio>>; specs: SpecsOperations; jobs: JobOperations; candidates: CandidatesOperations; casting?: CastingOperations; review?: ReviewOperations; presentation?: PresentationOperations; sharing?: ReviewLinkOperations; settings?: SettingsOperations; scenes?: ScenesOperations; appearance?: AppearanceOperations; profile?: ProfileOperations; home?: HomeOperations; onboarding?: OnboardingOperations; folders?: ProjectFolderOperations; copies?: CopyOperations }
 export interface McpToolCompleted { operation: string; result: Record<string, unknown> }
 export interface McpAuthority { allowedCapabilities?: readonly string[];
   onToolCompleted?(event: McpToolCompleted): void | Promise<void> }
@@ -123,6 +126,10 @@ export async function invokeMcpTool(name: string, supplied: unknown, actor: Acto
       if (isHomeRoute(s) && services.home) response = await handleHomeRequest(request, s, actor, services.home, requestId);
       else if (isOnboardingRoute(s) && services.onboarding) response = await handleOnboardingRequest(request, s, actor, services.onboarding, context);
       else throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Home is not available in this server composition.', 503);
+    }
+    else if (isProjectFoldersRoute(s) || FOLDER_TOOLS.has(name)) {
+      if (!services.folders) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Project folders are not available in this server composition.', 503);
+      response = await handleProjectFoldersRequest(request, s, actor, services.folders, context);
     }
     else if (isCopiesRoute(s) || COPY_TOOLS.has(name)) {
       if (!services.copies) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Copies are not available in this server composition.', 503);

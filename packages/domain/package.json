@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./specs": "./src/specs.ts"
+    "./specs": "./src/specs.ts",
+    "./project-folders": "./src/project-folders.ts"
   }
 }
