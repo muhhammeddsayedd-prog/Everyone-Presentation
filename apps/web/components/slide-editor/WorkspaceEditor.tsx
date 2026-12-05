@@ -164,7 +164,7 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
       case 'generate': return <SideSheet place={place} mode={mode} icon="sparkle" title={`Generate · ${mode}`} description="Server checks and the layout measurement run with Generate. Saved versions never change." onClose={done}>
         <WorkspacePresentationView key={lane} workspaceId={workspaceId} projectId={project.id} actor={actor} initialOutput={lane} onDirtyChange={() => undefined} onOpenSlides={done} />
       </SideSheet>;
-      case 'profile': return entry.id ? <SideSheet place={place} mode={mode} icon="people" title="Profile" description="Facts here are Cast Library facts, shared with every project." onClose={done}>
+      case 'profile': return entry.id ? <SideSheet place={place} mode={mode} icon="people" title="Profile" description="Facts here are Cast Library facts, shared with every project." descriptionTip onClose={done}>
         {!entry.label && <ProfileLabel candidateId={entry.id} entryKey={entry.key} />}
         <CandidateDetailView candidateId={entry.id} actor={actor} onDirtyChange={() => undefined} />
       </SideSheet> : null;

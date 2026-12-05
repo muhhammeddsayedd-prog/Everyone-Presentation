@@ -1,0 +1,80 @@
+/* Cast profile (side panel and full page), owner 2026-12-06: the introduction plays inline above the frames, section
+   descriptions become small ? tips, and spacing follows one rhythm (8 · 12 · 16 · 24). Loaded last; screens layer. */
+@layer screens {
+  /* ---------- Small ? tips ---------- */
+  .title-with-tip { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .title-with-tip > :is(h2, h3, h4) { margin: 0; min-width: 0; }
+  .info-tip-small .info-tip-button { width: 18px; height: 18px; border: 0; color: var(--color-text-muted); }
+  .info-tip-small .info-tip-button svg { width: 15px; height: 15px; }
+  .info-tip-small .info-tip-bubble { gap: 2px; padding: 8px 10px; border-radius: 10px; font-size: 12px; line-height: 1.4; }
+  .info-tip-small .info-tip-bubble strong { font-size: 12px; }
+
+  /* Sheet header: the description lives in the ? beside the title. */
+  /* The ? flows right after the last word of the title, also when the title wraps. */
+  .se-sheet-title-row { min-width: 0; margin-top: 4px; padding-right: 120px; line-height: 1.1; }
+  .se-sheet.is-managed .se-sheet-title-row { padding-right: 170px; }
+  .se-sheet-head .se-sheet-title-row h2, .se-sheet.is-managed .se-sheet-head .se-sheet-title-row h2 { display: inline; margin: 0; padding-right: 0; }
+  .se-sheet-head .se-sheet-tip { margin-left: 8px; vertical-align: 0.15em; }
+  .se-sheet-head .info-tip-small .info-tip-button { color: #8d8d95; }
+  .se-sheet-head .info-tip-small .info-tip-button:hover, .se-sheet-head .info-tip[data-open] .info-tip-button { color: #fff; background: rgb(255 255 255 / .1); }
+  @media (max-width: 767px) { .se-sheet-title-row, .se-sheet.is-managed .se-sheet-title-row { padding-right: 140px; } }
+
+  /* ---------- Rhythm ---------- */
+  .candidate-profile .page-frame-main { gap: 16px; }
+  .candidate-profile .profile-breadcrumb { margin: 0; }
+  .candidate-profile .editor-section { display: grid; gap: 16px; }
+  .candidate-profile .editor-section > * { margin: 0; }
+  .candidate-profile .section-heading { align-items: center; margin: 0; }
+  .candidate-profile .section-heading .section-icon { flex: none; }
+  .candidate-profile .profile-hero-identity h1 { margin: 0; }
+
+  /* ---------- Introduction ---------- */
+  .candidate-profile .profile-media .candidate-source { display: grid; gap: 16px; margin: 0; }
+  .candidate-profile .profile-media .candidate-source + .candidate-source { padding-top: 24px; border-top: 1px solid var(--bi-line, var(--color-border)); }
+  .candidate-source-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .candidate-source-head h3 { margin: 0; font-size: var(--ui-text-row-title); font-weight: var(--weight-medium); }
+  .candidate-profile .candidate-source .requirements-details { margin: 0; }
+  .candidate-profile .candidate-source fieldset { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+  .candidate-profile .candidate-source fieldset legend { display: flex; align-items: center; gap: 8px; float: left; width: 100%; margin: 0; padding: 0; }
+  .candidate-profile .candidate-source fieldset legend + * { clear: both; }
+  .frame-count { color: var(--color-text-muted); font-size: var(--ui-text-small, 13px); font-weight: var(--weight-regular, 400); font-variant-numeric: tabular-nums; }
+  .candidate-profile .frame-order { margin: 0; gap: 6px; }
+  .candidate-profile .frame-order > li { min-height: 40px; padding: 2px 4px 2px 14px; border: 1px solid var(--bi-line, var(--color-border)); border-radius: 12px; }
+  .candidate-profile .candidate-source .button-row { margin: 0; }
+  .candidate-profile .file-list:empty { display: none; }
+
+  /* ---------- Inline player ---------- */
+  .profile-video { display: grid; gap: 8px; }
+  .profile-video-stage { position: relative; overflow: hidden; width: 100%; aspect-ratio: 16 / 9; max-height: 62vh; border-radius: var(--ui-radius-20, 20px); background: #000; isolation: isolate; }
+  .profile-video-poster, .profile-video-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  .profile-video-toggle { position: absolute; inset: 0 0 52px; z-index: 1; display: grid; place-items: center; padding: 0; border: 0; background: transparent; cursor: pointer; }
+  .profile-video-toggle:focus-visible { outline: 3px solid var(--color-accent); outline-offset: -3px; }
+  .profile-video-toggle[aria-busy="true"] { cursor: progress; }
+  .profile-video-play { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: rgb(255 255 255 / .92); color: #0b0b0c; box-shadow: 0 10px 30px rgb(0 0 0 / .35);
+    transition: transform var(--duration-fast, .15s) var(--ease-standard, ease); }
+  .profile-video-play svg { width: 24px; height: 24px; margin-left: 4px; fill: currentColor; }
+  .profile-video-toggle:hover .profile-video-play { transform: scale(1.06); }
+  .profile-video-toggle[aria-busy="true"] .profile-video-play { animation: profile-video-wait 1s ease-in-out infinite alternate; }
+  @keyframes profile-video-wait { to { opacity: .55; } }
+  .profile-video-bar { position: absolute; inset: auto 0 0; z-index: 2; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 12px;
+    background: linear-gradient(to top, rgb(0 0 0 / .7), rgb(0 0 0 / 0)); color: #fff; transition: opacity var(--duration-fast, .15s) var(--ease-standard, ease); }
+  .profile-video[data-playing] .profile-video-bar { opacity: 0; }
+  .profile-video[data-playing] .profile-video-stage:is(:hover, :focus-within) .profile-video-bar { opacity: 1; }
+  @media (hover: none) { .profile-video[data-playing] .profile-video-bar { opacity: 1; } }
+  .profile-video-button { display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / .14); color: #fff; cursor: pointer; }
+  .profile-video-button:hover { background: rgb(255 255 255 / .26); }
+  .profile-video-button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .profile-video-button:disabled { cursor: progress; opacity: .6; }
+  .profile-video-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; }
+  .profile-video-button > svg > rect { fill: currentColor; stroke: none; }
+  .profile-video-button[aria-label="Play"] svg { fill: currentColor; margin-left: 2px; }
+  .profile-video-button[aria-pressed="true"] { background: var(--color-accent, #00cd6d); color: #000; }
+  .profile-video-seek { flex: 1; min-width: 0; height: 4px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 4px; box-shadow: none; appearance: none; cursor: pointer;
+    background: linear-gradient(to right, #fff 0 var(--seek, 0%), rgb(255 255 255 / .3) var(--seek, 0%)); }
+  .profile-video-seek::-webkit-slider-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff; appearance: none; }
+  .profile-video-seek::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff; }
+  .profile-video-spacer { flex: 1; }
+  .profile-video-time { flex: none; min-width: 74px; font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; opacity: .9; }
+  @media (max-width: 767px) { .profile-video-time { display: none; } .profile-video-play { width: 52px; height: 52px; } }
+  @media (prefers-reduced-motion: reduce) { .profile-video-play, .profile-video-bar { transition: none; } .profile-video-toggle[aria-busy="true"] .profile-video-play { animation: none; } }
+}

@@ -5,6 +5,7 @@ import { PROFILE_FIELDS, PROFILE_GROUPS, PROFILE_SIZE_SYSTEMS, PROFILE_SOURCES, 
 import { api, errorMessage, mutation } from '../api';
 import { ErrorNotice } from '../Feedback';
 import { Icon } from '../Icon';
+import { InfoTip } from '../ui/InfoTip';
 
 /** Structured candidate profile (m26): every field with its unit or size system, where the value came from, and staff
  * editing one section at a time. Staff entries win; "Not provided" hides other sources; reverting shows them again.
@@ -128,8 +129,7 @@ export function CandidateProfile({ candidateId, canWrite, onDirtyChange }: { can
   }
 
   return <section className="editor-section" style={styles.panel} aria-labelledby={headingId}>
-    <div className="section-heading"><span className="section-icon" aria-hidden="true"><Icon name="people" /></span><div><h2 id={headingId}>Profile</h2>
-      <p>Measurements in cm and kg, clothing sizes, appearance, languages, skills and experience. Each value shows where it came from. Only height is ever shown on slides; everything else stays internal.</p></div></div>
+    <div className="section-heading"><span className="section-icon" aria-hidden="true"><Icon name="people" /></span><div><div className="title-with-tip"><h2><span id={headingId}>Profile</span></h2><InfoTip size="small" label="About the profile" body="Measurements in cm and kg, clothing sizes, appearance, languages, skills and experience. Each value shows where it came from. Only height is ever shown on slides; everything else stays internal." /></div></div></div>
     {error && <ErrorNotice message={error} retry={() => void load()} />}
     {message && <div className="notice" role="status"><p>{message}</p></div>}
     {!profile && !error && <p className="muted">Loading profile…</p>}
@@ -138,10 +138,10 @@ export function CandidateProfile({ candidateId, canWrite, onDirtyChange }: { can
       const isEditing = editing === group.key;
       return <section key={group.key} style={styles.group} aria-label={group.label} data-profile-group={group.key}>
         <div style={styles.groupHead}>
-          <h3 style={styles.title}>{group.label}{group.internal_note && <span className="badge badge-outline" title={group.internal_note}><Icon name="lock" />Internal</span>}</h3>
+          <div className="title-with-tip"><h3 style={styles.title}>{group.label}{group.internal_note && <span className="badge badge-outline"><Icon name="lock" />Internal</span>}</h3>
+            {group.internal_note && <InfoTip size="small" label={`About ${group.label}`} body={group.internal_note} />}</div>
           {canWrite && !isEditing && <button type="button" className="button button-small" disabled={busy || editing !== null} onClick={() => startEditing(group.key)}><Icon name="edit" />Edit</button>}
         </div>
-        {group.internal_note && <p style={styles.missing}>{group.internal_note}</p>}
         {isEditing
           ? <form style={styles.form} onSubmit={event => { event.preventDefault(); void save(); }} aria-label={`Edit ${group.label}`}>
               {fields.map(field => <FieldEditor key={field.key} field={field} state={byKey.get(field.key)} draft={drafts[field.key]} error={fieldErrors[field.key]} onDraft={draft => setDraft(field.key, draft)} />)}
