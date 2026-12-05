@@ -119,6 +119,14 @@ test('projects are standalone folders; papers are the saved presentations and op
   await page.getByRole('button', { name: 'Show details for Synthetic Autumn Film' }).click();
   await expect(page.getByRole('complementary').getByText('Synthetic South Client').first()).toBeVisible();
   await expect(folder(page, 'Synthetic Autumn Film')).toHaveAttribute('data-chosen', 'true');
+  // Clicking the chosen folder again closes its details and deselects it; another click brings them back.
+  await page.getByRole('button', { name: 'Show details for Synthetic Autumn Film' }).click();
+  await expect(page.getByRole('complementary').getByText('Synthetic South Client')).toHaveCount(0);
+  await expect(folder(page, 'Synthetic Autumn Film')).not.toHaveAttribute('data-chosen', 'true');
+  await page.waitForTimeout(600); // keep the next click out of the double-click window
+  await page.getByRole('button', { name: 'Show details for Synthetic Autumn Film' }).click();
+  await expect(page.getByRole('complementary').getByText('Synthetic South Client').first()).toBeVisible();
+  await expect(folder(page, 'Synthetic Autumn Film')).toHaveAttribute('data-chosen', 'true');
   await page.getByRole('button', { name: 'Show details for Synthetic Autumn Film' }).dblclick();
   await expect(page).toHaveURL(new RegExp(`/projects/${ids.autumn}/casting/f4200000-0000-4000-8000-0000000000d2/selection$`, 'u'));
   expect(state.writes).toEqual([]); expect(state.errors).toEqual([]);
