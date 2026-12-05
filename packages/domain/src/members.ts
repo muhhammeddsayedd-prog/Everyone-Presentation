@@ -5,7 +5,7 @@ import { INVITE_MESSAGE_LIMIT, MEMBER_ROLES, type InvitationAccepted, type Invit
 
 export * from './members-types.ts';
 
-/* Project members and invitations (cycle 12, m46): parsers, strict DTO validators and the operations contract shared by
+/* Project members and invitations (cycle 12, m47): parsers, strict DTO validators and the operations contract shared by
    the HTTP route, MCP and the central adapter. Central SQL applies the same rules again (manager/inviter checks, email
    match, single use, expiry). The raw invite token never reaches the database: only its sha256 digest does. */
 

@@ -1,4 +1,4 @@
-"""Cycle 12: live review links and feedback on people (m42-m44). Source generation only; idempotent.
+"""Cycle 12: live review links and feedback on people (m43-m45). Source generation only; idempotent.
 
 Staff (MCP-exposed, acting user only):
   list_person_feedback  GET   /presentation-series/{series_id}/person-feedback   review link scope   guest feedback per person, across snapshots

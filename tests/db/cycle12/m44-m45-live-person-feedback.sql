@@ -1,19 +1,19 @@
--- m43 + m44: live snapshots (captured as the link creator, reused while unchanged, never listed as versions), guest
+-- m44 + m45: live snapshots (captured as the link creator, reused while unchanged, never listed as versions), guest
 -- slides without internal ids, stable person keys, reviewer continuity and reserved names, Like/Dislike, threaded
 -- person comments with a signed team reply, private vs shared link feedback, private staff picks, availability, link
 -- expiry rules (180 days / confirmed Never) and holding a link. Synthetic identities only. Runs as supabase_admin on
--- the disposable replica after m44; one transaction, rolled back; the last line is one JSON result.
+-- the disposable replica after m45; one transaction, rolled back; the last line is one JSON result.
 \set ON_ERROR_STOP on
 begin;
 set local search_path='';
 alter table auth.users add column if not exists is_anonymous boolean not null default false,add column if not exists deleted_at timestamptz,add column if not exists banned_until timestamptz;
--- The m35 replica image lacks the live grant on schema extensions for the guest gateway owner (see the m42 test).
+-- The m35 replica image lacks the live grant on schema extensions for the guest gateway owner (see the m43 test).
 grant usage on schema extensions to eps_guest_owner;
-create temp table m44_result(key text primary key,value jsonb not null);
-grant all on m44_result to public;
+create temp table m45_result(key text primary key,value jsonb not null);
+grant all on m45_result to public;
 create function pg_temp.ok(p_key text,p_condition boolean,p_detail jsonb default null) returns void language plpgsql as $$begin
- if p_condition is distinct from true then raise exception 'M44_CHECK_FAILED:% %',p_key,coalesce(p_detail::text,'');end if;
- insert into m44_result values(p_key,coalesce(p_detail,'true'::jsonb)) on conflict(key) do update set value=excluded.value;
+ if p_condition is distinct from true then raise exception 'M45_CHECK_FAILED:% %',p_key,coalesce(p_detail::text,'');end if;
+ insert into m45_result values(p_key,coalesce(p_detail,'true'::jsonb)) on conflict(key) do update set value=excluded.value;
 end$$;
 create function pg_temp.as_user(p_sql text) returns jsonb language plpgsql as $$declare r jsonb;begin
  perform set_config('request.jwt.claims',json_build_object('sub','c44a0000-0000-4000-8000-0000000000a1','role','authenticated','is_anonymous',false,'email','dana.producer@example.invalid','user_metadata',json_build_object('full_name','Dana Producer'))::text,true);
@@ -45,17 +45,17 @@ set local session_replication_role=replica;
 insert into auth.users(id,instance_id,aud,role,email) values('c44a0000-0000-4000-8000-0000000000a1','00000000-0000-0000-0000-000000000000','authenticated','authenticated','dana.producer@example.invalid');
 insert into public.app_capability_grants(principal_id,capability) select 'c44a0000-0000-4000-8000-0000000000a1',capability
  from unnest(array['projects.read','workspaces.read','workspaces.write','cast.read','cast.write','presentations.generate','review_links.manage']) capability;
-insert into public.projects(id,name) values('c44a0000-0000-4000-8000-00000000c001','M44 project');
+insert into public.projects(id,name) values('c44a0000-0000-4000-8000-00000000c001','M45 project');
 insert into public.project_memberships(project_id,principal_id,can_write) values('c44a0000-0000-4000-8000-00000000c001','c44a0000-0000-4000-8000-0000000000a1',true);
 insert into eps.workspaces(id,project_id,draft_revision) values('c44a0000-0000-4000-8000-00000000d001','c44a0000-0000-4000-8000-00000000c001',1);
 insert into eps.app_settings(singleton,template_version) values(true,'1.4.5') on conflict(singleton) do update set template_version='1.4.5',default_audience_preset_id=null;
-insert into eps.audience_presets(id,key,label,scope) values('c44a0000-0000-4000-8000-0000000a1c01','m44-client','Client','external');
+insert into eps.audience_presets(id,key,label,scope) values('c44a0000-0000-4000-8000-0000000a1c01','m45-client','Client','external');
 update eps.app_settings set default_audience_preset_id='c44a0000-0000-4000-8000-0000000a1c01';
 insert into eps.roles(id,workspace_id,name,requirements,sort_order) values('c44a0000-0000-4000-8000-0000000e0101','c44a0000-0000-4000-8000-00000000d001','Mother','{}',0);
 insert into eps.slots(id,workspace_id,role_id,ordinal,label,sort_order) values('c44a0000-0000-4000-8000-0000000e0201','c44a0000-0000-4000-8000-00000000d001','c44a0000-0000-4000-8000-0000000e0101',1,'Slot 1',0);
 insert into eps.candidates(id,facts,casting_id,source_kind,created_by)
-select ('c44a0000-0000-4000-8000-0000000000c'||n)::uuid,jsonb_build_object('name','M44 Person '||n,'casting_id','M44-'||n,'age_or_range',null,'stated_gender',null,'height_measurements',null,'languages','[]'::jsonb,'accents','[]'::jsonb,'skills_experience',null,'city',null,'previous_projects_roles',null,'classification',null),
- 'M44-'||n,'manual','c44a0000-0000-4000-8000-0000000000a1' from generate_series(1,3) n;
+select ('c44a0000-0000-4000-8000-0000000000c'||n)::uuid,jsonb_build_object('name','M45 Person '||n,'casting_id','M45-'||n,'age_or_range',null,'stated_gender',null,'height_measurements',null,'languages','[]'::jsonb,'accents','[]'::jsonb,'skills_experience',null,'city',null,'previous_projects_roles',null,'classification',null),
+ 'M45-'||n,'manual','c44a0000-0000-4000-8000-0000000000a1' from generate_series(1,3) n;
 insert into eps.workspace_candidates(id,workspace_id,candidate_id) select ('c44a0000-0000-4000-8000-0000000000f'||n)::uuid,'c44a0000-0000-4000-8000-00000000d001',('c44a0000-0000-4000-8000-0000000000c'||n)::uuid from generate_series(1,3) n;
 insert into eps.assignments(id,workspace_id,slot_id,workspace_candidate_id,position,shortlist_included,sort_order) values
  ('c44a0000-0000-4000-8000-000000040001','c44a0000-0000-4000-8000-00000000d001','c44a0000-0000-4000-8000-0000000e0201','c44a0000-0000-4000-8000-0000000000f1','main',true,0),
@@ -66,7 +66,7 @@ insert into eps.review_gateway_config(id,enabled,backend_key,session_ttl_seconds
 
 do $t$declare series jsonb;sid uuid;link_a uuid;link_b uuid;live jsonb;again jsonb;keys text[];key1 text;key2 text;a1 uuid:='c44a0000-0000-4000-8000-000000040001';
  r jsonb;c1 jsonb;c2 jsonb;staff jsonb;people jsonb;snap1 text;e text;held jsonb;rv bigint;held_id text;begin
- series:=pg_temp.as_user($q$select public.eps_create_presentation_series(jsonb_build_object('workspace_id','c44a0000-0000-4000-8000-00000000d001','output_type','shortlist','audience_preset_id','c44a0000-0000-4000-8000-0000000a1c01'),'m44-series-create-key')$q$);
+ series:=pg_temp.as_user($q$select public.eps_create_presentation_series(jsonb_build_object('workspace_id','c44a0000-0000-4000-8000-00000000d001','output_type','shortlist','audience_preset_id','c44a0000-0000-4000-8000-0000000a1c01'),'m45-series-create-key')$q$);
  sid:=(series->>'id')::uuid;
  link_a:=pg_temp.link(sid,repeat('a',64),'private');link_b:=pg_temp.link(sid,repeat('b',64),'private');
  perform pg_temp.guest('open',jsonb_build_object('token_digest',repeat('a',64),'session_digest',repeat('1',64)));
@@ -116,10 +116,10 @@ do $t$declare series jsonb;sid uuid;link_a uuid;link_b uuid;live jsonb;again jso
  perform pg_temp.ok('unknown_person_refused',pg_temp.person_err('react',pg_temp.s(repeat('1',64))||jsonb_build_object('version_id',live->'snapshot_id','person_key',repeat('A',32),'value','like'))='RESOURCE_NOT_FOUND');
 
  -- Comments: a thread on the person, a team reply signed with the staff member's name to that exact comment.
- c1:=pg_temp.person('comment',pg_temp.s(repeat('1',64))||jsonb_build_object('version_id',live->'snapshot_id','person_key',key1,'body','Lovely energy.','idempotency_key','m44-comment-one-key'));
- perform pg_temp.ok('comment_replay',pg_temp.person('comment',pg_temp.s(repeat('1',64))||jsonb_build_object('version_id',live->'snapshot_id','person_key',key1,'body','Lovely energy.','idempotency_key','m44-comment-one-key'))->>'id'=c1->>'id');
+ c1:=pg_temp.person('comment',pg_temp.s(repeat('1',64))||jsonb_build_object('version_id',live->'snapshot_id','person_key',key1,'body','Lovely energy.','idempotency_key','m45-comment-one-key'));
+ perform pg_temp.ok('comment_replay',pg_temp.person('comment',pg_temp.s(repeat('1',64))||jsonb_build_object('version_id',live->'snapshot_id','person_key',key1,'body','Lovely energy.','idempotency_key','m45-comment-one-key'))->>'id'=c1->>'id');
  c2:=pg_temp.person('comment',pg_temp.s(repeat('1',64))||jsonb_build_object('version_id',live->'snapshot_id','person_key',key1,'body','Second thought.'));
- staff:=pg_temp.as_user(format('select public.eps_create_person_comment(%L::uuid,%L::jsonb,%L)',sid,jsonb_build_object('assignment_id',a1,'body','We will check.','parent_comment_id',c1->>'id'),'m44-staff-reply-key-01'));
+ staff:=pg_temp.as_user(format('select public.eps_create_person_comment(%L::uuid,%L::jsonb,%L)',sid,jsonb_build_object('assignment_id',a1,'body','We will check.','parent_comment_id',c1->>'id'),'m45-staff-reply-key-01'));
  perform pg_temp.ok('team_reply_signed',staff->>'author_display_name'='Dana Producer' and staff->>'visibility'='external' and staff->>'parent_comment_id'=c1->>'id',staff);
  r:=pg_temp.person('person_feedback',pg_temp.s(repeat('1',64))||jsonb_build_object('version_id',live->'snapshot_id'));
  perform pg_temp.ok('guest_sees_thread',jsonb_array_length(r->'comments')=3 and exists(select 1 from jsonb_array_elements(r->'comments')x where x->>'id'=staff->>'id' and x->>'from_team'='true' and x->>'parent_comment_id'=c1->>'id')
@@ -134,13 +134,13 @@ do $t$declare series jsonb;sid uuid;link_a uuid;link_b uuid;live jsonb;again jso
  r:=pg_temp.person('live_presentation',pg_temp.s(repeat('2',64)));
  again:=pg_temp.person('person_feedback',pg_temp.s(repeat('2',64))||jsonb_build_object('version_id',r->'snapshot_id'));
  perform pg_temp.ok('private_link_isolated',jsonb_array_length(again->'comments')=0 and (select (x->>'comment_count')::int from jsonb_array_elements(again->'people')x order by x->>'person_key' limit 1)=0,again);
- perform pg_temp.as_user(format('select public.eps_create_person_comment(%L::uuid,%L::jsonb,%L)',sid,jsonb_build_object('assignment_id',a1,'body','Note to every client.','visibility','external'),'m44-staff-top-key-01'));
+ perform pg_temp.as_user(format('select public.eps_create_person_comment(%L::uuid,%L::jsonb,%L)',sid,jsonb_build_object('assignment_id',a1,'body','Note to every client.','visibility','external'),'m45-staff-top-key-01'));
  again:=pg_temp.person('person_feedback',pg_temp.s(repeat('2',64))||jsonb_build_object('version_id',r->'snapshot_id'));
  perform pg_temp.ok('team_comment_reaches_private_link',jsonb_array_length(again->'comments')=1 and again#>>'{comments,0,from_team}'='true',again);
  update eps.review_links set feedback_visibility='shared' where id=link_b;
  again:=pg_temp.person('person_feedback',pg_temp.s(repeat('2',64))||jsonb_build_object('version_id',r->'snapshot_id'));
  perform pg_temp.ok('shared_link_sees_all',jsonb_array_length(again->'comments')=4,again);
- perform pg_temp.as_user(format('select public.eps_create_person_comment(%L::uuid,%L::jsonb,%L)',sid,jsonb_build_object('assignment_id',a1,'body','Internal only.','visibility','internal'),'m44-staff-internal-key'));
+ perform pg_temp.as_user(format('select public.eps_create_person_comment(%L::uuid,%L::jsonb,%L)',sid,jsonb_build_object('assignment_id',a1,'body','Internal only.','visibility','internal'),'m45-staff-internal-key'));
  again:=pg_temp.person('person_feedback',pg_temp.s(repeat('2',64))||jsonb_build_object('version_id',r->'snapshot_id'));
  perform pg_temp.ok('internal_never_to_guests',jsonb_array_length(again->'comments')=4 and not again::text like '%Internal only.%');
 
@@ -183,7 +183,7 @@ do $t$declare sid uuid;link_id uuid;live jsonb;r jsonb;slide_id uuid;c jsonb;e t
  live:=pg_temp.person('live_presentation',pg_temp.s(repeat('1',64)));
  select id into slide_id from eps.version_slides where version_id=(live->>'snapshot_id')::uuid and kind='candidate' order by ordinal limit 1;
  -- An older version-based guest comment is stamped with its person, link and reviewer, so private links and the team see it.
- c:=pg_temp.guest('create_comment',jsonb_build_object('session_digest',repeat('1',64),'version_id',live->>'snapshot_id','input',jsonb_build_object('version_slide_id',slide_id,'body','Old path comment.'),'idempotency_key','m44-old-path-comment'));
+ c:=pg_temp.guest('create_comment',jsonb_build_object('session_digest',repeat('1',64),'version_id',live->>'snapshot_id','input',jsonb_build_object('version_slide_id',slide_id,'body','Old path comment.'),'idempotency_key','m45-old-path-comment'));
  perform pg_temp.ok('old_path_stamped',exists(select 1 from eps.feedback_comments where id=(c->>'id')::uuid and assignment_id is not null and review_link_id=link_id and reviewer_digest=repeat('e',64)));
  perform pg_temp.ok('old_path_visible_to_team',exists(select 1 from jsonb_array_elements(pg_temp.as_user(format('select public.eps_list_person_feedback(%L::uuid,%L::jsonb)',sid,'{}'))->'comments')x where x->>'id'=c->>'id'));
  -- A held link serves only its held snapshot through the older reads.
@@ -204,7 +204,7 @@ end$t$;
 -- A failed picture is left out of the live view instead of freezing it.
 do $t$declare sid uuid;asset uuid:=gen_random_uuid();live jsonb;begin
  sid:=(select series_id from eps.review_links where token_digest=repeat('a',64));
- insert into eps.media_assets(id,purpose,bucket,object_key,status,mime_type,filename,size_bytes,origin_workspace_id) values(asset,'client_logo','eps-brand-assets','m44/failed-logo.png','failed','image/png','failed-logo.png',10,'c44a0000-0000-4000-8000-00000000d001');
+ insert into eps.media_assets(id,purpose,bucket,object_key,status,mime_type,filename,size_bytes,origin_workspace_id) values(asset,'client_logo','eps-brand-assets','m45/failed-logo.png','failed','image/png','failed-logo.png',10,'c44a0000-0000-4000-8000-00000000d001');
  update eps.workspaces set logo_asset_id=asset,logo_placement='every_slide',draft_revision=draft_revision+1,row_version=row_version+1 where id='c44a0000-0000-4000-8000-00000000d001';
  perform pg_temp.age_live(sid);delete from eps.live_capture_checks where series_id=sid;
  live:=pg_temp.person('live_presentation',pg_temp.s(repeat('1',64)));
@@ -223,5 +223,5 @@ do $t$declare e text;item eps.review_links;begin
  perform pg_temp.ok('never_dto',eps.review_link_dto(item)->'expires_at'='null' and eps.review_link_dto(item)->>'never_expires'='true');
 end$t$;
 
-select jsonb_object_agg(key,value) from m44_result;
+select jsonb_object_agg(key,value) from m45_result;
 rollback;

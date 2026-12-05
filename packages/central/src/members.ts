@@ -7,11 +7,11 @@ import type { PrincipalKind } from '../../domain/src/members-types.ts';
 import { verifyCentralUser } from './client.ts';
 import { centralRpcError } from './errors.ts';
 
-/* Project members and invitations (m46, owner eps_member_owner). The raw invite token is generated here (32 random
+/* Project members and invitations (m47, owner eps_member_owner). The raw invite token is generated here (32 random
    bytes, base64url), returned once inside the invite URL and never stored or logged; central SQL keeps only its sha256
    digest. Central SQL rechecks the manager/inviter rules, email match, single use and expiry in one transaction. */
 
-/** Codes raised by the m46 RPCs, with their HTTP status. The SQL message (plain, user-facing) is shown when present. */
+/** Codes raised by the m47 RPCs, with their HTTP status. The SQL message (plain, user-facing) is shown when present. */
 const MEMBER_ERRORS = new Map<string, { status: number; message: string }>([
   ['PROJECT_MANAGER_REQUIRED', { status: 403, message: 'Only a project manager can do this.' }],
   ['ALREADY_MEMBER', { status: 409, message: 'This person already has access to the project.' }],
@@ -66,7 +66,7 @@ export function createCentralInvitationLookup(client: SupabaseClient): Invitatio
   };
 }
 
-/** The signed-in user's kind (Team or Guest). Before m46 every signed-in user is treated as Team (internal). */
+/** The signed-in user's kind (Team or Guest). Before m47 every signed-in user is treated as Team (internal). */
 export async function readPrincipalKind(client: SupabaseClient): Promise<PrincipalKind> {
   try { return principalKindDto(await call(client, 'eps_get_principal_kind', {})).principal_kind; }
   catch (error) { if (error instanceof DomainError && error.code === 'FEATURE_NOT_IMPLEMENTED') return 'internal'; throw error; }

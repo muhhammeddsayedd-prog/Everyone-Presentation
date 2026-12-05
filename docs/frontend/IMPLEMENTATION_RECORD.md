@@ -596,3 +596,28 @@ Owner request: a third icon button after Filters and Add manually. In Grid it se
   - With `cast-library-ui`, `slide-editor-side-panels` and `slide-editor-modes`: 23 passed.
   - `test:unit` 666 passed, 1 failed. The failure is the pre-existing `auth-sign-in` DotGrid.css import.
   - Screens checked at 1440 px (grid 2/4/8, list 1–5) and 390 px (Showcase).
+
+## Projects page as folders (2026-12-05)
+Owner request: projects shown as folders (React Bits "Folder" motion), papers = saved presentations, a wide live search that dims non-matches in place and raises matching papers, Grid/List with Card size / Row height, and a per-folder action bar.
+- **Folder:** `components/projects/ProjectFolder.tsx` + `app/styles/project-folders.css`. It is a CSS-transform port of the flap mode with no new dependency. Hover or focus opens the flap and fans up to 3 papers; the paper under the pointer lifts. The folder tilts slightly toward a mouse.
+- **Search:** a matching folder comes forward with one pulse, and its matching papers rise with an up arrow. Other folders dim. Clearing the search restores them. Reduced motion turns off tilt, pulse and bobbing.
+- **Toolbar:** the search fills the row up to Filters · Card size/Row height (`ui/ViewSizeMenu.tsx`, shared with the Cast Library) · Grid/List · New project.
+  - Preferences: `eps.projects.layout|gridColumns|listDensity`.
+  - Grid choices: Auto / 2–6.
+  - Rows: Compact, Cozy, Detailed, Large.
+- **Action bar** (`projects/FolderActions.tsx`, role=toolbar, arrow keys): Overview, Share latest (ShareDrawer), Colour (8 swatches + default), Pin, and More with Rename or change client (ProjectDetails in a modal), Move to group…, Move earlier/later, and Archive…/Restore (confirm + Undo toast). Drag a folder to reorder it, or onto a group folder to move it there.
+- **Groups and Archived:** group folders come first and `?group=` opens one, with a breadcrumb. Filters → Folders: Projects / Archived and the group list.
+- **Data:** m42 (`eps.project_folders`, `eps.project_groups`), team-wide, with REST and MCP parity (5 tools). Before m42 is live, the page falls back to the plain list and the actions are off.
+- **Evidence:**
+  - DB replica 46/46.
+  - e2e `projects-folders.spec.ts` 5/5 (mocked).
+  - Unit 11/11.
+  - Contracts, central, parity: pass.
+- **Status:** implemented_unverified (m42 is not live).
+
+### Projects folders, second pass (2026-12-05)
+- Standalone folders: the tab is part of the back and shows the name, with no text block or card. Text is sized in container query units of each folder.
+- Actions: right-click / Shift+F10 opens the `SlideActionBar`, and Colour opens `FolderColorPop`.
+- Choosing: Ctrl/Shift/Ctrl+A/Shift+Arrow/Escape (shared `slide-selection.ts`). A dock shows N chosen. Group into a new group, Remove from group, and Ungroup (archive group).
+- Double click opens the casting workspace or the group. Papers open the workspace on their lane.
+- Evidence: e2e 6/6 projects-folders, 32 related passed; unit 11/11.

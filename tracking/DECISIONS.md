@@ -580,7 +580,7 @@ Owner spec pasted 2026-12-05 (after the post-build audit); plan approved the sam
 - **PDF video links:** templates 1.4.x put no video links in the PDF (documented in `docs/templates/1.4.1-composition.md`), which conflicts with the AGENTS.md rule that linked original videos are reachable from the PDF. Unchanged this cycle.
 - **Guest view style reference:** the owner will provide it; until then the guest view uses the existing tokens and the visual pass is `blocked: style reference`.
 
-**Migrations reserved (local/replica only):** m42 `20261205100000` guest sessions · m43 `20261205110000` person feedback · m44 `20261205120000` live links · m45 `20261205130000` packaging · m46 `20261205140000` invitations · m46b `20261205141000` library isolation + `client_access`.
+**Migrations reserved (local/replica only):** m43 `20261205150000` guest sessions · m44 `20261205160000` person feedback · m45 `20261205170000` live links · m46 `20261205180000` packaging · m47 `20261205190000` invitations · m47b `20261205191000` library isolation + `client_access`.
 
 ### 2026-12-05 Cycle 12 Phase 3 — implementation decisions (owner to confirm)
 - **PowerPoint and Keynote are built in the web server and streamed**, not in a worker stage. They are built from the saved snapshot on each download, with a hash header and an attachment response.
@@ -589,5 +589,5 @@ Owner spec pasted 2026-12-05 (after the post-build audit); plan approved the sam
   - Until then Claude gets a direct link only for PDF (90 s). PowerPoint and Keynote use the signed-in content route.
 - **Keynote option:** the same editable deck with a Keynote file name. The writers already use the legacy family names Keynote resolves, and no feature it drops was found.
 - **Overflow and missing media still block a file.** The worker renderer refuses overflowing text (`overflow_count === 0` in the hash-locked render proof). Download lists what blocks it ("2 texts do not fit…"). Other warnings never block.
-- **Content-hash reuse is in `eps_generate_version` (m45).** The UI's `package_presentation` and MCP's `generate_version` share it.
+- **Content-hash reuse is in `eps_generate_version` (m46).** The UI's `package_presentation` and MCP's `generate_version` share it.
 - **"Changed since last download"** compares the lane's newest captured version with the workspace draft revision, and shows on the Share button and in the popup. Home and the project list stop showing the old workspace flag, which never cleared. A per-lane signal there needs the workspace summary to carry download revisions (follow-up).

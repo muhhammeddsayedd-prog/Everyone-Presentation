@@ -3,7 +3,7 @@ import { createCentralInvitationLookup, createCentralMembers } from '@eps/centra
 import { getCentralClient } from './central-client';
 import { readRuntimeConfig } from './config';
 
-/** Request-scoped acting-user adapter for project members and invitations (m46). Memberships live only in the central
+/** Request-scoped acting-user adapter for project members and invitations (m47). Memberships live only in the central
  * business database, so the synthetic development adapter has none (same as casting and copies). */
 export async function getMembersService(): Promise<MemberOperations> {
   const config = readRuntimeConfig();

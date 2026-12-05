@@ -1,4 +1,4 @@
--- m46: project invitations and per-project membership roles with an access end date (cycle 12; owner decisions
+-- m47: project invitations and per-project membership roles with an access end date (cycle 12; owner decisions
 -- 2026-12-05). Additive, forward-only.
 --
 -- 1. public.project_memberships gains role (viewer | editor | manager), expires_at (null = never), invited_by, source
@@ -8,11 +8,11 @@
 --    that changes the role sets can_write, and a legacy update of can_write alone sets the matching role.
 -- 2. Expiry everywhere: eps.project_scope and every function or policy that reads project_memberships for an access
 --    decision also requires (expires_at is null or expires_at > now()). Reader bodies are needle-patched with exact
---    expected counts. tests/db/cycle12/m46-project-invitations.sql scans pg_proc and pg_policies so a reader without
+--    expected counts. tests/db/cycle12/m47-project-invitations.sql scans pg_proc and pg_policies so a reader without
 --    the predicate fails the test (writers that only insert are listed there explicitly).
 -- 3. eps.principal_kind(uid): 'internal' for an active domain enrolment; 'external' for a person who joined through an
 --    invitation as a non-member of the domain (eps.external_principals); people who held capability grants before
---    m46 and are neither stay 'internal' (legacy staff); everyone else is 'external' (they hold no capability anyway).
+--    m47 and are neither stay 'internal' (legacy staff); everyone else is 'external' (they hold no capability anyway).
 -- 4. eps.project_invitations: one row per invite; only the sha256 digest of the 256-bit link token is stored. Links are
 --    single use and expire 14 days after creation or resend. Accepting requires the signed-in, confirmed Auth email to
 --    equal the invited email. An external invitee receives the external capability set (see EXTERNAL_CAPABILITIES
@@ -24,28 +24,28 @@
 --    eps_list_project_members, eps_update_project_member, eps_revoke_project_member, eps_revoke_invitation,
 --    eps_resend_invitation, eps_get_my_project_access, eps_get_principal_kind. Writes require an Idempotency-Key and are audit-logged
 --    (project_invitation.create|accept|revoke|resend, project_member.update|revoke).
--- Requires m36 (domain enrolment) and m41b. A second run is refused (M46_ALREADY_APPLIED). Local/replica only until the
+-- Requires m36 (domain enrolment) and m41b. A second run is refused (M47_ALREADY_APPLIED). Local/replica only until the
 -- owner approves the release.
 set local search_path='';set local lock_timeout='5s';set local statement_timeout='60s';
 
-do $m46_target$begin
- if current_user<>'postgres'then raise exception'M46_TARGET_REQUIRED';end if;
+do $m47_target$begin
+ if current_user<>'postgres'then raise exception'M47_TARGET_REQUIRED';end if;
  if to_regclass('eps.project_invitations')is not null or exists(select 1 from pg_roles where rolname='eps_member_owner')
  or exists(select 1 from information_schema.columns where table_schema='public'and table_name='project_memberships'and column_name='expires_at')
- then raise exception'M46_ALREADY_APPLIED';end if;
+ then raise exception'M47_ALREADY_APPLIED';end if;
  if to_regclass('eps.org_members')is null or to_regprocedure('eps.org_sync_member(uuid,text,timestamptz,boolean,timestamptz,timestamptz)')is null
- then raise exception'M46_REQUIRES_M36';end if;
+ then raise exception'M47_REQUIRES_M36';end if;
  if to_regprocedure('eps.editorial_deck_counts_1_4_5(jsonb)')is null or to_regprocedure('public.eps_list_copies(uuid)')is null
- then raise exception'M46_REQUIRES_M41B';end if;
+ then raise exception'M47_REQUIRES_M41B';end if;
  if to_regprocedure('eps.finish_mutation(text,text,jsonb,jsonb,uuid)')is null or to_regprocedure('eps.idempotency_begin(text,text,jsonb)')is null
  or to_regprocedure('eps.check_input(jsonb,text[])')is null or to_regprocedure('eps.expected_version(jsonb,text)')is null
  or to_regprocedure('eps.settings_dto_cycle7()')is null or to_regprocedure('public.eps_update_settings(jsonb,text)')is null
  or to_regprocedure('public.eps_create_project(jsonb,text)')is null
- then raise exception'M46_PREREQUISITES_MISSING';end if;
+ then raise exception'M47_PREREQUISITES_MISSING';end if;
  if not exists(select 1 from information_schema.columns where table_schema='auth'and table_name='users'and column_name='last_sign_in_at')
  or not exists(select 1 from information_schema.columns where table_schema='auth'and table_name='users'and column_name='raw_user_meta_data')
- then raise exception'M46_AUTH_USERS_SHAPE_UNEXPECTED';end if;
-end$m46_target$;
+ then raise exception'M47_AUTH_USERS_SHAPE_UNEXPECTED';end if;
+end$m47_target$;
 
 -- 1. Membership columns, backfill and the role/can_write trigger ---------------------------------------------------
 alter table public.project_memberships
@@ -60,8 +60,8 @@ update public.project_memberships m set role=case when m.can_write then'editor'e
 -- A default (not a constraint on can_write) keeps raw loads that bypass triggers working; access always reads can_write.
 alter table public.project_memberships alter column role set default'editor',alter column role set not null;
 create index project_memberships_invited_by_idx on public.project_memberships(invited_by)where invited_by is not null;
-comment on column public.project_memberships.role is 'm46: viewer | editor | manager. can_write is kept equal to (role <> viewer) by a trigger; access decisions read can_write.';
-comment on column public.project_memberships.expires_at is 'm46: access end; null = never. Every access decision requires expires_at is null or expires_at > now().';
+comment on column public.project_memberships.role is 'm47: viewer | editor | manager. can_write is kept equal to (role <> viewer) by a trigger; access decisions read can_write.';
+comment on column public.project_memberships.expires_at is 'm47: access end; null = never. Every access decision requires expires_at is null or expires_at > now().';
 
 create function eps.project_membership_role_sync()returns trigger language plpgsql set search_path=''as $$begin
  if tg_op='INSERT'then
@@ -81,15 +81,15 @@ create trigger project_memberships_role_sync before insert or update on public.p
 -- 2. Expiry: column grants for the roles that read memberships by column, then reader policies -----------------------
 grant select(role,expires_at)on public.project_memberships to eps_specs_stage_owner,eps_specs_apply_owner,eps_candidate_stage_owner,eps_candidate_apply_owner,eps_org_enroll_owner;
 alter policy project_memberships_self on public.project_memberships using(principal_id=(select auth.uid())and(expires_at is null or expires_at>now()));
-do $m46_policies$declare item record;begin
+do $m47_policies$declare item record;begin
  for item in select polname from pg_policy where polrelid='public.project_memberships'::regclass and polcmd='r'and pg_get_expr(polqual,polrelid)='true'loop
   execute format('alter policy %I on public.project_memberships using(expires_at is null or expires_at>now())',item.polname);
  end loop;
-end$m46_policies$;
+end$m47_policies$;
 
 -- Writers: creators become managers; domain enrolment records its source and honours the new setting.
 alter table eps.app_settings add column org_domain_auto_project_access boolean not null default true;
-comment on column eps.app_settings.org_domain_auto_project_access is 'm46: true = confirmed domain members join every project automatically (m36). False stops new automatic project memberships; existing rows stay.';
+comment on column eps.app_settings.org_domain_auto_project_access is 'm47: true = confirmed domain members join every project automatically (m36). False stops new automatic project memberships; existing rows stay.';
 grant select(org_domain_auto_project_access),update(org_domain_auto_project_access)on eps.app_settings to eps_settings_owner;
 grant insert(role,source)on public.project_memberships to eps_project_creator;
 grant insert(source)on public.project_memberships to eps_org_enroll_owner;
@@ -106,7 +106,7 @@ create table eps.external_principals(
  capabilities_granted text[]not null default'{}',
  created_at timestamptz not null default clock_timestamp()
 );
-comment on table eps.external_principals is 'm46: people who joined through a project invitation without a domain enrolment ("Guest"). Never an authorization source by itself; it only classifies the principal as external.';
+comment on table eps.external_principals is 'm47: people who joined through a project invitation without a domain enrolment ("Guest"). Never an authorization source by itself; it only classifies the principal as external.';
 
 create table eps.project_invitations(
  id uuid primary key default gen_random_uuid(),
@@ -130,7 +130,7 @@ create unique index project_invitations_one_pending on eps.project_invitations(p
 create index project_invitations_project_idx on eps.project_invitations(project_id,created_at);
 create index project_invitations_invited_by_idx on eps.project_invitations(invited_by);
 create index project_invitations_accepted_idx on eps.project_invitations(accepted_principal_id)where accepted_principal_id is not null;
-comment on table eps.project_invitations is 'm46: copy-link project invitations. Only the sha256 digest of the single-use link token is stored; the raw link is shown once.';
+comment on table eps.project_invitations is 'm47: copy-link project invitations. Only the sha256 digest of the single-use link token is stored; the raw link is shown once.';
 
 do $$ declare target regclass; begin
  foreach target in array array['eps.project_invitations'::regclass,'eps.external_principals'::regclass] loop
@@ -194,7 +194,7 @@ grant execute on function eps.member_auth_users(uuid[]),eps.member_confirmed_ema
 -- 4. Helpers (owner eps_member_owner) ---------------------------------------------------------------------------------
 -- EXTERNAL_CAPABILITIES: building capabilities only. Never projects.write (project/client creation and renaming),
 -- cast.review (factual confirmation stays with the team), settings.manage, operations.read or operations.retry.
--- cast.read is held because every in-project candidate, upload and generation path checks it; m46b closes the global
+-- cast.read is held because every in-project candidate, upload and generation path checks it; m47b closes the global
 -- library for externals (candidate rows outside their invited projects are invisible; library search/facets/filters
 -- fail with LIBRARY_UNAVAILABLE).
 create function eps.external_capabilities()returns text[]language sql immutable set search_path=''as $$
@@ -233,7 +233,7 @@ create function eps.member_active(p_project uuid)returns boolean language sql st
 $$;
 
 -- Managers of a project: an active, unexpired manager membership, or internal staff holding projects.write with an
--- active, unexpired writable membership (no project has managers before m46, so the team keeps managing).
+-- active, unexpired writable membership (no project has managers before m47, so the team keeps managing).
 create function eps.member_can_manage(p_project uuid)returns boolean language sql stable set search_path=''as $$
  select eps.has_capability('projects.read')and exists(select 1 from public.project_memberships m join public.projects p on p.id=m.project_id and p.archived_at is null
   where m.project_id=p_project and m.principal_id=auth.uid()and m.active and(m.expires_at is null or m.expires_at>now())
@@ -511,7 +511,7 @@ end$$;
 
 -- 6. Ownership and grants ---------------------------------------------------------------------------------------------
 grant create on schema eps,public to eps_member_owner;
-do $m46_owner$declare routine regprocedure;begin
+do $m47_owner$declare routine regprocedure;begin
  foreach routine in array array['eps.external_capabilities()','eps.principal_kind(uuid)','eps.viewer_is_internal()','eps.org_auto_project_access()',
   'eps.email_label(text)','eps.email_hint(text)','eps.member_active(uuid)','eps.member_can_manage(uuid)','eps.member_name(uuid)',
   'eps.invitation_status(eps.project_invitations)','eps.invitation_dto(eps.project_invitations)','eps.member_text(jsonb,integer,text)','eps.member_role(jsonb)',
@@ -524,16 +524,16 @@ do $m46_owner$declare routine regprocedure;begin
   execute format('alter function %s owner to eps_member_owner',routine);
   if(select n.nspname from pg_proc p join pg_namespace n on n.oid=p.pronamespace where p.oid=routine)='public'then execute format('grant execute on function %s to authenticated',routine);end if;
  end loop;
-end$m46_owner$;
+end$m47_owner$;
 revoke create on schema eps,public from eps_member_owner;
 grant execute on function public.eps_get_invitation(text)to anon;
--- Classification is read by every candidate policy (m46b), by the capabilities answer and by domain enrolment.
+-- Classification is read by every candidate policy (m47b), by the capabilities answer and by domain enrolment.
 grant execute on function eps.viewer_is_internal()to public;
 grant execute on function eps.org_auto_project_access()to eps_org_enroll_owner;
 
 -- 7. Function patches: expiry in every membership reader; creators manage; domain enrolment honours the setting;
 --    settings carry the new field -------------------------------------------------------------------
-do $m46_forward$
+do $m47_forward$
 declare item record;source text;definition text;replacement text;found integer;
 begin
  for item in select * from(values
@@ -578,13 +578,13 @@ begin
  )v(signature,expected,needle,patch)loop
   select replace(prosrc,E'\r\n',E'\n'),replace(pg_get_functiondef(oid),E'\r\n',E'\n')into source,definition from pg_proc where oid=item.signature::regprocedure;
   found:=(length(source)-length(replace(source,item.needle,'')))/length(item.needle);
-  if found<>item.expected or position(item.patch in source)>0 then raise exception'M46_ANCHOR_REQUIRED:%:%',item.signature,found;end if;
+  if found<>item.expected or position(item.patch in source)>0 then raise exception'M47_ANCHOR_REQUIRED:%:%',item.signature,found;end if;
   replacement:=replace(source,item.needle,item.patch);execute replace(definition,source,replacement);
  end loop;
-end$m46_forward$;
+end$m47_forward$;
 
 -- Readback: tables, owners, grants, every membership reader carries the expiry predicate, settings default true.
-do $m46_readback$begin
+do $m47_readback$begin
  if not(select relrowsecurity and relforcerowsecurity from pg_class where oid='eps.project_invitations'::regclass)
  or not(select relrowsecurity and relforcerowsecurity from pg_class where oid='eps.external_principals'::regclass)
  or(select pg_get_userbyid(proowner)from pg_proc where oid='public.eps_accept_invitation(text,text)'::regprocedure)<>'eps_member_owner'
@@ -603,5 +603,5 @@ do $m46_readback$begin
  or exists(select 1 from public.project_memberships where role is null or can_write<>(role<>'viewer'))
  or exists(select 1 from eps.app_settings where org_domain_auto_project_access is distinct from true)
  or(select prosrc from pg_proc where oid='public.eps_create_project(jsonb,text)'::regprocedure)not like'%''manager'',''creator''%'
- then raise exception'M46_READBACK_FAILED';end if;
-end$m46_readback$;
+ then raise exception'M47_READBACK_FAILED';end if;
+end$m47_readback$;

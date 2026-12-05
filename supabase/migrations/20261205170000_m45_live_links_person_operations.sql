@@ -1,22 +1,22 @@
--- m44 live links and person operations (cycle 12, owner decisions 2026-12-05).
+-- m45 live links and person operations (cycle 12, owner decisions 2026-12-05).
 -- Guest gateway eps_guest_person_operation: the live (or held) presentation with person keys, reviewer continuity
 -- across reopened sessions, a name check that keeps guests from posing as the team, Like/Dislike, threaded person
 -- comments, availability requests and the guest's person feedback page (private links see only their own link's
 -- feedback). Staff: the person feedback of a lane across snapshots, staff comments signed with the staff member's
 -- name, private picks, availability answers and holding a link on a snapshot. Links: Never (explicitly confirmed)
 -- or at most 180 days, feedback private/shared. The older version-based guest feedback operations honour private links.
--- Requires m43. Exact-once seam: replaced bodies are pinned by md5; a second run is refused.
+-- Requires m44. Exact-once seam: replaced bodies are pinned by md5; a second run is refused.
 set local search_path='';set local lock_timeout='5s';set local statement_timeout='120s';
 
-do $m44_target$begin
- if to_regprocedure('public.eps_guest_person_operation(text,jsonb,jsonb)') is not null then raise exception 'M44_ALREADY_APPLIED';end if;
- if current_user<>'postgres' then raise exception 'M44_TARGET_REQUIRED';end if;
- if to_regprocedure('eps.live_capture(uuid,uuid)') is null or to_regclass('eps.availability_requests') is null then raise exception 'M44_REQUIRES_M43';end if;
+do $m45_target$begin
+ if to_regprocedure('public.eps_guest_person_operation(text,jsonb,jsonb)') is not null then raise exception 'M45_ALREADY_APPLIED';end if;
+ if current_user<>'postgres' then raise exception 'M45_TARGET_REQUIRED';end if;
+ if to_regprocedure('eps.live_capture(uuid,uuid)') is null or to_regclass('eps.availability_requests') is null then raise exception 'M45_REQUIRES_M44';end if;
  if (select md5(replace(prosrc,chr(13),'')) from pg_proc where oid='public.eps_create_review_link(uuid,jsonb,jsonb,text)'::regprocedure)<>'b1c615420e006e742f45d04da331ee49'
  or (select md5(replace(prosrc,chr(13),'')) from pg_proc where oid='public.eps_update_review_link(uuid,jsonb,text)'::regprocedure)<>'d188f8a43909b36f6be969a6b5337aac'
  or (select md5(replace(prosrc,chr(13),'')) from pg_proc where oid='eps.review_link_dto(eps.review_links)'::regprocedure)<>'e456f848aecc4b770dd1d1bb5b777e60'
- then raise exception 'M44_TARGET_CHANGED';end if;
-end$m44_target$;
+ then raise exception 'M45_TARGET_CHANGED';end if;
+end$m45_target$;
 
 -- Helpers -------------------------------------------------------------------------------------------------------------
 -- The signed-in staff member's name, from the verified token (never from the request body).
@@ -90,7 +90,7 @@ create function eps.feedback_summary_for_link(p_version uuid,p_link eps.review_l
   'totals',jsonb_build_object('preferred',coalesce(sum(preferred),0),'maybe',coalesce(sum(maybe),0),'not_preferred',coalesce(sum(not_preferred),0),'comment_count',coalesce(sum(comment_count),0),'unresolved_count',coalesce(sum(unresolved_count),0)))
  from per_slide
 $$;
-do $m44_owner$declare f text;begin
+do $m45_owner$declare f text;begin
  execute 'grant create on schema eps to eps_guest_owner';
  foreach f in array array['eps.person_name_key(text)','eps.guest_name_reserved(uuid,text)','eps.guest_comment_visible(eps.feedback_comments,eps.review_links)','eps.guest_reaction_value(text)','eps.person_comment_dto(eps.feedback_comments,eps.review_links,eps.guest_sessions)',
   'eps.availability_dto(eps.availability_requests)','eps.guest_people(uuid,eps.review_links,eps.guest_sessions)','eps.feedback_page_for_link(uuid,eps.review_links,jsonb)','eps.feedback_summary_for_link(uuid,eps.review_links)'] loop
@@ -104,12 +104,12 @@ do $m44_owner$declare f text;begin
  execute 'revoke create on schema eps from eps_review_owner';
  execute 'revoke all on function eps.staff_display_name() from public,anon,authenticated,service_role';
  execute 'grant execute on function eps.staff_display_name() to eps_review_owner';
-end$m44_owner$;
+end$m45_owner$;
 grant select on eps.staff_picks to eps_guest_owner;
-create policy m44_staff_picks_gateway_read on eps.staff_picks for select to eps_guest_owner using(true);
+create policy m45_staff_picks_gateway_read on eps.staff_picks for select to eps_guest_owner using(true);
 
 -- Older version-based guest feedback honours private links.
-do $m44_old_ops$declare source text;item record;found_count integer;begin
+do $m45_old_ops$declare source text;item record;found_count integer;begin
  source:=replace(pg_get_functiondef('public.eps_guest_operation(text,jsonb,jsonb)'::regprocedure),chr(13),'');
  for item in select * from(values
   ('return eps.feedback_summary(version.id,true);','return eps.feedback_summary_for_link(version.id,link);'),
@@ -119,11 +119,11 @@ do $m44_old_ops$declare source text;item record;found_count integer;begin
   ('return eps.feedback_page(version.id,true,coalesce(p_input->''options'',''{}''));','return eps.feedback_page_for_link(version.id,link,coalesce(p_input->''options'',''{}''));')
  )v(needle,patch)loop
   found_count:=(length(source)-length(replace(source,item.needle,'')))/length(item.needle);
-  if found_count<>1 then raise exception 'M44_ANCHOR_REQUIRED:eps_guest_operation % (%)',item.needle,found_count;end if;
+  if found_count<>1 then raise exception 'M45_ANCHOR_REQUIRED:eps_guest_operation % (%)',item.needle,found_count;end if;
   source:=replace(source,item.needle,item.patch);
  end loop;
  execute source;
-end$m44_old_ops$;
+end$m45_old_ops$;
 
 -- Guest gateway: person operations --------------------------------------------------------------------------------------
 create function public.eps_guest_person_operation(p_operation text,p_input jsonb,p_proof jsonb)returns jsonb language plpgsql volatile security definer set search_path=''as $$
@@ -258,7 +258,7 @@ create or replace function eps.review_link_dto(p_link eps.review_links)returns j
   'latest_ready_version_id',(select latest_ready_version_id from eps.presentation_series where id=p_link.series_id),'feedback_visibility',p_link.feedback_visibility,
   'held',p_link.held_version_id is not null,'held_snapshot_id',p_link.held_version_id,'row_version',p_link.row_version,'created_at',eps.presentation_time(p_link.created_at))
 $$;
-do $m44_links$declare source text;item record;found_count integer;begin
+do $m45_links$declare source text;item record;found_count integer;begin
  for item in select * from(values
   ('public.eps_create_review_link(uuid,jsonb,jsonb,text)','perform eps.review_body(p_input,array[''label'',''expires_at'',''download_enabled'']);','perform eps.review_body(p_input,array[''label'',''expires_at'',''download_enabled'',''confirm_never'',''feedback_visibility'']);'),
   ('public.eps_create_review_link(uuid,jsonb,jsonb,text)','expiry:=case when p_input?''expires_at''then eps.review_expiry(p_input->''expires_at'')else clock_timestamp()+interval''30days''end;','expiry:=eps.review_link_expiry(p_input,clock_timestamp()+interval''30days'');if p_input?''feedback_visibility''and(p_input->>''feedback_visibility'')not in(''private'',''shared'')then perform eps.fail(''VALIDATION_FAILED'',''Choose private or shared feedback.'',400);end if;'),
@@ -270,17 +270,17 @@ do $m44_links$declare source text;item record;found_count integer;begin
  )v(signature,needle,patch)loop
   source:=replace(pg_get_functiondef(item.signature::regprocedure),chr(13),'');
   found_count:=(length(source)-length(replace(source,item.needle,'')))/length(item.needle);
-  if found_count<>1 then raise exception 'M44_ANCHOR_REQUIRED:% % (%)',item.signature,left(item.needle,60),found_count;end if;
+  if found_count<>1 then raise exception 'M45_ANCHOR_REQUIRED:% % (%)',item.signature,left(item.needle,60),found_count;end if;
   execute replace(source,item.needle,item.patch);
  end loop;
-end$m44_links$;
-do $m44_owner2$begin
+end$m45_links$;
+do $m45_owner2$begin
  execute 'grant create on schema eps to eps_review_owner';
  execute 'alter function eps.review_link_expiry(jsonb,timestamptz) owner to eps_review_owner';
  execute 'revoke create on schema eps from eps_review_owner';
  execute 'revoke all on function eps.review_link_expiry(jsonb,timestamptz) from public,anon,authenticated,service_role';
  execute 'grant execute on function eps.review_link_expiry(jsonb,timestamptz) to eps_review_owner';
-end$m44_owner2$;
+end$m45_owner2$;
 
 -- Staff operations --------------------------------------------------------------------------------------------------------
 -- The latest snapshot of this lane that shows a person (staff comments attach there when they start a thread).
@@ -393,7 +393,7 @@ declare item eps.review_links;snapshot eps.presentation_versions;begin
  insert into eps.audit_events(principal_id,action,resource_id)values(auth.uid(),case when item.held_version_id is null then 'review.release_link' else 'review.hold_link' end,item.id);
  return eps.review_link_dto(item);
 end$$;
-do $m44_owner3$declare f text;begin
+do $m45_owner3$declare f text;begin
  execute 'grant create on schema eps to eps_review_owner';execute 'grant create on schema public to eps_review_owner';
  foreach f in array array['eps.person_latest_slide(uuid,uuid)','public.eps_list_person_feedback(uuid,jsonb)','public.eps_create_person_comment(uuid,jsonb,text)','public.eps_set_staff_pick(uuid,jsonb)','public.eps_answer_availability(uuid,jsonb)','public.eps_hold_review_link(uuid,jsonb)'] loop
   execute format('alter function %s owner to eps_review_owner',f);
@@ -404,16 +404,16 @@ do $m44_owner3$declare f text;begin
  foreach f in array array['public.eps_list_person_feedback(uuid,jsonb)','public.eps_create_person_comment(uuid,jsonb,text)','public.eps_set_staff_pick(uuid,jsonb)','public.eps_answer_availability(uuid,jsonb)','public.eps_hold_review_link(uuid,jsonb)'] loop
   execute format('grant execute on function %s to authenticated',f);
  end loop;
-end$m44_owner3$;
+end$m45_owner3$;
 -- Audit: the existing review_audit policy admits every review.* action these operations write.
 
 -- Readback.
-do $m44_check$begin
+do $m45_check$begin
  if to_regprocedure('public.eps_guest_person_operation(text,jsonb,jsonb)') is null
  or (select pg_get_userbyid(proowner) from pg_proc where oid='public.eps_guest_person_operation(text,jsonb,jsonb)'::regprocedure)<>'eps_guest_owner'
  or position('review_link_expiry' in pg_get_functiondef('public.eps_create_review_link(uuid,jsonb,jsonb,text)'::regprocedure))=0
  or position('review_link_expiry' in pg_get_functiondef('public.eps_update_review_link(uuid,jsonb,text)'::regprocedure))=0
  or position('feedback_summary_for_link' in pg_get_functiondef('public.eps_guest_operation(text,jsonb,jsonb)'::regprocedure))=0
  or position('feedback_page_for_link' in pg_get_functiondef('public.eps_guest_operation(text,jsonb,jsonb)'::regprocedure))=0
- then raise exception 'M44_READBACK_FAILED';end if;
-end$m44_check$;
+ then raise exception 'M45_READBACK_FAILED';end if;
+end$m45_check$;

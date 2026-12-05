@@ -8,7 +8,7 @@ import { implementedMcpTools, invokeMcpTool, type McpServices } from '../../apps
 import { syntheticMcpStudio } from '../fixtures/mcp-capabilities.ts';
 import { allowedNext } from '../../apps/web/lib/auth-next';
 
-// Synthetic ids and an in-memory stand-in for the central member service (m46).
+// Synthetic ids and an in-memory stand-in for the central member service (m47).
 const actor: Actor = { principal_id: 'c4600000-0000-4000-8000-0000000000a1' };
 const project = 'c4600000-0000-4000-8000-0000000000b1';
 const member = 'c4600000-0000-4000-8000-0000000000a2';

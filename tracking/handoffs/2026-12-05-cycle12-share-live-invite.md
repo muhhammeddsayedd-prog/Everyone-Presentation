@@ -12,7 +12,7 @@
 
 ## Phase 1 — guest link reliability (done, local)
 
-### m42 `20261205100000_m42_guest_sliding_sessions.sql`
+### m43 `20261205150000_m43_guest_sliding_sessions.sql`
 - The session TTL check is relaxed to 900–14400 s; the value stays 3600.
 - `eps.guest_current` now slides the expiry on every session operation: `least(link.expires_at, now()+ttl)`, written at most once every 5 minutes.
 - Open uses the configured TTL.
@@ -20,7 +20,7 @@
 - Seam:
   - the replaced bodies are pinned by md5;
   - a needle patch with count 1 is applied to `eps_guest_operation`;
-  - a second apply is refused with `M42_ALREADY_APPLIED`.
+  - a second apply is refused with `M43_ALREADY_APPLIED`.
 - Revoke and rotate are unchanged: `guest_link_for` still ends sessions, and grants are revoked by the existing m06 code.
 
 ### Web
@@ -31,13 +31,13 @@
 - **Unsent comments:** `ReviewFeedbackPanel.tsx` keeps unsent guest comments per version and slide in `sessionStorage`.
 
 ### Evidence
-- **DB:** `tests/db/cycle12/m42-guest-sliding-sessions.sql` 17/17 on `eps-c12-share-replica`. Checks: open TTL, slide forward, no hot rewrite, link-expiry cap, expired session refused, reopen, revoke ends session and reopen without sliding, rotation refuses the old token, TTL range, configured TTL, and bounded stale cleanup (7–30 day window, `skip locked`).
+- **DB:** `tests/db/cycle12/m43-guest-sliding-sessions.sql` 17/17 on `eps-c12-share-replica`. Checks: open TTL, slide forward, no hot rewrite, link-expiry cap, expired session refused, reopen, revoke ends session and reopen without sliding, rotation refuses the old token, TTL range, configured TTL, and bounded stale cleanup (7–30 day window, `skip locked`).
 - **Server:** `tests/server/guest-http.test.ts` 12/12 (new cookie-renewal and reopen-cookie tests). `tests/server/guest-portrait-assets.test.ts` 3/3; this test fails on the old hard-coded list.
 - **e2e:** new `tests/e2e/guest-session-reopen.spec.ts` 3/3 (reload reopens, revoked link ends, unsent comment survives). Together with the existing guest-review-ui, guest-sharing-recovery and guest-preference-ui specs: 10/10.
 - **Gates:** typecheck and lint are clean. Unit tests 673/674; the one failure, `tests/server/auth-sign-in.test.ts` (it imports `DotGrid.css`), also fails on cycle11.
 
 ### Notes
-- **Replica gap:** the m35 replica image has no `USAGE` on schema `extensions` for `eps_guest_owner`, so guest HMAC verification fails there on cycle11 too. The m42 test grants it inside its rolled-back transaction.
+- **Replica gap:** the m35 replica image has no `USAGE` on schema `extensions` for `eps_guest_owner`, so guest HMAC verification fails there on cycle11 too. The m43 test grants it inside its rolled-back transaction.
   - The live database evidently has the grant, because guest links work on staging.
   - Confirm it read-only before release.
 - **Plan deviation:** no new `REVIEW_LINK_ENDED` code was added. A failed reopen of the same link is the authoritative "ended" signal, so 404 stays unchanged.
@@ -50,7 +50,7 @@
 
 ## Phase 2 — person feedback and the live link (done, local)
 
-### m43 `20261205110000_m43_live_snapshots_person_feedback.sql`
+### m44 `20261205160000_m44_live_snapshots_person_feedback.sql`
 - **Live snapshots** are `presentation_versions` rows of kind `live`:
   - status `live`; no job and no number;
   - not listed by `eps_list_versions`, not readable by `eps_get_version`, and not exportable as guest PDFs.
@@ -66,7 +66,7 @@
   - Links gain `feedback_visibility` (existing links backfilled to `shared`; new links default to `private`) and `held_version_id`.
   - Guests no longer see staff preferences.
 
-### m44 `20261205120000_m44_live_links_person_operations.sql`
+### m45 `20261205170000_m45_live_links_person_operations.sql`
 - **Guest gateway `public.eps_guest_person_operation`:** `claim_reviewer`, `identify` (reserved names such as "Production", "Everyone…" or staff names are refused with `GUEST_NAME_RESERVED`), `live_presentation` (live or held), `person_feedback` (cursor), `react`, `comment` (reply to any visible comment), `edit_comment`, `request_availability`.
 - **Staff operations:** `eps_list_person_feedback`, `eps_create_person_comment` (signed with the name from the JWT), `eps_set_staff_pick`, `eps_answer_availability`, `eps_hold_review_link`.
 - **Links:** `eps.review_link_expiry` allows at most 180 days, or Never (stored as `infinity`) with `confirm_never: true`. The DTO returns `expires_at: null` and `never_expires`.
@@ -85,7 +85,7 @@
 - **Current guest page:** it reads `/review/live` and updates in place ("Updated just now"), staying on the same person. Phase 5 replaces this page.
 
 ### Evidence
-- **DB:** `tests/db/cycle12/m43-m44-live-person-feedback.sql` 36/36. A second apply of m43 or m44 is refused. On the same replica: m42 17/17, m41 43/43, m39 18/18.
+- **DB:** `tests/db/cycle12/m44-m45-live-person-feedback.sql` 36/36. A second apply of m44 or m45 is refused. On the same replica: m43 17/17, m41 43/43, m39 18/18.
 - **Server:** `person-feedback-http.test.ts` 5/5.
 - **Suites:** unit 676/677 (the auth-sign-in failure is pre-existing), central 228/228, contracts 13/13, parity PASS. Typecheck and lint are clean.
 - **e2e:**
@@ -104,7 +104,7 @@
   - DB test now 43/43.
 
 ## Phase 3 — download anytime (done, local)
-- **m45 `20261205130000_m45_package_reuse.sql`:** `eps_generate_version` reuses the newest queued, rendering or ready version that captured exactly this draft (same fingerprint and template). It runs under the same locks, is remembered under the caller's key, and never reuses a failed version.
+- **m46 `20261205180000_m46_package_reuse.sql`:** `eps_generate_version` reuses the newest queued, rendering or ready version that captured exactly this draft (same fingerprint and template). It runs under the same locks, is remembered under the caller's key, and never reuses a failed version.
 - **API:**
   - `POST /api/v1/presentation-series/{id}/packages {format: pdf|pptx|keynote}` (`apps/web/lib/package-http.ts`) answers `measuring` (fit job), `rendering` (render job), `ready` (content URL, plus a 90 s Storage link for PDF), `blocked` (reasons) or `failed`.
   - MCP tool `package_presentation`: 132 tools, parity PASS.
@@ -118,7 +118,7 @@
   - The Share dot and the popup show "Changed since last download".
   - The tours and glossary are updated.
 - **Evidence:**
-  - DB m45 5/5; second apply refused.
+  - DB m46 5/5; second apply refused.
   - Server `package-download.test.ts` 4/4; `presentation-http` 6/6.
   - Unit 680/681 (auth-sign-in pre-existing), central 228/228, contracts 13/13, parity PASS; typecheck and lint clean.
   - e2e: new `slide-editor-download.spec.ts` 3/3 (a real file for PDF, PowerPoint and Keynote, no tab navigation, blocked and definite errors).
@@ -133,13 +133,13 @@
 ## Phase 4 — project invitations (merged from cycle12/invite)
 - Details: `tracking/handoffs/2026-12-05-cycle12-invitations.md`.
 - **Migrations** (local only):
-  - m46 `20261205140000`: invitations, membership role/expiry/source, the expiry predicate in every membership reader, principal kind, the `org_domain_auto_project_access` setting.
-  - m46b `20261205141000`: externals limited to their projects' talent; library operations closed with `LIBRARY_UNAVAILABLE`; the `client_access` fix.
-- **Deviation:** externals hold `cast.read` (the workspace review needs it). The library stays closed to them through m46b.
+  - m47 `20261205190000`: invitations, membership role/expiry/source, the expiry predicate in every membership reader, principal kind, the `org_domain_auto_project_access` setting.
+  - m47b `20261205191000`: externals limited to their projects' talent; library operations closed with `LIBRARY_UNAVAILABLE`; the `client_access` fix.
+- **Deviation:** externals hold `cast.read` (the workspace review needs it). The library stays closed to them through m47b.
 - **Share popup:** a new "Invite to the project" tile opens the Members panel; it is also in Project settings → Project & logos.
 - **Merge:** generated contracts were rebuilt by running the share script, then the invitations script, then `generate_runtime_contracts.py`. Parity PASS with 140 tools.
-- **Combined replica** (m42 → m46b in order):
-  - m42 17, m43/44 43, m45 5, m46 71, m46b 27, m41 43, m39 18.
+- **Combined replica** (m43 → m47b in order):
+  - m43 17, m44/44 43, m46 5, m47 71, m47b 27, m41 43, m39 18.
 - **Combined gates:** unit 685/686 (auth-sign-in pre-existing), central 228/228, contracts 13/13; typecheck and lint clean.
 - **e2e:** invitations, slide-editor, guest, home and workspace-tour 103/103.
 
@@ -161,16 +161,16 @@
 - **Branch:** `cycle12/share-live-invite`. All five phases are built and merged locally.
 - **Not done:** nothing is pushed, deployed or applied to a cloud database.
 - **Migrations** (local replica only), applied in this order after the live history:
-  1. m42 `20261205100000`
-  2. m43 `20261205110000`
-  3. m44 `20261205120000`
-  4. m45 `20261205130000`
-  5. m46 `20261205140000`
-  6. m46b `20261205141000`
+  1. m43 `20261205150000`
+  2. m44 `20261205160000`
+  3. m45 `20261205170000`
+  4. m46 `20261205180000`
+  5. m47 `20261205190000`
+  6. m47b `20261205191000`
   - Replica script: `development/cycle12/replica-reset.sh <container>`.
 - **ASSUMED (owner to confirm):**
   - Availability meaning: ask, then the team answers.
-  - Externals see only their projects' talent (they hold `cast.read`; m46b closes the library).
+  - Externals see only their projects' talent (they hold `cast.read`; m47b closes the library).
   - Keynote is a `.pptx` tuned for Keynote.
   - Likes and Dislikes only; old Maybe is shown to staff.
   - New links default to private feedback.
@@ -190,7 +190,7 @@
   - The live database grant `extensions` USAGE for `eps_guest_owner`: confirm read-only (the replica lacks it).
   - Email sign-in for invitees on staging (Supabase email link).
 - **Next exact action:** the owner reviews this branch on a preview URL. On approval:
-  1. Apply m42 → m46b to the cloud in order, with release authorization.
+  1. Apply m43 → m47b to the cloud in order, with release authorization.
   2. Deploy web: staging with `APP_BASE_URL`, then the slides preview.
   3. Run the hosted checks above.
 - **Phase 3 review fixes (independent review of 50f4ab04):**
@@ -199,4 +199,25 @@
   - "Changed since last download" compares content fingerprints (edits to other lanes or the client record no longer count), refreshes after each download, and skips failed versions.
   - A download retries automatically when the slides change mid-package.
   - The browser keeps a single copy of the file for the hash check.
-  - Results: DB m45 7/7, package 5/5, e2e workspace-bar, download and lanes 16/16.
+  - Results: DB m46 7/7, package 5/5, e2e workspace-bar, download and lanes 16/16.
+
+## Release prep (2026-12-05) — merged cycle11 folders, migrations renumbered
+- **Why renumbered:** `cycle11/slide-editor` released `m42_project_folders` (`20261205120000`) live as history 85. That collided with this branch's numbering and timestamps.
+- **Merge:** `cycle11/slide-editor` @ c43b72cb was merged in. Source conflicts were unions (folders + members). Contracts were rebuilt by running the folders, share and invitations scripts in that order. Parity PASS, 145 tools.
+- **Renumbered**, labels and DB tests included:
+
+  | Migration | Timestamp |
+  |---|---|
+  | m43 guest sessions | `20261205150000` |
+  | m44 live snapshots/person feedback | `20261205160000` |
+  | m45 live links/person operations | `20261205170000` |
+  | m46 package reuse | `20261205180000` |
+  | m47 invitations | `20261205190000` |
+  | m47b library isolation | `20261205191000` |
+
+- **Replica** (m35 + every later migration, including m42 folders):
+  - m43 17, m44/45 43, m46 7, m47 71, m47b 27;
+  - m42 folders, m41 43, m40 20 and m39 18 still pass.
+- **Gates:** typecheck and lint clean; unit 703/704 (auth-sign-in pre-existing); central 228/228; contracts 13/13.
+- **e2e:** slide-editor, guest, invitations, home and folders 109/109.
+- **Live read-only check:** history 85 at 20261205120000; `eps_guest_owner` has `extensions` USAGE; the guest gateway is enabled with TTL 3600.

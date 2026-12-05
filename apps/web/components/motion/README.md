@@ -31,6 +31,11 @@ Owner decision (2026-11-19): motion should be **expressive but purposeful**. Eve
     - the current project crumb glints green on hover only.
 
     All of it is off under reduced motion.
+  - Scoped exception (owner request, 2026-12-05, Projects as folders): `projects/ProjectFolder.tsx` ports React Bits `Folder` (flap mode, solid variant) to CSS transforms, with no new dependency and no vendored source.
+    - Hover or focus opens the flap, and up to three papers (saved presentations) rise and fan out. The paper under the pointer lifts. The folder tilts a few degrees toward a mouse pointer.
+    - While searching, a matching folder comes forward with one soft ring pulse, and its matching papers rise higher with an up arrow that bobs twice. Other folders dim in place.
+    - Only `transform`, `opacity` and `filter` animate. Order changes use `RevealItem layout="position"`.
+    - Off under reduced motion: no tilt, pulse or bobbing; states change at once and highlights stay as outlines.
 - Bounce on content. A small overshoot is fine only on a toggle knob or a toast.
 - Animating `width`, `height`, `top` or `left` directly. Use Motion `layout` instead, which works by transform.
 - Hiding content before script runs. Every entrance must start from rendered content.

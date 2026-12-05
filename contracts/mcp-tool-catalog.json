@@ -23577,7 +23577,7 @@
               },
               "org_domain_auto_project_access": {
                 "type": "boolean",
-                "description": "m46: true = confirmed organisation-domain members join every project automatically; false stops new automatic memberships (existing ones stay)."
+                "description": "m47: true = confirmed organisation-domain members join every project automatically; false stops new automatic memberships (existing ones stay)."
               }
             },
             "required": [
@@ -23688,7 +23688,7 @@
               },
               "org_domain_auto_project_access": {
                 "type": "boolean",
-                "description": "m46: true = confirmed organisation-domain members join every project automatically; false stops new automatic memberships (existing ones stay)."
+                "description": "m47: true = confirmed organisation-domain members join every project automatically; false stops new automatic memberships (existing ones stay)."
               }
             },
             "required": [
@@ -23766,7 +23766,7 @@
               },
               "org_domain_auto_project_access": {
                 "type": "boolean",
-                "description": "m46: true = confirmed organisation-domain members join every project automatically; false stops new automatic memberships (existing ones stay)."
+                "description": "m47: true = confirmed organisation-domain members join every project automatically; false stops new automatic memberships (existing ones stay)."
               }
             },
             "required": [
@@ -39250,6 +39250,1611 @@
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_project_folders",
+      "description": "List project folders. Projects as folders for the Projects page: each project with its team-wide folder display (colour, pin, group, order, Studio archive) and its papers (up to six saved presentations). Ordered pinned first, then saved order. q also matches presentation titles and returns matched_presentation_ids. Same visibility as list_projects.",
+      "operationId": "list_project_folders",
+      "http": {
+        "method": "GET",
+        "path": "/project-folders"
+      },
+      "capability": "projects.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "q": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Matches project name, client name or a saved presentation title."
+          },
+          "view": {
+            "type": "string",
+            "enum": [
+              "active",
+              "archived"
+            ],
+            "description": "active (default) or archived folders."
+          },
+          "group_id": {
+            "$ref": "#/$defs/Id",
+            "description": "List inside this group folder; omitted = top level."
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "group",
+              "all"
+            ],
+            "description": "all searches the top level and every group."
+          },
+          "cursor": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,5}$",
+            "description": "next_cursor of the previous page."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          }
+        },
+        "required": [],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ProjectFolderItem"
+            }
+          },
+          "page": {
+            "$ref": "#/$defs/Page"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data",
+          "page"
+        ],
+        "$defs": {
+          "FolderColor": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "green",
+              "mint",
+              "sky",
+              "violet",
+              "rose",
+              "amber",
+              "ink"
+            ],
+            "description": "Folder palette key."
+          },
+          "FolderPresentation": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "title": {
+                "type": "string"
+              },
+              "output_type": {
+                "type": "string",
+                "enum": [
+                  "selection",
+                  "shortlist",
+                  "final"
+                ]
+              },
+              "latest_ready_version_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "latest_ready_version_no": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "output_type",
+              "latest_ready_version_id",
+              "latest_ready_version_no",
+              "updated_at"
+            ],
+            "description": "A saved presentation series shown as a paper in the folder."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "NullableText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "Page": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "next_cursor": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "next_cursor"
+            ]
+          },
+          "ProjectFolderItem": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              },
+              "client_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "client_name": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "client_logo_asset_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "$ref": "#/$defs/RowVersion"
+              },
+              "client_row_version": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/RowVersion"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "casting_workspace_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "can_edit": {
+                "type": "boolean"
+              },
+              "presentation_type": {
+                "type": "string",
+                "enum": [
+                  "casting",
+                  "wardrobe",
+                  "art_direction",
+                  "storyboard",
+                  "vehicles_animals",
+                  "fitting",
+                  "pre_ppm",
+                  "ppm",
+                  "production_documents"
+                ]
+              },
+              "folder": {
+                "$ref": "#/$defs/ProjectFolderState"
+              },
+              "workspace_updated_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When the casting workspace last changed (null without a workspace)."
+              },
+              "presentations": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "$ref": "#/$defs/FolderPresentation"
+                },
+                "description": "The papers: up to six saved presentation series of the casting workspace, search matches first, then newest."
+              },
+              "presentation_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "matched_presentation_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Id"
+                },
+                "description": "Series whose title matches q (empty without a search)."
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "client_id",
+              "client_name",
+              "client_logo_asset_id",
+              "row_version",
+              "client_row_version",
+              "casting_workspace_id",
+              "can_edit",
+              "folder",
+              "workspace_updated_at",
+              "presentations",
+              "presentation_count",
+              "matched_presentation_ids"
+            ],
+            "description": "A project as a folder: the canonical project plus its team-wide folder display and its saved presentations."
+          },
+          "ProjectFolderState": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "color_key": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/FolderColor"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "null = default look."
+              },
+              "pinned": {
+                "type": "boolean"
+              },
+              "pinned_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "archived": {
+                "type": "boolean",
+                "description": "Archived in Studio (restorable); the canonical project is unchanged."
+              },
+              "archived_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "group_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Group folder; null = top level."
+              },
+              "sort_key": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "0 before the first save; send it with the next folder change."
+              }
+            },
+            "required": [
+              "color_key",
+              "pinned",
+              "pinned_at",
+              "archived",
+              "archived_at",
+              "group_id",
+              "sort_key",
+              "row_version"
+            ],
+            "description": "Team-wide display of a project on the Projects page."
+          },
+          "RowVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optimistic version from the last read of the mutated resource; stale write returns 409."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "update_project_folder",
+      "description": "Change a project folder. Colour, pin, archive or restore (Studio only, for everyone; never deletes the canonical project), move into a group folder or back to the top level, or move next to another folder (before_id/after_id). Needs write access to the project. Send the folder row_version (0 before its first save). Rename and client changes stay on update_project.",
+      "operationId": "update_project_folder",
+      "http": {
+        "method": "PATCH",
+        "path": "/projects/{project_id}/folder"
+      },
+      "capability": "projects.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          },
+          "body": {
+            "$ref": "#/$defs/ProjectFolderPatch"
+          }
+        },
+        "required": [
+          "project_id",
+          "idempotency_key",
+          "body"
+        ],
+        "$defs": {
+          "FolderColor": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "green",
+              "mint",
+              "sky",
+              "violet",
+              "rose",
+              "amber",
+              "ink"
+            ],
+            "description": "Folder palette key."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "ProjectFolderPatch": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "row_version": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "The folder row_version you read (0 before the first save); stale writes return 409."
+              },
+              "color_key": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/FolderColor"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "null returns to the default look."
+              },
+              "pinned": {
+                "type": "boolean"
+              },
+              "archived": {
+                "type": "boolean",
+                "description": "Archive in Studio for everyone, or restore. Never deletes the project."
+              },
+              "group_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Move into an active group folder; null = top level."
+              },
+              "before_id": {
+                "$ref": "#/$defs/Id",
+                "description": "Move next to this folder (it must be active and in the same place); the place is renumbered."
+              },
+              "after_id": {
+                "$ref": "#/$defs/Id",
+                "description": "Like before_id, but after it. Send one of the two."
+              }
+            },
+            "required": [
+              "row_version"
+            ],
+            "minProperties": 2,
+            "description": "Change how the project folder looks or where it sits."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/ProjectFolderItem"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "FolderColor": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "green",
+              "mint",
+              "sky",
+              "violet",
+              "rose",
+              "amber",
+              "ink"
+            ],
+            "description": "Folder palette key."
+          },
+          "FolderPresentation": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "title": {
+                "type": "string"
+              },
+              "output_type": {
+                "type": "string",
+                "enum": [
+                  "selection",
+                  "shortlist",
+                  "final"
+                ]
+              },
+              "latest_ready_version_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "latest_ready_version_no": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "output_type",
+              "latest_ready_version_id",
+              "latest_ready_version_no",
+              "updated_at"
+            ],
+            "description": "A saved presentation series shown as a paper in the folder."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "NullableText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ProjectFolderItem": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              },
+              "client_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "client_name": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "client_logo_asset_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "$ref": "#/$defs/RowVersion"
+              },
+              "client_row_version": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/RowVersion"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "casting_workspace_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "can_edit": {
+                "type": "boolean"
+              },
+              "presentation_type": {
+                "type": "string",
+                "enum": [
+                  "casting",
+                  "wardrobe",
+                  "art_direction",
+                  "storyboard",
+                  "vehicles_animals",
+                  "fitting",
+                  "pre_ppm",
+                  "ppm",
+                  "production_documents"
+                ]
+              },
+              "folder": {
+                "$ref": "#/$defs/ProjectFolderState"
+              },
+              "workspace_updated_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When the casting workspace last changed (null without a workspace)."
+              },
+              "presentations": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "$ref": "#/$defs/FolderPresentation"
+                },
+                "description": "The papers: up to six saved presentation series of the casting workspace, search matches first, then newest."
+              },
+              "presentation_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "matched_presentation_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Id"
+                },
+                "description": "Series whose title matches q (empty without a search)."
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "client_id",
+              "client_name",
+              "client_logo_asset_id",
+              "row_version",
+              "client_row_version",
+              "casting_workspace_id",
+              "can_edit",
+              "folder",
+              "workspace_updated_at",
+              "presentations",
+              "presentation_count",
+              "matched_presentation_ids"
+            ],
+            "description": "A project as a folder: the canonical project plus its team-wide folder display and its saved presentations."
+          },
+          "ProjectFolderState": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "color_key": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/FolderColor"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "null = default look."
+              },
+              "pinned": {
+                "type": "boolean"
+              },
+              "pinned_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "archived": {
+                "type": "boolean",
+                "description": "Archived in Studio (restorable); the canonical project is unchanged."
+              },
+              "archived_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "group_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Group folder; null = top level."
+              },
+              "sort_key": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "0 before the first save; send it with the next folder change."
+              }
+            },
+            "required": [
+              "color_key",
+              "pinned",
+              "pinned_at",
+              "archived",
+              "archived_at",
+              "group_id",
+              "sort_key",
+              "row_version"
+            ],
+            "description": "Team-wide display of a project on the Projects page."
+          },
+          "RowVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optimistic version from the last read of the mutated resource; stale write returns 409."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_project_groups",
+      "description": "List group folders. Team-wide group folders on the Projects page, in their saved order, each with its project count and up to six project names.",
+      "operationId": "list_project_groups",
+      "http": {
+        "method": "GET",
+        "path": "/project-groups"
+      },
+      "capability": "projects.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "view": {
+            "type": "string",
+            "enum": [
+              "active",
+              "archived"
+            ],
+            "description": "active (default) or archived groups."
+          }
+        },
+        "required": [],
+        "$defs": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ProjectGroup"
+            }
+          },
+          "page": {
+            "$ref": "#/$defs/Page"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data",
+          "page"
+        ],
+        "$defs": {
+          "FolderColor": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "green",
+              "mint",
+              "sky",
+              "violet",
+              "rose",
+              "amber",
+              "ink"
+            ],
+            "description": "Folder palette key."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "Page": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "next_cursor": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "next_cursor"
+            ]
+          },
+          "ProjectGroup": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "color_key": {
+                "$ref": "#/$defs/FolderColor"
+              },
+              "sort_key": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "archived": {
+                "type": "boolean"
+              },
+              "archived_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "project_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "projects": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/Id"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "description": "Up to six project names in folder order (the group folder papers)."
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "color_key",
+              "sort_key",
+              "archived",
+              "archived_at",
+              "row_version",
+              "updated_at",
+              "project_count",
+              "projects"
+            ],
+            "description": "A team-wide group folder on the Projects page."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "create_project_group",
+      "description": "Create a group folder. Creates a team-wide group folder at the end of the group list. Move projects into it with update_project_folder.",
+      "operationId": "create_project_group",
+      "http": {
+        "method": "POST",
+        "path": "/project-groups"
+      },
+      "capability": "projects.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          },
+          "body": {
+            "$ref": "#/$defs/ProjectGroupCreate"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "body"
+        ],
+        "$defs": {
+          "FolderColor": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "green",
+              "mint",
+              "sky",
+              "violet",
+              "rose",
+              "amber",
+              "ink"
+            ],
+            "description": "Folder palette key."
+          },
+          "ProjectGroupCreate": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "color_key": {
+                "$ref": "#/$defs/FolderColor"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "description": "Create a group folder (added at the end)."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/ProjectGroup"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "FolderColor": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "green",
+              "mint",
+              "sky",
+              "violet",
+              "rose",
+              "amber",
+              "ink"
+            ],
+            "description": "Folder palette key."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "ProjectGroup": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "color_key": {
+                "$ref": "#/$defs/FolderColor"
+              },
+              "sort_key": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "archived": {
+                "type": "boolean"
+              },
+              "archived_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "project_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "projects": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/Id"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "description": "Up to six project names in folder order (the group folder papers)."
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "color_key",
+              "sort_key",
+              "archived",
+              "archived_at",
+              "row_version",
+              "updated_at",
+              "project_count",
+              "projects"
+            ],
+            "description": "A team-wide group folder on the Projects page."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "update_project_group",
+      "description": "Change a group folder. Rename, recolour, move next to another group, or archive (its projects return to the top level) / restore. Send the group row_version.",
+      "operationId": "update_project_group",
+      "http": {
+        "method": "PATCH",
+        "path": "/project-groups/{group_id}"
+      },
+      "capability": "projects.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "group_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          },
+          "body": {
+            "$ref": "#/$defs/ProjectGroupPatch"
+          }
+        },
+        "required": [
+          "group_id",
+          "idempotency_key",
+          "body"
+        ],
+        "$defs": {
+          "FolderColor": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "green",
+              "mint",
+              "sky",
+              "violet",
+              "rose",
+              "amber",
+              "ink"
+            ],
+            "description": "Folder palette key."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "ProjectGroupPatch": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "row_version": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "The group row_version you read; stale writes return 409."
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "color_key": {
+                "$ref": "#/$defs/FolderColor"
+              },
+              "archived": {
+                "type": "boolean",
+                "description": "Archive the group (its projects return to the top level) or restore it."
+              },
+              "before_id": {
+                "$ref": "#/$defs/Id",
+                "description": "Move next to this folder (it must be active and in the same place); the place is renumbered."
+              },
+              "after_id": {
+                "$ref": "#/$defs/Id",
+                "description": "Like before_id, but after it. Send one of the two."
+              }
+            },
+            "required": [
+              "row_version"
+            ],
+            "minProperties": 2,
+            "description": "Rename, recolour, archive or move a group folder."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/ProjectGroup"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "FolderColor": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "green",
+              "mint",
+              "sky",
+              "violet",
+              "rose",
+              "amber",
+              "ink"
+            ],
+            "description": "Folder palette key."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "ProjectGroup": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "color_key": {
+                "$ref": "#/$defs/FolderColor"
+              },
+              "sort_key": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "archived": {
+                "type": "boolean"
+              },
+              "archived_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "project_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "projects": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/Id"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "description": "Up to six project names in folder order (the group folder papers)."
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "color_key",
+              "sort_key",
+              "archived",
+              "archived_at",
+              "row_version",
+              "updated_at",
+              "project_count",
+              "projects"
+            ],
+            "description": "A team-wide group folder on the Projects page."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": false
       }

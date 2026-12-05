@@ -50,7 +50,7 @@ export function ProjectSheet({ project, logos, onProjectSaved }: { project: Proj
       <header className="project-logos-head"><span className="project-logos-mark" aria-hidden="true" /><div><h2 id="project-logos-heading">Cover logos</h2><p>Agency in the lower left, client in the lower right of the cover.</p></div></header>
       <div className="logo-card-pair">{logos('agency')}{logos('client')}</div>
     </section>
-    {/* m46: who can open this project, their roles and when their access ends. */}
+    {/* m47: who can open this project, their roles and when their access ends. */}
     {central && <ProjectMembers projectId={project.id} />}</div>;
 }
 /** Both logo cards for a workspace. */

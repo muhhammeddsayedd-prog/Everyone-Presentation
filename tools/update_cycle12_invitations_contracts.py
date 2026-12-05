@@ -1,4 +1,4 @@
-"""Cycle 12 phase 4: project members and invitations (m46). Source generation only; idempotent.
+"""Cycle 12 phase 4: project members and invitations (m47). Source generation only; idempotent.
 
   invite_to_project          POST   /projects/{project_id}/invitations             projects.read  invite by email (copy-once link)
   list_project_members       GET    /projects/{project_id}/members                 projects.read  members + pending invitations
@@ -10,7 +10,7 @@
   accept_project_invitation  POST   /invitations/accept                            projects.read  accept with the link token (UI: any signed-in user)
   (not MCP) lookup_project_invitation GET /invitations/lookup                      none           accept-page preview, token in X-Invite-Token
 
-Manager/inviter/email rules are enforced by central SQL, so the catalogue gate is projects.read. Also adds the m46
+Manager/inviter/email rules are enforced by central SQL, so the catalogue gate is projects.read. Also adds the m47
 org_domain_auto_project_access switch to the Settings schemas. Writes send an Idempotency-Key.
 
 Run with an interpreter that has PyYAML (the main checkout's .venv-skills), then:
@@ -114,7 +114,7 @@ path = ROOT / 'contracts/openapi.yaml'
 api = yaml.safe_load(path.read_text(encoding='utf-8'))
 schemas = api['components']['schemas']
 schemas.update(plain(SCHEMAS))
-AUTO = {'type': 'boolean', 'description': 'm46: true = confirmed organisation-domain members join every project automatically; false stops new automatic memberships (existing ones stay).'}
+AUTO = {'type': 'boolean', 'description': 'm47: true = confirmed organisation-domain members join every project automatically; false stops new automatic memberships (existing ones stay).'}
 for name in ['Settings', 'SettingsPatch']:
     schemas[name]['properties']['org_domain_auto_project_access'] = plain(AUTO)
 template = api['paths']['/workspaces/{workspace_id}/scenes']['post']
@@ -200,7 +200,7 @@ for name, method, route, params, summary, description, data, body, code in OPS:
                              'capability': 'projects.read', 'inputSchema': input_schema, 'outputSchema': output_schema,
                              'annotations': {'readOnlyHint': read, 'destructiveHint': name in ('revoke_project_member', 'revoke_project_invitation'),
                                              'idempotentHint': read, 'openWorldHint': False}})
-# Tools that already carry the Settings schemas get the m46 field too.
+# Tools that already carry the Settings schemas get the m47 field too.
 for tool in catalog['tools']:
     for side in ['inputSchema', 'outputSchema']:
         for definition in list(tool[side].get('$defs', {})):

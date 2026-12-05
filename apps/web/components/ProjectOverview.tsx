@@ -45,7 +45,7 @@ export function ProjectOverview({ projectId, actor, onDirtyChange }: { projectId
         {(['Wardrobe', 'Art direction', 'Storyboard'] as const).filter(name => name !== label).map(name => <article key={name} className="module-card module-card-planned" aria-label={`${name} · Planned`}><header><span className="quick-action-icon"><Icon name="layers" /></span><div><h3>{name}</h3><p>Planned module</p></div></header><p className="small muted">Not available yet. Nothing is generated for this module.</p></article>)}
       </div>
     </section>
-    {/* m46: who can open this project. Hidden when the members service is not available (fixture mode). */}
+    {/* m47: who can open this project. Hidden when the members service is not available (fixture mode). */}
     {central && <ProjectMembers projectId={project.id} />}
   </PageFrame>;
 }

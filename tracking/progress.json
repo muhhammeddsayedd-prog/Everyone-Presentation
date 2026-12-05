@@ -16674,10 +16674,10 @@
       "1_guest_link": {
         "status": "implemented_unverified",
         "migrations": [
-          "supabase/migrations/20261205100000_m42_guest_sliding_sessions.sql (local replica only)"
+          "supabase/migrations/20261205150000_m43_guest_sliding_sessions.sql (local replica only)"
         ],
         "tests": {
-          "db_m42": "13/13",
+          "db_m43": "13/13",
           "guest_http": "11/11",
           "guest_portrait_assets": "3/3",
           "e2e_guest": "9/9",
@@ -16688,11 +16688,11 @@
       "2_feedback_live_link": {
         "status": "implemented_unverified",
         "migrations": [
-          "supabase/migrations/20261205110000_m43_live_snapshots_person_feedback.sql (local replica only)",
-          "supabase/migrations/20261205120000_m44_live_links_person_operations.sql (local replica only)"
+          "supabase/migrations/20261205160000_m44_live_snapshots_person_feedback.sql (local replica only)",
+          "supabase/migrations/20261205170000_m45_live_links_person_operations.sql (local replica only)"
         ],
         "tests": {
-          "db_m43_m44": "36/36",
+          "db_m44_m45": "36/36",
           "person_feedback_http": "5/5",
           "unit": "676/677 (auth-sign-in pre-existing)",
           "central": "228/228",
@@ -16705,10 +16705,10 @@
       "3_packaging": {
         "status": "implemented_unverified",
         "migrations": [
-          "supabase/migrations/20261205130000_m45_package_reuse.sql (local replica only)"
+          "supabase/migrations/20261205180000_m46_package_reuse.sql (local replica only)"
         ],
         "tests": {
-          "db_m45": "5/5",
+          "db_m46": "5/5",
           "package_download": "4/4",
           "unit": "680/681 (auth-sign-in pre-existing)",
           "central": "228/228",
@@ -16723,12 +16723,12 @@
         "status": "implemented_unverified",
         "branch": "cycle12/invite (merged 1f1163e6)",
         "migrations": [
-          "supabase/migrations/20261205140000_m46_project_invitations.sql (local replica only)",
-          "supabase/migrations/20261205141000_m46b_external_library_isolation.sql (local replica only)"
+          "supabase/migrations/20261205190000_m47_project_invitations.sql (local replica only)",
+          "supabase/migrations/20261205191000_m47b_external_library_isolation.sql (local replica only)"
         ],
         "tests": {
-          "db_m46": "71",
-          "db_m46b": "27",
+          "db_m47": "71",
+          "db_m47b": "27",
           "e2e": "103/103 incl. project-invitations-ui",
           "parity": "PASS (140 tools)"
         },

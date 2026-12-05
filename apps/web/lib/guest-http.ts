@@ -114,7 +114,7 @@ export async function handleGuestReviewRequest(request: Request, s: string[], se
   const emit = (value: unknown, status = 200) => Response.json({ request_id: context.requestId, data: value }, { status, headers: PRIVATE_HEADERS });
   if (s[0] === 'review' && s.length === 2 && (s[1] === 'open' || s[1] === 'reopen') && method === 'POST') {
     parameters(request, []); authorizeOrigin(request, options.origin, s[1] === 'reopen', browserMode); await readBoundedBody(request, 0);
-    // Reopen (m42): a browser whose session ended opens the same link again from its HttpOnly reopen cookie, so the raw
+    // Reopen (m43): a browser whose session ended opens the same link again from its HttpOnly reopen cookie, so the raw
     // link token never sits in page-readable storage. A revoked, rotated or expired link refuses both.
     const previous = s[1] === 'reopen' ? contextId(request.headers.get('x-review-context')) : null;
     if (previous && !browserMode) invalid();
@@ -162,7 +162,7 @@ export async function handleGuestReviewRequest(request: Request, s: string[], se
   }
   if (s.length === 2) {
     if (method === 'GET' && s[1] === 'session') {
-      // Sessions slide forward on use (m42): a cookie session gets its cookie renewed to the new expiry.
+      // Sessions slide forward on use (m43): a cookie session gets its cookie renewed to the new expiry.
       const access = await service.getSession(auth.credential); const response = emit(browserAccess(access));
       if (auth.cookie) response.headers.set('Set-Cookie', cookie(guestSessionCookieName(access.guest_session_id), auth.credential, '/api/v1/review', access.expires_at, options.origin));
       return response;

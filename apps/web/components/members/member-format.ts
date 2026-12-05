@@ -1,6 +1,6 @@
 import type { MemberRole } from '../../../../packages/domain/src/members-types';
 
-/* Shared wording and date helpers for the members panel, the invite form and the accept page (m46). */
+/* Shared wording and date helpers for the members panel, the invite form and the accept page (m47). */
 
 export const ROLE_LABEL: Record<MemberRole, string> = { viewer: 'Viewer', editor: 'Editor', manager: 'Manager' };
 export const ROLE_HINT: Record<MemberRole, string> = {

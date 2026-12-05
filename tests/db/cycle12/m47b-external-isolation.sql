@@ -1,16 +1,16 @@
--- m46b external library isolation and the client_access fix. An external (invited guest) sees only candidates in the
+-- m47b external library isolation and the client_access fix. An external (invited guest) sees only candidates in the
 -- pools of their invited projects plus their own unpooled uploads, in every owner role (fail closed); library search,
 -- facets, filter options, role fits, filter suggestions and adding from the library raise LIBRARY_UNAVAILABLE; expiry
 -- removes even linked candidates; internal staff and no-user (system) contexts are unchanged; client names require a
 -- client membership or a live project membership. Synthetic users only. Runs as supabase_admin on the disposable replica
--- after m46b; one transaction, rolled back; the last line is one JSON result.
+-- after m47b; one transaction, rolled back; the last line is one JSON result.
 \set ON_ERROR_STOP on
 begin;
 set local search_path='';
-create temp table m46b_result(key text primary key,value jsonb not null);
+create temp table m47b_result(key text primary key,value jsonb not null);
 create function pg_temp.ok(p_key text,p_condition boolean,p_detail jsonb default null) returns void language plpgsql as $$begin
- if p_condition is distinct from true then raise exception 'M46B_CHECK_FAILED:% %',p_key,coalesce(p_detail::text,'');end if;
- insert into m46b_result values(p_key,coalesce(p_detail,'true'::jsonb)) on conflict(key) do update set value=excluded.value;
+ if p_condition is distinct from true then raise exception 'M47B_CHECK_FAILED:% %',p_key,coalesce(p_detail::text,'');end if;
+ insert into m47b_result values(p_key,coalesce(p_detail,'true'::jsonb)) on conflict(key) do update set value=excluded.value;
 end$$;
 create function pg_temp.as_role(p_role text,p_user uuid,p_sql text) returns jsonb language plpgsql as $$declare r jsonb;begin
  if p_user is not null then
@@ -32,17 +32,17 @@ end$$;
 
 set local session_replication_role=replica;
 insert into auth.users(id,instance_id,aud,role,email,email_confirmed_at) values
- ('c46d0000-0000-4000-8000-0000000000a1','00000000-0000-0000-0000-000000000000','authenticated','authenticated','m46b-staff@everyone.film',now()),
- ('c46d0000-0000-4000-8000-0000000000a2','00000000-0000-0000-0000-000000000000','authenticated','authenticated','m46b-guest@example.invalid',now()),
- ('c46d0000-0000-4000-8000-0000000000a3','00000000-0000-0000-0000-000000000000','authenticated','authenticated','m46b-legacy@example.invalid',now());
+ ('c46d0000-0000-4000-8000-0000000000a1','00000000-0000-0000-0000-000000000000','authenticated','authenticated','m47b-staff@everyone.film',now()),
+ ('c46d0000-0000-4000-8000-0000000000a2','00000000-0000-0000-0000-000000000000','authenticated','authenticated','m47b-guest@example.invalid',now()),
+ ('c46d0000-0000-4000-8000-0000000000a3','00000000-0000-0000-0000-000000000000','authenticated','authenticated','m47b-legacy@example.invalid',now());
 insert into eps.org_members(principal_id,domain,capabilities_granted) values('c46d0000-0000-4000-8000-0000000000a1','everyone.film','{}');
 insert into eps.external_principals(principal_id,first_invitation_id) values('c46d0000-0000-4000-8000-0000000000a2',gen_random_uuid());
 insert into public.app_capability_grants(principal_id,capability) select u,c from
  (values('c46d0000-0000-4000-8000-0000000000a1'::uuid),('c46d0000-0000-4000-8000-0000000000a2'::uuid))v(u),unnest(eps.external_capabilities())c;
 insert into public.app_capability_grants(principal_id,capability) values('c46d0000-0000-4000-8000-0000000000a3','projects.read');
-insert into public.clients(id,name) values('c46e0000-0000-4000-8000-0000000000e1','M46B Client One'),('c46e0000-0000-4000-8000-0000000000e2','M46B Client Two');
-insert into public.projects(id,name,client_id) values('c46f0000-0000-4000-8000-0000000000f1','M46B Guest Project','c46e0000-0000-4000-8000-0000000000e1'),
- ('c46f0000-0000-4000-8000-0000000000f2','M46B Staff Project','c46e0000-0000-4000-8000-0000000000e2');
+insert into public.clients(id,name) values('c46e0000-0000-4000-8000-0000000000e1','M47B Client One'),('c46e0000-0000-4000-8000-0000000000e2','M47B Client Two');
+insert into public.projects(id,name,client_id) values('c46f0000-0000-4000-8000-0000000000f1','M47B Guest Project','c46e0000-0000-4000-8000-0000000000e1'),
+ ('c46f0000-0000-4000-8000-0000000000f2','M47B Staff Project','c46e0000-0000-4000-8000-0000000000e2');
 insert into eps.workspaces(id,project_id) values('c4600000-0000-4000-8000-0000000000d1','c46f0000-0000-4000-8000-0000000000f1'),
  ('c4600000-0000-4000-8000-0000000000d2','c46f0000-0000-4000-8000-0000000000f2');
 insert into public.project_memberships(project_id,principal_id,can_write,active,role,source) values
@@ -50,7 +50,7 @@ insert into public.project_memberships(project_id,principal_id,can_write,active,
  ('c46f0000-0000-4000-8000-0000000000f2','c46d0000-0000-4000-8000-0000000000a1',true,true,'editor','domain'),
  ('c46f0000-0000-4000-8000-0000000000f1','c46d0000-0000-4000-8000-0000000000a2',true,true,'editor','invitation');
 insert into eps.candidates(id,casting_id,facts,source_kind,created_by)
-select ('c4610000-0000-4000-8000-00000000000'||n)::uuid,'M46B-'||label,jsonb_build_object('name','Synthetic '||label,'casting_id','M46B-'||label),'manual',
+select ('c4610000-0000-4000-8000-00000000000'||n)::uuid,'M47B-'||label,jsonb_build_object('name','Synthetic '||label,'casting_id','M47B-'||label),'manual',
  case when label='OWN'then'c46d0000-0000-4000-8000-0000000000a2'::uuid else'c46d0000-0000-4000-8000-0000000000a1'::uuid end
 from(values(1,'LINKED'),(2,'LIBRARY'),(3,'OWN'),(4,'STAFFPOOL'))v(n,label);
 insert into eps.workspace_candidates(workspace_id,candidate_id) values
@@ -66,13 +66,13 @@ begin
  -- Row visibility in every user-facing owner role.
  foreach role_name in array array['eps_cast_owner','eps_review_owner','eps_profile_owner','eps_appearance_owner','eps_merge_owner','eps_candidate_upload_owner','eps_casting_owner']loop
   v:=pg_temp.visible(role_name,guest);
-  perform pg_temp.ok('guest_rows_'||role_name,not('M46B-LIBRARY'=any(v))and not('M46B-STAFFPOOL'=any(v))
-   and(role_name='eps_casting_owner'or v@>array['M46B-LINKED']),to_jsonb(v));
+  perform pg_temp.ok('guest_rows_'||role_name,not('M47B-LIBRARY'=any(v))and not('M47B-STAFFPOOL'=any(v))
+   and(role_name='eps_casting_owner'or v@>array['M47B-LINKED']),to_jsonb(v));
  end loop;
  v:=pg_temp.visible('eps_cast_owner',guest);
- perform pg_temp.ok('guest_sees_linked_and_own',v=array['M46B-LINKED','M46B-OWN'],to_jsonb(v));
+ perform pg_temp.ok('guest_sees_linked_and_own',v=array['M47B-LINKED','M47B-OWN'],to_jsonb(v));
  v:=pg_temp.visible('eps_cast_owner',staff);
- perform pg_temp.ok('staff_sees_library',v=array['M46B-LIBRARY','M46B-LINKED','M46B-OWN','M46B-STAFFPOOL'],to_jsonb(v));
+ perform pg_temp.ok('staff_sees_library',v=array['M47B-LIBRARY','M47B-LINKED','M47B-OWN','M47B-STAFFPOOL'],to_jsonb(v));
  v:=pg_temp.visible('eps_review_stage_owner',null);
  perform pg_temp.ok('system_context_unchanged',cardinality(v)=4,to_jsonb(v));
 
@@ -84,7 +84,7 @@ begin
  e:=pg_temp.err(guest,format($$select public.eps_candidate_role_fits(%L,jsonb_build_object('candidate_ids',jsonb_build_array(%L)))$$,gen_random_uuid(),linked));
  perform pg_temp.ok('role_fits_closed',e='LIBRARY_UNAVAILABLE',to_jsonb(e));
  e:=pg_temp.err(guest,format($$select public.eps_suggest_candidate_filters(%L)$$,gen_random_uuid()));perform pg_temp.ok('suggest_filters_closed',e='LIBRARY_UNAVAILABLE',to_jsonb(e));
- e:=pg_temp.err(guest,format($$select public.eps_add_workspace_candidate(%L,jsonb_build_object('candidate_id',%L),'m46b-key-add-000001')$$,ws,library));
+ e:=pg_temp.err(guest,format($$select public.eps_add_workspace_candidate(%L,jsonb_build_object('candidate_id',%L),'m47b-key-add-000001')$$,ws,library));
  perform pg_temp.ok('add_from_library_closed',e='LIBRARY_UNAVAILABLE',to_jsonb(e));
  e:=pg_temp.err(guest,format($$select public.eps_get_candidate(%L)$$,library));perform pg_temp.ok('get_library_candidate_hidden',e='RESOURCE_NOT_FOUND',to_jsonb(e));
  e:=pg_temp.err(guest,format($$select public.eps_get_candidate_profile(%L)$$,library));perform pg_temp.ok('profile_library_hidden',e='RESOURCE_NOT_FOUND',to_jsonb(e));
@@ -95,20 +95,20 @@ begin
  update public.project_memberships set expires_at=now()-interval'1 second' where principal_id=guest;
  set local session_replication_role=origin;
  v:=pg_temp.visible('eps_cast_owner',guest);
- perform pg_temp.ok('expired_guest_sees_only_own_upload',v=array['M46B-OWN'],to_jsonb(v));
+ perform pg_temp.ok('expired_guest_sees_only_own_upload',v=array['M47B-OWN'],to_jsonb(v));
 
  -- client_access: a live project membership or a client membership; the "any project" branch is gone.
- r:=pg_temp.as_user(guest,$$select coalesce(jsonb_agg(name order by name),'[]') from public.clients where name like 'M46B%'$$);
+ r:=pg_temp.as_user(guest,$$select coalesce(jsonb_agg(name order by name),'[]') from public.clients where name like 'M47B%'$$);
  perform pg_temp.ok('expired_guest_no_clients',r='[]'::jsonb,r);
  set local session_replication_role=replica;
  update public.project_memberships set expires_at=null where principal_id=guest;
  set local session_replication_role=origin;
- r:=pg_temp.as_user(guest,$$select coalesce(jsonb_agg(name order by name),'[]') from public.clients where name like 'M46B%'$$);
- perform pg_temp.ok('guest_sees_own_client',r='["M46B Client One"]'::jsonb,r);
- r:=pg_temp.as_user(legacy,$$select coalesce(jsonb_agg(name order by name),'[]') from public.clients where name like 'M46B%'$$);
+ r:=pg_temp.as_user(guest,$$select coalesce(jsonb_agg(name order by name),'[]') from public.clients where name like 'M47B%'$$);
+ perform pg_temp.ok('guest_sees_own_client',r='["M47B Client One"]'::jsonb,r);
+ r:=pg_temp.as_user(legacy,$$select coalesce(jsonb_agg(name order by name),'[]') from public.clients where name like 'M47B%'$$);
  perform pg_temp.ok('no_membership_no_clients',r='[]'::jsonb,r);
- r:=pg_temp.as_user(staff,$$select coalesce(jsonb_agg(name order by name),'[]') from public.clients where name like 'M46B%'$$);
- perform pg_temp.ok('staff_project_clients',r='["M46B Client One","M46B Client Two"]'::jsonb,r);
+ r:=pg_temp.as_user(staff,$$select coalesce(jsonb_agg(name order by name),'[]') from public.clients where name like 'M47B%'$$);
+ perform pg_temp.ok('staff_project_clients',r='["M47B Client One","M47B Client Two"]'::jsonb,r);
 
  -- Scan: every candidate read policy outside the member owner carries the isolation predicate.
  select coalesce(jsonb_agg(c.relname||'.'||p.polname),'[]')into bad from pg_policy p join pg_class c on c.oid=p.polrelid join pg_namespace n on n.oid=c.relnamespace
@@ -118,5 +118,5 @@ begin
  perform pg_temp.ok('scan_candidate_policies',bad='[]'::jsonb,bad);
 end$t$;
 
-select jsonb_build_object('m46b',jsonb_object_agg(key,value order by key),'checks',count(*)) from m46b_result;
+select jsonb_build_object('m47b',jsonb_object_agg(key,value order by key),'checks',count(*)) from m47b_result;
 rollback;

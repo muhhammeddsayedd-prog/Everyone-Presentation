@@ -28,6 +28,8 @@ export function useLiveSearch(input: string, delay = LIVE_SEARCH_DELAY_MS): { te
   return { term, typing: term !== next };
 }
 
+/** One stable empty list before the first page arrives, so callers can compare results by identity. */
+const NO_ITEMS: readonly never[] = [];
 type Settled<T> = { key: string; revision: number; items: T[]; next: string | null; error: string };
 export type LiveResults<T> = {
   items: T[]; next: string | null; error: string;
@@ -69,7 +71,7 @@ export function useLiveResults<T>(key: string | null, load: (cursor: string | nu
     } finally { if (request.isCurrent()) setLoadingMore(false); }
   }, [settled, loading, loadingMore, key, requests]);
   const reload = useCallback(() => setRevision(value => value + 1), []);
-  return { items: settled?.items ?? [], next: loading ? null : settled?.next ?? null, error: settled?.error ?? '', loading, initial: settled === null, loadingMore, loadMore, reload };
+  return { items: settled?.items ?? (NO_ITEMS as unknown as T[]), next: loading ? null : settled?.next ?? null, error: settled?.error ?? '', loading, initial: settled === null, loadingMore, loadMore, reload };
 }
 
 type SearchFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & {

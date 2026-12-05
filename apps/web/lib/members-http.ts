@@ -2,7 +2,7 @@ import { DomainError, parseAcceptInput, parseInviteCreate, parseInviteToken, par
   type MemberOperations, type MutationContext } from '@eps/domain';
 import { failure, json, readJson } from './http';
 
-/* Project members and invitations (m46) under /api/v1. The same handler serves the signed-in HTTP route and MCP.
+/* Project members and invitations (m47) under /api/v1. The same handler serves the signed-in HTTP route and MCP.
      POST   /projects/{project_id}/invitations              invite_to_project (201; the invite_url is shown once)
      GET    /projects/{project_id}/members                  list_project_members
      PATCH  /projects/{project_id}/members/{principal_id}   update_project_member (role / expires_at + row_version)

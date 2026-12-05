@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { presentationFixture } from '../fixtures/presentation';
 import { liveLegacy } from '../fixtures/guest-live';
 
-/** m42: an ended guest session is replaced by reopening the tab's link; only a dead link shows "no longer available". */
+/** m43: an ended guest session is replaced by reopening the tab's link; only a dead link shows "no longer available". */
 const first = '00000000-0000-4000-8000-000000000a01', second = '00000000-0000-4000-8000-000000000a02';
 const token = 'b'.repeat(43);
 

@@ -1,4 +1,4 @@
-/* Project members, invite form, invite accept page and the access-ended screen (cycle 12, m46). */
+/* Project members, invite form, invite accept page and the access-ended screen (cycle 12, m47). */
 @layer components {
   .members-panel { display: grid; gap: 14px; margin-top: 18px; padding: 22px 24px 24px; border: 1px solid var(--bi-paper-line, #d6d6d1); border-radius: var(--ui-radius-24, 24px); background: var(--brand-white, #fff); color: var(--bi-ink, #0b0b0c); }
   .members-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }

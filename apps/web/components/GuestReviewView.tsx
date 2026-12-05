@@ -93,7 +93,7 @@ function GuestReview({ entryToken }: { entryToken: string }) {
           if (entryToken === 'review') {
             const context = new URLSearchParams(window.location.search).get('session') ?? '';
             if (!identifier.test(context)) throw new ApiError(404, 'REVIEW_UNAVAILABLE', 'Unavailable');
-            // A session that ended (idle tab, reload after hours) is replaced by reopening this tab's link (m42).
+            // A session that ended (idle tab, reload after hours) is replaced by reopening this tab's link (m43).
             opening.current = reviewRequest<GuestBrowserAccess>('/api/v1/review/session', context, { headers: browserHeaders, signal: AbortSignal.timeout(30000) }).then(result => result.data)
               .catch(reason => { if (denied(reason)) return reopenReview(context); throw reason; });
           } else {

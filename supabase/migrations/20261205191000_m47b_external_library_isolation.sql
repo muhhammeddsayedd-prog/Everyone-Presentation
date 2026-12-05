@@ -1,4 +1,4 @@
--- m46b: externals never reach the global talent library; client names follow real access (cycle 12; owner decisions
+-- m47b: externals never reach the global talent library; client names follow real access (cycle 12; owner decisions
 -- 2026-12-05). Additive, forward-only. Internal behaviour is unchanged.
 --
 -- 1. eps.external_candidate_linked(candidate): the candidate is in the pool (workspace_candidates, which every
@@ -14,18 +14,18 @@
 --    eps_add_workspace_candidate refuses a candidate the external cannot already see.
 -- 4. eps.client_access: reading a client now requires a client membership or an active, unexpired membership in one of
 --    that client's non-archived projects (the "any non-archived project" branch is gone). Writes are unchanged.
--- Requires m46. A second run is refused (M46B_ALREADY_APPLIED). Local/replica only until the owner approves the release.
+-- Requires m47. A second run is refused (M47B_ALREADY_APPLIED). Local/replica only until the owner approves the release.
 set local search_path='';set local lock_timeout='5s';set local statement_timeout='60s';
 
-do $m46b_target$begin
- if current_user<>'postgres'then raise exception'M46B_TARGET_REQUIRED';end if;
+do $m47b_target$begin
+ if current_user<>'postgres'then raise exception'M47B_TARGET_REQUIRED';end if;
  if to_regprocedure('eps.external_candidate_linked(uuid)')is not null or to_regprocedure('eps.library_require_internal()')is not null
- then raise exception'M46B_ALREADY_APPLIED';end if;
+ then raise exception'M47B_ALREADY_APPLIED';end if;
  if to_regclass('eps.project_invitations')is null or to_regprocedure('eps.viewer_is_internal()')is null
- or not exists(select 1 from pg_roles where rolname='eps_member_owner')then raise exception'M46B_REQUIRES_M46';end if;
+ or not exists(select 1 from pg_roles where rolname='eps_member_owner')then raise exception'M47B_REQUIRES_M47';end if;
  if encode(sha256(convert_to(replace((select prosrc from pg_proc where oid='eps.client_access(uuid,boolean)'::regprocedure),E'\r\n',E'\n'),'UTF8')),'hex')
-  <>'90ab94fef551ca4a2ceace08195a8dd55e5ceede6ab380027edd0f6cb0286366'then raise exception'M46B_CLIENT_ACCESS_PREIMAGE_REQUIRED';end if;
-end$m46b_target$;
+  <>'90ab94fef551ca4a2ceace08195a8dd55e5ceede6ab380027edd0f6cb0286366'then raise exception'M47B_CLIENT_ACCESS_PREIMAGE_REQUIRED';end if;
+end$m47b_target$;
 
 -- 1. Linked-candidate helpers (owner eps_member_owner; they read through the member owner's own policies only) --------
 grant select(id,candidate_id,workspace_id,archived_at)on eps.workspace_candidates to eps_member_owner;
@@ -65,7 +65,7 @@ revoke all on function eps.external_candidate_linked(uuid),eps.external_media_li
 grant execute on function eps.external_candidate_linked(uuid),eps.external_media_linked(uuid),eps.client_project_member(uuid),eps.library_require_internal()to public;
 
 -- 2. Candidate read policies -------------------------------------------------------------------------------------------
-do $m46b_policies$declare item record;expr text;patched integer:=0;begin
+do $m47b_policies$declare item record;expr text;patched integer:=0;begin
  for item in select c.oid relid,c.relname,p.polname,pg_get_expr(p.polqual,p.polrelid)qual,
    case when c.relname='candidates'then'id'when c.relname='candidate_media_frames'then'candidate_media_id'else'candidate_id'end col
   from pg_policy p join pg_class c on c.oid=p.polrelid join pg_namespace n on n.oid=c.relnamespace
@@ -79,8 +79,8 @@ do $m46b_policies$declare item record;expr text;patched integer:=0;begin
   execute format('alter policy %I on eps.%I using((%s)and((select eps.viewer_is_internal())or %s))',item.polname,item.relname,item.qual,expr);
   patched:=patched+1;
  end loop;
- if patched<40 then raise exception'M46B_POLICY_COUNT_UNEXPECTED:%',patched;end if;
-end$m46b_policies$;
+ if patched<40 then raise exception'M47B_POLICY_COUNT_UNEXPECTED:%',patched;end if;
+end$m47b_policies$;
 
 -- The member owner's own reads (created after the loop so they are never wrapped by it).
 create policy member_pool_read on eps.workspace_candidates for select to eps_member_owner using(true);
@@ -89,7 +89,7 @@ create policy member_candidates_read on eps.candidates for select to eps_member_
 create policy member_candidate_media_read on eps.candidate_media for select to eps_member_owner using(true);
 
 -- 3. Library operations fail closed for externals; 4. client_access ---------------------------------------------------
-do $m46b_forward$
+do $m47b_forward$
 declare item record;source text;definition text;replacement text;found integer;
 begin
  for item in select * from(values
@@ -102,7 +102,7 @@ begin
    $r$ select (select eps.viewer_is_internal()) and (eps.cast_search_match(p_candidate.facts,p_search) is not null$r$),
   ('public.eps_add_workspace_candidate(uuid,jsonb,text)',1,
    $n$ return eps.cast_mutate('add_workspace_candidate',p_workspace_id,p_input-'slot_id'-'override_requirements',p_idempotency_key);$n$,
-   $r$ -- m46b: an external adds only people already in their own projects (or uploads), never from the library.
+   $r$ -- m47b: an external adds only people already in their own projects (or uploads), never from the library.
  if jsonb_typeof(p_input->'candidate_id')='string'and not eps.viewer_is_internal()
   and not eps.external_candidate_linked(eps.input_uuid(p_input->>'candidate_id'))then perform eps.library_require_internal();end if;
  return eps.cast_mutate('add_workspace_candidate',p_workspace_id,p_input-'slot_id'-'override_requirements',p_idempotency_key);$r$),
@@ -111,13 +111,13 @@ begin
  )v(signature,expected,needle,patch)loop
   select replace(prosrc,E'\r\n',E'\n'),replace(pg_get_functiondef(oid),E'\r\n',E'\n')into source,definition from pg_proc where oid=item.signature::regprocedure;
   found:=(length(source)-length(replace(source,item.needle,'')))/length(item.needle);
-  if found<>item.expected or position(item.patch in source)>0 then raise exception'M46B_ANCHOR_REQUIRED:%:%',item.signature,found;end if;
+  if found<>item.expected or position(item.patch in source)>0 then raise exception'M47B_ANCHOR_REQUIRED:%:%',item.signature,found;end if;
   replacement:=replace(source,item.needle,item.patch);execute replace(definition,source,replacement);
  end loop;
-end$m46b_forward$;
+end$m47b_forward$;
 
 -- Readback: every candidate read policy outside the member owner is wrapped; library RPCs and client_access patched.
-do $m46b_readback$begin
+do $m47b_readback$begin
  if exists(select 1 from pg_policy p join pg_class c on c.oid=p.polrelid join pg_namespace n on n.oid=c.relnamespace
    where n.nspname='eps'and p.polcmd in('r','*')and p.polqual is not null and not('eps_member_owner'::regrole=any(p.polroles))
     and(c.relname in('candidates','candidate_media_frames')or(c.relname<>'workspace_candidates'and exists(select 1 from pg_attribute a
@@ -129,5 +129,5 @@ do $m46b_readback$begin
  or(select prosrc from pg_proc where oid='eps.client_access(uuid,boolean)'::regprocedure)like'%p.archived_at is null)))%'
  or(select pg_get_userbyid(proowner)from pg_proc where oid='eps.client_access(uuid,boolean)'::regprocedure)<>'eps_api_owner'
  or(select pg_get_userbyid(proowner)from pg_proc where oid='eps.external_candidate_linked(uuid)'::regprocedure)<>'eps_member_owner'
- then raise exception'M46B_READBACK_FAILED';end if;
-end$m46b_readback$;
+ then raise exception'M47B_READBACK_FAILED';end if;
+end$m47b_readback$;

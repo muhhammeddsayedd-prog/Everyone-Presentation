@@ -5,7 +5,7 @@ Local docker replica only (`eps-c12-invite-replica`, left running). Nothing appl
 
 ## What shipped
 
-**m46 `20261205140000_m46_project_invitations.sql`**
+**m47 `20261205190000_m47_project_invitations.sql`**
 - `public.project_memberships` + `role` (viewer|editor|manager, default editor, not null), `expires_at` (null = never), `invited_by`, `source`
   (domain|invitation|legacy|creator), `row_version`, `updated_at`. Backfill: role = editor if can_write else viewer; source = domain for an
   active `eps.org_members` row else legacy. Trigger `project_memberships_role_sync`: inserts take the role from can_write unless they name
@@ -28,7 +28,7 @@ Local docker replica only (`eps-c12-invite-replica`, left running). Nothing appl
   `eps.member_auth_users / member_confirmed_email / member_principal_by_email` (execute: member owner only) read auth.users narrowly,
   like `eps.job_requester_active`.
 
-**m46b `20261205141000_m46b_external_library_isolation.sql`**
+**m47b `20261205191000_m47b_external_library_isolation.sql`**
 - `eps.external_candidate_linked(candidate)`: in the pool (`workspace_candidates`, which every assignment uses) of a workspace in a project
   where the caller holds an active, unexpired membership, or created by the caller and not in any pool yet.
 - Every SELECT/ALL policy on candidate tables (candidates, every eps table with candidate_id except workspace_candidates, and
@@ -59,7 +59,7 @@ Local docker replica only (`eps-c12-invite-replica`, left running). Nothing appl
   Mounted in `ProjectSheet` (Project settings → Project & logos) and on the project page (`ProjectOverview`). Guests: nav hides Cast Library
   and Settings (`Frame.tsx` `GUEST_HIDDEN_DESTINATIONS`), `StudioApp` routes `/library*` and `/settings` show "Not available for guests";
   project routes show "Your access has ended … Ask {inviter} to extend it" when `/access` says expired/revoked. The session actor carries
-  `kind` (from `eps_get_principal_kind`; before m46 → internal).
+  `kind` (from `eps_get_principal_kind`; before m47 → internal).
 
 ## External capability set (deviation recorded)
 Externals receive on accept: `projects.read, workspaces.read, workspaces.write, cast.read, cast.upload, cast.write, presentations.generate,
@@ -67,18 +67,18 @@ review_links.manage`. Never `projects.write` (create projects/clients; also rena
 confirmation stays with the team), `settings.manage`, `operations.read`, `operations.retry`.
 **Deviation from "no cast.read for externals" (coordinator design constraint, 2026-12-05):** `cast.read` gates 59 functions and 47 policies,
 including the workspace review RPCs, workspace candidate reads, uploads and generation, so without it a Guest cannot build at all. The
-owner's intent (no library browsing) is kept by principal kind, not capability: m46b hides every candidate outside their invited projects
+owner's intent (no library browsing) is kept by principal kind, not capability: m47b hides every candidate outside their invited projects
 and the library operations fail closed with LIBRARY_UNAVAILABLE; the UI hides the library by kind.
 
 ## Replica proof (eps-c12-invite-replica, base image eps-c11-filters-base:m35 + every later migration)
-- m46 and m46b apply after m41b; a second apply of each is refused (`M46_ALREADY_APPLIED`, `M46B_ALREADY_APPLIED`).
-- `tests/db/cycle12/m46-project-invitations.sql`: **71 checks pass** (backfill/trigger, invite validation + idempotency, Team/Guest, anon
+- m47 and m47b apply after m41b; a second apply of each is refused (`M47_ALREADY_APPLIED`, `M47B_ALREADY_APPLIED`).
+- `tests/db/cycle12/m47-project-invitations.sql`: **71 checks pass** (backfill/trigger, invite validation + idempotency, Team/Guest, anon
   lookup, digest-only storage, email mismatch + unconfirmed refused, single use, external capability set, expiry in project rows,
   own-membership read and all six patched stage readers, the fail-closed pg_proc/pg_policies scan, member list privacy, inviter-vs-manager
   expiry/role rules, can_write sync, stale version, self-change refused, revoke, resend rotation + dead old link, revoke invitation, lapsed
   invite, creator = manager, settings DTO/update + boolean-only, auto-access off/on for enrolment and new projects, audit, table and Auth
   lookup isolation).
-- `tests/db/cycle12/m46b-external-isolation.sql`: **27 checks pass** (guest sees linked + own only in 7 owner roles, staff and system unchanged,
+- `tests/db/cycle12/m47b-external-isolation.sql`: **27 checks pass** (guest sees linked + own only in 7 owner roles, staff and system unchanged,
   six library operations fail closed, add-from-library refused, get_candidate/profile hidden, expiry, client_access cases, policy scan).
 - Regression on the same replica: m38 (37), m39 (18), m40 (20), m41 (43) still pass.
 - Scan allowlist (explicit, in the test): functions `eps_create_project`, `org_members_join_project`, `org_sync_member` (insert-only writers)
@@ -87,7 +87,7 @@ and the library operations fail closed with LIBRARY_UNAVAILABLE; the UI hides th
 
 ## Judgement calls
 - **Who manages:** a manager membership, or internal staff holding `projects.write` with an active writable membership (no project has
-  managers before m46, so the Team keeps inviting). Externals need a manager role.
+  managers before m47, so the Team keeps inviting). Externals need a manager role.
 - **principal_kind:** internal = active domain enrolment; external = joined as a Guest (eps.external_principals); anyone else holding an
   active grant before/without that marker = internal ("legacy staff", so existing non-domain staff keep the library); otherwise external.
 - **Role default + no can_write constraint:** raw loads that bypass triggers (`session_replication_role=replica`, used by older DB tests)
@@ -106,7 +106,7 @@ and the library operations fail closed with LIBRARY_UNAVAILABLE; the UI hides th
 - ASSUMED: Guests may edit facts of candidates in their projects (`cast.write`).
 - OPEN: accept via MCP needs `projects.read`, so a brand-new Guest accepts in the UI (MCP gate has no "signed-in only" expression).
 - OPEN: `eps_get_invitation` is executable by anon (bearer = the 256-bit link token); no rate limit beyond Supabase defaults.
-- OPEN (release order): the web Settings DTO accepts the new optional settings field, so web can ship before or after m46; m46 must be
+- OPEN (release order): the web Settings DTO accepts the new optional settings field, so web can ship before or after m47; m47 must be
   applied before the members UI is used (otherwise FEATURE_NOT_IMPLEMENTED).
 
 ## Gates (local, Windows, this worktree)
@@ -132,4 +132,4 @@ and the library operations fail closed with LIBRARY_UNAVAILABLE; the UI hides th
 - `development/cycle12/replica-reset.sh` is an identical copy of the share worktree's untracked script.
 
 ## Next action
-Merge into `cycle12/share-live-invite` after Phase 3, rerun the replica chain m42–m46b and all DB tests, then wire the Share-popup entry.
+Merge into `cycle12/share-live-invite` after Phase 3, rerun the replica chain m43–m47b and all DB tests, then wire the Share-popup entry.

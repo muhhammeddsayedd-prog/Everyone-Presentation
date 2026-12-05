@@ -7,7 +7,7 @@ import { api } from '../api';
 import { Icon } from '../Icon';
 import { formatDay } from './member-format';
 
-/** The calm screen shown when the caller's access to a project has ended or was removed (m46). */
+/** The calm screen shown when the caller's access to a project has ended or was removed (m47). */
 export function AccessEnded({ access }: { access: MyProjectAccess }) {
   const who = access.inviter?.name ?? 'the project manager';
   return <div className="system-state access-ended" data-access-ended={access.status}>

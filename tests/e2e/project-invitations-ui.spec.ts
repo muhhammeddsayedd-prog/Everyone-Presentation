@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
-// Synthetic browser acceptance for project invitations (cycle 12, m46): invite -> copy-once link, the accept page
+// Synthetic browser acceptance for project invitations (cycle 12, m47): invite -> copy-once link, the accept page
 // (mocked sign-in state), guest navigation without the library or Settings, and the access-ended screen. Every record
 // is invented and the API is mocked from the published contracts; this is not live-backend evidence.
 const id = (n: number) => `c4600000-0000-4000-8000-${String(n).padStart(12, '0')}`;

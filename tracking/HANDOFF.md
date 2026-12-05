@@ -2,7 +2,7 @@
 
 ## Latest — 2026-12-05 Cycle 12 Share rebuilt (cycle12/share-live-invite, local only)
 
-All five phases are built and merged locally: guest links that stay open (m42), live links with feedback on people (m43/m44), download anytime as PDF/PowerPoint/Keynote (m45), project invitations (m46/m46b) and the fullscreen guest view. Nothing is hosted. Details and the next exact action: [tracking/handoffs/2026-12-05-cycle12-share-live-invite.md](handoffs/2026-12-05-cycle12-share-live-invite.md).
+All five phases are built and merged locally: guest links that stay open (m43), live links with feedback on people (m44/m45), download anytime as PDF/PowerPoint/Keynote (m46), project invitations (m47/m47b) and the fullscreen guest view. Nothing is hosted. Details and the next exact action: [tracking/handoffs/2026-12-05-cycle12-share-live-invite.md](handoffs/2026-12-05-cycle12-share-live-invite.md).
 
 ## Latest — 2026-12-04 Cycle 11 side panels: minimize + minimized list (cycle11/slide-editor, fe90a34d, slides preview dpl_AnWdB4ix)
 

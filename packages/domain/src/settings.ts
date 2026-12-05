@@ -28,7 +28,7 @@ export function parseSettingsPatch(value: unknown): SettingsPatch {
 export function settingsDto(value: unknown): Settings {
   const input = object(value, ['template_version', 'default_timezone', 'default_review_expiry_days', 'models', 'row_version', 'default_audience_preset_id', 'org_domain_auto_project_access']);
   const withAudience = Object.hasOwn(input, 'default_audience_preset_id');
-  // m46 adds the automatic domain project access switch; absent before m46.
+  // m47 adds the automatic domain project access switch; absent before m47.
   const withAutoAccess = Object.hasOwn(input, 'org_domain_auto_project_access');
   if (withAutoAccess && typeof input.org_domain_auto_project_access !== 'boolean') invalid();
   if (Object.keys(input).length !== 5 + (withAudience ? 1 : 0) + (withAutoAccess ? 1 : 0) || input.default_review_expiry_days !== 30) invalid();

@@ -43,7 +43,7 @@ export function RailLink({ href, icon, current, iconOnly, children }: { href: st
 }
 
 /** The navigation pill. The current destination is green; the fill glides between destinations. */
-/** Guests (people invited from outside the organisation) have no Cast Library or Settings (m46). */
+/** Guests (people invited from outside the organisation) have no Cast Library or Settings (m47). */
 export const GUEST_HIDDEN_DESTINATIONS = ['/library/cast', '/settings'];
 export function IconRail({ pathname, guest = false }: { pathname: string; guest?: boolean }) {
   return <nav className="rail" aria-label="Main navigation">

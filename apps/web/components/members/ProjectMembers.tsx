@@ -19,7 +19,7 @@ export function ProjectMembers({ projectId, compact = false }: { projectId: stri
   const ids = useId();
   const [data, setData] = useState<Members | null>(null);
   const [error, setError] = useState('');
-  // Before m46 (or for a project the caller cannot list) there is no members service: the panel stays out of the way.
+  // Before m47 (or for a project the caller cannot list) there is no members service: the panel stays out of the way.
   const [absent, setAbsent] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [inviting, setInviting] = useState(false);

@@ -8,7 +8,7 @@ export interface Settings {
   row_version: number;
   /** Audience an ordinary new series uses; null until a Studio manager chooses it (absent before m18). */
   default_audience_preset_id?: string | null;
-  /** m46: true = confirmed @domain members join every project automatically (absent before m46). */
+  /** m47: true = confirmed @domain members join every project automatically (absent before m47). */
   org_domain_auto_project_access?: boolean;
 }
 export interface SettingsPatch {

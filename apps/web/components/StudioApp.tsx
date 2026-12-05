@@ -124,7 +124,7 @@ function initials(name: string) { return name.split(/\s+/u).filter(Boolean).slic
 
 function Route(props: { pathname: string; segments: string[]; isWorkspace: boolean; central: boolean; actor: Actor; storageOrigin?: string; onDirtyChange: (dirty: boolean) => void }) {
   const { segments, central, actor } = props;
-  // Guests (m46) never reach the talent library or Settings; the server refuses them too.
+  // Guests (m47) never reach the talent library or Settings; the server refuses them too.
   if (actor.kind === 'external' && (segments[0] === 'library' || segments[0] === 'settings')) return <GuestUnavailable />;
   // A project whose access ended (or was removed) shows a calm screen instead of "not found".
   if (segments[0] === 'projects' && segments.length >= 2) return <ProjectAccessGate key={segments[1]} projectId={segments[1]} enabled={central}><ProjectRoute {...props} /></ProjectAccessGate>;

@@ -148,7 +148,7 @@ export function createCentralGuestReviews(options: ReviewServiceOptions): GuestR
     catch (error) { if (error instanceof DomainError) throw error; throw new DomainError('DEPENDENCY_UNAVAILABLE', 'Guest review is temporarily unavailable.', 503, {}, true); }
   }
   const sessionInput = (session: string) => ({ session_digest: reviewTokenDigest(session) });
-  /** Live-link person operations go through their own fixed gateway function (m44). */
+  /** Live-link person operations go through their own fixed gateway function (m45). */
   async function personRpc(operation: string, input: Record<string, unknown>): Promise<unknown> {
     const proof = signReviewGateway(operation, input, options.gatewayKey, config.now());
     try { const result = await client.rpc('eps_guest_person_operation', { p_operation: operation, p_input: input, p_proof: proof }); if (result.error) throw rpcError(result.error); return result.data; }
@@ -167,7 +167,7 @@ export function createCentralGuestReviews(options: ReviewServiceOptions): GuestR
   return {
     async openReview(value) { const token = reviewToken(value); const session = newReviewToken(); return guestAccessDto(await rpc('open', { token_digest: reviewTokenDigest(token), session_digest: reviewTokenDigest(session) }), session); },
     getSession: sessionData,
-    // Names are checked against the team's (m44): a guest cannot sign as Production or a staff member.
+    // Names are checked against the team's (m45): a guest cannot sign as Production or a staff member.
     async identify(session, value, context) { const trace = context ? mutation(context) : undefined; return guestAccessDto(await personRpc('identify', { ...sessionInput(session), ...parseGuestIdentity(value), ...(trace ? { idempotency_key: trace.idempotencyKey } : {}) }), reviewToken(session)); },
     async claimReviewer(session, secret) { return guestAccessDto(await personRpc('claim_reviewer', { ...sessionInput(session), reviewer_digest: reviewTokenDigest(parseReviewerSecret(secret)) }), reviewToken(session)); },
     async getLivePresentation(session) { const result = await personRpc('live_presentation', sessionInput(session)); return result === null ? null : livePresentationDto(result); },

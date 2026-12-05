@@ -1,4 +1,4 @@
-/* Project members and invitations (cycle 12, m46). People join a project through a single-use copy-link invitation
+/* Project members and invitations (cycle 12, m47). People join a project through a single-use copy-link invitation
    (the app sends no email). Each membership has a role and an access end date (null = never). "Team" people are
    enrolled through the organisation's email domain; "Guest" people joined only through invitations. */
 
