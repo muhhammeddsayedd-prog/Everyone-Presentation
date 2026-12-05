@@ -28,7 +28,11 @@ function FeedbackScope({ versionId, versionNo, slides, slideId, access, canWrite
   const active = slideId ?? selected, slide = slides.find(value => value.id === active);
   const [feedback, setFeedback] = useState<Feedback | null>(null), [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0), [loading, setLoading] = useState(true), [cursor, setCursor] = useState<string | null>(null);
-  const [opened, setOpened] = useState(false), [body, setBody] = useState(''), [name, setName] = useState(''), [company, setCompany] = useState('');
+  // A guest's unsent comment on this slide survives a session refresh or reload in this tab (cycle 12). The scope is
+  // keyed per version, session and slide, so the saved draft is read once when it mounts.
+  const draftKey = guest ? `eps-review-draft:${versionId}:${slideId ?? selected}` : '';
+  const [body, setBody] = useState(() => draftKey ? readDraft(draftKey) : '');
+  const [opened, setOpened] = useState(() => Boolean(body)), [name, setName] = useState(''), [company, setCompany] = useState('');
   const [visibility, setVisibility] = useState<'internal' | 'external'>('internal');
   const [editing, setEditing] = useState<FeedbackComment | null>(null), [reply, setReply] = useState<FeedbackComment | null>(null);
   const history = useRef(new Set<string>()), pendingKind = useRef('');
@@ -45,6 +49,7 @@ function FeedbackScope({ versionId, versionNo, slides, slideId, access, canWrite
     return () => { current = false; controller.abort(); };
   }, [prefix, versionId, context, refresh]);
   useEffect(() => { onStateChange?.({ locked: write.locked, dirty: !!body.trim() }); }, [write.locked, body, onStateChange]);
+  useEffect(() => { if (draftKey && !editing && !reply) writeDraft(draftKey, body); }, [draftKey, body, editing, reply]);
   function openComposer() {
     setOpened(true);
     if (!guest) return;
@@ -85,7 +90,7 @@ function FeedbackScope({ versionId, versionNo, slides, slideId, access, canWrite
       onIdentified?.(identified);
       try { localStorage.setItem('eps-review-label', JSON.stringify({ display_name: name.trim(), company: company.trim() })); } catch { /* Viewing and feedback do not depend on local storage. */ }
     } else {
-      if (pendingKind.current === 'comment') { setBody(''); setEditing(null); setReply(null); }
+      if (pendingKind.current === 'comment') { setBody(''); setEditing(null); setReply(null); if (draftKey) writeDraft(draftKey, ''); }
       reload();
     }
     pendingKind.current = '';
@@ -150,3 +155,6 @@ function FeedbackScope({ versionId, versionNo, slides, slideId, access, canWrite
 
 /** Up to two initials for the comment avatar (decorative; the name is the visible author). */
 function initials(name: string) { return name.trim().split(/\s+/u).slice(0, 2).map(part => part[0] ?? '').join('').toUpperCase() || '·'; }
+
+function readDraft(key: string) { try { return window.sessionStorage.getItem(key)?.slice(0, 10000) ?? ''; } catch { return ''; } }
+function writeDraft(key: string, value: string) { try { if (value.trim()) window.sessionStorage.setItem(key, value); else window.sessionStorage.removeItem(key); } catch { /* drafts are a convenience only */ } }

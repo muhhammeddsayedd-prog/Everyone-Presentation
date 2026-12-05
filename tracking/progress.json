@@ -5329,7 +5329,8 @@
     "ProductionB5L2/1c72/05a398 and workerCp/source056/native46/daemon2d66/a317 serve canonical39. Normal UI-only build/deploy/equalalias-directReady passed13:11:38; actual Escape/Keep/archive focus accepted, ten public checks passed. All old10Ready/57slides/42pins/Reviewed plus all six hashes of3newhumanversions preserved. Main45c81ba independently pushed; later source/evidence commits local. Contributor/mobile skipped; full M07 false. Generation/SQL40 local proofs and owner/guest/direct/manual/AT069 scopes remain open.",
     "2026-12-03 cycle12/home: Home dashboard + onboarding implemented_unverified (local/fixture). m40 user_onboarding replica 20/20, NOT applied. Handoff tracking/handoffs/2026-12-03-cycle12-home-onboarding.md.",
     "2026-12-03 cycle11/slide-editor: Brief/Project sheets redesigned (e2e 56/56); m37 template 1.4.4 + m37b review_fit grant applied live (history 82); worker dpl_nSBQnzvP native a79fc0fb; default 1.4.4; slides preview dpl_6amr3H5h Generate on. implemented_unverified until a signed-in Generate is observed. Handoff tracking/handoffs/2026-12-03-cycle11-sheets-and-generate.md.",
-    "2026-12-04 cycle11/slide-editor: slide selection, action bars and Copies (m41 + template 1.4.5) released 2026-12-04 (m41/m41b history 84, worker dpl_9WMANHpL, default 1.4.5, slides preview dpl_FuPWjy2V); signed-in check pending. Handoff tracking/handoffs/2026-12-04-cycle11-copies.md."
+    "2026-12-04 cycle11/slide-editor: slide selection, action bars and Copies (m41 + template 1.4.5) released 2026-12-04 (m41/m41b history 84, worker dpl_9WMANHpL, default 1.4.5, slides preview dpl_FuPWjy2V); signed-in check pending. Handoff tracking/handoffs/2026-12-04-cycle11-copies.md.",
+    "2026-12-05 cycle12/share-live-invite: Phase 1 guest link reliability (m42 local) done; phases 2-5 in progress. Handoff tracking/handoffs/2026-12-05-cycle12-share-live-invite.md."
   ],
   "historical_checkpoint_before_production39": {
     "milestone": "M07",
@@ -16627,7 +16628,10 @@
     "status": "released_unverified",
     "branch": "cycle11/slide-editor",
     "committed": true,
-    "commits": ["738f83b2", "cd213866"],
+    "commits": [
+      "738f83b2",
+      "cd213866"
+    ],
     "decisions": "UI name Copy; title null = automatic 'Copy N'; copies workspace-wide across lanes; PDF via template 1.4.5.",
     "migrations": {
       "m41": "supabase/migrations/20261204120000_m41_presentation_copies.sql",
@@ -16657,5 +16661,40 @@
       "rollback": "pilot-8b0p371tg"
     },
     "handoff": "tracking/handoffs/2026-12-04-cycle11-copies.md"
+  },
+  "cycle12_share_live_invite": {
+    "branch": "cycle12/share-live-invite",
+    "base": "bd3d1ddd",
+    "decisions": "tracking/DECISIONS.md#2026-12-05",
+    "handoff": "tracking/handoffs/2026-12-05-cycle12-share-live-invite.md",
+    "phases": {
+      "1_guest_link": {
+        "status": "implemented_unverified",
+        "migrations": [
+          "supabase/migrations/20261205100000_m42_guest_sliding_sessions.sql (local replica only)"
+        ],
+        "tests": {
+          "db_m42": "13/13",
+          "guest_http": "11/11",
+          "guest_portrait_assets": "3/3",
+          "e2e_guest": "9/9",
+          "unit": "673/674 (auth-sign-in pre-existing)"
+        },
+        "hosted": "not applied"
+      },
+      "2_feedback_live_link": {
+        "status": "not_started"
+      },
+      "3_packaging": {
+        "status": "not_started"
+      },
+      "4_invitations": {
+        "status": "in_progress",
+        "branch": "cycle12/invite"
+      },
+      "5_guest_view": {
+        "status": "not_started"
+      }
+    }
   }
 }

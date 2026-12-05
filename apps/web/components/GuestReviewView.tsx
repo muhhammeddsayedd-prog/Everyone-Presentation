@@ -12,6 +12,7 @@ import { REVIEW_FIELD_LABELS } from '../../../packages/templates/src/render';
 import { PENDING_REQUIREMENT_LABELS } from '../../../packages/templates/versions/1.1.0/render';
 import { editorialDateLabel } from '../../../packages/templates/versions/1.2.0/compose-casting';
 import { editorialTemplateOf, pagesForSlide } from './presentation/editorial';
+import { guestSlideAssetIds } from './presentation/guest-assets';
 import { Icon } from './Icon';
 import type { ReviewSlide } from '../../../packages/domain/src/review-types';
 import { EditorialPage, useEditorialAssets, type AssetFetch, type LoadedAsset } from './EditorialSlide';
@@ -24,6 +25,29 @@ import { reviewError, reviewRequest, sameOriginReviewUrl } from './review-client
 
 const identifier = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const browserHeaders = { 'X-EPS-Review-Browser': '1' };
+/** The link this tab was opened with, kept per tab (sessionStorage) so an ended session can be reopened without the
+ * guest returning to the original link. It never leaves the browser except to reopen the same link. */
+const entryKey = (sessionId: string) => `eps-review-entry:${sessionId}`;
+function storedEntryToken(sessionId: string): string | null {
+  try { const value = window.sessionStorage.getItem(entryKey(sessionId)); return value && /^[A-Za-z0-9_-]{43}$/u.test(value) ? value : null; } catch { return null; }
+}
+function rememberEntryToken(sessionId: string, token: string, previous?: string) {
+  try { if (previous) window.sessionStorage.removeItem(entryKey(previous)); window.sessionStorage.setItem(entryKey(sessionId), token); } catch { /* storage unavailable: reopening falls back to the link */ }
+}
+async function openReview(token: string): Promise<GuestBrowserAccess> {
+  const access = (await reviewRequest<GuestBrowserAccess>('/api/v1/review/open', undefined,
+    { method: 'POST', headers: { ...browserHeaders, 'X-Review-Token': token }, signal: AbortSignal.timeout(30000) })).data;
+  if (identifier.test(access.guest_session_id)) rememberEntryToken(access.guest_session_id, token);
+  return access;
+}
+function denied(reason: unknown) { return reason instanceof ApiError && [401, 403, 404, 410].includes(reason.status); }
+async function reopenReview(sessionId: string): Promise<GuestBrowserAccess> {
+  const token = storedEntryToken(sessionId); if (!token) throw new ApiError(404, 'REVIEW_UNAVAILABLE', 'Unavailable');
+  const access = await openReview(token);
+  rememberEntryToken(access.guest_session_id, token, sessionId);
+  window.history.replaceState(null, '', `/r/review?session=${access.guest_session_id}`);
+  return access;
+}
 export function GuestReviewView(props: { entryToken: string }) {
   return <ConfirmProvider><GuestReview {...props} /></ConfirmProvider>;
 }
@@ -40,7 +64,6 @@ function GuestReview({ entryToken }: { entryToken: string }) {
   const onFeedbackState = useCallback((value: { locked: boolean; dirty: boolean }) => setFeedbackState(value), []);
   const onPdfState = useCallback((locked: boolean) => setPdfLocked(locked), []);
   const navigationLocked = feedbackState.locked || pdfLocked;
-  function denied(reason: unknown) { return reason instanceof ApiError && [401, 403, 404, 410].includes(reason.status); }
   useEffect(() => {
     let current = true;
     const load = async () => {
@@ -49,11 +72,12 @@ function GuestReview({ entryToken }: { entryToken: string }) {
           if (entryToken === 'review') {
             const context = new URLSearchParams(window.location.search).get('session') ?? '';
             if (!identifier.test(context)) throw new ApiError(404, 'REVIEW_UNAVAILABLE', 'Unavailable');
-            opening.current = reviewRequest<GuestBrowserAccess>('/api/v1/review/session', context, { headers: browserHeaders, signal: AbortSignal.timeout(30000) }).then(result => result.data);
+            // A session that ended (idle tab, reload after hours) is replaced by reopening this tab's link (m42).
+            opening.current = reviewRequest<GuestBrowserAccess>('/api/v1/review/session', context, { headers: browserHeaders, signal: AbortSignal.timeout(30000) }).then(result => result.data)
+              .catch(reason => { if (denied(reason) && storedEntryToken(context)) return reopenReview(context); throw reason; });
           } else {
             if (!/^[A-Za-z0-9_-]{43}$/u.test(entryToken)) throw new ApiError(404, 'REVIEW_UNAVAILABLE', 'Unavailable');
-            opening.current = reviewRequest<GuestBrowserAccess>('/api/v1/review/open', undefined,
-              { method: 'POST', headers: { ...browserHeaders, 'X-Review-Token': entryToken }, signal: AbortSignal.timeout(30000) }).then(result => result.data);
+            opening.current = openReview(entryToken);
           }
         }
         const session = await opening.current;
@@ -83,7 +107,16 @@ function GuestReview({ entryToken }: { entryToken: string }) {
         setNextVersion(previous => !previous || latest.version_no > previous.version_no ? latest : previous);
       }
       setError('');
-    } catch (reason) { if (sequence !== updateSequence.current) return; if (denied(reason)) { setUnavailable(true); setVersion(null); setAccess(null); } else setError(reviewError(reason)); }
+    } catch (reason) {
+      if (sequence !== updateSequence.current) return;
+      let failure = reason;
+      if (denied(reason) && storedEntryToken(access.guest_session_id)) {
+        // The session ended but the link may still be live: reopen quietly; only a dead link shows "no longer available".
+        try { const fresh = await reopenReview(access.guest_session_id); if (sequence !== updateSequence.current) return; setAccess(fresh); setError(''); return; }
+        catch (again) { if (sequence !== updateSequence.current) return; failure = again; }
+      }
+      if (denied(failure)) { setUnavailable(true); setVersion(null); setAccess(null); } else setError(reviewError(failure));
+    }
   }, [access]);
   useEffect(() => { if (!access) return; const timer = setInterval(() => void checkUpdates(), 30000); return () => clearInterval(timer); }, [access, checkUpdates]);
   useEffect(() => {
@@ -181,7 +214,7 @@ function GuestSlide({ slide, version, context }: { slide: VersionSlide; version:
 }
 
 const guestTemplate = (version: ExternalPresentationVersion) => editorialTemplateOf({ key: 'everyone-casting', version: version.template_version, content_sha256: version.template_content_hash });
-/** Everyone Film editorial (1.2.0 / 1.3.0 / 1.4.0 / 1.4.1 / 1.4.2 / 1.4.3) page for one shared slide. Guest versions carry no
+/** Everyone Film editorial (1.2.0 and later) page for one shared slide. Guest versions carry no
  * internal role/slot identities, so grouping uses the saved labels and frame sizes
  * come from the opened images; the downloadable PDF remains the exact artifact. */
 function guestDeckReview(version: ExternalPresentationVersion, assets: Record<string, LoadedAsset>) {
@@ -199,10 +232,7 @@ function guestDeckReview(version: ExternalPresentationVersion, assets: Record<st
 }
 function GuestEditorial({ slide, version, context }: { slide: VersionSlide; version: ExternalPresentationVersion; context: string }) {
   const fetchAsset = useCallback<AssetFetch>((id, signal) => fetch(`/api/v1/review/versions/${version.id}/media/${id}/content`, { cache: 'no-store', signal, headers: { 'X-Review-Context': context, Accept: 'image/*' } }), [version.id, context]);
-  const ids = useMemo(() => [...slide.logo_asset_id ? [slide.logo_asset_id] : [], ...slide.kind === 'cover' && version.cover.agency_logo_asset_id ? [version.cover.agency_logo_asset_id] : [], ...slide.frame_asset_ids,
-    ...guestTemplate(version)?.version === '1.3.0' && slide.kind === 'candidate' ? version.slides.filter(item => item.kind === 'candidate' && item.role_label === slide.role_label && item.slot_label === slide.slot_label).flatMap(item => item.frame_asset_ids.slice(0, 1)) : [],
-    // 1.4.0/1.4.1/1.4.2/1.4.3: the portraits of everyone in this role (a portrait page shows up to three of them).
-    ...['1.4.0', '1.4.1', '1.4.2', '1.4.3'].includes(guestTemplate(version)?.version ?? '') ? version.slides.flatMap((item, n) => n > 0 && version.presentation_role_keys?.[n - 1] === version.presentation_role_keys?.[slide.order - 1] ? [version.presentation?.slides[n - 1]?.portrait?.asset_id ?? item.frame_asset_ids[0]].filter((id): id is string => Boolean(id)) : []) : []], [slide, version]);
+  const ids = useMemo(() => guestSlideAssetIds(version, slide, guestTemplate(version)), [slide, version]);
   const { assets, failed } = useEditorialAssets(ids, fetchAsset);
   const template = guestTemplate(version)!;
   const agency = version.cover.agency_logo_asset_id ? assets[version.cover.agency_logo_asset_id] : undefined;

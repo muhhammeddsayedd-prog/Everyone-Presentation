@@ -123,7 +123,12 @@ export async function handleGuestReviewRequest(request: Request, s: string[], se
   if (method === 'GET' && s.length === 5 && s[1] === 'versions' && s[3] === 'feedback' && s[4] === 'summary') { const version = parseFeedbackSummaryVersionId(s[2]); parameters(request, []); await readBoundedBody(request, 0); return emit(await service.getFeedbackSummary(auth.credential, version)); }
   parameters(request, []);
   if (s.length === 2) {
-    if (method === 'GET' && s[1] === 'session') return emit(browserAccess(await service.getSession(auth.credential)));
+    if (method === 'GET' && s[1] === 'session') {
+      // Sessions slide forward on use (m42): a cookie session gets its cookie renewed to the new expiry.
+      const access = await service.getSession(auth.credential); const response = emit(browserAccess(access));
+      if (auth.cookie) response.headers.set('Set-Cookie', cookie(guestSessionCookieName(access.guest_session_id), auth.credential, '/api/v1/review', access.expires_at, options.origin));
+      return response;
+    }
     if (method === 'PUT' && s[1] === 'identity') { const access = await service.identify(auth.credential, parseGuestIdentity(await readJson(request)), optionalKey(context)); return emit(browserMode || auth.cookie ? browserAccess(access) : access); }
     if (method === 'GET' && s[1] === 'presentation') return emit(await service.getCurrentVersion(auth.credential));
   }

@@ -74,3 +74,14 @@ test('internal link updates carry acting user and optional exact replay context'
     called = true; assert.deepEqual(received, actor); assert.equal(id, 'link-1'); assert.deepEqual(body, { row_version: 1, download_enabled: false }); assert.deepEqual(metadata, context); return { id }; } } as unknown as ReviewLinkOperations;
   const result = await handleReviewLinkRequest(request('review-links/link-1', 'PATCH', {}, { row_version: 1, download_enabled: false }), ['review-links', 'link-1'], actor, sharing, context); assert.equal(result.status, 200); assert.equal(called, true);
 });
+test('session check renews the cookie to the slid expiry; header sessions get no cookie (m42)', async () => {
+  const slid = { ...access, expires_at: '2026-11-01T02:00:00Z' };
+  const guest = service({ async getSession() { return slid; } });
+  const viaCookie = await handleGuestReviewRequest(request('review/session', 'GET', cookieHeader), ['review', 'session'], guest, context, options);
+  const cookie = viaCookie.headers.get('set-cookie')!;
+  assert.ok(cookie.startsWith(`${guestSessionCookieName(sessionId)}=${credential};`)); assert.ok(cookie.includes('Path=/api/v1/review;')); assert.ok(cookie.includes('HttpOnly'));
+  assert.ok(cookie.includes(`Expires=${new Date(slid.expires_at).toUTCString()}`));
+  assert.ok(!JSON.stringify(await viaCookie.json()).includes(credential));
+  const viaHeader = await handleGuestReviewRequest(request('review/session', 'GET', { 'X-Review-Session': credential }), ['review', 'session'], guest, context, options);
+  assert.equal(viaHeader.headers.get('set-cookie'), null);
+});

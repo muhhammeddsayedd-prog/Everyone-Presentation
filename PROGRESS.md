@@ -1,5 +1,10 @@
 # Everyone Presentation Studio - current English-output rollout
 
+## Cycle 12 — Share rebuilt: download anytime, live link, invitations, guest view (2026-12-05, branch cycle12/share-live-invite)
+- Status: in progress, local only. **Phase 1 (guest link reliability) done:** m42 sliding guest sessions, a silent reopen of the tab's link, 1.4.4/1.4.5 guest portraits, and unsent guest comments kept per tab.
+- Evidence: m42 replica 13/13; guest-http 11/11; guest-portrait-assets 3/3; guest e2e 9/9 (including the new reopen spec 3/3); typecheck and lint clean; unit 673/674 (the auth-sign-in failure is pre-existing).
+- Next: Phase 2 (person feedback + live link). Phase 4 (invitations) runs in parallel on cycle12/invite. Handoff: tracking/handoffs/2026-12-05-cycle12-share-live-invite.md.
+
 ## Cycle 11 — Side panels: many open, minimize, minimized list (2026-12-04, branch cycle11/slide-editor)
 - Status: committed fe90a34d, slides preview dpl_AnWdB4ix (rollback pilot-1k36f2b0x); implemented_unverified until a signed-in check. Several workspace panels can be open at once, with no duplicates. Each can be minimized into the bottom-right dock (with a count). The minimized list offers grid/list, live previews, Ctrl/Shift selection, a right-click bar, named groups, drag to arrange and close with Undo. The arrangement is saved per workspace. Client only: no migration.
 - Evidence: typecheck and lint pass; sheet-store unit tests 10/10; e2e slide-editor-side-panels 5/5. The existing slide-editor specs were rerun.

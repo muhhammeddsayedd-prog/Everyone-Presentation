@@ -20,16 +20,17 @@ import type { Deck, EditorialTemplate } from '../EditorialSlide';
 type DeckInput = Pick<WorkspaceReview, 'cover' | 'slides' | 'output_type' | 'presentation'>;
 /** Each composer ignores options it does not use (1.4.0 and later add the version number to the cover title; 1.4.2 and 1.4.3 size the agency logo). */
 type Options = Parameters<typeof composeEditorial>[1] & { versionNumber?: number; agencyNatural?: readonly [number, number] };
-/** Registered Everyone Film editorial templates a saved version can carry, each with its own composer. */
-const TEMPLATES: { registry: typeof editorialRegistry; version: EditorialTemplate; compose: (review: DeckInput, options?: Options) => Deck }[] = [
-  { registry: editorialRegistry, version: '1.2.0', compose: composeEditorial },
-  { registry: slotRegistry, version: '1.3.0', compose: composeSlots },
-  { registry: referenceRegistry, version: '1.4.0', compose: (review, options) => composeReference(review, options) as unknown as Deck },
-  { registry: captionedRegistry, version: '1.4.1', compose: (review, options) => composeCaptioned(review, options) as unknown as Deck },
-  { registry: agencyRegistry, version: '1.4.2', compose: (review, options) => composeAgency(review, options) as unknown as Deck },
-  { registry: framedRegistry, version: '1.4.3', compose: (review, options) => composeFramed(review, options) as unknown as Deck },
-  { registry: gridRegistry, version: '1.4.4', compose: (review, options) => composeGrid(review, options) as unknown as Deck },
-  { registry: copiesRegistry, version: '1.4.5', compose: (review, options) => composeCopies(review, options) as unknown as Deck },
+/** Registered Everyone Film editorial templates a saved version can carry, each with its own composer.
+ * `rolePortraits`: a portrait page shows several people of one role, so a page needs every portrait of that role. */
+const TEMPLATES: { registry: typeof editorialRegistry; version: EditorialTemplate; rolePortraits: boolean; compose: (review: DeckInput, options?: Options) => Deck }[] = [
+  { registry: editorialRegistry, version: '1.2.0', rolePortraits: false, compose: composeEditorial },
+  { registry: slotRegistry, version: '1.3.0', rolePortraits: false, compose: composeSlots },
+  { registry: referenceRegistry, version: '1.4.0', rolePortraits: true, compose: (review, options) => composeReference(review, options) as unknown as Deck },
+  { registry: captionedRegistry, version: '1.4.1', rolePortraits: true, compose: (review, options) => composeCaptioned(review, options) as unknown as Deck },
+  { registry: agencyRegistry, version: '1.4.2', rolePortraits: true, compose: (review, options) => composeAgency(review, options) as unknown as Deck },
+  { registry: framedRegistry, version: '1.4.3', rolePortraits: true, compose: (review, options) => composeFramed(review, options) as unknown as Deck },
+  { registry: gridRegistry, version: '1.4.4', rolePortraits: true, compose: (review, options) => composeGrid(review, options) as unknown as Deck },
+  { registry: copiesRegistry, version: '1.4.5', rolePortraits: true, compose: (review, options) => composeCopies(review, options) as unknown as Deck },
 ];
 /** The editorial template matching a saved identity exactly (key, version and content hash), if any. */
 export function editorialTemplateOf(identity: { key?: string; version?: string; content_sha256?: string } | null | undefined) {
