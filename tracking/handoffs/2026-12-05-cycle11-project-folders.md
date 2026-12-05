@@ -64,12 +64,29 @@ Plan: `C:\Users\iway\.claude\plans\i-want-to-improve-wiggly-gizmo-of-6fd5587e-61
   None of these open the Projects page.
 - Screenshots are in `test-results/projects-folders-*.png` (not committed).
 
+## Released 2026-12-05 (owner: "commit, and deploy and go ahead for the database")
+- **Commit:** f7b8bd98 is pushed to `cycle11/slide-editor`.
+- **Live DB:**
+  - m42 was applied with the owner tool step `c11_m42` (sha 90ed404c…, pinned to f7b8bd98) in `Mostafa Database/migration/04-import/apply-migration.mjs`. The tool backup is `.bak-2026-12-05-m42`.
+  - **History 85**, latest 20261205120000. Any next migration goes after it.
+  - Read-only pre-check: at m41b, user postgres, eps_api_owner without CREATE.
+  - Post-check:
+    - the 5 RPCs are owned by eps_api_owner, with execute for authenticated only (anon has none);
+    - both tables have RLS on and forced;
+    - eps_api_owner still has no CREATE;
+    - no columns were added to `public.projects`;
+    - 0 folder rows and 0 groups so far.
+- **Slides preview:**
+  - https://everyone-presentation-slides.vercel.app → `dpl_8x9VALqz1AeqynyjUYhJFWCE7WTj` (pilot-9uaoufzk4), built from f7b8bd98 with `APP_BASE_URL` = the preview origin.
+  - Stage receipt `2026-12-05T18-31-09-968Z-3bdaed1b`: 605 files, 0 private hits. The private copies were deleted.
+  - Smoke: `/` 307, `/api/session` 200, `/api/v1/settings` 401, `/api/v1/project-folders` 401, `/api/v1/project-groups` 401 (served). The served CSS contains `pf-paper` and `fa-swatch`.
+  - Rollback: `vc alias set everyone-presentation-pilot-f108whvk1-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app --scope muhammed-abdelrahman` (dpl_FaomXuSx).
+  - The staging alias and production are untouched.
+
 ## Status: implemented_unverified
-- Nothing is committed, pushed or deployed yet.
-- m42 is replica-only.
-- The real-data look (papers from real series) needs m42 live and the owner signed in.
+- m42 is live and the preview serves the folders.
+- Not yet observed: a signed-in check with real projects (papers from real series, folder writes).
 
 ## Next
-1. The owner reviews (a preview deploy on request).
-2. Owner approval → apply m42 live (after 20261204121000 m41b) → verify the folder actions signed in.
-3. Remove the replica container `eps-c11-folders-replica` and the image `eps-c11-folders-base:m41b` when no longer needed.
+1. The owner signs in on the slides preview → /projects: check the papers and search, then colour, pin, a group, reorder and archive/undo.
+2. Remove the replica container `eps-c11-folders-replica` and the image `eps-c11-folders-base:m41b` when no longer needed.
