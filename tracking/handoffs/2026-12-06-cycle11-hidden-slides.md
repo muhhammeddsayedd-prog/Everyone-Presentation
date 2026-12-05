@@ -38,7 +38,7 @@ Plan: `C:\Users\iway\.claude\plans\in-the-presentation-workspace-nested-cherny-o
     - a previous client sees no `hidden` key.
 
     A second apply is refused with M49_ALREADY_APPLIED.
-  - **Not applied to the cloud.** That needs owner approval. Any next migration goes after 20261206120000.
+  - **Applied live 2026-12-06** (owner approved). Any next migration goes after 20261206120000.
 - **REST:** `POST /api/v1/workspaces/{workspace_id}/slides/hidden`, served by the copies service and handler (`apps/web/lib/copies-http.ts`).
 - **MCP:** `set_slides_hidden`. The catalog now has 132 tools, the Slot schema gains read-only `hidden`, and the parity group is `slides-hidden`.
   - `tools/update_cycle11_hidden_slides_contracts.py`, then `generate_runtime_contracts.py`; `check_m07_parity.py` PASS.
@@ -57,7 +57,7 @@ Plan: `C:\Users\iway\.claude\plans\in-the-presentation-workspace-nested-cherny-o
 - E2E `slide-editor-hide.spec.ts`: 4/4, with axe showing no serious or critical issues on `.slide-editor`.
 - E2E for all `slide-editor-*.spec.ts`: 77/80 in the full run. The 3 failures were in `slide-editor-people` (uploads popup), `slide-editor-picker-layout` and `slide-editor-requirements` (a canvas `arc` negative-radius page error). All 3 passed on rerun, and none of them touches hiding.
 - Screenshots of the strip, canvas chip, action bar and All pages were checked locally. They are not committed.
-- **Not committed.** Every change is in the EPS-c11-slides working tree.
+- Committed as f12b07a0 on cycle11/slide-editor (pushed).
 - Not verified:
   - a real generated PDF with a hidden slide;
   - a signed-in check on a hosted preview.
@@ -70,3 +70,17 @@ Owner approval to:
 2. deploy the slides preview. That means merging cycle11 into cycle12/logo-swap as before, then running the stage-web recipe with APP_BASE_URL.
 
 Then sign in, hide a slide, generate, and confirm the PDF leaves it out.
+
+## Live release (2026-12-06, owner approved: apply m49, commit, deploy)
+- **Database:**
+  - Added owner tool step `c11_m49` (sha 8a7247a7…c936, previous 20261205200000) to `Mostafa Database/migration/04-import/apply-migration.mjs`. The tool is backed up as `.bak-2026-12-06-m49`.
+  - Applied: **history 93**, latest 20261206120000.
+  - Read-only readback on live: the `hidden` column exists and 0 slots are hidden; RPC owner is eps_specs_owner; `authenticated` can execute it and `anon` cannot; the snapshot and copies patches are present.
+- **Commits:**
+  - cycle11/slide-editor f12b07a0, pushed.
+  - Merged into cycle12/logo-swap as d2415a98, pushed. Conflicts in the contracts were resolved by regenerating with `update_cycle11_hidden_slides_contracts.py`. The catalog there has 146 tools and parity PASS.
+- **Deploys:** stage receipt `2026-12-05T23-42-45-452Z-5bc7464a`, 632 files, 0 private hits. The private inputs were deleted afterwards.
+  - Slides preview → `dpl_7kKSFMjiZmSb2Te1v62dg5gNVRdB` (pilot-3ecc0hytg). Rollback: `vc alias set everyone-presentation-pilot-hvfodtf9a-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app --scope muhammed-abdelrahman`.
+  - Staging → `dpl_FpXdcGjjw2kJj2cKVaRDtyNQMuzL` (pilot-cbkwfr3gt), APP_BASE_URL = staging origin. Rollback: `vc alias set everyone-presentation-pilot-o58omt1rq-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app --scope muhammed-abdelrahman`.
+- **Signed-out smoke test** on both: /sign-in, /projects and /api/session return 200, and `POST …/slides/hidden` returns 401.
+- **Still pending:** a signed-in check. Hide a slide, generate, and confirm the PDF leaves it out.
