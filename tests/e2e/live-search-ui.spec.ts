@@ -47,8 +47,8 @@ test('projects search as you type, ignore Enter, dim the other folders in place 
   const state = await fixture(page, { delayMs: 400 });
   await page.goto('/projects');
   // Before m42 the page reads the plain project list and shows it as folders.
-  const cards = page.locator('.folder-grid .fc-body').getByRole('heading', { level: 2 });
-  const matched = page.locator('.fc[data-search="match"] .fc-body').getByRole('heading', { level: 2 });
+  const cards = page.locator('.folder-grid .fc').getByRole('heading', { level: 2 });
+  const matched = page.locator('.fc[data-search="match"]').getByRole('heading', { level: 2 });
   await expect(cards).toHaveCount(4);
   const box = page.getByRole('searchbox', { name: 'Search projects, clients or presentations' });
   const before = state.of('/api/v1/projects').length;
@@ -70,8 +70,8 @@ test('projects search as you type, ignore Enter, dim the other folders in place 
 test('a slower earlier search is aborted and can never replace newer results', async ({ page }) => {
   const state = await fixture(page, { slowTerm: 'synthetic s' });
   await page.goto('/projects');
-  const cards = page.locator('.folder-grid .fc-body').getByRole('heading', { level: 2 });
-  const matched = page.locator('.fc[data-search="match"] .fc-body').getByRole('heading', { level: 2 });
+  const cards = page.locator('.folder-grid .fc').getByRole('heading', { level: 2 });
+  const matched = page.locator('.fc[data-search="match"]').getByRole('heading', { level: 2 });
   await expect(cards).toHaveCount(4);
   const box = page.getByRole('searchbox', { name: 'Search projects, clients or presentations' });
   await box.fill('synthetic s');

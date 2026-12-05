@@ -2,25 +2,29 @@
 
 import Link from 'next/link';
 import { useReducedMotion } from 'motion/react';
-import { useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import type { FolderColor, FolderPresentation, FolderSearchState } from '@eps/domain';
 import { Icon } from '../Icon';
 
 /* A project (or group) drawn as a folder, after React Bits "Folder" (flap mode, solid), ported to CSS transforms with
- * no new dependency (scoped owner exception 2026-12-05, see motion/README.md). Hover or focus opens the flap and the
- * papers rise and fan out; the paper under the pointer lifts. While a search runs a matching folder comes forward with
- * one soft pulse and its matching papers rise higher with a small arrow pointing up; other folders dim in place.
+ * no new dependency (scoped owner exception 2026-12-05, see motion/README.md). The folder stands alone (owner
+ * 2026-12-05, second pass): its name is on the tab, its status, name, client and count are on the flap, and every text
+ * scales with the folder (container query units), so it stays readable at any card size. Hover or focus opens the flap
+ * and the papers rise and fan out; the paper under the pointer lifts. While a search runs a matching folder comes forward
+ * with one soft pulse and its matching papers rise higher with a small arrow pointing up; other folders dim in place.
  * Reduced motion: no tilt, pulse or bobbing; states change at once and highlights stay as outlines. */
 
 export const LANE_LABEL: Record<FolderPresentation['output_type'], string> = { shortlist: 'Shortlist', selection: 'Selection', final: 'Final' };
 const SHOWN = 3;
 
-export type FolderPaper = { id: string; title: string; label: string; meta: string; href: string | null };
+export type FolderPaper = { id: string; title: string; label: string; meta: string; href: string | null; action?: string };
 
-export function presentationPapers(presentations: readonly FolderPresentation[]): FolderPaper[] {
+/** Papers of a project: each opens the casting workspace on that presentation's lane, ready for manual edits. */
+export function presentationPapers(presentations: readonly FolderPresentation[], projectId: string, workspaceId: string | null): FolderPaper[] {
   return presentations.map(item => ({ id: item.id, title: item.title, label: LANE_LABEL[item.output_type],
     meta: item.latest_ready_version_no ? `v${item.latest_ready_version_no}` : 'Not generated yet',
-    href: item.latest_ready_version_id ? `/presentations/versions/${encodeURIComponent(item.latest_ready_version_id)}` : null }));
+    href: workspaceId ? `/projects/${encodeURIComponent(projectId)}/casting/${encodeURIComponent(workspaceId)}/${item.output_type}` : null,
+    action: 'in the workspace' }));
 }
 
 /** Splits `text` around case-insensitive matches of `term` so they can be marked. */
@@ -37,12 +41,14 @@ export function Highlight({ text, term }: { text: string; term: string }) {
   return <>{parts}</>;
 }
 
-export function ProjectFolder({ name, client, status, color, papers, total, search = 'none', hits, term = '', size = 'card', kind = 'project', emptyLabel = 'No presentations yet', onOpen, openLabel, selected }: {
-  name: string; client: string | null; status: string; color: FolderColor;
-  papers: readonly FolderPaper[]; total: number;
+export function ProjectFolder({ name, tab, client, status, count, color, papers, total, search = 'none', hits, term = '', size = 'card', kind = 'project',
+  emptyLabel = 'No presentations yet', onOpen, onKeyDown, openLabel, selected }: {
+  name: string; /** Text on the tab (the project or group name). */ tab: string; client: string | null; status: string; /** "3 presentations" */ count: string;
+  color: FolderColor; papers: readonly FolderPaper[]; total: number;
   search?: FolderSearchState; /** Paper ids that match the search. */ hits?: ReadonlySet<string>; term?: string;
   size?: 'card' | 'mini'; kind?: 'project' | 'group'; emptyLabel?: string;
-  /** The front flap: opens the details (projects) or the group. */ onOpen?: () => void; openLabel?: string; selected?: boolean;
+  /** When set, the flap is a button. Its clicks bubble to the folder card, which selects (Ctrl/Shift aware). */ onOpen?: () => void; onKeyDown?: (event: KeyboardEvent<HTMLButtonElement>) => void;
+  openLabel?: string; selected?: boolean;
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const still = useReducedMotion() === true;
@@ -50,6 +56,7 @@ export function ProjectFolder({ name, client, status, color, papers, total, sear
   const ordered = hits?.size ? [...papers.filter(paper => hits.has(paper.id)), ...papers.filter(paper => !hits.has(paper.id))] : [...papers];
   const shown = ordered.slice(0, SHOWN); const more = Math.max(0, total - shown.length);
   const interactive = size === 'card';
+  const mark = search === 'match' ? term : '';
   function tilt(event: PointerEvent<HTMLDivElement>) {
     if (still || event.pointerType !== 'mouse' || !stage.current) return;
     const box = stage.current.getBoundingClientRect();
@@ -57,9 +64,17 @@ export function ProjectFolder({ name, client, status, color, papers, total, sear
     stage.current.style.setProperty('--pf-rx', `${(-y * 5).toFixed(2)}deg`); stage.current.style.setProperty('--pf-ry', `${(x * 7).toFixed(2)}deg`);
   }
   function untilt() { stage.current?.style.removeProperty('--pf-rx'); stage.current?.style.removeProperty('--pf-ry'); }
+  const face = <span className="pf-face" aria-hidden="true">
+    <span className="pf-status"><span className="pf-status-dot" />{status}</span>
+    <span className="pf-name" dir="auto"><Highlight text={name} term={mark} />.</span>
+    <span className="pf-foot"><span className="pf-client" dir="auto">{kind === 'group' ? <span className="pf-count">{count}</span>
+      : <>{client === null ? 'No client linked' : <Highlight text={client} term={mark} />}<span className="pf-count"> · {count}</span></>}</span>
+      <img className="pf-wordmark" src="/brand/everyone-logotype.svg" alt="" /></span>
+    {papers.length === 0 && interactive && <span className="pf-empty">{emptyLabel}</span>}
+  </span>;
   return <div className={`pf pf-${size} pf-kind-${kind}`} data-color={color} data-search={search} data-selected={selected || undefined} data-empty={papers.length === 0 || undefined}>
     <div ref={stage} className="pf-stage" onPointerMove={tilt} onPointerLeave={untilt} style={{ '--pf-count': shown.length } as CSSProperties}>
-      <div className="pf-back" aria-hidden="true"><span className="pf-tab"><span>{kind === 'group' ? 'Group' : 'Project'}</span></span></div>
+      <div className="pf-back" aria-hidden="true"><span className="pf-tab"><span className="pf-tab-text" dir="auto"><Highlight text={tab} term={mark} /></span></span></div>
       <ul className="pf-papers" aria-label={interactive ? (kind === 'group' ? `Projects in ${name}` : `Presentations in ${name}`) : undefined} aria-hidden={interactive ? undefined : true}>
         {shown.map((paper, index) => { const hit = hits?.has(paper.id) ?? false;
           const body = <>
@@ -70,25 +85,16 @@ export function ProjectFolder({ name, client, status, color, papers, total, sear
             <span className="pf-paper-lines" aria-hidden="true"><i /><i /><i /></span>
           </>;
           return <li key={paper.id} className="pf-paper" data-i={index} data-of={shown.length} data-hit={hit || undefined}>
-            {interactive && paper.href ? <Link className="pf-paper-face" href={paper.href} aria-label={`Open ${paper.title}${paper.meta.startsWith('v') ? ` ${paper.meta}` : ''}${hit ? ' (matches the search)' : ''}`}>{body}</Link>
-              : <span className="pf-paper-face" aria-disabled={interactive && kind === 'project' ? true : undefined} title={interactive && kind === 'project' && !paper.href ? `${paper.title}: not generated yet` : undefined}>{body}</span>}
+            {interactive && paper.href ? <Link className="pf-paper-face" href={paper.href} draggable={false}
+              aria-label={`Open ${paper.title}${paper.meta.startsWith('v') ? ` ${paper.meta}` : ''} ${paper.action ?? ''}${hit ? ' (matches the search)' : ''}`.replace(/\s+/gu, ' ').trim()}>{body}</Link>
+              : <span className="pf-paper-face">{body}</span>}
           </li>; })}
       </ul>
       {more > 0 && <span className="pf-more" aria-hidden="true">+{more}</span>}
-      {interactive && onOpen ? <button type="button" className="pf-front" onClick={onOpen} aria-pressed={selected}>
-        <span className="sr-only">{openLabel ?? `Show details for ${name}`}</span><FrontFace name={name} client={client} status={status} kind={kind} empty={papers.length === 0 ? emptyLabel : null} term={search === 'match' ? term : ''} />
-      </button> : <div className="pf-front" aria-hidden="true"><FrontFace name={name} client={client} status={status} kind={kind} empty={null} term="" /></div>}
+      {interactive && onOpen ? <button type="button" className="pf-front" data-folder-focus onKeyDown={onKeyDown} aria-pressed={selected}>
+        <span className="sr-only">{openLabel ?? `Show details for ${name}`}</span>{face}
+      </button> : <div className="pf-front" aria-hidden="true">{face}</div>}
       {search === 'match' && !still && <span className="pf-pulse" aria-hidden="true" />}
     </div>
   </div>;
-}
-
-function FrontFace({ name, client, status, kind, empty, term }: { name: string; client: string | null; status: string; kind: 'project' | 'group'; empty: string | null; term: string }) {
-  return <span className="pf-face" aria-hidden="true">
-    <span className="pf-status"><span className="pf-status-dot" aria-hidden="true" />{status}</span>
-    <span className="pf-name" dir="auto"><Highlight text={name} term={term} />.</span>
-    <span className="pf-foot"><span className="pf-client" dir="auto">{kind === 'group' ? client : <Highlight text={client ?? 'No client linked'} term={term} />}</span>
-      <img className="pf-wordmark" src="/brand/everyone-logotype.svg" alt="" aria-hidden="true" /></span>
-    {empty && <span className="pf-empty">{empty}</span>}
-  </span>;
 }

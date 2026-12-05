@@ -90,3 +90,23 @@ Plan: `C:\Users\iway\.claude\plans\i-want-to-improve-wiggly-gizmo-of-6fd5587e-61
 ## Next
 1. The owner signs in on the slides preview → /projects: check the papers and search, then colour, pin, a group, reorder and archive/undo.
 2. Remove the replica container `eps-c11-folders-replica` and the image `eps-c11-folders-base:m41b` when no longer needed.
+
+## Second pass (owner feedback, same day): standalone folders, right-click, multi-choice
+Changes:
+1. **Tab:** the tab is now one shape with the back panel. The slanted side is a skewed block of the same colour, and there is no rounded corner under the tab, so no seam or overlap shows. The tab carries the project name (for groups, "Group · name").
+2. **Folder only:** the text block, the grey card, the Resume button and the visible action bar under each folder are gone. Status, name (up to 2 lines), client, presentation count and wordmark sit on the flap. A screen-reader-only h2 keeps each folder's name in the outline.
+3. **Right-click actions:** the folder actions moved to a right-click action bar, the same `SlideActionBar` as the slide editor. It also opens with the context-menu key or Shift+F10. Colour opens a swatch popup (`FolderColorPop`).
+4. **Choosing several:** click chooses a folder and shows its details. Ctrl/Cmd adds, Shift extends, Ctrl+A chooses all, Shift+Arrow extends, and Escape clears. This reuses `slide-editor/slide-selection.ts`.
+   - With two or more chosen, a dock shows "N chosen" and their actions.
+   - Right-click actions for a choice: Group into a new group…, Move to group…, Remove from group, Colour, Pin all, Archive all.
+   - For groups: Ungroup… (the group is archived and its projects return to the top level).
+   - A double click opens the casting workspace (projects) or the group.
+5. **Size:** the folder fills its grid cell (min 300px). Every text is sized in container query units of the folder, so it scales with Card size and row height (e2e: the name at 2 across is more than 1.5× the size at 5 across, and never under 14px).
+6. **Papers:** each paper now opens the casting workspace on that presentation's lane (`/projects/{id}/casting/{workspace}/{shortlist|selection|final}`) for manual edits.
+
+Tests:
+- e2e projects-folders 6/6.
+- live-search, global-pages (axe), motion, cast-library-panels, frame, appearance: 32 passed in total.
+- Unit 11/11.
+- tsc and lint are clean.
+- No DB/API/MCP change: bulk actions run the existing per-folder operations in turn.

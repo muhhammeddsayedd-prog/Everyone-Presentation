@@ -2,10 +2,10 @@
 
 import Link from 'next/link';
 import { m as motion, useReducedMotion } from 'motion/react';
-import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { PresentationSeries } from '@eps/domain';
-import { compareFolders, folderSearchState, groupSearchState, type FolderView, type ProjectFolderPatch, type ProjectGroupPatch } from '@eps/domain/project-folders';
+import { compareFolders, folderSearchState, groupSearchState, type FolderColor, type FolderView, type ProjectFolderPatch, type ProjectGroupPatch } from '@eps/domain/project-folders';
 import { api, errorMessage, mutation, type Actor, type Project, type Workspace } from './api';
 import { laneTitle } from './workspace/lanes';
 import { ErrorNotice, Loading } from './Feedback';
@@ -31,13 +31,15 @@ import { ViewSizeMenu } from './ui/ViewSizeMenu';
 import { createGroup, isFolderUnavailable, listFolders, listFoldersFallback, listGroups, updateFolder, updateGroup, type FolderItem, type ProjectGroup } from './projects/folder-api';
 import { EditProjectDialog, GroupNameDialog, MoveDialog } from './projects/FolderDialogs';
 import { FolderCard, FolderRow, GroupFolderView } from './projects/FolderViews';
-import type { FolderActionHandlers } from './projects/FolderActions';
+import { FolderColorPop } from './projects/FolderActions';
+import { SlideActionBar, type SlideAction } from './slide-editor/SlideActionBar';
+import { EMPTY_SELECTION, extendSlide, pickSlide, pruneSelection, selectAll, type SlideSelection } from './slide-editor/slide-selection';
 import { PROJECT_COLUMN_CHOICES, PROJECT_COLUMNS_KEY, PROJECT_DENSITIES, PROJECT_DENSITY_KEY, PROJECT_LAYOUT_KEY, parseProjectColumns, parseProjectDensity,
   parseProjectLayout } from './projects/project-view-prefs';
 
 type Filter = 'all' | 'started' | 'not_started';
 const filters: { value: Filter; label: string; icon: IconName }[] = [{ value: 'all', label: 'All', icon: 'projects' }, { value: 'started', label: 'Casting in progress', icon: 'board' }, { value: 'not_started', label: 'Not started', icon: 'clock' }];
-type Dialog = { kind: 'edit'; item: FolderItem } | { kind: 'move'; item: FolderItem } | { kind: 'new-group' } | { kind: 'rename-group'; group: ProjectGroup } | { kind: 'share'; seriesId: string };
+type Dialog = { kind: 'edit'; item: FolderItem } | { kind: 'move'; items: FolderItem[] } | { kind: 'group-selected'; items: FolderItem[] } | { kind: 'new-group' } | { kind: 'rename-group'; group: ProjectGroup } | { kind: 'share'; seriesId: string };
 
 export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyChange: (dirty: boolean) => void }) {
   const central = useRuntimeMode() === 'supabase';
@@ -54,6 +56,9 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
   const [creating, setCreating] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(true);
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [selection, setSelection] = useState<SlideSelection>(EMPTY_SELECTION);
+  const [bar, setBar] = useState<{ at: { x: number; y: number }; keys: readonly string[] } | null>(null);
+  const [colorPop, setColorPop] = useState<{ at: { x: number; y: number }; keys: readonly string[] } | null>(null);
   const [layout, setLayout] = useStoredChoice(PROJECT_LAYOUT_KEY, parseProjectLayout);
   const [columns, setColumns] = useStoredChoice(PROJECT_COLUMNS_KEY, parseProjectColumns);
   const [density, setDensity] = useStoredChoice(PROJECT_DENSITY_KEY, parseProjectDensity);
@@ -150,33 +155,47 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
   }
   // The place's folders in shown order (pinned first) for Move earlier / later.
   const ordered = useMemo(() => [...merged].filter(item => !item.folder.archived).sort(compareFolders), [merged]);
-  function handlersFor(item: FolderItem): FolderActionHandlers {
-    const index = ordered.findIndex(row => row.id === item.id);
-    const ready = item.presentations.find(paper => paper.latest_ready_version_id);
-    return {
-      onColor: color => { setLocal(current => new Map(current).set(item.id, { ...item, folder: { ...item.folder, color_key: color } })); void save(item, { color_key: color }, { message: color ? 'Folder colour saved for everyone.' : 'Folder colour reset.', reorder: false }); },
-      onPin: () => void save(item, { pinned: !item.folder.pinned }, { message: item.folder.pinned ? `${item.name} unpinned.` : `${item.name} pinned to the top.`, undo: { pinned: item.folder.pinned } }),
-      onShare: ready ? () => setDialog({ kind: 'share', seriesId: ready.id }) : null,
-      onEdit: () => setDialog({ kind: 'edit', item }),
-      onMove: () => setDialog({ kind: 'move', item }),
-      onMoveBy: step => {
-        const neighbour = ordered[index + step]; if (!neighbour || index < 0) return;
-        void save(item, step < 0 ? { before_id: neighbour.id } : { after_id: neighbour.id }, { message: `${item.name} moved ${step < 0 ? 'earlier' : 'later'}.` });
-      },
-      onArchive: async () => {
-        if (item.folder.archived) { void save(item, { archived: false }, { message: `${item.name} restored to Projects.`, undo: { archived: true } }); return; }
-        if (!await confirm({ title: `Archive ${item.name}?`, description: 'The folder leaves Projects for everyone and moves to Archived, where anyone with access can restore it. The shared project, its casting and its presentations are kept unchanged.', confirmLabel: 'Archive folder' })) return;
-        void save(item, { archived: true }, { message: `${item.name} archived.`, undo: { archived: false } });
-      },
-    };
+  async function bulk(targets: FolderItem[], patchFor: (item: FolderItem) => Omit<ProjectFolderPatch, 'row_version'> | null, message: string) {
+    let failed = 0;
+    for (const item of targets) {
+      const patch = patchFor(item); if (!patch) continue;
+      try { const saved = await updateFolder(item.id, { row_version: item.folder.row_version, ...patch }); setLocal(current => new Map(current).set(saved.id, saved)); }
+      catch { failed += 1; }
+    }
+    refresh();
+    toast(failed ? { message: `${message} ${failed} could not be saved; reload and try again.`, tone: 'error' } : { message });
   }
-  async function moveTo(item: FolderItem, target: { groupId: string | null } | { newGroup: string }) {
+  async function archiveItems(items: FolderItem[]) {
+    const restoring = items.every(item => item.folder.archived);
+    if (restoring) { if (items.length === 1) void save(items[0], { archived: false }, { message: `${items[0].name} restored to Projects.`, undo: { archived: true } }); else void bulk(items, () => ({ archived: false }), `${items.length} folders restored.`); return; }
+    const one = items.length === 1;
+    if (!await confirm({ title: one ? `Archive ${items[0].name}?` : `Archive ${items.length} folders?`, description: 'Archived folders leave Projects for everyone and move to Archived, where anyone with access can restore them. The shared projects, their casting and presentations are kept unchanged.', confirmLabel: one ? 'Archive folder' : `Archive ${items.length} folders` })) return;
+    if (one) void save(items[0], { archived: true }, { message: `${items[0].name} archived.`, undo: { archived: false } });
+    else void bulk(items.filter(item => !item.folder.archived), () => ({ archived: true }), `${items.length} folders archived.`);
+  }
+  function moveBy(item: FolderItem, step: -1 | 1) {
+    const index = ordered.findIndex(row => row.id === item.id); const neighbour = ordered[index + step]; if (!neighbour || index < 0) return;
+    void save(item, step < 0 ? { before_id: neighbour.id } : { after_id: neighbour.id }, { message: `${item.name} moved ${step < 0 ? 'earlier' : 'later'}.` });
+  }
+  async function ungroupGroups(list: ProjectGroup[]) {
+    const one = list.length === 1;
+    if (!await confirm({ title: one ? `Ungroup ${list[0].name}?` : `Ungroup ${list.length} groups?`, description: 'The group folder moves to Archived and its projects return to the top level. No project is archived or changed.', confirmLabel: one ? 'Ungroup' : `Ungroup ${list.length} groups` })) return;
+    for (const group of list) await saveGroup(group, { archived: true }, one ? `${group.name} ungrouped; its projects are back in Projects.` : `${group.name} ungrouped.`);
+  }
+
+  async function moveTo(items: FolderItem[], target: { groupId: string | null } | { newGroup: string }) {
     let destination: string | null; let label: string;
     if ('newGroup' in target) { const created = await createGroup({ name: target.newGroup }); destination = created.id; label = created.name; }
     else { destination = target.groupId; label = destination ? groups.find(group => group.id === destination)?.name ?? 'the group' : 'Projects'; }
-    const saved = await updateFolder(item.id, { row_version: item.folder.row_version, group_id: destination });
-    setLocal(current => new Map(current).set(saved.id, saved)); refresh();
-    toast({ message: `${item.name} moved to ${label}.`, action: { label: 'Undo', onSelect: () => void save(saved, { group_id: item.folder.group_id }, { message: 'Undone.' }) } });
+    if (items.length === 1) {
+      const [item] = items;
+      const saved = await updateFolder(item.id, { row_version: item.folder.row_version, group_id: destination });
+      setLocal(current => new Map(current).set(saved.id, saved)); refresh(); setSelection(EMPTY_SELECTION);
+      toast({ message: `${item.name} moved to ${label}.`, action: { label: 'Undo', onSelect: () => void save(saved, { group_id: item.folder.group_id }, { message: 'Undone.' }) } });
+      return;
+    }
+    await bulk(items, item => item.folder.group_id === destination ? null : { group_id: destination }, `${items.length} folders moved to ${label}.`);
+    setSelection(EMPTY_SELECTION);
   }
   const saveGroup = useCallback(async (group: ProjectGroup, patch: Omit<ProjectGroupPatch, 'row_version'>, message: string) => {
     try { await updateGroup(group.id, { row_version: group.row_version, ...patch }); refresh(); toast({ message }); }
@@ -215,7 +234,7 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
       onDragLeave: () => setDropGroup(current => current === group.id ? null : current),
       onDrop: (event: DragEvent) => {
         event.preventDefault(); const moved = merged.find(row => row.id === dragId); setDragId(null); setDropGroup(null);
-        if (moved) void moveTo(moved, { groupId: group.id }).catch(reason => toast({ message: errorMessage(reason), tone: 'error' }));
+        if (moved) void moveTo([moved], { groupId: group.id }).catch(reason => toast({ message: errorMessage(reason), tone: 'error' }));
       },
     };
   }
@@ -237,14 +256,128 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
     <div className="section-note"><Icon name="lock" /><p>{central ? 'Access follows your Everyone account permissions. New projects save to the shared central records. Folder colours, pins, groups and order are shared with the team.' : 'Project access follows your acting user. This development environment contains synthetic projects only.'}</p></div>
   </>;
 
-  const cardProps = (item: FolderItem, otherPlace: boolean) => {
-    const index = ordered.findIndex(row => row.id === item.id);
-    return { item, newest: item.id === newestId, selected: selected?.id === item.id, search: folderSearchState(item, term, matches), term,
-      openLabel: openLabel(item), opening: opening === item.id, blocked: blocked(item), onOpenCasting: () => void open(item),
-      onSelect: () => { setSelectedId(item.id); setDetailsOpen(true); }, canWrite, available: available === true,
-      first: index <= 0, last: index < 0 || index === ordered.length - 1, handlers: handlersFor(item),
-      place: otherPlace ? item.folder.group_id ? groups.find(group => group.id === item.folder.group_id)?.name ?? 'Another group' : 'Projects (top level)' : null };
-  };
+  /* ---------- Selection (click, Ctrl/Cmd, Shift, Ctrl+A, Shift+Arrow, Escape) and the right-click action bar ---------- */
+  const order = [...shownGroups.map(group => `g:${group.id}`), ...all.map(item => `p:${item.id}`)];
+  const chosen = pruneSelection(selection, order);
+  const chosenSet = new Set(chosen.keys);
+  const projectOf = (key: string) => all.find(item => `p:${item.id}` === key);
+  const groupOf = (key: string) => shownGroups.find(group => `g:${group.id}` === key);
+  function focusKey(key: string) { document.querySelector<HTMLElement>(`[data-folder-key="${CSS.escape(key)}"] [data-folder-focus]`)?.focus(); }
+  function pickFor(key: string): { chosen: boolean; onPick: (event: MouseEvent) => void; onActivate: () => void; onContext: (event: MouseEvent) => void; onKey: (event: KeyboardEvent<HTMLElement>) => void } {
+    const item = projectOf(key); const group = groupOf(key);
+    const openBar = (at: { x: number; y: number }) => {
+      const keys = chosenSet.has(key) ? chosen.keys : [key];
+      if (!chosenSet.has(key)) setSelection({ keys: [key], anchor: key });
+      setBar({ at, keys }); setColorPop(null);
+    };
+    return {
+      chosen: chosenSet.has(key),
+      onPick: event => {
+        const toggle = event.ctrlKey || event.metaKey; const range = event.shiftKey;
+        setSelection(pickSlide(chosen, order, key, { toggle, range }));
+        if (item && !toggle && !range) { setSelectedId(item.id); setDetailsOpen(true); }
+      },
+      onActivate: () => { if (item) void open(item); else if (group && !group.archived) router.push(`/projects?group=${encodeURIComponent(group.id)}`); },
+      onContext: event => openBar({ x: event.clientX, y: event.clientY }),
+      onKey: event => {
+        const k = event.key;
+        if ((event.ctrlKey || event.metaKey) && k.toLowerCase() === 'a') { event.preventDefault(); setSelection(selectAll(order)); return; }
+        if (k === 'Escape' && chosen.keys.length) { event.preventDefault(); setSelection(EMPTY_SELECTION); return; }
+        if (k === 'ContextMenu' || (k === 'F10' && event.shiftKey)) {
+          event.preventDefault(); const box = (event.currentTarget as HTMLElement).getBoundingClientRect(); openBar({ x: box.left + 16, y: box.top + 16 }); return;
+        }
+        if (event.shiftKey && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(k)) {
+          event.preventDefault(); const next = extendSlide(chosen.keys.length ? chosen : { keys: [key], anchor: key }, order, key, k === 'ArrowLeft' || k === 'ArrowUp' ? -1 : 1);
+          setSelection(next.selection); requestAnimationFrame(() => focusKey(next.focus));
+        }
+      },
+    };
+  }
+  const writeWhy = available !== true ? 'Folder actions are not available yet' : !canWrite ? 'Needs project write permission' : false;
+  function actionsFor(keys: readonly string[]): { title: string; actions: SlideAction[] } {
+    const items = keys.map(projectOf).filter((item): item is FolderItem => Boolean(item));
+    const picked = keys.map(groupOf).filter((group): group is ProjectGroup => Boolean(group));
+    const color = (at: { x: number; y: number } | null) => () => setColorPop({ at: at ?? bar?.at ?? { x: 200, y: 200 }, keys: [...keys] });
+    const actions: SlideAction[] = [];
+    if (items.length === 1 && !picked.length) {
+      const [item] = items; const index = ordered.findIndex(row => row.id === item.id);
+      const ready = item.presentations.find(paper => paper.latest_ready_version_id);
+      const editWhy = writeWhy || (!item.can_edit ? 'Needs write access to this project' : false);
+      actions.push(
+        { key: 'open', icon: 'arrow', label: openLabel(item), onSelect: () => void open(item), disabled: blocked(item) ? 'Opening is not available now' : false },
+        { key: 'details', icon: 'info', label: 'Show details', onSelect: () => { setSelectedId(item.id); setDetailsOpen(true); } },
+        { key: 'overview', icon: 'external', label: 'Project overview', onSelect: () => router.push(`/projects/${encodeURIComponent(item.id)}`) },
+        { key: 'share', icon: 'share', label: 'Share latest presentation', onSelect: () => ready && setDialog({ kind: 'share', seriesId: ready.id }), disabled: ready ? false : 'No ready presentation yet' },
+        { key: 'color', icon: 'image', label: 'Folder colour', onSelect: color(null), disabled: item.folder.archived ? 'Restore it first' : editWhy, split: true },
+        { key: 'pin', icon: 'pin', label: item.folder.pinned ? 'Unpin' : 'Pin to the top', pressed: item.folder.pinned, disabled: item.folder.archived ? 'Restore it first' : editWhy,
+          onSelect: () => void save(item, { pinned: !item.folder.pinned }, { message: item.folder.pinned ? `${item.name} unpinned.` : `${item.name} pinned to the top.`, undo: { pinned: item.folder.pinned } }) },
+        { key: 'edit', icon: 'edit', label: 'Rename or change client', onSelect: () => setDialog({ kind: 'edit', item }), disabled: item.can_edit ? false : 'Needs write access to this project' },
+        { key: 'group-new', icon: 'group', label: 'Group into a new group…', onSelect: () => setDialog({ kind: 'group-selected', items }), disabled: item.folder.archived ? 'Restore it first' : editWhy, split: true },
+        { key: 'move', icon: 'layers', label: 'Move to group…', onSelect: () => setDialog({ kind: 'move', items }), disabled: item.folder.archived ? 'Restore it first' : editWhy },
+      );
+      if (item.folder.group_id) actions.push({ key: 'ungroup', icon: 'ungroup', label: 'Remove from group', disabled: editWhy, onSelect: () => void moveTo([item], { groupId: null }).catch(reason => toast({ message: errorMessage(reason), tone: 'error' })) });
+      actions.push(
+        { key: 'earlier', icon: 'chevron-left', label: 'Move earlier', onSelect: () => moveBy(item, -1), disabled: editWhy || (item.folder.archived || index <= 0 ? 'Already first' : false) },
+        { key: 'later', icon: 'chevron-right', label: 'Move later', onSelect: () => moveBy(item, 1), disabled: editWhy || (item.folder.archived || index < 0 || index === ordered.length - 1 ? 'Already last' : false) },
+        { key: 'archive', icon: 'archive', label: item.folder.archived ? 'Restore to Projects' : 'Archive…', danger: !item.folder.archived, onSelect: () => void archiveItems(items), disabled: editWhy, split: true },
+      );
+      return { title: item.name, actions };
+    }
+    if (items.length) {
+      const editWhy = writeWhy || (items.some(item => !item.can_edit) ? 'Needs write access to every chosen project' : false);
+      const active = items.filter(item => !item.folder.archived); const allPinned = active.length > 0 && active.every(item => item.folder.pinned);
+      actions.push(
+        { key: 'group-new', icon: 'group', label: `Group ${items.length} into a new group…`, onSelect: () => setDialog({ kind: 'group-selected', items: active }), disabled: editWhy || (active.length < 1 ? 'Restore them first' : false) },
+        { key: 'move', icon: 'layers', label: 'Move to group…', onSelect: () => setDialog({ kind: 'move', items: active }), disabled: editWhy || (active.length < 1 ? 'Restore them first' : false) },
+      );
+      if (items.some(item => item.folder.group_id)) actions.push({ key: 'ungroup', icon: 'ungroup', label: 'Remove from group', disabled: editWhy,
+        onSelect: () => void moveTo(items.filter(item => item.folder.group_id), { groupId: null }).catch(reason => toast({ message: errorMessage(reason), tone: 'error' })) });
+      actions.push(
+        { key: 'color', icon: 'image', label: 'Folder colour', onSelect: color(null), disabled: editWhy, split: true },
+        { key: 'pin', icon: 'pin', label: allPinned ? 'Unpin all' : 'Pin all to the top', pressed: allPinned, disabled: editWhy,
+          onSelect: () => void bulk(active, item => item.folder.pinned === !allPinned ? null : { pinned: !allPinned }, allPinned ? `${active.length} folders unpinned.` : `${active.length} folders pinned.`) },
+        { key: 'archive', icon: 'archive', label: items.every(item => item.folder.archived) ? 'Restore all' : 'Archive all…', danger: !items.every(item => item.folder.archived), onSelect: () => void archiveItems(items), disabled: editWhy, split: true },
+      );
+    }
+    if (picked.length === 1 && !items.length) {
+      const [group] = picked; const index = shownGroups.findIndex(row => row.id === group.id);
+      actions.push(
+        { key: 'open-group', icon: 'arrow', label: 'Open group', onSelect: () => router.push(`/projects?group=${encodeURIComponent(group.id)}`), disabled: group.archived ? 'Restore it first' : false },
+        { key: 'rename', icon: 'edit', label: 'Rename group…', onSelect: () => setDialog({ kind: 'rename-group', group }), disabled: writeWhy || (group.archived ? 'Restore it first' : false) },
+        { key: 'color', icon: 'image', label: 'Group colour', onSelect: color(null), disabled: writeWhy || (group.archived ? 'Restore it first' : false), split: true },
+        { key: 'earlier', icon: 'chevron-left', label: 'Move earlier', onSelect: () => { const n = shownGroups[index - 1]; if (n) void saveGroup(group, { before_id: n.id }, `${group.name} moved.`); }, disabled: writeWhy || (index <= 0 || group.archived ? 'Already first' : false) },
+        { key: 'later', icon: 'chevron-right', label: 'Move later', onSelect: () => { const n = shownGroups[index + 1]; if (n) void saveGroup(group, { after_id: n.id }, `${group.name} moved.`); }, disabled: writeWhy || (index === shownGroups.length - 1 || group.archived ? 'Already last' : false) },
+        group.archived ? { key: 'restore-group', icon: 'refresh', label: 'Restore group', onSelect: () => void saveGroup(group, { archived: false }, `${group.name} restored.`), disabled: writeWhy, split: true }
+          : { key: 'ungroup-groups', icon: 'ungroup', label: 'Ungroup…', danger: true, onSelect: () => void ungroupGroups([group]), disabled: writeWhy, split: true },
+      );
+      return { title: `Group ${group.name}`, actions };
+    }
+    if (picked.length) {
+      const live = picked.filter(group => !group.archived);
+      if (live.length) actions.push({ key: 'ungroup-groups', icon: 'ungroup', label: `Ungroup ${live.length} ${live.length === 1 ? 'group' : 'groups'}…`, danger: true, onSelect: () => void ungroupGroups(live), disabled: writeWhy, split: Boolean(items.length) });
+    }
+    const total = items.length + picked.length;
+    return { title: `${total} chosen`, actions };
+  }
+  function colorFor(keys: readonly string[]): FolderColor | null | 'mixed' {
+    const values = keys.map(key => projectOf(key)?.folder.color_key ?? groupOf(key)?.color_key ?? null);
+    return values.every(value => value === values[0]) ? values[0] ?? null : 'mixed';
+  }
+  function applyColor(keys: readonly string[], color: FolderColor | null) {
+    const items = keys.map(projectOf).filter((item): item is FolderItem => Boolean(item));
+    const picked = keys.map(groupOf).filter((group): group is ProjectGroup => Boolean(group));
+    if (items.length === 1) {
+      const [item] = items;
+      setLocal(current => new Map(current).set(item.id, { ...item, folder: { ...item.folder, color_key: color } }));
+      void save(item, { color_key: color }, { message: color ? 'Folder colour saved for everyone.' : 'Folder colour reset.', reorder: false });
+    } else if (items.length) void bulk(items, item => item.folder.color_key === color ? null : { color_key: color }, `${items.length} folders recoloured.`);
+    for (const group of picked) void saveGroup(group, { color_key: color ?? 'neutral' }, 'Group colour saved for everyone.');
+  }
+  const cardProps = (item: FolderItem, otherPlace: boolean) => ({
+    item, newest: item.id === newestId, search: folderSearchState(item, term, matches), term,
+    openLabel: openLabel(item), opening: opening === item.id, blocked: blocked(item), onOpenCasting: () => void open(item), ...pickFor(`p:${item.id}`),
+    place: otherPlace ? item.folder.group_id ? groups.find(group => group.id === item.folder.group_id)?.name ?? 'Another group' : 'Projects (top level)' : null });
+  const many = chosen.keys.length > 1 ? actionsFor(chosen.keys) : null;
   const gridStyle = layout === 'grid' && columns !== 'auto' ? { '--folder-cols': columns } as React.CSSProperties : undefined;
   const empty = !visible.length && !shownGroups.length && !elsewhere.length;
 
@@ -284,41 +417,44 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
       {view === 'archived' && <button type="button" className="button button-small button-quiet" onClick={() => setView('active')}>Back to Projects</button>}
     </nav>}
     {available === false && <p className="small muted folder-note" role="note"><Icon name="info" />Folder colours, pins, groups and archive are not available yet. Projects open as before.</p>}
-    <section aria-label="Project list" className="stack">
+    <p className="folder-hint" aria-hidden="true">Click to choose · Ctrl or Shift to choose more · Double-click to open · Right-click for actions</p>
+    <section aria-label="Project list" className="stack" onClick={event => { if ((event.target as Element).matches('.folder-grid, .folder-list, section')) setSelection(EMPTY_SELECTION); }}>
       {error && <ErrorNotice message={error} retry={() => { setOpenError(''); list.reload(); }} />}
       <p className="sr-only" role="status" aria-live="polite">{search.loading ? 'Searching projects…' : term ? `${matchCount} ${matchCount === 1 ? 'project matches' : 'projects match'} “${term}”` : initial ? '' : `${visible.length} ${visible.length === 1 ? 'project' : 'projects'} shown`}</p>
       {term && !search.loading && <p className="folder-search-note" aria-hidden="true">{matchCount ? <><strong>{matchCount}</strong> {matchCount === 1 ? 'folder matches' : 'folders match'} — the matching papers are raised</> : 'No folder matches this search.'}</p>}
       {initial || (loading && !merged.length) ? <Loading label="Finding your projects…" /> : !empty ? <RevealList key={layout} className={layout === 'grid' ? 'folder-grid' : 'folder-list'} data-cols={layout === 'grid' && columns !== 'auto' ? columns : undefined}
         data-density={layout === 'list' ? density : undefined} data-searching={term ? true : undefined} style={gridStyle}>
-        {shownGroups.map((group, index) => <RevealItem layout={reduced ? false : 'position'} key={`g-${group.id}`} className="folder-cell folder-cell-group">
-          <GroupFolderView group={group} layout={layout} density={density} search={groupSearchState(group, term, matchedGroups)} term={term} canWrite={canWrite} available={available === true}
-            first={index === 0} last={index === shownGroups.length - 1} onOpen={() => router.push(`/projects?group=${encodeURIComponent(group.id)}`)}
-            onColor={color => void saveGroup(group, { color_key: color }, 'Group colour saved for everyone.')}
-            onRename={() => setDialog({ kind: 'rename-group', group })}
-            onMoveBy={step => { const neighbour = shownGroups[index + step]; if (neighbour) void saveGroup(group, step < 0 ? { before_id: neighbour.id } : { after_id: neighbour.id }, `${group.name} moved.`); }}
-            onArchive={async () => {
-              if (group.archived) { void saveGroup(group, { archived: false }, `${group.name} restored.`); return; }
-              if (await confirm({ title: `Archive group ${group.name}?`, description: 'The group folder moves to Archived and its projects return to the top level. No project is archived or changed.', confirmLabel: 'Archive group' })) void saveGroup(group, { archived: true }, `${group.name} archived; its projects are back in Projects.`);
-            }} dropTarget={dropInto(group)} />
+        {shownGroups.map(group => <RevealItem layout={reduced ? false : 'position'} key={`g-${group.id}`} className="folder-cell folder-cell-group" data-folder-key={`g:${group.id}`}>
+          <GroupFolderView group={group} layout={layout} density={density} search={groupSearchState(group, term, matchedGroups)} term={term} {...pickFor(`g:${group.id}`)} dropTarget={dropInto(group)} />
         </RevealItem>)}
         {[...visible, ...elsewhere].map((item, index) => {
           const other = index >= visible.length;
           const props = { ...cardProps(item, other), drag: other ? undefined : dragFor(item) };
-          return <RevealItem layout={reduced ? false : 'position'} key={item.id} className={`folder-cell${other && index === visible.length ? ' folder-cell-elsewhere' : ''}`}>
+          return <RevealItem layout={reduced ? false : 'position'} key={item.id} className={`folder-cell${other && index === visible.length ? ' folder-cell-elsewhere' : ''}`} data-folder-key={`p:${item.id}`}>
             {other && index === visible.length && <p className="folder-divider" aria-hidden="true">Matches in other places</p>}
             {layout === 'grid' ? <FolderCard {...props} /> : <FolderRow {...props} density={density} />}
           </RevealItem>; })}
       </RevealList>
-        : <div className="empty-state"><Icon name={view === 'archived' ? 'archive' : 'projects'} /><h2>{view === 'archived' ? 'Nothing is archived.' : groupId ? 'This group is empty.' : merged.length ? 'No projects in this view.' : 'No accessible projects.'}</h2><p>{view === 'archived' ? 'Archived folders and groups appear here, ready to restore.' : groupId ? 'Move projects here from their folder action bar or by dragging them onto the group.' : merged.length ? 'Choose All to show every loaded project.' : canCreateProject ? 'Create a shared project to start preparing a presentation.' : 'Projects appear here when they are shared with your acting user.'}</p></div>}
+        : <div className="empty-state"><Icon name={view === 'archived' ? 'archive' : 'projects'} /><h2>{view === 'archived' ? 'Nothing is archived.' : groupId ? 'This group is empty.' : merged.length ? 'No projects in this view.' : 'No accessible projects.'}</h2><p>{view === 'archived' ? 'Archived folders and groups appear here, ready to restore.' : groupId ? 'Right-click a project and choose Move to group, or drag it onto the group.' : merged.length ? 'Choose All to show every loaded project.' : canCreateProject ? 'Create a shared project to start preparing a presentation.' : 'Projects appear here when they are shared with your acting user.'}</p></div>}
       {cursor && <div className="load-more"><button className="button" onClick={() => void list.loadMore()} disabled={loadingMore}>{loadingMore ? 'Loading…' : 'Load more projects'}</button></div>}
     </section>
     {creating && <NewProject key={actor.id} actorId={actor.id} pendingIntent={pendingIntent} onClose={() => setCreating(false)} onCreated={project => { setCreating(false); router.push(`/projects/${encodeURIComponent(project.id)}`); }} onDirtyChange={onDirtyChange} />}
     {dialog?.kind === 'edit' && <EditProjectDialog project={dialog.item} onDirtyChange={onDirtyChange} onClose={() => { setDialog(null); refresh(); }}
       onSaved={project => { setLocal(current => { const base = current.get(project.id) ?? merged.find(row => row.id === project.id); return base ? new Map(current).set(project.id, withProject(base, project)) : current; }); setDialog(value => value?.kind === 'edit' ? { ...value, item: withProject(value.item, project) } : value); }} />}
-    {dialog?.kind === 'move' && <MoveDialog name={dialog.item.name} current={dialog.item.folder.group_id} groups={groups} onMove={target => moveTo(dialog.item, target)} onClose={() => setDialog(null)} />}
-    {dialog?.kind === 'new-group' && <GroupNameDialog title="New group" confirmLabel="Create group" onClose={() => setDialog(null)} onSubmit={async name => { await createGroup({ name }); refresh(); toast({ message: `Group ${name} created. Move projects into it from their action bar.` }); }} />}
+    {dialog?.kind === 'move' && <MoveDialog name={dialog.items.length === 1 ? dialog.items[0].name : `${dialog.items.length} folders`}
+      current={dialog.items.every(item => item.folder.group_id === dialog.items[0].folder.group_id) ? dialog.items[0].folder.group_id : '__mixed__'} groups={groups}
+      onMove={target => moveTo(dialog.items, target)} onClose={() => setDialog(null)} />}
+    {dialog?.kind === 'group-selected' && <GroupNameDialog title={dialog.items.length === 1 ? `Group ${dialog.items[0].name}` : `Group ${dialog.items.length} folders`} confirmLabel="Create group"
+      onClose={() => setDialog(null)} onSubmit={name => moveTo(dialog.items, { newGroup: name })} />}
+    {dialog?.kind === 'new-group' && <GroupNameDialog title="New group" confirmLabel="Create group" onClose={() => setDialog(null)} onSubmit={async name => { await createGroup({ name }); refresh(); toast({ message: `Group ${name} created. Right-click projects and choose Move to group.` }); }} />}
     {dialog?.kind === 'rename-group' && <GroupNameDialog title={`Rename ${dialog.group.name}`} initial={dialog.group.name} confirmLabel="Rename" onClose={() => setDialog(null)}
       onSubmit={async name => { await updateGroup(dialog.group.id, { row_version: dialog.group.row_version, name }); refresh(); toast({ message: `Group renamed to ${name}.` }); }} />}
+    {bar && (() => { const { title, actions } = actionsFor(bar.keys); return actions.length ? <SlideActionBar title={title} actions={actions} at={bar.at} onClose={() => setBar(null)} /> : null; })()}
+    {colorPop && <FolderColorPop at={colorPop.at} value={colorFor(colorPop.keys)} title={colorPop.keys.length > 1 ? `Colour for ${colorPop.keys.length} folders` : 'Folder colour'}
+      onPick={color => applyColor(colorPop.keys, color)} onClose={() => setColorPop(null)} />}
+    {many && many.actions.length > 0 && !bar && <div className="folder-dock" role="region" aria-label="Chosen folders"><span className="folder-dock-count">{chosen.keys.length} chosen</span>
+      <SlideActionBar docked title={many.title} actions={many.actions} />
+      <button type="button" className="icon-button" aria-label="Clear the choice" onClick={() => setSelection(EMPTY_SELECTION)}><Icon name="close" /></button></div>}
     {dialog?.kind === 'share' && <ShareDrawer seriesId={dialog.seriesId} actor={actor} onClose={() => setDialog(null)} />}
   </PageFrame>;
 }

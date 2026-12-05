@@ -614,3 +614,10 @@ Owner request: projects shown as folders (React Bits "Folder" motion), papers = 
   - Unit 11/11.
   - Contracts, central, parity: pass.
 - **Status:** implemented_unverified (m42 is not live).
+
+### Projects folders, second pass (2026-12-05)
+- Standalone folders: the tab is part of the back and shows the name, with no text block or card. Text is sized in container query units of each folder.
+- Actions: right-click / Shift+F10 opens the `SlideActionBar`, and Colour opens `FolderColorPop`.
+- Choosing: Ctrl/Shift/Ctrl+A/Shift+Arrow/Escape (shared `slide-selection.ts`). A dock shows N chosen. Group into a new group, Remove from group, and Ungroup (archive group).
+- Double click opens the casting workspace or the group. Papers open the workspace on their lane.
+- Evidence: e2e 6/6 projects-folders, 32 related passed; unit 11/11.
