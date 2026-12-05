@@ -92,3 +92,13 @@
   - slide-editor, guest and m06 suites plus share-drawer: 103/103.
   - Updated tests: lanes ("Start sharing", Like counts, Guest feedback thread), modes, m06-link expiry/confirmation, share-drawer, guest-sharing-recovery.
   - `summary-contracts-ui` (4 tests) fails on the removed workspace header. It was already failing before this cycle and is not touched by it.
+- **Review fixes (independent review of b4eb1e79):**
+  - A BEFORE INSERT trigger stamps person, link and reviewer on every feedback row, the older version-based path included.
+  - Held links serve only the held snapshot through the older reads too.
+  - A failed or processing picture is left out of the live view instead of freezing it.
+  - The full review runs at most once a minute per lane (`eps.live_capture_checks`).
+  - The older private-link feedback list no longer leaks team replies addressed to another link.
+  - Reactions need the reviewer key (`REVIEWER_REQUIRED`), are counted once per reviewer, and replace an older Preferred/Maybe on the same slide.
+  - Reserved names are matched by a normalized key.
+  - The 180-day check allows one day of clock skew.
+  - DB test now 43/43.

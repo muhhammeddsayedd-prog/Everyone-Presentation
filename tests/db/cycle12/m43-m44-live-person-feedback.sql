@@ -177,6 +177,40 @@ do $t$declare series jsonb;sid uuid;link_a uuid;link_b uuid;live jsonb;again jso
  perform pg_temp.ok('release_goes_live',r->>'held'='false' and held->>'held'='false' and r->>'snapshot_id'<>held_id);
 end$t$;
 
+-- Review fixes: stamped old-path feedback, held links in the older reads, failed pictures left out, reviewer required.
+do $t$declare sid uuid;link_id uuid;live jsonb;r jsonb;slide_id uuid;c jsonb;e text;begin
+ sid:=(select series_id from eps.review_links where token_digest=repeat('a',64));link_id:=(select id from eps.review_links where token_digest=repeat('a',64));
+ live:=pg_temp.person('live_presentation',pg_temp.s(repeat('1',64)));
+ select id into slide_id from eps.version_slides where version_id=(live->>'snapshot_id')::uuid and kind='candidate' order by ordinal limit 1;
+ -- An older version-based guest comment is stamped with its person, link and reviewer, so private links and the team see it.
+ c:=pg_temp.guest('create_comment',jsonb_build_object('session_digest',repeat('1',64),'version_id',live->>'snapshot_id','input',jsonb_build_object('version_slide_id',slide_id,'body','Old path comment.'),'idempotency_key','m44-old-path-comment'));
+ perform pg_temp.ok('old_path_stamped',exists(select 1 from eps.feedback_comments where id=(c->>'id')::uuid and assignment_id is not null and review_link_id=link_id and reviewer_digest=repeat('e',64)));
+ perform pg_temp.ok('old_path_visible_to_team',exists(select 1 from jsonb_array_elements(pg_temp.as_user(format('select public.eps_list_person_feedback(%L::uuid,%L::jsonb)',sid,'{}'))->'comments')x where x->>'id'=c->>'id'));
+ -- A held link serves only its held snapshot through the older reads.
+ update eps.review_links set held_version_id=(live->>'snapshot_id')::uuid where id=link_id;
+ perform pg_temp.ok('held_old_current',pg_temp.guest('get_current_version',pg_temp.s(repeat('1',64)))->>'id'=live->>'snapshot_id');
+ begin perform pg_temp.guest('get_version',pg_temp.s(repeat('1',64))||jsonb_build_object('version_id',(select v.id from eps.presentation_versions v where v.series_id=sid and v.kind='live' and v.id<>(live->>'snapshot_id')::uuid limit 1)));e:='none';exception when others then e:=sqlerrm;end;
+ perform pg_temp.ok('held_blocks_other_snapshots',e='RESOURCE_NOT_FOUND',to_jsonb(e));
+ update eps.review_links set held_version_id=null where id=link_id;
+ -- Reacting needs the reviewer key.
+ perform pg_temp.guest('open',jsonb_build_object('token_digest',repeat('a',64),'session_digest',repeat('9',64)));
+ perform pg_temp.person('identify',pg_temp.s(repeat('9',64))||'{"display_name":"No Key"}');
+ perform pg_temp.ok('react_needs_reviewer',pg_temp.person_err('react',pg_temp.s(repeat('9',64))||jsonb_build_object('version_id',live->'snapshot_id','person_key',(select x->>'person_key' from jsonb_array_elements(live->'slides')x where x->>'kind'='candidate' order by (x->>'order')::int limit 1),'value','like'))='REVIEWER_REQUIRED');
+ -- Reserved names match by key (punctuation, case, look-alike spaces).
+ perform pg_temp.ok('reserved_by_key',pg_temp.person_err('identify',pg_temp.s(repeat('9',64))||jsonb_build_object('display_name','dana'||chr(160)||'PRODUCER'))='GUEST_NAME_RESERVED'
+  and pg_temp.person_err('identify',pg_temp.s(repeat('9',64))||'{"display_name":"Every-one"}')='GUEST_NAME_RESERVED');
+end$t$;
+
+-- A failed picture is left out of the live view instead of freezing it.
+do $t$declare sid uuid;asset uuid:=gen_random_uuid();live jsonb;begin
+ sid:=(select series_id from eps.review_links where token_digest=repeat('a',64));
+ insert into eps.media_assets(id,purpose,bucket,object_key,status,mime_type,filename,size_bytes,origin_workspace_id) values(asset,'client_logo','eps-brand-assets','m44/failed-logo.png','failed','image/png','failed-logo.png',10,'c44a0000-0000-4000-8000-00000000d001');
+ update eps.workspaces set logo_asset_id=asset,logo_placement='every_slide',draft_revision=draft_revision+1,row_version=row_version+1 where id='c44a0000-0000-4000-8000-00000000d001';
+ perform pg_temp.age_live(sid);delete from eps.live_capture_checks where series_id=sid;
+ live:=pg_temp.person('live_presentation',pg_temp.s(repeat('1',64)));
+ perform pg_temp.ok('failed_picture_left_out',live is not null and not live::text like '%'||asset::text||'%' and (live->>'snapshot_id')::uuid=(select id from eps.presentation_versions where series_id=sid and kind='live' order by created_at desc limit 1),live->'cover');
+end$t$;
+
 -- Link expiry: at most 180 days, or Never with an explicit confirmation; the DTO says so plainly.
 do $t$declare e text;item eps.review_links;begin
  begin perform eps.review_link_expiry(jsonb_build_object('expires_at',to_char(clock_timestamp()+interval'200days','YYYY-MM-DD"T"HH24:MI:SS"Z"')),null);e:='none';exception when others then e:=sqlerrm;end;

@@ -68,12 +68,20 @@ do $m43_export$declare source text;needle text:='version:=eps.feedback_version(p
  execute replace(source,needle,needle||'if version.kind<>''rendered''then perform eps.fail(''RESOURCE_NOT_FOUND'',''Generated version not found.'',404);end if;');
 end$m43_export$;
 
+-- When each lane was last checked for changes (keeps repeated guest polls from recomputing the review).
+create table eps.live_capture_checks(series_id uuid primary key references eps.presentation_series(id),draft_revision bigint not null,row_version bigint not null,
+ input_fingerprint text not null check(input_fingerprint~'^[a-f0-9]{64}$'),checked_at timestamptz not null);
+alter table eps.live_capture_checks enable row level security;alter table eps.live_capture_checks force row level security;
+revoke all on eps.live_capture_checks from public,anon,authenticated,service_role;
+grant select,insert,update on eps.live_capture_checks to eps_review_owner;
+create policy m43_live_checks_capture on eps.live_capture_checks for all to eps_review_owner using(eps.review_link_scope(series_id))with check(eps.review_link_scope(series_id));
+
 -- Capture the lane now, as the link's creator. Returns the new or reused live snapshot, or null when nothing can be
 -- captured yet (a first capture whose pictures are still processing).
 create function eps.live_capture(p_series uuid,p_actor uuid)returns eps.presentation_versions language plpgsql volatile security definer set search_path=''as $$
 declare series eps.presentation_series;workspace eps.workspaces;template eps.presentation_templates;previous eps.presentation_versions;result eps.presentation_versions;
  saved_claims text;saved_sub text;review jsonb;slide jsonb;frozen jsonb;slides jsonb:='[]';inventory jsonb;manifest jsonb;snapshot jsonb;version_id uuid:=gen_random_uuid();slide_id uuid;
- ordinal integer:=0;assets uuid[];capture_assets eps.media_assets[]:='{}'::eps.media_assets[];created_at timestamptz;portraits boolean;begin
+ ordinal integer:=0;assets uuid[];available uuid[];capture_assets eps.media_assets[]:='{}'::eps.media_assets[];created_at timestamptz;portraits boolean;checked eps.live_capture_checks;begin
  if p_series is null or p_actor is null then perform eps.fail('REVIEW_UNAVAILABLE','Review access is unavailable.',404);end if;
  perform pg_advisory_xact_lock(hashtextextended('eps.live:'||p_series::text,0));
  -- Everything below reads and writes as the link's creator (their capabilities, membership and row access).
@@ -86,11 +94,16 @@ declare series eps.presentation_series;workspace eps.workspaces;template eps.pre
   if not found or not eps.presentation_scope(series.workspace_id) then perform eps.fail('REVIEW_UNAVAILABLE','Review access is unavailable.',404);end if;
   select * into previous from eps.presentation_versions where series_id=p_series and kind='live' order by created_at desc limit 1;
   select * into workspace from eps.workspaces where id=series.workspace_id for share;
-  -- Unchanged draft within the last minute, or a capture in the last 15 s: reuse (polls stay cheap).
+  -- A capture in the last 15 s, or the same draft checked in the last minute and found unchanged: reuse (polls stay
+  -- cheap; the full review runs at most once a minute per lane while nothing changes).
+  select * into checked from eps.live_capture_checks where series_id=p_series;
   if previous.id is not null and(previous.created_at>clock_timestamp()-interval'15seconds'
-   or previous.source_draft_revision=workspace.draft_revision and previous.input_workspace_row_version=workspace.row_version and previous.created_at>clock_timestamp()-interval'60seconds')
+   or checked.series_id is not null and checked.draft_revision=workspace.draft_revision and checked.row_version=workspace.row_version
+    and checked.input_fingerprint=previous.input_fingerprint and checked.checked_at>clock_timestamp()-interval'60seconds')
   then perform set_config('request.jwt.claims',coalesce(saved_claims,''),true);perform set_config('request.jwt.claim.sub',coalesce(saved_sub,''),true);return previous;end if;
   review:=public.eps_get_workspace_review(workspace.id,series.id,null);
+  insert into eps.live_capture_checks(series_id,draft_revision,row_version,input_fingerprint,checked_at)values(p_series,workspace.draft_revision,workspace.row_version,review->>'input_fingerprint',clock_timestamp())
+  on conflict(series_id)do update set draft_revision=excluded.draft_revision,row_version=excluded.row_version,input_fingerprint=excluded.input_fingerprint,checked_at=excluded.checked_at;
   if previous.id is not null and previous.input_fingerprint=review->>'input_fingerprint' then
    perform set_config('request.jwt.claims',coalesce(saved_claims,''),true);perform set_config('request.jwt.claim.sub',coalesce(saved_sub,''),true);return previous;
   end if;
@@ -114,7 +127,23 @@ declare series eps.presentation_series;workspace eps.workspaces;template eps.pre
   select coalesce(array_agg(a order by a.id),'{}'::eps.media_assets[])into capture_assets
   from eps.media_assets a where a.id=any(assets)and a.status='ready'and a.sha256 is not null and a.size_bytes>0 and(a.purpose in('client_logo','candidate_frame','candidate_video')and a.bucket in('eps-brand-assets','eps-candidate-assets','eps-candidate-outputs')or portraits and a.purpose='candidate_photo'and a.bucket='eps-candidate-photos');
   select coalesce(jsonb_agg(jsonb_build_object('asset_id',a.id,'sha256',a.sha256,'asset_kind',a.purpose,'mime_type',a.mime_type,'byte_size',a.size_bytes,'bucket',a.bucket,'object_key',a.object_key,'width',a.width,'height',a.height,'duration_ms',a.duration_ms,'source_asset_id',a.source_asset_id,'timestamp_ms',a.source_timestamp_ms)order by a.id),'[]'::jsonb)into inventory from unnest(capture_assets)a;
-  if jsonb_array_length(inventory)<>cardinality(assets)then perform eps.fail('ASSET_UNAVAILABLE','A selected picture is still being prepared.',503);end if;
+  -- A picture that is still processing or has failed is left out of the live view (the person shows without it; a missing
+  -- original video takes its frames along, since a frame always points at its video). The editor shows the problem.
+  available:=array(select(a).id from unnest(capture_assets)a);
+  if cardinality(available)<>cardinality(assets) then
+   slides:=(select jsonb_agg((case when s->>'video_asset_id' is not null and not((s->>'video_asset_id')::uuid=any(available))
+      then s||jsonb_build_object('video_asset_id',null,'frame_asset_ids','[]'::jsonb,'frames','[]'::jsonb)
+      else s||jsonb_build_object('frame_asset_ids',coalesce((select jsonb_agg(f order by o)from jsonb_array_elements(s->'frame_asset_ids')with ordinality x(f,o)where(f#>>'{}')::uuid=any(available)),'[]'::jsonb),
+       'frames',coalesce((select jsonb_agg(f order by o)from jsonb_array_elements(coalesce(s->'frames','[]'::jsonb))with ordinality x(f,o)where(f->>'asset_id')::uuid=any(available)),'[]'::jsonb))end)
+     ||case when s->>'logo_asset_id' is not null and not((s->>'logo_asset_id')::uuid=any(available))then jsonb_build_object('logo_asset_id',null)else'{}'::jsonb end order by(s->>'order')::integer)
+    from jsonb_array_elements(slides)s);
+   if portraits and jsonb_typeof(review#>'{presentation,slides}')='array' then
+    review:=jsonb_set(review,'{presentation,slides}',coalesce((select jsonb_agg(case when p#>>'{portrait,asset_id}' is not null and not((p#>>'{portrait,asset_id}')::uuid=any(available))
+      then p||jsonb_build_object('portrait',null)else p end order by o)from jsonb_array_elements(review#>'{presentation,slides}')with ordinality x(p,o)),'[]'::jsonb));
+   end if;
+   if review#>>'{cover,agency_logo_asset_id}' is not null and not((review#>>'{cover,agency_logo_asset_id}')::uuid=any(available))then review:=jsonb_set(review,'{cover,agency_logo_asset_id}','null'::jsonb);end if;
+   if review#>>'{cover,logo_asset_id}' is not null and not((review#>>'{cover,logo_asset_id}')::uuid=any(available))then review:=jsonb_set(review,'{cover,logo_asset_id}','null'::jsonb);end if;
+  end if;
   snapshot:=jsonb_build_object('schema_version','1.0','hash_protocol','eps-cast-canonical-v1','version_id',version_id,'series_id',series.id,'workspace_id',workspace.id,'project_id',workspace.project_id,'version_no',null,'live',true,'created_at',eps.presentation_time(created_at),'input_workspace_row_version',workspace.row_version,'input_draft_revision',workspace.draft_revision,'input_fingerprint',review->>'input_fingerprint','template',eps.review_template_dto(series)||jsonb_build_object('font_hashes',template.font_hashes),'audience_snapshot',series.audience_snapshot,'cover',review->'cover','slides',slides,'asset_inventory',inventory,'issues',coalesce(review->'issues','[]'::jsonb))||case when portraits then jsonb_build_object('presentation',review->'presentation')else'{}'::jsonb end;
   manifest:=eps.presentation_manifest(snapshot);
   if octet_length(snapshot::text)>8388608 or octet_length(manifest::text)>8388608 then perform eps.fail('PDF_BUDGET_EXCEEDED','The live presentation exceeds the metadata budget.',503);end if;
@@ -129,8 +158,8 @@ declare series eps.presentation_series;workspace eps.workspaces;template eps.pre
   end if;
  exception when others then
   perform set_config('request.jwt.claims',coalesce(saved_claims,''),true);perform set_config('request.jwt.claim.sub',coalesce(saved_sub,''),true);
-  -- A picture still processing, a size or template problem: keep showing the last good live state.
-  if sqlerrm in('ASSET_UNAVAILABLE','SNAPSHOT_INVALID','PDF_BUDGET_EXCEEDED','TEMPLATE_UNAVAILABLE') then return previous;end if;
+  -- A size or template problem: keep showing the last good live state (the editor reports the cause to the team).
+  if sqlerrm in('SNAPSHOT_INVALID','PDF_BUDGET_EXCEEDED','TEMPLATE_UNAVAILABLE') then return previous;end if;
   raise;
  end;
  perform set_config('request.jwt.claims',coalesce(saved_claims,''),true);perform set_config('request.jwt.claim.sub',coalesce(saved_sub,''),true);
@@ -208,6 +237,20 @@ update eps.feedback_comments c set assignment_id=s.source_assignment_id from eps
 update eps.feedback_preferences p set assignment_id=s.source_assignment_id from eps.version_slides s where s.id=p.slide_id and p.assignment_id is null;
 update eps.feedback_comments c set review_link_id=g.review_link_id from eps.guest_sessions g where g.id=c.guest_session_id and c.review_link_id is null;
 update eps.feedback_preferences p set review_link_id=g.review_link_id from eps.guest_sessions g where g.id=p.guest_session_id and p.review_link_id is null;
+-- Every feedback row knows its person, link and reviewer, whichever path wrote it (the older version-based operations
+-- included), so the team's person view and private links see it.
+create function eps.feedback_person_stamp()returns trigger language plpgsql security invoker set search_path=''as $$
+declare session eps.guest_sessions;begin
+ if new.assignment_id is null then select s.source_assignment_id into new.assignment_id from eps.version_slides s where s.id=new.slide_id;end if;
+ if new.guest_session_id is not null and(new.review_link_id is null or new.reviewer_digest is null) then
+  select * into session from eps.guest_sessions where id=new.guest_session_id;
+  new.review_link_id:=coalesce(new.review_link_id,session.review_link_id);new.reviewer_digest:=coalesce(new.reviewer_digest,session.reviewer_digest);
+ end if;
+ return new;
+end$$;
+revoke all on function eps.feedback_person_stamp() from public,anon,authenticated,service_role;
+create trigger feedback_comment_person_stamp before insert on eps.feedback_comments for each row execute function eps.feedback_person_stamp();
+create trigger feedback_preference_person_stamp before insert or update of version_id,slide_id,guest_session_id on eps.feedback_preferences for each row execute function eps.feedback_person_stamp();
 
 -- Staff picks: internal reactions, never shown to guests.
 create table eps.staff_picks(

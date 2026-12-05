@@ -31,6 +31,7 @@ const known: Record<string, { status: number; message: string; retryable?: boole
   REVIEW_UNAVAILABLE: { status: 404, message: 'This review access is unavailable, expired or revoked.' },
   GUEST_IDENTITY_REQUIRED: { status: 422, message: 'Enter your name before adding feedback.' },
   GUEST_NAME_RESERVED: { status: 422, message: 'Please use your own name. That name belongs to the Everyone team.' },
+  REVIEWER_REQUIRED: { status: 422, message: 'Reopen the review link to react.' },
   PRESENTATION_NOT_READY: { status: 409, message: 'Nothing can be held yet: the presentation is still being prepared.' },
   EXTERNAL_SERIES_REQUIRED: { status: 422, message: 'Choose an external-audience presentation series before sharing.' },
   LINK_REVOKED: { status: 409, message: 'This link was revoked. Create a separate link to share again.' },

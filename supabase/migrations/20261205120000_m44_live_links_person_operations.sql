@@ -25,12 +25,17 @@ create function eps.staff_display_name()returns text language sql stable securit
   nullif(split_part(coalesce(auth.jwt()->>'email',''),'@',1),''),'Everyone team'),200)
 $$;
 -- Names a guest may not use: the team's names and anything that reads as the production side.
+-- Names are compared by a key: NFKC, lower case, letters and digits only (so "Jane.Smith", "jane smith" and look-alike
+-- spaces match), and staff names count once anyone on the team has written in the lane.
+create function eps.person_name_key(p_name text)returns text language sql immutable security invoker set search_path=''as $$
+ select regexp_replace(lower(normalize(coalesce(p_name,''),NFKC)),'[^a-z0-9ء-ي]','','g')
+$$;
 create function eps.guest_name_reserved(p_series uuid,p_name text)returns boolean language sql stable security invoker set search_path=''as $$
- select lower(btrim(p_name)) in('production','the production','everyone','everyone team','everyone film','everyone.film','studio','admin','team','casting team')
-  or lower(p_name) like '%production%' or lower(p_name) like 'everyone %' or lower(p_name) like '%everyone.film%'
-  or exists(select 1 from eps.feedback_comments c where c.series_id=p_series and c.author_principal_id is not null and lower(btrim(c.author_name_snapshot))=lower(btrim(p_name)))
-  or exists(select 1 from eps.staff_picks s where s.series_id=p_series and lower(btrim(s.author_name_snapshot))=lower(btrim(p_name)))
-  or exists(select 1 from eps.availability_requests a where a.series_id=p_series and lower(btrim(a.answered_by_name))=lower(btrim(p_name)))
+ select eps.person_name_key(p_name) in('production','theproduction','everyone','everyoneteam','everyonefilm','studio','admin','team','castingteam')
+  or eps.person_name_key(p_name) like '%production%' or eps.person_name_key(p_name) like 'everyone%'
+  or exists(select 1 from eps.feedback_comments c where c.series_id=p_series and c.author_principal_id is not null and eps.person_name_key(c.author_name_snapshot)=eps.person_name_key(p_name))
+  or exists(select 1 from eps.staff_picks s where s.series_id=p_series and eps.person_name_key(s.author_name_snapshot)=eps.person_name_key(p_name))
+  or exists(select 1 from eps.availability_requests a where a.series_id=p_series and eps.person_name_key(a.answered_by_name)=eps.person_name_key(p_name))
 $$;
 -- Is this comment visible to guests of this link? (private links: their own link's guests, plus the team's replies to
 -- them and the team's comments to every link; shared links: every link of the lane.)
@@ -56,8 +61,8 @@ create function eps.guest_people(p_version uuid,p_link eps.review_links,p_sessio
  select coalesce(jsonb_agg(jsonb_build_object('person_key',eps.guest_person_key(p_link.id,s.source_assignment_id),
    'my_reaction',(select eps.guest_reaction_value(f.preference) from eps.feedback_preferences f where f.series_id=p_link.series_id and f.assignment_id=s.source_assignment_id and f.preference in('like','dislike')
      and f.review_link_id=p_link.id and(f.guest_session_id=p_session.id or f.reviewer_digest is not null and f.reviewer_digest=p_session.reviewer_digest) order by f.updated_at desc limit 1),
-   'likes',(select count(*) from eps.feedback_preferences f where f.series_id=p_link.series_id and f.assignment_id=s.source_assignment_id and f.guest_session_id is not null and eps.guest_reaction_value(f.preference)='like' and(p_link.feedback_visibility='shared' or f.review_link_id=p_link.id)),
-   'dislikes',(select count(*) from eps.feedback_preferences f where f.series_id=p_link.series_id and f.assignment_id=s.source_assignment_id and f.guest_session_id is not null and eps.guest_reaction_value(f.preference)='dislike' and(p_link.feedback_visibility='shared' or f.review_link_id=p_link.id)),
+   'likes',(select count(distinct coalesce(f.reviewer_digest,f.guest_session_id::text)) from eps.feedback_preferences f where f.series_id=p_link.series_id and f.assignment_id=s.source_assignment_id and f.guest_session_id is not null and eps.guest_reaction_value(f.preference)='like' and(p_link.feedback_visibility='shared' or f.review_link_id=p_link.id)),
+   'dislikes',(select count(distinct coalesce(f.reviewer_digest,f.guest_session_id::text)) from eps.feedback_preferences f where f.series_id=p_link.series_id and f.assignment_id=s.source_assignment_id and f.guest_session_id is not null and eps.guest_reaction_value(f.preference)='dislike' and(p_link.feedback_visibility='shared' or f.review_link_id=p_link.id)),
    'comment_count',(select count(*) from eps.feedback_comments c where c.assignment_id=s.source_assignment_id and eps.guest_comment_visible(c,p_link)),
    'availability',(select eps.availability_dto(a) from eps.availability_requests a where a.series_id=p_link.series_id and a.assignment_id=s.source_assignment_id))order by s.ordinal),'[]'::jsonb)
  from(select distinct on(source_assignment_id) source_assignment_id,ordinal from eps.version_slides where version_id=p_version and kind='candidate' and source_assignment_id is not null order by source_assignment_id,ordinal)s
@@ -67,7 +72,8 @@ create function eps.feedback_page_for_link(p_version uuid,p_link eps.review_link
 declare page jsonb:=eps.feedback_page(p_version,true,p_options);begin
  if p_link.feedback_visibility='shared' then return page;end if;
  return jsonb_set(jsonb_set(page,'{comments}',coalesce((select jsonb_agg(c) from jsonb_array_elements(page->'comments')c
-   where c->>'guest_session_id' is null or exists(select 1 from eps.guest_sessions g where g.id=(c->>'guest_session_id')::uuid and g.review_link_id=p_link.id)),'[]'::jsonb)),
+   where c->>'guest_session_id' is null and exists(select 1 from eps.feedback_comments fc where fc.id=(c->>'id')::uuid and(fc.review_link_id is null or fc.review_link_id=p_link.id))
+    or exists(select 1 from eps.guest_sessions g where g.id=(c->>'guest_session_id')::uuid and g.review_link_id=p_link.id)),'[]'::jsonb)),
   '{preferences}',coalesce((select jsonb_agg(f) from jsonb_array_elements(page->'preferences')f
    where exists(select 1 from eps.guest_sessions g where g.id=(f->>'guest_session_id')::uuid and g.review_link_id=p_link.id)),'[]'::jsonb));
 end$$;
@@ -86,7 +92,7 @@ create function eps.feedback_summary_for_link(p_version uuid,p_link eps.review_l
 $$;
 do $m44_owner$declare f text;begin
  execute 'grant create on schema eps to eps_guest_owner';
- foreach f in array array['eps.guest_name_reserved(uuid,text)','eps.guest_comment_visible(eps.feedback_comments,eps.review_links)','eps.guest_reaction_value(text)','eps.person_comment_dto(eps.feedback_comments,eps.review_links,eps.guest_sessions)',
+ foreach f in array array['eps.person_name_key(text)','eps.guest_name_reserved(uuid,text)','eps.guest_comment_visible(eps.feedback_comments,eps.review_links)','eps.guest_reaction_value(text)','eps.person_comment_dto(eps.feedback_comments,eps.review_links,eps.guest_sessions)',
   'eps.availability_dto(eps.availability_requests)','eps.guest_people(uuid,eps.review_links,eps.guest_sessions)','eps.feedback_page_for_link(uuid,eps.review_links,jsonb)','eps.feedback_summary_for_link(uuid,eps.review_links)'] loop
   execute format('alter function %s owner to eps_guest_owner',f);
   execute format('revoke all on function %s from public,anon,authenticated,service_role',f);
@@ -107,6 +113,9 @@ do $m44_old_ops$declare source text;item record;found_count integer;begin
  source:=replace(pg_get_functiondef('public.eps_guest_operation(text,jsonb,jsonb)'::regprocedure),chr(13),'');
  for item in select * from(values
   ('return eps.feedback_summary(version.id,true);','return eps.feedback_summary_for_link(version.id,link);'),
+  -- A held link serves only its held snapshot, through the older reads too.
+  ('  if p_operation=''get_current_version''then select latest_ready_version_id','  if link.held_version_id is not null then version_id:=link.held_version_id;if p_operation=''get_version''and eps.casting_uuid(p_input->''version_id'')is distinct from link.held_version_id then perform eps.fail(''RESOURCE_NOT_FOUND'',''Shared version not found.'',404);end if;
+  elsif p_operation=''get_current_version''then select latest_ready_version_id'),
   ('return eps.feedback_page(version.id,true,coalesce(p_input->''options'',''{}''));','return eps.feedback_page_for_link(version.id,link,coalesce(p_input->''options'',''{}''));')
  )v(needle,patch)loop
   found_count:=(length(source)-length(replace(source,item.needle,'')))/length(item.needle);
@@ -190,9 +199,13 @@ declare session eps.guest_sessions;link eps.review_links;version eps.presentatio
   select * into slide from eps.version_slides where version_id=version.id and kind='candidate' and source_assignment_id=assignment order by ordinal limit 1;
   if p_operation='react' then
    if not p_input?'value' or p_input->'value'<>'null' and(jsonb_typeof(p_input->'value')is distinct from'string' or p_input->>'value' not in('like','dislike')) then perform eps.fail('VALIDATION_FAILED','Choose Like or Dislike.',400);end if;
-   perform pg_advisory_xact_lock(hashtextextended('eps.react:'||link.id::text||':'||coalesce(session.reviewer_digest,session.id::text)||':'||assignment::text,0));
+   -- Reactions need the browser's reviewer key: one reaction per reviewer, however many sessions they open.
+   if session.reviewer_digest is null then perform eps.fail('REVIEWER_REQUIRED','Reopen the review link to react.',422);end if;
+   perform pg_advisory_xact_lock(hashtextextended('eps.react:'||link.id::text||':'||session.reviewer_digest||':'||assignment::text,0));
    select * into reaction from eps.feedback_preferences f where f.series_id=link.series_id and f.assignment_id=assignment and f.review_link_id=link.id and f.preference in('like','dislike')
     and(f.guest_session_id=session.id or f.reviewer_digest is not null and f.reviewer_digest=session.reviewer_digest) for update;
+   -- An older Preferred/Maybe/Not preferred choice of this session on the same slide gives way to the reaction.
+   delete from eps.feedback_preferences where guest_session_id=session.id and version_id=version.id and slide_id=slide.id and id is distinct from reaction.id;
    if p_input->'value'='null' then if reaction.id is not null then delete from eps.feedback_preferences where id=reaction.id;end if;
    elsif reaction.id is not null then
     update eps.feedback_preferences set preference=p_input->>'value',version_id=version.id,slide_id=slide.id,guest_session_id=session.id,reviewer_digest=session.reviewer_digest,author_name_snapshot=session.display_name,row_version=row_version+1,updated_at=clock_timestamp() where id=reaction.id;
@@ -236,7 +249,7 @@ declare result timestamptz;begin
  end if;
  result:=eps.review_expiry(p_input->'expires_at');
  if result<=clock_timestamp() then perform eps.fail('VALIDATION_FAILED','Link expiry must be in the future.',400);end if;
- if result>clock_timestamp()+interval'180days' then perform eps.fail('VALIDATION_FAILED','A link can last at most 180 days, or never expire.',400);end if;
+ if result>clock_timestamp()+interval'181days' then perform eps.fail('VALIDATION_FAILED','A link can last at most 180 days, or never expire.',400);end if;
  return result;
 end$$;
 create or replace function eps.review_link_dto(p_link eps.review_links)returns jsonb language sql stable security invoker set search_path=''as $$
