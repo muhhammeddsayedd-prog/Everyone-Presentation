@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { presentationFixture, presentationId, presentationVersionFixture } from '../fixtures/presentation';
+import { liveLegacy } from '../fixtures/guest-live';
 
 test('sharing keeps the same create request through lost acknowledgement and denial', async ({ page }) => {
   const snapshot = presentationFixture({ frames: 0 }); snapshot.audience_snapshot.scope = 'external';
@@ -49,9 +50,8 @@ test('guest frame retry and PDF acknowledgement retain context and download disa
     const request = route.request(), path = new URL(request.url()).pathname;
     const ok = (data: unknown) => route.fulfill({ json: { data, request_id: 'synthetic-export' } });
     if (path === '/api/v1/review/open' || path === '/api/v1/review/session') return ok({ expires_at: '2026-11-29T00:00:00Z', series_id: snapshot.series_id, version_id: snapshot.version_id, download_enabled: downloadEnabled, display_name: null, guest_session_id: sessionId });
-    if ((path === '/api/v1/review/presentation' || path === '/api/v1/review/live')) return ok({ id: snapshot.version_id, series_id: snapshot.series_id, version_no: 1, title: snapshot.cover.title, output_type: 'selection',
-      status: 'ready', slides: snapshot.slides, cover: snapshot.cover, template_version: '1.1.0', template_content_hash: snapshot.template.content_sha256, created_at: snapshot.created_at, download_enabled: downloadEnabled });
-    if (path.endsWith('/feedback')) return ok({ version_id: snapshot.version_id, comments: [], preferences: [], page: { next_cursor: null } });
+    if (path === '/api/v1/review/reviewer') return ok({ expires_at: '2026-11-29T00:00:00Z', series_id: snapshot.series_id, version_id: snapshot.version_id, download_enabled: downloadEnabled, display_name: null, guest_session_id: sessionId });
+    if (path === '/api/v1/review/live') return ok(liveLegacy({ frames: 1, download: downloadEnabled }));
     if (path.endsWith('/content')) {
       expect(request.headers()['x-review-context']).toBe(sessionId);
       if (!imageAvailable) return route.fulfill({ status: 404, body: '' });
@@ -68,7 +68,7 @@ test('guest frame retry and PDF acknowledgement retain context and download disa
     return route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND', message: 'Synthetic unavailable route' } } });
   });
   await page.goto(`/r/${'e'.repeat(43)}`);
-  await page.getByRole('button', { name: /Slide 2:/ }).click();
+  await page.getByRole('button', { name: 'Next slide', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Retry image', exact: true })).toBeVisible();
   imageAvailable = true;
   await page.getByRole('button', { name: 'Retry image', exact: true }).click();
@@ -83,6 +83,6 @@ test('guest frame retry and PDF acknowledgement retain context and download disa
   await page.getByRole('button', { name: 'Check for updates', exact: true }).click();
   await expect(page.getByText('PDF downloads are disabled for this link.', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Download guest PDF', exact: true })).toHaveCount(0);
-  await expect(page.getByText('Viewing version 1', { exact: true })).toBeVisible();
+  await expect(page.getByText('Slide 2 of 3', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
