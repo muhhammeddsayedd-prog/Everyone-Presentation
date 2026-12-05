@@ -553,3 +553,9 @@ Owner request: audit the home page, plan full onboarding (welcome guide, in-work
 - **Owner:** copies also print in the PDF: migration m41 (copies) and template 1.4.5 (1.4.4 + copy title page; 1.4.4 stays hash-locked). Preview first; the live migration, worker release and default template change need owner approval.
 - **Implementation:** a copy prints at its first slide and pulls its slides together there. Move/delete reuse the order, slot retirement and role archive endpoints; deleting spans one role at a time and goes through the retirement review.
 - **Owner approved the full release (2026-12-04):** m41 + m41b live (history 84), worker with 1.4.5, Studio default 1.4.5 (shared by staging and production), slides preview. 1.4.5 is the only generation template; earlier series stay readable.
+
+## 2026-12-06 — Hide / Show slides (cycle 11)
+- **Owner:** the eye button in the slide action bar and the docked bar for chosen slides becomes Hide/Show. The open eye hides the slide; the closed eye marks it hidden and shows it again. **Open is dropped from the bar** (clicking a slide opens it).
+- **Owner:** hidden slides stay in the editor, greyed and marked "Hidden" in the strip, All pages and the canvas, and are left out of the downloaded PDF.
+- **Owner:** hiding applies to **all lanes** (Shortlist, Selection and Final), like Copies.
+- **Implementation:** m49 adds `eps.slots.hidden` and `eps_set_slots_hidden`, with REST `POST /workspaces/{id}/slides/hidden` and MCP `set_slides_hidden`. Hidden slots are filtered in the review snapshot, so template 1.4.5 is unchanged and saved versions keep what they captured. m49 is local and replica only until the owner approves the live migration.

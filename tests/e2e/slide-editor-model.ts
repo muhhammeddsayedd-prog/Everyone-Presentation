@@ -34,11 +34,11 @@ export async function studio(page: Page, options: Options = {}) {
   const roles = [
     { id: R1, workspace_id: W, name: 'Father', headcount: 1, category: null, requirements: { ...requirements(), age_range: '35-45', gender_requirement: 'Male' } as Record<string, unknown>, clarifications: [], sort_order: 0, row_version: 1, archived: false, cast_filters: (options.castFilters?.[R1] ?? {}) as Filters },
     { id: R2, workspace_id: W, name: 'Kids', headcount: 1, category: null, requirements: requirements() as Record<string, unknown>, clarifications: [], sort_order: 1, row_version: 1, archived: false, cast_filters: (options.castFilters?.[R2] ?? {}) as Filters }];
-  const slots = [{ id: S1, role_id: R1, label: 'Father', sort_order: 0, row_version: 1, archived: false }, { id: S2, role_id: R2, label: 'Kid 1', sort_order: 0, row_version: 1, archived: false }];
+  const slots = [{ id: S1, role_id: R1, label: 'Father', sort_order: 0, row_version: 1, archived: false, hidden: false }, { id: S2, role_id: R2, label: 'Kid 1', sort_order: 0, row_version: 1, archived: false, hidden: false }];
   if (options.slides) {
     roles[1].headcount = 2;
     roles.push({ id: R3, workspace_id: W, name: 'Mother', headcount: 1, category: null, requirements: requirements() as Record<string, unknown>, clarifications: [], sort_order: 2, row_version: 1, archived: false, cast_filters: {} as Filters });
-    slots.push({ id: S4, role_id: R2, label: 'Kid 2', sort_order: 1, row_version: 1, archived: false }, { id: S3, role_id: R3, label: 'Mother', sort_order: 0, row_version: 1, archived: false });
+    slots.push({ id: S4, role_id: R2, label: 'Kid 2', sort_order: 1, row_version: 1, archived: false, hidden: false }, { id: S3, role_id: R3, label: 'Mother', sort_order: 0, row_version: 1, archived: false, hidden: false });
   }
   // m41 copies: workspace-wide groups of slot slides (title null = automatic "Copy N").
   const copies: { id: string; title: string | null; subtitle: string | null; slot_ids: string[]; row_version: number; archived: boolean }[] = [];
@@ -115,6 +115,16 @@ export async function studio(page: Page, options: Options = {}) {
       else if (copyMatch[2] === '/slots') { takeSlots(input.slot_ids ?? [], copy.id); copy.slot_ids = [...(input.slot_ids ?? [])]; if (!copy.slot_ids.length) copy.archived = true; }
       else { if ('title' in input) copy.title = input.title ?? null; if ('subtitle' in input) copy.subtitle = input.subtitle ?? null; }
       copy.row_version++; bump(); return ok(copyList());
+    }
+    // ---- m49 hidden slides ----
+    if (path === `/api/v1/workspaces/${W}/slides/hidden`) {
+      if (method !== 'POST') return fail(405, 'METHOD_NOT_ALLOWED');
+      const input = body() as { row_version: number; slot_ids: string[]; hidden: boolean };
+      if (input.row_version !== workspaceRow) return fail(409, 'STALE_RESOURCE_VERSION');
+      if (typeof input.hidden !== 'boolean' || !input.slot_ids?.length || !input.slot_ids.every(activeSlot)) return fail(404, 'RESOURCE_NOT_FOUND');
+      for (const slot of slots) if (input.slot_ids.includes(slot.id) && slot.hidden !== input.hidden) { slot.hidden = input.hidden; slot.row_version++; }
+      revision++; workspaceRow++;
+      return ok({ workspace_id: W, workspace_row_version: workspaceRow, hidden: input.hidden, slots: input.slot_ids.map(slotId => slots.find(slot => slot.id === slotId)) });
     }
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/specs`) return ok({ id: id(80), workspace_id: W, source_asset_id: null, source_text: null, normalized_instructions: null, clarifications: [], row_version: 1, processing_job_id: null });
     if (method === 'GET' && path === `/api/v1/workspaces/${W}/roles`) return list(roles.filter(role => !role.archived).sort((a, b) => a.sort_order - b.sort_order));
@@ -220,7 +230,7 @@ export async function studio(page: Page, options: Options = {}) {
     if (method === 'POST' && path === `/api/v1/workspaces/${W}/roles`) {
       const input = body(); const roleId = id(next++); const slotId = id(next++);
       roles.push({ id: roleId, workspace_id: W, name: String(input.name), headcount: Number(input.headcount ?? 1), category: null, requirements: requirements() as Record<string, unknown>, cast_filters: {} as Filters, clarifications: [], sort_order: roles.length, row_version: 1, archived: false });
-      slots.push({ id: slotId, role_id: roleId, label: 'Slot 1', sort_order: 0, row_version: 1, archived: false }); bump(); return ok(roles.at(-1));
+      slots.push({ id: slotId, role_id: roleId, label: 'Slot 1', sort_order: 0, row_version: 1, archived: false, hidden: false }); bump(); return ok(roles.at(-1));
     }
     if (method === 'POST' && /^\/api\/v1\/roles\/[^/]+\/slots\/resize$/u.test(path)) { const role = roles.find(item => path.includes(item.id))!; const input = body() as { row_version: number; desired_count: number; retire_slot_ids?: string[] };
       if (input.row_version !== role.row_version) return fail(409, 'STALE_RESOURCE_VERSION');

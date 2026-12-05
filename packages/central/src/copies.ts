@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError, type Actor, type MutationContext } from '../../domain/src/types.ts';
-import { copyListDto, parseCopyCreate, parseCopyPatch, parseCopySlotsSet, parseCopyUngroup, type CopyOperations } from '../../domain/src/copies.ts';
+import { copyListDto, parseCopyCreate, parseCopyPatch, parseCopySlotsSet, parseCopyUngroup, parseSlidesHiddenSet, slidesHiddenDto, type CopyOperations } from '../../domain/src/copies.ts';
 import type { CopyCreated, CopyList } from '../../domain/src/copies-types.ts';
 import { verifyCentralUser } from './client.ts';
 import { centralRpcError } from './errors.ts';
@@ -19,7 +19,7 @@ export async function createCentralCopies(client: SupabaseClient): Promise<CopyO
   function checkActor(actor: Actor) {
     if (actor?.principal_id !== identity.principal_id) throw new DomainError('ACCESS_DENIED', 'The copy actor does not match the verified session.', 403);
   }
-  async function rpc(actor: Actor, name: string, args: Record<string, unknown>, context?: MutationContext): Promise<unknown> {
+  async function rpc(actor: Actor, name: string, args: Record<string, unknown>, context?: MutationContext, feature = 'Copies are'): Promise<unknown> {
     checkActor(actor);
     try {
       let request = client.rpc(name, args);
@@ -30,7 +30,7 @@ export async function createCentralCopies(client: SupabaseClient): Promise<CopyO
       }
       const { data, error } = await request;
       if (error) {
-        if (error.code === 'PGRST202') throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Copies are not available yet. Slides and casting are unchanged.', 503);
+        if (error.code === 'PGRST202') throw new DomainError('FEATURE_NOT_IMPLEMENTED', `${feature} not available yet. Slides and casting are unchanged.`, 503);
         const known = error.code === 'P0001' ? copyErrors.get(error.message) : undefined;
         if (known) throw new DomainError(error.message, known.message, known.status);
         throw centralRpcError(error);
@@ -77,6 +77,12 @@ export async function createCentralCopies(client: SupabaseClient): Promise<CopyO
     async ungroupCopy(actor, copyId, input, context) {
       const body = parseCopyUngroup(input); const idempotencyKey = key(actor, copyId, context);
       return acknowledged(copyListDto(await rpc(actor, 'eps_ungroup_copy', { p_copy_id: copyId, p_input: body, p_idempotency_key: idempotencyKey }, context)), body.row_version);
+    },
+    async setSlidesHidden(actor, workspaceId, input, context) {
+      const body = parseSlidesHiddenSet(input); const idempotencyKey = key(actor, workspaceId, context);
+      const result = slidesHiddenDto(await rpc(actor, 'eps_set_slots_hidden', { p_workspace_id: workspaceId, p_input: body, p_idempotency_key: idempotencyKey }, context, 'Hiding slides is'), workspaceId, body);
+      if (result.workspace_row_version <= body.row_version) throw new DomainError('CENTRAL_RESPONSE_INVALID', 'Hiding slides did not acknowledge the requested revision.', 503);
+      return result;
     },
   };
 }

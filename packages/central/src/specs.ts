@@ -53,8 +53,9 @@ function roleDto(value: unknown): Role {
 }
 function slotDto(value: unknown): Slot {
   const hasNote = Boolean(value && typeof value === 'object' && Object.hasOwn(value, 'presentation_note'));
-  const row = exact(value, ['id', 'role_id', 'label', 'sort_order', 'row_version', 'archived', ...(hasNote ? ['presentation_note'] : [])]);
-  if (!isId(row.id) || !isId(row.role_id) || !nonnegative(row.sort_order) || typeof row.archived !== 'boolean') fail();
+  const hasHidden = Boolean(value && typeof value === 'object' && Object.hasOwn(value, 'hidden'));
+  const row = exact(value, ['id', 'role_id', 'label', 'sort_order', 'row_version', 'archived', ...(hasNote ? ['presentation_note'] : []), ...(hasHidden ? ['hidden'] : [])]);
+  if (!isId(row.id) || !isId(row.role_id) || !nonnegative(row.sort_order) || typeof row.archived !== 'boolean' || hasHidden && typeof row.hidden !== 'boolean') fail();
   const editable = checkedResponse(() => parseSlotPatch({ row_version: row.row_version, label: row.label, ...(hasNote ? { presentation_note: row.presentation_note } : {}) }));
   return { ...row, ...editable } as unknown as Slot;
 }

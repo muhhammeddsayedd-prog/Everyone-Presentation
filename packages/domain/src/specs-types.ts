@@ -135,7 +135,8 @@ export interface RolePatch {
   cast_filters?: import('./role-cast-filters.ts').RoleCastFilters;
 }
 export interface ResizeSlots { row_version: number; desired_count: number; retire_slot_ids?: string[] }
-export interface Slot { id: string; role_id: string; label: string; sort_order: number; row_version: number; archived: boolean; presentation_note?: string | null }
+/** `hidden` (m49): the slide stays in the editor but every generated version leaves it out (all lanes). Absent = shown. */
+export interface Slot { id: string; role_id: string; label: string; sort_order: number; row_version: number; archived: boolean; presentation_note?: string | null; hidden?: boolean }
 /** A label change, a presentation note change (1.4.0), or both. */
 export interface SlotPatch { row_version: number; label?: string; presentation_note?: string | null }
 

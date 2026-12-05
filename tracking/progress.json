@@ -5329,7 +5329,8 @@
     "ProductionB5L2/1c72/05a398 and workerCp/source056/native46/daemon2d66/a317 serve canonical39. Normal UI-only build/deploy/equalalias-directReady passed13:11:38; actual Escape/Keep/archive focus accepted, ten public checks passed. All old10Ready/57slides/42pins/Reviewed plus all six hashes of3newhumanversions preserved. Main45c81ba independently pushed; later source/evidence commits local. Contributor/mobile skipped; full M07 false. Generation/SQL40 local proofs and owner/guest/direct/manual/AT069 scopes remain open.",
     "2026-12-03 cycle12/home: Home dashboard + onboarding implemented_unverified (local/fixture). m40 user_onboarding replica 20/20, NOT applied. Handoff tracking/handoffs/2026-12-03-cycle12-home-onboarding.md.",
     "2026-12-03 cycle11/slide-editor: Brief/Project sheets redesigned (e2e 56/56); m37 template 1.4.4 + m37b review_fit grant applied live (history 82); worker dpl_nSBQnzvP native a79fc0fb; default 1.4.4; slides preview dpl_6amr3H5h Generate on. implemented_unverified until a signed-in Generate is observed. Handoff tracking/handoffs/2026-12-03-cycle11-sheets-and-generate.md.",
-    "2026-12-04 cycle11/slide-editor: slide selection, action bars and Copies (m41 + template 1.4.5) released 2026-12-04 (m41/m41b history 84, worker dpl_9WMANHpL, default 1.4.5, slides preview dpl_FuPWjy2V); signed-in check pending. Handoff tracking/handoffs/2026-12-04-cycle11-copies.md."
+    "2026-12-04 cycle11/slide-editor: slide selection, action bars and Copies (m41 + template 1.4.5) released 2026-12-04 (m41/m41b history 84, worker dpl_9WMANHpL, default 1.4.5, slides preview dpl_FuPWjy2V); signed-in check pending. Handoff tracking/handoffs/2026-12-04-cycle11-copies.md.",
+    "2026-12-06 cycle11/slide-editor: Hide/Show slides (eye button, Open dropped, all lanes) implemented_unverified; m49 eps.slots.hidden + eps_set_slots_hidden replica 29/29, not applied live; uncommitted. Handoff tracking/handoffs/2026-12-06-cycle11-hidden-slides.md."
   ],
   "historical_checkpoint_before_production39": {
     "milestone": "M07",
@@ -16627,7 +16628,10 @@
     "status": "released_unverified",
     "branch": "cycle11/slide-editor",
     "committed": true,
-    "commits": ["738f83b2", "cd213866"],
+    "commits": [
+      "738f83b2",
+      "cd213866"
+    ],
     "decisions": "UI name Copy; title null = automatic 'Copy N'; copies workspace-wide across lanes; PDF via template 1.4.5.",
     "migrations": {
       "m41": "supabase/migrations/20261204120000_m41_presentation_copies.sql",
@@ -16657,5 +16661,31 @@
       "rollback": "pilot-8b0p371tg"
     },
     "handoff": "tracking/handoffs/2026-12-04-cycle11-copies.md"
+  },
+  "cycle11_hidden_slides": {
+    "status": "implemented_unverified",
+    "branch": "cycle11/slide-editor",
+    "committed": false,
+    "decisions": "Eye button in the slide action bars = Hide/Show (open eye hides, closed eye shows); Open dropped; hidden applies to all lanes; hidden slides greyed and marked in the editor, left out of PDF/PPTX.",
+    "migrations": {
+      "m49": "supabase/migrations/20261206120000_m49_hidden_slides.sql",
+      "requires": "m48",
+      "applied_cloud": false,
+      "replica_test": "tests/db/cycle11/m49-hidden-slides.sql 29/29 (eps-c11-hidden-replica)"
+    },
+    "api": {
+      "rest": "POST /api/v1/workspaces/{workspace_id}/slides/hidden",
+      "mcp": "set_slides_hidden",
+      "catalog_tools": 132,
+      "parity": "PASS"
+    },
+    "tests": {
+      "unit": "676/677 (auth-sign-in pre-existing)",
+      "contracts": "13/13",
+      "central": "230/230",
+      "e2e_slide_editor_hide": "4/4",
+      "e2e_slide_editor_all": "77/80 first run; the 3 failures passed on rerun (unrelated flakes)"
+    },
+    "handoff": "tracking/handoffs/2026-12-06-cycle11-hidden-slides.md"
   }
 }

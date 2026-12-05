@@ -11,7 +11,7 @@ import { useWorkspaceDraft } from '../workspace/WorkspaceDraftProvider';
 import { useCommands } from './commands';
 import { buildTargets, collectHits, type SlideTargets } from './hit-map';
 import { useDraftDeck } from './useDraftDeck';
-import { SlideActionBar } from './SlideActionBar';
+import { SlideActionBar, type SlideAction } from './SlideActionBar';
 import { railBlocks, useSlideOrganizer, type SlideOrganizer } from './useSlideOrganizer';
 
 /** What a mode draws over the current slide. Coordinates are stage pixels of the drawn slide. */
@@ -40,7 +40,7 @@ const setRail = RAIL.set;
 const peopleOn = (page: StagePage) => (page.slides ?? [page.slide]).filter(slide => slide?.kind === 'candidate').length;
 const BASE_SHORTCUTS: Shortcut[] = [{ keys: '← →  ·  PgUp PgDn', does: 'Previous / next slide' },
   { keys: 'Ctrl click  ·  Shift click', does: 'Choose several slides in the strip or All pages (Shift: a range)' }, { keys: 'Ctrl A  ·  Esc', does: 'Choose every slide / clear the choice (in the strip or All pages)' },
-  { keys: 'Right click  ·  Shift F10', does: 'Slide actions: move, group into a copy, delete' }, { keys: 'F2', does: 'Rename the copy (on its title slide in the strip)' }, { keys: 'Alt (hold)', does: 'Show everything you can click' }, { keys: 'Ctrl Z', does: 'Undo the last change' }, { keys: '?', does: 'This list' }];
+  { keys: 'Right click  ·  Shift F10', does: 'Slide actions: hide or show, move, group into a copy, delete' }, { keys: 'Ctrl Shift H', does: 'Hide or show the chosen slides (hidden slides stay here but leave the PDF)' }, { keys: 'F2', does: 'Rename the copy (on its title slide in the strip)' }, { keys: 'Alt (hold)', does: 'Show everything you can click' }, { keys: 'Ctrl Z', does: 'Undo the last change' }, { keys: '?', does: 'This list' }];
 
 /** The workspace is the deck: a collapsible slide strip, the live slide with the mode's handles drawn over it, and the
  * save status. It fills the window under the phases bar. Modes decide what can be clicked and what sits below the slide;
@@ -118,7 +118,7 @@ export function SlideEditor({ modeLabel, heading, layer, railFooter, badge, drop
       {paused && <div className="notice notice-warning se-notice" role="status"><p><strong>Slides paused.</strong> {paused}</p><button className="button button-small" type="button" onClick={() => draft.refresh(true)}>Reload slides</button></div>}
       {draft.stale && <div className="notice se-notice"><p>{draft.stale}</p><button className="button button-small" type="button" disabled={draft.refreshing} onClick={() => draft.refresh(true)}>Retry</button></div>}
       {(failedImages > 0 || notes.includes('frames')) && <p className="stage-note small se-notice"><Icon name="info" />{failedImages > 0 ? `${failedImages} image${failedImages === 1 ? '' : 's'} could not be opened. ` : ''}{notes.includes('frames') ? 'Frames that are not part of the selected introduction are left out, as generation would.' : ''}</p>}
-      {view === 'slide' && page ? <SlideCanvas key={deck.template} deck={deck} rendered={rendered} page={page} index={index} onGo={go} goTo={goTo} layer={layer} />
+      {view === 'slide' && page ? <SlideCanvas key={deck.template} deck={deck} rendered={rendered} page={page} index={index} onGo={go} goTo={goTo} layer={layer} hidden={organizer.isHidden(page) ? organizer.showAction(page) : null} />
         : <AllPages deck={deck} rendered={rendered} current={index} badge={badge} organizer={organizer} onOpen={goTo} />}
     </div>
     {organizer.bar && organizer.chosen.length > 0 && <SlideActionBar title={organizer.title} actions={organizer.actions()} at={organizer.bar.at} onClose={organizer.closeBar} />}
@@ -159,7 +159,9 @@ function SaveStatus({ refreshing }: { refreshing: boolean }) {
   </span>;
 }
 
-function SlideCanvas({ deck, rendered, page, index, onGo, goTo, layer }: { deck: StageDeck; rendered: RenderedDeck; page: StagePage; index: number; onGo: (next: number) => void; goTo: (key: string) => void; layer?: (context: LayerContext) => ReactNode }) {
+function SlideCanvas({ deck, rendered, page, index, onGo, goTo, layer, hidden }: { deck: StageDeck; rendered: RenderedDeck; page: StagePage; index: number; onGo: (next: number) => void; goTo: (key: string) => void; layer?: (context: LayerContext) => ReactNode;
+  /** A hidden slide: its Show action (the slide is greyed and marked; the PDF leaves it out). */
+  hidden?: SlideAction | null }) {
   const box = useRef<HTMLDivElement>(null); const [targets, setTargets] = useState<SlideTargets | null>(null);
   const [stage, setStage] = useState({ width: 0, height: 0 }); const [reveal, setReveal] = useState(false); const [root, setRoot] = useState<ShadowRoot | null>(null);
   const measure = useCallback((root: ShadowRoot) => {
@@ -179,9 +181,11 @@ function SlideCanvas({ deck, rendered, page, index, onGo, goTo, layer }: { deck:
     const step = event.key === 'ArrowLeft' || event.key === 'PageUp' ? -1 : event.key === 'ArrowRight' || event.key === 'PageDown' ? 1 : 0;
     if (step) { event.preventDefault(); onGo(index + step); }
   }
-  const label = `Slide ${index + 1} of ${deck.pages.length}: ${page.label}`;
-  return <div className="se-canvas" tabIndex={0} role="region" aria-roledescription="slide" aria-label={`${label}. Use the arrow keys to change slides; hold Alt to show everything you can click.`} onKeyDown={keys}>
+  const label = `Slide ${index + 1} of ${deck.pages.length}: ${page.label}${hidden ? ' (hidden, left out of the PDF)' : ''}`;
+  return <div className="se-canvas" data-hidden={hidden ? '' : undefined} tabIndex={0} role="region" aria-roledescription="slide" aria-label={`${label}. Use the arrow keys to change slides; hold Alt to show everything you can click.`} onKeyDown={keys}>
     <button type="button" className="se-nav se-nav-prev" aria-label="Previous slide" disabled={index === 0} onClick={() => onGo(index - 1)}><Icon name="chevron-left" /></button>
+    {hidden && <div className="se-hidden-chip" role="status"><Icon name="eye-closed" /><span><b>Hidden</b> · left out of the PDF</span>
+      <button type="button" className="button button-small" aria-disabled={hidden.disabled ? 'true' : undefined} title={hidden.disabled || undefined} onClick={() => { if (!hidden.disabled) hidden.onSelect(); }}><Icon name="eye" />{hidden.label}</button></div>}
     <div ref={box} className="se-slide" data-reveal={reveal || undefined}>
       <StageSlide deck={deck} rendered={rendered} index={index} label={label} onRender={measure} />
       {layer && stage.width > 0 && <div className="se-layer">{layer({ deck, page, index, targets, stage, goTo, root })}</div>}
@@ -203,15 +207,19 @@ function useNear<T extends HTMLElement>(rootSelector: string) {
 
 
 /** What a thumbnail needs from the organizer: chosen or not, and its click / right-click handlers. */
-interface Pickable { selected: boolean; onSelect: (event: MouseEvent) => void; onContext: (event: MouseEvent) => void }
+interface Pickable { selected: boolean; hidden: boolean; onSelect: (event: MouseEvent) => void; onContext: (event: MouseEvent) => void }
 const pickable = (organizer: SlideOrganizer, page: StagePage, onOpen?: (key: string) => void): Pickable => ({
   selected: organizer.selected.has(page.key) && organizer.selection.keys.length > 1,
+  hidden: organizer.isHidden(page),
   onSelect: event => { organizer.pick(page.key, event); if (onOpen && !event.ctrlKey && !event.metaKey && !event.shiftKey) onOpen(page.key); },
   onContext: organizer.onContext(page.key),
 });
 const focusedKey = (list: HTMLElement | null) => (document.activeElement instanceof HTMLElement && list?.contains(document.activeElement) ? document.activeElement.closest<HTMLElement>('[data-key]')?.dataset.key : null) ?? null;
 const membersRange = (members: StagePage[]) => !members.length ? 'No slides' : members.length === 1 ? `Slide ${members[0].index + 1}` : `Slides ${members[0].index + 1}–${members[members.length - 1].index + 1}`;
 const pageKind = (page: StagePage, people: number) => page.kind === 'cover' ? 'Cover' : page.kind === 'closing' ? 'Closing' : page.kind === 'divider' ? 'Scene' : page.kind === 'copy' ? 'Copy title' : people ? `${people} ${people === 1 ? 'person' : 'people'}` : 'Nobody yet';
+
+/** The "Hidden" mark on a thumbnail (closed eye + word); the slide stays here, the PDF leaves it out. */
+const HiddenMark = () => <span className="se-hidden-mark" title="Hidden: left out of the PDF"><Icon name="eye-closed" /><span><span className="sr-only">, </span>Hidden</span></span>;
 
 /** Every page in print order, as a gallery: same-size cards, page number and name, people count and the mode's badge.
  * Copies are bands (title, subtitle, slide count) that fold away from their header. Ctrl/Shift click chooses several
@@ -236,10 +244,10 @@ function AllPages({ deck, rendered, current, badge, organizer, onOpen }: { deck:
 }
 function PageCard({ deck, rendered, page, total, current, badge, pick }: { deck: StageDeck; rendered: RenderedDeck; page: StagePage; total: number; current: boolean; badge?: string; pick: Pickable }) {
   const [ref, near] = useNear<HTMLButtonElement>('.se-pages-wrap'); const people = peopleOn(page);
-  return <button ref={ref} type="button" className="se-page" data-key={page.key} data-kind={page.kind} data-selected={pick.selected || undefined} aria-current={current ? 'true' : undefined}
+  return <button ref={ref} type="button" className="se-page" data-key={page.key} data-kind={page.kind} data-selected={pick.selected || undefined} data-hidden={pick.hidden || undefined} aria-current={current ? 'true' : undefined}
     onClick={pick.onSelect} onContextMenu={pick.onContext}>
     <span className="se-page-frame"><StageSlide deck={deck} rendered={rendered} index={page.index} eager={near} label="" />{pick.selected && <span className="se-check" aria-hidden="true"><Icon name="check" /></span>}</span>
-    <span className="se-page-meta"><span className="se-page-num"><span className="sr-only">Slide </span>{page.index + 1}<span className="sr-only"> of {total}:</span></span><span className="se-page-text"><b>{page.label}</b><small>{pageKind(page, people)}</small></span>{badge && <span className="se-badge">{badge}</span>}{pick.selected && <span className="sr-only">, chosen</span>}</span>
+    <span className="se-page-meta"><span className="se-page-num"><span className="sr-only">Slide </span>{page.index + 1}<span className="sr-only"> of {total}:</span></span><span className="se-page-text"><b>{page.label}</b><small>{pageKind(page, people)}</small></span>{pick.hidden && <HiddenMark />}{badge && <span className="se-badge">{badge}</span>}{pick.selected && <span className="sr-only">, chosen</span>}</span>
   </button>;
 }
 
@@ -295,15 +303,15 @@ function useDropTarget(page: StagePage, drop?: RailDrop) {
 type CopyInfo = { range: string; open: boolean; pinned: boolean; count: number };
 function MiniThumb({ page, total, current, badge, drop, pick, copy }: { page: StagePage; total: number; current: boolean; badge?: string; drop?: RailDrop; pick: Pickable; copy?: CopyInfo }) {
   const { over, handlers } = useDropTarget(page, drop);
-  return <button type="button" className="se-mini" data-index={page.index} data-key={page.key} data-kind={page.kind} data-drop={over || undefined} data-flag={badge ? '' : undefined} data-selected={pick.selected || undefined} aria-current={current ? 'true' : undefined} tabIndex={current ? 0 : -1}
+  return <button type="button" className="se-mini" data-index={page.index} data-key={page.key} data-kind={page.kind} data-drop={over || undefined} data-flag={badge ? '' : undefined} data-selected={pick.selected || undefined} data-hidden={pick.hidden || undefined} aria-current={current ? 'true' : undefined} tabIndex={current ? 0 : -1}
     aria-expanded={copy ? copy.open : undefined}
-    aria-label={`Slide ${page.index + 1} of ${total}: ${page.label}${copy ? `, copy of ${copy.count} ${copy.count === 1 ? 'slide' : 'slides'}` : ''}${badge ? `, ${badge}` : ''}${pick.selected ? ', chosen' : ''}`} title={page.label} onClick={pick.onSelect} onContextMenu={pick.onContext} {...handlers}>{page.index + 1}</button>;
+    aria-label={`Slide ${page.index + 1} of ${total}: ${page.label}${copy ? `, copy of ${copy.count} ${copy.count === 1 ? 'slide' : 'slides'}` : ''}${pick.hidden ? ', hidden' : ''}${badge ? `, ${badge}` : ''}${pick.selected ? ', chosen' : ''}`} title={pick.hidden ? `${page.label} (hidden)` : page.label} onClick={pick.onSelect} onContextMenu={pick.onContext} {...handlers}>{page.index + 1}</button>;
 }
 function RailThumb({ deck, rendered, page, total, current, badge, drop, pick, copy }: { deck: StageDeck; rendered: RenderedDeck; page: StagePage; total: number; current: boolean; badge?: string; drop?: RailDrop; pick: Pickable; copy?: CopyInfo }) {
   const [ref, near] = useNear<HTMLButtonElement>('.se-rail-list'); const { over, handlers } = useDropTarget(page, drop); const people = peopleOn(page);
-  return <button ref={ref} type="button" className="se-thumb" data-index={page.index} data-key={page.key} data-kind={page.kind} data-drop={over || undefined} data-selected={pick.selected || undefined} aria-current={current ? 'true' : undefined} tabIndex={current ? 0 : -1}
+  return <button ref={ref} type="button" className="se-thumb" data-index={page.index} data-key={page.key} data-kind={page.kind} data-drop={over || undefined} data-selected={pick.selected || undefined} data-hidden={pick.hidden || undefined} aria-current={current ? 'true' : undefined} tabIndex={current ? 0 : -1}
     aria-expanded={copy ? copy.open : undefined} onClick={pick.onSelect} onContextMenu={pick.onContext} {...handlers}>
-    <span className="se-thumb-title"><span className="sr-only">Slide </span><b>{page.index + 1}</b><span className="sr-only"> of {total}:</span> <span className="se-thumb-name">{page.label}</span>{badge && <span className="se-badge"><span className="sr-only">, </span>{badge}</span>}{pick.selected && <span className="sr-only">, chosen</span>}</span>
+    <span className="se-thumb-title"><span className="sr-only">Slide </span><b>{page.index + 1}</b><span className="sr-only"> of {total}:</span> <span className="se-thumb-name">{page.label}</span>{pick.hidden && <HiddenMark />}{badge && <span className="se-badge"><span className="sr-only">, </span>{badge}</span>}{pick.selected && <span className="sr-only">, chosen</span>}</span>
     <span className="se-thumb-frame"><StageSlide deck={deck} rendered={rendered} index={page.index} eager={near} label="" />{pick.selected && <span className="se-check" aria-hidden="true"><Icon name="check" /></span>}</span>
     {copy ? <span className="se-thumb-meta se-copy-meta"><Icon name="group" /><span>{copy.range}</span><span className="se-copy-count" aria-hidden="true">{copy.count}</span>{copy.pinned && <Icon name="pin" className="se-copy-pin" />}<Icon name="chevron-down" className="se-copy-chevron" /></span>
       : (page.kind === 'detail' || page.kind === 'pending') && <span className="se-thumb-meta">{people ? `${people} ${people === 1 ? 'person' : 'people'}` : 'Nobody yet'}</span>}

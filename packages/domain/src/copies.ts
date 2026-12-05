@@ -1,6 +1,7 @@
 import { DomainError, type Actor, type MutationContext } from './types.ts';
 import { COPY_SLOT_LIMIT, COPY_SUBTITLE_LIMIT, COPY_TITLE_LIMIT, type CopyCreate, type CopyCreated, type CopyList, type CopyPatch,
-  type CopySlotsSet, type CopyUngroup, type PresentationCopy } from './copies-types.ts';
+  type CopySlotsSet, type CopyUngroup, type PresentationCopy, type SlidesHiddenResult, type SlidesHiddenSet } from './copies-types.ts';
+import type { Slot } from './specs-types.ts';
 
 /* Copies (cycle 11, m41): parsers, the strict DTO validator and the operations contract shared by the HTTP route, MCP
    and the central adapter. Central SQL (eps_create_copy and friends) applies the same rules again: titles are trimmed
@@ -12,6 +13,8 @@ export interface CopyOperations {
   updateCopy(actor: Actor, copyId: string, patch: CopyPatch, context?: MutationContext): Promise<CopyList>;
   setCopySlots(actor: Actor, copyId: string, input: CopySlotsSet, context?: MutationContext): Promise<CopyList>;
   ungroupCopy(actor: Actor, copyId: string, input: CopyUngroup, context?: MutationContext): Promise<CopyList>;
+  /** Hide or show slides (m49). */
+  setSlidesHidden(actor: Actor, workspaceId: string, input: SlidesHiddenSet, context?: MutationContext): Promise<SlidesHiddenResult>;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
@@ -74,6 +77,11 @@ export function parseCopyUngroup(value: unknown): CopyUngroup {
   const row = object(value, ['row_version'], ['row_version']);
   return { row_version: revision(row.row_version) };
 }
+export function parseSlidesHiddenSet(value: unknown): SlidesHiddenSet {
+  const row = object(value, ['row_version', 'slot_ids', 'hidden'], ['row_version', 'slot_ids', 'hidden']);
+  if (typeof row.hidden !== 'boolean') invalid('hidden is true or false.');
+  return { row_version: revision(row.row_version), slot_ids: parseCopySlotIds(row.slot_ids, false), hidden: row.hidden as boolean };
+}
 
 // Strict projection of the central answer: anything else is a contract break, never passed through.
 function bad(): never { throw new DomainError('CENTRAL_RESPONSE_INVALID', 'Copies did not match their published contract.', 503); }
@@ -121,4 +129,22 @@ export function copyListDto(value: unknown, workspaceId?: string, withCopyId = f
   if (!withCopyId) return list;
   const copyId = uuid(row.copy_id); if (!seenCopies.has(copyId)) bad();
   return { ...list, copy_id: copyId };
+}
+
+function hiddenSlotDto(value: unknown, hidden: boolean): Slot {
+  const hasNote = plain(value) && Object.hasOwn(value, 'presentation_note');
+  const row = exact(value, ['id', 'role_id', 'label', 'sort_order', 'row_version', 'archived', 'hidden', ...(hasNote ? ['presentation_note'] : [])]);
+  if (typeof row.label !== 'string' || typeof row.sort_order !== 'number' || !Number.isSafeInteger(row.sort_order) || row.sort_order < 0
+    || row.archived !== false || row.hidden !== hidden || hasNote && row.presentation_note !== null && typeof row.presentation_note !== 'string') bad();
+  return { id: uuid(row.id), role_id: uuid(row.role_id), label: row.label as string, sort_order: row.sort_order as number, row_version: version(row.row_version),
+    archived: false, hidden, ...(hasNote ? { presentation_note: row.presentation_note as string | null } : {}) };
+}
+/** The answer of a hide/show: the workspace's new revision and exactly the requested slots, each now in the requested state. */
+export function slidesHiddenDto(value: unknown, workspaceId: string, input: SlidesHiddenSet): SlidesHiddenResult {
+  const row = exact(value, ['workspace_id', 'workspace_row_version', 'hidden', 'slots']);
+  if (uuid(row.workspace_id) !== workspaceId || row.hidden !== input.hidden || !Array.isArray(row.slots) || row.slots.length !== input.slot_ids.length) bad();
+  const slots = (row.slots as unknown[]).map(item => hiddenSlotDto(item, input.hidden));
+  const ids = new Set(slots.map(slot => slot.id));
+  if (ids.size !== slots.length || input.slot_ids.some(id => !ids.has(id))) bad();
+  return { workspace_id: workspaceId, workspace_row_version: version(row.workspace_row_version), hidden: input.hidden, slots };
 }
