@@ -95,8 +95,11 @@ const textOr = (overlay: DraftOverlay, key: string, fallback: string | null) => 
 /** SQL `coalesce(nullif(btrim(value),''),'Not provided')`, the server's field rule. */
 const shown = (value: string | null | undefined) => value?.trim() ? value.trim() : 'Not provided';
 
+/** m61 (owner decision 2026-12-06): slides print only the name, so the age is never captured onto a slide. */
+const NOT_ON_SLIDES = new Set<string>(['age_or_range']);
+
 function sourceFields(candidate: Candidate, availability: string | null, notes: string | null): ReviewFields {
-  const facts = candidate.facts; const languages = [...facts.languages, ...facts.accents].join('; ');
+  const facts = { ...candidate.facts, age_or_range: null }; const languages = [...facts.languages, ...facts.accents].join('; ');
   return { name_or_id: shown(facts.name?.trim() ? facts.name : facts.casting_id), age_or_range: shown(facts.age_or_range), height_measurements: shown(facts.height_measurements),
     languages_accents: languages ? languages : 'Not provided', skills_experience: shown(facts.skills_experience), city: shown(facts.city),
     previous_projects_roles: shown(facts.previous_projects_roles), classification: shown(facts.classification), availability: shown(availability), presentation_notes: shown(notes) };
@@ -165,7 +168,7 @@ export function buildDraftReview(source: DraftSource, overlay: DraftOverlay, con
     if (slide.kind !== 'candidate') continue;
     const row = pool.find(item => item.id === slide.workspace_candidate_id)!; const assignment = assignments.find(item => item.id === slide.assignment_id)!;
     const fields = sourceFields(source.candidates[row.candidate_id], row.availability, assignment.presentation_notes); slide.source_fields = { ...fields };
-    for (const key of slideWordingFields) { const wording = assignment.slide_wording[key]; if (typeof wording === 'string') fields[key] = wording; }
+    for (const key of slideWordingFields) { const wording = assignment.slide_wording[key]; if (typeof wording === 'string' && !NOT_ON_SLIDES.has(key)) fields[key] = wording; }
     slide.fields = fields;
   }
   const output = context.output;

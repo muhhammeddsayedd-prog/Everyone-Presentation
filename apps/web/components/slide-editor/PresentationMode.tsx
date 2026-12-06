@@ -18,10 +18,10 @@ import type { LayerContext } from './SlideEditor';
 
 const encode = encodeURIComponent;
 const box = (rect: Rect): CSSProperties => ({ left: rect.x, top: rect.y, width: rect.w, height: rect.h });
-// 1.4.4 cards print only the name and the age (owner decision 2026-12-03), so only those are edited on the slide.
-type Field = 'name_or_id' | 'age_or_range';
-const FACT: Record<Field, keyof CandidateFacts> = { name_or_id: 'name', age_or_range: 'age_or_range' };
-const LABEL: Record<Field, string> = { name_or_id: 'Name', age_or_range: 'Age' };
+// Cards print only the name (owner decision 2026-12-06; the age no longer prints), so only the name is edited on the slide.
+type Field = 'name_or_id';
+const FACT: Record<Field, keyof CandidateFacts> = { name_or_id: 'name' };
+const LABEL: Record<Field, string> = { name_or_id: 'Name' };
 const provided = (value: string | null | undefined) => value && !/^(?:not provided|pending)$/iu.test(value.trim()) ? value.trim() : '';
 
 /** Deck wording: only these slides change; the Cast Library keeps its facts. An empty value returns to the library fact. */
@@ -72,7 +72,7 @@ export const personName = (person: PersonTarget) => provided(person.slide.fields
 export const isReviewed = (candidate: Candidate | null | undefined) => candidate?.review_status === 'reviewed';
 
 /** One thing to look at for a person on the slide. Only what needs attention is listed; nothing listed, no icon. */
-interface Alert { key: 'reviewed' | 'name' | 'age' | 'picture' | 'fit'; text: string; detail: string; action: string | null }
+interface Alert { key: 'reviewed' | 'name' | 'picture' | 'fit'; text: string; detail: string; action: string | null }
 
 /** What prints on a slide and is edited where it prints: captions (deck wording or Cast Library facts), one alerts icon
  * per picture (facts not reviewed, missing name or age, no picture, doesn't fit) and the slot's slide note. Drawn above
@@ -84,10 +84,9 @@ export function PresentationLayer({ layer, workspaceId }: { layer: LayerContext;
   const alertsOf = (person: PersonTarget): Alert[] => {
     const { assignment, pool, candidate } = record(person); if (!assignment) return [];
     const list: Alert[] = [];
-    if (candidate && !isReviewed(candidate)) list.push({ key: 'reviewed', text: 'Facts not reviewed', detail: 'Confirm the name and age are correct. This does not approve the casting.', action: 'Review facts' });
+    if (candidate && !isReviewed(candidate)) list.push({ key: 'reviewed', text: 'Facts not reviewed', detail: 'Confirm the person’s facts are correct. This does not approve the casting.', action: 'Review facts' });
     const worded = (assignment.slide_wording as Record<string, string | null | undefined> | null)?.name_or_id;
     if (!provided(candidate?.facts.name) && !provided(worded)) list.push({ key: 'name', text: 'No name', detail: candidate?.facts.casting_id ? `The slide shows the casting ID ${candidate.facts.casting_id}.` : 'The slide has no name to show.', action: 'Add name' });
-    if (!provided(person.slide.fields.age_or_range)) list.push({ key: 'age', text: 'Age not provided', detail: 'Only the name prints until an age is added.', action: 'Add age' });
     if (person.placeholder) list.push({ key: 'picture', text: 'No picture', detail: 'The slide shows a silhouette.', action: 'Choose picture' });
     const roleId = source.slots.find(row => row.id === person.slide.slot_id)?.role_id; const role = fit?.roles.find(item => item.id === roleId);
     const view = fit && pool ? fitView(fit.fits, pool.candidate_id, role) : null;
@@ -104,7 +103,7 @@ export function PresentationLayer({ layer, workspaceId }: { layer: LayerContext;
       const showing = open?.kind === 'alerts' && open.person.source === person.source;
       return <span key={person.source} className="se-person-layer">
         {(person.name || person.details) && <button type="button" className="se-hit se-field" style={box({ x: person.card.x, y: (person.name ?? person.details)!.y, w: person.card.w, h: (person.details ? person.details.y + person.details.h : person.name!.y + person.name!.h) - (person.name ?? person.details)!.y })}
-          aria-label={`Caption of ${name}. Edit name or age`} onClick={() => setOpen({ kind: 'caption', person })} />}
+          aria-label={`Caption of ${name}. Edit name`} onClick={() => setOpen({ kind: 'caption', person })} />}
         {person.photo && alerts.length > 0 && <button type="button" className="se-alert" style={{ left: person.photo.x + person.photo.w - 6, top: person.photo.y + 6 }}
           aria-label={`${alerts.length} ${alerts.length === 1 ? 'alert' : 'alerts'} for ${name}`} title={alerts.map(alert => alert.text).join(' · ')} aria-expanded={showing}
           onClick={() => setOpen(showing ? null : { kind: 'alerts', person })}>
@@ -122,7 +121,7 @@ export function PresentationLayer({ layer, workspaceId }: { layer: LayerContext;
         <AlertList person={open.person} alerts={alertsOf(open.person)} busy={commands.busy || !commands.canWrite}
           onAction={alert => {
             if (alert.key === 'reviewed') setOpen({ kind: 'reviewed', person: open.person });
-            else if (alert.key === 'name' || alert.key === 'age') setOpen({ kind: 'caption', person: open.person });
+            else if (alert.key === 'name') setOpen({ kind: 'caption', person: open.person });
             else if (alert.key === 'fit' && roleId) { setOpen(null); fit?.openRequirements(roleId); }
             else if (alert.key === 'picture') { const pool = record(open.person).pool;
               if (sheets && pool) { setOpen(null); sheets.open({ kind: 'replace', id: pool.id, label: personName(open.person) }); } else setOpen({ kind: 'replace', person: open.person }); }
@@ -162,7 +161,7 @@ export function ReviewFacts({ person, onDone }: { person: PersonTarget; onDone: 
 }
 
 function CaptionForm({ person, assignment, candidate, busy, onSave }: { person: PersonTarget; assignment: Assignment; candidate: Candidate; busy: boolean; onSave: (scope: 'deck' | 'library', changes: Partial<Record<Field, string>>) => void }) {
-  const initial = { name_or_id: provided(person.slide.fields.name_or_id), age_or_range: provided(person.slide.fields.age_or_range) };
+  const initial: Record<Field, string> = { name_or_id: provided(person.slide.fields.name_or_id) };
   const [values, setValues] = useState(initial); const [scope, setScope] = useState<'deck' | 'library'>('deck');
   const changed = (Object.keys(values) as Field[]).filter(key => values[key] !== initial[key]);
   function submit(event: FormEvent) { event.preventDefault(); if (!changed.length) return; onSave(scope, Object.fromEntries(changed.map(key => [key, values[key]]))); }

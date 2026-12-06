@@ -118,12 +118,12 @@ test('Project mode: + Cover note saves to the series, with Undo', async ({ page 
 
 test('Presentation mode: a caption edit is deck wording by default and never touches the Cast Library', async ({ page }) => {
   const model = await studio(page); await page.goto(mode('presentations')); await openSlot(page, /Father/);
-  await page.getByRole('button', { name: `Caption of ${NAMES[1]}. Edit name or age` }).click();
+  await page.getByRole('button', { name: `Caption of ${NAMES[1]}. Edit name` }).click();
   const dialog = page.getByRole('dialog', { name: `Caption of ${NAMES[1]}` });
   await expect(dialog.getByRole('radio', { name: /This deck’s wording/ })).toBeChecked();
   await dialog.getByLabel('Name', { exact: true }).fill('Synthetic A. Two');
   await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('button', { name: 'Caption of Synthetic A. Two. Edit name or age' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Caption of Synthetic A. Two. Edit name' })).toBeVisible();
   expect(model.writes.find(write => write.method === 'PATCH' && write.path === `/api/v1/assignments/${id(51)}`)?.body.slide_wording).toMatchObject({ name_or_id: 'Synthetic A. Two' });
   expect(model.writes.some(write => write.method === 'PATCH' && write.path.startsWith('/api/v1/candidates/'))).toBe(false);
   expect(await serious(page)).toEqual([]);
@@ -131,12 +131,14 @@ test('Presentation mode: a caption edit is deck wording by default and never tou
 
 test('Presentation mode: a Cast Library fact is an explicit choice', async ({ page }) => {
   const model = await studio(page); await page.goto(mode('presentations')); await openSlot(page, /Father/);
-  await page.getByRole('button', { name: `Caption of ${NAMES[1]}. Edit name or age` }).click();
+  await page.getByRole('button', { name: `Caption of ${NAMES[1]}. Edit name` }).click();
   const dialog = page.getByRole('dialog', { name: `Caption of ${NAMES[1]}` });
-  await dialog.getByLabel('Age', { exact: true }).fill('32');
+  // Owner decision 2026-12-06: the slide prints only the name, so the caption edits only the name.
+  await expect(dialog.getByLabel('Age', { exact: true })).toHaveCount(0);
+  await dialog.getByLabel('Name', { exact: true }).fill('Synthetic Library Name');
   await dialog.getByRole('radio', { name: /Cast Library fact/ }).check();
   await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect.poll(() => model.candidateFacts[1].age_or_range).toBe('32');
+  await expect.poll(() => model.candidateFacts[1].name).toBe('Synthetic Library Name');
 });
 
 test('Presentation mode: one alerts icon per picture; Reviewed confirms facts from it', async ({ page }) => {
