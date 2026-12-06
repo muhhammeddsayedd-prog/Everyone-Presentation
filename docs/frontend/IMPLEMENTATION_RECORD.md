@@ -642,4 +642,11 @@ Owner report: the minimized panels button only showed on some pages. Cause: the 
   - Existing `slide-editor-side-panels` + `cast-library-panels` 10/10.
   - Wider e2e run (slide-editor-*, cast-library*, claude-prompts, frame-ui, home-ui, projects-folders, global): 113 passed, 1 failed. The failure was a projects-folders click timeout while files were being rewritten under the dev server; it passed on rerun (23/23 with the panel and frame specs).
   - Typecheck and lint pass.
-- **Status:** implemented on `cycle13/global-panels` (worktree EPS-c13-panels), not committed or deployed.
+- **Status:** released 2026-12-06 (owner: "commit and deploy").
+  - Feature commit 81680434; merge commit 56dbad5b brings in the live top bar line (cycle13/topbar-profile 04cfab66). Branch `cycle13/global-panels`, not pushed.
+  - Stage receipt `tracking/evidence/m07/controlled-pilot/2026-12-06T04-32-50-114Z-5a0ebb53-web-source.json` (672 files, 0 private hits; copied private files deleted).
+  - Slides preview `dpl_4b7JrFcwZwFs38xxPQNxycjXDiEx` (pilot-mxrw0z29l), APP_BASE_URL = slides origin. Rollback: `vc alias set everyone-presentation-pilot-ckmbk7p69-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app --scope muhammed-abdelrahman`.
+  - Staging `dpl_HtGW7bGS2d4fmCfwRjbrg8AgBKEq` (pilot-l92igfdsq), APP_BASE_URL = staging origin. Rollback: `vc alias set everyone-presentation-pilot-p6njsgoeb-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app --scope muhammed-abdelrahman`.
+  - Merged e2e: global + side panels + Cast Library panels + frame-ui 18/18; top-bar line specs 23 passed, 2 failed (both `foundation`, known pre-existing).
+  - Smoke, signed out, both sites: `/` 307; `/home`, `/library`, `/library/cast`, `/profile`, `/api/session` 200; the new panel CSS is served.
+  - Signed-in check pending.
