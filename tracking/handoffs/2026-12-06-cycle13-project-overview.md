@@ -149,3 +149,8 @@ Client-only: **no migration, no new domain operation, no API/MCP change.** Every
   - The older `specs-ui`, `role-order-ui`, `source-intake-ui` and `casting-retirement-ui` open the retired `/casting/:ws/specs` and `/cast` pages and fail before reaching the editor. That is pre-existing (they were in the earlier failure list) and is unrelated to this change.
 - **Incident (fixed):** `EPS-c13-overview/node_modules` was linked to the main checkout's for a moment. A peer's `npm ci` emptied the main checkout's `node_modules` through the link. It was restored with `npm ci` from the main checkout's own lock file (exit 0). Never junction `node_modules` while other sessions may install.
 - **Not deployed.** The sites serve 68075e73. A deploy must be built from this commit or later.
+- **Deployed 2026-12-06 from 8453b5ad** (includes the smart blanks, 68075e73). Stage receipt `tracking/evidence/m07/controlled-pilot/2026-12-06T03-37-32-082Z-5c16be4b-web-source.json` (661 entries, 0 private hits; the copied private files were deleted afterwards).
+  - Slides `dpl_JBodSx1GEJdpvUvrGd8KmLM5ngMH` (pilot-nws4b16yn), APP_BASE_URL = slides origin. Rollback: `vc alias set everyone-presentation-pilot-crtbklnph-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app --scope muhammed-abdelrahman`.
+  - Staging `dpl_2cwBBBh1zrPdjZRkGXXEYtzLYqyz` (pilot-rhnqvwxya), APP_BASE_URL = staging origin. Rollback: pilot-8cu8lqhl7.
+  - Smoke: /sign-in and /projects 200 on both, and the new role-editor CSS is served on both. An extra unaliased slides build was created by a repeated command; it is unused.
+  - Signed-in check of the roles check and the workspace role panel is still pending.
