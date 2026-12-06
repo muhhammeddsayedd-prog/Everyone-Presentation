@@ -1,5 +1,9 @@
 # Everyone Presentation Studio - current English-output handoff
 
+## Latest — 2026-12-06 Cycle 13 top bar · Library hub · Profile — released (m51 live, history 95; slides dpl_GY16ZCG3, staging dpl_HMoS1DUY)
+
+The pill is now Projects · Home (centred circle) · Library. Settings is a gear, and the account button opens Profile, Processing and Sign out. /library holds Cast Library (live) and four planned libraries. /profile is filled from Google and editable, including the photo. m51 is live. Signed-in check pending. Details, rollbacks and the next action: [tracking/handoffs/2026-12-06-cycle13-topbar-library-profile.md](handoffs/2026-12-06-cycle13-topbar-library-profile.md).
+
 ## Latest — 2026-12-06 Cycle 11 Hide / Show slides — released (m49 live, history 93; slides dpl_7kKSFMji, staging dpl_FpXdcGjj)
 
 The eye button in the slide action bars now hides or shows slides (the open eye hides, the closed eye shows), and Open is dropped. Hidden slides stay greyed and marked in the strip, All pages and the canvas, and the PDF leaves them out in every lane. m49 is live (history 93) and deployed to the slides preview and staging from cycle12/logo-swap d2415a98. Next exact action: owner signs in, hides a slide, generates, and confirms the PDF leaves it out. Details: [tracking/handoffs/2026-12-06-cycle11-hidden-slides.md](handoffs/2026-12-06-cycle11-hidden-slides.md).

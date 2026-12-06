@@ -1,5 +1,10 @@
 # Everyone Presentation Studio - current English-output rollout
 
+## Cycle 13 — Top bar Projects · Home · Library, Library hub, account menu, Profile page (2026-12-06, cycle13/topbar-profile → cycle13/project-overview d6df74e4)
+- Status: **released 2026-12-06 (owner approved): m51 live (history 95); slides preview dpl_GY16ZCG3 (rollback pilot-nws4b16yn), staging dpl_HMoS1DUY (rollback pilot-rhnqvwxya)**. Signed-in checks pending.
+- Evidence: tsc and lint clean; parity 151; unit 720/721 (auth-sign-in pre-existing); contracts 13/13; m51 replica 29/29; e2e frame-ui 6/6, library-hub 2/2, profile-ui 3/3.
+- Handoff: tracking/handoffs/2026-12-06-cycle13-topbar-library-profile.md.
+
 ## Cycle 13 — Project overview, "Open project", start steps, Claude prompts (2026-12-06, branch cycle13/project-overview)
 - Status: implemented_unverified. Commit 2b68b930, plus merge d08e229f of logo-swap bd9c9513. **Slides preview dpl_AZoszXxc (pilot-a9j9v14h7)**, rollback pilot-j5tge79ba; **staging dpl_FjEG5daW (pilot-h848xy0kz)**, rollback pilot-nqkhleac2; signed-out smoke passes on both; pushed. Client only (no migration, no API/MCP change).
   - The folder panel's button is "Open project", and a double-click opens the overview, not the workspace.

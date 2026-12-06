@@ -625,3 +625,9 @@ Owner spec pasted 2026-12-05 (after the post-build audit); plan approved the sam
 - The start step's roles check shows one role at a time with a role list; the workspace role panel uses the same redesigned editor.
 - Requirement suggestions from the brief are one tap; they are never applied automatically.
 - Open questions never block: the workspace can be opened at any time, with a reminder of how many roles still have questions.
+
+## 2026-12-06 Cycle 13 — Top bar, Library hub, Profile (owner decisions)
+- The navigation pill holds only Projects · Home (icon, centre) · Library. Presentations leaves the nav. Settings is a top-right icon button. Processing moves into the account menu.
+- "Library" is a hub for several libraries. Cast Library keeps its name inside it; Wardrobe, Locations, Props and Crew show as planned.
+- The Profile page starts from the Google sign-in details and is always editable. It is display-only and never grants anything.
+- Implementation default: the profile photo is stored as the server-made 512px metadata-free WebP on the user's own RLS row, not in a storage bucket, so shared storage.objects policies stay unchanged. The original upload is not kept. The Google picture is fetched server-side from googleusercontent.com only.
