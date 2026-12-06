@@ -25,3 +25,10 @@
 - Staging: `dpl_FtdF4rLmN1pMGcfpFaruUNssfuPW` (pilot-fwqcguuts), built with APP_BASE_URL set to the staging origin. Rollback: `vercel alias set everyone-presentation-pilot-3g0zcd8ht-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app` (dpl_FQDjjnZ8, the alias target before this deploy).
 - Signed-out smoke on both sites: `/` 307; `/api/session` and `/projects` 200. Signed-in check pending.
 - Not pushed. Production untouched.
+
+## Theme toggle: light expands, dark contracts (2026-12-06)
+- Commits 1359ffa8 (cherry-pick of 0cba3b26) + eb4e6d42 (cherry-pick of 3910eb40). Dark → light grows from the toggle; light → dark shrinks the light page back into it (`data-theme-switching="expand"|"contract"`). Reduced motion unchanged.
+- Tests: tests/e2e/theme-ui.spec.ts 8/8 pass (EPS-c13-connect, same app/test tree). tsc: 1 error already on the branch in cast-profile-inline-video.spec.ts, not touched here.
+- Slides preview: `dpl_gktoTwutmuA8WTpEVXe6Afusywj6` (pilot-nlfbrxboe). Rollback: `vercel alias set everyone-presentation-pilot-jkxo5szlf-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app`.
+- Staging: `dpl_BYXRT54zkaoxWY5sdMJW9jjitn4E` (pilot-f1wcza9q5), APP_BASE_URL = staging origin (checked: AUTH_REQUIRED through the alias). Rollback: `vercel alias set everyone-presentation-pilot-fwqcguuts-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app`.
+- Signed-out smoke: both 307 to sign-in; the served CSS carries the contract rule. Production unchanged. Signed-in visual check pending.
