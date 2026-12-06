@@ -17,7 +17,7 @@ test('server info reports the schema level, missing migrations, a safe build SHA
   const studio = { async getSchemaLevel(_actor: unknown, required: readonly string[]) { asked = required; return { latest: '20261206180000', total: 98, missing: ['20261206190000'] }; } };
   const info = await serverInfo(studio, actor, { full: 2 }, { EPS_BUILD_SHA: 'abcdef1234' });
   assert.deepEqual(asked, REQUIRED_MIGRATIONS);
-  assert.deepEqual(info.schema, { status: 'missing_migrations', latest: '20261206180000', total: 98, missing: ['20261206190000'], required_latest: '20261206190000' });
+  assert.deepEqual(info.schema, { status: 'missing_migrations', latest: '20261206180000', total: 98, missing: ['20261206190000'], required_latest: REQUIRED_MIGRATIONS[REQUIRED_MIGRATIONS.length - 1] });
   assert.equal(info.build_sha, 'abcdef1234');
   assert.equal((await serverInfo(studio, actor, {}, { EPS_BUILD_SHA: 'not a sha; drop table' })).build_sha, null);
   const ok = await serverInfo({ async getSchemaLevel() { return { latest: '20261206190000', total: 99, missing: [] }; } }, actor, {}, {});
