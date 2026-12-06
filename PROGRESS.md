@@ -7,7 +7,7 @@
   - `/projects/:id/start` offers manual, partial automated (breakdown read → roles check) and Claude (Kylon channel link from `NEXT_PUBLIC_CLAUDE_CHANNEL_URL`, not set yet).
   - The Claude prompts side panel (30 prompts, 7 categories) opens from ? and from the Claude step.
 - Evidence: typecheck and lint pass; unit 703/704 (the auth-sign-in failure was there before); e2e project-overview-start-ui 6/6; projects-folders, global-pages-ui and project-invitations-ui pass; project-create-ui 8/9 (the :192 upload test failed before this cycle).
-- 2026-12-06 second pass 91046df7: upload-only breakdown with one progress bar and a Process note; title edit fix; worker 2-loop concurrency committed but NOT released (C: disk full). Slides dpl_39bFz9RV and staging dpl_Bnr6rrDV.
+- 2026-12-06 second pass 91046df7: upload-only breakdown with one progress bar and a Process note; title edit fix; worker 2-loop concurrency RELEASED 2026-12-06 02:50Z: worker dpl_66GNhnHV (daemon c7f1df8e, native 70d37181 pinned for frames and portraits); rollback dpl_9WMANHpL + native f4301b25. Slides dpl_39bFz9RV and staging dpl_Bnr6rrDV.
 - Next: owner review on the slides preview; the Kylon link; signed-in check including real breakdown reading. Handoff: tracking/handoffs/2026-12-06-cycle13-project-overview.md.
 
 ## Cycle 12 — Share rebuilt: download anytime, live link, invitations, guest view (2026-12-05, branch cycle12/share-live-invite)
