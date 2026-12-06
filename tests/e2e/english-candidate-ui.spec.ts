@@ -48,7 +48,7 @@ test('shared profile displays English states without changing Reviewed facts or 
   await expect(page.getByText(raw, { exact: true })).toHaveCount(0);
   await expect(page.locator('img[src="x"]')).toHaveCount(0);
   // The hero says Reviewed with its badge only (owner 2026-12-06: fewer lines of text).
-  await expect(page.locator('.profile-hero').getByText('Reviewed', { exact: true })).toBeVisible();
+  await expect(page.locator('.cp-hero').getByText('Reviewed', { exact: true })).toBeVisible();
   await expect(page.getByText('16', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit facts', exact: true })).toHaveCount(0);
   expect(writes).toEqual([]);

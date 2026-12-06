@@ -20,7 +20,7 @@ const media = [{ id: 'media-1', candidate_id: ID, source_asset_id: 'asset-1', pr
 const frameSvg = (n: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360"><rect width="640" height="360" fill="#1d4ed8"/>`
   + `<circle cx="${280 + n * 10}" cy="140" r="56" fill="#c9a27e"/><rect x="${200 + n * 10}" y="200" width="160" height="160" rx="40" fill="#5b4636"/></svg>`;
 
-async function mock(page: Page) {
+async function mock(page: Page, person: typeof candidate = candidate) {
   const playback: string[] = []; const store = createProfileFixture();
   await page.route('**/synthetic/profile.webm', route => route.fulfill({ body: VIDEO, contentType: 'video/webm' }));
   await page.route('**/api/**', async route => {
@@ -28,8 +28,8 @@ async function mock(page: Page) {
     const ok = (data: unknown, extra: Record<string, unknown> = {}) => route.fulfill({ json: { request_id: 'synthetic-profile', data, ...extra } });
     const list = (data: unknown[]) => ok(data, { page: { next_cursor: null } });
     if (url.pathname === '/api/session') return ok({ mode: 'supabase', actor: { id: 'synthetic-producer', name: 'Synthetic Producer', capabilities: ['cast.read', 'cast.write', 'cast.review'], upload_purposes: [] }, actors: [] });
-    if (url.pathname === '/api/v1/candidates' && method === 'GET') return list([candidate]);
-    if (url.pathname === `/api/v1/candidates/${ID}`) return ok(candidate);
+    if (url.pathname === '/api/v1/candidates' && method === 'GET') return list([person]);
+    if (url.pathname === `/api/v1/candidates/${ID}`) return ok(person);
     if (url.pathname === `/api/v1/candidates/${ID}/media`) return list(media);
     if (url.pathname === `/api/v1/candidates/${ID}/profile`) return ok(await store.getCandidateProfile({ principal_id: 'c10e0000-0000-4000-8000-0000000000aa' }, ID));
     if (url.pathname === `/api/v1/candidates/${ID}/observations`) return ok({ candidate_id: ID, supplied: { archive: null, facts: null }, media: [] });
@@ -75,7 +75,7 @@ test('the introduction is shown large and stopped; Play asks for the link once, 
 test('descriptions are small ? tips that show on hover and hide when the pointer leaves', async ({ page }) => {
   await mock(page); await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`/library/cast/${ID}`);
-  await expect(page.getByRole('heading', { name: 'Introductions & frames', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Introduction', exact: true })).toBeVisible();
   await expect(page.getByText('Original video, English transcript and actual video frames.', { exact: false })).toHaveCount(0);
   await expect(page.getByText('Reviewed confirms the supplied facts.', { exact: false })).toHaveCount(0);
   const tip = page.getByRole('button', { name: 'About introductions and frames' });
@@ -105,4 +105,24 @@ test('the Cast Library profile panel shows the player and keeps its description 
     await page.setViewportSize({ width: 390, height: 844 }); await body.evaluate(el => { el.scrollTop = 0; }); await page.waitForTimeout(400);
     await page.screenshot({ path: join(SHOTS, 'profile-sheet-phone.png') });
   }
+});
+
+test('the full profile leads with a compact hero, then the video; a missing name and a long casting ID stay tidy', async ({ page }) => {
+  // Mirrors a real archive row: no name, a generated 40-character casting ID, age only, not reviewed (all synthetic).
+  const unnamed = { ...candidate, review_status: 'unreviewed', reviewed_at: null,
+    facts: { ...candidate.facts, name: null, casting_id: 'EPS-3D667854E9AA4DF58C243D9CD403964F', age_or_range: '14 years old' } };
+  await mock(page, unnamed); await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`/library/cast/${ID}`);
+  const hero = page.locator('.cp-hero');
+  await expect(hero.getByRole('heading', { level: 1, name: 'Name not provided' })).toHaveAttribute('data-missing', '');
+  await expect(hero.getByText('Not reviewed', { exact: true })).toBeVisible();
+  await expect(hero.locator('.cp-facts li')).toHaveText(['14 years old']);
+  // Nothing sits between the hero and the introduction: the video is the next thing on the page.
+  await expect(page.locator('.cp-hero + .profile-media .profile-video')).toBeVisible();
+  const heroBox = (await hero.boundingBox())!; const video = (await page.locator('.profile-video').boundingBox())!;
+  expect(heroBox.height).toBeLessThan(420); expect(video.y).toBeLessThan(1000);
+  // The long ID wraps inside the hero instead of widening it.
+  const tag = (await hero.locator('.cp-tag').first().boundingBox())!; expect(tag.x + tag.width).toBeLessThanOrEqual(heroBox.x + heroBox.width);
+  if (SHOTS) { await page.screenshot({ path: join(SHOTS, 'profile-unnamed.png') });
+    await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(300); await page.screenshot({ path: join(SHOTS, 'profile-unnamed-phone.png'), fullPage: false }); }
 });
