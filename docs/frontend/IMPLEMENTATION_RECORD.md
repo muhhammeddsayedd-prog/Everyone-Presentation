@@ -738,3 +738,27 @@ Owner request: add "add member" to the Projects action bar, opening the invite m
   - slides `dpl_9VvDZkpTGvcirV8yjRyGNXftimt9` (pilot-2ilxj7wjp), rollback pilot-dxytp4bia;
   - staging `dpl_3YGb7TzTDhBNGNhgcuPkFCpMZwus` (pilot-lgpje7g0i), rollback pilot-bfmrtxm5s.
   - Smoke, signed out, both sites: `/` 307; `/projects` and `/api/session` 200. Signed-in check pending.
+
+## Cycle 13 — Build with Claude: connected / not connected (2026-12-06)
+
+Owner request: on the start page's Claude step, add a switch: "Claude is connected to the Studio" or "Claude is not connected yet". Connected shows the existing page. Not connected shows a full connect guide with a screen-recorded video. Both point at the Claude prompts panel.
+
+- **Switch:** a radiogroup under the intro. The choice is kept in the URL (`&claude=ready|setup`) and in `localStorage` (`eps.claude-connected`). A first visit opens on the guide.
+- **Guide:** `start/ConnectClaudeGuide.tsx`, for an individual account (owner: testing with individual accounts, not the org). It has five steps:
+  1. Settings → Connectors;
+  2. Add custom connector with Name, URL and client ID, each with a copy button;
+  3. Connect and approve;
+  4. turn it on in a chat and try "List my Everyone projects.";
+  5. "I'm connected, continue".
+  It also has two collapsed notes: "Not working?" and the organization path.
+- **Values:** `claude-prompts/connector.ts`.
+  - The URL is `location.origin + /mcp`, so each deployment shows its own.
+  - The client ID comes from `NEXT_PUBLIC_CLAUDE_CONNECTOR_CLIENT_ID`. Without it, it falls back to the public claude.ai PKCE client `b5c75c25-…`.
+- **Video:** `CONNECT_VIDEO.available` is **false** until the recording is added to `public/guides/` (connect-claude.mp4 / .vtt / -poster.jpg). With it on, the steps become chapter buttons that seek the video, and the step that is playing is highlighted. The recording comes from a separate Claude desktop app session (computer use), on staging, with the email, name and avatar blurred.
+- **Pointer:** the connected view has a line under the cards saying Claude prompts live under **?** in the top bar. "Show me" opens the panel and rings the `.help-button` for about 2.6 s (`data-coach`; no animation with reduced motion). Step 5 of the guide has the same button.
+- **Checks:**
+  - eslint is clean on the changed files.
+  - `tsc` shows only the known error in `cast-profile-inline-video.spec.ts:114`.
+  - e2e `project-overview-start-ui` passes 9/9. The new test covers the default, the 5 steps, the URL equal to origin + /mcp, the copy button, no `<video>` while the flag is off, Show me with the panel and `data-coach`, the URL and device memory, 390 px, and light theme.
+- Worktree `EPS-c13-connect`, branch `cycle13/claude-connect`, from `cycle13/light-mode` dbaae95f.
+
