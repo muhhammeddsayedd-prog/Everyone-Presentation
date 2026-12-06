@@ -9702,7 +9702,7 @@ paths:
     post:
       operationId: request_portrait_framing
       summary: Find the face in every pinned project portrait for consistent framing
-      description: Find the face in every pinned project portrait so template 1.4.3 frames them all to one face size and eye line. Queues detection
+      description: Find the face in every pinned project portrait so the slides frame them all to one face size and eye line. Queues detection
         only where it is missing; safe to repeat. Returns counts and each picture's face geometry.
       tags:
       - review
@@ -17991,8 +17991,10 @@ paths:
         required: true
         schema:
           $ref: '#/components/schemas/Id'
-      description: 'Where a project stands in one read: roles and open questions from the brief, people per lane (Shortlist, Selection, Final),
-        live client links with feedback counts, and running jobs, plus suggested next steps. Start here for any project.'
+      description: 'Where a project stands in one read: roles with their slots (slot_id, label, open, Main) and open questions from the brief,
+        people per lane (Shortlist ⊇ Selection ⊇ Final), live client links with feedback counts, and running jobs, plus suggested next steps.
+        Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable false means you may
+        not manage links, not that there are none.'
   /workspaces/{workspace_id}/people:
     get:
       operationId: find_people
@@ -18405,7 +18407,8 @@ paths:
         schema:
           $ref: '#/components/schemas/Id'
       description: 'One labelled grid image (up to 16 numbered pictures) to compare faces, with a legend. Choose one: lane (and optionally role_id)
-        for the people cast in a presentation, candidate_ids for several people, or candidate_id for all of one person''s photos and frames.'
+        for the people cast in a presentation (legend rows carry candidate_id, assignment_id, role_id and slot_id), candidate_ids for several
+        people, or candidate_id for all of one person''s photos and frames (legend rows carry what set_picture needs).'
   /workspaces/{workspace_id}/review-digest:
     get:
       operationId: review_digest
@@ -18507,7 +18510,8 @@ paths:
           type: string
           format: date-time
       description: 'Client feedback from live review links in one read: per person likes, dislikes, comments (newest first), availability answers
-        and staff picks. Optionally one lane and only feedback since a date-time.'
+        and staff picks. Optionally one lane, and since (a date-time) to limit the comments listed; likes, dislikes, availability and picks are
+        always totals. Answer with reply_to_client, using the comment''s series_id.'
   /jobs/{job_id}/wait:
     get:
       operationId: wait_for_job
@@ -18691,7 +18695,8 @@ paths:
             schema:
               $ref: '#/components/schemas/StartPresentationInput'
       description: 'Start a presentation: creates the project (or continues project_id) and its workspace, and with brief_text reads the brief
-        into roles. Paste the brief''s text (read the attached file first). Then wait_for_job, then project_status.'
+        into roles. Paste the brief''s text (read the attached file first). Then wait_for_job, then project_status. For a project that already
+        has roles, change them with adjust_roles; send brief_text again only for a new breakdown.'
   /workspaces/{workspace_id}/role-changes:
     post:
       operationId: adjust_roles
@@ -18785,8 +18790,8 @@ paths:
             schema:
               $ref: '#/components/schemas/AdjustRolesInput'
       description: 'Change roles in one batch: add, update (name, requirements, cast filters, note), resolve open questions, set headcount, archive.
-        Removing a role or slots first answers needs_confirmation with who would be removed and a confirm_token; ask the person, then send the
-        same changes with confirm_token.'
+        Removing a role or slots (any headcount below the role''s current slots) first answers needs_confirmation with who would be removed and
+        a confirm_token; ask the person, then send the same changes with confirm_token and the same idempotency_key.'
   /workspaces/{workspace_id}/casting-moves:
     post:
       operationId: cast_people
@@ -18879,8 +18884,11 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CastPeopleInput'
-      description: 'Place people in roles and lanes in one batch: each move puts a person in a role or slot, in Shortlist, Selection (picked)
-        or Final, as Main, Backup or Option, or removes a casting choice (remove: true with assignment_id). Answers the new lane counts.'
+      description: 'Place people in roles and lanes in one batch (Shortlist ⊇ Selection ⊇ Final). Each move puts a person in a role or, better,
+        a slot (slot ids are in project_status) with a lane and a position: shortlist keeps them on the Shortlist only (it unpicks them from Selection
+        and Final), selection picks them, final picks them as Main or Backup (Option is refused). Main replaces the slot''s Main, who becomes
+        Backup; Backup or Option for the current Main clears the Main first. remove: true with assignment_id takes a casting choice out (ask first).
+        Answers the new lane counts.'
   /workspaces/{workspace_id}/picture:
     put:
       operationId: set_picture
@@ -19161,9 +19169,9 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ShareWithClientInput'
-      description: 'Live client links for a lane: create one (default 30 days, up to 180, or never_expires) and get its URL to send; or hold (freeze
-        what the client sees), release, rotate (new address) or revoke a link. Clients like, dislike, comment and answer availability per person;
-        read it with review_digest.'
+      description: 'Live client links for a lane: create one (default 30 days, up to 180, or never_expires only after the person confirms) and
+        get its URL to send; or hold (freeze what the client sees), release, rotate (new address, the old one stops) or revoke a link. The URL
+        is returned only at create and rotate. Clients like, dislike, comment and answer availability per person; read it with review_digest.'
   /projects/{project_id}/invitation-batches:
     post:
       operationId: invite_people
@@ -19256,8 +19264,9 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/InvitePeopleInput'
-      description: Invite up to 20 email addresses to a project as viewer, editor or manager, with access for access_days or access_never_expires.
-        Everyone addresses join the team; others are guests.
+      description: 'Invite up to 20 email addresses to a project as viewer, editor or manager, with access for access_days or access_never_expires.
+        Addresses at the Everyone domain join as Team, others as Guests. The app sends no email: each result carries a single-use invite_url (valid
+        14 days and shown only this once) to give to that person.'
   /presentation-series/{series_id}/client-replies:
     post:
       operationId: reply_to_client
@@ -19445,8 +19454,9 @@ paths:
             schema:
               $ref: '#/components/schemas/ExportInput'
       description: Download a lane at any time as PDF, PowerPoint or Keynote (lane defaults to selection, format to pdf). Measures and renders
-        when needed, reuses what is already rendered, and answers a download link to give the person (it opens for anyone signed in to Studio
-        who may see the project). If it says pending, wait_for_job, then call export again with the same key.
+        when needed, reuses what is already rendered, and answers a download link to give the person (it opens only for people signed in to Studio
+        who may see the project; for a client use share_with_client). If it says pending, wait_for_job, then call export again with the same arguments
+        and key.
   /export-checks:
     get:
       operationId: check_export
@@ -19648,7 +19658,7 @@ paths:
               $ref: '#/components/schemas/BringInFileInput'
       description: 'Import a file someone shared by link: a breakdown (PDF, Word, text; then read into roles), a client or agency logo, a tape
         (scanned into a person, up to 100 MB), or a supporting file for a person. Files attached in this chat cannot be sent here: ask for a Google
-        Drive or Dropbox link, or leave out link to get the Studio upload page.'
+        Drive or Dropbox link set to "anyone with the link", or leave out link to get the Studio page where the person uploads it themselves.'
   /me/preferences:
     get:
       operationId: get_my_preferences

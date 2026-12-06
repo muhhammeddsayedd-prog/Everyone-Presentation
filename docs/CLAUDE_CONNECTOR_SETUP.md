@@ -45,7 +45,7 @@ Claude acts as you. It can only see and change what your own Studio account can.
 - One connector works for claude.ai on the web, Claude Desktop and the Claude mobile apps. They all use the same callback.
 - To disconnect, use **Settings → Connectors → Disconnect** in Claude. Signing out of the Studio also ends the connection.
 - Claude Code keeps its own separate connection: see [HOSTED_MCP_CONNECTION.md](HOSTED_MCP_CONNECTION.md).
-- Files from chat: custom connectors cannot receive files attached in a chat (a Claude limitation). Share a Google Drive or Dropbox link instead, or ask Claude for a one-time upload link.
+- Files from chat: custom connectors cannot receive files attached in a chat (a Claude limitation). Share a Google Drive or Dropbox link instead, or ask Claude for the Studio upload page and drop the file there.
 
 ## For administrators (technical reference)
 

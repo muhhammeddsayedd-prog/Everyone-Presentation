@@ -31,7 +31,7 @@ import { transferTus } from './resumable-transfer';
 import { readCentralConfig } from '@eps/central';
 import type { UploadSession } from '@eps/domain';
 import { readRuntimeConfig } from './config';
-import type { JourneyContext, OperationResult } from './journey/context';
+import type { JourneyContext, OperationResult, UploadTarget } from './journey/context';
 import { mcpErrorText } from './mcp-error-text';
 import { mcpCapabilityAllowed } from './mcp-capabilities';
 import { handleSettingsRequest, isSettingsRoute } from './settings-http';
@@ -175,7 +175,16 @@ function required<T>(service: T | undefined, label: string): T {
 
 function operationRequest(name: string, supplied: unknown) {
   const entry = entries.find(tool => tool.name === name); const check = inputCheck(name);
-  if (!entry || !check || !check(supplied)) throw new DomainError('VALIDATION_FAILED', 'Tool input does not match an implemented operation.', 400);
+  if (!entry || !check) throw new DomainError('RESOURCE_NOT_FOUND', `No tool or operation named ${JSON.stringify(String(name).slice(0, 64))}. Use find_operations to look one up.`, 404);
+  if (!check(supplied)) {
+    // Say which fields are wrong, so the caller can correct the call instead of guessing (no values are echoed back).
+    const fields: { path: string; keyword: string; message: string; property?: string; allowed?: unknown[] }[] = (check.errors ?? []).slice(0, 10).map(error => ({ path: error.instancePath || '/', keyword: error.keyword, message: error.message ?? 'is invalid',
+      ...(error.keyword === 'additionalProperties' ? { property: String((error.params as { additionalProperty?: unknown }).additionalProperty) }
+        : error.keyword === 'required' ? { property: String((error.params as { missingProperty?: unknown }).missingProperty) }
+        : error.keyword === 'enum' ? { allowed: (error.params as { allowedValues?: unknown[] }).allowedValues } : {}) }));
+    const first = fields[0];
+    throw new DomainError('VALIDATION_FAILED', `Tool input does not match the ${name} schema${first ? `: ${first.path}${first.property ? ` ${first.property}` : ''} ${first.message}` : ''}.`, 400, { fields });
+  }
   const input = supplied as Record<string, unknown>;
   let path = entry.http.path;
   const parameters = new Set<string>();
@@ -322,21 +331,30 @@ export function journeyContext(actor: Actor, services: McpServices, clientType: 
         workspaceRowVersion: async (who, workspaceId) => (await services.studio.getWorkspace(who, workspaceId)).row_version }, { requestId: randomUUID(), clientType, idempotencyKey });
     },
     appOrigin: (() => { try { return new URL(readRuntimeConfig().baseUrl).origin; } catch { return undefined; } })(),
-    files: {
-      fetch: (link, maxBytes) => fetchRemoteFile(link, maxBytes),
+    files: (() => {
+      // One import shares one time budget inside the route's 180 s: the download from the link, then the transfer to storage.
+      let started: number | undefined;
+      const IMPORT_BUDGET_MS = 150_000;
+      const tooSlow = () => new DomainError('IMPORT_LINK_FAILED', 'The file took too long to bring in within one call. Ask the person to upload it on the Studio page instead (call bring_in_file without link).', 504);
+      return {
+      fetch: (link: string, maxBytes: number) => { started = Date.now(); return fetchRemoteFile(link, maxBytes, 90_000); },
       // Upload targets come from our own upload session; still, only the central project's storage host is accepted.
-      put: async (session, bytes, mimeType) => {
+      put: async (session: UploadTarget, bytes: Uint8Array, mimeType: string) => {
         const central = new URL(readCentralConfig(process.env).url); const target = new URL(session.upload_url ?? '');
         const project = central.hostname.split('.')[0];
         if (target.protocol !== 'https:' || ![central.hostname, `${project}.storage.supabase.co`].includes(target.hostname)) throw new DomainError('UPLOAD_TARGET_INVALID', 'The upload target was not the project storage.', 503);
-        const response = await fetch(target, { method: 'PUT', body: Buffer.from(bytes), redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(120_000),
-          headers: { ...session.upload_headers, 'Content-Type': mimeType } });
+        const remaining = IMPORT_BUDGET_MS - (Date.now() - (started ?? Date.now()));
+        if (remaining < 10_000) throw tooSlow();
+        const response = await fetch(target, { method: 'PUT', body: Buffer.from(bytes), redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(Math.min(120_000, remaining)),
+          headers: { ...session.upload_headers, 'Content-Type': mimeType } }).catch(error => { throw error instanceof Error && error.name === 'TimeoutError' ? tooSlow() : error; });
         if (!response.ok) throw new DomainError('UPLOAD_TRANSFER_FAILED', `Storage refused the file (${response.status}).`, 502, {}, response.status >= 500);
       },
-      tus: async (session, bytes) => {
+      tus: async (session: UploadTarget, bytes: Uint8Array) => {
+        if (IMPORT_BUDGET_MS - (Date.now() - (started ?? Date.now())) < 10_000) throw tooSlow();
         await transferTus({ session: session as unknown as UploadSession, file: new Blob([Buffer.from(bytes)]), expectedStorageOrigin: new URL(readCentralConfig(process.env).url).origin });
       },
-    },
+      };
+    })(),
   };
 }
 
@@ -403,7 +421,7 @@ export function createStudioMcpServer(actor: Actor, services: McpServices, autho
     const permitted = await currentCapabilities();
     const usable = entries.filter(entry => !JOURNEY_TOOLS.has(entry.name) && mcpCapabilityAllowed(entry.capability, permitted));
     if (name === 'find_operations') {
-      const limit = typeof args.limit === 'number' ? args.limit : 8;
+      const limit = typeof args.limit === 'number' && Number.isFinite(args.limit) ? Math.min(20, Math.max(1, Math.trunc(args.limit))) : 8;
       const describe = (entry: typeof entries[number]) => ({ name: entry.name, title: (entry as { title?: string }).title ?? entry.name, description: entry.description,
         read_only: entry.annotations.readOnlyHint === true, destructive: entry.annotations.destructiveHint === true, call_with: entry.annotations.readOnlyHint ? 'read_operation' : 'run_operation',
         required: (entry.inputSchema as { required?: string[] }).required ?? [], arguments: Object.keys((entry.inputSchema as { properties?: object }).properties ?? {}) });

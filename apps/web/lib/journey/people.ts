@@ -122,7 +122,7 @@ export async function contactSheet(ctx: JourneyContext, input: { workspace_id?: 
       const candidate = poolRow ? (await ctx.call<Candidate>('get_candidate', { candidate_id: poolRow.candidate_id })).data : null;
       const place = slots.get(row.slot_id)!;
       return { title: candidate ? personName(candidate.facts) : 'Not provided', detail: { candidate_id: poolRow?.candidate_id ?? null, assignment_id: row.id,
-        role: place.role.name, slot: place.slot.label, position: row.position, in_selection: row.shortlist_included },
+        role: place.role.name, role_id: place.role.id, slot: place.slot.label, slot_id: place.slot.id, position: row.position, in_selection: row.shortlist_included },
         picture: poolRow ? await pictureOf(ctx, poolRow.candidate_id, poolRow) : null };
     });
     title = `${lane[0].toUpperCase()}${lane.slice(1)}${input.role_id ? `: ${chosenRoles[0].name}` : ''}`;

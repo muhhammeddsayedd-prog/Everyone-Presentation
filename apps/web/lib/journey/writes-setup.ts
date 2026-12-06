@@ -52,9 +52,12 @@ export async function adjustRoles(ctx: JourneyContext, workspaceId: string, body
   if (!changes.length || changes.length > 20) invalid('Send 1 to 20 changes.');
   const roles = await listAll<Role>(ctx.call, 'list_roles', { workspace_id: workspaceId });
   const roleOf = (id: unknown) => roles.find(role => role.id === id && !role.archived) ?? invalid(`Role ${String(id)} is not an active role of this workspace.`);
-  // Destructive changes: archive a role, or lower its headcount.
-  const destructive = changes.filter(change => change.action === 'archive' || change.action === 'set_headcount' && typeof change.headcount === 'number'
-    && change.headcount < (roleOf(change.role_id).headcount ?? 0));
+  // Destructive changes: archive a role, or a headcount below its active slots (slots are what a resize retires, whatever
+  // the role's stored headcount says), so a removal can never skip the preview.
+  const headcounts = await mapLimit(changes.filter(change => change.action === 'set_headcount' && typeof change.headcount === 'number'), 2, async change => ({ change,
+    active: (await listAll<Slot>(ctx.call, 'list_slots', { role_id: roleOf(change.role_id).id })).filter(slot => !slot.archived).length }));
+  const destructive = changes.filter(change => change.action === 'archive'
+    || headcounts.some(row => row.change === change && (change.headcount as number) < Math.max(row.active, roleOf(change.role_id).headcount ?? 0)));
   if (destructive.length) {
     const [assignments, pool] = await Promise.all([listAll<Assignment>(ctx.call, 'list_assignments', { workspace_id: workspaceId, output_type: 'shortlist' }, 2000),
       listAll<PoolRow>(ctx.call, 'list_workspace_candidates', { workspace_id: workspaceId }, 2000)]);
@@ -75,7 +78,7 @@ export async function adjustRoles(ctx: JourneyContext, workspaceId: string, body
     if (body.confirm_token !== expected) {
       return { summary: `Removing ${affected.map(row => row.slots.length).reduce((a, b) => a + b, 0)} slot(s) takes ${people.length} casting choice(s) out of the presentation (people stay in the library). Confirm to apply.`,
         status: 'needs_confirmation', preview, confirm_token: expected, applied: [],
-        next_actions: [{ tool: 'adjust_roles', arguments: { workspace_id: workspaceId, body: { ...body, confirm_token: expected } }, why: 'Apply the same changes after the person agrees (same idempotency_key or a new one).' }] satisfies NextAction[] };
+        next_actions: [{ tool: 'adjust_roles', arguments: { workspace_id: workspaceId, body: { ...body, confirm_token: expected } }, why: 'Only after the person agrees: send the same changes with this confirm_token and the same idempotency_key.' }] satisfies NextAction[] };
     }
   }
   const applied: Record<string, unknown>[] = [];
@@ -120,8 +123,8 @@ export async function addPerson(ctx: JourneyContext, workspaceId: string, body: 
   const key = requireKey(idempotencyKey);
   const given = object(body.facts, 'facts');
   if (typeof given.name !== 'string' || !given.name.trim()) invalid('facts.name is required.');
-  const facts = { name: given.name.trim(), casting_id: null, age_or_range: null, stated_gender: null, height_measurements: null, languages: [], accents: [],
-    skills_experience: null, city: null, previous_projects_roles: null, classification: null, ...given };
+  const facts = { casting_id: null, age_or_range: null, stated_gender: null, height_measurements: null, languages: [], accents: [],
+    skills_experience: null, city: null, previous_projects_roles: null, classification: null, ...given, name: given.name.trim() };
   const candidate = (await ctx.call<{ id: string; possible_duplicate: boolean; facts: { name: string | null } }>('create_candidate', { idempotency_key: stepKey(key, 'candidate'), body: { facts } })).data;
   if (body.profile && typeof body.profile === 'object') {
     const entries = Object.entries(body.profile as Record<string, unknown>).filter(([, value]) => value !== undefined && value !== null);
@@ -142,9 +145,9 @@ export async function addPerson(ctx: JourneyContext, workspaceId: string, body: 
       body: { candidate_id: candidate.id, ...(slotId ? { slot_id: slotId } : {}), ...(body.override_requirements === true ? { override_requirements: true } : {}) } })).data;
   } catch (error) {
     if (!failedWith(error, 'ROLE_REQUIREMENTS_NOT_MET')) throw error;
-    return { summary: `${facts.name} was created but does not meet the role's requirements, so they were not added yet.`, status: 'needs_confirmation', candidate_id: candidate.id,
+    return { summary: `${facts.name} was created in the library but does not meet the role's requirements, so they were not added to the presentation yet.`, status: 'needs_confirmation', candidate_id: candidate.id,
       workspace_candidate_id: null, possible_duplicate: candidate.possible_duplicate,
-      next_actions: [{ tool: 'add_person', arguments: { workspace_id: workspaceId, body: { ...body, override_requirements: true } }, why: 'Add them anyway if the person agrees (same idempotency_key).' }] satisfies NextAction[] };
+      next_actions: [{ tool: 'add_person', arguments: { workspace_id: workspaceId, body: { ...body, override_requirements: true } }, why: 'Only if the person agrees: add them anyway (same idempotency_key, so the same library person is reused).' }] satisfies NextAction[] };
   }
   const next_actions: NextAction[] = [{ tool: 'view_person', arguments: { candidate_id: candidate.id, workspace_id: workspaceId }, why: 'Check the new person.' }];
   if (candidate.possible_duplicate) next_actions.unshift({ tool: 'read_operation', arguments: { name: 'list_duplicate_matches', arguments: { candidate_id: candidate.id } }, why: 'They may already be in the library.' });

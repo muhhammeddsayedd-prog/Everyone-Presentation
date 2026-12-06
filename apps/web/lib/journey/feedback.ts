@@ -63,11 +63,12 @@ export async function reviewDigest(ctx: JourneyContext, input: { workspace_id: s
   const next_actions: NextAction[] = [];
   const open = people.flatMap(person => person.comments.filter(comment => !comment.resolved && !comment.from_team).map(comment => ({ person, comment })))[0];
   // A reply keeps the guest comment's visibility; Claude supplies the text and a fresh idempotency key.
-  if (open) next_actions.push({ tool: 'run_operation', arguments: { name: 'create_person_comment', arguments: { series_id: open.comment.series_id,
-    body: { assignment_id: open.person.assignment_id, parent_comment_id: open.comment.comment_id } } },
-    why: `Reply to ${open.comment.author}'s open comment on ${open.person.name} (add body.body and an idempotency_key).` });
+  if (open) next_actions.push({ tool: 'reply_to_client', arguments: { series_id: open.comment.series_id, body: { assignment_id: open.person.assignment_id, reply_to: open.comment.comment_id } },
+    why: `Reply to ${open.comment.author}'s open comment on ${open.person.name}: add body.comment (your words, agreed with the person) and a new idempotency_key.` });
   if (people[0]?.candidate_id) next_actions.push({ tool: 'view_person', arguments: { candidate_id: people[0].candidate_id, workspace_id: input.workspace_id }, why: `Look at ${people[0].name}, who drew the most feedback.` });
   return { summary: series.length ? `${people.length} ${people.length === 1 ? 'person has' : 'people have'} feedback: ${totals.likes} likes, ${totals.dislikes} dislikes, ${totals.comments} comments (${totals.unresolved} unresolved).`
+      + (since === null ? '' : ' Only comments are limited to the given date-time; likes, dislikes, availability and picks are totals.')
       : 'No presentation has been shared for this lane yet.',
-    lanes, series_ids: series.map(row => row.id), totals, people: people.slice(0, 60), more_people: Math.max(0, people.length - 60), next_actions };
+    lanes, series_ids: series.map(row => row.id), lane_series: series.map(row => ({ lane: row.output_type, series_id: row.id })),
+    since_applies_to: since === null ? null : 'comments', totals, people: people.slice(0, 60), more_people: Math.max(0, people.length - 60), next_actions };
 }

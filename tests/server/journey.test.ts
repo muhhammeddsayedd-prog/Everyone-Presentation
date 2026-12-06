@@ -55,7 +55,7 @@ test('project_status without a workspace says so and points at starting one; mis
   const { ctx } = fake({ get_project: () => ({ id: P, name: 'New', client_name: null, casting_workspace_id: null, can_edit: true }) });
   const status = await projectStatus(ctx, { project_id: P });
   assert.equal(status.workspace, null);
-  assert.equal(status.next_actions[0].arguments.name, 'create_workspace');
+  assert.equal(status.next_actions[0].tool, 'start_presentation'); assert.deepEqual(status.next_actions[0].arguments, { body: { project_id: status.project.id } });
   const found = await findProject(fake({ list_projects: () => [{ id: P, name: 'New', client_name: null, casting_workspace_id: null, can_edit: true }] }).ctx, { q: 'new' });
   assert.equal(found.projects[0].client, 'Not provided');
 });
@@ -118,8 +118,8 @@ test('review_digest merges people across a lane\'s series, filters comments by d
   assert.deepEqual(digest.series_ids, ['s1', 's2']);
   assert.equal(digest.people[0].name, 'Mona'); assert.equal(digest.people[0].likes, 2);
   assert.deepEqual(digest.people[0].comments.map(row => row.comment_id), ['new']);
-  const reply = digest.next_actions.find(action => action.tool === 'run_operation')!;
-  assert.deepEqual(reply.arguments, { name: 'create_person_comment', arguments: { series_id: 's1', body: { assignment_id: 'a1', parent_comment_id: 'new' } } });
+  const reply = digest.next_actions.find(action => action.tool === 'reply_to_client')!;
+  assert.deepEqual(reply.arguments, { series_id: 's1', body: { assignment_id: 'a1', reply_to: 'new' } });
   await assert.rejects(reviewDigest(ctx, { workspace_id: W, lane: 'everything' }), { code: 'VALIDATION_FAILED' });
 });
 

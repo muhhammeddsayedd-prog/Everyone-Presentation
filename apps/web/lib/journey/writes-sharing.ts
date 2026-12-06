@@ -65,18 +65,19 @@ export async function invitePeople(ctx: JourneyContext, projectId: string, body:
   const days = body.access_days === undefined ? null : Number(body.access_days);
   if (!never && (days === null || !Number.isInteger(days) || days < 1 || days > 1825)) invalid('Give access_days (1 to 1825) or access_never_expires: true.');
   const accessEnd = never ? null : new Date(Date.now() + days! * DAY).toISOString();
-  const results: { email: string; status: string; detail?: string }[] = [];
+  const results: { email: string; status: string; invite_url?: string | null; invitation_id?: string | null; detail?: string }[] = [];
   for (const email of emails) {
     try {
-      await ctx.call('invite_to_project', { project_id: projectId, idempotency_key: stepKey(key, 'invite', email), body: { email, role, access_expires_at: accessEnd,
-        ...(typeof body.message === 'string' ? { message: body.message } : {}) } });
-      results.push({ email, status: 'invited' });
+      // The single-use invite link is returned only here (the app sends no email): hand it back so it can be passed on.
+      const created = (await ctx.call<{ invitation?: { id?: string }; invite_url?: string }>('invite_to_project', { project_id: projectId, idempotency_key: stepKey(key, 'invite', email),
+        body: { email, role, access_expires_at: accessEnd, ...(typeof body.message === 'string' ? { message: body.message } : {}) } })).data;
+      results.push({ email, status: 'invited', invite_url: created?.invite_url ?? null, invitation_id: created?.invitation?.id ?? null });
     } catch (error) {
       results.push({ email, status: 'not_invited', detail: error instanceof Error ? error.message : 'Unknown error' });
     }
   }
   const invited = results.filter(row => row.status === 'invited').length;
-  return { summary: `${invited} of ${emails.length} invited as ${String(role)}${never ? ', access never ends' : `, access for ${days} days`}. The invite link itself is valid for 14 days.`,
+  return { summary: `${invited} of ${emails.length} invited as ${String(role)}${never ? ', access never ends' : `, access for ${days} days`}. No email is sent: give each person their own invite_url (single use, valid for 14 days; it is not shown again).`,
     results, next_actions: [] as NextAction[] };
 }
 

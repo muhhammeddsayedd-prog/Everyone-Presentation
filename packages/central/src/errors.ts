@@ -23,6 +23,19 @@ const KNOWN: Record<string, { status: number; message: string }> = {
   LIBRARY_UNAVAILABLE: { status: 403, message: 'The talent library is available to the Everyone team only. People in your projects are still available there.' },
   ROLE_REQUIREMENTS_NOT_MET: { status: 409, message: 'This person does not fit the role requirements. Confirm to place them anyway.' },
   IDEMPOTENCY_WINDOW_EXPIRED: { status: 409, message: 'This idempotency replay window expired. Refresh the saved state before creating another request.' },
+  // Permanent refusals raised by the database that used to surface as a retryable DEPENDENCY_UNAVAILABLE:
+  // retrying them cannot succeed, so they carry their own code and are not marked retryable.
+  IMMUTABLE_VERSION: { status: 409, message: 'Saved versions never change. Make the change in the presentation and export a new version.' },
+  RETAINED_VERSION_ASSET: { status: 409, message: 'A saved version still uses this file, so it cannot be changed or removed.' },
+  INVALID_RELATIONSHIP: { status: 422, message: 'These records do not belong together (for example a series and a review of another lane).' },
+  SERIES_SCOPE_EXISTS: { status: 409, message: 'An active presentation series already exists for this lane and audience. Use that series.' },
+  READY_POINTER_INVALID: { status: 409, message: 'The latest version must be a ready version of this series.' },
+  READY_POINTER_REGRESSION: { status: 409, message: 'The latest ready version cannot move back to an older one.' },
+  AI_SOURCE_REQUIRED: { status: 409, message: 'Provide the source text before asking for wording.' },
+  BACKEND_CREDENTIAL_REQUIRED: { status: 403, message: 'Create or rotate review links through the Studio operations.' },
+  REVIEW_TOO_LARGE: { status: 422, message: 'This presentation is too large to check in one review. Hide or split slides, then try again.' },
+  ENRICHMENT_UNAVAILABLE: { status: 503, message: 'Appearance reading is not set up on this Studio. Ask a Studio administrator.' },
+  REVIEW_PROCESSING_UNAVAILABLE: { status: 503, message: 'Presentation review processing is not enabled on this Studio. Ask a Studio administrator.' },
 };
 function record(value: unknown): Record<string, unknown> | null { return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null; }
 

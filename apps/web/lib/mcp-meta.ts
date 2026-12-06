@@ -6,8 +6,8 @@ export const META_TOOL_NAMES = new Set(['find_operations', 'read_operation', 'ru
 
 export const META_TOOLS: Tool[] = [
   { name: 'find_operations', title: 'Find operations',
-    description: 'Search every Studio operation beyond the default tools (roles, slots, casting, copies, links, members, settings…). '
-      + 'Give query words to list matches, or name to get one operation\'s full input schema. Then call it with read_operation (reads) or run_operation (changes).',
+    description: 'Search the Studio operations behind the default tools (roles, slots, casting, copies, links, members, settings, scenes, library…); the default tools themselves are not listed. '
+      + 'Give query words to list matches (up to 20), or name to get one operation\'s full input schema. Then call it with read_operation (reads) or run_operation (changes).',
     inputSchema: { type: 'object', additionalProperties: false, properties: {
       query: { type: 'string', minLength: 1, maxLength: 100, description: 'Words to match in operation names and descriptions, e.g. "assign main slot".' },
       name: { type: 'string', minLength: 1, maxLength: 64, description: 'Exact operation name: returns its full input schema.' },
@@ -19,8 +19,9 @@ export const META_TOOLS: Tool[] = [
       name: { type: 'string', minLength: 1, maxLength: 64 }, arguments: { type: 'object', description: 'The operation\'s input, as its schema describes.' } } },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
   { name: 'run_operation', title: 'Change with any operation',
-    description: 'Run one Studio operation that changes data, by name with its arguments (see find_operations). '
-      + 'Send the row_version you read. If you leave out idempotency_key, one is derived from the operation and arguments, so an identical retry within 10 minutes is not applied twice.',
+    description: 'Run one Studio operation that changes data, by name with its arguments (see find_operations); reads go through read_operation. '
+      + 'Send the row_version you read. Prefer your own idempotency_key (16+ characters, one per intended change, reused only to retry it). '
+      + 'If you leave it out, one is derived from the operation and arguments for 10 minutes, so an identical retry is not applied twice, but a deliberate identical repeat in that window is also skipped.',
     inputSchema: { type: 'object', additionalProperties: false, required: ['name'], properties: {
       name: { type: 'string', minLength: 1, maxLength: 64 }, arguments: { type: 'object', description: 'The operation\'s input, as its schema describes.' } } },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false } },

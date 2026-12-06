@@ -28,18 +28,18 @@ test('export follows measuring and rendering, then answers a Studio download lin
     { state: 'rendering', series_id: 's1', version_id: 'v9', version_no: 3, job_id: 'render', download: null, blocking: [] },
     { state: 'ready', series_id: 's1', version_id: 'v9', version_no: 3, job_id: 'render', download: { filename: 'Juice.pptx' }, blocking: [] }];
   const keys: string[] = []; let clock = 0;
-  const { ctx } = fake({ list_presentation_series: () => [series], get_job: () => ({ status: 'succeeded', error: null }) },
+  const { ctx } = fake({ list_presentation_series: () => [series], get_workspace: () => ({ draft_revision: 1 }), get_job: () => ({ status: 'succeeded', error: null }) },
     { packageLane: async (_s, _f, key) => { keys.push(key); return states.shift()!; }, sleep: async ms => { clock += ms; }, now: () => clock });
   const done = await exportPresentation(ctx, W, { lane: 'selection', format: 'pptx' }, KEY);
   assert.equal(done.status, 'ready');
   assert.equal(done.download_url, 'https://studio.example/download/v9?format=pptx');
   assert.equal(new Set(keys).size, 3, 'each packaging round has its own derived key');
-  const blocked = fake({ list_presentation_series: () => [series] }, { packageLane: async () => ({ state: 'blocked', series_id: 's1', version_id: null, version_no: null, job_id: null, download: null,
+  const blocked = fake({ list_presentation_series: () => [series], get_workspace: () => ({ draft_revision: 1 }) }, { packageLane: async () => ({ state: 'blocked', series_id: 's1', version_id: null, version_no: null, job_id: null, download: null,
     blocking: [{ code: 'LAYOUT_OVERFLOW', message: '2 texts do not fit.', entity_id: null }] }) });
   const refused = await exportPresentation(blocked.ctx, W, { format: 'pdf' }, KEY);
   assert.equal(refused.status, 'blocked'); assert.match(refused.summary, /2 texts do not fit/u);
   let t = 0;
-  const slow = fake({ list_presentation_series: () => [series], get_job: () => ({ status: 'running', error: null }) },
+  const slow = fake({ list_presentation_series: () => [series], get_workspace: () => ({ draft_revision: 1 }), get_job: () => ({ status: 'running', error: null }) },
     { packageLane: async () => ({ state: 'rendering', series_id: 's1', version_id: 'v9', version_no: 3, job_id: 'render', download: null, blocking: [] }), sleep: async ms => { t += ms; }, now: () => t });
   const pending = await exportPresentation(slow.ctx, W, {}, KEY);
   assert.equal(pending.status, 'pending'); assert.equal(pending.next_actions[0].tool, 'wait_for_job');
