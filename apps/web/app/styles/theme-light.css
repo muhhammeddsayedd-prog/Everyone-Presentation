@@ -70,3 +70,28 @@
 :root[data-theme="light"] .upload-tray-eyebrow { color: var(--head-ink-muted); }
 :root[data-theme="light"] .upload-tray-live { background: rgba(11, 11, 12, 0.25); }
 :root[data-theme="light"] .upload-tray[data-mood="running"] .upload-tray-live { background: var(--color-accent); }
+
+/* ---------- project-folders.css: folders on /projects ---------- */
+/* Grey folders a step darker so they read against the light page (owner 2026-12-06); the back follows (--pf-back). */
+:root[data-theme="light"] [data-color] { --pf-color: #d6d6d0; }
+:root[data-theme="light"] [data-color="green"] { --pf-color: var(--color-accent); --pf-ink: var(--color-text-on-accent); }
+:root[data-theme="light"] [data-color="mint"] { --pf-color: #bdf1d6; }
+:root[data-theme="light"] [data-color="sky"] { --pf-color: #c4defc; }
+:root[data-theme="light"] [data-color="violet"] { --pf-color: #dacffb; }
+:root[data-theme="light"] [data-color="rose"] { --pf-color: #fcd1d8; }
+:root[data-theme="light"] [data-color="amber"] { --pf-color: #fde2a7; }
+:root[data-theme="light"] [data-color="ink"] { --pf-color: #2c2c31; }
+
+/* ---------- latest-a.css: the newest (green) card ---------- */
+/* Its corner button sits on the page colour, so its glyph follows the page, not the card. */
+:root[data-theme="light"] .card-newest > .notched-corner { --color-text-primary: #0b0b0c; --color-border-strong: #c6c6c0; }
+:root[data-theme="light"] .card-newest .button-primary { color: var(--color-accent-text); }
+
+/* ---------- slide-editor.css: upload tray counters (sit on the light tray head) ---------- */
+:root[data-theme="light"] .upload-tray-stats li { background: rgba(11, 11, 12, 0.05); color: var(--head-ink-muted); }
+:root[data-theme="light"] .upload-tray-stats strong { color: var(--head-ink); }
+:root[data-theme="light"] .upload-tray-stats li[data-tone="ok"] strong { color: var(--color-accent-text); }
+:root[data-theme="light"] .upload-tray-stats li[data-tone="warn"] strong { color: #9a5b00; }
+
+/* ---------- OAuthConsent.module.css: the white wordmark sits on the page ground ---------- */
+:root[data-theme="light"] .oauth-brand-mark { filter: invert(1); }

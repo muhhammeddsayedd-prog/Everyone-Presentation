@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": "../..",
+    "paths": {
+      "@eps/domain": ["./packages/domain/src/index.ts"],
+      "@playwright/test": ["./tools/light-sweep/playwright-test.ts"]
+    }
+  }
+}
