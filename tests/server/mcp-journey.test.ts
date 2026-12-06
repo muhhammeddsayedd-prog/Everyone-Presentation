@@ -85,6 +85,21 @@ test('read_operation refuses changes; run_operation derives a stable idempotency
   } finally { await limited.close(); }
 });
 
+test('a journey write refuses up front when a step needs access the account lacks: nothing is created halfway', async () => {
+  // workspaces.write opens start_presentation, but creating the project also needs projects.write.
+  const member = studio(['projects.read', 'workspaces.read', 'workspaces.write', 'cast.read']);
+  const { client, close } = await connect({ studio: member.studio } as unknown as McpServices, 'default');
+  try {
+    const result = await client.callTool({ name: 'start_presentation', arguments: { body: { name: 'Juice ad' }, idempotency_key: 'journey-preflight-0001' } });
+    assert.equal(result.isError, true);
+    const error = (result.structuredContent as { error: { code: string; message: string; details: { capabilities: string[]; operations: string[] } } }).error;
+    assert.equal(error.code, 'CAPABILITY_REQUIRED');
+    assert.deepEqual(error.details.operations, ['create_project']); assert.deepEqual(error.details.capabilities, ['projects.read AND projects.write']);
+    assert.match(error.message, /Nothing was changed/u);
+    assert.deepEqual(member.keys, [], 'no project was created');
+  } finally { await close(); }
+});
+
 test('journey results go out as summary text plus an image block; the JSON keeps image metadata without the bytes', () => {
   const shaped = journeyContent({ request_id: 'r', data: { summary: 'Shortlist: 2 shown.', legend: [], image: { mime_type: 'image/jpeg', base64: 'AAAA', width: 10, height: 10, bytes: 3, caption: 'Shortlist' } } });
   assert.equal(shaped.content[0].type, 'text');

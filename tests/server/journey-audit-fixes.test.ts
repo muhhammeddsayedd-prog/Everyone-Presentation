@@ -203,6 +203,19 @@ test('A4 permanent database refusals keep their code and are not retryable', () 
   assert.equal(centralRpcError({ code: 'P0001', message: 'SOMETHING_UNKNOWN' }).code, 'DEPENDENCY_UNAVAILABLE');
 });
 
+test('an unmapped central error names its database code: a raised exception is a refusal (not retryable); its message never passes', () => {
+  const refused = centralRpcError({ code: 'P0001', message: 'M07_DELEGATION_INACTIVE', details: 'row 42 for someone@example.com' });
+  assert.equal(refused.code, 'DEPENDENCY_UNAVAILABLE'); assert.equal(refused.retryable, false);
+  assert.deepEqual(refused.details, { database_code: 'P0001' }); assert.doesNotMatch(refused.message, /M07_|row 42/u);
+  const outage = centralRpcError({ code: '42883', message: 'function eps.x(uuid) does not exist' });
+  assert.equal(outage.retryable, true); assert.deepEqual(outage.details, { database_code: '42883' }); assert.match(outage.message, /42883/u);
+  const text = JSON.parse(mcpErrorText({ request_id: 'r1', error: { code: 'DEPENDENCY_UNAVAILABLE', message: 'x', retryable: false,
+    details: { database_code: 'P0001', reason: 'M07_DELEGATION_INACTIVE', rpc: 'eps_create_project', error_name: 'TypeError', capabilities: ['projects.read AND projects.write'], operations: ['create_project'], leak: 'secret' } } }));
+  assert.deepEqual(text.error.details, { database_code: 'P0001', rpc: 'eps_create_project', error_name: 'TypeError',
+    capabilities: ['projects.read AND projects.write'], operations: ['create_project'] });
+  assert.deepEqual(JSON.parse(mcpErrorText({ error: { code: 'X', details: { database_code: 'nope', rpc: 'drop table', operations: ['A B'] } } })).error.details, {});
+});
+
 test('A5 error text keeps schema field errors, the missing capability and the retry delay, but never values', () => {
   const text = JSON.parse(mcpErrorText({ request_id: 'r1', error: { code: 'VALIDATION_FAILED', message: 'bad', retryable: false,
     details: { fields: [{ path: '/body', keyword: 'required', message: 'must have required property', property: 'row_version', secret: 'x' }], capability: 'cast.write', retry_after_seconds: 60, token: 'hidden' } } }));

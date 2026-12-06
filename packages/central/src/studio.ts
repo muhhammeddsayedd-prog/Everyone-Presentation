@@ -3,7 +3,10 @@ import { DomainError, type Actor, type AudiencePresetCreate, type AudiencePreset
   type MediaAsset, type MutationContext, type ProjectPatch, type UploadCompletion, type UploadSession, type UploadSessionCreate,
   type WorkspaceCreate, type WorkspacePatch } from '@eps/domain';
 import { verifyCentralUser } from './client.ts';
-import { centralRpcError } from './errors.ts';
+import { centralRpcError, unmappedFacts } from './errors.ts';
+
+/** One line per unmapped central failure: the function name and safe codes only, never arguments, rows or raw messages. */
+function logCentralFailure(event: Record<string, unknown>) { try { console.warn('EPS central RPC failure', JSON.stringify(event)); } catch { /* Logging never changes the outcome. */ } }
 import { audienceDto, capabilitiesDto, listDto, projectDto, successDto, workspaceDto } from './dto.ts';
 import { createLogoStorageAdapter, type LogoStorageOptions } from './logo-storage.ts';
 import { createSpecsStorageAdapter, type SpecsStorageOptions } from './specs-storage.ts';
@@ -110,11 +113,18 @@ export async function createCentralStudio(client: SupabaseClient, options: Centr
         request = request.setHeader('X-EPS-Client-Type', context.clientType);
       }
       const { data, error } = await request;
-      if (error) throw centralRpcError(error);
+      if (error) {
+        const mapped = centralRpcError(error);
+        if (mapped.code === 'DEPENDENCY_UNAVAILABLE') logCentralFailure({ event: 'eps.central.rpc_unmapped', rpc: name, request_id: context?.requestId ?? null, ...unmappedFacts(error) });
+        throw mapped;
+      }
       return parser(data);
     } catch (error) {
       if (error instanceof DomainError) throw error;
-      throw new DomainError('DEPENDENCY_UNAVAILABLE', 'The central data operation is temporarily unavailable.', 503, {}, true);
+      // A response that could not be read or checked (a network failure, or a reply the parser rejected): name only.
+      const kind = error instanceof Error ? error.name : typeof error;
+      logCentralFailure({ event: 'eps.central.rpc_failed', rpc: name, request_id: context?.requestId ?? null, error_name: kind });
+      throw new DomainError('DEPENDENCY_UNAVAILABLE', 'The central data operation is temporarily unavailable.', 503, { rpc: name, error_name: kind }, true);
     }
   }
   const raw = (value: unknown) => value;

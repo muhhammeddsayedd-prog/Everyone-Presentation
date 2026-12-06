@@ -33,6 +33,8 @@ export async function shareWithClient(ctx: JourneyContext, workspaceId: string, 
     const never = body.never_expires === true;
     const days = body.expires_in_days === undefined ? 30 : Number(body.expires_in_days);
     if (!never && (!Number.isInteger(days) || days < 1 || days > 180)) invalid('expires_in_days is 1 to 180 (or never_expires: true).');
+    // A missing series is created first (presentations.generate); that refusal happens before anything is written.
+    await ctx.require?.(['list_presentation_series', 'create_review_link']);
     const series = await shareableSeries(ctx, workspaceId, lane, key);
     const created = (await ctx.call<{ link: Link; url: string }>('create_review_link', { idempotency_key: stepKey(key, 'link', series.id), body: { series_id: series.id,
       ...(typeof body.label === 'string' ? { label: body.label } : {}), expires_at: never ? null : new Date(Date.now() + days * DAY).toISOString(), ...(never ? { confirm_never: true } : {}),
@@ -43,6 +45,7 @@ export async function shareWithClient(ctx: JourneyContext, workspaceId: string, 
   }
   if (!['hold', 'release', 'rotate', 'revoke'].includes(action as string)) invalid('action is create, hold, release, rotate or revoke.');
   if (typeof body.link_id !== 'string') invalid('link_id is required for this action.');
+  await ctx.require?.(['list_review_links', action === 'hold' || action === 'release' ? 'hold_review_link' : action === 'rotate' ? 'rotate_review_link' : 'revoke_review_link']);
   const link = (await listAll<Link>(ctx.call, 'list_review_links', { workspace_id: workspaceId })).find(row => row.id === body.link_id) ?? invalid('That link is not one of this presentation\'s links.');
   if (action === 'hold' || action === 'release') {
     await ctx.call('hold_review_link', { review_link_id: link.id, body: { held: action === 'hold', row_version: link.row_version } });

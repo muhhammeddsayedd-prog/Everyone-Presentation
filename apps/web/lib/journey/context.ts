@@ -17,6 +17,9 @@ export type ExportFormat = 'pdf' | 'pptx' | 'keynote';
 export interface PackageState { state: 'measuring' | 'rendering' | 'ready' | 'blocked' | 'failed'; series_id: string; version_id: string | null; version_no: number | null;
   job_id: string | null; download: { filename: string } | null; blocking: { code: string; message: string; entity_id: string | null }[] }
 export interface JourneyContext { call: OperationCall; images: ImagePorts; sleep?(ms: number): Promise<void>; now?(): number;
+  /** Checks, before any step runs, that the acting person may run every listed operation: a composed write refuses up
+   * front with CAPABILITY_REQUIRED (naming each missing capability) instead of failing halfway through. */
+  require?(operations: readonly string[]): Promise<void>;
   /** The Download dialog's packaging step (lib/package-http.ts packagePresentation), shared, not copied. */
   packageLane?(seriesId: string, format: ExportFormat, idempotencyKey: string): Promise<PackageState>;
   /** Absolute app origin, for links a person clicks (download pages). */

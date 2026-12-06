@@ -26,6 +26,14 @@ export function mcpErrorText(value: unknown, mutation = false): string {
   }
   if (typeof source.capability === 'string' && /^[a-z_]{1,40}\.[a-z_]{1,40}$/u.test(source.capability)) details.capability = source.capability;
   if (typeof source.retry_after_seconds === 'number' && Number.isSafeInteger(source.retry_after_seconds) && source.retry_after_seconds >= 0) details.retry_after_seconds = source.retry_after_seconds;
+  // A composed write refused up front: every capability expression it needs and the steps that need them.
+  const names = (list: unknown, pattern: RegExp) => Array.isArray(list) && list.length <= 12 && list.every(item => typeof item === 'string' && pattern.test(item)) ? list : undefined;
+  const capabilities = names(source.capabilities, /^[a-z_]{1,40}\.[a-z_]{1,40}(?: (?:AND|OR) [a-z_]{1,40}\.[a-z_]{1,40}){0,3}$/u); if (capabilities) details.capabilities = capabilities;
+  const operations = names(source.operations, /^[a-z][a-z0-9_]{1,63}$/u); if (operations) details.operations = operations;
+  // An unmapped central failure: the database code, the central function, or the kind of error (never its message).
+  if (typeof source.database_code === 'string' && /^(?:[0-9A-Z]{5}|PGRST[0-9]{3})$/u.test(source.database_code)) details.database_code = source.database_code;
+  if (typeof source.rpc === 'string' && /^eps_[a-z0-9_]{1,80}$/u.test(source.rpc)) details.rpc = source.rpc;
+  if (typeof source.error_name === 'string' && /^[A-Za-z]{1,40}$/u.test(source.error_name)) details.error_name = source.error_name;
   const code = typeof error.code === 'string' && /^[A-Z][A-Z0-9_]{0,99}$/u.test(error.code) ? error.code : 'DEPENDENCY_UNAVAILABLE';
   let message = typeof error.message === 'string' && error.message.length <= 2000 ? error.message : 'The operation could not be completed. Contact the workspace administrator.';
   if (mutation && ['OPERATION_RESPONSE_INVALID', 'CENTRAL_RESPONSE_INVALID', 'DEPENDENCY_UNAVAILABLE'].includes(code)) {

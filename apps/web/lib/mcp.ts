@@ -320,6 +320,15 @@ export function journeyContext(actor: Actor, services: McpServices, clientType: 
       }
       return checkMcpSuccess(name, body, outputCheckMode()).value as unknown as OperationResult<T>;
     },
+    require: async operations => {
+      const granted = await capabilities();
+      const blocked = operations.flatMap(name => { const entry = entries.find(tool => tool.name === name); return entry && !mcpCapabilityAllowed(entry.capability, granted) ? [entry] : []; });
+      if (blocked.length) {
+        const needed = [...new Set(blocked.map(entry => entry.capability))];
+        throw new DomainError('CAPABILITY_REQUIRED', `Nothing was changed: this needs ${needed.join(', ')}, which your account does not have. Ask a producer to do it, or to give you that access.`, 403,
+          { capability: needed[0], capabilities: needed, operations: blocked.map(entry => entry.name) });
+      }
+    },
     images: {
       photo: async id => (await required(services.candidates, 'The cast library').getCandidatePhotoContent(actor, id)).bytes,
       media: async id => (await services.studio.getMediaContent(actor, id)).bytes,

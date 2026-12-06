@@ -21,6 +21,7 @@ export async function startPresentation(ctx: JourneyContext, input: Record<strin
   if (!['shortlist', 'selection', 'final'].includes(lane as string)) invalid('lane is shortlist, selection or final.');
   const briefText = typeof input.brief_text === 'string' ? input.brief_text.trim() : undefined;
   if (briefText !== undefined && (briefText.length < 1 || Buffer.byteLength(briefText) > 60_000)) invalid('brief_text must be 1 character to 60 KB. Paste the breakdown text, not the file.');
+  await ctx.require?.([typeof input.project_id === 'string' ? 'get_project' : 'create_project', 'create_workspace', ...(briefText ? ['get_specs', 'submit_specs'] : [])]);
   let project: Project;
   if (typeof input.project_id === 'string') project = (await ctx.call<Project>('get_project', { project_id: input.project_id })).data;
   else {
@@ -125,6 +126,9 @@ export async function addPerson(ctx: JourneyContext, workspaceId: string, body: 
   if (typeof given.name !== 'string' || !given.name.trim()) invalid('facts.name is required.');
   const facts = { casting_id: null, age_or_range: null, stated_gender: null, height_measurements: null, languages: [], accents: [],
     skills_experience: null, city: null, previous_projects_roles: null, classification: null, ...given, name: given.name.trim() };
+  const withProfile = Boolean(body.profile && typeof body.profile === 'object' && Object.values(body.profile as Record<string, unknown>).some(value => value !== undefined && value !== null));
+  await ctx.require?.(['create_candidate', ...(withProfile ? ['get_candidate_profile', 'update_candidate_profile'] : []),
+    ...(typeof body.slot_id !== 'string' && typeof body.role_id === 'string' ? ['list_slots'] : []), 'add_workspace_candidate']);
   const candidate = (await ctx.call<{ id: string; possible_duplicate: boolean; facts: { name: string | null } }>('create_candidate', { idempotency_key: stepKey(key, 'candidate'), body: { facts } })).data;
   if (body.profile && typeof body.profile === 'object') {
     const entries = Object.entries(body.profile as Record<string, unknown>).filter(([, value]) => value !== undefined && value !== null);

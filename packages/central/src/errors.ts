@@ -55,5 +55,23 @@ export function centralRpcError(value: unknown): DomainError {
   if (error?.code === 'PGRST301' || error?.code === 'PGRST303') return new DomainError('AUTH_REQUIRED', 'Your business session is invalid or expired. Sign in again.', 401);
   if (error?.code === '23505' || error?.code === '23503') return new DomainError('RESOURCE_CONFLICT', 'This change conflicts with an existing or referenced record.', 409);
   if (error?.code === '22P02' || error?.code === '22023') return new DomainError('VALIDATION_ERROR', 'The request contains an invalid value.', 400);
-  return new DomainError('DEPENDENCY_UNAVAILABLE', 'The central data operation is unavailable. Check service access and the migration state.', 503, {}, true);
+  // Unmapped: keep the validated SQLSTATE or PostgREST code (as the presentation adapter does) so the person, Claude and
+  // support can tell what refused. The raised message, hint and details never leave the server.
+  const code = databaseCode(error);
+  // An exception a database function raised on purpose (P0001) is a refusal: retrying the same call cannot succeed.
+  const refused = code === 'P0001';
+  return new DomainError('DEPENDENCY_UNAVAILABLE', refused ? 'The central database refused this operation (database code P0001). Retrying the same call will not help; ask a Studio administrator.'
+    : `The central data operation is unavailable${code ? ` (database code ${code})` : ''}. Check service access and the migration state.`, 503, code ? { database_code: code } : {}, !refused);
+}
+
+function databaseCode(error: Record<string, unknown> | null) {
+  return typeof error?.code === 'string' && /^(?:[0-9A-Z]{5}|PGRST[0-9]{3})$/u.test(error.code) ? error.code : null;
+}
+/** For the server log only (never a response): the database code and, when it is a constant UPPER_CASE token, the
+ * reason a database function raised. */
+export function unmappedFacts(value: unknown): { database_code?: string; reason?: string } {
+  const error = record(value); const facts: { database_code?: string; reason?: string } = {};
+  const code = databaseCode(error); if (code) facts.database_code = code;
+  if (typeof error?.message === 'string' && /^[A-Z][A-Z0-9_]{2,79}$/u.test(error.message)) facts.reason = error.message;
+  return facts;
 }
