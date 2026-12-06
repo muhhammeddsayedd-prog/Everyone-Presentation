@@ -726,3 +726,15 @@ Owner report: the minimized panels button only showed on some pages. Cause: the 
   - **Applied** with step `c13_m53`'s follow-up `c13_m54` (backup `apply-migration.mjs.bak-2026-12-06-m54`, sha 324db320…). History is **97**, latest **20261206180000**.
   - **Post-check as a real member (rolled back):** 35 projects visible, 30 with a creator, 30 with a photo. The 5 left are older imports with no creation record. No web redeploy needed.
   - **m52's step now needs `previous: '20261206180000'`.**
+
+## Cycle 13 — Invite people from the Projects folder action bar (2026-12-06)
+
+Owner request: add "add member" to the Projects action bar, opening the invite member/guest popup.
+
+- Right-clicking one folder shows **Invite people** (user-plus icon) after "Share latest presentation". It opens the People popup ("People in {project}") with `ProjectMembers startInviting`. The invite form opens as soon as the list confirms the caller can manage members; others see the list only. No database change.
+- Commit 5d3879df on `cycle13/folder-invite` (worktree EPS-c13-invite), based on folder-team 287748b6.
+- Checks: `tsc` clean; e2e projects-folders 8/8 (new: right-click Invite people creates a guest link) and project-invitations-ui 5/5.
+- **Released 2026-12-06** (owner: "commit and deploy"). Built from 5d3879df (receipt 2026-12-06T06-51-48-110Z-c9cf702f):
+  - slides `dpl_9VvDZkpTGvcirV8yjRyGNXftimt9` (pilot-2ilxj7wjp), rollback pilot-dxytp4bia;
+  - staging `dpl_3YGb7TzTDhBNGNhgcuPkFCpMZwus` (pilot-lgpje7g0i), rollback pilot-bfmrtxm5s.
+  - Smoke, signed out, both sites: `/` 307; `/projects` and `/api/session` 200. Signed-in check pending.
