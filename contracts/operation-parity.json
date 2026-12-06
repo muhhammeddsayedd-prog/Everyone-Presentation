@@ -1117,6 +1117,22 @@
           "http_source": "apps/web/lib/members-http.ts"
         }
       ]
+    },
+    {
+      "id": "slides-hidden",
+      "label": "Hide or show slides: hidden slides stay in the editor and leave every generated version",
+      "ui_sources": [
+        "apps/web/components/slide-editor/useSlideOrganizer.tsx",
+        "apps/web/components/slide-editor/copy-ops.ts"
+      ],
+      "operations": [
+        {
+          "operation": "set_slides_hidden",
+          "domain_symbol": "setSlidesHidden",
+          "domain_source": "packages/central/src/copies.ts",
+          "http_source": "apps/web/lib/copies-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {

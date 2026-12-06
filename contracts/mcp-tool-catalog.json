@@ -5982,6 +5982,10 @@
                     "type": "null"
                   }
                 ]
+              },
+              "hidden": {
+                "type": "boolean",
+                "description": "Hidden slide (m49): kept in the editor, left out of every generated version. Change it with set_slides_hidden."
               }
             },
             "required": [
@@ -6946,6 +6950,10 @@
                     "type": "null"
                   }
                 ]
+              },
+              "hidden": {
+                "type": "boolean",
+                "description": "Hidden slide (m49): kept in the editor, left out of every generated version. Change it with set_slides_hidden."
               }
             },
             "required": [
@@ -14185,6 +14193,10 @@
                     "type": "null"
                   }
                 ]
+              },
+              "hidden": {
+                "type": "boolean",
+                "description": "Hidden slide (m49): kept in the editor, left out of every generated version. Change it with set_slides_hidden."
               }
             },
             "required": [
@@ -14575,6 +14587,10 @@
                     "type": "null"
                   }
                 ]
+              },
+              "hidden": {
+                "type": "boolean",
+                "description": "Hidden slide (m49): kept in the editor, left out of every generated version. Change it with set_slides_hidden."
               }
             },
             "required": [
@@ -44770,6 +44786,224 @@
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_slides_hidden",
+      "description": "Hide or show slides. Hides (hidden=true) or shows (hidden=false) slides, given as their slot ids. A hidden slide stays in the workspace and the editor, but every review and generated PDF/PPTX leaves it out, in the Shortlist, Selection and Final lanes alike; saved versions keep what they captured. Send the workspace row_version; the draft gets unpublished changes.",
+      "operationId": "set_slides_hidden",
+      "http": {
+        "method": "POST",
+        "path": "/workspaces/{workspace_id}/slides/hidden"
+      },
+      "capability": "workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          },
+          "body": {
+            "$ref": "#/$defs/SlidesHiddenSet"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "idempotency_key",
+          "body"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "SlidesHiddenSet": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "row_version": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "The WORKSPACE row_version you read; a stale value returns 409 STALE_RESOURCE_VERSION."
+              },
+              "slot_ids": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 200,
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/Id"
+                },
+                "description": "Active slots of the workspace (one slide each)."
+              },
+              "hidden": {
+                "type": "boolean",
+                "description": "true hides the slides, false shows them again."
+              }
+            },
+            "required": [
+              "row_version",
+              "slot_ids",
+              "hidden"
+            ],
+            "description": "Hide or show slides. Hidden slides stay in the editor but are left out of every generated version, in every lane."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/SlidesHiddenResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "RowVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optimistic version from the last read of the mutated resource; stale write returns 409."
+          },
+          "SlidesHiddenResult": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "workspace_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "workspace_row_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "hidden": {
+                "type": "boolean"
+              },
+              "slots": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Slot"
+                }
+              }
+            },
+            "required": [
+              "workspace_id",
+              "workspace_row_version",
+              "hidden",
+              "slots"
+            ],
+            "description": "The workspace's new row_version and the requested slots as they are now."
+          },
+          "Slot": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "role_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "label": {
+                "type": "string"
+              },
+              "sort_order": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "row_version": {
+                "$ref": "#/$defs/RowVersion"
+              },
+              "archived": {
+                "type": "boolean"
+              },
+              "presentation_note": {
+                "description": "Highlighted note printed on the page with this slot's last person (template 1.4.0).",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "hidden": {
+                "type": "boolean",
+                "description": "Hidden slide (m49): kept in the editor, left out of every generated version. Change it with set_slides_hidden."
+              }
+            },
+            "required": [
+              "id",
+              "role_id",
+              "label",
+              "sort_order",
+              "row_version",
+              "archived"
+            ]
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
         "openWorldHint": false
       }
     }

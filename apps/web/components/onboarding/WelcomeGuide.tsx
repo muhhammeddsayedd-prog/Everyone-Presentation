@@ -20,7 +20,7 @@ const FLOW: { icon: IconName; label: string; text: string }[] = [
 
 function StepWelcome({ name }: { name: string }) {
   return <div className="wg-visual wg-visual-welcome" aria-hidden="true">
-    <div className="wg-cover"><img src="/brand/everyone-logotype.svg" alt="" /><strong>{name}&rsquo;s first presentation.</strong><span>Casting · Selection</span></div>
+    <div className="wg-cover"><img src="/brand/everyone-wordmark-black.png" alt="" /><strong>{name}&rsquo;s first presentation.</strong><span>Casting · Selection</span></div>
     <div className="wg-cover wg-cover-back" /><div className="wg-cover wg-cover-back wg-cover-back-2" />
   </div>;
 }

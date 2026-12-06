@@ -58,7 +58,7 @@ export function FolderCard(props: FolderCardProps) {
     {chosen && <span className="fc-check" aria-hidden="true"><Icon name="check" /></span>}
     <ProjectFolder name={item.name} tab={item.name} client={item.client_name} status={folderStatus(item)} count={paperCount(item.presentation_count)}
       color={folderColor(item, newest)} papers={papers} total={item.presentation_count} search={search.state} hits={search.papers} term={term}
-      onOpen={() => undefined} onKeyDown={onKey} selected={chosen} openLabel={`Show details for ${item.name}`} />
+      onOpen={() => undefined} onKeyDown={onKey} selected={chosen} openLabel={`Show details for ${item.name}`} logo={item.client_id ? item.client_logo_asset_id : null} />
   </div>;
 }
 
@@ -69,7 +69,7 @@ export function FolderRow(props: FolderCardProps & { density: ProjectDensity }) 
   return <div className="fr" data-density={density} data-search={search.state} data-selected={chosen || undefined} data-drop={drag?.side ?? undefined}
     draggable={Boolean(drag) || undefined} onDragStart={drag?.onDragStart} onDragEnd={drag?.onDragEnd} onDragOver={drag?.onDragOver} onDrop={drag?.onDrop} {...pointer(props)}>
     {density >= 4 ? <span className="fr-folder"><ProjectFolder name={item.name} tab={item.name} client={item.client_name} status={folderStatus(item)} count={paperCount(item.presentation_count)}
-      color={folderColor(item, newest)} papers={papers} total={item.presentation_count} search={search.state} hits={search.papers} term={term} size="mini" /></span>
+      color={folderColor(item, newest)} papers={papers} total={item.presentation_count} search={search.state} hits={search.papers} term={term} size="mini" logo={item.client_id ? item.client_logo_asset_id : null} /></span>
       : <span className="fr-glyph" data-color={folderColor(item, newest)} aria-hidden="true"><Icon name="projects" />{item.folder.pinned && <i className="fr-glyph-pin"><Icon name="pin" /></i>}</span>}
     <button type="button" className="fr-main" data-folder-focus onKeyDown={onKey} aria-pressed={chosen} aria-label={`Show details for ${item.name}`}>
       <span className="fr-title">

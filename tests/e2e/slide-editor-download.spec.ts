@@ -69,3 +69,29 @@ test('blocked: what stops a file is listed in place; a definite failure is not "
   await expect(dialog.getByText('Presentation rendering is not enabled.')).toBeVisible();
   await expect(dialog.getByText(/may still be running/u)).toHaveCount(0);
 });
+
+test('background: closing the dialog keeps the download running; the file still saves and a toast says it is ready', async ({ page }) => {
+  await studio(page, { series: true });
+  let release!: () => void; const rendered = new Promise<void>(resolve => { release = resolve; }); let packages = 0;
+  await page.route(`**/api/v1/presentation-series/${SERIES}/packages`, route => { packages++;
+    const base = { format: 'pptx', series_id: SERIES, version_id: VERSION, version_no: 4, job_id: 'render-job', blocking: [] };
+    return route.fulfill({ json: { request_id: 'synthetic-download', data: packages === 1 ? { ...base, state: 'rendering', download: null }
+      : { ...base, state: 'ready', download: { content_url: `/api/v1/versions/${VERSION}/pptx/content`, filename: 'everyone-synthetic-summer-campaign-selection-2026-12-05.pptx' } } } }); });
+  await page.route('**/api/v1/jobs/*', async route => { await rendered; return route.fulfill({ json: { request_id: 'synthetic-download', data: { id: 'render-job', status: 'succeeded', stage: 'done' } } }); });
+  await page.route(`**/api/v1/versions/${VERSION}/pptx/content`, route => route.fulfill({ body: 'PK synthetic', headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.presentationml.presentation' } }));
+  await page.goto(lane('selection'));
+  let dialog = await openDownload(page);
+  await dialog.getByRole('button', { name: /^PowerPoint/ }).click();
+  await expect(dialog.getByText('You can close this window', { exact: false })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('PowerPoint keeps downloading in the background', { exact: false })).toBeVisible();
+  // Reopened while it runs: the tile shows it is still working and cannot be started twice.
+  dialog = await openDownload(page);
+  await expect(dialog.getByRole('button', { name: /^PowerPoint/ })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  const download = page.waitForEvent('download'); release();
+  expect((await download).suggestedFilename()).toBe('everyone-synthetic-summer-campaign-selection-2026-12-05.pptx');
+  await expect(page.getByText(/PowerPoint downloaded — everyone-synthetic-summer-campaign-selection-2026-12-05\.pptx is in your browser's downloads\./u)).toBeVisible();
+  expect(packages).toBe(2);
+});

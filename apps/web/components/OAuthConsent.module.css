@@ -2,7 +2,7 @@
    Tokens only. Content, form and decisions are unchanged; the card sits first visually, the intro second. */
 .page { min-height: 100vh; display: flex; flex-direction: column; gap: var(--space-6); padding: var(--space-6) var(--ui-gutter) var(--space-10); background: var(--color-bg); color: var(--color-text-primary); }
 .header { display: flex; align-items: center; gap: var(--space-4); width: 100%; max-width: var(--ui-content-max); margin: 0 auto; }
-.header img { display: block; width: 132px; height: auto; object-fit: contain; filter: invert(1); }
+.header img { display: block; width: 132px; height: auto; object-fit: contain; }
 .product { color: var(--color-text-primary); font-size: var(--ui-text-lede); font-weight: var(--weight-medium); white-space: nowrap; }
 
 .layout { flex: 1; width: 100%; max-width: var(--ui-content-max); margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--space-6); align-items: stretch; }

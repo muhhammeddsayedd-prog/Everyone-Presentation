@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import { api, errorMessage, mutation } from './api';
 import { ErrorNotice } from './Feedback';
+import { InfoTip } from './ui/InfoTip';
 import { parseFrameSeconds } from '../lib/candidate-frame-times';
 import type {FrameExtractionOutcome} from '@eps/central';
 
@@ -51,8 +52,7 @@ export function CandidateFrameExtraction({mediaId, sourceId, onFramesReady, onBu
     finally {if (!controller.signal.aborted) setBusy(false);}
   }
   const active = job && ['queued','running','waiting_for_input'].includes(job.status);
-  return <section className="requirements-details"><h4>Extract frames at chosen times</h4>
-    <p className="small muted">Enter seconds from the original video, separated by commas. New frames are added to the choices above; saved selections change only when you select and save them.</p>
+  return <section className="requirements-details"><div className="title-with-tip"><h4>Extract frames at chosen times</h4><InfoTip size="small" label="About extracting frames" body="Enter seconds from the original video, separated by commas. New frames are added to the choices above; saved selections change only when you select and save them." /></div>
     {error && <ErrorNotice message={error} />}
     <form onSubmit={extract}><div className="field"><label htmlFor={id}>Video times in seconds</label>
       <input id={id} value={times} maxLength={200} disabled={busy || !!active} placeholder="1.250, 5, 12.500" onChange={event => setTimes(event.target.value)} />

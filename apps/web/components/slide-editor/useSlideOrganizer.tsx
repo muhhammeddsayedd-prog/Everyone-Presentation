@@ -10,7 +10,7 @@ import type { StageDeck, StagePage } from '../workspace/stage-pages';
 import { useWorkspaceDraft } from '../workspace/WorkspaceDraftProvider';
 import { useCommands } from './commands';
 import { requestCopyEdit } from './CopyLayer';
-import { addToCopy, groupIntoCopy, isSlidePage, moveSlide, planDelete, planMove, removeFromCopies, slotIdsOf, ungroupCopy, type DeletePlan } from './copy-ops';
+import { addToCopy, groupIntoCopy, isSlidePage, moveSlide, planDelete, planMove, removeFromCopies, setSlidesHidden, slotIdsOf, ungroupCopy, type DeletePlan } from './copy-ops';
 import type { SlideAction } from './SlideActionBar';
 import { railBlocks, type RailBlock } from './slide-plans';
 export { railBlocks, type RailBlock };
@@ -38,6 +38,14 @@ export function useSlideOrganizer({ deck, currentKey, goTo, show }: { deck: Stag
   const [announce, setAnnounce] = useState('');
   useEffect(() => { if (workspaceId) setPinned(readOpen(workspaceId)); }, [workspaceId]);
   const copies = useMemo(() => new Map((source?.copies ?? []).map(copy => [copy.id, copy])), [source?.copies]);
+  // Hidden slides (m49): kept here, greyed and marked; every generated PDF leaves them out, in every lane.
+  const hiddenSlots = useMemo(() => new Set((source?.slots ?? []).filter(slot => slot.hidden).map(slot => slot.id)), [source?.slots]);
+  /** A slide page is hidden when all its slots are; a copy title page when every slide of the copy is. */
+  const isHidden = useCallback((page: StagePage): boolean => {
+    const slotsHidden = (item: StagePage) => { const ids = slotIdsOf(item); return ids.length > 0 && ids.every(id => hiddenSlots.has(id)); };
+    if (page.kind === 'copy' && page.copyId) { const members = pages.filter(item => item.copyId === page.copyId && isSlidePage(item)); return members.length > 0 && members.every(slotsHidden); }
+    return isSlidePage(page) && slotsHidden(page);
+  }, [pages, hiddenSlots]);
   const current = byKey.get(currentKey);
   const isOpen = useCallback((copyId: string) => pinned.includes(copyId) || hover === copyId || current?.copyId === copyId, [pinned, hover, current?.copyId]);
   const togglePin = useCallback((copyId: string) => setPinned(list => {
@@ -76,6 +84,18 @@ export function useSlideOrganizer({ deck, currentKey, goTo, show }: { deck: Stag
   const copyName = (copy: PresentationCopy) => pages.find(page => page.kind === 'copy' && page.copyId === copy.id)?.label ?? 'the copy';
   const slideName = (page: StagePage) => page.label || 'this slide';
 
+  /** The eye button (owner 2026-12-06): open eye = shown (Hide), closed eye = hidden (Show). Mixed choices hide. */
+  function hideAction(ids: string[], count: number): SlideAction {
+    const already = ids.filter(id => hiddenSlots.has(id)); const allHidden = ids.length > 0 && already.length === ids.length;
+    const what = count > 1 ? `${count} slides` : 'slide';
+    return { key: 'hide', icon: allHidden ? 'eye-closed' : 'eye', label: `${allHidden ? 'Show' : 'Hide'} ${what}`,
+      disabled: ids.length ? readOnly : 'This slide has no slot to hide', onSelect: () => void commands.run(setSlidesHidden(workspaceId, ids, !allHidden, already, count)) };
+  }
+  /** The Show action for one hidden page (the canvas chip). */
+  function showAction(page: StagePage): SlideAction {
+    const members = page.kind === 'copy' && page.copyId ? pages.filter(item => item.copyId === page.copyId && isSlidePage(item)) : [page];
+    return hideAction([...new Set(members.flatMap(slotIdsOf))], members.length);
+  }
   function startDelete(ids: string[]) {
     const plan = planDelete(roles, slots, ids);
     if (plan.kind === 'none') { toast({ message: plan.reason, tone: 'error' }); return; }
@@ -86,7 +106,9 @@ export function useSlideOrganizer({ deck, currentKey, goTo, show }: { deck: Stag
     if (only?.kind === 'copy' && only.copyId) {
       const copy = copies.get(only.copyId); const id = only.copyId;
       const members = pages.filter(page => page.copyId === id && page.kind !== 'copy');
+      const memberSlots = [...new Set(members.filter(isSlidePage).flatMap(slotIdsOf))];
       return [
+        hideAction(memberSlots, members.length),
         { key: 'rename', icon: 'edit', label: 'Rename the copy', disabled: !copy ? 'This copy is still loading' : readOnly, onSelect: () => { show(only.key); requestCopyEdit(id); } },
         { key: 'pin', icon: 'pin', label: pinned.includes(id) ? 'Keep closed in the strip' : 'Keep open in the strip', pressed: pinned.includes(id), onSelect: () => togglePin(id) },
         { key: 'select', icon: 'select', label: `Select its ${plural(members.length, 'slide')}`, disabled: members.length ? false : 'It has no slides', onSelect: () => { const keys = members.map(page => page.key); setSelection({ keys, anchor: keys[0] ?? null }); say(keys); } },
@@ -95,12 +117,11 @@ export function useSlideOrganizer({ deck, currentKey, goTo, show }: { deck: Stag
     }
     if (!slidesChosen.length) {
       const fixed = only?.kind === 'cover' ? 'The cover always prints first' : only?.kind === 'closing' ? 'The closing page always prints last' : 'Scene dividers follow the scenes in Brief & sources';
-      return [{ key: 'open', icon: 'eye', label: 'Open', disabled: only ? false : 'Choose one slide', onSelect: () => only && show(only.key) },
+      return [{ key: 'hide', icon: 'eye', label: 'Hide slide', disabled: fixed, onSelect: () => undefined },
         { key: 'group', icon: 'group', label: 'Group into a copy', disabled: fixed, onSelect: () => undefined }];
     }
-    const list: SlideAction[] = [];
+    const list: SlideAction[] = [hideAction(slotIds, slidesChosen.length)];
     if (only) {
-      list.push({ key: 'open', icon: 'eye', label: 'Open', onSelect: () => show(only.key) });
       const slot = slotIdsOf(only)[0];
       for (const direction of [-1, 1] as const) {
         const move = slot ? planMove(roles, slots, slot, direction) : { kind: 'none' as const, reason: 'This page cannot move' };
@@ -123,7 +144,7 @@ export function useSlideOrganizer({ deck, currentKey, goTo, show }: { deck: Stag
   }
 
   /** Keys on the strip and the gallery: Shift+Arrow extends, Ctrl/Cmd+A selects every slide, Escape clears, Delete
-   * deletes, F2 renames a copy, the context-menu key or Shift+F10 opens the action bar. Returns true when handled. */
+   * deletes, Ctrl/Cmd+Shift+H hides or shows, F2 renames a copy, the context-menu key or Shift+F10 opens the action bar. Returns true when handled. */
   function onKey(event: KeyboardEvent, focusKey: string | null, focusRect: () => DOMRect | null): boolean {
     if (!deck) return false;
     const key = event.key;
@@ -132,6 +153,9 @@ export function useSlideOrganizer({ deck, currentKey, goTo, show }: { deck: Stag
     if (event.shiftKey && (key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight') && focusKey) {
       event.preventDefault(); const result = extendSlide(selection, order, focusKey, key === 'ArrowUp' || key === 'ArrowLeft' ? -1 : 1);
       setSelection(result.selection); say(result.selection.keys); goTo(result.focus); return true;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.shiftKey && key.toLowerCase() === 'h' && slotIds.length) {
+      event.preventDefault(); const action = hideAction(slotIds, slidesChosen.length); if (!action.disabled) action.onSelect(); else toast({ message: action.disabled, tone: 'error' }); return true;
     }
     if ((key === 'Delete' || key === 'Backspace') && slotIds.length && commands.canWrite) { event.preventDefault(); startDelete(slotIds); return true; }
     if (key === 'F2' && focusKey) { const page = byKey.get(focusKey); if (page?.kind === 'copy' && page.copyId) { event.preventDefault(); show(page.key); const id = page.copyId; requestCopyEdit(id); return true; } }
@@ -157,7 +181,7 @@ export function useSlideOrganizer({ deck, currentKey, goTo, show }: { deck: Stag
       request={{ path: `/api/v1/roles/${encodeURIComponent(role.id)}/slots/resize`, body }} onSaved={() => done(`${plural(deleting.slotIds.length, 'slide')} deleted.`)} onCancel={() => setDeleting(null)} />;
   })() : null;
 
-  return { selection, selected, chosen, pick, clear, onContext, onKey, bar, closeBar: () => setBar(null), actions, title, deleteDialog, announce,
+  return { selection, selected, chosen, pick, clear, onContext, onKey, bar, closeBar: () => setBar(null), actions, title, deleteDialog, announce, isHidden, showAction,
     isOpen, setHover, pinned, togglePin, copies, enabled: Boolean(source && workspaceId) };
 }
 export type SlideOrganizer = ReturnType<typeof useSlideOrganizer>;

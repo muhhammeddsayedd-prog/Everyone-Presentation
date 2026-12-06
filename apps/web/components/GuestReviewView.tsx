@@ -169,7 +169,7 @@ function GuestLoading() {
 /** Guest chrome: brand bar (with optional context tags on the right), then an optional hero above the content. */
 export function GuestShell({ children, top, tags }: { children: React.ReactNode; top?: React.ReactNode; tags?: React.ReactNode }) {
   return <MotionRoot><div className="guest-shell"><a className="skip-link" href="#guest-content">Skip to presentation</a>
-    <header className="guest-top"><div className="guest-brand"><img src="/brand/everyone-logotype-white.svg" alt="everyone." /><span className="guest-brand-label"><span className="status-dot status-dot-ok" aria-hidden="true" />Presentation review</span></div>{tags && <div className="guest-top-tags">{tags}</div>}</header>
+    <header className="guest-top"><div className="guest-brand"><img src="/brand/everyone-wordmark-white.png" alt="everyone." /><span className="guest-brand-label"><span className="status-dot status-dot-ok" aria-hidden="true" />Presentation review</span></div>{tags && <div className="guest-top-tags">{tags}</div>}</header>
     <main id="guest-content" tabIndex={-1}>{top && <header className="guest-hero">{top}</header>}{children}</main></div></MotionRoot>;
 }
 /** A calm centred state card with a large icon (link unavailable, preparing, errors). */
@@ -180,7 +180,7 @@ function GuestStateCard({ icon, className, children }: { icon?: React.ReactNode;
 /** A 1.0–1.1 (non-editorial) slide as saved: the cover, a candidate's frames and ten fields, or a Pending slot. */
 function GuestLegacySlide({ slide, live, context }: { slide: VersionSlide; live: LivePresentation; context: string }) {
   const [frameIndex, setFrameIndex] = useState(0);
-  const brand = <img className="saved-everyone-brand" src="/brand/everyone-logotype-white.svg" alt="everyone." />;
+  const brand = <img className="saved-everyone-brand" src="/brand/everyone-wordmark-white.png" alt="everyone." />;
   const versionId = live.snapshot_id;
   if (slide.kind === 'cover') return <article className="saved-casting-slide saved-casting-cover"><header>{brand}{slide.logo_asset_id && <GuestAssetImage versionId={versionId} assetId={slide.logo_asset_id} context={context} alt="Client logo" className="saved-client-logo" />}</header><div><h2 dir="auto">{live.cover.project_name}</h2><p dir="auto">{live.cover.client_name ?? 'Client not provided'}</p><h3 dir="auto">{live.cover.title}</h3></div><footer>{live.slides.length} slides</footer></article>;
   const frame = slide.frame_asset_ids[frameIndex];

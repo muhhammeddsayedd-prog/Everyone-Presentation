@@ -4,6 +4,7 @@ import { APPEARANCE_TAXONOMY, appearanceValueLabel, appearanceValues, type Appea
 import { api, errorMessage, mutation } from '../api';
 import { ErrorNotice } from '../Feedback';
 import { Icon } from '../Icon';
+import { InfoTip } from '../ui/InfoTip';
 import { APPEARANCE_STYLES as styles } from './appearance-styles';
 
 /** Candidate profile panel: visible-appearance suggestions per photo/frame, kept apart from supplied information.
@@ -45,8 +46,7 @@ export function AppearanceObservations({ candidateId, canReview }: { candidateId
   const pending = all.filter(item => item.status === 'suggested' && item.suggested_value !== 'unknown').length;
   const searchable = all.filter(item => item.status === 'confirmed' || item.status === 'overridden').length;
   return <section className="editor-section" style={styles.panel} aria-labelledby={headingId}>
-    <div className="section-heading"><span className="section-icon" aria-hidden="true"><Icon name="eye" /></span><div><h2 id={headingId}>Visible appearance</h2>
-      <p>Suggestions describe what is visible in each authorised photo or video frame. Search and Library filters use <strong>confirmed and corrected values only</strong>; suggestions awaiting review are never searchable.</p></div></div>
+    <div className="section-heading"><span className="section-icon" aria-hidden="true"><Icon name="eye" /></span><div><div className="title-with-tip"><h2><span id={headingId}>Visible appearance</span></h2><InfoTip size="small" label="About visible appearance" body="Suggestions describe what is visible in each authorised photo or video frame. Search and Library filters use confirmed and corrected values only; suggestions awaiting review are never searchable." /></div></div></div>
     {error && <ErrorNotice message={error} retry={() => void load()} />}
     {message && <div className="notice" role="status"><p>{message}</p></div>}
     {data && <SuppliedInformation supplied={data.supplied} />}
@@ -88,8 +88,7 @@ function MediaGroup({ media, view, canReview, busy, onReview }: { media: Observa
   return <article style={styles.media} aria-label={`${CATEGORY[media.media_category]}, ${context}`}>
     <div style={styles.mediaHead}>
       <img style={styles.thumb} src={thumb} alt={`${context} used for these suggestions`} loading="lazy" />
-      <div><h3>{CATEGORY[media.media_category]}</h3><p className="small muted">{context} · added {new Date(media.media_added_at).toLocaleDateString()} · analysed {new Date(media.analyzed_at).toLocaleDateString()}</p>
-        <p className="small muted">Hair, facial hair, glasses and build belong to this image; other images may differ.</p>
+      <div><div className="title-with-tip"><h3>{CATEGORY[media.media_category]}</h3><InfoTip size="small" label="About this image" body="Hair, facial hair, glasses and build belong to this image; other images may differ." /></div><p className="small muted">{context} · added {new Date(media.media_added_at).toLocaleDateString()} · analysed {new Date(media.analyzed_at).toLocaleDateString()}</p>
         {media.quality_note && <p className="small">{media.quality_note}</p>}</div>
     </div>
     {media.ambiguous && <div className="notice notice-warn" role="note"><p><strong>Needs review:</strong> {media.people_count === 0 ? 'no clear person was found' : `${media.people_count} people are visible or the subject is unclear`}. {media.target_person_index === null

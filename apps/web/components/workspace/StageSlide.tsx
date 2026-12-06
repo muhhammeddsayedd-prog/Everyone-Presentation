@@ -16,6 +16,7 @@ import type { Deck as FramedDeck } from '../../../../packages/templates/versions
 import { EDITORIAL_CSS as GRID_CSS, renderPageMarkup as renderGridPage } from '../../../../packages/templates/versions/1.4.4/html';
 import type { Deck as GridDeck } from '../../../../packages/templates/versions/1.4.4/deck';
 import { EDITORIAL_CSS as COPIES_CSS, renderPageMarkup as renderCopiesPage } from '../../../../packages/templates/versions/1.4.5/html';
+import { EVERYONE_WORDMARK_BLACK_DATA_URL } from '../brand-wordmark-data';
 import type { Deck as CopiesDeck } from '../../../../packages/templates/versions/1.4.5/deck';
 import type { LoadedAsset } from '../EditorialSlide';
 import type { StageDeck } from './stage-pages';
@@ -49,7 +50,7 @@ export function useRenderedDeck(deck: StageDeck, assets: Record<string, LoadedAs
 export function renderDeck(deck: StageDeck, assets: Record<string, LoadedAsset>, options: RenderOptions = {}): RenderedDeck {
   if (deck.template === '1.2.0' || deck.template === '1.3.0' || deck.template === '1.4.0' || deck.template === '1.4.1' || deck.template === '1.4.2' || deck.template === '1.4.3' || deck.template === '1.4.4' || deck.template === '1.4.5') {
     const imageSources = Object.fromEntries(Object.entries(assets).map(([id, asset]) => [id, asset.url])); const cache = new Map<number, string>();
-    const markup = (index: number) => deck.template === '1.4.5' ? renderCopiesPage(deck.deck as unknown as CopiesDeck, index, { imageSources, videoHrefs: options.videoHrefs })
+    const markup = (index: number) => deck.template === '1.4.5' ? renderCopiesPage(deck.deck as unknown as CopiesDeck, index, { imageSources, videoHrefs: options.videoHrefs, staticImages: { everyone_wordmark: EVERYONE_WORDMARK_BLACK_DATA_URL } })
       : deck.template === '1.4.4' ? renderGridPage(deck.deck as unknown as GridDeck, index, { imageSources, videoHrefs: options.videoHrefs })
       : deck.template === '1.4.3' ? renderFramedPage(deck.deck as unknown as FramedDeck, index, { imageSources, videoHrefs: options.videoHrefs })
       : deck.template === '1.4.2' ? renderAgencyPage(deck.deck as unknown as AgencyDeck, index, { imageSources, videoHrefs: options.videoHrefs })

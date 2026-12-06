@@ -5,6 +5,8 @@ import { expect, test, type Page } from '@playwright/test';
 // folder action bar (colour, pin, move to a group, reorder, archive with undo, rename). Synthetic HTTP/DOM fixture with
 // a small stateful folder API; no central records.
 const stamp = '2026-12-05T09:00:00Z';
+const logoId = 'f4200000-0000-4000-8000-0000000000c1';
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const ids = { spring: 'f4200000-0000-4000-8000-000000000001', autumn: 'f4200000-0000-4000-8000-000000000002', winter: 'f4200000-0000-4000-8000-000000000003', empty: 'f4200000-0000-4000-8000-000000000004' };
 type Folder = { color_key: string | null; pinned: boolean; pinned_at: string | null; archived: boolean; archived_at: string | null; group_id: string | null; sort_key: number | null; row_version: number };
 type Paper = { id: string; title: string; output_type: 'selection' | 'shortlist' | 'final'; latest_ready_version_id: string | null; latest_ready_version_no: number | null; updated_at: string };
@@ -28,7 +30,7 @@ async function fixture(page: Page) {
   const dto = (row: Row, q = '') => {
     const hit = (item: Paper) => Boolean(q) && item.title.toLowerCase().includes(q.toLowerCase());
     const papers = [...row.papers].sort((a, b) => Number(hit(b)) - Number(hit(a)));
-    return { id: row.id, name: row.name, presentation_type: 'casting', client_id: row.client ? `${row.id}-client` : null, client_name: row.client, client_logo_asset_id: null,
+    return { id: row.id, name: row.name, presentation_type: 'casting', client_id: row.client ? `${row.id}-client` : null, client_name: row.client, client_logo_asset_id: row.id === ids.spring ? logoId : null,
       row_version: 1, client_row_version: row.client ? 1 : null, casting_workspace_id: row.workspace, can_edit: true, folder: { ...row.folder },
       workspace_updated_at: row.workspace ? stamp : null, presentations: papers, presentation_count: papers.length, matched_presentation_ids: papers.filter(hit).map(item => item.id) };
   };
@@ -43,6 +45,7 @@ async function fixture(page: Page) {
     if (method !== 'GET') writes.push({ path, body });
     if (path === '/api/session') return ok({ mode: 'supabase', actor: { id: 'synthetic-folders', name: 'Synthetic Producer',
       capabilities: ['projects.read', 'projects.write', 'workspaces.read', 'workspaces.write', 'presentations.generate'], upload_purposes: [] }, actors: [] });
+    if (path === `/api/v1/media/${logoId}/content`) return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
     if (path === '/api/v1/presentation-types') return ok([{ key: 'casting', label: 'Casting', status: 'available' }]);
     if (path === '/api/v1/project-folders') {
       const q = url.searchParams.get('q') ?? ''; const view = url.searchParams.get('view') ?? 'active'; const group = url.searchParams.get('group_id'); const all = url.searchParams.get('scope') === 'all';
@@ -103,6 +106,11 @@ test('projects are standalone folders; papers are the saved presentations and op
   await expect(page.getByRole('navigation', { name: 'Jump to' })).toBeVisible();
   // No text block or action bar under the folder: the name is on the tab and the flap.
   await expect(page.locator('.fc-body, .fc-foot, .fa-bar')).toHaveCount(0);
+  // No Everyone wordmark on the folders: the linked client's logo sits there, and nothing when there is no logo.
+  await expect(page.locator('.pf-wordmark')).toHaveCount(0);
+  await expect(folder(page, 'Synthetic Spring Campaign').locator('.pf-logo')).toHaveAttribute('src', `/api/v1/media/${logoId}/content`);
+  await expect(folder(page, 'Synthetic Autumn Film').locator('.pf-logo')).toHaveCount(0);
+  await expect(folder(page, 'Synthetic Winter Promo').locator('.pf-logo')).toHaveCount(0);
   await expect(folder(page, 'Synthetic Spring Campaign').locator('.pf-tab-text')).toHaveText('Synthetic Spring Campaign');
   const spring = page.getByRole('list', { name: 'Presentations in Synthetic Spring Campaign' });
   await expect(spring.getByRole('link')).toHaveCount(3);
@@ -117,6 +125,14 @@ test('projects are standalone folders; papers are the saved presentations and op
   await expect(spring.getByRole('link', { name: 'Open Final Cast in the workspace' })).toHaveAttribute('href', /\/final$/u);
   // A click chooses the folder and shows its details, whose one action is "Open project" (owner 2026-12-06); a double
   // click opens the project overview too, never the workspace (and never creates one).
+  await page.getByRole('button', { name: 'Show details for Synthetic Autumn Film' }).click();
+  await expect(page.getByRole('complementary').getByText('Synthetic South Client').first()).toBeVisible();
+  await expect(folder(page, 'Synthetic Autumn Film')).toHaveAttribute('data-chosen', 'true');
+  // Clicking the chosen folder again closes its details and deselects it; another click brings them back.
+  await page.getByRole('button', { name: 'Show details for Synthetic Autumn Film' }).click();
+  await expect(page.getByRole('complementary').getByText('Synthetic South Client')).toHaveCount(0);
+  await expect(folder(page, 'Synthetic Autumn Film')).not.toHaveAttribute('data-chosen', 'true');
+  await page.waitForTimeout(600); // keep the next click out of the double-click window
   await page.getByRole('button', { name: 'Show details for Synthetic Autumn Film' }).click();
   await expect(page.getByRole('complementary').getByText('Synthetic South Client').first()).toBeVisible();
   await expect(folder(page, 'Synthetic Autumn Film')).toHaveAttribute('data-chosen', 'true');

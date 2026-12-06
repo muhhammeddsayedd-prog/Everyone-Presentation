@@ -80,6 +80,22 @@ export function ungroupCopy(workspaceId: string, copy: PresentationCopy, shown: 
   } };
 }
 
+/** Hides (or shows) slides: hidden slides stay in the editor but every generated PDF leaves them out, in every lane.
+ * `previouslyHidden` are the chosen slots already hidden, so Undo puts back exactly the slots this change flipped. */
+export function setSlidesHidden(workspaceId: string, slotIds: string[], hidden: boolean, previouslyHidden: readonly string[], count: number): Command {
+  const write = (ids: string[], value: boolean, key: string) => async (send: Send) => {
+    await send(key, `/api/v1/workspaces/${encode(workspaceId)}/slides/hidden`, 'POST', { row_version: await workspaceVersion(workspaceId), slot_ids: ids, hidden: value });
+  };
+  const was = new Set(previouslyHidden); const flipped = slotIds.filter(id => was.has(id) !== hidden);
+  const what = count === 1 ? 'Slide' : plural(count, 'slide');
+  return { label: `${hidden ? 'Hide' : 'Show'} ${count === 1 ? 'slide' : plural(count, 'slide')}`,
+    done: hidden ? `${what} hidden. ${count === 1 ? 'It stays' : 'They stay'} here but ${count === 1 ? 'is' : 'are'} left out of the PDF.` : `${what} shown again. ${count === 1 ? 'It is' : 'They are'} back in the PDF.`,
+    run: async send => {
+      await write(slotIds, hidden, 'slides-hidden')(send);
+      return flipped.length ? { label: hidden ? 'Show again' : 'Hide again', run: write(flipped, !hidden, 'undo-slides-hidden') } : undefined;
+    } };
+}
+
 export function moveSlide(workspaceId: string, move: Exclude<SlideMove, { kind: 'none' }>, name: string, direction: -1 | 1): Command {
   const write = (ids: string[], key: string) => async (send: Send) => {
     const body = move.kind === 'slot' ? { slot_ids_by_role: { [move.roleId]: ids } } : { role_ids: ids };

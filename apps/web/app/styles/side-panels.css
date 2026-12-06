@@ -36,16 +36,20 @@
   .sp-dock-wrap[data-open] .sp-dock-badge { background: #fff; }
   /* One paper tab per minimized panel (up to three), tucked behind the button like cards in a hand. */
   .sp-dock-fan { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-  .sp-dock-fan i { position: absolute; left: 50%; top: 50%; width: 24px; height: 32px; margin: -16px 0 0 -12px; border-radius: 7px; background: var(--bi-paper, #f2f2ef);
-    box-shadow: inset 0 5px 0 var(--bi-ink-2, #2a2a2e), 0 4px 10px -4px rgb(0 0 0 / .6); transform-origin: 50% 130%; opacity: 0;
-    transform: rotate(var(--fan-turn, 0deg)) translateY(-8px); transition: transform .36s cubic-bezier(.2, .8, .2, 1), opacity .2s ease; }
-  .sp-dock-fan[data-count="1"] i:nth-child(1), .sp-dock-fan[data-count="2"] i:nth-child(-n+2), .sp-dock-fan[data-count="3"] i { opacity: 1; }
-  .sp-dock-fan i:nth-child(1) { --fan-turn: -18deg; transform: rotate(-18deg) translateY(-22px); }
-  .sp-dock-fan i:nth-child(2) { --fan-turn: -40deg; transform: rotate(-40deg) translateY(-21px); }
-  .sp-dock-fan i:nth-child(3) { --fan-turn: -62deg; transform: rotate(-62deg) translateY(-20px); }
-  .sp-dock-wrap:is(:hover, [data-open]) .sp-dock-fan i:nth-child(1) { transform: rotate(-14deg) translateY(-28px); }
-  .sp-dock-wrap:is(:hover, [data-open]) .sp-dock-fan i:nth-child(2) { transform: rotate(-40deg) translateY(-27px); }
-  .sp-dock-wrap:is(:hover, [data-open]) .sp-dock-fan i:nth-child(3) { transform: rotate(-66deg) translateY(-26px); }
+  /* Every tab is centred on the button and turns around the button's own centre, so the fan stays symmetric about
+     the circle, tilted a little to the top left so the count badge never covers a tab: tilt plus slot (-1 … 1) times
+     the step gives each angle, and the lift pushes the tab out along that radius. */
+  .sp-dock-fan i { --fan-slot: 0; --fan-step: 24deg; --fan-tilt: -16deg; --fan-lift: -14px; position: absolute; left: 50%; top: 50%; width: 24px; height: 32px; margin: -16px 0 0 -12px; border-radius: 7px; background: var(--bi-paper, #f2f2ef);
+    box-shadow: inset 0 5px 0 var(--bi-ink-2, #2a2a2e), 0 4px 10px -4px rgb(0 0 0 / .6); transform-origin: 50% 50%; opacity: 0;
+    transform: rotate(calc(var(--fan-tilt) + var(--fan-slot) * var(--fan-step))) translateY(var(--fan-lift)); transition: transform .36s cubic-bezier(.2, .8, .2, 1), opacity .2s ease; }
+  .sp-dock-fan[data-count="1"] i:nth-child(1), .sp-dock-fan[data-count="2"] i:nth-child(-n+2), .sp-dock-fan[data-count="3"] i { --fan-lift: -26px; opacity: 1; }
+  .sp-dock-fan[data-count="2"] i:nth-child(1) { --fan-slot: -.5; }
+  .sp-dock-fan[data-count="2"] i:nth-child(2) { --fan-slot: .5; }
+  .sp-dock-fan[data-count="3"] i:nth-child(1) { --fan-slot: -1; }
+  .sp-dock-fan[data-count="3"] i:nth-child(2) { --fan-slot: 0; z-index: 1; }
+  .sp-dock-fan[data-count="3"] i:nth-child(3) { --fan-slot: 1; }
+  .sp-dock-wrap:is(:hover, [data-open]) .sp-dock-fan i { --fan-step: 32deg; }
+  .sp-dock-wrap:is(:hover, [data-open]) .sp-dock-fan[data-count] i:nth-child(-n+3) { --fan-lift: -31px; }
 
   /* ── The minimized list ─────────────────────────────────────────────────────────────────────────────────────── */
   .sp-tray-layer { position: fixed; inset: 0; z-index: calc(var(--z-drawer, 400) + 70); pointer-events: none; }

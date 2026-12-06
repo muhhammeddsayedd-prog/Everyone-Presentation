@@ -142,6 +142,24 @@
 .gv-availability[data-status="requested"] svg, .gv-availability[data-status="checking"] svg { color: var(--color-warning); }
 .gv-video { display: grid; gap: var(--space-2); justify-items: start; }
 .gv-video video { width: 100%; border-radius: var(--radius-md); background: var(--brand-black); }
+/* Watch video: the person's introduction alone, centred on a dark scrim, with Mute/Unmute and Close. */
+.gv-video-layer { position: fixed; z-index: 6; display: grid; place-items: center; padding: calc(16px + var(--gv-safe-top)) calc(16px + var(--gv-safe-right)) calc(16px + var(--gv-safe-bottom)) calc(16px + var(--gv-safe-left)); }
+.gv-video-scrim { background: rgb(0 0 0 / .86); animation: gv-fade-in var(--duration-base) var(--ease-enter); }
+.gv-video-modal { position: relative; outline: none; animation: gv-video-in var(--duration-slow) var(--ease-enter); }
+/* One stage size for every video (portrait or landscape, any resolution): the picture is contained inside it. */
+.gv-video-frame { position: relative; display: grid; place-items: center; width: min(calc(100vw - 32px - var(--gv-safe-left) - var(--gv-safe-right)), 1280px, calc((100dvh - 48px - var(--gv-safe-top) - var(--gv-safe-bottom)) * 16 / 9));
+  aspect-ratio: 16 / 9; border-radius: var(--radius-xl); overflow: hidden; background: var(--brand-black); box-shadow: 0 24px 80px rgb(0 0 0 / .6); }
+.gv-video-frame video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
+.gv-video-frame .gv-video-controls { position: absolute; z-index: 1; left: 50%; bottom: 14px; transform: translateX(-50%); display: inline-flex; padding: 3px; border-radius: var(--radius-full); background: var(--gv-glass); backdrop-filter: blur(var(--glass-blur)); }
+.gv-root .gv-video-frame .gv-video-close { position: absolute; z-index: 1; top: 12px; right: 12px; background: var(--gv-glass); backdrop-filter: blur(var(--glass-blur)); }
+.gv-video-frame .gv-video-close[data-tip]:hover::after, .gv-video-frame .gv-video-close[data-tip]:focus-visible::after { bottom: auto; top: calc(100% + 8px); left: auto; right: 0; transform: none; }
+.gv-video-replay { position: absolute; display: grid; place-items: center; width: 64px; height: 64px; border: 1px solid var(--gv-line); border-radius: var(--radius-full); background: var(--gv-glass); color: var(--brand-white); cursor: pointer; }
+.gv-video-replay svg { width: 26px; height: 26px; }
+.gv-video-spinner { position: absolute; width: 36px; height: 36px; border: 3px solid rgb(255 255 255 / .2); border-top-color: var(--brand-white); border-radius: 50%; animation: gv-spin .8s linear infinite; }
+.gv-video-error { position: absolute; inset: auto 16px 64px; }
+@keyframes gv-fade-in { from { opacity: 0; } }
+@keyframes gv-video-in { from { opacity: 0; transform: scale(.96); } }
+@keyframes gv-spin { to { transform: rotate(360deg); } }
 .gv-thread { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
 .gv-thread > li { display: grid; gap: var(--space-2); }
 .gv-thread header { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; font-size: var(--text-small); }
@@ -163,9 +181,12 @@
   .gv-thread-sheet, .gv-identity { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 82dvh; transform: none; border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
   .gv-identity { padding-bottom: calc(var(--space-6) + var(--gv-safe-bottom)); }
   .gv-legacy { align-self: stretch; }
+  /* Phones: most introductions are filmed upright, so the stage is portrait and fills the screen. */
+  .gv-video-frame { width: calc(100vw - 16px - var(--gv-safe-left) - var(--gv-safe-right)); aspect-ratio: auto; height: calc(100dvh - 32px - var(--gv-safe-top) - var(--gv-safe-bottom)); max-height: 760px; }
+  .gv-video-layer { padding-inline: calc(8px + var(--gv-safe-left)) calc(8px + var(--gv-safe-right)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gv-bar, .gv-edge, .gv-actions-overlay, .gv-toast { transition: none; animation: none; }
+  .gv-bar, .gv-edge, .gv-actions-overlay, .gv-toast, .gv-video-scrim, .gv-video-modal { transition: none; animation: none; }
   .gv-skeleton { animation: none; }
 }
 @keyframes gv-toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }

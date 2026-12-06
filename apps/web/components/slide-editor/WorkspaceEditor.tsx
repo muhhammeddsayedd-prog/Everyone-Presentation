@@ -172,7 +172,7 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
       case 'project': return <SideSheet place={place} mode={mode} icon="brief" title="Project & logos" description="The central project record and the logos on the cover." size="medium" onClose={done}>
         <ProjectSheet project={project} logos={logos} onProjectSaved={onProjectSaved} />
       </SideSheet>;
-      case 'profile': return entry.id ? <SideSheet place={place} mode={mode} icon="people" title="Profile" description="Facts here are Cast Library facts, shared with every project." onClose={done}>
+      case 'profile': return entry.id ? <SideSheet place={place} mode={mode} icon="people" title="Profile" description="Facts here are Cast Library facts, shared with every project." descriptionTip onClose={done}>
         {!entry.label && <ProfileLabel candidateId={entry.id} entryKey={entry.key} />}
         <CandidateDetailView candidateId={entry.id} actor={actor} onDirtyChange={() => undefined} />
       </SideSheet> : null;
@@ -209,7 +209,7 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
       footer={<button type="button" className="button button-primary" onClick={() => setMembers(false)}>Done</button>}>
       <ProjectMembers projectId={project.id} />
     </Modal>}
-    {downloading && <DownloadDialog seriesId={series?.id ?? null} title={LANE_TITLE[lane]} onClose={() => setDownloading(false)} onDownloaded={() => { setDownloads(value => value + 1); draft?.refresh(); }}
+    {downloading && <DownloadDialog scope={`${workspaceId}:${lane}`} seriesId={series?.id ?? null} title={LANE_TITLE[lane]} onClose={() => setDownloading(false)} onDownloaded={() => { setDownloads(value => value + 1); draft?.refresh(); }}
       ensureSeries={async () => { let id: string | null = null; const ok = await commands.run({ label: 'Prepare download', done: 'Ready to package.',
         run: async send => { id = (await ensureLaneSeries(send, workspaceId, lane, null)).id; } }); if (ok) draft?.refresh(); return id; }} />}
     <SheetHost render={renderSheet} />

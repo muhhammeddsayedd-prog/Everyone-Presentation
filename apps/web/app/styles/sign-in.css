@@ -44,7 +44,7 @@
 }
 .si-box-in { display: grid; justify-items: center; gap: 18px; }
 .si-box-in > * { margin: 0; }
-.si-logo { width: auto; height: 52px; margin-bottom: 4px; }
+.si-logo { width: auto; height: 96px; margin-bottom: 4px; }
 
 .si-title { font-size: 34px; line-height: 1.08; letter-spacing: -.03em; font-weight: var(--weight-medium, 500); text-wrap: balance; }
 .si-title .gradient-text { font-style: italic; font-weight: 700; padding-inline-end: .06em; }

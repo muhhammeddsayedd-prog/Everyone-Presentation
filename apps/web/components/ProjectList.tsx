@@ -274,6 +274,12 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
       chosen: chosenSet.has(key),
       onPick: event => {
         const toggle = event.ctrlKey || event.metaKey; const range = event.shiftKey;
+        // A plain click on the folder that is already chosen and showing its details closes the panel and deselects it.
+        // The second click of a double-click (event.detail > 1) is left alone so double-click still opens the project.
+        if (item && !toggle && !range && event.detail <= 1 && selected?.id === item.id && chosen.keys.length === 1 && chosenSet.has(key)) {
+          setSelection(EMPTY_SELECTION); setDetailsOpen(false); return;
+        }
+        if (event.detail > 1 && item && chosenSet.has(key)) return;
         setSelection(pickSlide(chosen, order, key, { toggle, range }));
         if (item && !toggle && !range) { setSelectedId(item.id); setDetailsOpen(true); }
       },

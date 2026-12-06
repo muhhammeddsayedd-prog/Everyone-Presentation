@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useReducedMotion } from 'motion/react';
-import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import type { FolderColor, FolderPresentation, FolderSearchState } from '@eps/domain';
 import { Icon } from '../Icon';
 
@@ -42,7 +42,7 @@ export function Highlight({ text, term }: { text: string; term: string }) {
 }
 
 export function ProjectFolder({ name, tab, client, status, count, color, papers, total, search = 'none', hits, term = '', size = 'card', kind = 'project',
-  emptyLabel = 'No presentations yet', onOpen, onKeyDown, openLabel, selected, open = false }: {
+  emptyLabel = 'No presentations yet', onOpen, onKeyDown, openLabel, selected, logo = null, open = false }: {
   name: string; /** Text on the tab (the project or group name). */ tab: string; client: string | null; status: string; /** "3 presentations" */ count: string;
   color: FolderColor; papers: readonly FolderPaper[]; total: number;
   search?: FolderSearchState; /** Paper ids that match the search. */ hits?: ReadonlySet<string>; term?: string;
@@ -50,8 +50,11 @@ export function ProjectFolder({ name, tab, client, status, count, color, papers,
   /** Keeps the flap open and the papers fanned (the project overview's hero folder). */ open?: boolean;
   /** When set, the flap is a button. Its clicks bubble to the folder card, which selects (Ctrl/Shift aware). */ onOpen?: () => void; onKeyDown?: (event: KeyboardEvent<HTMLButtonElement>) => void;
   openLabel?: string; selected?: boolean;
+  /** The linked client's saved logo (media id). Drawn where the Everyone wordmark used to be; nothing when absent or unreadable. */ logo?: string | null;
 }) {
   const stage = useRef<HTMLDivElement>(null);
+  const [brokenLogo, setBrokenLogo] = useState<string | null>(null);
+  const showLogo = kind === 'project' && logo !== null && brokenLogo !== logo;
   const still = useReducedMotion() === true;
   // Matching papers first, then the rest, three drawn.
   const ordered = hits?.size ? [...papers.filter(paper => hits.has(paper.id)), ...papers.filter(paper => !hits.has(paper.id))] : [...papers];
@@ -70,7 +73,7 @@ export function ProjectFolder({ name, tab, client, status, count, color, papers,
     <span className="pf-name" dir="auto"><Highlight text={name} term={mark} />.</span>
     <span className="pf-foot"><span className="pf-client" dir="auto">{kind === 'group' ? <span className="pf-count">{count}</span>
       : <>{client === null ? 'No client linked' : <Highlight text={client} term={mark} />}<span className="pf-count"> · {count}</span></>}</span>
-      <img className="pf-wordmark" src="/brand/everyone-logotype.svg" alt="" /></span>
+      {showLogo && logo && <img className="pf-logo" src={`/api/v1/media/${encodeURIComponent(logo)}/content`} alt="" loading="lazy" decoding="async" onError={() => setBrokenLogo(logo)} />}</span>
     {papers.length === 0 && interactive && <span className="pf-empty">{emptyLabel}</span>}
   </span>;
   return <div className={`pf pf-${size} pf-kind-${kind}`} data-color={color} data-search={search} data-selected={selected || undefined} data-empty={papers.length === 0 || undefined} data-open={open || undefined}>

@@ -37,10 +37,12 @@ export interface PersonActionHandlers {
   react: (person: PersonRef, value: 'like' | 'dislike') => void;
   comment: (person: PersonRef, trigger: HTMLElement) => void;
   availability: (person: PersonRef, trigger: HTMLElement) => void;
+  /** Opens the person's introduction video; the button shows only when the person has one. */
+  video: (person: PersonRef, trigger: HTMLElement) => void;
 }
 
-/** The four actions on one person: Like and Dislike (exclusive toggles), Comment (opens their thread) and
- * Availability (asks, then shows the team's answer). Every button has a tooltip, a name and a 44 px target. */
+/** The actions on one person: Like and Dislike (exclusive toggles), Comment (opens their thread), Availability
+ * (asks, then shows the team's answer) and, when they have one, Watch video (opens it playing). Every button has a tooltip, a name and a 44 px target. */
 export function PersonActions({ person, state, busy, open, handlers, className, children }: { person: PersonRef; state: GuestPerson | undefined; busy: boolean; open: boolean;
   handlers: PersonActionHandlers; className?: string; children?: ReactNode }) {
   const reaction = state?.my_reaction ?? null, comments = state?.comment_count ?? 0, availability = availabilityText(person, state);
@@ -54,6 +56,8 @@ export function PersonActions({ person, state, busy, open, handlers, className, 
       aria-haspopup="dialog" aria-expanded={open} onClick={event => handlers.comment(person, event.currentTarget)}><Icon name="comment" />{comments > 0 && <span className="gv-action-count" aria-hidden="true">{comments}</span>}</button>
     <button type="button" className="gv-action" data-tip={availability.tip} data-status={state?.availability?.status ?? 'none'} aria-label={availability.label} disabled={busy}
       onClick={event => handlers.availability(person, event.currentTarget)}><Glyph name={availabilityGlyph(state?.availability?.status)} /></button>
+    {person.video_asset_id && <button type="button" className="gv-action" data-tip="Watch video" aria-label={`Watch the video of ${person.name}`} aria-haspopup="dialog"
+      onClick={event => handlers.video(person, event.currentTarget)}><Icon name="play" /></button>}
   </div>;
 }
 

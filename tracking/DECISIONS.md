@@ -591,6 +591,12 @@ Owner spec pasted 2026-12-05 (after the post-build audit); plan approved the sam
 - **Overflow and missing media still block a file.** The worker renderer refuses overflowing text (`overflow_count === 0` in the hash-locked render proof). Download lists what blocks it ("2 texts do not fit…"). Other warnings never block.
 - **Content-hash reuse is in `eps_generate_version` (m46).** The UI's `package_presentation` and MCP's `generate_version` share it.
 - **"Changed since last download"** compares the lane's newest captured version with the workspace draft revision, and shows on the Share button and in the popup. Home and the project list stop showing the old workspace flag, which never cleared. A per-lane signal there needs the workspace summary to carry download revisions (follow-up).
+## 2026-12-06 — Hide / Show slides (cycle 11)
+- **Owner:** the eye button in the slide action bar and the docked bar for chosen slides becomes Hide/Show. The open eye hides the slide; the closed eye marks it hidden and shows it again. **Open is dropped from the bar** (clicking a slide opens it).
+- **Owner:** hidden slides stay in the editor, greyed and marked "Hidden" in the strip, All pages and the canvas, and are left out of the downloaded PDF.
+- **Owner:** hiding applies to **all lanes** (Shortlist, Selection and Final), like Copies.
+- **Implementation:** m49 adds `eps.slots.hidden` and `eps_set_slots_hidden`, with REST `POST /workspaces/{id}/slides/hidden` and MCP `set_slides_hidden`. Hidden slots are filtered in the review snapshot, so template 1.4.5 is unchanged and saved versions keep what they captured. m49 is local and replica only until the owner approves the live migration.
+
 
 ## 2026-12-06 Cycle 13 — Project overview, "Open project", start steps, Claude prompts (owner decisions)
 - The project details panel on /projects says **Open project** and goes to `/projects/:id`. A **double-click** on a folder opens the overview too; it no longer opens, or creates, the workspace. Papers still open their lane. The right-click bar keeps "Resume casting" for started projects.

@@ -66,7 +66,7 @@ const SCENE_TOOLS = new Set(['list_scenes', 'create_scene', 'update_scene', 'reo
 /** Home overview and the user's own guide progress (cycle 12). Always advertised; a composition without them answers FEATURE_NOT_IMPLEMENTED. */
 const HOME_TOOLS = new Set(['get_home_overview', 'get_onboarding', 'update_onboarding']);
 /** Presentation copies (cycle 11, m41). Always advertised; a composition without the central copy service answers FEATURE_NOT_IMPLEMENTED. */
-const COPY_TOOLS = new Set(['list_copies', 'create_copy', 'update_copy', 'set_copy_slots', 'ungroup_copy']);
+const COPY_TOOLS = new Set(['list_copies', 'create_copy', 'update_copy', 'set_copy_slots', 'ungroup_copy', 'set_slides_hidden']);
 /** Project members and invitations (cycle 12, m47). Always advertised; a composition without the member service answers FEATURE_NOT_IMPLEMENTED. */
 const MEMBER_TOOLS = new Set(['invite_to_project', 'list_project_members', 'update_project_member', 'revoke_project_member', 'revoke_project_invitation',
   'resend_project_invite', 'accept_project_invitation', 'get_my_project_access']);

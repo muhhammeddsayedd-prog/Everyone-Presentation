@@ -120,7 +120,7 @@ export function ProjectOverview({ projectId, actor, onDirtyChange }: { projectId
     <section className="ov-hero" aria-label="Project and presentation modules">
       <div className="ov-folder">
         <ProjectFolder name={project.name} tab={project.name} client={project.client_name} status={status} count={paperCount(shown.length)} color={color ?? (started ? 'green' : 'neutral')}
-          papers={papers} total={shown.length} size="hero" open={open} emptyLabel={started ? 'No presentations yet' : 'Nothing started yet'} />
+          papers={papers} total={shown.length} size="hero" open={open} logo={project.client_id ? project.client_logo_asset_id : null} emptyLabel={started ? 'No presentations yet' : 'Nothing started yet'} />
       </div>
       <ul className="ov-modules" aria-label="Presentation modules">
         {MODULES.map(module => {

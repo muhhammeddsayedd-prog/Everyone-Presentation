@@ -26,6 +26,11 @@ function service() {
     async updateCopy(_actor, id, input, context) { record('update', id, input, context); return list(input.row_version + 1); },
     async setCopySlots(_actor, id, input, context) { record('slots', id, input, context); return list(input.row_version + 1); },
     async ungroupCopy(_actor, id, input, context) { record('ungroup', id, input, context); return list(input.row_version + 1, false); },
+    async setSlidesHidden(_actor, id, input, context) {
+      record('hidden', id, input, context);
+      return { workspace_id: ws, workspace_row_version: input.row_version + 1, hidden: input.hidden,
+        slots: input.slot_ids.map(slotId => ({ id: slotId, role_id: ws, label: 'Slot 1', sort_order: 0, row_version: 2, archived: false, hidden: input.hidden })) };
+    },
   };
   return { copies, calls };
 }
@@ -80,4 +85,30 @@ test('copy MCP tools: advertised and routed through the same handler', async () 
   assert.equal(missingKey.isError, true);
   const unavailable = await invokeMcpTool('list_copies', { workspace_id: ws }, actor, { studio: services.studio } as unknown as McpServices);
   assert.equal(unavailable.isError, true);
+});
+
+test('hidden slides: POST /workspaces/{id}/slides/hidden and the set_slides_hidden MCP tool share the copy service', async () => {
+  assert.equal(isCopiesRoute(['workspaces', ws, 'slides', 'hidden']), true);
+  assert.equal(isCopiesRoute(['workspaces', ws, 'slides']), false);
+  assert.equal(isCopiesRoute(['workspaces', ws, 'slides', 'shown']), false);
+  const { copies, calls } = service();
+  const context = { requestId: 'synthetic-request', idempotencyKey: 'synthetic-hidden-key-000001', clientType: 'browser' as const };
+  const path = ['workspaces', ws, 'slides', 'hidden'];
+  const hidden = await handleCopiesRequest(send('POST', `workspaces/${ws}/slides/hidden`, { row_version: 4, slot_ids: [slot], hidden: true }), path, actor, copies, context);
+  assert.equal(hidden.status, 200); const body = (await hidden.json()).data;
+  assert.equal(body.hidden, true); assert.equal(body.workspace_row_version, 5); assert.equal(body.slots[0].hidden, true);
+  // Refusals: hidden must be a boolean, slot ids are required and unique, only POST.
+  for (const bad of [{ row_version: 4, slot_ids: [slot], hidden: 'yes' }, { row_version: 4, slot_ids: [], hidden: true }, { row_version: 4, slot_ids: [slot, slot], hidden: true }, { row_version: 4, slot_ids: [slot] }]) {
+    const answer = await handleCopiesRequest(send('POST', `workspaces/${ws}/slides/hidden`, bad), path, actor, copies, context);
+    assert.equal(answer.status, 400, JSON.stringify(bad));
+  }
+  assert.equal((await handleCopiesRequest(send('GET', `workspaces/${ws}/slides/hidden`), path, actor, copies, context)).status, 405);
+  const names = implementedMcpTools(true, true, true, true, true).map(tool => tool.name);
+  assert.ok(names.includes('set_slides_hidden'));
+  const services = { studio: syntheticMcpStudio(actor.principal_id), copies } as unknown as McpServices;
+  const shown = await invokeMcpTool('set_slides_hidden', { workspace_id: ws, idempotency_key: 'synthetic-mcp-hidden-0001', body: { row_version: 5, slot_ids: [slot], hidden: false } }, actor, services);
+  assert.equal(shown.isError, undefined, JSON.stringify(shown.structuredContent));
+  const missingKey = await invokeMcpTool('set_slides_hidden', { workspace_id: ws, body: { row_version: 5, slot_ids: [slot], hidden: false } }, actor, services);
+  assert.equal(missingKey.isError, true);
+  assert.deepEqual(calls.map(call => [call[0], call[3]]), [['hidden', 'browser'], ['hidden', 'mcp']]);
 });
