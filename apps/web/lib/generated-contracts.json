@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "ba47e66143f3d548a6746bf912a29f69a259f89f4d815359c9e03d52ee2bc09f",
+  "x-source-sha256": "3646e829e95b536a409733e3cdf4529f2f8e408e21f0196e7a203e80d1624bc1",
   "$defs": {
     "Id": {
       "type": "string",
@@ -15934,6 +15934,455 @@
         "next_actions",
         "job",
         "outcome"
+      ]
+    },
+    "JourneyWriteResult": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "summary",
+        "next_actions"
+      ],
+      "properties": {
+        "summary": {
+          "type": "string"
+        },
+        "next_actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NextAction"
+          }
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "description": "What changed, in words, plus ready-to-send next steps. status needs_confirmation means nothing destructive was applied yet."
+    },
+    "StartPresentationInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "client_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "presentation_type": {
+          "type": "string",
+          "default": "casting"
+        },
+        "lane": {
+          "type": "string",
+          "enum": [
+            "shortlist",
+            "selection",
+            "final"
+          ]
+        },
+        "brief_text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60000,
+          "description": "The breakdown or brief as text (read it from the attached file first)."
+        }
+      }
+    },
+    "RoleChange": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "action"
+      ],
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "add",
+            "update",
+            "resolve_questions",
+            "set_headcount",
+            "archive"
+          ]
+        },
+        "role_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "headcount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200
+        },
+        "requirements": {
+          "type": "object"
+        },
+        "cast_filters": {
+          "type": "object"
+        },
+        "presentation_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "field_paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "resolve_questions: which open questions; all when omitted."
+        }
+      }
+    },
+    "AdjustRolesInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "changes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/RoleChange"
+          }
+        },
+        "confirm_token": {
+          "type": "string",
+          "description": "From a needs_confirmation answer, after the person agreed to the removal."
+        }
+      },
+      "required": [
+        "changes"
+      ]
+    },
+    "AddPersonInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "facts": {
+          "type": "object",
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": true,
+          "description": "name plus any of casting_id, age_or_range, stated_gender, height_measurements, languages, accents, skills_experience, city, previous_projects_roles, classification. Never invent values."
+        },
+        "profile": {
+          "type": "object",
+          "description": "Structured profile values by key (see find_operations name=update_candidate_profile)."
+        },
+        "role_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "slot_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "override_requirements": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "facts"
+      ]
+    },
+    "CastingMove": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "candidate_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "workspace_candidate_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "role_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "slot_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "lane": {
+          "type": "string",
+          "enum": [
+            "shortlist",
+            "selection",
+            "final"
+          ]
+        },
+        "position": {
+          "type": "string",
+          "enum": [
+            "main",
+            "backup",
+            "option"
+          ]
+        },
+        "override_requirements": {
+          "type": "boolean"
+        },
+        "remove": {
+          "type": "boolean",
+          "description": "true with assignment_id takes the casting choice out."
+        },
+        "assignment_id": {
+          "$ref": "#/$defs/Id"
+        }
+      }
+    },
+    "CastPeopleInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "moves": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 30,
+          "items": {
+            "$ref": "#/$defs/CastingMove"
+          }
+        }
+      },
+      "required": [
+        "moves"
+      ]
+    },
+    "SetPictureInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "candidate_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "photo_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "frame_asset_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "candidate_media_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "timestamp_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "crop": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "auto"
+              ]
+            },
+            {
+              "type": "object"
+            }
+          ],
+          "description": "'auto' or {focal_x, focal_y, zoom}."
+        }
+      },
+      "required": [
+        "candidate_id"
+      ]
+    },
+    "OrganiseSlidesInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hide_slot_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "minItems": 1,
+          "maxItems": 200
+        },
+        "show_slot_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "minItems": 1,
+          "maxItems": 200
+        },
+        "role_order": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "minItems": 1,
+          "maxItems": 200
+        }
+      }
+    },
+    "ShareWithClientInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "create",
+            "hold",
+            "release",
+            "rotate",
+            "revoke"
+          ],
+          "default": "create"
+        },
+        "lane": {
+          "type": "string",
+          "enum": [
+            "shortlist",
+            "selection",
+            "final"
+          ]
+        },
+        "link_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "expires_in_days": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 180,
+          "default": 30
+        },
+        "never_expires": {
+          "type": "boolean"
+        },
+        "downloads": {
+          "type": "boolean"
+        },
+        "feedback_visibility": {
+          "type": "string",
+          "enum": [
+            "private",
+            "shared"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 500
+        }
+      }
+    },
+    "InvitePeopleInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "emails": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "maxLength": 254
+          }
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "viewer",
+            "editor",
+            "manager"
+          ]
+        },
+        "access_days": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1825
+        },
+        "access_never_expires": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "emails",
+        "role"
+      ]
+    },
+    "ReplyToClientInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "assignment_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "reply_to": {
+          "$ref": "#/$defs/Id"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "internal",
+            "external"
+          ]
+        },
+        "staff_pick": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "like",
+                "dislike"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "availability": {
+          "type": "string",
+          "enum": [
+            "available",
+            "not_available",
+            "checking"
+          ]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "row_version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "assignment_id"
       ]
     }
   }

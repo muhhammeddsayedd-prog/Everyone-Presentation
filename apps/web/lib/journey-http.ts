@@ -1,15 +1,32 @@
 import { DomainError } from '@eps/domain';
-import { failure, json } from './http';
+import { failure, json, readJson } from './http';
 import type { JourneyContext } from './journey/context';
 import { findProject, projectStatus } from './journey/projects';
 import { contactSheet, findPeople, viewPerson } from './journey/people';
 import { reviewDigest } from './journey/feedback';
 import { waitForJob } from './journey/jobs';
+import { addPerson, adjustRoles, startPresentation } from './journey/writes-setup';
+import { castPeople, organiseSlides, setPicture } from './journey/writes-casting';
+import { invitePeople, replyToClient, shareWithClient } from './journey/writes-sharing';
+
+/** Journey writes: method + path → operation. Each composes existing operations, one idempotency key per step. */
+type Write = (context: JourneyContext, id: string, body: Record<string, unknown>, key?: string) => Promise<unknown>;
+const WRITES: { method: string; match(s: string[]): boolean; run: Write }[] = [
+  { method: 'POST', match: s => s.length === 1 && s[0] === 'presentations', run: (context, _id, body, key) => startPresentation(context, body, key) },
+  { method: 'POST', match: s => s.length === 3 && s[0] === 'workspaces' && s[2] === 'role-changes', run: adjustRoles },
+  { method: 'POST', match: s => s.length === 3 && s[0] === 'workspaces' && s[2] === 'people', run: addPerson },
+  { method: 'POST', match: s => s.length === 3 && s[0] === 'workspaces' && s[2] === 'casting-moves', run: castPeople },
+  { method: 'PUT', match: s => s.length === 3 && s[0] === 'workspaces' && s[2] === 'picture', run: setPicture },
+  { method: 'POST', match: s => s.length === 3 && s[0] === 'workspaces' && s[2] === 'slide-changes', run: organiseSlides },
+  { method: 'POST', match: s => s.length === 3 && s[0] === 'workspaces' && s[2] === 'client-links', run: shareWithClient },
+  { method: 'POST', match: s => s.length === 3 && s[0] === 'projects' && s[2] === 'invitation-batches', run: invitePeople },
+  { method: 'POST', match: s => s.length === 3 && s[0] === 'presentation-series' && s[2] === 'client-replies', run: replyToClient },
+];
 
 /* Journey reads (MCP journey layer phase 3): intent-level reads composed from the existing operations.
  * The same handler serves /api/v1 and MCP; both build the JourneyContext from the shared dispatcher. */
 export function isJourneyRoute(s: string[]): boolean {
-  return s.length === 2 && s[0] === 'journey' && s[1] === 'projects'
+  return WRITES.some(write => write.match(s)) || s.length === 2 && s[0] === 'journey' && s[1] === 'projects'
     || s.length === 3 && s[0] === 'projects' && s[2] === 'status'
     || s.length === 3 && s[0] === 'workspaces' && (s[2] === 'people' || s[2] === 'review-digest')
     || s.length === 2 && s[0] === 'cast-people'
@@ -32,9 +49,18 @@ function query(url: URL, allowed: string[]) {
   return { text, id, int, bool, ids };
 }
 
-export async function handleJourneyRequest(request: Request, s: string[], context: JourneyContext, requestId: string): Promise<Response> {
+export async function handleJourneyRequest(request: Request, s: string[], context: JourneyContext, requestId: string, idempotencyKey?: string): Promise<Response> {
   try {
     if (!isJourneyRoute(s)) throw new DomainError('RESOURCE_NOT_FOUND', 'Journey operation not found.', 404);
+    // Reads and writes can share a path (GET/POST /workspaces/{id}/people): match on method and path.
+    const write = WRITES.find(row => row.match(s) && row.method === request.method);
+    if (!write && request.method !== 'GET') throw new DomainError('METHOD_NOT_ALLOWED', 'This journey operation does not accept that method.', 405);
+    if (write) {
+      if (new URL(request.url).search) throw new DomainError('VALIDATION_FAILED', 'Journey changes take a JSON body, not query parameters.', 400);
+      const body = await readJson(request);
+      if (!body || typeof body !== 'object' || Array.isArray(body)) throw new DomainError('VALIDATION_FAILED', 'Send a JSON object.', 400);
+      return json(await write.run(context, s[1], body as Record<string, unknown>, idempotencyKey), requestId);
+    }
     if (request.method !== 'GET') throw new DomainError('METHOD_NOT_ALLOWED', 'Journey reads use GET.', 405);
     const url = new URL(request.url);
     if (s[0] === 'journey') { const q = query(url, ['q', 'limit']); return json(await findProject(context, { q: q.text('q'), limit: q.int('limit') }), requestId); }

@@ -42500,7 +42500,7 @@
         "method": "POST",
         "path": "/projects/{project_id}/invitations"
       },
-      "capability": "projects.read",
+      "capability": "projects.read AND workspaces.write",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -43166,7 +43166,7 @@
         "method": "PATCH",
         "path": "/projects/{project_id}/members/{principal_id}"
       },
-      "capability": "projects.read",
+      "capability": "projects.read AND workspaces.write",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -43587,7 +43587,7 @@
         "method": "DELETE",
         "path": "/projects/{project_id}/members/{principal_id}"
       },
-      "capability": "projects.read",
+      "capability": "projects.read AND workspaces.write",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -44153,7 +44153,7 @@
         "method": "POST",
         "path": "/invitations/{invitation_id}/revoke"
       },
-      "capability": "projects.read",
+      "capability": "projects.read AND workspaces.write",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -44396,7 +44396,7 @@
         "method": "POST",
         "path": "/invitations/{invitation_id}/resend"
       },
-      "capability": "projects.read",
+      "capability": "projects.read AND workspaces.write",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -48226,6 +48226,1778 @@
       },
       "annotations": {
         "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "start_presentation",
+      "title": "Start a presentation",
+      "toolset": "journey",
+      "description": "Start a presentation: creates the project (or continues project_id) and its workspace, and with brief_text reads the brief into roles. Paste the brief's text (read the attached file first). Then wait_for_job, then project_status.",
+      "operationId": "start_presentation",
+      "http": {
+        "method": "POST",
+        "path": "/presentations"
+      },
+      "capability": "workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/StartPresentationInput"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "Reuse it to retry the same change safely; each step keeps its own derived key."
+          }
+        },
+        "required": [
+          "body",
+          "idempotency_key"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "StartPresentationInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "project_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "client_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "presentation_type": {
+                "type": "string",
+                "default": "casting"
+              },
+              "lane": {
+                "type": "string",
+                "enum": [
+                  "shortlist",
+                  "selection",
+                  "final"
+                ]
+              },
+              "brief_text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60000,
+                "description": "The breakdown or brief as text (read it from the attached file first)."
+              }
+            }
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/JourneyWriteResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "JourneyWriteResult": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "summary",
+              "next_actions"
+            ],
+            "properties": {
+              "summary": {
+                "type": "string"
+              },
+              "next_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NextAction"
+                }
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "description": "What changed, in words, plus ready-to-send next steps. status needs_confirmation means nothing destructive was applied yet."
+          },
+          "NextAction": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "arguments",
+              "why"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "object"
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "description": "A suggested next call. Arguments are ready to send; add text or keys the why mentions."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "adjust_roles",
+      "title": "Adjust roles",
+      "toolset": "journey",
+      "description": "Change roles in one batch: add, update (name, requirements, cast filters, note), resolve open questions, set headcount, archive. Removing a role or slots first answers needs_confirmation with who would be removed and a confirm_token; ask the person, then send the same changes with confirm_token.",
+      "operationId": "adjust_roles",
+      "http": {
+        "method": "POST",
+        "path": "/workspaces/{workspace_id}/role-changes"
+      },
+      "capability": "workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "body": {
+            "$ref": "#/$defs/AdjustRolesInput"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "Reuse it to retry the same change safely; each step keeps its own derived key."
+          }
+        },
+        "required": [
+          "workspace_id",
+          "body",
+          "idempotency_key"
+        ],
+        "$defs": {
+          "AdjustRolesInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "changes": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 20,
+                "items": {
+                  "$ref": "#/$defs/RoleChange"
+                }
+              },
+              "confirm_token": {
+                "type": "string",
+                "description": "From a needs_confirmation answer, after the person agreed to the removal."
+              }
+            },
+            "required": [
+              "changes"
+            ]
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "RoleChange": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "add",
+                  "update",
+                  "resolve_questions",
+                  "set_headcount",
+                  "archive"
+                ]
+              },
+              "role_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              },
+              "headcount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 200
+              },
+              "requirements": {
+                "type": "object"
+              },
+              "cast_filters": {
+                "type": "object"
+              },
+              "presentation_note": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "field_paths": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "resolve_questions: which open questions; all when omitted."
+              }
+            }
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/JourneyWriteResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "JourneyWriteResult": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "summary",
+              "next_actions"
+            ],
+            "properties": {
+              "summary": {
+                "type": "string"
+              },
+              "next_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NextAction"
+                }
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "description": "What changed, in words, plus ready-to-send next steps. status needs_confirmation means nothing destructive was applied yet."
+          },
+          "NextAction": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "arguments",
+              "why"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "object"
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "description": "A suggested next call. Arguments are ready to send; add text or keys the why mentions."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "add_person",
+      "title": "Add a person",
+      "toolset": "journey",
+      "description": "Add a person by hand: creates them with the given facts (never invent values), sets profile values, adds them to the presentation and, with role_id or slot_id, places them. If they do not meet the role requirements it answers needs_confirmation.",
+      "operationId": "add_person",
+      "http": {
+        "method": "POST",
+        "path": "/workspaces/{workspace_id}/people"
+      },
+      "capability": "workspaces.write AND cast.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "body": {
+            "$ref": "#/$defs/AddPersonInput"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "Reuse it to retry the same change safely; each step keeps its own derived key."
+          }
+        },
+        "required": [
+          "workspace_id",
+          "body",
+          "idempotency_key"
+        ],
+        "$defs": {
+          "AddPersonInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "facts": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "additionalProperties": true,
+                "description": "name plus any of casting_id, age_or_range, stated_gender, height_measurements, languages, accents, skills_experience, city, previous_projects_roles, classification. Never invent values."
+              },
+              "profile": {
+                "type": "object",
+                "description": "Structured profile values by key (see find_operations name=update_candidate_profile)."
+              },
+              "role_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "slot_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "override_requirements": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "facts"
+            ]
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/JourneyWriteResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "JourneyWriteResult": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "summary",
+              "next_actions"
+            ],
+            "properties": {
+              "summary": {
+                "type": "string"
+              },
+              "next_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NextAction"
+                }
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "description": "What changed, in words, plus ready-to-send next steps. status needs_confirmation means nothing destructive was applied yet."
+          },
+          "NextAction": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "arguments",
+              "why"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "object"
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "description": "A suggested next call. Arguments are ready to send; add text or keys the why mentions."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "cast_people",
+      "title": "Cast people",
+      "toolset": "journey",
+      "description": "Place people in roles and lanes in one batch: each move puts a person in a role or slot, in Shortlist, Selection (picked) or Final, as Main, Backup or Option, or removes a casting choice (remove: true with assignment_id). Answers the new lane counts.",
+      "operationId": "cast_people",
+      "http": {
+        "method": "POST",
+        "path": "/workspaces/{workspace_id}/casting-moves"
+      },
+      "capability": "workspaces.write AND cast.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "body": {
+            "$ref": "#/$defs/CastPeopleInput"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "Reuse it to retry the same change safely; each step keeps its own derived key."
+          }
+        },
+        "required": [
+          "workspace_id",
+          "body",
+          "idempotency_key"
+        ],
+        "$defs": {
+          "CastPeopleInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "moves": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 30,
+                "items": {
+                  "$ref": "#/$defs/CastingMove"
+                }
+              }
+            },
+            "required": [
+              "moves"
+            ]
+          },
+          "CastingMove": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "candidate_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "workspace_candidate_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "role_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "slot_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "lane": {
+                "type": "string",
+                "enum": [
+                  "shortlist",
+                  "selection",
+                  "final"
+                ]
+              },
+              "position": {
+                "type": "string",
+                "enum": [
+                  "main",
+                  "backup",
+                  "option"
+                ]
+              },
+              "override_requirements": {
+                "type": "boolean"
+              },
+              "remove": {
+                "type": "boolean",
+                "description": "true with assignment_id takes the casting choice out."
+              },
+              "assignment_id": {
+                "$ref": "#/$defs/Id"
+              }
+            }
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/JourneyWriteResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "JourneyWriteResult": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "summary",
+              "next_actions"
+            ],
+            "properties": {
+              "summary": {
+                "type": "string"
+              },
+              "next_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NextAction"
+                }
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "description": "What changed, in words, plus ready-to-send next steps. status needs_confirmation means nothing destructive was applied yet."
+          },
+          "NextAction": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "arguments",
+              "why"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "object"
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "description": "A suggested next call. Arguments are ready to send; add text or keys the why mentions."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_picture",
+      "title": "Set a picture",
+      "toolset": "journey",
+      "description": "Choose a person's picture in this presentation: a photo (photo_id), a frame (frame_asset_id) or a moment in a tape (candidate_media_id + timestamp_ms, extracted first), with optional framing. Look at the options with contact_sheet candidate_id first.",
+      "operationId": "set_picture",
+      "http": {
+        "method": "PUT",
+        "path": "/workspaces/{workspace_id}/picture"
+      },
+      "capability": "workspaces.write AND cast.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "body": {
+            "$ref": "#/$defs/SetPictureInput"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "Reuse it to retry the same change safely; each step keeps its own derived key."
+          }
+        },
+        "required": [
+          "workspace_id",
+          "body",
+          "idempotency_key"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "SetPictureInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "candidate_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "photo_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "frame_asset_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "candidate_media_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "timestamp_ms": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "crop": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "auto"
+                    ]
+                  },
+                  {
+                    "type": "object"
+                  }
+                ],
+                "description": "'auto' or {focal_x, focal_y, zoom}."
+              }
+            },
+            "required": [
+              "candidate_id"
+            ]
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/JourneyWriteResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "JourneyWriteResult": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "summary",
+              "next_actions"
+            ],
+            "properties": {
+              "summary": {
+                "type": "string"
+              },
+              "next_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NextAction"
+                }
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "description": "What changed, in words, plus ready-to-send next steps. status needs_confirmation means nothing destructive was applied yet."
+          },
+          "NextAction": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "arguments",
+              "why"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "object"
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "description": "A suggested next call. Arguments are ready to send; add text or keys the why mentions."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "organise_slides",
+      "title": "Organise slides",
+      "toolset": "journey",
+      "description": "Hide or show slides (by slot id) and reorder the roles. Hidden slides stay in the workspace but leave every review link and download.",
+      "operationId": "organise_slides",
+      "http": {
+        "method": "POST",
+        "path": "/workspaces/{workspace_id}/slide-changes"
+      },
+      "capability": "workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "body": {
+            "$ref": "#/$defs/OrganiseSlidesInput"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "Reuse it to retry the same change safely; each step keeps its own derived key."
+          }
+        },
+        "required": [
+          "workspace_id",
+          "body",
+          "idempotency_key"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "OrganiseSlidesInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "hide_slot_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Id"
+                },
+                "minItems": 1,
+                "maxItems": 200
+              },
+              "show_slot_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Id"
+                },
+                "minItems": 1,
+                "maxItems": 200
+              },
+              "role_order": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Id"
+                },
+                "minItems": 1,
+                "maxItems": 200
+              }
+            }
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/JourneyWriteResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "JourneyWriteResult": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "summary",
+              "next_actions"
+            ],
+            "properties": {
+              "summary": {
+                "type": "string"
+              },
+              "next_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NextAction"
+                }
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "description": "What changed, in words, plus ready-to-send next steps. status needs_confirmation means nothing destructive was applied yet."
+          },
+          "NextAction": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "arguments",
+              "why"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "object"
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "description": "A suggested next call. Arguments are ready to send; add text or keys the why mentions."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "share_with_client",
+      "title": "Share with client",
+      "toolset": "journey",
+      "description": "Live client links for a lane: create one (default 30 days, up to 180, or never_expires) and get its URL to send; or hold (freeze what the client sees), release, rotate (new address) or revoke a link. Clients like, dislike, comment and answer availability per person; read it with review_digest.",
+      "operationId": "share_with_client",
+      "http": {
+        "method": "POST",
+        "path": "/workspaces/{workspace_id}/client-links"
+      },
+      "capability": "review_links.manage",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "body": {
+            "$ref": "#/$defs/ShareWithClientInput"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "Reuse it to retry the same change safely; each step keeps its own derived key."
+          }
+        },
+        "required": [
+          "workspace_id",
+          "body",
+          "idempotency_key"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "ShareWithClientInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "create",
+                  "hold",
+                  "release",
+                  "rotate",
+                  "revoke"
+                ],
+                "default": "create"
+              },
+              "lane": {
+                "type": "string",
+                "enum": [
+                  "shortlist",
+                  "selection",
+                  "final"
+                ]
+              },
+              "link_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "expires_in_days": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 180,
+                "default": 30
+              },
+              "never_expires": {
+                "type": "boolean"
+              },
+              "downloads": {
+                "type": "boolean"
+              },
+              "feedback_visibility": {
+                "type": "string",
+                "enum": [
+                  "private",
+                  "shared"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 500
+              }
+            }
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/JourneyWriteResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "JourneyWriteResult": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "summary",
+              "next_actions"
+            ],
+            "properties": {
+              "summary": {
+                "type": "string"
+              },
+              "next_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NextAction"
+                }
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "description": "What changed, in words, plus ready-to-send next steps. status needs_confirmation means nothing destructive was applied yet."
+          },
+          "NextAction": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "arguments",
+              "why"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "object"
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "description": "A suggested next call. Arguments are ready to send; add text or keys the why mentions."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "invite_people",
+      "title": "Invite people",
+      "toolset": "journey",
+      "description": "Invite up to 20 email addresses to a project as viewer, editor or manager, with access for access_days or access_never_expires. Everyone addresses join the team; others are guests.",
+      "operationId": "invite_people",
+      "http": {
+        "method": "POST",
+        "path": "/projects/{project_id}/invitation-batches"
+      },
+      "capability": "projects.read AND workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "body": {
+            "$ref": "#/$defs/InvitePeopleInput"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "Reuse it to retry the same change safely; each step keeps its own derived key."
+          }
+        },
+        "required": [
+          "project_id",
+          "body",
+          "idempotency_key"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "InvitePeopleInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "emails": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 20,
+                "items": {
+                  "type": "string",
+                  "maxLength": 254
+                }
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "access_days": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1825
+              },
+              "access_never_expires": {
+                "type": "boolean"
+              },
+              "message": {
+                "type": "string",
+                "maxLength": 1000
+              }
+            },
+            "required": [
+              "emails",
+              "role"
+            ]
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/JourneyWriteResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "JourneyWriteResult": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "summary",
+              "next_actions"
+            ],
+            "properties": {
+              "summary": {
+                "type": "string"
+              },
+              "next_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NextAction"
+                }
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "description": "What changed, in words, plus ready-to-send next steps. status needs_confirmation means nothing destructive was applied yet."
+          },
+          "NextAction": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "arguments",
+              "why"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "object"
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "description": "A suggested next call. Arguments are ready to send; add text or keys the why mentions."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "reply_to_client",
+      "title": "Reply to client",
+      "toolset": "journey",
+      "description": "Answer client feedback on a person: a comment or reply (reply_to a comment id; external is visible to guests), a staff like/dislike, or an availability answer. Use review_digest first.",
+      "operationId": "reply_to_client",
+      "http": {
+        "method": "POST",
+        "path": "/presentation-series/{series_id}/client-replies"
+      },
+      "capability": "workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "series_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "body": {
+            "$ref": "#/$defs/ReplyToClientInput"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "Reuse it to retry the same change safely; each step keeps its own derived key."
+          }
+        },
+        "required": [
+          "series_id",
+          "body",
+          "idempotency_key"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "ReplyToClientInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "assignment_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "comment": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "reply_to": {
+                "$ref": "#/$defs/Id"
+              },
+              "visibility": {
+                "type": "string",
+                "enum": [
+                  "internal",
+                  "external"
+                ]
+              },
+              "staff_pick": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "like",
+                      "dislike"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "availability": {
+                "type": "string",
+                "enum": [
+                  "available",
+                  "not_available",
+                  "checking"
+                ]
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "assignment_id"
+            ]
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/JourneyWriteResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "JourneyWriteResult": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "summary",
+              "next_actions"
+            ],
+            "properties": {
+              "summary": {
+                "type": "string"
+              },
+              "next_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NextAction"
+                }
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "description": "What changed, in words, plus ready-to-send next steps. status needs_confirmation means nothing destructive was applied yet."
+          },
+          "NextAction": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "arguments",
+              "why"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "object"
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "description": "A suggested next call. Arguments are ready to send; add text or keys the why mentions."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": true,
         "openWorldHint": false

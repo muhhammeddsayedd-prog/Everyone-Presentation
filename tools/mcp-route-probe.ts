@@ -26,6 +26,11 @@ const OTHER_ID = '20000000-0000-4000-8000-000000000002';
 const PNG_1X1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 export const INPUT_OVERRIDES: Record<string, Record<string, unknown>> = {
   contact_sheet: { candidate_ids: [ID] },
+  start_presentation: { body: { name: 'Synthetic project' }, idempotency_key: 'k'.repeat(20) },
+  organise_slides: { workspace_id: ID, body: { hide_slot_ids: [OTHER_ID] }, idempotency_key: 'k'.repeat(20) },
+  share_with_client: { workspace_id: ID, body: { lane: 'selection' }, idempotency_key: 'k'.repeat(20) },
+  invite_people: { project_id: ID, body: { emails: ['person@example.com'], role: 'viewer', access_days: 30 }, idempotency_key: 'k'.repeat(20) },
+  reply_to_client: { series_id: ID, body: { assignment_id: OTHER_ID, staff_pick: 'like' }, idempotency_key: 'k'.repeat(20) },
   invite_to_project: { body: { email: 'person@example.com', role: 'viewer', access_expires_at: null } },
   set_my_profile_photo: { body: { row_version: 1, image_base64: PNG_1X1 } },
   undo_slot_main: { body: { undo_event_id: OTHER_ID, slot_id: ID, expected_slot_row_version: 1, restore_assignment_positions: [{ assignment_id: OTHER_ID, position: 'main' }] } },
@@ -74,7 +79,7 @@ export async function probeAllTools(): Promise<ProbeRow[]> {
       // The recorded call is the proof. (The error code can be generic: a script loaded as ESM
       // and the CommonJS-compiled app may hold separate DomainError classes.)
       const reached = calls.slice(before)[0];
-      if (reached && result.isError) rows.push({ tool: tool.name, outcome: 'reached', service: reached.service, method: reached.method });
+      if (reached) rows.push({ tool: tool.name, outcome: 'reached', service: reached.service, method: reached.method });
       else if (!result.isError && ANSWERED_WITHOUT_SERVICE.has(tool.name)) rows.push({ tool: tool.name, outcome: 'answered' });
       else rows.push({ tool: tool.name, outcome: 'unreached', code: content.error?.code, message: content.error?.message });
     }

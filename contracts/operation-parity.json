@@ -1240,6 +1240,69 @@
           "http_source": "apps/web/lib/journey-http.ts"
         }
       ]
+    },
+    {
+      "id": "journey-writes",
+      "label": "Journey changes for Claude (start, roles, people, casting, pictures, slides, client links, invitations, replies)",
+      "ui_sources": [
+        "apps/web/lib/journey-http.ts"
+      ],
+      "operations": [
+        {
+          "operation": "start_presentation",
+          "domain_symbol": "startPresentation",
+          "domain_source": "apps/web/lib/journey/writes-setup.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        },
+        {
+          "operation": "adjust_roles",
+          "domain_symbol": "adjustRoles",
+          "domain_source": "apps/web/lib/journey/writes-setup.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        },
+        {
+          "operation": "add_person",
+          "domain_symbol": "addPerson",
+          "domain_source": "apps/web/lib/journey/writes-setup.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        },
+        {
+          "operation": "cast_people",
+          "domain_symbol": "castPeople",
+          "domain_source": "apps/web/lib/journey/writes-casting.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        },
+        {
+          "operation": "set_picture",
+          "domain_symbol": "setPicture",
+          "domain_source": "apps/web/lib/journey/writes-casting.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        },
+        {
+          "operation": "organise_slides",
+          "domain_symbol": "organiseSlides",
+          "domain_source": "apps/web/lib/journey/writes-casting.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        },
+        {
+          "operation": "share_with_client",
+          "domain_symbol": "shareWithClient",
+          "domain_source": "apps/web/lib/journey/writes-sharing.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        },
+        {
+          "operation": "invite_people",
+          "domain_symbol": "invitePeople",
+          "domain_source": "apps/web/lib/journey/writes-sharing.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        },
+        {
+          "operation": "reply_to_client",
+          "domain_symbol": "replyToClient",
+          "domain_source": "apps/web/lib/journey/writes-sharing.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {

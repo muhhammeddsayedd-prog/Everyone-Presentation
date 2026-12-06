@@ -42,7 +42,7 @@ test('over HTTP the default is the small toolset; X-EPS-Toolset: full lists ever
   const services = { studio: s } as unknown as McpServices;
   const handle = createMcpHttpHandler({ config: { mode: 'local', baseUrl: 'http://127.0.0.1:3000' }, runtime: { adapterMode: 'supabase', environment: 'test', baseUrl: 'http://127.0.0.1:3000' },
     localContext: async () => ({ actor, services }), oauthContext: async () => services });
-  for (const [header, expected] of [[undefined, 10], ['full', implementedMcpTools({ toolset: 'full', enabled: {} }).length]] as const) {
+  for (const [header, expected] of [[undefined, META_TOOLS.length + JOURNEY_TOOLS.size], ['full', implementedMcpTools({ toolset: 'full', enabled: {} }).length]] as const) {
     const client = new Client({ name: 'eps-toolset-test', version: '1.0.0' });
     const transport = new StreamableHTTPClientTransport(new URL('http://127.0.0.1:3000/mcp'), { requestInit: { headers: { authorization: 'Bearer synthetic', ...(header ? { 'x-eps-toolset': header } : {}) } },
       fetch: async (url, init) => { const request = new Request(url, init); const headers = new Headers(request.headers); headers.set('host', '127.0.0.1:3000'); return handle(new Request(request, { headers })); } });

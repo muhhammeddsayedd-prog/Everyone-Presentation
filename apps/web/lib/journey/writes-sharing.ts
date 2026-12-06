@@ -1,0 +1,106 @@
+import type { PresentationSeries } from '@eps/domain';
+import { laneSeries } from '../../components/workspace/lanes';
+import { invalid, isLane, listAll, type JourneyContext, type Lane, type NextAction } from './context';
+import { failedWith, requireKey, stepKey } from './writes-common';
+
+interface Link { id: string; series_id: string; label: string | null; expires_at: string | null; revoked_at: string | null; row_version: number; held?: boolean }
+interface Preset { id: string; label: string; scope: string; archived: boolean }
+const DAY = 86_400_000;
+
+/** The lane's shareable series: the existing one (external audience preferred, as the editor picks it), or a new one. */
+async function shareableSeries(ctx: JourneyContext, workspaceId: string, lane: Lane, key: string): Promise<PresentationSeries> {
+  const series = await listAll<PresentationSeries>(ctx.call, 'list_presentation_series', { workspace_id: workspaceId });
+  const chosen = laneSeries(series, lane);
+  if (chosen?.audience_snapshot?.scope === 'external') return chosen;
+  // A client link needs an external audience: use the first external preset, else the Settings default.
+  const presets = await listAll<Preset>(ctx.call, 'list_audience_presets', {}).catch(() => [] as Preset[]);
+  const external = presets.find(preset => preset.scope === 'external' && !preset.archived);
+  try {
+    return (await ctx.call<PresentationSeries>('create_presentation_series', { idempotency_key: stepKey(key, 'series', lane, external?.id ?? 'default'),
+      body: { workspace_id: workspaceId, output_type: lane, ...(external ? { audience_preset_id: external.id } : {}) } })).data;
+  } catch (error) {
+    if (failedWith(error, 'AUDIENCE_DEFAULT_REQUIRED')) invalid('No client audience is set up. Ask a Studio admin to add an external audience preset in Settings.');
+    throw error;
+  }
+}
+
+/** Live client links for a lane: create one (default 30 days, up to 180, or never), or hold, release, rotate or revoke one. */
+export async function shareWithClient(ctx: JourneyContext, workspaceId: string, body: Record<string, unknown>, idempotencyKey?: string) {
+  const key = requireKey(idempotencyKey);
+  const action = body.action ?? 'create';
+  if (action === 'create') {
+    const lane: Lane = isLane(body.lane) ? body.lane : invalid('lane is shortlist, selection or final.');
+    const never = body.never_expires === true;
+    const days = body.expires_in_days === undefined ? 30 : Number(body.expires_in_days);
+    if (!never && (!Number.isInteger(days) || days < 1 || days > 180)) invalid('expires_in_days is 1 to 180 (or never_expires: true).');
+    const series = await shareableSeries(ctx, workspaceId, lane, key);
+    const created = (await ctx.call<{ link: Link; url: string }>('create_review_link', { idempotency_key: stepKey(key, 'link', series.id), body: { series_id: series.id,
+      ...(typeof body.label === 'string' ? { label: body.label } : {}), expires_at: never ? null : new Date(Date.now() + days * DAY).toISOString(), ...(never ? { confirm_never: true } : {}),
+      download_enabled: body.downloads === true, feedback_visibility: body.feedback_visibility === 'shared' ? 'shared' : 'private' } })).data;
+    return { summary: `Live ${lane} link ready${never ? ', never expires' : `, expires in ${days} days`}. Send it to the client.`, url: created.url,
+      link: { id: created.link.id, series_id: series.id, label: created.link.label, expires_at: created.link.expires_at },
+      next_actions: [{ tool: 'review_digest', arguments: { workspace_id: workspaceId, lane }, why: 'Read the client\'s likes, comments and availability later.' }] satisfies NextAction[] };
+  }
+  if (!['hold', 'release', 'rotate', 'revoke'].includes(action as string)) invalid('action is create, hold, release, rotate or revoke.');
+  if (typeof body.link_id !== 'string') invalid('link_id is required for this action.');
+  const link = (await listAll<Link>(ctx.call, 'list_review_links', { workspace_id: workspaceId })).find(row => row.id === body.link_id) ?? invalid('That link is not one of this presentation\'s links.');
+  if (action === 'hold' || action === 'release') {
+    await ctx.call('hold_review_link', { review_link_id: link.id, body: { held: action === 'hold', row_version: link.row_version } });
+    return { summary: action === 'hold' ? 'The link now shows the presentation as it is; your later edits stay private until you release it.' : 'The link shows the live presentation again.',
+      url: null, link: { id: link.id, series_id: link.series_id, label: link.label, expires_at: link.expires_at }, next_actions: [] as NextAction[] };
+  }
+  const result = (await ctx.call<{ url?: string }>(action === 'rotate' ? 'rotate_review_link' : 'revoke_review_link', { review_link_id: link.id, idempotency_key: stepKey(key, String(action), link.id),
+    body: { row_version: link.row_version, ...(typeof body.reason === 'string' ? { reason: body.reason } : {}) } })).data;
+  return { summary: action === 'rotate' ? 'The old address stopped working; send the new one.' : 'The link no longer opens.', url: action === 'rotate' ? result.url ?? null : null,
+    link: { id: link.id, series_id: link.series_id, label: link.label, expires_at: link.expires_at }, next_actions: [] as NextAction[] };
+}
+
+/** Invite several people to a project at once, with the same role and access end (a date in days, or never). */
+export async function invitePeople(ctx: JourneyContext, projectId: string, body: Record<string, unknown>, idempotencyKey?: string) {
+  const key = requireKey(idempotencyKey);
+  const emails = Array.isArray(body.emails) ? [...new Set(body.emails.map(value => String(value).trim().toLowerCase()).filter(Boolean))] : invalid('emails must be a list.');
+  if (!emails.length || emails.length > 20) invalid('Invite 1 to 20 email addresses at a time.');
+  const role = ['viewer', 'editor', 'manager'].includes(body.role as string) ? body.role : invalid('role is viewer, editor or manager.');
+  const never = body.access_never_expires === true;
+  const days = body.access_days === undefined ? null : Number(body.access_days);
+  if (!never && (days === null || !Number.isInteger(days) || days < 1 || days > 1825)) invalid('Give access_days (1 to 1825) or access_never_expires: true.');
+  const accessEnd = never ? null : new Date(Date.now() + days! * DAY).toISOString();
+  const results: { email: string; status: string; detail?: string }[] = [];
+  for (const email of emails) {
+    try {
+      await ctx.call('invite_to_project', { project_id: projectId, idempotency_key: stepKey(key, 'invite', email), body: { email, role, access_expires_at: accessEnd,
+        ...(typeof body.message === 'string' ? { message: body.message } : {}) } });
+      results.push({ email, status: 'invited' });
+    } catch (error) {
+      results.push({ email, status: 'not_invited', detail: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+  const invited = results.filter(row => row.status === 'invited').length;
+  return { summary: `${invited} of ${emails.length} invited as ${String(role)}${never ? ', access never ends' : `, access for ${days} days`}. The invite link itself is valid for 14 days.`,
+    results, next_actions: [] as NextAction[] };
+}
+
+/** Answer a client: reply to a comment (or add a note), set a staff pick, or answer availability for a person on a lane's links. */
+export async function replyToClient(ctx: JourneyContext, seriesId: string, body: Record<string, unknown>, idempotencyKey?: string) {
+  if (typeof body.assignment_id !== 'string') invalid('assignment_id is required.');
+  const done: string[] = [];
+  if (typeof body.comment === 'string') {
+    const key = requireKey(idempotencyKey);
+    await ctx.call('create_person_comment', { series_id: seriesId, idempotency_key: stepKey(key, 'comment'), body: { assignment_id: body.assignment_id, body: body.comment,
+      ...(typeof body.reply_to === 'string' ? { parent_comment_id: body.reply_to } : {}), ...(body.visibility === 'external' || body.visibility === 'internal' ? { visibility: body.visibility } : {}) } });
+    done.push(body.reply_to ? 'replied' : 'added a note');
+  }
+  if (body.staff_pick !== undefined) {
+    if (!(body.staff_pick === null || body.staff_pick === 'like' || body.staff_pick === 'dislike')) invalid('staff_pick is like, dislike or null.');
+    await ctx.call('set_staff_pick', { series_id: seriesId, body: { assignment_id: body.assignment_id, value: body.staff_pick } });
+    done.push(body.staff_pick ? `marked a staff ${body.staff_pick}` : 'cleared the staff pick');
+  }
+  if (body.availability !== undefined) {
+    if (!['available', 'not_available', 'checking'].includes(body.availability as string)) invalid('availability is available, not_available or checking.');
+    await ctx.call('answer_availability', { series_id: seriesId, body: { assignment_id: body.assignment_id, status: body.availability, ...(typeof body.note === 'string' ? { note: body.note } : {}),
+      ...(typeof body.row_version === 'number' ? { row_version: body.row_version } : {}) } });
+    done.push(`answered availability: ${String(body.availability).replace('_', ' ')}`);
+  }
+  if (!done.length) invalid('Give comment, staff_pick or availability.');
+  return { summary: `Done: ${done.join(', ')}.`, applied: done, next_actions: [] as NextAction[] };
+}

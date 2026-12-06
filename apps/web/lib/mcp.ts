@@ -84,7 +84,9 @@ const MEMBER_TOOLS = new Set(['invite_to_project', 'list_project_members', 'upda
 /** Project folders and group folders (cycle 11, m42). Always advertised; a composition without the folder service answers FEATURE_NOT_IMPLEMENTED. */
 const FOLDER_TOOLS = new Set(['list_project_folders', 'update_project_folder', 'list_project_groups', 'create_project_group', 'update_project_group']);
 /** Journey tools (MCP journey layer): intent-level reads composed from the operations above. With the escape hatch they form the default toolset. */
-export const JOURNEY_TOOLS = new Set(['find_project', 'project_status', 'find_people', 'view_person', 'contact_sheet', 'review_digest', 'wait_for_job']);
+export const JOURNEY_TOOLS = new Set(['find_project', 'project_status', 'find_people', 'view_person', 'contact_sheet', 'review_digest', 'wait_for_job',
+  // Journey writes (phase 4).
+  'start_presentation', 'adjust_roles', 'add_person', 'cast_people', 'set_picture', 'organise_slides', 'share_with_client', 'invite_people', 'reply_to_client']);
 const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || JOURNEY_TOOLS.has(tool.name) || HOME_TOOLS.has(tool.name) || USER_PROFILE_TOOLS.has(tool.name) || TEAM_TOOLS.has(tool.name) || COPY_TOOLS.has(tool.name) || MEMBER_TOOLS.has(tool.name) || FOLDER_TOOLS.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
 const ajv = new Ajv2020({ allErrors: true, strict: false }); addFormats(ajv);
 // Compiled on first use: compiling every input schema at import slowed each cold start.
@@ -183,7 +185,7 @@ async function operationResponse(name: string, supplied: unknown, actor: Actor, 
   try {
     const { request, segments: s, input } = operationRequest(name, supplied);
     const context = { requestId, clientType, idempotencyKey: input.idempotency_key as string | undefined };
-    if (isJourneyRoute(s)) response = await handleJourneyRequest(request, s, journeyContext(actor, services, clientType), requestId);
+    if (isJourneyRoute(s)) response = await handleJourneyRequest(request, s, journeyContext(actor, services, clientType), requestId, context.idempotencyKey);
     else if (isHomeRoute(s) || isOnboardingRoute(s) || isPromptMemoryRoute(s)) {
       if (isHomeRoute(s) && services.home) response = await handleHomeRequest(request, s, actor, services.home, requestId);
       else if (isOnboardingRoute(s) && services.onboarding) response = await handleOnboardingRequest(request, s, actor, services.onboarding, context);

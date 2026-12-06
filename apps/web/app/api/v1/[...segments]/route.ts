@@ -94,7 +94,7 @@ async function handle(request: Request, context: Context) {
     if (method !== 'GET') requireSameOrigin(request, true);
     const actor = (await currentActor())!;
     // Journey reads compose other operations through the same dispatcher MCP uses (one code path, each step capability-checked).
-    if (isJourneyRoute(s)) return await handleJourneyRequest(request, s, journeyContext(actor, await composeServices(requestId), 'api'), requestId);
+    if (isJourneyRoute(s)) return await handleJourneyRequest(request, s, journeyContext(actor, await composeServices(requestId), 'api'), requestId, request.headers.get('Idempotency-Key') ?? undefined);
     if (isHomeRoute(s)) return await handleHomeRequest(request, s, actor, await getHomeService(), requestId);
     if (isOnboardingRoute(s)) return await handleOnboardingRequest(request, s, actor, await getOnboardingService(), mutation);
     if (isUserProfileRoute(s)) return await handleUserProfileRequest(request, s, actor, await getUserProfileService(), mutation);

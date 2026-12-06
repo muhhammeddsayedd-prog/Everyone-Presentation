@@ -12,6 +12,8 @@ export function mcpCapabilityAllowed(expression: string, granted: ReadonlySet<st
     case 'projects.read AND projects.write': return granted.has('projects.read') && granted.has('projects.write');
     case 'workspaces.read AND cast.read': return granted.has('workspaces.read') && granted.has('cast.read');
     case 'workspaces.write AND cast.read': return granted.has('workspaces.write') && granted.has('cast.read');
+    // Membership changes: a read-only delegation cannot invite or remove people (external managers hold workspaces.write).
+    case 'projects.read AND workspaces.write': return granted.has('projects.read') && granted.has('workspaces.write');
     case 'workspaces.read OR cast.read': return granted.has('workspaces.read') || granted.has('cast.read');
     case 'purpose-specific: cast.upload OR workspaces.write OR projects.write':
       return ['cast.upload', 'workspaces.write', 'projects.write'].some(capability => granted.has(capability));
