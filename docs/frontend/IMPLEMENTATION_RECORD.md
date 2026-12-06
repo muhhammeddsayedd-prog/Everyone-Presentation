@@ -719,3 +719,10 @@ Owner report: the minimized panels button only showed on some pages. Cause: the 
     - `/api/v1/project-teams` and `/api/v1/people/{id}/profile` 401.
   - **Signed-in check pending.**
   - **Note:** after the merge, `tsc` reports one error in `tests/e2e/cast-profile-inline-video.spec.ts:114` (from the profile-design branch; test only). The e2e specs still pass, 8/8.
+- **Forward fix m54 (2026-12-06; owner report "I can't see the profile images"):**
+  - **Cause:** only the 7 projects created after m47 carry a `creator` membership. The other 28 hold only domain memberships, so their teams were empty.
+  - **Fix:** m54 `20261206180000_m54_project_team_audit_creator.sql` takes the creator of a project without one from its earliest `create_project` audit event, kept only while that person is still a member. It replaces `eps_list_project_teams` only, with the same owner, grants and shape, and adds a `create_project`-only audit read policy for `eps_team_view_owner`.
+  - **Checks:** replica 7/7 (m53 still 30/30), second run refused; live dry run clean (worker 12).
+  - **Applied** with step `c13_m53`'s follow-up `c13_m54` (backup `apply-migration.mjs.bak-2026-12-06-m54`, sha 324db320…). History is **97**, latest **20261206180000**.
+  - **Post-check as a real member (rolled back):** 35 projects visible, 30 with a creator, 30 with a photo. The 5 left are older imports with no creation record. No web redeploy needed.
+  - **m52's step now needs `previous: '20261206180000'`.**
