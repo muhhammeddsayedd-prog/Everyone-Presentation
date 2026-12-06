@@ -52,7 +52,7 @@ export function HomeHero({ actor, overview, resume }: { actor: Actor; overview: 
         {resume ? <Link className="button button-primary home-hero-resume" href={resume.href}><span>Resume <span className="home-hero-resume-name" dir="auto">{resume.name}</span></span><Icon name="arrow" /></Link>
           : <Link className="button button-primary" href="/projects">Open Projects<Icon name="arrow" /></Link>}
         {canCreate && resume && <Link className="button home-hero-ghost" href="/projects">New project<Icon name="plus" /></Link>}
-        <Link className="button home-hero-ghost" href="/library/cast">Cast Library<Icon name="people" /></Link>
+        <Link className="button home-hero-ghost" href="/library">Library<Icon name="library" /></Link>
       </div>
     </div>
   </section>;

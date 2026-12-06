@@ -1,13 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { createContext, useContext, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { m as motion } from 'motion/react';
 import { Icon, type IconName } from '../Icon';
 import { ActionMenu } from '../ui/Menu';
 import { glide } from '../motion/presets';
+import { ProfileMenu } from './ProfileMenu';
 import type { RecentWorkspace } from '../recent-workspaces';
 
 /* The everyone. frame (Latest design): a black top bar with the lockup, the environment label, the white
@@ -26,29 +26,33 @@ export function FramePortal({ slot, children }: { slot: FrameSlot; children: Rea
   return target ? createPortal(children, target) : null;
 }
 
+/** The navigation pill (owner reference 2026-12-06): Projects · Home · Library. Home is the round icon on the page
+    centre; the two text destinations share the width either side of it, so the circle sits on the true centre. */
 export const destinations: { path: string; label: string; icon: IconName; iconOnly?: boolean }[] = [
+  { path: '/projects', label: 'Projects', icon: 'projects' },
   { path: '/home', label: 'Home', icon: 'home', iconOnly: true },
-  { path: '/projects', label: 'Projects', icon: 'projects' }, { path: '/library/cast', label: 'Cast Library', icon: 'people' },
-  { path: '/presentations', label: 'Presentations', icon: 'slides' }, { path: '/processing', label: 'Processing', icon: 'processing' },
-  { path: '/settings', label: 'Settings', icon: 'settings' },
+  { path: '/library', label: 'Library', icon: 'library' },
 ];
+/** Page names for screens that are not in the pill (the main area's scope label and the empty-state heading). */
+export const pageLabels: Record<string, string> = { '/presentations': 'Presentations', '/processing': 'Processing', '/settings': 'Settings', '/profile': 'Profile' };
+export const pageLabel = (pathname: string) => destinations.find(item => pathname.startsWith(item.path))?.label ?? Object.entries(pageLabels).find(([path]) => pathname.startsWith(path))?.[1];
 
-/** One navigation entry. The label is visible text and the link's accessible name; the icon shows on phones. */
+/** One navigation entry. The label is visible text and the link's accessible name; Home shows only its icon. */
 export function RailLink({ href, icon, current, iconOnly, children }: { href: string; icon: IconName; current?: 'page' | 'step'; iconOnly?: boolean; children: ReactNode }) {
-  // Home is a round icon-only button at the start of the pill (owner reference, 2026-12-03); its name stays the link text.
   return <Link className={iconOnly ? 'rail-link rail-home' : 'rail-link'} href={href} aria-current={current} data-tip={iconOnly ? String(children) : undefined}>
-    {current && <motion.span layoutId="studio-nav-current" className="rail-current" transition={glide} aria-hidden="true" />}
+    {/* One green fill glides between the three destinations; a pixel radius lets it morph from pill to circle. */}
+    {current && <motion.span layoutId="studio-nav-current" className="rail-current" style={{ borderRadius: 999 }} transition={glide} aria-hidden="true" />}
     <Icon name={icon} /><span className="rail-label">{children}</span>
   </Link>;
 }
 
-/** The navigation pill. The current destination is green; the fill glides between destinations. */
-/** Guests (people invited from outside the organisation) have no Cast Library or Settings (m47). */
-export const GUEST_HIDDEN_DESTINATIONS = ['/library/cast', '/settings'];
+/** Guests (people invited from outside the organisation) have no Library or Settings (m47). */
+export const GUEST_HIDDEN_DESTINATIONS = ['/library', '/settings'];
 export function IconRail({ pathname, guest = false }: { pathname: string; guest?: boolean }) {
+  const items = destinations.filter(item => !guest || !GUEST_HIDDEN_DESTINATIONS.includes(item.path));
   return <nav className="rail" aria-label="Main navigation">
-    <ul className="rail-group">
-      {destinations.filter(item => !guest || !GUEST_HIDDEN_DESTINATIONS.includes(item.path)).map(item => <li key={item.path}><RailLink href={item.path} icon={item.icon} iconOnly={item.iconOnly} current={pathname.startsWith(item.path) && !pathname.includes('/casting/') ? 'page' : undefined}>{item.label}</RailLink></li>)}
+    <ul className="rail-group" data-split={items.length === 3 ? '' : undefined}>
+      {items.map(item => <li key={item.path} className={item.iconOnly ? 'rail-home-cell' : undefined}><RailLink href={item.path} icon={item.icon} iconOnly={item.iconOnly} current={pathname.startsWith(item.path) && !pathname.includes('/casting/') ? 'page' : undefined}>{item.label}</RailLink></li>)}
     </ul>
   </nav>;
 }
@@ -64,10 +68,13 @@ export function AppFrame({ layout, environment, top, children, setSlot, setStepS
   </div>;
 }
 
-/** Brand lockup, environment label, the navigation pill, recent workspaces and the session. */
-export function TopBar({ nav, recent, environment, status, session, help }: { nav: ReactNode; recent: RecentWorkspace[]; environment: string; status: string; help?: ReactNode;
-  session: { name: string; initials: string; signOutLabel: string; onSignOut: () => void } | null }) {
-  const router = useRouter();
+export type TopBarSession = { name: string; email: string | null; initials: string; photoUrl: string | null; guest: boolean; signOutLabel: string; onSignOut: () => void };
+
+/** Brand lockup and environment label; the navigation pill on the page centre; Help, recent workspaces, Settings
+    and the account (photo or initial) on the right. Navigation from the menus goes through `go`, which asks about
+    unsaved changes first, like a link click. */
+export function TopBar({ nav, recent, environment, status, session, help, pathname, go }: { nav: ReactNode; recent: RecentWorkspace[]; environment: string; status: string; help?: ReactNode;
+  session: TopBarSession | null; pathname: string; go: (href: string) => void }) {
   return <header className="frame-top">
     <div className="frame-top-start">
     <Link className="frame-brand" href="/home">
@@ -81,8 +88,9 @@ export function TopBar({ nav, recent, environment, status, session, help }: { na
     <div className="frame-top-end">
       {help}
       {recent.length > 0 && <ActionMenu label="Recent workspaces" align="end" triggerClassName="icon-button rail-button" trigger={<Icon name="history" />}
-        items={[{ kind: 'label', label: 'Recent workspaces' }, ...recent.map(item => ({ label: item.name, onSelect: () => router.push(item.href) }))]} />}
-      {session && <div className="session-control"><span className="user-initial" aria-hidden="true">{session.initials}</span><span className="user-name">{session.name}</span><button className="icon-button" aria-label={session.signOutLabel} data-tip={session.signOutLabel} data-tip-side="end" onClick={session.onSignOut}><Icon name="logout" /></button></div>}
+        items={[{ kind: 'label', label: 'Recent workspaces' }, ...recent.map(item => ({ label: item.name, onSelect: () => go(item.href) }))]} />}
+      {session && !session.guest && <Link className="icon-button topbar-settings" href="/settings" aria-label="Settings" data-tip="Settings" data-tip-side="end" aria-current={pathname.startsWith('/settings') ? 'page' : undefined}><Icon name="gear" /></Link>}
+      {session && <ProfileMenu session={session} pathname={pathname} go={go} />}
     </div>
   </header>;
 }

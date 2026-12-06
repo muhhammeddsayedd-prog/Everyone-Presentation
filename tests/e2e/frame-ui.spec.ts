@@ -18,15 +18,18 @@ async function mock(page: Page) {
   return errors;
 }
 
-test('the navigation pill names every destination with a visible label and marks the current one', async ({ page }) => {
+test('the navigation pill holds Projects, Home and Library, and marks the current one', async ({ page }) => {
   const errors = await mock(page);
   await page.goto('/projects');
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
-  for (const name of ['Projects', 'Cast Library', 'Presentations', 'Processing', 'Settings']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
+  // Owner reference 2026-12-06: Projects on the left, Home (icon) in the middle, Library on the right.
+  await expect(nav.getByRole('link')).toHaveText(['Projects', 'Home', 'Library']);
+  await expect(nav.getByRole('link', { name: 'Library', exact: true })).toHaveAttribute('href', '/library');
   await expect(nav.getByRole('link', { name: 'Projects', exact: true })).toHaveAttribute('aria-current', 'page');
-  await expect(nav.getByRole('link', { name: 'Settings', exact: true })).not.toHaveAttribute('aria-current', /.*/);
-  // Labels are visible text on desktop; the current destination is the green pill.
-  await expect(nav.getByRole('link', { name: 'Cast Library', exact: true }).locator('.rail-label')).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Library', exact: true })).not.toHaveAttribute('aria-current', /.*/);
+  // Labels are visible text on desktop; Home is the round icon; the current destination is the green fill.
+  await expect(nav.getByRole('link', { name: 'Library', exact: true }).locator('.rail-label')).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Home', exact: true }).locator('.rail-label')).not.toBeInViewport();
   await expect(nav.getByRole('link', { name: 'Projects', exact: true }).locator('.rail-current')).toHaveCSS('background-color', 'rgb(0, 205, 109)');
   await expect(page.getByRole('link', { name: 'Everyone Presentation Studio home', exact: true })).toHaveAttribute('href', '/home');
   const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
@@ -40,11 +43,16 @@ test('the navigation pill sits on the page centre at desktop widths', async ({ p
   for (const width of [1920, 1440, 1280, 1024]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/projects');
-    const pill = page.getByRole('navigation', { name: 'Main navigation' }).locator('.rail-group');
+    const nav = page.getByRole('navigation', { name: 'Main navigation' });
+    const pill = nav.locator('.rail-group');
     await expect(pill).toBeVisible();
-    const box = await pill.boundingBox();
     const viewport = await page.evaluate(() => document.documentElement.clientWidth);
-    expect(Math.abs(box!.x + box!.width / 2 - viewport / 2), `centre offset at ${width}px`).toBeLessThanOrEqual(1);
+    const box = await pill.boundingBox();
+    expect(Math.abs(box!.x + box!.width / 2 - viewport / 2), `pill centre offset at ${width}px`).toBeLessThanOrEqual(1);
+    // The Home circle itself sits on the page centre, larger than the pill around it.
+    const home = await nav.getByRole('link', { name: 'Home', exact: true }).boundingBox();
+    expect(Math.abs(home!.x + home!.width / 2 - viewport / 2), `home centre offset at ${width}px`).toBeLessThanOrEqual(1);
+    expect(home!.height).toBeGreaterThan(box!.height - 10);
   }
   expect(errors).toEqual([]);
 });
@@ -73,9 +81,48 @@ test('on a phone the navigation pill floats at the bottom without page overflow'
   const box = await page.getByRole('navigation', { name: 'Main navigation' }).boundingBox();
   expect(Math.round(box!.y + box!.height)).toBe(844 - 12);
   expect(Math.round(box!.width)).toBe(390 - 24);
-  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link')).toHaveCount(3);
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Library', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   await page.setViewportSize({ width: 320, height: 760 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+  expect(errors).toEqual([]);
+});
+
+test('Settings is a gear in the top bar and the account button opens Profile, Processing and Sign out', async ({ page }) => {
+  const errors = await mock(page);
+  await page.goto('/projects');
+  const settings = page.getByRole('link', { name: 'Settings', exact: true });
+  await expect(settings).toHaveAttribute('href', '/settings');
+  await expect(settings).not.toHaveAttribute('aria-current', /.*/);
+  await expect(page.getByRole('button', { name: /^Sign out/u })).toHaveCount(0);
+  const account = page.getByRole('button', { name: 'Account: Synthetic Producer', exact: true });
+  await expect(account).toBeVisible();
+  await account.click();
+  const menu = page.getByRole('menu', { name: 'Account: Synthetic Producer' });
+  await expect(menu.getByRole('menuitem')).toHaveText(['Profile', 'Processing', 'Sign out']);
+  await expect(menu.getByRole('menuitem', { name: 'Profile' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: 'Processing' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(account).toBeFocused();
+  await account.click();
+  await page.getByRole('menuitem', { name: 'Profile' }).click();
+  await expect(page).toHaveURL(/\/profile$/u);
+  await page.goto('/settings');
+  await expect(page.getByRole('link', { name: 'Settings', exact: true })).toHaveAttribute('aria-current', 'page');
+  const audit = await new AxeBuilder({ page }).include('.frame-top').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(audit.violations).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('Library is current on the hub and inside the Cast Library', async ({ page }) => {
+  const errors = await mock(page);
+  await page.goto('/library');
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(nav.getByRole('link', { name: 'Library', exact: true })).toHaveAttribute('aria-current', 'page');
+  await page.goto('/library/cast');
+  await expect(nav.getByRole('link', { name: 'Library', exact: true })).toHaveAttribute('aria-current', 'page');
   expect(errors).toEqual([]);
 });

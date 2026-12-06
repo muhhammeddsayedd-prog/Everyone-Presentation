@@ -36,6 +36,8 @@ import { handleProfileRequest, isProfileRoute } from '../../../../lib/profile-ht
 import { handleHomeRequest, handleOnboardingRequest, isHomeRoute, isOnboardingRoute } from '../../../../lib/home-http';
 import { getHomeService } from '../../../../lib/home';
 import { getOnboardingService } from '../../../../lib/onboarding';
+import { getUserProfileService } from '../../../../lib/user-profile-service';
+import { handleUserProfileRequest, isUserProfileRoute } from '../../../../lib/user-profile-http';
 import { handleCopiesRequest, isCopiesRoute } from '../../../../lib/copies-http';
 import { getCopiesService } from '../../../../lib/copies';
 import { handleInvitationLookup, handleMembersRequest, isInvitationLookupRoute, isMembersRoute } from '../../../../lib/members-http';
@@ -86,6 +88,7 @@ async function handle(request: Request, context: Context) {
     const actor = (await currentActor())!;
     if (isHomeRoute(s)) return await handleHomeRequest(request, s, actor, await getHomeService(), requestId);
     if (isOnboardingRoute(s)) return await handleOnboardingRequest(request, s, actor, await getOnboardingService(), mutation);
+    if (isUserProfileRoute(s)) return await handleUserProfileRequest(request, s, actor, await getUserProfileService(), mutation);
     if (isCopiesRoute(s)) return await handleCopiesRequest(request, s, actor, await getCopiesService(), mutation);
     if (isMembersRoute(s)) return await handleMembersRequest(request, s, actor, await getMembersService(), mutation);
     if (isProjectFoldersRoute(s)) return await handleProjectFoldersRequest(request, s, actor, await getProjectFoldersService(), mutation);

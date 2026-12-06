@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "e32b8cdff7e17a87f046b2e7cb0f6cb290eeaf6352266cfea85c8b18b0a475cc",
+  "x-source-sha256": "d54577e91ffd315ed544c225709a7eec75dc125810427cad7bb1e8f5cdc06879",
   "$defs": {
     "Id": {
       "type": "string",
@@ -14679,6 +14679,323 @@
         "slots"
       ],
       "description": "The workspace's new row_version and the requested slots as they are now."
+    },
+    "UserProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "display_name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "full_name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "job_title": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "department": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "phone": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "location": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bio": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 600
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "email": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "From the sign-in account; read-only."
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Sign-in provider, e.g. google."
+        },
+        "last_sign_in_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "google_picture_url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^https://[a-z0-9-]+\\.googleusercontent\\.com/"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Google profile picture, shown through the app until the user sets a photo."
+        },
+        "has_photo": {
+          "type": "boolean",
+          "description": "True when the user set their own photo."
+        },
+        "photo_updated_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "is_prefilled": {
+          "type": "boolean",
+          "description": "True before the first save: names come from the Google sign-in."
+        },
+        "row_version": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "0 before the first save."
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "display_name",
+        "full_name",
+        "job_title",
+        "department",
+        "phone",
+        "location",
+        "bio",
+        "email",
+        "provider",
+        "last_sign_in_at",
+        "google_picture_url",
+        "has_photo",
+        "photo_updated_at",
+        "is_prefilled",
+        "row_version",
+        "updated_at"
+      ],
+      "description": "The acting user's own profile. Display only; it never grants anything."
+    },
+    "UserProfilePatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "row_version": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The row_version you read (0 before the first save); stale writes return 409."
+        },
+        "display_name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 80
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Up to 80 characters; blank or null clears it."
+        },
+        "full_name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 120
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Up to 120 characters; blank or null clears it."
+        },
+        "job_title": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 80
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Up to 80 characters; blank or null clears it."
+        },
+        "department": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 80
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Up to 80 characters; blank or null clears it."
+        },
+        "phone": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 40
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Up to 40 characters; blank or null clears it."
+        },
+        "location": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 80
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Up to 80 characters; blank or null clears it."
+        },
+        "bio": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 600
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Up to 600 characters; blank or null clears it."
+        },
+        "remove_photo": {
+          "type": "boolean",
+          "const": true,
+          "description": "Remove the photo the user set (the Google picture shows again)."
+        }
+      },
+      "required": [
+        "row_version"
+      ],
+      "minProperties": 2,
+      "description": "Change any of the own profile fields. Phone: digits, spaces and + ( ) . / - only."
+    },
+    "UserProfilePhotoInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "row_version": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The row_version you read (0 before the first save)."
+        },
+        "image_base64": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 2796208,
+          "pattern": "^[A-Za-z0-9+/]+={0,2}$",
+          "description": "A PNG, JPEG or WebP image up to 2 MB, base64. It is cropped to a centred square and stored as a 512 px WebP."
+        }
+      },
+      "required": [
+        "row_version",
+        "image_base64"
+      ],
+      "description": "Set the acting user's own profile photo."
     }
   }
 }

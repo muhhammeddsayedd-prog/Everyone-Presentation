@@ -1133,6 +1133,34 @@
           "http_source": "apps/web/lib/copies-http.ts"
         }
       ]
+    },
+    {
+      "id": "user-profile",
+      "label": "The signed-in user's own profile (names, work details, photo)",
+      "ui_sources": [
+        "apps/web/components/profile/ProfileView.tsx",
+        "apps/web/components/shell/ProfileMenu.tsx"
+      ],
+      "operations": [
+        {
+          "operation": "get_my_profile",
+          "domain_symbol": "getUserProfile",
+          "domain_source": "packages/central/src/user-profile.ts",
+          "http_source": "apps/web/lib/user-profile-http.ts"
+        },
+        {
+          "operation": "update_my_profile",
+          "domain_symbol": "updateUserProfile",
+          "domain_source": "packages/central/src/user-profile.ts",
+          "http_source": "apps/web/lib/user-profile-http.ts"
+        },
+        {
+          "operation": "set_my_profile_photo",
+          "domain_symbol": "setUserProfilePhoto",
+          "domain_source": "packages/central/src/user-profile.ts",
+          "http_source": "apps/web/lib/user-profile-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {
