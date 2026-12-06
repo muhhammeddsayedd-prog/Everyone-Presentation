@@ -47,3 +47,10 @@
 - D: is nearly full; 1.5 GB was free after `npm ci` here.
 - The owner approved deleting `node_modules` in EPS-c13-connect, EPS-c11-slides, EPS-c13-theme and EPS-c13-connect-release. Another session (cycle13/cast-audit) reinstalled in EPS-c13-connect; leave it alone.
 - After any contract change, rerun `build_claude_skills_reference.py`, then `check-claude-skills.mjs`, then `package_claude_skills.py`.
+
+## Release 2 — all cycle 13 lines to production (2026-12-06, owner: "commit, merge, push and deploy all")
+- `cycle13/mcp-bugfix` (22ba9e1f: EPS-01..10 fixes, m61 slides name only, capability prechecks) fast-forwarded into `cycle13/mcp-journey` and `cycle13/claude-skills`; every cycle13 branch is now contained in mcp-journey. Pushed: mcp-journey, claude-skills, mcp-bugfix (new on origin), cast-audit.
+- Production web: dpl_44rU4hwH4Fb5hB24omQ8AqsSJ9LS (pilot-22iblcnbv) built with EPS_BUILD_SHA 22ba9e1f. Rollback: `vercel alias set everyone-presentation-pilot-khnuc0zp6-muhammed-abdelrahman.vercel.app everyone-presentation-pilot.vercel.app` (dpl_JBRGSrCn). Stage receipt 2026-12-06T15-54-41-112Z-6a37b50c (714 files, 0 private hits; private copies deleted).
+- Smoke: / 307, /projects and /api/session 200, /api/v1/capabilities 401, PRM 200, /mcp 401 with resource_metadata; signed-in find_project + find_people (no role) on Test Ammar OK.
+- Staging/slides already run the same code (1f3109c6); not redeployed. DB unchanged (history 105).
+- NOT released: worker (EPS-01 review_fit fix). Docker engine still unresponsive (docker version timed out); D: has 9.1 GB free now. Next: restart Docker Desktop, then the worker release recipe.
