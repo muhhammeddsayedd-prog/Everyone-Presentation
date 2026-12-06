@@ -119,3 +119,15 @@ test('duplicate authorization query selectors are rejected before a provider req
   await expect(page.getByRole('region').getByRole('alert')).toContainText('This connection request is unavailable.');
   expect(calls).toEqual(0);
 });
+
+test('a connector added without the Client ID gets the fix, with each site ID to copy', async ({ page }) => {
+  await page.route('**/api/oauth/authorization', route => route.fulfill({ status: 409, json: { error: { code: 'OAUTH_AUTHORIZATION_NOT_CONSENTABLE' } } }));
+  await page.goto(`/oauth/consent?authorization_id=${authorizationId}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Add the Client ID in Claude' })).toBeVisible();
+  const ids = page.getByRole('list', { name: 'Client ID for each site' });
+  await expect(ids.getByRole('listitem')).toHaveCount(3);
+  await expect(ids).toContainText('f35e9c7f-1521-49da-b76c-11a04f6ec130');
+  await expect(page.getByRole('button', { name: 'Copy the Slides Client ID' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve connection' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Check authorization status' })).toHaveCount(0);
+});

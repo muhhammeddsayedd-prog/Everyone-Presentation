@@ -44,7 +44,10 @@ test('coordination tracing identifies RPC permission, native guard and schema-ca
     const logs: unknown[] = [];
     const coordinator = createOAuthConsentCoordinator(clientFor({ status: failure.status, data: null, error: failure.error }), resource,
       { traceId, approvedClientIds: [clientId], log: value => logs.push(value) });
-    await assert.rejects(coordinator.claim({ authorizationId, action: 'details', requestId }), rejection);
+    // AUTHORIZATION_UNAVAILABLE on the first read means "not consentable here" (a connector without the Client ID).
+    await assert.rejects(coordinator.claim({ authorizationId, action: 'details', requestId }), failure.message === 'AUTHORIZATION_UNAVAILABLE'
+      ? (error: { code?: string; details?: unknown }) => error.code === 'OAUTH_AUTHORIZATION_NOT_CONSENTABLE' && !JSON.stringify(error.details ?? {}).includes('private-')
+      : rejection);
     assert.deepEqual(logs, [{ event: 'eps.oauth.coordination_response', trace_id: traceId, operation: 'claim', action: 'details',
       status: failure.status, phase: 'provider_error', code: failure.code, ...(failure.message ? { message: failure.message } : {}) }]);
     assert.ok(!JSON.stringify(logs).includes('private-'));

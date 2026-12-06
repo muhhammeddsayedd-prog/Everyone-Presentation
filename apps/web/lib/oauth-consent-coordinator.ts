@@ -54,6 +54,13 @@ function trace(options: TraceOptions | undefined, context: CoordinationContext, 
 }
 
 const REFUSED = Symbol('refused');
+const NOT_CONSENTABLE = Symbol('not-consentable');
+/** Every resource refused a first `details` read with AUTHORIZATION_UNAVAILABLE: the request exists in no consentable
+ * form here — almost always a connector added without the Studio's OAuth Client ID (Claude then registers its own,
+ * unbound client), or an expired request. Only a code; no provider detail is passed on. */
+function notConsentable(): never {
+  throw new DomainError('OAUTH_AUTHORIZATION_NOT_CONSENTABLE', 'This connection request cannot be approved by the Studio. Add the connector again with the Studio OAuth Client ID, then connect.', 409);
+}
 
 /** Uses the same verified browser client as the provider; no privileged credential. `resource` may list this host's
  * resource first and then delegated hosts' resources: a database refusal (the client is not bound to that resource, or
@@ -70,18 +77,25 @@ export function createOAuthConsentCoordinator(client: Pick<SupabaseClient, 'rpc'
       return unavailable();
     }
     if (!object(result)) { trace(options, context, 'response_unrecognized', null); return unavailable(); }
-    if (result.error) { trace(options, context, 'provider_error', status(result.status), undefined, result.error); return REFUSED; }
+    if (result.error) {
+      trace(options, context, 'provider_error', status(result.status), undefined, result.error);
+      return object(result.error) && result.error.code === '22023' && result.error.message === 'OAUTH_CONSENT_AUTHORIZATION_UNAVAILABLE'
+        ? NOT_CONSENTABLE : REFUSED;
+    }
     const recognized = object(result.data) && closed(result.data, ['claim_id', 'state', 'binding']) && member(result.data.state, STATES);
     trace(options, context, recognized ? 'success' : 'response_unrecognized', status(result.status), result.data);
     // The domain still validates the closed envelope and authoritative binding.
     return result.data;
   }
   async function invoke(name: string, input: (resource: string) => Record<string, string>, context: CoordinationContext): Promise<unknown> {
+    let everyRefusalUnconsentable = true;
     for (const candidate of resources) {
       const data = await attempt(name, input(candidate), context);
-      if (data !== REFUSED) return data;
+      if (data === NOT_CONSENTABLE) continue;
+      if (data === REFUSED) { everyRefusalUnconsentable = false; continue; }
+      return data;
     }
-    return unavailable();
+    return everyRefusalUnconsentable && context.operation === 'claim' && context.action === 'details' ? notConsentable() : unavailable();
   }
   return {
     claim: input => invoke('eps_oauth_consent_claim', candidate => ({ p_authorization_id: input.authorizationId, p_resource: candidate,

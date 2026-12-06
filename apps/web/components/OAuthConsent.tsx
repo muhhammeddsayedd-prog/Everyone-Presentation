@@ -38,6 +38,20 @@ function clientLabel(name: string) {
   return short.length > 0 && short.length <= 40 ? short : name.trim();
 }
 
+/** Public client IDs (docs/CLAUDE_CONNECTOR_SETUP.md); every connection is approved on this one page. */
+const CONNECTOR_SITES = [
+  { label: 'Production', id: 'b5c75c25-bda1-41a4-a0bd-d4d139e26931' },
+  { label: 'Staging', id: '423a9ddf-46a7-4915-a3c8-6be5d8eaf966' },
+  { label: 'Slides', id: 'f35e9c7f-1521-49da-b76c-11a04f6ec130' },
+] as const;
+
+function CopyButton({ value, label }: { value: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  return <button type="button" className="si-copy" aria-label={label} onClick={() => {
+    void navigator.clipboard?.writeText(value).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1600); }).catch(() => undefined);
+  }}><Icon name={copied ? 'check' : 'copy'} /><span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span></button>;
+}
+
 /** Claude's connection page (Supabase's OAuth consent URL), on the same signed-out stage as the app sign-in: Google
  * sign-in that returns here, then one approval. Every state stays in the one box, so the dots keep running. */
 // A failed Google return (?auth=failed) is announced by GoogleSignInBody's own alert.
@@ -50,6 +64,7 @@ export function OAuthConsent({ authorizationId }: { authorizationId: string | nu
   const [returning, setReturning] = useState(false);
   const [error, setError] = useState('');
   const [uncertain, setUncertain] = useState(false);
+  const [unbound, setUnbound] = useState(false);
   const sequence = useRef(0);
   const apply = useCallback((data: OAuthConsentView) => {
     if (data.state === 'redirect') { setReturning(true); window.location.assign(data.redirect_url); return; }
@@ -65,6 +80,7 @@ export function OAuthConsent({ authorizationId }: { authorizationId: string | nu
     } catch (reason) {
       if (signal?.aborted || current !== sequence.current) return;
       if (reason instanceof ConsentRequestError && reason.status === 401) setSignedOut(true);
+      else if (reason instanceof ConsentRequestError && reason.code === 'OAUTH_AUTHORIZATION_NOT_CONSENTABLE') setUnbound(true);
       else setError(message(reason));
     } finally { if (!signal?.aborted && current === sequence.current) setLoading(false); }
   }, [authorizationId, apply]);
@@ -87,11 +103,23 @@ export function OAuthConsent({ authorizationId }: { authorizationId: string | nu
 
   const consent = view?.state === 'consent' ? view : null;
   const client = consent ? clientLabel(consent.client.name) : 'Claude';
-  const stateKey = !authorizationId ? 'missing' : returning ? 'returning' : loading ? 'loading' : signedOut ? 'sign-in' : consent ? 'consent' : 'status';
+  const stateKey = !authorizationId ? 'missing' : unbound && !loading ? 'unbound' : returning ? 'returning' : loading ? 'loading' : signedOut ? 'sign-in' : consent ? 'consent' : 'status';
   const retry = Boolean(authorizationId && !loading && !busy && !signedOut && !returning && (uncertain || error));
 
   return <SignInStage stateKey={stateKey} labelledBy="session-title" busy={Boolean(busy) || loading || leaving || returning}>
-    {stateKey === 'sign-in' ? <>
+    {stateKey === 'unbound' ? <>
+      <p className="si-kicker"><Icon name="link" />Connect Claude</p>
+      <h1 id="session-title" className="si-title si-title-sm">Add the <GradientText colors={BRAND_GRADIENT} animationSpeed={6}>Client ID</GradientText> in Claude</h1>
+      <p className="si-sub">This connector was added without the Studio’s OAuth Client ID, so the Studio can’t approve it.</p>
+      <ol className="si-steps">
+        <li>In Claude, open <strong>Settings → Connectors</strong> and remove this connector.</li>
+        <li>Add it again: paste the URL, open <strong>Advanced settings</strong> and paste the Client ID for that site.</li>
+        <li>Choose <strong>Connect</strong>.</li>
+      </ol>
+      <ul className="si-ids" aria-label="Client ID for each site">
+        {CONNECTOR_SITES.map(site => <li key={site.id}><span><small>{site.label}</small><code>{site.id}</code></span><CopyButton value={site.id} label={`Copy the ${site.label} Client ID`} /></li>)}
+      </ul>
+    </> : stateKey === 'sign-in' ? <>
       <p className="si-kicker"><Icon name="link" />Connect Claude</p>
       <GoogleSignInBody next={`/oauth/consent?authorization_id=${authorizationId}`} onLeaving={setLeaving}
         sub="Continue with your everyone.film Google account to connect Claude." />
@@ -124,8 +152,8 @@ export function OAuthConsent({ authorizationId }: { authorizationId: string | nu
       {stateKey === 'loading' && <p className="si-status" role="status"><span className="si-spin" aria-hidden="true" />Checking the connection request…</p>}
       {stateKey === 'returning' && <p className="si-status" role="status"><span className="si-spin" aria-hidden="true" />You can close this tab if Claude doesn’t open.</p>}
     </>}
-    {stateKey !== 'sign-in' && stateKey !== 'missing' && uncertain && <p className="si-sub" role="status">Your answer couldn’t be confirmed. Check the status; this page won’t send it twice.</p>}
-    {stateKey !== 'sign-in' && stateKey !== 'missing' && error && <p className="si-error" role="alert">{error}</p>}
+    {!['sign-in', 'missing', 'unbound'].includes(stateKey) && uncertain && <p className="si-sub" role="status">Your answer couldn’t be confirmed. Check the status; this page won’t send it twice.</p>}
+    {!['sign-in', 'missing', 'unbound'].includes(stateKey) && error && <p className="si-error" role="alert">{error}</p>}
     {retry && <button type="button" className="si-ghost" onClick={() => { setLoading(true); setError(''); void inspect(); }}>Check authorization status</button>}
   </SignInStage>;
 }
