@@ -14,11 +14,16 @@ async function readInput(request: Request) {
   catch { throw new DomainError('VALIDATION_FAILED', 'Use a bounded JSON authorization request.', 400); }
 }
 export async function handleOAuthConsentRequest(request: Request, dependencies: { config: OAuthConsentConfig;
-  getBrowserContext(request: Request): Promise<OAuthBrowserIdentity & { provider: OAuthConsentProvider; coordinator: OAuthConsentCoordinator }> }): Promise<Response> {
+  getBrowserContext(request: Request): Promise<OAuthBrowserIdentity & { provider: OAuthConsentProvider; coordinator: OAuthConsentCoordinator;
+    /** False when the account holds no Studio capability: its delegated session could never validate. */
+    hasStudioAccess?(): Promise<boolean> }> }): Promise<Response> {
   try {
     browserOnly(request, dependencies.config);
     const input = parseOAuthConsentInput(await readInput(request));
     const identity = await dependencies.getBrowserContext(request);
+    if (identity.hasStudioAccess && !await identity.hasStudioAccess()) {
+      throw new DomainError('STUDIO_ACCESS_REQUIRED', 'Your Everyone account has no Presentation Studio access yet. Ask a Studio administrator to add you, then connect again.', 403);
+    }
     const value = input.action === 'details' ? await inspectOAuthAuthorization(identity.provider, input.authorization_id, identity, dependencies.config, identity.coordinator, input.request_id)
       : await decideOAuthAuthorization(identity.provider, input.authorization_id, input.action, identity, dependencies.config, identity.coordinator, input.request_id);
     return json(value, input.request_id, value.state === 'uncertain' ? 202 : 200);

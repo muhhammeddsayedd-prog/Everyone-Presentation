@@ -49,15 +49,18 @@ function redirect(value: unknown, authorizationId: string, expectedBase: string,
   }
   catch { return providerInvalid(); }
 }
+/** Claude's hosted surfaces append offline_access because the central issuer advertises it (m56). Nothing else. */
+export const CONSENT_SCOPES = ['openid', 'openid offline_access', 'offline_access openid'] as const;
+const consentScope = (value: unknown): value is (typeof CONSENT_SCOPES)[number] => typeof value === 'string' && (CONSENT_SCOPES as readonly string[]).includes(value);
 interface Binding {
-  authorization_id: string; client: Record<string, unknown>; redirect_uri: string; scope: 'openid';
+  authorization_id: string; client: Record<string, unknown>; redirect_uri: string; scope: (typeof CONSENT_SCOPES)[number];
   user_id: string | null; status: string; expires_at: string;
 }
 function binding(value: unknown, authorizationId: string, identity: OAuthBrowserIdentity, config: OAuthConsentConfig): Binding {
   if (!object(value) || !closed(value, ['authorization_id', 'client', 'redirect_uri', 'scope', 'user_id', 'status', 'expires_at'])
     || value.authorization_id !== authorizationId || !clientDetails(value.client) || typeof value.client.id !== 'string'
     || !OAUTH_UUID.test(value.client.id) || !config.approvedClientIds.includes(value.client.id)
-    || !text(value.client.name, 200) || !value.client.name.trim() || value.scope !== 'openid'
+    || !text(value.client.name, 200) || !value.client.name.trim() || !consentScope(value.scope)
     || !(value.user_id === null || value.user_id === identity.principalId) || typeof value.status !== 'string'
     || typeof value.expires_at !== 'string' || !Number.isFinite(Date.parse(value.expires_at)) || Date.parse(value.expires_at) <= Date.now()) return providerInvalid();
   try { safeOAuthRedirect(value.redirect_uri); } catch { return providerInvalid(); }
@@ -86,7 +89,7 @@ function consent(value: Record<string, unknown>, authorizationId: string, identi
     || value.client.id !== context.client.id || value.client.name !== context.client.name || !text(value.client.name, 200) || !value.client.name.trim()
     || !object(value.user) || !closed(value.user, ['id', 'email']) || value.user.id !== identity.principalId
     || typeof value.user.email !== 'string' || value.user.email.length > 254 || /\p{Cc}/u.test(value.user.email)
-    || value.scope !== 'openid') return providerInvalid();
+    || value.scope !== context.scope) return providerInvalid();
   let callback: string, website: string | null = null;
   const uri = Object.hasOwn(value.client, 'uri') ? value.client.uri : null;
   const logoUri = Object.hasOwn(value.client, 'logo_uri') ? value.client.logo_uri : null;
@@ -98,7 +101,7 @@ function consent(value: Record<string, unknown>, authorizationId: string, identi
     if (!(typeof logoUri === 'string' || logoUri === null) || typeof logoUri === 'string' && logoUri.length > 2048) return providerInvalid();
   } catch { return providerInvalid(); }
   const view: OAuthConsentView = { state: 'consent', authorization_id: authorizationId,
-    client: { id: value.client.id, name: value.client.name, website }, account_email: identity.email, scopes: ['openid'] };
+    client: { id: value.client.id, name: value.client.name, website }, account_email: identity.email, scopes: context.scope === 'openid' ? ['openid'] : ['offline_access', 'openid'] };
   return view;
 }
 async function finish(coordinator: OAuthConsentCoordinator, authorizationId: string, claimId: string, outcome: 'consent_ready' | 'redirect',

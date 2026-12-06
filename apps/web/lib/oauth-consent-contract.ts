@@ -9,7 +9,7 @@ export function parseOAuthConsentQuery(query: Record<string, string | string[] |
   return { authorizationId: valid ? query.authorization_id as string : null, callbackFailed: query.auth === 'failed' };
 }
 export type OAuthConsentView =
-  | { state: 'consent'; authorization_id: string; client: { id: string; name: string; website: string | null }; account_email: string | null; scopes: ['openid'] }
+  | { state: 'consent'; authorization_id: string; client: { id: string; name: string; website: string | null }; account_email: string | null; scopes: ['openid'] | ['offline_access', 'openid'] }
   | { state: 'redirect'; authorization_id: string; redirect_url: string }
   | { state: 'uncertain'; authorization_id: string }
   | { state: 'sign_in_sent'; authorization_id: string };
@@ -46,6 +46,7 @@ export function parseOAuthConsentEnvelope(value: unknown, requestId: string): OA
     && typeof data.client.name === 'string' && data.client.name.length > 0 && data.client.name.length <= 200
     && (data.client.website === null || typeof data.client.website === 'string' && new URL(safeOAuthRedirect(data.client.website + '/')).origin === data.client.website)
     && (data.account_email === null || typeof data.account_email === 'string' && data.account_email.length <= 254)
-    && Array.isArray(data.scopes) && data.scopes.length === 1 && data.scopes[0] === 'openid') return data as OAuthConsentView;
+    && Array.isArray(data.scopes) && (data.scopes.length === 1 && data.scopes[0] === 'openid'
+      || data.scopes.length === 2 && data.scopes[0] === 'offline_access' && data.scopes[1] === 'openid')) return data as OAuthConsentView;
   return invalid();
 }
