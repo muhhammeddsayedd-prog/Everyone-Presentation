@@ -22,7 +22,7 @@ const chapters = CONNECT_VIDEO.available ? CONNECT_VIDEO.chapters : [];
 export function ConnectClaudeGuide({ onConnected, onPrompts }: { onConnected: () => void; onPrompts: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [active, setActive] = useState<ConnectStep | null>(null);
-  // Rendered only in the browser, after the project has loaded, so the origin is known.
+  // Always the production endpoint the claude.ai client is bound to, whichever host shows this page.
   const url = connectorUrl();
   const chapterAt = (step: ConnectStep) => chapters.find(chapter => chapter.step === step)?.at;
 

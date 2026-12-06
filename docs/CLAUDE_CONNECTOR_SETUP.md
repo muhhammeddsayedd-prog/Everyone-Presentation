@@ -2,14 +2,14 @@
 
 For: the Claude organization owner (once), then every Everyone employee (one click each).
 
-In the Studio, the same steps are in the app: on a new project choose **Build it with Claude**, then **Claude is not connected yet** (`/projects/:id/start?step=claude&claude=setup`). The page shows this deployment's own server URL and the client ID, each with a copy button.
+In the Studio, the same steps are in the app: on a new project choose **Build it with Claude**, then **Claude is not connected yet** (`/projects/:id/start?step=claude&claude=setup`). The page shows the production server URL and the client ID, each with a copy button.
 
 ## 0. Individual Claude account (Pro or Max) — add the connector yourself
 
 This is how the Studio is tested now (owner, 2026-12-06).
 
 1. In Claude, open **Settings → Connectors** and choose **Add custom connector**.
-2. Fill in the same fields as in the table in section 1: Name, Remote MCP server URL (this deployment's origin + `/mcp`), and **Advanced settings → OAuth Client ID**. Leave the secret empty.
+2. Fill in the same fields as in the table in section 1: Name, Remote MCP server URL (always `https://everyone-presentation-pilot.vercel.app/mcp`, also when you opened the guide on staging or slides), and **Advanced settings → OAuth Client ID**. Leave the secret empty.
 3. Choose **Connect**, then follow section 2 from step 2.
 
 ## 1. Organization owner — add the connector once
