@@ -649,3 +649,12 @@ Owner spec pasted 2026-12-05 (after the post-build audit); plan approved the sam
 - claude.ai, Desktop and mobile connect through one pre-registered public PKCE client (`b5c75c25…`, redirect `https://claude.ai/api/mcp/auth_callback`), which the org owner adds in Claude's organization connector settings. No dynamic registration for Studio.
 - Consent accepts exactly `openid` or `openid offline_access`, so Claude can keep a refreshable connection. `openid` stays mandatory in every token and session check.
 - Accounts without any Studio capability are refused at consent with a clear message, instead of at every MCP call.
+
+## 2026-12-06 Cycle 13 — MCP journey layer, phases 3–6
+- Journey tools compose existing operations through the shared dispatcher (`journeyContext`): each step is input-checked, capability-gated and output-validated. There are no separate business rules for MCP. The same operations are served on `/api/v1`.
+- Default toolset: journey tools plus `find_operations`, `read_operation` and `run_operation`. `X-EPS-Toolset: full` lists every operation. `MCP_DEFAULT_TOOLSET=full` restores the old default.
+- Journey tools leave their output schema out of tools/list. Results stay validated server-side, and clients cannot cache a schema that later rejects an added field.
+- Download links are Studio pages bound to the signed-in session, with no HMAC token and no new secret. Only people with access can download.
+- Link imports run in the web function (tapes up to 100 MB) with pinned-DNS SSRF guards. Larger tapes use the upload page.
+- `generate_version` stays in the full toolset (the default never shows it). Only `package_presentation` left MCP.
+- Rate limits are per account and per instance: API 1200/min, MCP 300/min.

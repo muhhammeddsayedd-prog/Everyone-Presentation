@@ -1,5 +1,11 @@
 # Everyone Presentation Studio - current English-output rollout
 
+## Cycle 13 — MCP journey layer, phases 1–6: Claude-first MCP (2026-12-06, branch cycle13/mcp-journey, local only)
+- Status: **released to production** (owner approved all phases). Production dpl_7YnNpYif (pilot-hkwbj4827); live DB history 100 (m52, m55, m56); claude.ai OAuth client b5c75c25 bound.
+- Default MCP toolset: 22 tools, 24.1 KB (was 151 tools, 575 KB). Journey reads and writes, images (contact sheets, portraits), export with download links, import from shared links, escape hatch to all 171 operations.
+- Evidence: unit 786/786; contracts 13/13; jobs 19/19; integrations 95/96 (pre-existing); worker 320 + 8 skipped; central 230/230; parity PASS incl. routing.
+- Pending: owner adds the org connector and runs the claude.ai journey; UI step ports; error-code merge; list paging; worker tape import. Handoffs: tracking/handoffs/2026-12-06-cycle13-mcp-journey-phase{0..6}.md.
+
 ## Cycle 13 — MCP journey layer, phase 0: safety net (2026-12-06, branch cycle13/mcp-journey)
 - Status: implemented_local (not pushed, not deployed). Plan approved: docs/mcp-journey-layer-plan.md. Commits 7b2b3b3c, b57c2ff6, 52002956, 7f49d846 and the tracking commit.
 - Evidence: every tool through the official MCP client (150; 148 reach a service, 2 answered by the handler); parity PASS incl. routing; unit 741/741 (the auth-sign-in failure is fixed by the CSS hook); contracts 13/13; jobs 19/19; integrations 95/96 (pre-existing); worker 320 + 8 skipped; central 230/230; tsc clean. The e2e casting-retirement and role-order specs fail identically on the untouched base (stale fixture).
