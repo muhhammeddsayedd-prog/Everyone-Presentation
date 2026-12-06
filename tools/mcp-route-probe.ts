@@ -26,6 +26,7 @@ const OTHER_ID = '20000000-0000-4000-8000-000000000002';
 const PNG_1X1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 export const INPUT_OVERRIDES: Record<string, Record<string, unknown>> = {
   contact_sheet: { candidate_ids: [ID] },
+  check_export: { version_id: ID },
   start_presentation: { body: { name: 'Synthetic project' }, idempotency_key: 'k'.repeat(20) },
   organise_slides: { workspace_id: ID, body: { hide_slot_ids: [OTHER_ID] }, idempotency_key: 'k'.repeat(20) },
   share_with_client: { workspace_id: ID, body: { lane: 'selection' }, idempotency_key: 'k'.repeat(20) },

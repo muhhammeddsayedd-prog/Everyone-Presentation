@@ -50002,6 +50002,594 @@
         "idempotentHint": true,
         "openWorldHint": false
       }
+    },
+    {
+      "name": "export",
+      "title": "Export",
+      "toolset": "journey",
+      "description": "Download a lane at any time as PDF, PowerPoint or Keynote (lane defaults to selection, format to pdf). Measures and renders when needed, reuses what is already rendered, and answers a download link to give the person (it opens for anyone signed in to Studio who may see the project). If it says pending, wait_for_job, then call export again with the same key.",
+      "operationId": "export",
+      "http": {
+        "method": "POST",
+        "path": "/workspaces/{workspace_id}/exports"
+      },
+      "capability": "presentations.generate",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "body": {
+            "$ref": "#/$defs/ExportInput"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "Reuse it to retry the same change safely."
+          }
+        },
+        "required": [
+          "workspace_id",
+          "body",
+          "idempotency_key"
+        ],
+        "$defs": {
+          "ExportInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "lane": {
+                "type": "string",
+                "enum": [
+                  "shortlist",
+                  "selection",
+                  "final"
+                ]
+              },
+              "format": {
+                "type": "string",
+                "enum": [
+                  "pdf",
+                  "pptx",
+                  "keynote"
+                ],
+                "default": "pdf"
+              }
+            }
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/JourneyWriteResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "JourneyWriteResult": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "summary",
+              "next_actions"
+            ],
+            "properties": {
+              "summary": {
+                "type": "string"
+              },
+              "next_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NextAction"
+                }
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "description": "What changed, in words, plus ready-to-send next steps. status needs_confirmation means nothing destructive was applied yet."
+          },
+          "NextAction": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "arguments",
+              "why"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "object"
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "description": "A suggested next call. Arguments are ready to send; add text or keys the why mentions."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "check_export",
+      "title": "Check an export",
+      "toolset": "journey",
+      "description": "What the client will see in an exported version: slide by slide (person, role, fields), people without a picture, whether the presentation changed since, and the slides' pictures as one image. Give version_id, or workspace_id with a lane for its latest export.",
+      "operationId": "check_export",
+      "http": {
+        "method": "GET",
+        "path": "/export-checks"
+      },
+      "capability": "workspaces.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "workspace_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "lane": {
+            "type": "string",
+            "enum": [
+              "shortlist",
+              "selection",
+              "final"
+            ]
+          },
+          "pictures": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/CheckExportResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "CheckExportResult": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "summary",
+              "next_actions",
+              "version",
+              "slides",
+              "image"
+            ],
+            "properties": {
+              "summary": {
+                "type": "string"
+              },
+              "next_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NextAction"
+                }
+              },
+              "version": {
+                "type": "object"
+              },
+              "up_to_date": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "slides": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "missing_pictures": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "current_issues": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "legend": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "image": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/JourneyImage"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "JourneyImage": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "mime_type",
+              "width",
+              "height",
+              "bytes",
+              "caption"
+            ],
+            "properties": {
+              "mime_type": {
+                "type": "string",
+                "enum": [
+                  "image/jpeg"
+                ]
+              },
+              "base64": {
+                "type": "string",
+                "description": "Image bytes over HTTP. MCP sends the image as an image content block instead."
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "bytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "caption": {
+                "type": "string"
+              }
+            }
+          },
+          "NextAction": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "arguments",
+              "why"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "object"
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "description": "A suggested next call. Arguments are ready to send; add text or keys the why mentions."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "bring_in_file",
+      "title": "Bring in a file",
+      "toolset": "journey",
+      "description": "Import a file someone shared by link: a breakdown (PDF, Word, text; then read into roles), a client or agency logo, a tape (scanned into a person, up to 100 MB), or a supporting file for a person. Files attached in this chat cannot be sent here: ask for a Google Drive or Dropbox link, or leave out link to get the Studio upload page.",
+      "operationId": "bring_in_file",
+      "http": {
+        "method": "POST",
+        "path": "/workspaces/{workspace_id}/files"
+      },
+      "capability": "workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "body": {
+            "$ref": "#/$defs/BringInFileInput"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "Reuse it to retry the same change safely."
+          }
+        },
+        "required": [
+          "workspace_id",
+          "body",
+          "idempotency_key"
+        ],
+        "$defs": {
+          "BringInFileInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "breakdown",
+                  "logo",
+                  "agency_logo",
+                  "video",
+                  "supporting_file"
+                ]
+              },
+              "link": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 2048,
+                "description": "A Google Drive (\"anyone with the link\"), Dropbox or public https link to the file. Leave out to get the upload page instead."
+              },
+              "candidate_id": {
+                "$ref": "#/$defs/Id",
+                "description": "The person a tape or supporting file belongs to (a tape without it becomes a new person)."
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/JourneyWriteResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "JourneyWriteResult": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "summary",
+              "next_actions"
+            ],
+            "properties": {
+              "summary": {
+                "type": "string"
+              },
+              "next_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NextAction"
+                }
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "description": "What changed, in words, plus ready-to-send next steps. status needs_confirmation means nothing destructive was applied yet."
+          },
+          "NextAction": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "arguments",
+              "why"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "object"
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "description": "A suggested next call. Arguments are ready to send; add text or keys the why mentions."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
     }
   ],
   "excluded_operations": [

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "3646e829e95b536a409733e3cdf4529f2f8e408e21f0196e7a203e80d1624bc1",
+  "x-source-sha256": "3329e458e772a24b7449621aac9f59c5039a171a0524a31c090518cfe694b08b",
   "$defs": {
     "Id": {
       "type": "string",
@@ -16384,6 +16384,127 @@
       "required": [
         "assignment_id"
       ]
+    },
+    "ExportInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lane": {
+          "type": "string",
+          "enum": [
+            "shortlist",
+            "selection",
+            "final"
+          ]
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "pdf",
+            "pptx",
+            "keynote"
+          ],
+          "default": "pdf"
+        }
+      }
+    },
+    "BringInFileInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "breakdown",
+            "logo",
+            "agency_logo",
+            "video",
+            "supporting_file"
+          ]
+        },
+        "link": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 2048,
+          "description": "A Google Drive (\"anyone with the link\"), Dropbox or public https link to the file. Leave out to get the upload page instead."
+        },
+        "candidate_id": {
+          "$ref": "#/$defs/Id",
+          "description": "The person a tape or supporting file belongs to (a tape without it becomes a new person)."
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "CheckExportResult": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "summary",
+        "next_actions",
+        "version",
+        "slides",
+        "image"
+      ],
+      "properties": {
+        "summary": {
+          "type": "string"
+        },
+        "next_actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NextAction"
+          }
+        },
+        "version": {
+          "type": "object"
+        },
+        "up_to_date": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "slides": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "missing_pictures": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "current_issues": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "legend": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "image": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JourneyImage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
     }
   }
 }

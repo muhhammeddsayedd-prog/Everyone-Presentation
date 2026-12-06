@@ -54,6 +54,8 @@ import { getProjectFoldersService } from '../../../../lib/project-folders';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// Exports wait for a render and link imports download a file; 180 s stays inside a connector's 240 s tool timeout.
+export const maxDuration = 180;
 type Context = { params: Promise<{ segments: string[] }> };
 
 /** Frame and logo images are immutable per asset id (a new picture is a new asset), so the signed-in browser may keep

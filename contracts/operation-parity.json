@@ -1303,6 +1303,33 @@
           "http_source": "apps/web/lib/journey-http.ts"
         }
       ]
+    },
+    {
+      "id": "journey-files-export",
+      "label": "Journey files and export for Claude (export, check an export, import a shared file)",
+      "ui_sources": [
+        "apps/web/lib/journey-http.ts"
+      ],
+      "operations": [
+        {
+          "operation": "export",
+          "domain_symbol": "exportPresentation",
+          "domain_source": "apps/web/lib/journey/export.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        },
+        {
+          "operation": "check_export",
+          "domain_symbol": "checkExport",
+          "domain_source": "apps/web/lib/journey/export.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        },
+        {
+          "operation": "bring_in_file",
+          "domain_symbol": "bringInFile",
+          "domain_source": "apps/web/lib/journey/files.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {

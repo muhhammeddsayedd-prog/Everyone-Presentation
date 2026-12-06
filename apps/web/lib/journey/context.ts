@@ -13,7 +13,22 @@ export interface ImagePorts {
   /** Extracted frame (or other image media) bytes. */
   media(assetId: string): Promise<Uint8Array>;
 }
-export interface JourneyContext { call: OperationCall; images: ImagePorts; sleep?(ms: number): Promise<void>; now?(): number }
+export type ExportFormat = 'pdf' | 'pptx' | 'keynote';
+export interface PackageState { state: 'measuring' | 'rendering' | 'ready' | 'blocked' | 'failed'; series_id: string; version_id: string | null; version_no: number | null;
+  job_id: string | null; download: { filename: string } | null; blocking: { code: string; message: string; entity_id: string | null }[] }
+export interface JourneyContext { call: OperationCall; images: ImagePorts; sleep?(ms: number): Promise<void>; now?(): number;
+  /** The Download dialog's packaging step (lib/package-http.ts packagePresentation), shared, not copied. */
+  packageLane?(seriesId: string, format: ExportFormat, idempotencyKey: string): Promise<PackageState>;
+  /** Absolute app origin, for links a person clicks (download pages). */
+  appOrigin?: string;
+  /** Moving file bytes: fetch a shared link safely, then send the bytes to an upload session's storage target. */
+  files?: FilePorts }
+export interface UploadTarget { id: string; asset_id: string; protocol: string; upload_url: string | null; upload_headers: Record<string, string>; [key: string]: unknown }
+export interface FilePorts {
+  fetch(link: string, maxBytes: number): Promise<{ bytes: Uint8Array; mimeType: string; filename: string; sourceHost: string }>;
+  put(session: UploadTarget, bytes: Uint8Array, mimeType: string): Promise<void>;
+  tus(session: UploadTarget, bytes: Uint8Array): Promise<void>;
+}
 export interface NextAction { tool: string; arguments: Record<string, unknown>; why: string }
 
 /** Reads every page of a list operation, up to `maxRows`. */

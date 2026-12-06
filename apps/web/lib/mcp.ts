@@ -25,6 +25,12 @@ import { serverInfo } from './server-info';
 import { checkMcpSuccess, outputCheckMode, type McpContractWarning } from './mcp-output-validation';
 import { handleJourneyRequest, isJourneyRoute } from './journey-http';
 import { META_TOOL_NAMES, META_TOOLS, operationScore } from './mcp-meta';
+import { packagePresentation } from './package-http';
+import { fetchRemoteFile } from './remote-fetch';
+import { transferTus } from './resumable-transfer';
+import { readCentralConfig } from '@eps/central';
+import type { UploadSession } from '@eps/domain';
+import { readRuntimeConfig } from './config';
 import type { JourneyContext, OperationResult } from './journey/context';
 import { mcpErrorText } from './mcp-error-text';
 import { mcpCapabilityAllowed } from './mcp-capabilities';
@@ -86,7 +92,9 @@ const FOLDER_TOOLS = new Set(['list_project_folders', 'update_project_folder', '
 /** Journey tools (MCP journey layer): intent-level reads composed from the operations above. With the escape hatch they form the default toolset. */
 export const JOURNEY_TOOLS = new Set(['find_project', 'project_status', 'find_people', 'view_person', 'contact_sheet', 'review_digest', 'wait_for_job',
   // Journey writes (phase 4).
-  'start_presentation', 'adjust_roles', 'add_person', 'cast_people', 'set_picture', 'organise_slides', 'share_with_client', 'invite_people', 'reply_to_client']);
+  'start_presentation', 'adjust_roles', 'add_person', 'cast_people', 'set_picture', 'organise_slides', 'share_with_client', 'invite_people', 'reply_to_client',
+  // Files and export (phase 5).
+  'export', 'check_export', 'bring_in_file']);
 const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || JOURNEY_TOOLS.has(tool.name) || HOME_TOOLS.has(tool.name) || USER_PROFILE_TOOLS.has(tool.name) || TEAM_TOOLS.has(tool.name) || COPY_TOOLS.has(tool.name) || MEMBER_TOOLS.has(tool.name) || FOLDER_TOOLS.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
 const ajv = new Ajv2020({ allErrors: true, strict: false }); addFormats(ajv);
 // Compiled on first use: compiling every input schema at import slowed each cold start.
@@ -133,6 +141,14 @@ export function implementedMcpTools(first: boolean | McpToolListOptions = false,
     // JSON-import inference widens literal schema values. The checked-in catalog
     // is validated by AJV here and by the official SDK in protocol tests.
     ({ name, ...(title ? { title } : {}), description, inputSchema, outputSchema, annotations }) as unknown as Tool);
+}
+
+/** What tools/list sends for a tool. Journey tools leave out their output schema: their results are open objects
+ * (summary + next_actions), the server still validates every result against the catalog, and a client that caches an
+ * output schema would otherwise reject results that gained a field. It also keeps the default list small. */
+export function advertisedTool(tool: Tool): Tool {
+  if (!JOURNEY_TOOLS.has(tool.name)) return tool;
+  return Object.fromEntries(Object.entries(tool).filter(([field]) => field !== 'outputSchema')) as Tool;
 }
 
 /** Local development transport only. Browser sessions are not an OAuth authorization
@@ -291,6 +307,28 @@ export function journeyContext(actor: Actor, services: McpServices, clientType: 
       photo: async id => (await required(services.candidates, 'The cast library').getCandidatePhotoContent(actor, id)).bytes,
       media: async id => (await services.studio.getMediaContent(actor, id)).bytes,
     },
+    // The Download dialog's own packaging step, with this actor's permission check before it runs.
+    packageLane: async (seriesId, format, idempotencyKey) => {
+      if (!mcpCapabilityAllowed('presentations.generate', await capabilities())) throw new DomainError('CAPABILITY_REQUIRED', 'Your current delegation and business account do not permit exports.', 403, { capability: 'presentations.generate' });
+      return packagePresentation(actor, seriesId, { format }, { review: required(services.review, 'Presentation review'), presentation: required(services.presentation, 'Presentations'),
+        workspaceRowVersion: async (who, workspaceId) => (await services.studio.getWorkspace(who, workspaceId)).row_version }, { requestId: randomUUID(), clientType, idempotencyKey });
+    },
+    appOrigin: (() => { try { return new URL(readRuntimeConfig().baseUrl).origin; } catch { return undefined; } })(),
+    files: {
+      fetch: (link, maxBytes) => fetchRemoteFile(link, maxBytes),
+      // Upload targets come from our own upload session; still, only the central project's storage host is accepted.
+      put: async (session, bytes, mimeType) => {
+        const central = new URL(readCentralConfig(process.env).url); const target = new URL(session.upload_url ?? '');
+        const project = central.hostname.split('.')[0];
+        if (target.protocol !== 'https:' || ![central.hostname, `${project}.storage.supabase.co`].includes(target.hostname)) throw new DomainError('UPLOAD_TARGET_INVALID', 'The upload target was not the project storage.', 503);
+        const response = await fetch(target, { method: 'PUT', body: Buffer.from(bytes), redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(120_000),
+          headers: { ...session.upload_headers, 'Content-Type': mimeType } });
+        if (!response.ok) throw new DomainError('UPLOAD_TRANSFER_FAILED', `Storage refused the file (${response.status}).`, 502, {}, response.status >= 500);
+      },
+      tus: async (session, bytes) => {
+        await transferTus({ session: session as unknown as UploadSession, file: new Blob([Buffer.from(bytes)]), expectedStorageOrigin: new URL(readCentralConfig(process.env).url).origin });
+      },
+    },
   };
 }
 
@@ -393,7 +431,7 @@ export function createStudioMcpServer(actor: Actor, services: McpServices, autho
     // The HTTP transport always says which toolset; a server built directly (tests, tools) lists every tool.
     const toolset = authority.toolset ?? 'full';
     return { tools: [...(toolset === 'default' ? META_TOOLS : []), ...implementedMcpTools({ toolset, enabled: { casting: Boolean(services.casting), review: Boolean(services.review), presentation: Boolean(services.presentation), sharing: Boolean(services.sharing), settings: Boolean(services.settings) } })
-      .filter(tool => mcpCapabilityAllowed(entries.find(entry => entry.name === tool.name)!.capability, permitted))] };
+      .filter(tool => mcpCapabilityAllowed(entries.find(entry => entry.name === tool.name)!.capability, permitted)).map(advertisedTool)] };
   });
   server.setRequestHandler('tools/call', async request => {
     if (META_TOOL_NAMES.has(request.params.name)) {

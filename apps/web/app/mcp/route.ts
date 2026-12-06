@@ -9,6 +9,8 @@ import { failure } from '../../lib/http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// Exports wait for a render and link imports download a file; 180 s stays inside a connector's 240 s tool timeout.
+export const maxDuration = 180;
 
 function principalHash(identity: McpIdentity | null) {
   return identity ? createHash('sha256').update(identity.principalId, 'utf8').digest('hex').slice(0, 16) : null;

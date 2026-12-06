@@ -8,6 +8,8 @@ import { waitForJob } from './journey/jobs';
 import { addPerson, adjustRoles, startPresentation } from './journey/writes-setup';
 import { castPeople, organiseSlides, setPicture } from './journey/writes-casting';
 import { invitePeople, replyToClient, shareWithClient } from './journey/writes-sharing';
+import { checkExport, exportPresentation } from './journey/export';
+import { bringInFile } from './journey/files';
 
 /** Journey writes: method + path → operation. Each composes existing operations, one idempotency key per step. */
 type Write = (context: JourneyContext, id: string, body: Record<string, unknown>, key?: string) => Promise<unknown>;
@@ -21,6 +23,8 @@ const WRITES: { method: string; match(s: string[]): boolean; run: Write }[] = [
   { method: 'POST', match: s => s.length === 3 && s[0] === 'workspaces' && s[2] === 'client-links', run: shareWithClient },
   { method: 'POST', match: s => s.length === 3 && s[0] === 'projects' && s[2] === 'invitation-batches', run: invitePeople },
   { method: 'POST', match: s => s.length === 3 && s[0] === 'presentation-series' && s[2] === 'client-replies', run: replyToClient },
+  { method: 'POST', match: s => s.length === 3 && s[0] === 'workspaces' && s[2] === 'exports', run: exportPresentation },
+  { method: 'POST', match: s => s.length === 3 && s[0] === 'workspaces' && s[2] === 'files', run: bringInFile },
 ];
 
 /* Journey reads (MCP journey layer phase 3): intent-level reads composed from the existing operations.
@@ -31,7 +35,8 @@ export function isJourneyRoute(s: string[]): boolean {
     || s.length === 3 && s[0] === 'workspaces' && (s[2] === 'people' || s[2] === 'review-digest')
     || s.length === 2 && s[0] === 'cast-people'
     || s.length === 1 && s[0] === 'contact-sheets'
-    || s.length === 3 && s[0] === 'jobs' && s[2] === 'wait';
+    || s.length === 3 && s[0] === 'jobs' && s[2] === 'wait'
+    || s.length === 1 && s[0] === 'export-checks';
 }
 
 const ID = /^[A-Za-z0-9_-]{1,200}$/u;
@@ -74,6 +79,10 @@ export async function handleJourneyRequest(request: Request, s: string[], contex
     if (s[0] === 'contact-sheets') {
       const q = query(url, ['workspace_id', 'lane', 'role_id', 'candidate_ids', 'candidate_id']);
       return json(await contactSheet(context, { workspace_id: q.id('workspace_id'), lane: q.text('lane'), role_id: q.id('role_id'), candidate_ids: q.ids('candidate_ids'), candidate_id: q.id('candidate_id') }), requestId);
+    }
+    if (s[0] === 'export-checks') {
+      const q = query(url, ['version_id', 'workspace_id', 'lane', 'pictures']);
+      return json(await checkExport(context, { version_id: q.id('version_id'), workspace_id: q.id('workspace_id'), lane: q.text('lane'), pictures: q.bool('pictures') }), requestId);
     }
     const q = query(url, ['wait_seconds']);
     return json(await waitForJob(context, { job_id: s[1], wait_seconds: q.int('wait_seconds') }), requestId);
