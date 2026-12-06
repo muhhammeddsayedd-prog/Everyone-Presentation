@@ -15,6 +15,7 @@ import { IdentitySheet, PersonThread, savedLabel, sendIdentity } from './GuestSh
 import { guestDeckReview, hotspotStyle, laneTitle, pageForPerson, personAt, personHotspots, swipeDirection, type Hotspot, type PersonRef } from './live-model';
 import { Glyph, PersonActions, PersonBadge, type PersonActionHandlers } from './PersonActions';
 import { useGuestAssets } from './useGuestAssets';
+import { GuestVideoModal } from './GuestVideoModal';
 
 export const guestTemplate = (live: Pick<LivePresentation, 'template_version' | 'template_content_hash'>) => editorialTemplateOf({ key: 'everyone-casting', version: live.template_version, content_sha256: live.template_content_hash });
 
@@ -38,6 +39,7 @@ export function GuestPresentation({ live, access, onAccess, onPeople, onPerson, 
   const context = access.guest_session_id, template = guestTemplate(live), narrow = useNarrow();
   const root = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0), [active, setActive] = useState<string | null>(null), [thread, setThread] = useState<PersonRef | null>(null);
+  const [watching, setWatching] = useState<PersonRef | null>(null);
   const [identity, setIdentity] = useState<{ error?: string } | null>(null), identityWaiter = useRef<((ok: boolean) => void) | null>(null);
   const [busy, setBusy] = useState<Set<string>>(new Set()), [actionError, setActionError] = useState('');
   const [threadLocked, setThreadLocked] = useState(false), [pdfLocked, setPdfLocked] = useState(false), locked = threadLocked || pdfLocked;
@@ -89,14 +91,14 @@ export function GuestPresentation({ live, access, onAccess, onPeople, onPerson, 
   // Keys: ← → move, F toggles full screen, Esc leaves the CSS full screen (the browser handles its own).
   useEffect(() => {
     function key(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || typing(event.target) || identity || thread) return;
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || typing(event.target) || identity || thread || watching) return;
       if (event.key === 'ArrowRight' || event.key === 'PageDown') { event.preventDefault(); next(); }
       else if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); previous(); }
       else if (event.key === 'f' || event.key === 'F') { event.preventDefault(); void toggleFullscreen(); }
       else if (event.key === 'Escape') { if (fullscreen !== 'off') void toggleFullscreen(); setActive(null); }
     }
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
-  }, [next, previous, toggleFullscreen, fullscreen, identity, thread]);
+  }, [next, previous, toggleFullscreen, fullscreen, identity, thread, watching]);
 
   // The top bar and edge arrows fade after a few idle seconds and return on any movement, touch or key.
   useEffect(() => {
@@ -151,6 +153,7 @@ export function GuestPresentation({ live, access, onAccess, onPeople, onPerson, 
       onPerson(result);
     }),
     comment: (person, trigger) => { threadTrigger.current = trigger; setThread(person); },
+    video: (person, trigger) => { if (!person.video_asset_id) return; threadTrigger.current = trigger; setWatching(person); },
     availability: (person, trigger) => {
       if (people.get(person.key)?.availability) { threadTrigger.current = trigger; setThread(person); return; }
       void withBusy(person.key, async () => {
@@ -165,7 +168,7 @@ export function GuestPresentation({ live, access, onAccess, onPeople, onPerson, 
   const activeSpot = spots.find(spot => spot.key === active);
   const lane = laneTitle(live.output_type);
   const rootClass = `gv-root${fullscreen !== 'off' ? ' gv-fullscreen' : ''}${fullscreen === 'fallback' ? ' gv-fullscreen-fallback' : ''}`;
-  return <div ref={root} className={rootClass} data-chrome={chromeHidden && !active && !thread && !identity && !locked ? 'hidden' : 'shown'}>
+  return <div ref={root} className={rootClass} data-chrome={chromeHidden && !active && !thread && !identity && !watching && !locked ? 'hidden' : 'shown'}>
     <a className="skip-link" href="#gv-people-list">Skip to the people on this slide</a>
     <header className="gv-bar">
       <img className="gv-brand" src="/brand/everyone-wordmark-white.png" alt="everyone." />
@@ -199,7 +202,7 @@ export function GuestPresentation({ live, access, onAccess, onPeople, onPerson, 
       <p className="gv-counter" role="status" aria-live="polite">Slide {page + 1} of {count}</p>
     </nav>
 
-    {narrow && activeSpot && !thread && <div className="gv-person-bar"><PersonActions person={activeSpot} state={people.get(activeSpot.key)} busy={busy.has(activeSpot.key)} open={false} handlers={handlers}><span className="gv-person-bar-name" dir="auto">{activeSpot.name}</span></PersonActions></div>}
+    {narrow && activeSpot && !thread && !watching && <div className="gv-person-bar"><PersonActions person={activeSpot} state={people.get(activeSpot.key)} busy={busy.has(activeSpot.key)} open={false} handlers={handlers}><span className="gv-person-bar-name" dir="auto">{activeSpot.name}</span></PersonActions></div>}
     <div className="gv-toasts">
       {updatedAt > 0 && <p key={updatedAt} className="gv-toast" role="status"><Icon name="sparkle" />Updated just now</p>}
       {actionError && <div className="gv-toast gv-toast-error"><ErrorNotice message={actionError} /><button type="button" className="gv-icon-button" aria-label="Dismiss" onClick={() => setActionError('')}><Icon name="close" /></button></div>}
@@ -207,6 +210,8 @@ export function GuestPresentation({ live, access, onAccess, onPeople, onPerson, 
     </div>
     {thread && <PersonThread key={thread.key} live={live} person={thread} state={people.get(thread.key)} access={access} ensureIdentity={ensureIdentity} onPerson={onPerson} onPeople={onPeople} onLock={setThreadLocked}
       onClose={() => { setThread(null); threadTrigger.current?.focus?.(); }} />}
+    {watching && <GuestVideoModal key={`${live.snapshot_id}:${watching.key}`} person={watching} snapshotId={live.snapshot_id} context={context}
+      onClose={() => { setWatching(null); threadTrigger.current?.focus?.(); }} />}
     {identity && <IdentitySheet context={context} visibility={live.feedback_visibility} initialError={identity.error} onDone={value => { onAccess(value); finishIdentity(true); }} onCancel={() => finishIdentity(false)} />}
   </div>;
 }
