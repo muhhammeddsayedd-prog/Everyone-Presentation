@@ -203,8 +203,6 @@
     .cast-results-list:is([data-density="4"], [data-density="5"]) .lr-actions { flex-direction: column; align-self: start; }
   }
 
-  /* Phones: the page's tab bar floats at the bottom, so the minimized panels button sits above it. */
-  @media (max-width: 767px) { body:has(.cast-library-page) .sp-dock-wrap { bottom: calc(12px + 64px + 12px + env(safe-area-inset-bottom, 0px)); } }
   @media (prefers-reduced-motion: reduce) {
     .profile-toggle, .profile-toggle-glyph, .profile-toggle-v, .cast-add-manual svg, .card-video-media, .card-video-sound, .cast-density-skeleton, .lr-open svg { transition: none; }
     .card-video-play { transition: none; }

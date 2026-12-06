@@ -621,3 +621,25 @@ Owner request: projects shown as folders (React Bits "Folder" motion), papers = 
 - Choosing: Ctrl/Shift/Ctrl+A/Shift+Arrow/Escape (shared `slide-selection.ts`). A dock shows N chosen. Group into a new group, Remove from group, and Ungroup (archive group).
 - Double click opens the casting workspace or the group. Papers open the workspace on their lane.
 - Evidence: e2e 6/6 projects-folders, 32 related passed; unit 11/11.
+
+## App-wide side panels and minimized button (2026-12-06)
+Owner report: the minimized panels button only showed on some pages. Cause: the Cast Library page and every workspace each had their own panel provider, so the button, the list and the saved arrangement existed only there, and each page had its own separate set.
+- **One set for the Studio:** `SheetsProvider` now lives in `StudioApp` (keyed by the signed-in actor). `GlobalSheets` draws the profile panels, the button and the minimized list on every signed-in page. The arrangement is saved per person as `eps:sheets:v2:<actor>`.
+- **Profiles are global:** the same person is one panel everywhere (`profile:<id>`). A profile stays open while moving between pages. "Open full page" closes the panel it came from.
+- **Project panels** (people, brief, project, role, manual, replace) carry their workspace (`brief@<ws>`, `role:<id>@<ws>`). Owner decision:
+  - The workspace editor draws them inside its own providers (`SheetHost workspaceId=…`, `SheetScope`, `useWorkspaceSheets`).
+  - Leaving the workspace parks its open panels in the button (`parkWorkspaces`). After a reload on another page they come back parked.
+  - In the list, these cards carry a project chip. Off their page they show a described card ("Opens in <project>") instead of a live copy.
+  - Opening one goes back to that workspace (after the unsaved-changes check) and opens it there. Panels of further projects stay minimized, with a toast.
+- **Migration:** the old `eps:sheets:v1:library` arrangement is folded in once and removed after the first save. Each `eps:sheets:v1:<workspace>` is folded in when that workspace's records are ready (`withWorkspace` + `mergeSheets`, groups renumbered). Pruning of archived roles and removed people now touches only its own workspace (`pruneWorkspace`).
+- **Looks:**
+  - The button has a light ring and an accent glow, so it reads on the dark pages.
+  - On phones the button and its list sit above the bottom tab bar on every page, not only the Library.
+  - `MinimizedDock` no longer asserts the registry exists.
+- **Evidence:**
+  - Unit `slide-editor-sheet-store` 15/15.
+  - New e2e `global-side-panels.spec.ts` 2/2: Projects/Home/Settings/Processing/Library, parking, the project chip, back to the workspace, reload, v1 fold-in.
+  - Existing `slide-editor-side-panels` + `cast-library-panels` 10/10.
+  - Wider e2e run (slide-editor-*, cast-library*, claude-prompts, frame-ui, home-ui, projects-folders, global): 113 passed, 1 failed. The failure was a projects-folders click timeout while files were being rewritten under the dev server; it passed on rerun (23/23 with the panel and frame specs).
+  - Typecheck and lint pass.
+- **Status:** implemented on `cycle13/global-panels` (worktree EPS-c13-panels), not committed or deployed.

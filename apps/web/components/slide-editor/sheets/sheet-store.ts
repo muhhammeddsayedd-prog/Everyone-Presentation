@@ -1,5 +1,8 @@
-/** The workspace's side panels as plain data (owner 2026-12-04). Tested without a browser.
+/** The Studio's side panels as plain data (owner 2026-12-04; one app-wide set since 2026-12-06). Tested without a browser.
  *
+ * - One set for the whole app: a profile can be opened and kept on any page. Project panels (people, brief, a role…)
+ *   carry their workspace and are keyed by it; they show only inside that workspace. Leaving it parks its open panels
+ *   in the dock, and opening one from elsewhere goes back to the workspace first.
  * - Every panel has a key, and a key is open at most once. Asking for a panel that is already open brings it to the
  *   front. Asking for one that is minimized restores it, so the same profile is never open twice.
  * - `stack` lists the open panels, bottom first; the last one is in front.
@@ -13,8 +16,10 @@ export const SHEET_KINDS: readonly SheetKind[] = ['people', 'brief', 'project', 
 /** Kinds that point at one record (a candidate, a role, a project person); the others are one per workspace. */
 const WITH_ID: ReadonlySet<SheetKind> = new Set(['profile', 'role', 'replace']);
 
-export interface SheetRequest { kind: SheetKind; id?: string; label?: string }
-export interface SheetEntry { key: string; kind: SheetKind; id: string | null; label: string | null; minimized: boolean; group: string | null }
+/** The workspace a project panel belongs to: where to go to show it, and the project name for its card. */
+export interface SheetWorkspace { id: string; href: string; project: string | null }
+export interface SheetRequest { kind: SheetKind; id?: string; label?: string; workspace?: SheetWorkspace | null }
+export interface SheetEntry { key: string; kind: SheetKind; id: string | null; label: string | null; minimized: boolean; group: string | null; workspace?: SheetWorkspace | null }
 export interface SheetGroup { id: string; name: string | null; no: number }
 export interface SheetState {
   entries: Readonly<Record<string, SheetEntry>>;
@@ -27,8 +32,15 @@ export type DockUnit = { kind: 'sheet'; id: string; keys: readonly [string] } | 
 
 export const EMPTY_SHEETS: SheetState = Object.freeze({ entries: {}, stack: [], dock: [], groups: [], nextGroup: 1 });
 
-export function sheetKey(request: Pick<SheetRequest, 'kind' | 'id'>): string {
-  return WITH_ID.has(request.kind) ? `${request.kind}:${request.id ?? ''}` : request.kind;
+/** A profile is the same panel everywhere; every other kind is one per workspace (`brief@ws1`, `role:r1@ws1`). */
+export function sheetKey(request: Pick<SheetRequest, 'kind' | 'id' | 'workspace'>): string {
+  const base = WITH_ID.has(request.kind) ? `${request.kind}:${request.id ?? ''}` : request.kind;
+  return request.kind !== 'profile' && request.workspace ? `${base}@${request.workspace.id}` : base;
+}
+const scopeOf = (request: SheetRequest): SheetWorkspace | null => request.kind === 'profile' ? null : request.workspace ?? null;
+const sameScope = (a: SheetWorkspace | null | undefined, b: SheetWorkspace | null | undefined) => (a?.id ?? null) === (b?.id ?? null) && (a?.href ?? null) === (b?.href ?? null) && (a?.project ?? null) === (b?.project ?? null);
+function newEntry(request: SheetRequest, minimized: boolean): SheetEntry {
+  return { key: sheetKey(request), kind: request.kind, id: WITH_ID.has(request.kind) ? request.id ?? null : null, label: request.label ?? null, minimized, group: null, workspace: scopeOf(request) };
 }
 export const groupUnitId = (groupId: string) => `group:${groupId}`;
 export const groupLabel = (group: SheetGroup) => group.name?.trim() || `Group ${group.no}`;
@@ -48,11 +60,9 @@ function pruneGroups(state: SheetState): SheetState {
 /** Opens a panel: new keys go in front; an open one is raised; a minimized one is restored in front. */
 export function openSheet(state: SheetState, request: SheetRequest): SheetState {
   const key = sheetKey(request); const entry = state.entries[key];
-  if (!entry) {
-    const next: SheetEntry = { key, kind: request.kind, id: WITH_ID.has(request.kind) ? request.id ?? null : null, label: request.label ?? null, minimized: false, group: null };
-    return { ...state, entries: { ...state.entries, [key]: next }, stack: [...state.stack, key] };
-  }
-  const labelled = request.label && request.label !== entry.label ? { ...state, entries: { ...state.entries, [key]: { ...entry, label: request.label } } } : state;
+  if (!entry) return { ...state, entries: { ...state.entries, [key]: newEntry(request, false) }, stack: [...state.stack, key] };
+  const scope = scopeOf(request); const relabel = Boolean(request.label && request.label !== entry.label); const rescope = Boolean(scope && !sameScope(scope, entry.workspace));
+  const labelled = relabel || rescope ? { ...state, entries: { ...state.entries, [key]: { ...entry, ...(relabel ? { label: request.label! } : {}), ...(rescope ? { workspace: scope } : {}) } } } : state;
   return entry.minimized ? restoreSheets(labelled, [key]) : raiseSheet(labelled, key);
 }
 
@@ -61,8 +71,7 @@ export function openSheet(state: SheetState, request: SheetRequest): SheetState 
 export function addMinimized(state: SheetState, request: SheetRequest): SheetState {
   const key = sheetKey(request); const entry = state.entries[key];
   if (entry) return entry.minimized ? state : minimizeSheets(state, [key]);
-  const next: SheetEntry = { key, kind: request.kind, id: WITH_ID.has(request.kind) ? request.id ?? null : null, label: request.label ?? null, minimized: true, group: null };
-  return { ...state, entries: { ...state.entries, [key]: next }, dock: [...state.dock, key] };
+  return { ...state, entries: { ...state.entries, [key]: newEntry(request, true) }, dock: [...state.dock, key] };
 }
 
 /** Names a panel (for example a profile once the person's name is known) without moving it. */
@@ -178,23 +187,75 @@ export function reopenMinimized(state: SheetState, closed: readonly SheetEntry[]
   return pruneGroups({ ...state, entries, dock: [...state.dock, ...back.map(entry => entry.key)], groups: [...state.groups, ...revived] });
 }
 
-// ── Saving per workspace ─────────────────────────────────────────────────────────────────────────────────────────────
-export interface SavedSheets { v: 1; entries: SheetEntry[]; stack: string[]; dock: string[]; groups: SheetGroup[]; nextGroup: number; view?: 'grid' | 'list' }
+// ── Workspaces ───────────────────────────────────────────────────────────────────────────────────────────────────────
+/** The workspace of a panel, or null for a profile (shown on every page). */
+export const workspaceOf = (entry: SheetEntry | undefined): string | null => entry?.workspace?.id ?? null;
 
-export function serializeSheets(state: SheetState, view: 'grid' | 'list'): SavedSheets {
-  return { v: 1, entries: Object.values(state.entries), stack: [...state.stack], dock: [...state.dock], groups: [...state.groups], nextGroup: state.nextGroup, view };
+/** Parks the open project panels of every workspace not in `active` (the page was left): they join the dock. */
+export function parkWorkspaces(state: SheetState, active: ReadonlySet<string>): SheetState {
+  const away = state.stack.filter(key => { const id = workspaceOf(state.entries[key]); return id !== null && !active.has(id); });
+  return away.length ? minimizeSheets(state, away) : state;
 }
 
-/** Reads saved panels back, keeping only well-formed ones whose record still exists. Anything odd is dropped. */
+/** Keeps a workspace's panels pointing at where it is now (the open presentation, a renamed project). */
+export function scopeWorkspace(state: SheetState, workspace: SheetWorkspace): SheetState {
+  const stale = Object.values(state.entries).filter(entry => entry.workspace?.id === workspace.id && !sameScope(entry.workspace, workspace));
+  if (!stale.length) return state;
+  const entries = { ...state.entries }; for (const entry of stale) entries[entry.key] = { ...entry, workspace };
+  return { ...state, entries };
+}
+
+/** Closes a workspace's panels whose record is gone (an archived role, a person taken out of the project). */
+export function pruneWorkspace(state: SheetState, workspaceId: string, exists: (entry: SheetEntry) => boolean): SheetState {
+  const gone = Object.values(state.entries).filter(entry => workspaceOf(entry) === workspaceId && !exists(entry)).map(entry => entry.key);
+  return gone.length ? closeSheets(state, gone) : state;
+}
+
+/** Gives every project panel of an older, per-workspace arrangement its workspace (and so its new key). */
+export function withWorkspace(state: SheetState, workspace: SheetWorkspace): SheetState {
+  const rekey = new Map<string, string>(); const entries: Record<string, SheetEntry> = {};
+  for (const entry of Object.values(state.entries)) {
+    const scoped = entry.kind === 'profile' ? { ...entry, workspace: null } : { ...entry, workspace };
+    const key = sheetKey({ kind: scoped.kind, id: scoped.id ?? undefined, workspace: scoped.workspace }); rekey.set(entry.key, key); entries[key] = { ...scoped, key };
+  }
+  const map = (list: readonly string[]) => list.map(key => rekey.get(key) ?? key);
+  return { ...state, entries, stack: map(state.stack), dock: map(state.dock) };
+}
+
+/** Adds panels from another saved arrangement (an older one being folded in). Panels already here win; incoming
+ * groups get new numbers so they never clash. Incoming open panels join the front, minimized ones the end of the dock. */
+export function mergeSheets(state: SheetState, incoming: SheetState): SheetState {
+  const fresh = Object.values(incoming.entries).filter(entry => !state.entries[entry.key]); if (!fresh.length) return state;
+  const used = new Set(fresh.map(entry => entry.group).filter(Boolean) as string[]);
+  const renumber = new Map<string, SheetGroup>(); let next = state.nextGroup;
+  for (const group of incoming.groups) if (used.has(group.id)) { renumber.set(group.id, { id: `g${next}`, name: group.name, no: next }); next += 1; }
+  const entries = { ...state.entries };
+  for (const entry of fresh) entries[entry.key] = { ...entry, group: entry.group ? renumber.get(entry.group)?.id ?? null : null };
+  const keys = new Set(fresh.map(entry => entry.key));
+  return pruneGroups({ ...state, entries, nextGroup: next, groups: [...state.groups, ...renumber.values()],
+    stack: [...state.stack, ...incoming.stack.filter(key => keys.has(key))], dock: [...state.dock, ...incoming.dock.filter(key => keys.has(key))] });
+}
+
+// ── Saving ─────────────────────────────────────────────────────────────────────────────────────────────
+export interface SavedSheets { v: 1 | 2; entries: SheetEntry[]; stack: string[]; dock: string[]; groups: SheetGroup[]; nextGroup: number; view?: 'grid' | 'list' }
+
+export function serializeSheets(state: SheetState, view: 'grid' | 'list'): SavedSheets {
+  return { v: 2, entries: Object.values(state.entries), stack: [...state.stack], dock: [...state.dock], groups: [...state.groups], nextGroup: state.nextGroup, view };
+}
+
+/** Reads saved panels back (v2, or a v1 per-workspace save), keeping only well-formed ones whose record still exists.
+ * Anything odd is dropped. */
 export function hydrateSheets(raw: unknown, exists: (entry: SheetEntry) => boolean = () => true): { state: SheetState; view: 'grid' | 'list' } {
   const empty = { state: EMPTY_SHEETS, view: 'grid' as const };
-  if (!raw || typeof raw !== 'object' || (raw as SavedSheets).v !== 1) return empty;
+  if (!raw || typeof raw !== 'object' || ((raw as SavedSheets).v !== 1 && (raw as SavedSheets).v !== 2)) return empty;
   const saved = raw as Partial<SavedSheets>; const text = (value: unknown) => typeof value === 'string' && value.length > 0 && value.length < 300 ? value : null;
   const entries: Record<string, SheetEntry> = {};
   for (const item of Array.isArray(saved.entries) ? saved.entries : []) {
     if (!item || typeof item !== 'object' || !SHEET_KINDS.includes(item.kind)) continue;
     const id = WITH_ID.has(item.kind) ? text(item.id) : null; if (WITH_ID.has(item.kind) && !id) continue;
-    const entry: SheetEntry = { key: sheetKey({ kind: item.kind, id: id ?? undefined }), kind: item.kind, id, label: text(item.label), minimized: item.minimized === true, group: text(item.group) };
+    const scope = item.workspace && typeof item.workspace === 'object' ? item.workspace as Partial<SheetWorkspace> : null;
+    const workspace = item.kind !== 'profile' && scope && text(scope.id) && text(scope.href)?.startsWith('/') ? { id: scope.id!, href: scope.href!, project: text(scope.project) } : null;
+    const entry: SheetEntry = { key: sheetKey({ kind: item.kind, id: id ?? undefined, workspace }), kind: item.kind, id, label: text(item.label), minimized: item.minimized === true, group: text(item.group), workspace };
     if (exists(entry)) entries[entry.key] = entry;
   }
   const keys = (list: unknown, minimized: boolean) => [...new Set((Array.isArray(list) ? list : []).filter((key): key is string => typeof key === 'string' && entries[key]?.minimized === minimized))];

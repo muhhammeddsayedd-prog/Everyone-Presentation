@@ -23,8 +23,8 @@
   /* ── The dock: a round ink button with a count, paper tabs fanning out behind it ───────────────────────────────── */
   .sp-dock-wrap { position: fixed; right: 24px; bottom: 24px; z-index: calc(var(--z-drawer, 400) + 80); width: 56px; height: 56px; animation: sp-dock-in .46s cubic-bezier(.34, 1.56, .64, 1); }
   .sp-dock { position: relative; z-index: 2; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: var(--bi-ink, #0b0b0c); color: var(--color-accent, #00cd6d);
-    cursor: pointer; box-shadow: 0 20px 44px -18px rgb(0 0 0 / .8), 0 0 0 1px rgb(255 255 255 / .1); transition: transform var(--duration-fast) var(--ease-standard), background var(--duration-base) var(--ease-standard), color var(--duration-base) var(--ease-standard); }
-  .sp-dock:hover { transform: translateY(-2px); }
+    cursor: pointer; box-shadow: 0 20px 44px -18px rgb(0 0 0 / .8), 0 0 0 1.5px rgb(255 255 255 / .22), 0 0 22px -6px rgb(0 205 109 / .45); transition: transform var(--duration-fast) var(--ease-standard), background var(--duration-base) var(--ease-standard), color var(--duration-base) var(--ease-standard); }
+  .sp-dock:hover { transform: translateY(-2px); box-shadow: 0 20px 44px -18px rgb(0 0 0 / .8), 0 0 0 1.5px var(--color-accent, #00cd6d), 0 0 26px -4px rgb(0 205 109 / .6); }
   .sp-dock:active { transform: scale(.94); }
   .sp-dock:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
   .sp-dock-glyph { display: grid; place-items: center; transition: transform var(--duration-slow) var(--ease-standard); }
@@ -116,6 +116,29 @@
 
   @keyframes sp-dock-in { from { opacity: 0; transform: scale(.3) rotate(-20deg); } }
   @keyframes sp-fade-out { to { opacity: 0; } }
+
+  /* A panel from another page (owner 2026-12-06): no live copy to show, so the card draws what it is and where it opens. */
+  .sp-snap-static { position: absolute; inset: 0; display: grid; grid-template-rows: auto 1fr auto auto; justify-items: start; gap: 6px; padding: 0 0 14px; overflow: hidden;
+    background: var(--bi-paper, #f2f2ef); color: var(--bi-ink, #0b0b0c); }
+  .sp-snap-static-bar { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 14px; background: var(--bi-ink, #0b0b0c); color: #fff; font-size: 11px; font-weight: var(--weight-medium); }
+  .sp-snap-static-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--color-accent, #00cd6d); }
+  .sp-snap-static-mode { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .sp-snap-static-icon { display: grid; place-items: center; align-self: end; width: 40px; height: 40px; margin-inline: 14px; border-radius: 12px; background: var(--brand-white, #fff); box-shadow: 0 8px 18px -12px rgb(0 0 0 / .45); }
+  .sp-snap-static-icon .icon { width: 20px; height: 20px; }
+  .sp-snap-static-title { max-width: calc(100% - 28px); margin-inline: 14px; overflow: hidden; font-size: 15px; font-weight: var(--weight-medium); letter-spacing: -.01em; white-space: nowrap; text-overflow: ellipsis; }
+  .sp-snap-static-where { margin-inline: 14px; color: var(--bi-ink-3, #626468); font-size: 12px; }
+  /* Which project a panel belongs to. */
+  .sp-card-project { display: inline-flex; align-items: center; gap: 6px; justify-self: start; max-width: 100%; margin-top: 3px; padding: 3px 10px 3px 8px; border-radius: 999px;
+    background: var(--bi-paper-2, #e8e8e4); color: var(--bi-ink-2, #34363a); font-size: 11.5px; font-weight: var(--weight-medium); }
+  .sp-card-project > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .sp-card-project .icon { flex: none; width: 12px; height: 12px; }
+  .sp-card-project .icon:last-child:not(:first-child) { color: var(--color-accent-strong, #00a457); }
+
+  /* Phones: the Studio's tab bar floats at the bottom of every page, so the button and its list sit above it. */
+  @media (max-width: 767px) {
+    body:has(.rail) .sp-dock-wrap { bottom: calc(12px + 64px + 12px + env(safe-area-inset-bottom, 0px)); }
+    body:has(.rail) .sp-tray { bottom: calc(12px + 64px + 12px + 56px + 16px + env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - 200px); }
+  }
 
   @media (max-width: 640px) {
     .sp-dock-wrap { right: 16px; bottom: 16px; }

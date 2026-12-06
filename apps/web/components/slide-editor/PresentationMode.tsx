@@ -11,7 +11,7 @@ import { useCommands, type Command, type Send } from './commands';
 import type { PersonTarget, Rect } from './hit-map';
 import { Popover } from './Popover';
 import { ReplacePicture } from './ReplacePicture';
-import { useSheets } from './sheets/WorkspaceSheets';
+import { useWorkspaceSheets } from './sheets/WorkspaceSheets';
 import { FitContext } from './CastMode';
 import { fitView } from './cast-people';
 import type { LayerContext } from './SlideEditor';
@@ -79,7 +79,7 @@ interface Alert { key: 'reviewed' | 'name' | 'age' | 'picture' | 'fit'; text: st
  * the cast cards, so these spots open their own forms. */
 export function PresentationLayer({ layer, workspaceId }: { layer: LayerContext; workspaceId: string }) {
   const draft = useWorkspaceDraft()!; const commands = useCommands(); const source = draft.source!; const [open, setOpen] = useState<Open>(null); const record = usePersonRecord();
-  const sheets = useSheets();
+  const sheets = useWorkspaceSheets();
   const fit = useContext(FitContext);
   const alertsOf = (person: PersonTarget): Alert[] => {
     const { assignment, pool, candidate } = record(person); if (!assignment) return [];

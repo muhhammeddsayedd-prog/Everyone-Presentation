@@ -20,7 +20,7 @@ import { AddPersonSlot } from './AddPersonSlot';
 import { FrameMode, shownPicture } from './FrameMode';
 import { Popover } from './Popover';
 import { ReplacePicture } from './ReplacePicture';
-import { useSheets } from './sheets/WorkspaceSheets';
+import { useWorkspaceSheets } from './sheets/WorkspaceSheets';
 import { DRAG_TYPE, type LayerContext, type RailDrop } from './SlideEditor';
 
 type Position = 'main' | 'option' | 'backup';
@@ -91,7 +91,7 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
   // Framing the picture inside its frame on the slide, and the Replace picture sheet (owner 2026-12-03).
   const [framing, setFraming] = useState<string | null>(null); const [replacing, setReplacing] = useState<{ id: string; thenFrame: boolean } | null>(null);
   // In the workspace, Replace picture is one of the stacked panels (it can be minimized and outlives this slide).
-  const sheets = useSheets();
+  const sheets = useWorkspaceSheets();
   // While someone is being added the previewed layout is held until the page redraws with them (or the add settles).
   const [awaiting, setAwaiting] = useState<number | null>(null);
   const slotId = slotOf(page); const slot = slotId ? source.slots.find(row => row.id === slotId) ?? null : null;

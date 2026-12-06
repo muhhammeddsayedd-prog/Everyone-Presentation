@@ -29,7 +29,7 @@ import { useDraftValue, useWorkspaceDraft } from './workspace/WorkspaceDraftProv
 import { useRouter } from 'next/navigation';
 import { useConfirm } from './ui/Confirm';
 import { ManualCandidateSheet } from './ManualCandidateSheet';
-import { MANUAL_ADDED_EVENT, useSheets } from './slide-editor/sheets/WorkspaceSheets';
+import { MANUAL_ADDED_EVENT, useWorkspaceSheets } from './slide-editor/sheets/WorkspaceSheets';
 import { draftKey } from './workspace/draft-review';
 import { Drawer } from './ui/Overlay';
 import { useUnsavedChanges, useUnsavedEditor } from './ui/UnsavedChanges';
@@ -98,7 +98,7 @@ export function WorkspaceCandidatesView({workspaceId,actor,storageOrigin,onDirty
   const tabProps=(value:Tab)=>({id:`candidates-tab-${value}`,role:'tab' as const,type:'button' as const,className:'cast-panel-action','aria-selected':tab===value,'aria-controls':`candidates-panel-${value}`,tabIndex:tab===value?0:-1,onClick:()=>void chooseTab(value)});
   const canCreate=canWrite&&!!actor.capabilities?.includes('cast.write');
   // In the workspace, Add manually is one of the stacked panels and reports each person it adds with an event.
-  const sheets=useSheets();
+  const sheets=useWorkspaceSheets();
   useEffect(()=>{const added=(event:Event)=>{const detail=(event as CustomEvent<WorkspaceCandidateAdded>).detail;if(detail?.workspace_id!==workspaceId)return;libraryAdded(detail);setLibraryRefresh(value=>value+1);};
     window.addEventListener(MANUAL_ADDED_EVENT,added);return()=>window.removeEventListener(MANUAL_ADDED_EVENT,added);},[libraryAdded,workspaceId]);
   const openProfile=useCallback((candidateId:string)=>{if(onOpenProfile)onOpenProfile(candidateId);else router.push(`/library/cast/${candidateId}`);},[onOpenProfile,router]);

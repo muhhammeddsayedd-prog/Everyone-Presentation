@@ -2,27 +2,32 @@
 
 import { m as motion, useIsPresent, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { Icon, type IconName } from '../../Icon';
 import { SegmentIndicator } from '../../motion/SegmentIndicator';
 import { settle } from '../../motion/presets';
 import { useFocusTrap } from '../../ui/Overlay';
+import { useToast } from '../../ui/Toast';
+import { useUnsavedChanges } from '../../ui/UnsavedChanges';
 import { SlideActionBar, type SlideAction } from '../SlideActionBar';
 import { EMPTY_SELECTION, extendSlide, pickSlide, pruneSelection, selectAll, type SlideSelection } from '../slide-selection';
 import { mountSnapshot, snapshotSheet } from './sheet-snapshot';
 import {
   arrangeDock, dockUnits, groupLabel, groupUnits, moveDockUnit, renameGroup, ungroup, unitKeys, type DockUnit, type SheetEntry, type SheetKind,
 } from './sheet-store';
-import { useSheets, useSheetState } from './WorkspaceSheets';
+import { drawable, useSheets, useSheetState } from './WorkspaceSheets';
 
 const KIND_ICON: Record<SheetKind, IconName> = { people: 'people', brief: 'file', project: 'brief', generate: 'sparkle', profile: 'people', role: 'edit', manual: 'plus', replace: 'image' };
 const KIND_TITLE: Record<SheetKind, string> = { people: 'People in this project', brief: 'Brief & sources', project: 'Project & logos', generate: 'Generate', profile: 'Profile', role: 'Role', manual: 'Add manually', replace: 'Replace picture' };
 
-/** What a card says about a panel: read from the real panel (its title and mode), so it always matches. */
+/** What a card says about a panel: read from the real panel (its title and mode) when it is on this page, so it always
+ * matches; a project panel from another page says which project it belongs to. */
 function describe(entry: SheetEntry, element: HTMLElement | null) {
   const title = element?.dataset.sheetTitle || (entry.label ? `${KIND_TITLE[entry.kind]} · ${entry.label}` : KIND_TITLE[entry.kind]);
-  const mode = element?.querySelector('.se-sheet-eyebrow > span:last-child')?.textContent?.trim() || '';
-  return { title, mode, icon: KIND_ICON[entry.kind] };
+  const mode = element?.querySelector('.se-sheet-eyebrow > span:last-child')?.textContent?.trim() || (entry.kind === 'profile' ? 'Cast Library' : entry.workspace ? 'Project panel' : '');
+  const project = entry.workspace ? entry.workspace.project ?? 'Project' : null;
+  return { title, mode, icon: KIND_ICON[entry.kind], project };
 }
 
 /** The minimized panels list (owner sketch 2026-12-04). It rises from the dock over every open panel.
@@ -34,6 +39,7 @@ function describe(entry: SheetEntry, element: HTMLElement | null) {
  * - Drag a card to arrange. */
 export function MinimizedTray() {
   const api = useSheets()!; const state = useSheetState(api.store); const present = useIsPresent(); const reduced = useReducedMotion() === true;
+  const router = useRouter(); const toast = useToast(); const { confirmLeave } = useUnsavedChanges();
   const tray = useRef<HTMLElement>(null); const list = useRef<HTMLDivElement>(null); const titleId = useId(); const hintId = useId();
   useFocusTrap(tray, () => api.setTrayOpen(false), undefined, present);
   const units = dockUnits(state); const order = units.map(unit => unit.id);
@@ -46,10 +52,19 @@ export function MinimizedTray() {
   useEffect(() => { list.current?.querySelector<HTMLElement>(`[data-unit-index="${focused}"]`)?.focus(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cardRect = (unitId: string) => list.current?.querySelector<HTMLElement>(`[data-unit="${CSS.escape(unitId)}"] .sp-card-preview`)?.getBoundingClientRect() ?? null;
-  function open(unitIds: readonly string[]) {
+  /** Opens panels in front. Profiles and this page's project panels open here. A project panel from another page
+   * takes you to its workspace first (owner 2026-12-06); panels of further projects stay minimized. */
+  async function open(unitIds: readonly string[]) {
     const from: Record<string, DOMRect> = {};
     for (const unit of units.filter(item => unitIds.includes(item.id))) { const rect = cardRect(unit.id); if (rect) for (const key of unit.keys) from[key] = rect; }
-    api.restore(unitKeys(state, unitIds), from); api.setTrayOpen(false);
+    const keys = unitKeys(state, unitIds);
+    const away = keys.map(key => state.entries[key]).filter(entry => entry && !drawable(entry, api.mounted));
+    if (!away.length) { api.restore(keys, from); api.setTrayOpen(false); return; }
+    const target = away[0].workspace!; const left = away.filter(entry => entry.workspace?.id !== target.id);
+    if (!await confirmLeave()) return;
+    api.restore(keys.filter(key => !left.some(entry => entry.key === key)), from); api.setTrayOpen(false);
+    router.push(target.href);
+    if (left.length) toast({ message: `Opening ${target.project ?? 'the project'}. ${left.length === 1 ? 'One panel from another project stays' : `${left.length} panels from other projects stay`} minimized.` });
   }
   const close = (unitIds: readonly string[]) => { const keys = unitKeys(state, unitIds); setSelection(EMPTY_SELECTION); api.closeWithUndo(keys); };
   const group = (unitIds: readonly string[]) => { api.store.set(current => groupUnits(current, unitIds)); setSelection(EMPTY_SELECTION); };
@@ -60,7 +75,7 @@ export function MinimizedTray() {
     const at = order.indexOf(unit.id); const others = picked.filter(id => id !== unit.id);
     const name = unit.kind === 'group' ? groupLabel(unit.group) : describe(state.entries[unit.id], api.element(unit.id)).title;
     const list: SlideAction[] = [
-      { key: 'open', icon: 'eye', label: unit.kind === 'group' ? `Open ${name} (${unit.keys.length} panels)` : `Open ${name}`, onSelect: () => open([unit.id]) },
+      { key: 'open', icon: 'eye', label: unit.kind === 'group' ? `Open ${name} (${unit.keys.length} panels)` : `Open ${name}`, onSelect: () => void open([unit.id]) },
       { key: 'earlier', icon: 'arrow-up', label: 'Move earlier', disabled: at === 0 && 'Already first', onSelect: () => move(unit.id, -1), split: true },
       { key: 'later', icon: 'arrow-down', label: 'Move later', disabled: at === units.length - 1 && 'Already last', onSelect: () => move(unit.id, 1) },
       { key: 'group', icon: 'group', label: others.length ? `Group with ${others.length} selected` : 'Group with selected', disabled: !others.length && 'Select other panels first (Ctrl or Shift + click)',
@@ -75,7 +90,7 @@ export function MinimizedTray() {
     return list;
   }
   const multi: SlideAction[] = [
-    { key: 'open', icon: 'eye', label: `Open ${chosen.length} together`, onSelect: () => open(chosen) },
+    { key: 'open', icon: 'eye', label: `Open ${chosen.length} together`, onSelect: () => void open(chosen) },
     { key: 'group', icon: 'group', label: `Group ${chosen.length}`, onSelect: () => group(chosen) },
     { key: 'close', icon: 'trash', label: `Close ${chosen.length}`, danger: true, onSelect: () => close(chosen), split: true },
     { key: 'clear', icon: 'close', label: 'Clear selection', onSelect: () => setSelection(EMPTY_SELECTION) },
@@ -85,7 +100,7 @@ export function MinimizedTray() {
     setFocus(index);
     const toggle = event.ctrlKey || event.metaKey; const range = event.shiftKey;
     if (toggle || range) { event.preventDefault(); setSelection(current => pickSlide(current, order, unit.id, { toggle, range })); return; }
-    open([unit.id]);
+    void open([unit.id]);
   }
   function menuAt(unit: DockUnit, index: number, at: { x: number; y: number }) {
     setFocus(index);
@@ -102,7 +117,7 @@ export function MinimizedTray() {
     if (step) { event.preventDefault();
       if (event.shiftKey) { const { selection: next, focus: at } = extendSlide(selection, order, unit.id, step as -1 | 1); setSelection(next); go(order.indexOf(at)); } else go(focused + step); return; }
     if (event.key === 'Home' || event.key === 'End') { event.preventDefault(); go(event.key === 'Home' ? 0 : units.length - 1); return; }
-    if (event.key === 'Enter') { event.preventDefault(); open(chosen.length > 1 && chosen.includes(unit.id) ? chosen : [unit.id]); return; }
+    if (event.key === 'Enter') { event.preventDefault(); void open(chosen.length > 1 && chosen.includes(unit.id) ? chosen : [unit.id]); return; }
     if (event.key === ' ') { event.preventDefault(); setSelection(current => pickSlide(current, order, unit.id, { toggle: true })); return; }
     if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); close(chosen.includes(unit.id) ? chosen : [unit.id]); return; }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') { event.preventDefault(); setSelection(selectAll(order)); return; }
@@ -161,7 +176,10 @@ function Card({ unit, index, selected, focused, dragging, renaming, reduced, onR
   const entries = unit.keys.map(key => state.entries[key]).filter(Boolean);
   const facts = entries.map(entry => describe(entry, api.element(entry.key)));
   const name = unit.kind === 'group' ? groupLabel(unit.group) : facts[0]?.title ?? 'Panel';
-  const label = unit.kind === 'group' ? `${name}, group of ${entries.length}: ${facts.map(fact => fact.title).join(', ')}` : `${name}${facts[0]?.mode ? `, ${facts[0].mode}` : ''}`;
+  const projects = [...new Set(facts.map(fact => fact.project).filter(Boolean) as string[])];
+  const away = entries.some(entry => !drawable(entry, api.mounted));
+  const place = projects.length ? `${projects.length === 1 ? projects[0] : `${projects.length} projects`}${away ? ', opens in the project' : ''}` : '';
+  const label = (unit.kind === 'group' ? `${name}, group of ${entries.length}: ${facts.map(fact => fact.title).join(', ')}` : `${name}${facts[0]?.mode ? `, ${facts[0].mode}` : ''}`) + (place ? `, ${place}` : '');
   // The shell animates position (Motion); the card inside is a plain element so native drag and drop work.
   return <motion.div layout layoutId={`sp-unit-${unit.id}`} transition={settle} className="sp-card-shell"
     initial={reduced ? false : { opacity: 0, y: 14, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1, transition: { ...settle, delay: Math.min(index, 10) * 0.035 } }}>
@@ -174,8 +192,8 @@ function Card({ unit, index, selected, focused, dragging, renaming, reduced, onR
     <div className="sp-card-preview" data-count={Math.min(entries.length, 3)}>
       {unit.kind === 'group'
         ? entries.slice(0, 3).map((entry, n) => <motion.div key={entry.key} layoutId={`sp-snap-${entry.key}`} transition={settle} className="sp-card-layer" style={{ zIndex: 3 - n }}>
-          <div className="sp-card-paper" style={{ '--n': n } as CSSProperties}><Snapshot entryKey={entry.key} /></div></motion.div>)
-        : entries[0] && <motion.div layoutId={`sp-snap-${entries[0].key}`} transition={settle} className="sp-card-layer"><div className="sp-card-paper"><Snapshot entryKey={entries[0].key} /></div></motion.div>}
+          <div className="sp-card-paper" style={{ '--n': n } as CSSProperties}><Snapshot entry={entry} /></div></motion.div>)
+        : entries[0] && <motion.div layoutId={`sp-snap-${entries[0].key}`} transition={settle} className="sp-card-layer"><div className="sp-card-paper"><Snapshot entry={entries[0]} /></div></motion.div>}
       <span className="sp-card-check" aria-hidden="true"><Icon name="check" /></span>
       {unit.kind === 'group' && <span className="sp-card-stackcount" aria-hidden="true">{entries.length}</span>}
     </div>
@@ -184,6 +202,8 @@ function Card({ unit, index, selected, focused, dragging, renaming, reduced, onR
       {renaming ? <RenameField initial={unit.kind === 'group' ? unit.group.name ?? '' : ''} placeholder={name} onDone={onRename} />
         : <strong className="sp-card-title">{name}</strong>}
       {unit.kind === 'group' && !renaming && <span className="sp-card-members">{facts.map(fact => fact.title).join(' · ')}</span>}
+      {projects.length > 0 && <span className="sp-card-project" title={away ? 'Opens in its project' : undefined} aria-hidden="true">
+        <Icon name="brief" /><span>{projects.length === 1 ? projects[0] : `${projects.length} projects`}</span>{away && <Icon name="arrow" />}</span>}
     </div>
    </div>
   </motion.div>;
@@ -197,12 +217,23 @@ function RenameField({ initial, placeholder, onDone }: { initial: string; placeh
     onKeyDown={event => { event.stopPropagation(); if (event.key === 'Enter') { event.preventDefault(); onDone(value); } if (event.key === 'Escape') { event.preventDefault(); onDone(null); } }} />;
 }
 
-/** A live copy of the minimized panel, refreshed each time the list opens. */
-function Snapshot({ entryKey }: { entryKey: string }) {
-  const api = useSheets()!; const host = useRef<HTMLDivElement>(null);
+/** A live copy of the minimized panel, refreshed each time the list opens. A panel that is not on this page (a project
+ * panel seen from elsewhere) has nothing to copy, so its card shows what it is and where it opens instead. */
+function Snapshot({ entry }: { entry: SheetEntry }) {
+  const api = useSheets()!; const host = useRef<HTMLDivElement>(null); const [live, setLive] = useState(true);
   useLayoutEffect(() => {
-    const element = api.element(entryKey); const box = host.current; if (!element || !box) return;
-    const snapshot = snapshotSheet(element); return snapshot ? mountSnapshot(box, snapshot) : undefined;
-  }, [api, entryKey]);
-  return <div ref={host} className="sp-snap" aria-hidden="true" />;
+    const element = api.element(entry.key); const box = host.current;
+    const snapshot = element && box ? snapshotSheet(element) : null;
+    setLive(Boolean(snapshot)); return snapshot && box ? mountSnapshot(box, snapshot) : undefined;
+  }, [api, entry.key]);
+  const facts = describe(entry, null);
+  return <>
+    <div ref={host} className="sp-snap" aria-hidden="true" hidden={!live} />
+    {!live && <div className="sp-snap-static" aria-hidden="true">
+      <span className="sp-snap-static-bar"><span className="sp-snap-static-dot" /><span className="sp-snap-static-mode">{facts.project || facts.mode || 'Panel'}</span></span>
+      <span className="sp-snap-static-icon"><Icon name={facts.icon} /></span>
+      <strong className="sp-snap-static-title">{facts.title}</strong>
+      {facts.project && <span className="sp-snap-static-where">Opens in {facts.project}</span>}
+    </div>}
+  </>;
 }

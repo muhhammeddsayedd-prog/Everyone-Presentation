@@ -1,10 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { inCastingOutput } from '../../../../packages/domain/src/casting-types';
 import { type Actor, type Project, type Workspace } from '../api';
-import { CandidateDetailView } from '../CandidateDetailView';
 import { Icon } from '../Icon';
 import { AnimatedNumber } from '../motion/AnimatedNumber';
 import { ReviewLinksPanel } from '../ReviewLinksPanel';
@@ -30,9 +29,8 @@ import { FeedbackBadges, Thread, commentCount, pageComments, useLaneFeedback } f
 import { SideSheet, type SheetPlace } from './SideSheet';
 import { ManualCandidateSheet } from '../ManualCandidateSheet';
 import { ReplacePicture } from './ReplacePicture';
-import { announceManualAdd, SheetHost, SheetsProvider, useSheets } from './sheets/WorkspaceSheets';
-import { type SheetEntry } from './sheets/sheet-store';
-import { ProfileLabel } from './sheets/ProfileLabel';
+import { announceManualAdd, SheetHost, SheetScope, useWorkspaceSheets } from './sheets/WorkspaceSheets';
+import { scopeWorkspace, type SheetEntry, type SheetWorkspace } from './sheets/sheet-store';
 import { SlideEditor } from './SlideEditor';
 import { BarMenu, PopItem, PopTile, afterBeat } from './WorkspaceMenus';
 import { AddRole, SpecsLayer } from './SpecsMode';
@@ -57,13 +55,22 @@ export function WorkspaceEditor(props: Props) {
   // Panels whose record is gone (an archived role, a person taken out of the project) are not brought back.
   const exists = useCallback((entry: SheetEntry) => !source ? true
     : entry.kind === 'role' ? source.roles.some(role => role.id === entry.id) : entry.kind === 'replace' ? source.pool.some(row => row.id === entry.id) : true, [source]);
-  return <SheetsProvider workspaceId={props.workspace.id} ready={draft?.status === 'ready' && Boolean(source)} exists={exists} onClosed={() => draft?.refresh(true)}>
-    <WorkspaceEditorBody {...props} exists={exists} />
-  </SheetsProvider>;
+  // The Studio's panels are app-wide (owner 2026-12-06); project panels opened here belong to this workspace, and the
+  // minimized list shows them on other pages with the project's name and a way back here.
+  const href = `${props.base}/${props.lane}`; const projectName = props.project.name;
+  const scope = useMemo<SheetWorkspace>(() => ({ id: props.workspace.id, href, project: projectName || null }), [props.workspace.id, href, projectName]);
+  return <SheetScope workspace={scope}><WorkspaceEditorBody {...props} exists={exists} scope={scope} /></SheetScope>;
 }
 
-function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOrigin, canWrite, header, notice, onProjectSaved, onWorkspaceSaved, onWorkspaceChanged, onLaneChosen, exists }: Props & { exists: (entry: SheetEntry) => boolean }) {
-  const draft = useWorkspaceDraft(); const commands = useCommands(); const sheets = useSheets()!;
+function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOrigin, canWrite, header, notice, onProjectSaved, onWorkspaceSaved, onWorkspaceChanged, onLaneChosen, exists, scope }: Props & { exists: (entry: SheetEntry) => boolean; scope: SheetWorkspace }) {
+  const draft = useWorkspaceDraft(); const commands = useCommands(); const sheets = useWorkspaceSheets()!;
+  // While this editor is on screen its project panels can be drawn; leaving parks the open ones in the dock.
+  const { mountWorkspace, settleWorkspace, onClosed, store } = sheets; const refreshDraft = draft?.refresh;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- registered once per workspace; the scope is kept current below
+  useEffect(() => mountWorkspace(scope), [mountWorkspace, scope.id]);
+  useEffect(() => store.set(state => scopeWorkspace(state, scope)), [store, scope]);
+  // Closing one of this workspace's panels, or a profile, may have changed what the slides show.
+  useEffect(() => onClosed(entries => { if (entries.some(entry => entry.kind === 'profile' || entry.workspace?.id === scope.id)) refreshDraft?.(true); }), [onClosed, refreshDraft, scope.id]);
   // First visit to any workspace: the workspace tutorial starts once the slides are on screen (cycle 12).
   useFirstVisitTour('workspace', draft?.status === 'ready');
   const [addingRole, setAddingRole] = useState(false);
@@ -155,9 +162,8 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
     </>}</BarMenu>
   </>;
 
-  // Panels that lost their record while open (a role archived elsewhere) close.
-  useEffect(() => { if (draft?.status !== 'ready') return; const gone = Object.values(sheets.store.get().entries).filter(entry => !exists(entry)).map(entry => entry.key);
-    if (gone.length) sheets.close(gone); }, [draft?.source, draft?.status, exists, sheets]);
+  // Panels of this workspace that lost their record (a role archived elsewhere) close, once the records are in.
+  useEffect(() => { if (draft?.status === 'ready' && draft.source) settleWorkspace(scope, exists); }, [draft?.source, draft?.status, exists, settleWorkspace, scope]);
 
   // A plain function, not a component: the sheets must keep their identity (and state) across renders.
   function renderSheet(entry: SheetEntry, place: SheetPlace, close: () => void): ReactNode {
@@ -172,10 +178,8 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
       case 'project': return <SideSheet place={place} mode={mode} icon="brief" title="Project & logos" description="The central project record and the logos on the cover." size="medium" onClose={done}>
         <ProjectSheet project={project} logos={logos} onProjectSaved={onProjectSaved} />
       </SideSheet>;
-      case 'profile': return entry.id ? <SideSheet place={place} mode={mode} icon="people" title="Profile" description="Facts here are Cast Library facts, shared with every project." descriptionTip onClose={done}>
-        {!entry.label && <ProfileLabel candidateId={entry.id} entryKey={entry.key} />}
-        <CandidateDetailView candidateId={entry.id} actor={actor} onDirtyChange={() => undefined} />
-      </SideSheet> : null;
+      // Profiles are drawn by the Studio shell (GlobalSheets), the same panel on every page.
+      case 'profile': return null;
       case 'role': { const role = draft?.source?.roles.find(row => row.id === entry.id); if (!role) return null;
         return <SideSheet place={{ ...place, label: null }} mode={mode} icon="edit" title={`Role · ${role.name}`} description="Who fits this role, its notes and individual slots. One slide per slot." onClose={done}>
           <RoleEditor role={role} canWrite={canWrite && !commands.busy} onSaved={() => draft?.refresh()} onArchived={() => { close(); workspaceChanged(); }}
@@ -212,7 +216,7 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
     {downloading && <DownloadDialog scope={`${workspaceId}:${lane}`} seriesId={series?.id ?? null} title={LANE_TITLE[lane]} onClose={() => setDownloading(false)} onDownloaded={() => { setDownloads(value => value + 1); draft?.refresh(); }}
       ensureSeries={async () => { let id: string | null = null; const ok = await commands.run({ label: 'Prepare download', done: 'Ready to package.',
         run: async send => { id = (await ensureLaneSeries(send, workspaceId, lane, null)).id; } }); if (ok) draft?.refresh(); return id; }} />}
-    <SheetHost render={renderSheet} />
+    <SheetHost render={renderSheet} workspaceId={workspaceId} />
     {sharing && <Modal title={`Share the ${LANE_TITLE[lane]}`} onClose={() => { setSharing(false); feedback.reload(); }}
       footer={<button type="button" className="button button-primary" onClick={() => setSharing(false)}>Done</button>}>
       {series && series.audience_snapshot.scope === 'external' ? <ReviewLinksPanel seriesId={series.id} workspaceId={workspaceId} actor={actor} onDirtyChange={() => undefined} />

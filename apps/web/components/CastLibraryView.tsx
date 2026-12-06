@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Candidate, CandidateFacts, LibraryCandidate, WorkspaceCandidateAdded } from '@eps/domain';
 import { api, ApiError, errorMessage, mutation, type Actor } from './api';
@@ -17,11 +16,8 @@ import { PageFrame, PanelToggle } from './shell/PageFrame';
 import { CandidatePortrait } from './CandidatePortrait';
 import { useUnsavedChanges, useUnsavedEditor } from './ui/UnsavedChanges';
 import { useFirstVisitTour } from './onboarding/useOnboarding';
-import { CandidateDetailView } from './CandidateDetailView';
-import { SideSheet } from './slide-editor/SideSheet';
-import { SheetHost, SheetsProvider, useSheets, useSheetState } from './slide-editor/sheets/WorkspaceSheets';
-import { sheetKey, type SheetEntry } from './slide-editor/sheets/sheet-store';
-import { ProfileLabel } from './slide-editor/sheets/ProfileLabel';
+import { useSheets, useSheetState } from './slide-editor/sheets/WorkspaceSheets';
+import { sheetKey } from './slide-editor/sheets/sheet-store';
 import { CardVideo } from './library/CardVideo';
 import { ProfileToggle } from './library/ProfileToggle';
 import { CastSizeMenu } from './library/CastSizeMenu';
@@ -45,23 +41,11 @@ const filterFields = [{key:'age_or_range',label:'Age / range'},{key:'stated_gend
   {key:'language',label:'Language'},{key:'accent',label:'Accent'},{key:'skill',label:'Skill / experience'},{key:'city',label:'City'}, {key:'previous_project_role',label:'Previous project / role'},{key:'classification',label:'Classification'}];
 const TYPED_FILTERS = filterFields.map(field => field.key);
 
-/** Only profile panels are kept for the Cast Library page. */
-const libraryPanel = (entry: SheetEntry) => entry.kind === 'profile';
-
 /** The Cast Library. On its own page (owner 2026-12-05) profiles open in side panels that can be collected in the
- * minimized panels at the bottom right, saved in this browser like a workspace's panels; inside a project the
- * workspace's own panels are used. */
+ * minimized panels at the bottom right. Those panels are the Studio's app-wide ones (owner 2026-12-06): they stay
+ * open, or minimized, on every other page too. */
 export function CastLibraryView(props: Props) {
-  if (props.workspaceId) return <CastLibraryContent {...props} />;
-  return <SheetsProvider workspaceId="library" ready exists={libraryPanel}>
-    <CastLibraryContent {...props} />
-    <SheetHost render={(entry, place, close) => entry.kind === 'profile' && entry.id
-      ? <SideSheet place={place} mode="Cast Library" icon="people" title="Profile" description="Facts here are Cast Library facts, shared with every project." descriptionTip onClose={close}
-        footer={<Link className="button button-small" href={`/library/cast/${entry.id}`}>Open full page<Icon name="arrow" /></Link>}>
-        {!entry.label && <ProfileLabel candidateId={entry.id} entryKey={entry.key} />}
-        <CandidateDetailView candidateId={entry.id} actor={props.actor} onDirtyChange={() => undefined} />
-      </SideSheet> : null} />
-  </SheetsProvider>;
+  return <CastLibraryContent {...props} />;
 }
 
 function CastLibraryContent({ actor, onDirtyChange, workspaceId, onAdded, membershipOverrides = {}, onOpenProfile, onRemove, refreshToken = 0, renderFacets }: Props) {
@@ -254,7 +238,7 @@ function ProjectCard({ candidate, layout, canAdd, state, removing, member, onOpe
  * it). A click anywhere on the name and facts opens the profile in a side panel in front. The corner "+" puts the
  * profile straight into the minimized panels instead, and turns into "−", which closes that panel again. */
 function PageCard({ candidate, layout }: { candidate: LibraryCandidate; layout: 'grid' | 'list' }) {
-  // Always inside the page's SheetsProvider (see CastLibraryView).
+  // The Studio shell always provides the app-wide panels.
   const sheets = useSheets()!; const state = useSheetState(sheets.store);
   const request = { kind: 'profile' as const, id: candidate.id, label: candidate.facts.name ?? undefined };
   const on = Boolean(state.entries[sheetKey(request)]);

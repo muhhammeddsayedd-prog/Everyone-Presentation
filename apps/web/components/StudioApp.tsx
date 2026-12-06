@@ -33,6 +33,8 @@ import { HomeView } from './home/HomeView';
 import { OnboardingProvider } from './onboarding/useOnboarding';
 import { HelpMenu, OnboardingLayer } from './onboarding/HelpMenu';
 import { ProjectAccessGate } from './members/AccessEnded';
+import { SheetsProvider } from './slide-editor/sheets/WorkspaceSheets';
+import { GlobalSheets } from './slide-editor/sheets/GlobalSheets';
 
 const globalEmpty: Record<string, { title: string; body: string; icon: IconName }> = {
   '/presentations': { title: 'No presentations generated', body: 'Presentation versions and real PDF generation are pending M05. Open a project to prepare its casting workspace.', icon: 'slides' },
@@ -111,13 +113,17 @@ function StudioShell() {
   // Signed out of the central workspace: the sign-in stage covers the viewport, and the shell is not rendered behind it.
   if (central && !actor && !loading && !signingOut && !error) return <BusinessSignIn environment={{ label: 'Central workspace', detail: environment }} />;
   return <StudioTimeZoneProvider timeZone={session?.timezone}><RuntimeMode.Provider value={central ? 'supabase' : 'local_fixture'}><OnboardingProvider actorId={actor?.id ?? null}><FrameSlotProvider value={slots}>
+    {/* One set of side panels for the whole Studio (owner 2026-12-06), kept per signed-in person. */}
+    <SheetsProvider owner={actor?.id ?? null}>
     <a className="skip-link" href="#main-content">Skip to content</a>
     <AppFrame layout={isWorkspace && actor ? 'workspace' : 'page'} environment={environment} setSlot={setTopSlot} setStepSlot={setStepSlot}
       top={<TopBar nav={actor ? <IconRail pathname={pathname} guest={actor.kind === 'external'} /> : null} recent={actor ? recent : []} help={actor ? <HelpMenu recent={recent} /> : null} environment={environment} status={central ? 'Release verification in progress' : confirmedFixture ? 'Development · synthetic records' : 'Opening workspace'}
         session={actor ? { name: actor.name, initials: initials(actor.name), signOutLabel: central ? 'Sign out' : 'Sign out of development session', onSignOut: signOut } : null} />}>
       <main ref={mainRef} id="main-content" className="main-content" data-scope={scopeLabel} tabIndex={-1}>{loading || signingOut ? <Loading label="Opening Presentation Studio…" /> : error ? <ErrorNotice message={error} retry={() => setRefresh(value => value + 1)} /> : !actor ? (central ? null : <SessionGate actors={session?.actors ?? []} onSignedIn={setSession} />) : <Route pathname={pathname} segments={segments} isWorkspace={isWorkspace} central={central} actor={actor} storageOrigin={session?.storage_origin} onDirtyChange={dirtyChanged} />}</main>
     </AppFrame>
+    {actor && !loading && !signingOut && <GlobalSheets actor={actor} />}
     {actor && <OnboardingLayer name={actor.name} />}
+    </SheetsProvider>
   </FrameSlotProvider></OnboardingProvider></RuntimeMode.Provider></StudioTimeZoneProvider>;
 }
 
