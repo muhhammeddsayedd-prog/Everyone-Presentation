@@ -58,7 +58,18 @@ Client-only: **no migration, no new domain operation, no API/MCP change.** Every
   - The `?open=brief` sheet opening against a real workspace, which the e2e does not drive.
   - Signed-in checks on a preview.
 
+## Deploy (2026-12-06, owner: "commit and deploy")
+- Commits:
+  - 2b68b930: feature.
+  - d08e229f: merge of `cycle12/logo-swap` bd9c9513, which was already on the slides preview: folder client logo, click-again closes details, hide/show slides, download dialog and background downloads. Conflicts resolved by keeping both sides.
+  - Rerun on the merged code: typecheck and lint pass; e2e 30/30 for project-overview-start, projects-folders, global-pages, project-invitations and home.
+- Stage receipt `tracking/evidence/m07/controlled-pilot/2026-12-06T00-44-04-758Z-548bcee3-web-source.json`: 648 files, 0 private hits. The private inputs were copied in and deleted afterwards.
+- **Slides preview** https://everyone-presentation-slides.vercel.app → `dpl_AZoszXxcxx81Hj6vBPo3uPqkikSZ` (pilot-a9j9v14h7), with `APP_BASE_URL` = the slides origin. `NEXT_PUBLIC_CLAUDE_CHANNEL_URL` is not set (no link yet).
+  - Rollback: `vc alias set everyone-presentation-pilot-j5tge79ba-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app --scope muhammed-abdelrahman` (dpl_HX5khAeZ, logo-swap 732be3fc).
+- Signed-out smoke: /sign-in, /projects and /api/session answer 200, and the served CSS contains the new overview, start and prompts rules.
+- Staging and production are untouched. The branch is not pushed.
+
 ## Next
-1. Owner review on a preview: stage with the recipe in memory (`stage-web.mjs`, `APP_BASE_URL`), slides preview only.
+1. Owner review on the slides preview (deployed, see above).
 2. When the owner gives the Kylon link, set `NEXT_PUBLIC_CLAUDE_CHANNEL_URL` as an env and build-env on the preview and staging.
 3. Signed-in check: folder click → Open project; double-click; inline rename; a new project through each start method; real breakdown reading.

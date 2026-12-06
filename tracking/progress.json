@@ -5336,7 +5336,7 @@
     "2026-12-05 cycle12/share-live-invite: Phase 4 invitations and Phase 5 fullscreen guest view merged (local only).",
     "2026-12-05 cycle12 released to the live DB (history 92) and staging dpl_2S6pqLGG; signed-in checks pending.",
     "2026-12-06 cycle11/slide-editor: Hide/Show slides (eye button, Open dropped, all lanes) released 2026-12-06: m49 live (history 93), f12b07a0 / logo-swap d2415a98, slides dpl_7kKSFMji, staging dpl_FpXdcGjj; signed-in check pending. Handoff tracking/handoffs/2026-12-06-cycle11-hidden-slides.md.",
-    "2026-12-06 cycle13/project-overview: overview redesign, Open project, /projects/:id/start (manual, partial, Claude), Claude prompts panel; local and uncommitted, client only, implemented_unverified."
+    "2026-12-06 cycle13/project-overview: overview redesign, Open project, /projects/:id/start (manual, partial, Claude), Claude prompts panel; 2b68b930 + merge d08e229f (logo-swap bd9c9513); slides preview dpl_AZoszXxc (pilot-a9j9v14h7), rollback pilot-j5tge79ba; client only, implemented_unverified."
   ],
   "historical_checkpoint_before_production39": {
     "milestone": "M07",
