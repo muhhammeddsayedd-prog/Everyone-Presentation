@@ -5,8 +5,10 @@ import { api, errorMessage, mutation } from './api';
 
 /** A template 1.4.0/1.4.1 presentation note on a role or slot: the highlighted "Note:" printed on that role's last page
  * (or the page with the slot's last person). Saved on its own with the record's row_version; empty clears it. */
-export function PresentationNoteField<T extends { id: string; row_version: number; presentation_note?: string | null }>({ record, path, label, canWrite, onSaved }: {
+export function PresentationNoteField<T extends { id: string; row_version: number; presentation_note?: string | null }>({ record, path, label, canWrite, onSaved, compact = false, autoFocus = false }: {
   record: T; path: string; label: string; canWrite: boolean; onSaved: (value: T) => void;
+  /** Cycle 13 role editor: no Save button; the note saves when the field is left or Enter is pressed. */
+  compact?: boolean; autoFocus?: boolean;
 }) {
   const id = useId(); const saved = record.presentation_note ?? '';
   const [value, setValue] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
@@ -20,6 +22,13 @@ export function PresentationNoteField<T extends { id: string; row_version: numbe
       setValue(null); onSaved(result);
     } catch (reason) { setError(errorMessage(reason)); } finally { setBusy(false); }
   }
+  if (compact) return <form className="field presentation-note-field re-note" onSubmit={event => { event.preventDefault(); if (dirty) void save(shown.trim() || null); }}>
+    <label htmlFor={id}>{label}</label>
+    <input id={id} type="text" maxLength={500} value={shown} readOnly={!canWrite || busy} placeholder="Printed highlighted on this role's last page" dir="auto" autoFocus={autoFocus}
+      onChange={event => setValue(event.target.value)} onBlur={() => { if (dirty && canWrite && !busy) void save(shown.trim() || null); }} />
+    {busy && <span className="small muted" role="status">Saving note…</span>}
+    {error && <span className="small" role="alert">{error} <button type="button" className="link-button" onClick={() => void save(shown.trim() || null)}>Retry</button></span>}
+  </form>;
   return <form className="field presentation-note-field" onSubmit={event => { event.preventDefault(); void save(shown.trim() || null); }}>
     <label htmlFor={id}>{label}</label>
     <input id={id} type="text" maxLength={500} value={shown} readOnly={!canWrite || busy} placeholder="No note" dir="auto" onChange={event => setValue(event.target.value)} />

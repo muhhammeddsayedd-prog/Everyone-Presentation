@@ -1,0 +1,179 @@
+/* Role editor and the start step's roles check (cycle 13, owner 2026-12-06). One role reads like a casting card: the
+   name is the heading, open questions come first, Who fits shows only what is set, notes only what the brief gave.
+   Unlayered on purpose: it replaces the older .role-editor rules in features/screens/specs-panel. Token based, so it
+   reads on the paper sheet (workspace role panel, start step) and on ink. */
+
+.role-editor.re { display: grid; gap: clamp(14px, 1.4vw, 20px); padding: clamp(16px, 1.8vw, 26px); border: 0; border-radius: 24px;
+  background: var(--color-surface-1, #fff); box-shadow: inset 0 0 0 1px var(--color-border); container: role-card / inline-size; }
+.re > * { min-width: 0; }
+
+/* ---------- Heading: number, editable name, classification and count ---------- */
+.re-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px 16px; }
+.re-head:has(> .re-index) { grid-template-columns: auto minmax(0, 1fr) auto; }
+.re-index { padding-top: .35em; color: var(--color-text-muted); font-size: 14px; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.re-title { display: grid; gap: 6px; min-width: 0; }
+.re-name-wrap { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.re .re-name { width: 100%; min-width: 0; min-height: 0; padding: 2px 6px; margin-inline-start: -6px; border: 0; border-radius: 10px; background: transparent;
+  color: var(--color-text-primary); font: inherit; font-size: clamp(24px, 2.4vw, 34px); font-weight: var(--weight-semibold, 600); line-height: 1.15; letter-spacing: -.03em;
+  box-shadow: none; transition: background-color 160ms var(--ease-standard), box-shadow 160ms var(--ease-standard); }
+.re .re-name::placeholder { color: var(--color-text-muted); opacity: 1; }
+.re .re-name:not([readonly]):hover { background: color-mix(in srgb, currentColor 5%, transparent); }
+.re .re-name:focus-visible, .re .re-name:not([readonly]):focus { outline: none; background: var(--color-bg, transparent); box-shadow: inset 0 0 0 2px var(--color-accent); }
+.re-name-wrap > svg, .re-name-wrap > .icon { flex: none; width: 16px; height: 16px; color: var(--color-text-muted); opacity: 0; transition: opacity 160ms var(--ease-standard); }
+.re-name-wrap:hover > svg, .re-name-wrap:hover > .icon { opacity: 1; }
+.re-name-wrap:focus-within > svg, .re-name-wrap:focus-within > .icon { opacity: 0; }
+.re-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.re .re-class input { width: auto; min-width: 8ch; max-width: 100%; height: 30px; min-height: 30px; line-height: 30px; padding: 0 12px; border: 0; border-radius: 999px;
+  background: color-mix(in srgb, currentColor 7%, transparent); color: var(--color-text-primary); font: inherit; font-size: 13px; font-weight: var(--weight-medium); box-shadow: none; }
+.re .re-class input::placeholder { color: var(--color-text-muted); opacity: 1; }
+.re .re-class input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--color-accent); }
+.re-count { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border: 0; border-radius: 999px; cursor: pointer;
+  background: transparent; color: var(--color-text-secondary); box-shadow: inset 0 0 0 1px var(--color-border-strong); font: inherit; font-size: 13px; }
+.re-count svg, .re-count .icon { width: 14px; height: 14px; }
+.re-count[data-provisional] { color: #8a5a00; box-shadow: inset 0 0 0 1px rgb(214 150 0 / .55); }
+.re-count:hover { color: var(--color-text-primary); box-shadow: inset 0 0 0 1px var(--color-text-primary); }
+.re-side { display: flex; align-items: center; gap: 8px; }
+.re-flag { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: 999px; background: rgb(255 196 0 / .24); color: #6b4a00; font-size: 12px; font-weight: var(--weight-semibold, 600); white-space: nowrap; }
+
+/* ---------- Needs you: open questions with answers in place ---------- */
+.re-needs { display: grid; gap: 10px; padding: clamp(14px, 1.4vw, 20px); border-radius: 18px; background: rgb(255 214 0 / .16); box-shadow: inset 0 0 0 1px rgb(214 160 0 / .32); }
+.re-needs h4 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: var(--weight-semibold, 600); letter-spacing: .02em; text-transform: uppercase; color: #6b4a00; }
+.re-needs-dot { width: 8px; height: 8px; border-radius: 50%; background: #e0a800; box-shadow: 0 0 0 4px rgb(224 168 0 / .22); animation: re-pulse 2.4s ease-in-out infinite; }
+@keyframes re-pulse { 50% { box-shadow: 0 0 0 7px rgb(224 168 0 / 0); } }
+.re-question { display: grid; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--color-surface-1, #fff); }
+.re-question p { margin: 0; font-size: 15px; line-height: 1.45; }
+.re-question blockquote { margin: 0; padding-inline-start: 10px; border-inline-start: 2px solid var(--color-border-strong); color: var(--color-text-secondary); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.re-answers { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.re-count-pick { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; cursor: pointer;
+  background: color-mix(in srgb, currentColor 7%, transparent); color: var(--color-text-primary); font: inherit; font-size: 17px; font-weight: var(--weight-semibold, 600); font-variant-numeric: tabular-nums;
+  transition: transform 220ms cubic-bezier(.2, .9, .25, 1.2), background-color 160ms var(--ease-standard), color 160ms var(--ease-standard); }
+.re-count-pick:hover:not(:disabled) { transform: translateY(-2px); background: var(--bi-ink, #0b0b0c); color: var(--color-accent, #00d46a); }
+.re-count-pick:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.re-count-pick:disabled { cursor: not-allowed; opacity: .5; }
+
+/* ---------- Who fits (compact) ---------- */
+.re .rcf.rcf-compact { margin: 0; padding: clamp(14px, 1.4vw, 20px); border: 0; border-radius: 18px; background: color-mix(in srgb, currentColor 3.5%, transparent); }
+.rcf-compact .rcf-head h4 { font-size: 17px; }
+.rcf-compact .rcf-fields { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 14px 18px; padding: 0; }
+.rcf-slot { position: relative; min-width: 0; }
+.rcf-slot[data-kind="flag"] { display: flex; align-items: center; }
+.rcf-remove { position: absolute; top: -4px; inset-inline-end: -4px; display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 50%; cursor: pointer;
+  background: transparent; color: var(--color-text-muted); opacity: .55; transition: opacity 160ms, background-color 160ms; }
+.rcf-slot[data-kind="flag"] .rcf-remove { position: static; margin-inline-start: auto; }
+.rcf-remove svg, .rcf-remove .icon { width: 13px; height: 13px; }
+.rcf-slot:hover .rcf-remove, .rcf-remove:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 8%, transparent); }
+.rcf-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rcf-suggest-label { display: inline-flex; align-items: center; gap: 6px; margin-inline-end: 2px; color: var(--color-text-secondary); font-size: 12.5px; font-weight: var(--weight-medium); }
+.rcf-suggest-label svg, .rcf-suggest-label .icon { width: 14px; height: 14px; color: var(--bi-p-green, #00813f); }
+.rcf-suggest-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 6px 0 14px; border: 1.5px dashed color-mix(in srgb, var(--bi-p-green, #00813f) 70%, transparent);
+  border-radius: 999px; background: color-mix(in srgb, var(--color-accent, #00d46a) 10%, transparent); color: var(--color-text-primary); font: inherit; font-size: 13.5px; cursor: pointer;
+  transition: transform 220ms cubic-bezier(.2, .9, .25, 1.2), background-color 160ms var(--ease-standard), border-color 160ms; }
+.rcf-suggest-chip b { font-weight: var(--weight-semibold, 600); }
+.rcf-suggest-use { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 999px; background: var(--bi-ink, #0b0b0c); color: var(--color-accent, #00d46a); font-size: 12px; font-weight: var(--weight-semibold, 600); }
+.rcf-suggest-chip:hover { transform: translateY(-2px); border-style: solid; background: color-mix(in srgb, var(--color-accent, #00d46a) 18%, transparent); }
+.rcf-suggest-chip:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.rcf-compact .rcf-brief { padding: 8px 12px; background: rgb(255 214 0 / .14); }
+.rcf-add-button { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; width: 100%; min-height: 48px; padding: 8px 16px; border: 1.5px dashed var(--color-border-strong); border-radius: 14px;
+  background: transparent; color: var(--color-text-primary); font: inherit; font-weight: var(--weight-medium); text-align: start; cursor: pointer; transition: border-color 160ms, background-color 160ms; }
+.rcf-add-button > svg, .rcf-add-button > .icon { width: 16px; height: 16px; }
+.rcf-add-button .small { font-weight: normal; }
+.rcf-add-button:hover { border-color: var(--color-text-primary); background: color-mix(in srgb, currentColor 4%, transparent); }
+.rcf-add { display: grid; gap: 12px; padding: 14px; border-radius: 14px; background: var(--color-surface-1, #fff); box-shadow: inset 0 0 0 1px var(--color-border-strong), 0 18px 40px -28px rgb(0 0 0 / .45);
+  animation: re-rise 240ms cubic-bezier(.2, .9, .25, 1.05) both; }
+.rcf-add-search { display: flex; align-items: center; gap: 10px; padding: 0 6px 0 14px; border-radius: 999px; background: color-mix(in srgb, currentColor 5%, transparent); }
+.rcf-add-search > svg, .rcf-add-search > .icon { flex: none; width: 16px; height: 16px; color: var(--color-text-muted); }
+.re .rcf-add-search input { flex: 1; min-width: 0; min-height: 42px; padding: 0; border: 0; background: transparent; box-shadow: none; color: var(--color-text-primary); font: inherit; }
+.re .rcf-add-search input:focus { outline: none; }
+.rcf-add-search:focus-within { box-shadow: inset 0 0 0 2px var(--color-accent); }
+.rcf-add-group { display: grid; gap: 6px; }
+.rcf-add-group-name { color: var(--color-text-muted); font-size: 12px; font-weight: var(--weight-medium); letter-spacing: .02em; }
+
+/* ---------- On the slides: notes shown as text ---------- */
+.re-notes { display: grid; gap: 12px; }
+.re-sec-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.re-sec-head h4 { margin: 0; font-size: 17px; font-weight: var(--weight-semibold, 600); letter-spacing: -.01em; }
+.re-sec-head p { margin: 0; }
+.re-empty { margin: 0; color: var(--color-text-secondary); }
+.re-note-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 10px 14px; }
+.re-note { display: grid; gap: 4px; margin: 0; padding: 10px 12px 8px; border-radius: 14px; background: color-mix(in srgb, currentColor 3.5%, transparent); transition: background-color 160ms, box-shadow 160ms; }
+.re-note label { color: var(--color-text-muted); font-size: 12px; font-weight: var(--weight-medium); letter-spacing: .01em; }
+.re .re-note :is(textarea, input) { width: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; resize: none; field-sizing: content;
+  color: var(--color-text-primary); font: inherit; font-size: 15px; line-height: 1.45; }
+.re .re-note :is(textarea, input):focus { outline: none; }
+.re-note:focus-within { background: var(--color-bg, transparent); box-shadow: inset 0 0 0 2px var(--color-accent); }
+.re-note:hover:not(:focus-within) { background: color-mix(in srgb, currentColor 6%, transparent); }
+.presentation-note-field.re-note { grid-column: 1 / -1; background: rgb(255 214 0 / .14); }
+.re-add-note { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 16px 0 12px; border: 1.5px dashed var(--color-border-strong); border-radius: 999px;
+  background: transparent; color: var(--color-text-primary); font: inherit; font-size: 14px; font-weight: var(--weight-medium); cursor: pointer; justify-self: start; }
+.re-add-note svg, .re-add-note .icon { width: 15px; height: 15px; }
+.re-add-note:hover { border-style: solid; border-color: var(--color-text-primary); }
+
+/* ---------- Answered questions, slots, footer ---------- */
+.re-answered { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.re-answered-item { display: inline-flex; align-items: center; gap: 8px; color: var(--color-text-secondary); font-size: 13px; cursor: pointer; }
+.re-answered-item input { width: 16px; height: 16px; min-height: 16px; accent-color: var(--bi-p-green, #00813f); }
+.role-editor.re > .role-slots-disclosure { margin: 0; padding: 0; border: 0; border-top: 1px solid var(--color-border); }
+.role-editor.re > .role-slots-disclosure > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 0 0; color: var(--color-text-primary); font-weight: var(--weight-medium); cursor: pointer; }
+.role-editor.re > .role-slots-disclosure[open] > summary { padding-bottom: 8px; }
+.re-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 4px; }
+.re-save { display: inline-flex; align-items: center; gap: 8px; color: var(--color-text-muted); font-size: 13px; }
+.re-save::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .4; }
+.re-save[data-state="saved"] { color: var(--bi-p-green, #00813f); }
+.re-save[data-state="saved"]::before { opacity: 1; }
+.re-save[data-state="pending"]::before { background: #e0a800; opacity: 1; }
+.re-save[data-state="error"] { color: var(--color-danger); }
+@container role-card (max-width: 520px) {
+  .re-head:has(> .re-index) { grid-template-columns: minmax(0, 1fr) auto; }
+  .re-index { display: none; }
+}
+
+/* ---------- Start step: the roles check ---------- */
+.rr { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); align-items: start; gap: clamp(14px, 1.6vw, 26px); }
+.rr-rail { position: sticky; top: 16px; display: grid; gap: 10px; max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; }
+.rr-status { display: flex; align-items: center; gap: 6px; margin: 0; padding: 4px 6px; color: var(--color-text-secondary); font-size: 14px; }
+.rr-status b { color: #6b4a00; font-size: 20px; font-variant-numeric: tabular-nums; }
+.rr-status svg, .rr-status .icon { width: 16px; height: 16px; color: var(--bi-p-green, #00813f); }
+.rr-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.rr-item { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 10px; border: 0; border-radius: 14px;
+  background: transparent; color: var(--color-text-primary); font: inherit; text-align: start; cursor: pointer; transition: background-color 160ms var(--ease-standard), transform 220ms cubic-bezier(.2, .9, .25, 1.1); }
+.rr-item:hover { background: color-mix(in srgb, currentColor 5%, transparent); }
+.rr-item:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.rr-item[aria-current] { background: var(--bi-ink, #0b0b0c); color: #fff; }
+.rr-num { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: color-mix(in srgb, currentColor 7%, transparent); font-size: 12px; font-variant-numeric: tabular-nums; }
+.rr-num svg, .rr-num .icon { width: 15px; height: 15px; }
+.rr-item[aria-current] .rr-num { background: var(--color-accent, #00d46a); color: var(--bi-ink, #0b0b0c); }
+.rr-name { display: grid; min-width: 0; font-size: 14.5px; font-weight: var(--weight-medium); line-height: 1.25; overflow-wrap: anywhere; }
+.rr-name small { color: var(--color-text-muted); font-size: 12px; font-weight: normal; }
+.rr-item[aria-current] .rr-name small { color: rgb(255 255 255 / .62); }
+.rr-flag { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: #f2b900; color: #2a1d00; font-size: 12px; font-weight: var(--weight-semibold, 600); }
+.rr-add { color: var(--color-text-secondary); }
+.rr-more { grid-template-columns: 1fr; justify-items: center; color: var(--color-text-secondary); }
+.rr-stage { min-width: 0; scroll-margin-top: 16px; }
+.rr-pane { display: grid; gap: 14px; outline: none; }
+.rr-pane:not([hidden]) { animation: re-rise 320ms cubic-bezier(.2, .9, .25, 1.05) both; }
+.rr-pane[hidden] { display: none; }
+.rr-pane > .specs-chapter, .rr-pane > .add-role { margin: 0; padding: clamp(16px, 1.8vw, 26px); border-radius: 24px; background: var(--color-surface-1, #fff); box-shadow: inset 0 0 0 1px var(--color-border); }
+.rr-pane-foot { display: flex; justify-content: flex-end; }
+.rr-next { display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 18px 0 20px; border-radius: 999px; }
+.rr-next svg, .rr-next .icon { width: 16px; height: 16px; transition: transform 220ms var(--ease-standard); }
+.rr-next:hover svg, .rr-next:hover .icon { transform: translateX(3px); }
+.rr-next-name { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .66; font-weight: normal; }
+.rr-next-name::before { content: "· "; }
+.rr-done { display: inline-flex; align-items: center; gap: 6px; color: var(--bi-p-green, #00813f); font-weight: var(--weight-medium); }
+.rr-done svg, .rr-done .icon { width: 15px; height: 15px; }
+@keyframes re-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .rr-pane:not([hidden]), .rcf-add, .re-needs-dot { animation: none; }
+  .rr-item, .re-count-pick, .rcf-suggest-chip { transition: none; }
+}
+@media (max-width: 900px) {
+  .rr { grid-template-columns: minmax(0, 1fr); }
+  .rr-rail { position: static; max-height: none; overflow: visible; }
+  .rr-list { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; }
+  .rr-list > li { flex: none; scroll-snap-align: start; }
+  .rr-item { grid-template-columns: auto auto auto; min-height: 44px; padding: 6px 12px 6px 6px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--color-border); }
+  .rr-name small { display: none; }
+  .rr-next-name { display: none; }
+}
+
+.ps-foot-note { color: var(--color-text-secondary); font-size: 13.5px; align-self: center; }

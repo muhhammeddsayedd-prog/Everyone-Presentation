@@ -620,3 +620,8 @@ Owner spec pasted 2026-12-05 (after the post-build audit); plan approved the sam
 - Reading a breakdown needs the casting workspace, because specs live on it. The partial path creates it on the breakdown step and reuses an existing one: one casting workspace per project.
 - The prompt catalogue is static in the web app (`components/claude-prompts/prompts.ts`). Prompts ask Claude never to invent facts or images and to wait for confirmation before larger changes.
 - Brand full stops in headings are `aria-hidden` spans, so headings keep their plain accessible names.
+
+## 2026-12-06 Cycle 13 — Roles check redesign (owner decisions)
+- The start step's roles check shows one role at a time with a role list; the workspace role panel uses the same redesigned editor.
+- Requirement suggestions from the brief are one tap; they are never applied automatically.
+- Open questions never block: the workspace can be opened at any time, with a reminder of how many roles still have questions.

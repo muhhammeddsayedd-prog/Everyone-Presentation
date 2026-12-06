@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { RoleRequirements } from '@eps/domain';
 import { ROLE_CAST_FILTER_FIELDS, ROLE_CAST_FILTER_GROUPS, type RoleCastFilterField, type RoleCastFilterRange, type RoleCastFilters as Filters }
   from '../../../packages/domain/src/role-cast-filters';
 import { api } from './api';
 import { Icon } from './Icon';
+import { briefSuggestions, unmatchedBrief } from './role-review/brief-suggestions';
 
 type ValueKey = 'nationality' | 'lookalike' | 'languages' | 'accents';
 interface FilterOptions { version: string; values: Record<ValueKey, { value: string; count: number }[]> }
@@ -17,40 +19,74 @@ function readOptions() {
 /** "saudi arabia" → "Saudi Arabia" (stored values are compared case-insensitively, shown in title case). */
 export const titleCase = (value: string) => value.replace(/(^|[\s\-(/])(\p{L})/gu, (_, start: string, letter: string) => start + letter.toLocaleUpperCase());
 
+/** Always on show: the two requirements nearly every role states. Everything else is added from the search. */
+const ESSENTIALS = new Set(['gender', 'age']);
+
 /**
  * Who fits a role: structured requirements only (owner decision 2026-12-02). Closed options are chips, stored library
  * values are chosen from a list, ages and heights are whole-number ranges, yes/no facts are checkboxes. No free text.
  * OR within a requirement, AND across requirements; a person whose profile does not give a filtered fact does not fit.
+ *
+ * Cycle 13 (owner 2026-12-06): only Gender, Age and the requirements in use are shown; the other 24 are one search away.
+ * Clear brief wording is offered as one-tap suggestions, never applied on its own.
  */
-export function RoleCastFilters({ value, onChange, disabled, fitSummary }: {
+export function RoleCastFilters({ value, onChange, disabled, fitSummary, brief }: {
   value: Filters; onChange: (next: Filters) => void; disabled: boolean; fitSummary?: React.ReactNode;
+  /** The brief's wording for this role, kept from when the editor opened (saving filters rewrites it). */
+  brief?: Pick<RoleRequirements, 'age_range' | 'gender_requirement' | 'languages' | 'accents' | 'skills'> | null;
 }) {
   const [options, setOptions] = useState<FilterOptions | null>(null); const [optionsError, setOptionsError] = useState(false);
+  const [added, setAdded] = useState<string[]>([]); const [adding, setAdding] = useState(false); const [query, setQuery] = useState('');
+  const addButton = useRef<HTMLButtonElement>(null); const search = useRef<HTMLInputElement>(null);
+  const searchId = useId();
   useEffect(() => { let live = true; readOptions().then(read => { if (live) setOptions(read); }).catch(() => { if (live) setOptionsError(true); }); return () => { live = false; }; }, []);
+  useEffect(() => { if (adding) search.current?.focus(); }, [adding]);
   const set = (key: string, next: string[] | RoleCastFilterRange | true | undefined) => {
     const copy = { ...value };
     if (next === undefined || Array.isArray(next) && !next.length || !Array.isArray(next) && next !== true && next.min === null && next.max === null) delete copy[key];
     else copy[key] = next;
     onChange(copy);
   };
+  const suggestions = useMemo(() => briefSuggestions(brief ?? null, value, { languages: options?.values.languages, accents: options?.values.accents }), [brief, value, options]);
+  const wording = useMemo(() => unmatchedBrief(brief ?? null, suggestions, value), [brief, suggestions, value]);
   const active = Object.keys(value).length;
-  return <div className="rcf" data-disabled={disabled || undefined}>
+  const shown = ROLE_CAST_FILTER_FIELDS.filter(field => ESSENTIALS.has(field.key) || value[field.key] !== undefined || added.includes(field.key));
+  const hidden = ROLE_CAST_FILTER_FIELDS.filter(field => !shown.includes(field));
+  const needle = query.trim().toLocaleLowerCase();
+  const matches = hidden.filter(field => !needle || field.label.toLocaleLowerCase().includes(needle)
+    || ROLE_CAST_FILTER_GROUPS.find(group => group.key === field.group)?.label.toLocaleLowerCase().includes(needle));
+  function add(key: string) { setAdded(current => [...current, key]); setAdding(false); setQuery(''); }
+  function remove(key: string) { setAdded(current => current.filter(item => item !== key)); set(key, undefined); addButton.current?.focus(); }
+  return <section className="rcf rcf-compact" data-disabled={disabled || undefined} aria-labelledby={`${searchId}-head`}>
     <div className="rcf-head">
-      <div><h4>Who fits this role</h4><p className="small muted">Only people who match every requirement you choose appear when you add cast. Someone whose profile doesn’t give a fact you filter on is hidden too.</p></div>
+      <div><h4 id={`${searchId}-head`}>Who fits this role</h4><p className="small muted">Only people who match every requirement here appear when you add cast.</p></div>
       <div className="rcf-head-side">{active > 0 ? <span className="badge rcf-count">{active} {active === 1 ? 'requirement' : 'requirements'}</span> : <span className="badge">Everyone fits</span>}
-        {active > 0 && !disabled && <button type="button" className="button button-small button-quiet" onClick={() => onChange({})}>Clear all</button>}</div>
+        {active > 0 && !disabled && <button type="button" className="button button-small button-quiet" onClick={() => { setAdded([]); onChange({}); }}>Clear all</button>}</div>
     </div>
+    {!disabled && suggestions.length > 0 && <div className="rcf-suggest" role="group" aria-label="Suggested from the brief">
+      <span className="rcf-suggest-label"><Icon name="sparkle" />From the brief</span>
+      {suggestions.map(item => <button key={item.key} type="button" className="rcf-suggest-chip" onClick={() => set(item.key, item.value)}
+        aria-label={`Use ${item.label} ${item.text} from the brief`}><b>{item.label}</b> {item.text}<span className="rcf-suggest-use">Use</span></button>)}
+      {suggestions.length > 1 && <button type="button" className="button button-small button-quiet" onClick={() => onChange(Object.assign({ ...value }, ...suggestions.map(item => ({ [item.key]: item.value }))))}>Use all</button>}
+    </div>}
+    {wording.length > 0 && <p className="rcf-brief small" dir="auto"><b>The brief also says:</b> {wording.join(' · ')}. Pick the matching requirements to filter on them.</p>}
     {fitSummary}
-    {ROLE_CAST_FILTER_GROUPS.map(group => {
-      const fields = ROLE_CAST_FILTER_FIELDS.filter(field => field.group === group.key);
-      const used = fields.filter(field => value[field.key] !== undefined).length;
-      return <details key={group.key} className="rcf-group" open={group.key === 'identity' || used > 0 || undefined}>
-        <summary><span className="rcf-group-name">{group.label}</span>{used > 0 && <span className="badge rcf-group-badge">{used}</span>}<Icon name="chevron-down" /></summary>
-        <div className="rcf-fields">{fields.map(field => <FilterField key={field.key} field={field} value={value[field.key]} disabled={disabled}
-          options={field.kind === 'value' ? options?.values[field.key as ValueKey] ?? null : null} optionsError={optionsError} onChange={next => set(field.key, next)} />)}</div>
-      </details>;
-    })}
-  </div>;
+    <div className="rcf-fields">{shown.map(field => <div key={field.key} className="rcf-slot" data-kind={field.kind}>
+      <FilterField field={field} value={value[field.key]} disabled={disabled}
+        options={field.kind === 'value' ? options?.values[field.key as ValueKey] ?? null : null} optionsError={optionsError} onChange={next => set(field.key, next)} />
+      {!ESSENTIALS.has(field.key) && !disabled && <button type="button" className="rcf-remove" aria-label={`Remove ${field.label}`} data-tip="Remove" onClick={() => remove(field.key)}><Icon name="close" /></button>}
+    </div>)}</div>
+    {!disabled && hidden.length > 0 && (adding ? <div className="rcf-add" onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setAdding(false); setQuery(''); addButton.current?.focus(); } }}>
+      <label className="sr-only" htmlFor={searchId}>Find a requirement</label>
+      <div className="rcf-add-search"><Icon name="search" /><input id={searchId} ref={search} type="search" value={query} placeholder="Nationality, height, languages…" autoComplete="off" onChange={event => setQuery(event.target.value)}
+        onKeyDown={event => { if (event.key === 'Enter' && matches[0]) { event.preventDefault(); add(matches[0].key); } }} />
+        <button type="button" className="button button-small button-quiet" onClick={() => { setAdding(false); setQuery(''); addButton.current?.focus(); }}>Done</button></div>
+      {matches.length ? ROLE_CAST_FILTER_GROUPS.map(group => { const items = matches.filter(field => field.group === group.key); if (!items.length) return null;
+        return <div key={group.key} className="rcf-add-group" role="group" aria-label={group.label}><span className="rcf-add-group-name">{group.label}</span>
+          <div className="rcf-chips">{items.map(field => <button key={field.key} type="button" className="chip" onClick={() => add(field.key)}><Icon name="plus" />{field.label}</button>)}</div></div>; })
+        : <p className="small muted">No requirement matches “{query}”.</p>}
+    </div> : <button ref={addButton} type="button" className="rcf-add-button" onClick={() => setAdding(true)}><Icon name="plus" />Add a requirement<span className="small muted">{hidden.length} more: languages, skills, look, willingness…</span></button>)}
+  </section>;
 }
 
 function FilterField({ field, value, disabled, options, optionsError, onChange }: {

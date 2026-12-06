@@ -18,6 +18,7 @@ import { AccordionSection } from './slide-editor/SheetAccordion';
 import { m as motion, useReducedMotion } from 'motion/react';
 import { glide, rise } from './motion/presets';
 import { RevealItem, RevealList } from './motion/Reveal';
+import { RoleReview } from './role-review/RoleReview';
 
 function Instructions({ spec, canWrite, onSaved, onDirtyChange }: { spec: Spec; canWrite: boolean; onSaved: (spec: Spec) => void; onDirtyChange: (id: string, dirty: boolean) => void }) {
   const [text, setText] = useState(spec.normalized_instructions ?? '');
@@ -88,7 +89,7 @@ function AddRole({ workspaceId, onCreated, onDirtyChange }: { workspaceId: strin
   </form>;
 }
 
-export function SpecsView({ workspaceId, projectId, canWrite, uploadPurposes = [], storageOrigin, onDirtyChange, onWorkspaceChanged, inSheet = false, part, onProcessed, onJobStatus }: {
+export function SpecsView({ workspaceId, projectId, canWrite, uploadPurposes = [], storageOrigin, onDirtyChange, onWorkspaceChanged, inSheet = false, part, onProcessed, onJobStatus, onRoles }: {
   workspaceId: string; projectId: string; canWrite: boolean; uploadPurposes?: readonly string[]; storageOrigin?: string; onDirtyChange: (dirty: boolean) => void; onWorkspaceChanged: () => void;
   /** Inside the slide editor's side sheet: one collapsible chapter open at a time, no step navigation. */
   inSheet?: boolean;
@@ -97,6 +98,7 @@ export function SpecsView({ workspaceId, projectId, canWrite, uploadPurposes = [
   part?: 'intake' | 'review';
   /** Intake: the saved requirements are ready (replaces "Load saved requirements"). */ onProcessed?: () => void;
   /** Intake: the current reading job's status, as it is observed. */ onJobStatus?: (status: string | null) => void;
+  /** Review: the loaded roles, whenever they change (the start step's "still have questions" reminder). */ onRoles?: (roles: Role[]) => void;
 }) {
   const confirm = useConfirm();
   const settled = useReducedMotion() === true;
@@ -124,6 +126,7 @@ export function SpecsView({ workspaceId, projectId, canWrite, uploadPurposes = [
   const manualEditsPending = Object.entries(dirty).some(([id, value]) => id !== 'spec-source' && value) || orderPending || reordering;
   useEffect(() => () => { orderSequence.current++; orderAbort.current?.abort(); }, [workspaceId]);
   useEffect(() => { onDirtyChange(hasUnsaved); return () => onDirtyChange(false); }, [hasUnsaved, onDirtyChange]);
+  useEffect(() => { onRoles?.(roles); }, [roles, onRoles]);
   useEffect(() => {
     if (!archiveFocusPending.current) return;
     archiveFocusPending.current = false;
@@ -243,7 +246,11 @@ export function SpecsView({ workspaceId, projectId, canWrite, uploadPurposes = [
   if (part === 'intake') return <div className="specs-view specs-start specs-start-intake">{error && <ErrorNotice message={error} retry={() => void reload()} />}{sourceBlock}</div>;
   if (part === 'review') return <div className="specs-view specs-start specs-start-review">{retirementUndo}
     <fieldset className="presentation-read-lock" disabled={undoLocked}>{error && <ErrorNotice message={error} retry={() => void reload()} />}
-      {rolesBlock}{addRoleBlock}{instructionsBlock}</fieldset></div>;
+      <RoleReview roles={roles} general={instructionsBlock} addRole={addRoleBlock} hasMore={Boolean(cursor)} loadingMore={loadingMore} onLoadMore={() => void loadMore()}
+        renderRole={(role, index, footer) => <RoleEditor key={`${role.id}/${refresh}/${sourceEpoch}`} index={index} role={role} footer={footer}
+          canWrite={canWrite && !reordering && !orderPending && !sourceLocked && !undoLocked} onSaved={roleSaved} onArchived={roleArchived} onWorkspaceChanged={onWorkspaceChanged}
+          onDirtyChange={dirtyChanged} onReload={() => void reload()} onRetired={retired} />} />
+    </fieldset></div>;
   if (inSheet) {
     const slots = roles.reduce((sum, role) => sum + (role.headcount ?? 1), 0);
     const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;

@@ -11,7 +11,7 @@ const STORAGE = 'https://synthetic.supabase.co'; const UPLOAD = id(71), ASSET = 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const requirements = { age_range: null, gender_requirement: null, appearance_performance: null, languages: [], accents: [], skills: [], scene_references: [], shoot_dates: [], location: null, availability_requirements: null, other_instructions: null };
 
-async function fixture(page: Page, options: { jobEnds?: 'succeeded' | 'failed'; capabilities?: string[] } = {}) {
+async function fixture(page: Page, options: { jobEnds?: 'succeeded' | 'failed'; capabilities?: string[]; readRoles?: Record<string, unknown>[] } = {}) {
   const projects: Record<string, Record<string, unknown>> = {
     [P1]: { id: P1, name: 'Synthetic Harbour Film', client_id: id(91), client_name: 'Synthetic Harbour Client', client_logo_asset_id: null, row_version: 3, client_row_version: 2, casting_workspace_id: W1, can_edit: true, presentation_type: 'casting' },
     [P2]: { id: P2, name: 'Synthetic Fresh Start', client_id: null, client_name: null, client_logo_asset_id: null, row_version: 1, client_row_version: null, casting_workspace_id: null, can_edit: true, presentation_type: 'casting' },
@@ -24,7 +24,13 @@ async function fixture(page: Page, options: { jobEnds?: 'succeeded' | 'failed'; 
     { id: S2, workspace_id: W1, output_type: 'selection', title: 'Cast Selection', audience_snapshot: { label: 'Internal', scope: 'internal' }, latest_ready_version_id: null, latest_ready_version_no: null, archived: false, template_version: '1.4.5', cover_note: null, row_version: 1 },
   ];
   let spec: Record<string, unknown> = { id: SPEC, workspace_id: W2, source_asset_id: null, source_text: null, normalized_instructions: null, clarifications: [], row_version: 1, processing_job_id: null };
-  let roles: Record<string, unknown>[] = [];
+  let roles: Record<string, unknown>[] = options.readRoles ?? [];
+  if (options.readRoles) {
+    // A breakdown already read: the project has its workspace and the roles wait to be checked.
+    projects[P2].casting_workspace_id = W2;
+    workspaces[W2] = { id: W2, project_id: P2, module: 'casting', title: 'Casting', logo_asset_id: null, logo_placement: 'cover', active_output: 'selection', row_version: 1, draft_revision: 1, has_unpublished_changes: false, created_at: stamp, updated_at: stamp };
+    spec = { ...spec, source_asset_id: ASSET, normalized_instructions: 'Shoot in Cairo.' };
+  }
   let job: Record<string, unknown> | null = null;
   const writes: { method: string; path: string; body: Record<string, unknown> }[] = []; const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -92,6 +98,20 @@ async function fixture(page: Page, options: { jobEnds?: 'succeeded' | 'failed'; 
     if (path === `/api/v1/workspaces/${W2}/specs` && method === 'PATCH') { spec = { ...spec, ...body, row_version: Number(spec.row_version) + 1 }; return ok(spec); }
     if (path === `/api/v1/jobs/${JOB}` && job) return ok(job);
     if (path === `/api/v1/workspaces/${W2}/roles` && method === 'GET') return list(roles);
+    if (path === '/api/v1/cast-filter-options') return ok({ version: 'v1', values: { nationality: [{ value: 'Egyptian', count: 4 }], lookalike: [], languages: [{ value: 'arabic', count: 9 }, { value: 'English', count: 5 }], accents: [] } });
+    const roleMatch = /^\/api\/v1\/roles\/([^/]+)$/u.exec(path);
+    if (roleMatch && method === 'PATCH') {
+      const current = roles.find(role => role.id === roleMatch[1])!;
+      const next: Record<string, unknown> = { ...current, ...body, requirements: { ...(current.requirements as object), ...(body.requirements as object ?? {}) }, row_version: Number(current.row_version) + 1 };
+      roles = roles.map(role => role.id === next.id ? next : role); return ok(next);
+    }
+    const resize = /^\/api\/v1\/roles\/([^/]+)\/slots\/resize$/u.exec(path);
+    if (resize && method === 'POST') {
+      const current = roles.find(role => role.id === resize[1])!;
+      const next: Record<string, unknown> = { ...current, headcount: body.desired_count, row_version: Number(current.row_version) + 1,
+        clarifications: (current.clarifications as { field_path: string }[]).map(item => item.field_path === 'headcount' ? { ...item, resolved: true } : item) };
+      roles = roles.map(role => role.id === next.id ? next : role); return ok(next);
+    }
     if (path === `/api/v1/roles/${ROLE}/slots`) return list([1, 2].map(n => ({ id: id(600 + n), role_id: ROLE, label: `Lead ${n}`, sort_order: n - 1, row_version: 1, archived: false })));
     return route.fulfill({ status: 404, json: { request_id: 'c13', error: { code: 'NOT_FOUND', message: 'Synthetic route unavailable.' } } });
   });
@@ -269,4 +289,78 @@ test('the ? menu opens Claude prompts on any page', async ({ page }) => {
   await expect(panel.locator('.cp-card')).toHaveCount(30);
   await panel.getByRole('button', { name: /Share & feedback/u }).click();
   await expect(panel.locator('.cp-card')).toHaveCount(4);
+});
+
+const ROLE2 = id(52), ROLE3 = id(53);
+const readRole = (n: number, roleId: string, name: string, patch: Record<string, unknown>) => ({ id: roleId, workspace_id: W2, name, headcount: 1, category: 'Main', cast_filters: {}, presentation_note: null,
+  requirements: { ...requirements, ...(patch.requirements as object ?? {}) }, clarifications: [], sort_order: n, row_version: 1, archived: false, ...patch, ...(patch.requirements ? { requirements: { ...requirements, ...(patch.requirements as object) } } : {}) });
+
+test('roles check: one role at a time, questions answered in place, brief suggestions one tap, notes only when given', async ({ page }) => {
+  const state = await fixture(page, { readRoles: [
+    readRole(0, ROLE, 'Presenter', { headcount: null, requirements: { age_range: '40-50', gender_requirement: 'Male', languages: ['Arabic'], scene_references: ['00 | Intro', '06 | The Car'] },
+      clarifications: [{ field_path: 'headcount', reason: 'Headcount is not stated.', source: null, resolved: false }] }),
+    readRole(1, ROLE2, 'Mother', { requirements: { age_range: 'Late 30s' }, clarifications: [{ field_path: 'requirements.location', reason: 'The shoot location is unclear.', source: { quote: 'Somewhere by the sea', page: 2 }, resolved: false }] }),
+    readRole(2, ROLE3, 'Kid', {}),
+  ] });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`/projects/${P2}/start?step=roles`);
+  await expect(page.getByRole('heading', { name: 'Check the roles.' })).toBeVisible();
+  const rail = page.getByRole('navigation', { name: 'Roles to check' });
+  await expect(rail.getByRole('status')).toHaveText('2 of 3 need you');
+  // The first role with a question opens; only it is shown.
+  await expect(rail.getByRole('button', { name: 'Presenter, 1 to answer' })).toHaveAttribute('aria-current', 'step');
+  await expect(page.locator('.role-editor:visible')).toHaveCount(1);
+  const presenter = page.getByRole('article', { name: 'Presenter requirements' });
+  // Notes: only what the brief gave; no "Not provided" boxes.
+  await expect(presenter.getByLabel('Scenes and settings')).toHaveValue('00 | Intro\n06 | The Car');
+  await expect(presenter.getByLabel('Shoot dates')).toHaveCount(0);
+  // Who fits: Gender and Age only, the rest one search away; the brief offers suggestions.
+  await expect(presenter.getByRole('group', { name: 'Gender' })).toBeVisible();
+  await expect(presenter.getByRole('group', { name: 'Build' })).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/c13-roles-check.png', fullPage: true });
+  await presenter.getByRole('button', { name: 'Use Age 40–50 from the brief' }).click();
+  await expect.poll(() => state.writes.filter(write => write.method === 'PATCH' && write.path.endsWith(ROLE)).at(-1)?.body.cast_filters).toEqual({ age: { min: 40, max: 50 } });
+  await expect(presenter.getByRole('group', { name: 'Age' }).getByRole('spinbutton', { name: 'Age from' })).toHaveValue('40');
+  await presenter.getByRole('button', { name: 'Use all' }).click();
+  await expect.poll(() => state.writes.filter(write => write.method === 'PATCH' && write.path.endsWith(ROLE)).at(-1)?.body.cast_filters).toEqual({ gender: ['male'], age: { min: 40, max: 50 }, languages: ['Arabic'] });
+  // Add a requirement from the search.
+  await presenter.getByRole('button', { name: /Add a requirement/u }).click();
+  await presenter.getByRole('searchbox', { name: 'Find a requirement' }).fill('heig');
+  await presenter.getByRole('button', { name: 'Height' }).click();
+  await expect(presenter.getByRole('group', { name: 'Height (cm)' })).toBeVisible();
+  // The headcount question is answered with one tap (the slots resize), which marks it answered.
+  await presenter.getByRole('button', { name: '2 people' }).click();
+  await expect.poll(() => state.writes.filter(write => write.path.endsWith(`${ROLE}/slots/resize`)).map(write => write.body)).toEqual([{ row_version: expect.any(Number), desired_count: 2, retire_slot_ids: [] }]);
+  await expect(presenter.getByRole('checkbox', { name: 'Clarified: Headcount is not stated.' })).toBeChecked();
+  await expect(rail.getByRole('status')).toHaveText('1 of 3 need you');
+  // Add a note that the brief did not give.
+  await presenter.getByRole('button', { name: 'Add a note' }).click();
+  await page.getByRole('menuitem', { name: 'Shoot location' }).click();
+  await expect(presenter.getByLabel('Shoot location')).toBeFocused();
+  await presenter.getByLabel('Shoot location').fill('Cairo');
+  await expect.poll(() => (state.writes.filter(write => write.method === 'PATCH' && write.path.endsWith(ROLE)).at(-1)?.body.requirements as Record<string, unknown> | undefined)?.location).toBe('Cairo');
+  await expect(presenter.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+  // Next role: the other question is answered in place; vague brief wording stays wording.
+  await presenter.getByRole('button', { name: /Next role/u }).click();
+  const mother = page.getByRole('article', { name: 'Mother requirements' });
+  await expect(mother).toBeVisible(); await expect(presenter).toBeHidden();
+  await expect(mother.getByText('Late 30s', { exact: false })).toBeVisible();
+  await expect(mother.getByText('“Somewhere by the sea”')).toBeVisible();
+  await mother.getByRole('button', { name: 'Mark answered' }).click();
+  await expect.poll(() => (state.writes.filter(write => write.method === 'PATCH' && write.path.endsWith(ROLE2)).at(-1)?.body.clarifications as { resolved: boolean }[] | undefined)?.[0]?.resolved).toBe(true);
+  await expect(rail.getByRole('status')).toHaveText('All 3 roles answered');
+  await expect(page.getByText(/still ha(s|ve) questions/u)).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Confirm and open the workspace' })).toHaveAttribute('href', `/projects/${P2}/casting/${W2}/selection`);
+  // Phone: the role list becomes a strip, nothing spills sideways.
+  await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(300);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  await page.screenshot({ path: 'test-results/c13-roles-check-390.png', fullPage: true });
+  expect(state.errors).toEqual([]);
+});
+
+test('roles check: open questions never block opening the workspace', async ({ page }) => {
+  await fixture(page, { readRoles: [readRole(0, ROLE, 'Presenter', { headcount: null, clarifications: [{ field_path: 'headcount', reason: 'Headcount is not stated.', source: null, resolved: false }] })] });
+  await page.goto(`/projects/${P2}/start?step=roles`);
+  await expect(page.getByText('1 role still has questions. You can answer them later in the workspace.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Confirm and open the workspace' })).toBeEnabled();
 });

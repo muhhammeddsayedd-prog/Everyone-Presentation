@@ -30,9 +30,9 @@ export function RoleSlots(props: Props) {
 
 function RoleSlotsDisclosure(props: Props) {
   const [opened, setOpened] = useState(false);
-  return <details className="role-slots-disclosure" data-role-id={props.role.id} onToggle={event => {
+  return <details className="role-slots-disclosure" id={`role-slots-${props.role.id}`} data-role-id={props.role.id} onToggle={event => {
     if (event.currentTarget.open) setOpened(true);
-  }}><summary>Individual slots</summary>{opened && <RoleSlotsEditor {...props} />}</details>;
+  }}><summary><span>Individual slots</span><span className="re-slots-hint small muted" aria-hidden="true">{props.role.headcount === null ? 'Count not stated · 1 provisional' : `${props.role.headcount} · labels, notes and count`}</span></summary>{opened && <RoleSlotsEditor {...props} />}</details>;
 }
 
 function RoleSlotsEditor({ role, canWrite, onRoleSaved, onWorkspaceChanged, onDirtyChange, onRetired }: Props) {
