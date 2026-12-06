@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { serverInfo } from '../../../../lib/server-info';
 import { DomainError, type ProjectCreate, type ListOptions, type ProjectPatch, type WorkspaceCreate, type WorkspacePatch,
   type UploadSessionCreate, type CompleteUpload, type AudiencePresetCreate, type AudiencePresetPatch } from '@eps/domain';
 import { currentActor } from '../../../../lib/session';
@@ -121,7 +122,7 @@ async function handle(request: Request, context: Context) {
     const body = async <T,>(schema: string) => validateContract<T>(schema, await readJson(request));
     const paged = (result: { data: unknown; page: { next_cursor: string | null } }) =>
       Response.json({ request_id: requestId, ...result }, { headers: NO_STORE });
-    if (s.length === 1 && s[0] === 'capabilities' && method === 'GET') return json(await studio.getCapabilities(actor), requestId);
+    if (s.length === 1 && s[0] === 'capabilities' && method === 'GET') return json({ ...await studio.getCapabilities(actor), server: await serverInfo(studio, actor) }, requestId);
     if (s.length === 1 && s[0] === 'presentation-types' && method === 'GET') {
       if (url.search) throw new DomainError('INVALID_REQUEST', 'This catalogue does not accept query parameters.', 400);
       return json(await studio.listPresentationTypes(actor), requestId);

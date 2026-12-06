@@ -17946,6 +17946,8 @@ components:
             type: string
         upload_policy:
           $ref: '#/components/schemas/UploadPolicy'
+        server:
+          $ref: '#/components/schemas/ServerInfo'
       required:
       - principal_id
       - capabilities
@@ -27950,4 +27952,61 @@ components:
       - photo_version
       - google_picture_url
       description: Another person's profile, view only. Display only; it never grants anything.
+    ServerInfo:
+      type: object
+      additionalProperties: false
+      description: What is deployed and against which database level, for deploy-parity checks.
+      properties:
+        build_sha:
+          anyOf:
+          - type: string
+            pattern: ^[0-9a-f]{7,40}$
+          - type: 'null'
+        contract:
+          type: string
+          description: Central response contract this build declares.
+        schema:
+          type: object
+          additionalProperties: false
+          properties:
+            status:
+              type: string
+              enum:
+              - ok
+              - missing_migrations
+              - unavailable
+              description: unavailable means the database cannot report its level (before m55).
+            latest:
+              anyOf:
+              - &id051
+                type: string
+                pattern: ^[0-9]{14}$
+              - type: 'null'
+            total:
+              anyOf:
+              - type: integer
+                minimum: 0
+              - type: 'null'
+            missing:
+              type: array
+              items: *id051
+              description: Required migrations this database does not have.
+            required_latest: *id051
+          required:
+          - status
+          - latest
+          - total
+          - missing
+          - required_latest
+        tool_counts:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+          description: MCP tools per toolset.
+      required:
+      - build_sha
+      - contract
+      - schema
+      - tool_counts
 x-contract-status: implementation specification; verify with generated routes and contract tests

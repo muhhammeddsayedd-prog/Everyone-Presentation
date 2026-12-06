@@ -69,6 +69,9 @@
               },
               "upload_policy": {
                 "$ref": "#/$defs/UploadPolicy"
+              },
+              "server": {
+                "$ref": "#/$defs/ServerInfo"
               }
             },
             "required": [
@@ -84,6 +87,98 @@
             "minLength": 1,
             "maxLength": 200,
             "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "ServerInfo": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "What is deployed and against which database level, for deploy-parity checks.",
+            "properties": {
+              "build_sha": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{7,40}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "contract": {
+                "type": "string",
+                "description": "Central response contract this build declares."
+              },
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ok",
+                      "missing_migrations",
+                      "unavailable"
+                    ],
+                    "description": "unavailable means the database cannot report its level (before m55)."
+                  },
+                  "latest": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[0-9]{14}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "total": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[0-9]{14}$"
+                    },
+                    "description": "Required migrations this database does not have."
+                  },
+                  "required_latest": {
+                    "type": "string",
+                    "pattern": "^[0-9]{14}$"
+                  }
+                },
+                "required": [
+                  "status",
+                  "latest",
+                  "total",
+                  "missing",
+                  "required_latest"
+                ]
+              },
+              "tool_counts": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "description": "MCP tools per toolset."
+              }
+            },
+            "required": [
+              "build_sha",
+              "contract",
+              "schema",
+              "tool_counts"
+            ]
           },
           "UploadPolicy": {
             "type": "object",

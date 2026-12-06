@@ -1,0 +1,40 @@
+import type { Actor } from '@eps/domain';
+import { CENTRAL_CONTRACT } from '@eps/central';
+import catalog from '../../../contracts/mcp-tool-catalog.json';
+
+/** Tools per toolset, from the catalog the server serves (parity keeps runtime and catalog equal). */
+export function mcpToolCounts(): Record<string, number> { return { full: catalog.tools.length }; }
+
+/** Migrations this build relies on, from cycle 11 (m41) on. Versions can land out of order,
+ * so deploy parity asks the database which of these are missing rather than comparing "latest".
+ * tests/server/server-info.test.ts fails when a new migration file is not listed here. */
+export const REQUIRED_MIGRATIONS = [
+  '20261204120000', '20261204121000', '20261205120000', '20261205150000', '20261205160000', '20261205170000',
+  '20261205180000', '20261205190000', '20261205191000', '20261205200000', '20261206120000', '20261206130000',
+  '20261206150000', '20261206160000', '20261206170000', '20261206180000', '20261206190000',
+] as const;
+
+export interface ServerInfo {
+  build_sha: string | null;
+  contract: string;
+  schema: { status: 'ok' | 'missing_migrations' | 'unavailable'; latest: string | null; total: number | null; missing: string[]; required_latest: string };
+  tool_counts: Record<string, number>;
+}
+
+interface SchemaLevelPort { getSchemaLevel?(actor: Actor, required: readonly string[]): Promise<{ latest: string | null; total: number; missing: string[] }> }
+
+/** Additive `server` block for get_capabilities: what is deployed, against which database level. */
+export async function serverInfo(studio: object, actor: Actor, toolCounts: Record<string, number> = mcpToolCounts(),
+  env: Record<string, string | undefined> = process.env): Promise<ServerInfo> {
+  const sha = env.EPS_BUILD_SHA ?? env.VERCEL_GIT_COMMIT_SHA ?? null;
+  const required_latest = REQUIRED_MIGRATIONS[REQUIRED_MIGRATIONS.length - 1];
+  let schema: ServerInfo['schema'] = { status: 'unavailable', latest: null, total: null, missing: [], required_latest };
+  try {
+    const port = studio as SchemaLevelPort;
+    if (typeof port.getSchemaLevel === 'function') {
+      const level = await port.getSchemaLevel(actor, REQUIRED_MIGRATIONS);
+      schema = { status: level.missing.length ? 'missing_migrations' : 'ok', latest: level.latest, total: level.total, missing: level.missing, required_latest };
+    }
+  } catch { /* A database before m55 has no schema level function; report it as unavailable. */ }
+  return { build_sha: sha && /^[0-9a-f]{7,40}$/u.test(sha) ? sha : null, contract: CENTRAL_CONTRACT, schema, tool_counts: toolCounts };
+}

@@ -21,6 +21,7 @@ import { handleReviewLinkRequest, isReviewLinkRoute } from './guest-http';
 import type { ReviewLinkOperations } from '@eps/domain';
 import { handleMediaPlaybackRequest, isMediaPlaybackRoute } from './media-http';
 import { failure, json, NO_STORE } from './http';
+import { serverInfo } from './server-info';
 import { checkMcpSuccess, outputCheckMode, type McpContractWarning } from './mcp-output-validation';
 import { mcpErrorText } from './mcp-error-text';
 import { mcpCapabilityAllowed } from './mcp-capabilities';
@@ -228,7 +229,7 @@ export async function invokeMcpTool(name: string, supplied: unknown, actor: Acto
       const options = { ...list, ...(list.limit ? { limit: Number(list.limit) } : {}) };
       const paged = (value: unknown) => Response.json({ request_id: requestId, ...(value as object) }, { headers: NO_STORE });
       switch (name) {
-        case 'get_capabilities': response = json(await studio.getCapabilities(actor), requestId); break;
+        case 'get_capabilities': response = json({ ...await studio.getCapabilities(actor), server: await serverInfo(studio, actor) }, requestId); break;
         case 'list_projects': response = paged(await studio.listProjects(actor, options)); break;
         case 'list_clients': response = paged(await studio.listClients(actor, options)); break;
         case 'list_presentation_types': response = json(await studio.listPresentationTypes(actor), requestId); break;

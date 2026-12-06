@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "18dd713ad1d96fa06b1551a4ea62c44a15ee59b9daab7cdc00d80a5d3c75db80",
+  "x-source-sha256": "3bc46bc759f18e6dc8c3397565bbd226e4f43846f162caedb8fef0ad25c830e3",
   "$defs": {
     "Id": {
       "type": "string",
@@ -138,6 +138,9 @@
         },
         "upload_policy": {
           "$ref": "#/$defs/UploadPolicy"
+        },
+        "server": {
+          "$ref": "#/$defs/ServerInfo"
         }
       },
       "required": [
@@ -15430,6 +15433,98 @@
         "google_picture_url"
       ],
       "description": "Another person's profile, view only. Display only; it never grants anything."
+    },
+    "ServerInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What is deployed and against which database level, for deploy-parity checks.",
+      "properties": {
+        "build_sha": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{7,40}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contract": {
+          "type": "string",
+          "description": "Central response contract this build declares."
+        },
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "ok",
+                "missing_migrations",
+                "unavailable"
+              ],
+              "description": "unavailable means the database cannot report its level (before m55)."
+            },
+            "latest": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{14}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "total": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "missing": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[0-9]{14}$"
+              },
+              "description": "Required migrations this database does not have."
+            },
+            "required_latest": {
+              "type": "string",
+              "pattern": "^[0-9]{14}$"
+            }
+          },
+          "required": [
+            "status",
+            "latest",
+            "total",
+            "missing",
+            "required_latest"
+          ]
+        },
+        "tool_counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": "MCP tools per toolset."
+        }
+      },
+      "required": [
+        "build_sha",
+        "contract",
+        "schema",
+        "tool_counts"
+      ]
     }
   }
 }
