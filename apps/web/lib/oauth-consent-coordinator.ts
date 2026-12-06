@@ -53,9 +53,15 @@ function trace(options: TraceOptions | undefined, context: CoordinationContext, 
   } catch { /* A trace must not change consent or reveal the thrown error. */ }
 }
 
-/** Uses the same verified browser client as the provider; no privileged credential. */
-export function createOAuthConsentCoordinator(client: Pick<SupabaseClient, 'rpc'>, resource: string, options?: TraceOptions): OAuthConsentCoordinator {
-  async function invoke(name: string, input: Record<string, string>, context: CoordinationContext): Promise<unknown> {
+const REFUSED = Symbol('refused');
+
+/** Uses the same verified browser client as the provider; no privileged credential. `resource` may list this host's
+ * resource first and then delegated hosts' resources: a database refusal (the client is not bound to that resource, or
+ * the authorization asked for another) rolls back with no effect, so the next one is tried; any other failure stops. */
+export function createOAuthConsentCoordinator(client: Pick<SupabaseClient, 'rpc'>, resource: string | readonly string[], options?: TraceOptions): OAuthConsentCoordinator {
+  const resources = typeof resource === 'string' ? [resource] : [...resource];
+  if (resources.length === 0) return unavailable();
+  async function attempt(name: string, input: Record<string, string>, context: CoordinationContext): Promise<unknown> {
     let result;
     try {
       result = await client.rpc(name, input).abortSignal(AbortSignal.timeout(15_000));
@@ -64,16 +70,23 @@ export function createOAuthConsentCoordinator(client: Pick<SupabaseClient, 'rpc'
       return unavailable();
     }
     if (!object(result)) { trace(options, context, 'response_unrecognized', null); return unavailable(); }
-    if (result.error) { trace(options, context, 'provider_error', status(result.status), undefined, result.error); return unavailable(); }
+    if (result.error) { trace(options, context, 'provider_error', status(result.status), undefined, result.error); return REFUSED; }
     const recognized = object(result.data) && closed(result.data, ['claim_id', 'state', 'binding']) && member(result.data.state, STATES);
     trace(options, context, recognized ? 'success' : 'response_unrecognized', status(result.status), result.data);
     // The domain still validates the closed envelope and authoritative binding.
     return result.data;
   }
+  async function invoke(name: string, input: (resource: string) => Record<string, string>, context: CoordinationContext): Promise<unknown> {
+    for (const candidate of resources) {
+      const data = await attempt(name, input(candidate), context);
+      if (data !== REFUSED) return data;
+    }
+    return unavailable();
+  }
   return {
-    claim: input => invoke('eps_oauth_consent_claim', { p_authorization_id: input.authorizationId, p_resource: resource,
-      p_action: input.action, p_request_id: input.requestId }, { operation: 'claim', action: input.action }),
-    finish: input => invoke('eps_oauth_consent_finish', { p_authorization_id: input.authorizationId, p_resource: resource,
-      p_claim_id: input.claimId, p_outcome: input.outcome }, { operation: 'finish', outcome: input.outcome }),
+    claim: input => invoke('eps_oauth_consent_claim', candidate => ({ p_authorization_id: input.authorizationId, p_resource: candidate,
+      p_action: input.action, p_request_id: input.requestId }), { operation: 'claim', action: input.action }),
+    finish: input => invoke('eps_oauth_consent_finish', candidate => ({ p_authorization_id: input.authorizationId, p_resource: candidate,
+      p_claim_id: input.claimId, p_outcome: input.outcome }), { operation: 'finish', outcome: input.outcome }),
   };
 }
