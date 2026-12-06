@@ -31,7 +31,7 @@ export interface SceneData { workspace: Workspace; scenes: Scene[]; roles: Role[
 export async function loadSceneData(workspaceId: string, signal: AbortSignal): Promise<SceneData> {
   const base = `/api/v1/workspaces/${encode(workspaceId)}`;
   const [workspace, scenes, roles, assignments] = await Promise.all([api<Workspace>(base, { signal }), listScenes(workspaceId, signal),
-    pages<Role>(`${base}/roles`, signal), pages<Assignment>(`${base}/assignments?output_type=selection`, signal)]);
+    pages<Role>(`${base}/roles`, signal), pages<Assignment>(`${base}/assignments?output_type=shortlist`, signal)]);
   const active = roles.filter(role => !role.archived); const slots: Slot[] = [];
   for (let index = 0; index < active.length; index += 4) slots.push(...(await Promise.all(active.slice(index, index + 4).map(role => pages<Slot>(`/api/v1/roles/${encode(role.id)}/slots`, signal)))).flat());
   return { workspace: workspace.data, scenes, roles: active, slots: slots.filter(slot => !slot.archived), assignments: assignments.filter(row => !row.archived) };

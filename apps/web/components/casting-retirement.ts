@@ -40,7 +40,7 @@ export async function readCastingRetirementPreview(workspaceId: string, scope: R
   const before = (await read<Workspace>(base, { signal })).data;
   if (!before || before.id !== workspaceId || !validId(before.project_id) || !version(before.row_version) || !ordinal(before.draft_revision)) fail();
   const [roles, pool, assignments] = await Promise.all([pages<Role>(base + '/roles', signal, read),
-    pages<WorkspaceCandidate>(base + '/candidates', signal, read), pages<Assignment>(base + '/assignments?output_type=selection', signal, read)]);
+    pages<WorkspaceCandidate>(base + '/candidates', signal, read), pages<Assignment>(base + '/assignments?output_type=shortlist', signal, read)]);
   if (roles.some(role => role.workspace_id !== workspaceId || role.archived !== false || typeof role.name !== 'string' || !ordinal(role.sort_order) || !version(role.row_version))
     || pool.some(row => row.workspace_id !== workspaceId || !validId(row.candidate_id) || !version(row.row_version))) fail();
   const roleMap = new Map(roles.map(role => [role.id, role])); const poolMap = new Map(pool.map(row => [row.id, row]));

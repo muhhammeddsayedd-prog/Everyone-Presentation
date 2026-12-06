@@ -73,10 +73,10 @@ test('keyboard role archive returns focus after its trigger unmounts and replace
   const remove = role.getByRole('button', { name: 'Remove role', exact: true });
   await remove.focus(); await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Review affected casting choices', exact: true });
-  await expect(dialog).toContainText('Currently shown: 0 casting assignments, 0 Main, 0 shortlisted.');
+  await expect(dialog).toContainText('Currently shown: 0 casting assignments, 0 Main, 0 in the Selection.');
   await page.keyboard.press('Escape'); await expect(dialog).toHaveCount(0); await expect(remove).toBeFocused();
   expect(model.archives).toHaveLength(0);
-  await remove.focus(); await page.keyboard.press('Enter'); await expect(dialog).toContainText('Currently shown: 0 casting assignments, 0 Main, 0 shortlisted.');
+  await remove.focus(); await page.keyboard.press('Enter'); await expect(dialog).toContainText('Currently shown: 0 casting assignments, 0 Main, 0 in the Selection.');
   await expect(dialog).toBeFocused(); await page.keyboard.press('Tab'); await page.keyboard.press('Tab');
   await expect(dialog.getByRole('button', { name: 'Confirm archive', exact: true })).toBeFocused(); await page.keyboard.press('Enter');
   await expect(role).toHaveCount(0);

@@ -49,7 +49,7 @@ function RetirementUndoScope({ workspaceId, resourceId, label, canWrite, disable
   return <section className="notice" role="region" aria-label="Restore archived casting choices" aria-busy={loading || busy}>
     <h3>Undo {label}</h3><p>The original shared profiles and media remain. Restoration uses the recorded choices and current revision checks; newer casting changes are preserved.</p>
     {loading && <p role="status">Loading the saved restoration choice…</p>}
-    {choice && <><p>{choice.assignment_ids.length} {choice.assignment_ids.length === 1 ? 'assignment' : 'assignments'}, {choice.main_count} Main, {choice.shortlist_count} shortlisted and {choice.slot_ids.length} {choice.slot_ids.length === 1 ? 'slot' : 'slots'} in this recorded removal.</p>
+    {choice && <><p>{choice.assignment_ids.length} {choice.assignment_ids.length === 1 ? 'assignment' : 'assignments'}, {choice.main_count} Main, {choice.shortlist_count} in the Selection and {choice.slot_ids.length} {choice.slot_ids.length === 1 ? 'slot' : 'slots'} in this recorded removal.</p>
       {!choice.can_undo && <p role="status">{retirementUnavailable(choice.unavailable_reason)}</p>}</>}
     {error && <ErrorNotice message={error} />}
     {uncertain && <p role="status">Other edits stay locked until this same Undo request is acknowledged.</p>}
