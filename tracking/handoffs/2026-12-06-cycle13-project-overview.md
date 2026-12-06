@@ -67,7 +67,10 @@ Client-only: **no migration, no new domain operation, no API/MCP change.** Every
 - **Slides preview** https://everyone-presentation-slides.vercel.app → `dpl_AZoszXxcxx81Hj6vBPo3uPqkikSZ` (pilot-a9j9v14h7), with `APP_BASE_URL` = the slides origin. `NEXT_PUBLIC_CLAUDE_CHANNEL_URL` is not set (no link yet).
   - Rollback: `vc alias set everyone-presentation-pilot-j5tge79ba-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app --scope muhammed-abdelrahman` (dpl_HX5khAeZ, logo-swap 732be3fc).
 - Signed-out smoke: /sign-in, /projects and /api/session answer 200, and the served CSS contains the new overview, start and prompts rules.
-- Staging and production are untouched. The branch is not pushed.
+- **Staging** https://everyone-presentation-staging.vercel.app → `dpl_FjEG5daWJ3mu9iaAL4M5siBVEGGy` (pilot-h848xy0kz), the same staged source, with `APP_BASE_URL` = the staging origin.
+  - Rollback: `vc alias set everyone-presentation-pilot-nqkhleac2-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app --scope muhammed-abdelrahman` (dpl_4oaPT8kR).
+  - Signed-out smoke: /sign-in, /projects and /api/session answer 200; Google sign-in starts (200); the new CSS is served.
+- Production is untouched. Branch `cycle13/project-overview` is pushed to origin.
 
 ## Next
 1. Owner review on the slides preview (deployed, see above).

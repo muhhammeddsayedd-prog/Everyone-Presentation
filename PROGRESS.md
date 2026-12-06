@@ -1,7 +1,7 @@
 # Everyone Presentation Studio - current English-output rollout
 
 ## Cycle 13 — Project overview, "Open project", start steps, Claude prompts (2026-12-06, branch cycle13/project-overview)
-- Status: implemented_unverified. Commit 2b68b930, plus merge d08e229f of logo-swap bd9c9513. **Slides preview dpl_AZoszXxc (pilot-a9j9v14h7)**, rollback pilot-j5tge79ba; signed-out smoke passes. Client only (no migration, no API/MCP change).
+- Status: implemented_unverified. Commit 2b68b930, plus merge d08e229f of logo-swap bd9c9513. **Slides preview dpl_AZoszXxc (pilot-a9j9v14h7)**, rollback pilot-j5tge79ba; **staging dpl_FjEG5daW (pilot-h848xy0kz)**, rollback pilot-nqkhleac2; signed-out smoke passes on both; pushed. Client only (no migration, no API/MCP change).
   - The folder panel's button is "Open project", and a double-click opens the overview, not the workspace.
   - The overview is redesigned: no side panel, the title edits in place, a folder hero with presentation papers, 2×2 module tiles, presentation cards and a fixed members card.
   - `/projects/:id/start` offers manual, partial automated (breakdown read → roles check) and Claude (Kylon channel link from `NEXT_PUBLIC_CLAUDE_CHANNEL_URL`, not set yet).
