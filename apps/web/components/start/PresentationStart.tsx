@@ -15,6 +15,8 @@ import { claudeChannelUrl } from '../claude-prompts/channel';
 import { openingPrompt } from '../claude-prompts/prompts';
 import { LANE_TITLE, type Lane } from '../workspace/lanes';
 import { ease, seconds } from '../motion/presets';
+import { openQuestions } from '../role-review/RoleReview';
+import type { Role } from '@eps/domain';
 
 /* Start steps for a new Cast Presentation (owner 2026-12-06). Instead of an empty workspace the producer first chooses
  * how to build it:
@@ -50,6 +52,8 @@ export function PresentationStart({ projectId, actor, storageOrigin }: { project
   const [project, setProject] = useState<Project | null>(null);
   const [error, setError] = useState(''); const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState<Method | null>(null);
+  const [waiting, setWaiting] = useState(0);
+  const rolesRead = useCallback((roles: Role[]) => setWaiting(roles.filter(role => openQuestions(role) > 0).length), []);
   const canWrite = actor.capabilities?.includes('workspaces.write') === true;
   const base = `/projects/${encodeURIComponent(projectId)}`;
   const href = useCallback((next: Step, nextLane: Lane = lane) => `${base}/start?step=${next}${nextLane !== 'selection' ? `&lane=${nextLane}` : ''}`, [base, lane]);
@@ -127,10 +131,11 @@ export function PresentationStart({ projectId, actor, storageOrigin }: { project
 
         {step === 'roles' && (project.casting_workspace_id ? <>
           <div className="ps-intro"><p className="ps-kicker">Step 3 · {project.name}</p><h1 id="ps-title">Check the roles<span className="ps-accent">.</span></h1>
-            <p className="ps-lead">This is what was read from the breakdown. Fix anything that is wrong, add what is missing, then open the workspace to add cast and notes. Missing details stay “Not provided”.</p></div>
-          <div className="ps-review paper-surface"><SpecsView workspaceId={project.casting_workspace_id} projectId={project.id} canWrite={canWrite} onDirtyChange={() => undefined} onWorkspaceChanged={() => undefined} part="review" /></div>
+            <p className="ps-lead">One role at a time. Answer what the breakdown left open, tap the suggestions you agree with, and move on. Everything saves as you go; nothing is invented.</p></div>
+          <div className="ps-review paper-surface"><SpecsView workspaceId={project.casting_workspace_id} projectId={project.id} canWrite={canWrite} onDirtyChange={() => undefined} onWorkspaceChanged={() => undefined} part="review" onRoles={rolesRead} /></div>
           <footer className="ps-foot"><Link className="button" href={href('breakdown')}><Icon name="chevron-left" />Back to the breakdown</Link>
-            <Link className="button button-primary ps-confirm" href={`${base}/casting/${encodeURIComponent(project.casting_workspace_id)}/${lane}`}>Confirm and open the workspace<Icon name="arrow" /></Link></footer>
+            <span className="ps-foot-end">{waiting > 0 && <span className="ps-foot-note" role="status">{waiting} {waiting === 1 ? 'role still has' : 'roles still have'} questions. You can answer them later in the workspace.</span>}
+              <Link className="button button-primary ps-confirm" href={`${base}/casting/${encodeURIComponent(project.casting_workspace_id)}/${lane}`}>Confirm and open the workspace<Icon name="arrow" /></Link></span></footer>
         </> : <div className="ps-intro"><h1 id="ps-title">No breakdown yet</h1><p className="ps-lead">Add the cast breakdown first.</p><Link className="button button-primary" href={href('breakdown')}>Add the breakdown<Icon name="arrow" /></Link></div>)}
 
         {step === 'claude' && <ClaudeStep project={project} onBack={() => router.push(href('choose'))} onPrompts={() => openPrompts('start', { project: project.name, projectId: project.id, client: project.client_name })} />}

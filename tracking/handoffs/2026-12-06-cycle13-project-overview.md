@@ -128,3 +128,29 @@ Client-only: **no migration, no new domain operation, no API/MCP change.** Every
   - The drain check excluded one extra terminal job, 8890a013 (presentation_export, SNAPSHOT_INVALID, retryable=false, never retried), via a scratchpad wrapper; every other counter was 0.
 - **Rollback:** deploy or promote `dpl_9WMANHpL` (daemon 86ca4c3d), set the three seal env values back from the `-env.json` receipt `before`, and pin both configs back to `sha256:f4301b25…`. Run all of it inside a pause.
 - **Not yet observed:** a real job on the new worker. The next upload, render or download is the first; watch `vc logs --deployment dpl_66GNhnHV…`.
+
+## Roles check redesign (2026-12-06, owner approved plan)
+- **Start step 3** (`/projects/:id/start?step=roles`): a list of roles on the left, one role at a time on the right (`components/role-review/RoleReview.tsx`).
+  - "For every role" holds the general requirements.
+  - "N of M need you" comes from open clarifications. "Next role" moves on.
+  - On narrow screens the list becomes a horizontal strip.
+  - Every editor stays mounted (hidden), so a pending autosave survives switching roles.
+  - The workspace opens at any time. When questions remain, the footer says "N roles still have questions…".
+- **`RoleEditor` redesigned.** It is used here, in the workspace role panel and in the Brief & sources roles chapter.
+  - The name and classification are edited in place as the heading. The count chip opens Individual slots. Remove role is in the ⋯ menu.
+  - "Needs you": headcount gets 1–4 one-tap answers (the existing `/slots/resize`; the server marks the clarification answered). Other questions get "Mark answered". Answered ones stay as "Clarified: …" checkboxes.
+  - Who fits (`RoleCastFilters`): only Gender, Age and the requirements in use are shown, and "Add a requirement" searches the other 24.
+  - Brief suggestions are one tap, never applied on their own (owner): an explicit age range or "N+", a single stated gender, and languages/accents the Cast Library holds (`role-review/brief-suggestions.ts`). Vague wording is shown as "The brief also says: …".
+  - Notes show only what is given, plus "Add a note". The presentation note saves on blur (`PresentationNoteField compact`). There are no Save buttons, and one save state.
+- Client-only, with the same API calls; no migration.
+- **Tests**
+  - Unit: `tests/domain/role-brief-suggestions.test.ts` 4/4. `test:unit` 714/715; the one failure is the known `auth-sign-in` CSS import.
+  - e2e: `project-overview-start-ui` 8/8 (2 new roles-check tests) and `slide-editor-requirements` 4/4.
+  - The older `specs-ui`, `role-order-ui`, `source-intake-ui` and `casting-retirement-ui` open the retired `/casting/:ws/specs` and `/cast` pages and fail before reaching the editor. That is pre-existing (they were in the earlier failure list) and is unrelated to this change.
+- **Incident (fixed):** `EPS-c13-overview/node_modules` was linked to the main checkout's for a moment. A peer's `npm ci` emptied the main checkout's `node_modules` through the link. It was restored with `npm ci` from the main checkout's own lock file (exit 0). Never junction `node_modules` while other sessions may install.
+- **Not deployed.** The sites serve 68075e73. A deploy must be built from this commit or later.
+- **Deployed 2026-12-06 from 8453b5ad** (includes the smart blanks, 68075e73). Stage receipt `tracking/evidence/m07/controlled-pilot/2026-12-06T03-37-32-082Z-5c16be4b-web-source.json` (661 entries, 0 private hits; the copied private files were deleted afterwards).
+  - Slides `dpl_JBodSx1GEJdpvUvrGd8KmLM5ngMH` (pilot-nws4b16yn), APP_BASE_URL = slides origin. Rollback: `vc alias set everyone-presentation-pilot-crtbklnph-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app --scope muhammed-abdelrahman`.
+  - Staging `dpl_2cwBBBh1zrPdjZRkGXXEYtzLYqyz` (pilot-rhnqvwxya), APP_BASE_URL = staging origin. Rollback: pilot-8cu8lqhl7.
+  - Smoke: /sign-in and /projects 200 on both, and the new role-editor CSS is served on both. An extra unaliased slides build was created by a repeated command; it is unused.
+  - Signed-in check of the roles check and the workspace role panel is still pending.

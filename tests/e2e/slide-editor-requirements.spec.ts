@@ -47,6 +47,7 @@ test('requirements are edited from the picker with dropdowns and chips, and the 
   await picker.getByRole('button', { name: 'Set requirements' }).click();
   const sheet = page.getByRole('dialog', { name: /Role · Kids/ });
   await expect(sheet.getByRole('heading', { name: 'Who fits this role' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/c13-role-sheet.png' });
   // No free-text requirement boxes for who fits: gender is chips, age is a number range.
   await sheet.getByRole('group', { name: 'Gender' }).getByRole('button', { name: 'Female' }).click();
   await expect.poll(() => model.writes.filter(write => write.method === 'PATCH' && write.path.endsWith(R2)).at(-1)?.body.cast_filters).toEqual({ gender: ['female'] });

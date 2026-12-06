@@ -49,6 +49,7 @@
 @import './styles/presentation-start.css';
 @import './styles/claude-prompts.css';
 @import './styles/share-links.css';
+@import './styles/role-editor.css';
 
 /* Everyone Film editorial template preview: a fixed 1920×1080 canvas scaled as one
    unit. Slide content lives in a Shadow DOM and is styled only by the template. */
