@@ -15,3 +15,13 @@
   2. Put the files in `apps/web/public/guides/`. Set `CONNECT_VIDEO.available = true` and the chapter times.
   3. Deploy to the slides preview and staging with `APP_BASE_URL` set.
 - Disk: D: was full during this session. With owner approval, node_modules was deleted from six merged worktrees: overview, panels, profile, team, topbar and invite. Run `npm ci` there if they are needed again.
+
+## Released 2026-12-06 (owner: "Okay for committing and deploying")
+
+- Built from `cycle13/claude-connect-release` a8675918 = light mode dbaae95f + this feature only.
+  - 0cba3b26 (theme toggle animation, another session) was left out: its new theme-ui test failed at the time.
+  - Receipt `tracking/evidence/m07/controlled-pilot/2026-12-06T09-18-14-839Z-57def587-web-source.json`: 705 files, 0 private hits. The private inputs were copied in and deleted afterwards.
+- Slides preview: `dpl_2Z3ZEp3rCiJ4xkMW7fpFVdKVJHoi` (pilot-jkxo5szlf). Rollback: `vercel alias set everyone-presentation-pilot-5fc5qxodx-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app` (dpl_Dnk3uqZQ).
+- Staging: `dpl_FtdF4rLmN1pMGcfpFaruUNssfuPW` (pilot-fwqcguuts), built with APP_BASE_URL set to the staging origin. Rollback: `vercel alias set everyone-presentation-pilot-3g0zcd8ht-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app` (dpl_FQDjjnZ8, the alias target before this deploy).
+- Signed-out smoke on both sites: `/` 307; `/api/session` and `/projects` 200. Signed-in check pending.
+- Not pushed. Production untouched.
