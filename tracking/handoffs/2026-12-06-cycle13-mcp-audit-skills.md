@@ -54,3 +54,13 @@
 - Smoke: / 307, /projects and /api/session 200, /api/v1/capabilities 401, PRM 200, /mcp 401 with resource_metadata; signed-in find_project + find_people (no role) on Test Ammar OK.
 - Staging/slides already run the same code (1f3109c6); not redeployed. DB unchanged (history 105).
 - NOT released: worker (EPS-01 review_fit fix). Docker engine still unresponsive (docker version timed out); D: has 9.1 GB free now. Next: restart Docker Desktop, then the worker release recipe.
+
+## Worker release — EPS-01 review_fit fix (2026-12-06, owner: "Release the worker")
+- Docker Desktop was hung; restarted it with `wsl --shutdown`. Note: Docker's disk image is on C: (150 GB vhdx, C: had 3.3 GB free) — the likely cause of the hang. Build outputs went to D:.
+- Build run `344ab6bc-7368-4c54-af65-2ba213a5666c` from 22ba9e1f, source `97ef651d…`. The native graph changed (packages/domain), so both images were rebuilt: native `sha256:e23f7951…` (tag native:c13-344ab6bc), daemon `sha256:2b796163…` (tag daemon:c13-344ab6bc). Registry digests read back equal (buildx OCI → regctl 0.11.7).
+- Seals: daemon source `97ef651d…`, compatibility `2fad60bf…`, manifest `88ea9802…`.
+- Rollout receipts `tracking/evidence/cycle13/worker-release-eps01`: state → pause 16:25:46Z → env → deploy → ready → pin → resume 16:27:28Z (~100 s paused). Worker deployment **dpl_AUA3AhRGXs9CAHcRMsry9h5CHCR9**, 1 instance alive on the new daemon; frame_extraction_config.native_image_id 70d37181 → e23f7951.
+- **Owner override:** 378 candidate_scan jobs were queued (created 15:44–15:57 UTC) and 2 running, so the drain rule could not be met; the owner chose to release anyway. The pause ran through a wrapper that skips only WORK_NOT_DRAINED (counters recorded in the pause receipt). The 2 running scans were interrupted and retry on lease expiry.
+- Logs: specs_worker_started, hosted_worker_source_identity, recovery_completed; dispatch_rejected only during the pause; prepare_candidate callbacks committing after resume.
+- Rollback (inside a pause): deploy/promote dpl_66GNhnHV (daemon c7f1df8e), set the three seal env values back from the `-env.json` receipt `before`, pin native back to `sha256:70d37181…`.
+- Open: the candidate scans were slow before the release (two scans ~20 min on prepare_candidate, none finished in 3 h). Watch whether they now complete.
