@@ -69,7 +69,8 @@ export function applyTheme(theme: Theme, origin?: { x: number; y: number }) {
   if (origin && !reducedMotion() && typeof doc.startViewTransition === 'function') {
     const radius = Math.hypot(Math.max(origin.x, window.innerWidth - origin.x), Math.max(origin.y, window.innerHeight - origin.y));
     root.style.setProperty('--theme-x', `${origin.x}px`); root.style.setProperty('--theme-y', `${origin.y}px`); root.style.setProperty('--theme-r', `${Math.ceil(radius)}px`);
-    root.setAttribute('data-theme-switching', '');
+    // Light grows out of the button; going back to dark, the light page shrinks back into it (theme.css).
+    root.setAttribute('data-theme-switching', theme === 'light' ? 'expand' : 'contract');
     const transition = doc.startViewTransition(() => { paint(theme); listeners.forEach(listener => listener()); });
     void transition.finished.finally(() => root.removeAttribute('data-theme-switching'));
     return;

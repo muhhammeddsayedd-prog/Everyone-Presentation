@@ -114,6 +114,29 @@ test('the Profile page Appearance choice switches and saves the same theme', asy
   await expect.poll(() => state.patches.map(patch => patch.body)).toEqual([{ row_version: 0, theme: 'light' }]);
 });
 
+test('light grows out of the toggle and contracts back into it on the way to dark', async ({ page }) => {
+  await mock(page);
+  await page.goto('/projects');
+  const reveal = (name: string) => page.evaluate(async label => {
+    const button = document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+    if (!button) throw new Error(`no ${label} button`);
+    button.click();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const direction = document.documentElement.getAttribute('data-theme-switching');
+    const animated = document.getAnimations()
+      .filter(animation => String((animation as CSSAnimation).animationName ?? '') === 'theme-reveal')
+      .map(animation => ({ pseudo: (animation.effect as KeyframeEffect | null)?.pseudoElement ?? null, direction: (animation.effect as KeyframeEffect | null)?.getTiming().direction ?? null }));
+    return { direction, animated };
+  }, name);
+  const toLight = await reveal('Switch to light mode');
+  expect(toLight).toEqual({ direction: 'expand', animated: [{ pseudo: '::view-transition-new(root)', direction: 'normal' }] });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme-switching', /.*/);
+  const toDark = await reveal('Switch to dark mode');
+  expect(toDark).toEqual({ direction: 'contract', animated: [{ pseudo: '::view-transition-old(root)', direction: 'reverse' }] });
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.*/);
+});
+
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
   test('the theme changes at once, with no reveal animation', async ({ page }) => {
