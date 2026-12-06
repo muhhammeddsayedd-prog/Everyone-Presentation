@@ -1,5 +1,11 @@
 # Everyone Presentation Studio - current English-output rollout
 
+## Cycle 13 — MCP/API audit, fixes and Claude skills (2026-12-06, branch cycle13/claude-skills off cycle13/mcp-journey 67b5833a, local only)
+- Status: implemented_local (committed, not pushed, not deployed). Full audit docs/MCP_API_AUDIT.md (27 findings: 17 fixed, 9 deferred with reasons, 1 unconfirmed). Claude skills in claude-skills/ (8 skills; zips in claude-skills/dist/).
+- Fixes (journey layer, error mapping, descriptions; no migrations): invite_people returns invite_url; cast_people demotes a Main correctly and refuses Option in Final; project_status lists slots and live links honestly; permanent SQL errors no longer look retryable; schema errors name the field; adjust_roles always previews removals; export key follows the draft; next_actions use read_operation and reply_to_client; stale prompts and upload-link wording.
+- Evidence: new tests/server/journey-audit-fixes.test.ts 15/15; unit 813/814 (stylesheet colour baseline, pre-existing, no CSS changed); contracts 13/13; central 230/230; parity PASS; tsc only the pre-existing e2e spec error; skills check ok. Live read-only check on production confirmed findings 3 and 8.
+- Next: owner approval to merge into cycle13/mcp-journey and deploy production (MCP descriptions change: connectors re-list tools after reconnect); upload the skill zips in claude.ai. Handoff: tracking/handoffs/2026-12-06-cycle13-mcp-audit-skills.md.
+
 ## Cycle 13 — MCP journey layer, phases 1–6: Claude-first MCP (2026-12-06, branch cycle13/mcp-journey, local only)
 - Status: **released to production** (owner approved all phases). Production dpl_7YnNpYif (pilot-hkwbj4827); live DB history 100 (m52, m55, m56); claude.ai OAuth client b5c75c25 bound.
 - Default MCP toolset: 22 tools, 24.1 KB (was 151 tools, 575 KB). Journey reads and writes, images (contact sheets, portraits), export with download links, import from shared links, escape hatch to all 171 operations.

@@ -1,6 +1,6 @@
 {
   "pack_version": "1.0",
-  "updated_at": "2026-12-06T12:00:00+00:00",
+  "updated_at": "2026-12-06",
   "implementation_started": true,
   "current_milestone": "M07",
   "current_pilot": {
@@ -16826,5 +16826,31 @@
       "staging": "dpl_FpXdcGjjw2kJj2cKVaRDtyNQMuzL",
       "staging_rollback": "pilot-o58omt1rq"
     }
+  },
+  "cycle13_mcp_audit_skills": {
+    "date": "2026-12-06",
+    "branch": "cycle13/claude-skills",
+    "base": "cycle13/mcp-journey 67b5833a",
+    "status": "implemented_local",
+    "deployed": false,
+    "pushed": false,
+    "audit": "docs/MCP_API_AUDIT.md",
+    "skills": "claude-skills/",
+    "findings": {
+      "total": 27,
+      "fixed": 17,
+      "deferred": 9,
+      "unconfirmed": 1
+    },
+    "evidence": {
+      "new_tests": "15/15",
+      "unit": "813/814 (stylesheet colour baseline pre-existing)",
+      "contracts": "13/13",
+      "central": "230/230",
+      "parity": "PASS",
+      "skills_check": "ok"
+    },
+    "next": "Owner approval to merge into cycle13/mcp-journey and deploy; upload skill zips to claude.ai",
+    "handoff": "tracking/handoffs/2026-12-06-cycle13-mcp-audit-skills.md"
   }
 }

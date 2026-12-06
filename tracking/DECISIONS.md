@@ -658,3 +658,9 @@ Owner spec pasted 2026-12-05 (after the post-build audit); plan approved the sam
 - Link imports run in the web function (tapes up to 100 MB) with pinned-DNS SSRF guards. Larger tapes use the upload page.
 - `generate_version` stays in the full toolset (the default never shows it). Only `package_presentation` left MCP.
 - Rate limits are per account and per instance: API 1200/min, MCP 300/min.
+
+## 2026-12-06 Cycle 13 — MCP/API audit and Claude skills
+- Claude's guidance lives in installable skills (claude-skills/, one zip per skill), not in the MCP server: the core skill everyone-studio holds the rules (never invent facts or pictures, ask before outward-facing or destructive changes, Reviewed is not casting approval, one idempotency key per intent); task skills cover start, casting, slides, export, sharing, files and the escape hatch. Names in the skills are checked against the catalog by tools/check-claude-skills.mjs; the operation catalog is generated.
+- Journey fixes keep behaviour inside existing operations (no migrations). Demoting a Main goes through set_slot_main(null); Final refuses Option; export packaging keys include draft_revision; project_status exposes slots and live_links_readable.
+- Permanent database refusals get their own codes and are not retryable; schema failures expose field paths and rules (never values) in details.fields.
+- Deferred to owner/product decisions: one-time upload page and candidate photos (migration), idempotency keys on staff pick/availability/hold (migration), share_with_client downloads default versus D-028, capability prechecks on journey tools, merging the three bad-input codes.
