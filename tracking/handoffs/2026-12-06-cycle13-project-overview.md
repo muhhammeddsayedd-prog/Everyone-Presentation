@@ -104,3 +104,14 @@ Client-only: **no migration, no new domain operation, no API/MCP change.** Every
   - Smoke: /sign-in and /projects return 200, and the new CSS is served.
   - Session -eb plans to deploy 1c0b0109 (which contains 91046df7) after this, once disk space is freed.
 - **Shared worktree:** sessions -8c (Share modal) and -eb (Claude prompts) have uncommitted work here. This session committed only its own paths.
+
+## Share modal review links redesign (2026-12-06, session -8c, owner: commit and deploy to slides and staging)
+- ef665285: `ReviewLinksPanel.tsx`, new `styles/share-links.css` (imported last in globals.css), Share Modal description removed in `WorkspaceEditor.tsx`.
+  - Explanations moved into ⓘ InfoTips; create card (label + access, Private | Shared segmented control, PDF switch, white Create button); compact link rows with status dot, one meta line, icon actions (same accessible names), access-time bar; "Link ready" card.
+  - Fixed: radios stretched full width by `.review-link-create input:not([type=checkbox])`; ink Create button invisible on the dark modal.
+  - Revoked rows show no actions; expired rows hide Hold only (Rotate stays: m06 fixtures use links that expired 2026-11-29).
+- Tests: m06-link-confirmation, m06-link-expiry-dst, share-drawer-ui 7/7; slide-editor-lanes + slide-editor-workspace-bar + guest-sharing-recovery passed; tsc clean for touched files.
+- Web deploy from ef665285 (clean tree; stage receipt `2026-12-06T02-26-09-832Z-ef040e76`, 651 files, 0 private hits); contains 1c0b0109 (Claude prompts dock):
+  - Slides `dpl_2zuwdehjqC5Z5pWpDS39jz9xesvN` (pilot-koucp7dvf). Rollback: pilot-kn9s6u0e8.
+  - Staging `dpl_AzUs1UuCQYcWivDYXswroZsZ7oYu` (pilot-fz8y8nftt), APP_BASE_URL = staging origin. Rollback: pilot-m8kyenxdu.
+  - Smoke: /sign-in and /projects 200 on both; share-links CSS served on both. Signed-in check of the Share modal pending.
