@@ -58,7 +58,7 @@ export function SlideEditor({ modeLabel, heading, layer, railFooter, badge, drop
   /** At the end of the slide bar, after Slide / All pages (the workspace: Project settings and Share). */
   tools?: ReactNode;
   /** Mode content in the collapsible panel on the right, mirroring the slide strip (Cast: the people tray). */
-  aside?: (context: { page: StagePage | null; collapsed: boolean; toggle: () => void }) => ReactNode;
+  aside?: (context: { page: StagePage | null; pages: readonly StagePage[]; goTo: (key: string) => void; collapsed: boolean; toggle: () => void }) => ReactNode;
   shortcuts?: Shortcut[];
 }) {
   const draft = useWorkspaceDraft(); const commands = useCommands(); const { deck, rendered, paused, notes, failedImages } = useDraftDeck();
@@ -128,7 +128,7 @@ export function SlideEditor({ modeLabel, heading, layer, railFooter, badge, drop
     {organizer.bar && organizer.chosen.length > 0 && <SlideActionBar title={organizer.title} actions={organizer.actions()} at={organizer.bar.at} onClose={organizer.closeBar} />}
     {organizer.deleteDialog}
     <span className="sr-only" role="status" aria-live="polite">{organizer.announce}</span>
-    {aside && <div className="se-side">{aside({ page, collapsed: sideCollapsed, toggle: () => SIDE.set(!sideCollapsed) })}</div>}
+    {aside && <div className="se-side">{aside({ page, pages: deck.pages, goTo, collapsed: sideCollapsed, toggle: () => SIDE.set(!sideCollapsed) })}</div>}
     {help && <Modal title="Keyboard shortcuts" description={`${modeLabel} mode. Every action also has a button.`} onClose={() => setHelp(false)} footer={<button type="button" className="button button-primary" onClick={() => setHelp(false)}>Done</button>}>
       {hint && <p className="se-keys-hint"><Icon name="info" />{hint}</p>}
       <dl className="se-keys">{[...BASE_SHORTCUTS, ...shortcuts].map(item => <div key={item.keys}><dt>{item.keys.split('  ·  ').map(part => <kbd key={part}>{part}</kbd>)}</dt><dd>{item.does}</dd></div>)}</dl>
