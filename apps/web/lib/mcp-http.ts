@@ -5,6 +5,7 @@ import { createMcpResourceGate, loadMcpAuthorizationMetadata, mcpMetadataRespons
   observeMcpAuthorizationStage, mcpAuthorizationErrorCode, type McpAuthorizationTraceOptions, type McpIdentity, type McpSessionCheck, type McpVerifiedTokenLog } from './mcp-auth.ts';
 import type { McpAuthConfig } from './mcp-auth-config.ts';
 import { failure, NO_STORE } from './http.ts';
+import type { RateLimiter } from './rate-limit.ts';
 
 interface Runtime { adapterMode: string; environment: string; baseUrl: string }
 export interface McpHttpDependencies {
@@ -19,6 +20,8 @@ export interface McpHttpDependencies {
   onToolCompleted?(identity: McpIdentity, event: McpToolCompleted): void | Promise<void>;
   /** identity is null for the local development transport. */
   onToolFailed?(identity: McpIdentity | null, event: McpToolFailed): void | Promise<void>;
+  /** Per-account message limit (after authentication, before any business call). */
+  rateLimit?: RateLimiter;
 }
 /** Per-exchange observability; the handler itself is built once per process. */
 export interface McpExchangeOptions { authorizationTrace?: McpAuthorizationTraceOptions }
@@ -101,6 +104,7 @@ export function createMcpHttpHandler(dependencies: McpHttpDependencies) {
         catch (error) { observeBusinessFailure(error); throw error; }
         if (dependencies.onToolCompleted) onToolCompleted = event => dependencies.onToolCompleted!(verified, event);
       }
+      dependencies.rateLimit?.(actor.principal_id);
       // Every composition must be bound to this same central principal before even protocol discovery.
       let current;
       try { current = await services.studio.getCapabilities(actor); }
@@ -125,7 +129,11 @@ export function createMcpHttpHandler(dependencies: McpHttpDependencies) {
         onerror: () => { /* Generic transport logs must not serialize private errors or credentials. */ } });
       try { return privateResponse(await closeWithBody(await handler.fetch(request, authInfo ? { authInfo } : undefined), () => handler.close())); }
       catch (error) { await handler.close(); throw error; }
-    } catch (error) { return failure(error); }
+    } catch (error) {
+      const response = failure(error);
+      if (error instanceof DomainError && error.status === 429) response.headers.set('Retry-After', '60');
+      return response;
+    }
   };
 }
 

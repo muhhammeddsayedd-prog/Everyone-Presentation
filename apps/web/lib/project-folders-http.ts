@@ -1,6 +1,6 @@
 import { DomainError, parseFolderView, parseProjectFolderPatch, parseProjectFolderQuery, parseProjectGroupCreate, parseProjectGroupPatch,
   type Actor, type MutationContext, type ProjectFolderOperations } from '@eps/domain';
-import { failure, json, readJson } from './http';
+import { failure, json, readJson, NO_STORE } from './http';
 
 /* Project folders and group folders (m42) under /api/v1. The same handler serves the signed-in HTTP route and MCP.
      GET   /project-folders                list_project_folders   ?q&view&group_id&scope&cursor&limit
@@ -23,7 +23,7 @@ export async function handleProjectFoldersRequest(request: Request, s: string[],
     if (s[0] === 'project-folders') {
       if (method !== 'GET') throw new DomainError('METHOD_NOT_ALLOWED', 'Use GET to list project folders.', 405);
       const page = await folders.listProjectFolders(actor, parseProjectFolderQuery(params));
-      return Response.json({ request_id: context.requestId, ...page }, { headers: { 'Cache-Control': 'no-store' } });
+      return Response.json({ request_id: context.requestId, ...page }, { headers: NO_STORE });
     }
     if (s[0] === 'projects') {
       noQuery();
@@ -33,7 +33,7 @@ export async function handleProjectFoldersRequest(request: Request, s: string[],
     if (s.length === 1) {
       if (method === 'GET') {
         const page = await folders.listProjectGroups(actor, parseFolderView(params));
-        return Response.json({ request_id: context.requestId, ...page }, { headers: { 'Cache-Control': 'no-store' } });
+        return Response.json({ request_id: context.requestId, ...page }, { headers: NO_STORE });
       }
       noQuery();
       if (method === 'POST') return json(await folders.createProjectGroup(actor, parseProjectGroupCreate(await readJson(request)), context), context.requestId, 201);

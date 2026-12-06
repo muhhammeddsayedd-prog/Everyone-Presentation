@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { handleJourneyRequest, isJourneyRoute } from '../../../../lib/journey-http';
 import { journeyContext } from '../../../../lib/mcp';
 import { composeServices } from '../../../../lib/compose-services';
+import { createRateLimiter } from '../../../../lib/rate-limit';
 import { serverInfo } from '../../../../lib/server-info';
 import { DomainError, type ProjectCreate, type ListOptions, type ProjectPatch, type WorkspaceCreate, type WorkspacePatch,
   type UploadSessionCreate, type CompleteUpload, type AudiencePresetCreate, type AudiencePresetPatch } from '@eps/domain';
@@ -56,6 +57,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 // Exports wait for a render and link imports download a file; 180 s stays inside a connector's 240 s tool timeout.
 export const maxDuration = 180;
+const apiRateLimit = createRateLimiter({ perMinute: 1200, label: 'Studio API' });
 type Context = { params: Promise<{ segments: string[] }> };
 
 /** Frame and logo images are immutable per asset id (a new picture is a new asset), so the signed-in browser may keep
@@ -95,6 +97,7 @@ async function handle(request: Request, context: Context) {
     if (isInvitationLookupRoute(s)) return await handleInvitationLookup(request, s, await getInvitationLookup(), requestId);
     if (method !== 'GET') requireSameOrigin(request, true);
     const actor = (await currentActor())!;
+    apiRateLimit(actor.principal_id);
     // Journey reads compose other operations through the same dispatcher MCP uses (one code path, each step capability-checked).
     if (isJourneyRoute(s)) return await handleJourneyRequest(request, s, journeyContext(actor, await composeServices(requestId), 'api'), requestId, request.headers.get('Idempotency-Key') ?? undefined);
     if (isHomeRoute(s)) return await handleHomeRequest(request, s, actor, await getHomeService(), requestId);
@@ -172,7 +175,7 @@ async function handle(request: Request, context: Context) {
       if (s.length === 2 && method === 'PATCH') return json(await studio.updateAudiencePreset(actor, s[1], await body<AudiencePresetPatch>('AudiencePresetPatch'), mutation), requestId);
       if (s.length === 3 && s[2] === 'archive' && method === 'POST') return json(await studio.archiveAudiencePreset(actor, s[1], await body<{ row_version: number }>('ArchiveRequest'), mutation), requestId);
     }
-    throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'This operation is pending its implementation milestone.', 503);
+    throw new DomainError('RESOURCE_NOT_FOUND', 'No such operation. Check the path and method against the API contract.', 404);
   } catch (e) {
     if (guestOperation !== null) logGuestRequestFailure(guestOperation, e, requestId);
     logLogoRequestFailure(e, requestId);

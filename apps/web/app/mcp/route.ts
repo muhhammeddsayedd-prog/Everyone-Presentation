@@ -5,6 +5,7 @@ import { createMcpCentralSessionCheck, readMcpServerEnvironment } from '../../li
 import { currentActor } from '../../lib/session';
 import type { McpToolFailed } from '../../lib/mcp';
 import { composeServices } from '../../lib/compose-services';
+import { createRateLimiter } from '../../lib/rate-limit';
 import { failure } from '../../lib/http';
 
 export const runtime = 'nodejs';
@@ -25,7 +26,7 @@ const traceOf = (request: Request) => traces.get(request) ?? 'unavailable';
 function mcpHandler(): Handler {
   if (handler) return handler;
   const { config, central, runtime: runtimeConfig } = readMcpServerEnvironment();
-  handler = createMcpHttpHandler({ config, runtime: runtimeConfig,
+  handler = createMcpHttpHandler({ config, runtime: runtimeConfig, rateLimit: createRateLimiter({ perMinute: 300, label: 'Claude connector' }),
     verifiedTokenLog: value => console.info('EPS MCP verified token', JSON.stringify(value)),
     ...(config.mode === 'oauth' && central ? { checkSession: createMcpCentralSessionCheck(central, config.resourceUrl) } : {}),
     localContext: async request => ({ actor: (await currentActor())!, services: await composeServices(traceOf(request)) }),

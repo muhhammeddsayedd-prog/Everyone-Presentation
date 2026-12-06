@@ -185,7 +185,8 @@ function operationRequest(name: string, supplied: unknown) {
   });
   const url = new URL(`http://127.0.0.1/api/v1${path}`);
   for (const [key,value] of Object.entries(input)) {
-    if (!parameters.has(key) && !['body','idempotency_key'].includes(key) && value !== undefined) url.searchParams.set(key, String(value));
+    // Empty values mean 'not given' everywhere (some handlers rejected cursor= while others ignored it).
+    if (!parameters.has(key) && !['body','idempotency_key'].includes(key) && value !== undefined && value !== '') url.searchParams.set(key, String(value));
   }
   const headers = { 'Content-Type': 'application/json' };
   const request = new Request(url, { method: entry.http.method, headers,
