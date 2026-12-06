@@ -5,14 +5,16 @@
   .app-frame { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr); min-height: 100vh; background: var(--color-bg); }
 
   /* ---------- Top bar ---------- */
-  .frame-top { position: sticky; top: 0; z-index: var(--z-topbar); display: flex; align-items: center; gap: var(--space-5); min-height: var(--topbar-height); padding: 0 var(--gutter-lg); background: color-mix(in srgb, var(--color-bg) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .frame-top { position: sticky; top: 0; z-index: var(--z-topbar); display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-5); min-height: var(--topbar-height); padding: 0 var(--gutter-lg); background: color-mix(in srgb, var(--color-bg) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  /* Three columns with equal outer tracks, so the navigation pill sits on the true page centre whatever the side groups hold. */
+  .frame-top-start { grid-column: 1; display: flex; align-items: center; gap: var(--space-5); min-width: 0; }
   .frame-brand { display: flex; align-items: center; gap: 10px; flex: none; color: var(--color-text-primary); }
   .frame-brand:hover { text-decoration: none; }
   .brand-mark { display: block; align-self: center; width: auto; height: 24px; }
   .brand-product { color: var(--color-text-secondary); font-size: var(--ui-text-small); white-space: nowrap; }
   .topbar-env { display: inline-flex; align-items: center; gap: var(--space-2); height: var(--ui-tag); padding: 0 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); color: var(--color-text-secondary); font-size: var(--ui-text-tag); min-width: 0; max-width: 260px; }
   .topbar-env span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .frame-top-end { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; flex: none; }
+  .frame-top-end { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
   .frame-top-end .icon-button { width: var(--ui-control); height: var(--ui-control); border-radius: var(--radius-full); border-color: var(--color-border-strong); }
   .session-control { display: flex; align-items: center; gap: var(--space-2); height: var(--ui-control); padding: 0 4px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); font-size: var(--ui-text-small); }
   .frame-top-end .session-control .icon-button { width: var(--ui-control-sm); height: var(--ui-control-sm); border: 0; }
@@ -21,7 +23,7 @@
   .development-banner { display: none; align-items: center; gap: var(--space-2); padding: 8px var(--gutter); color: var(--color-text-muted); font-size: var(--text-micro); }
 
   /* ---------- Navigation pill (white; current item green, gliding) ---------- */
-  .rail { flex: 0 1 auto; min-width: 0; margin-inline: auto; }
+  .rail { grid-column: 2; min-width: 0; }
   .rail-group { display: flex; align-items: center; gap: 2px; margin: 0; padding: 5px; list-style: none; border-radius: var(--radius-full); background: var(--brand-white); }
   .rail-group li { display: flex; }
   .rail-link { position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: var(--radius-full); color: var(--bi-ink); font-size: var(--ui-text-small); font-weight: var(--weight-medium); white-space: nowrap; }
@@ -147,6 +149,7 @@
   }
   @media (max-width: 767px) {
     .frame-top { gap: var(--space-3); padding: 0 var(--gutter); }
+    .frame-top-start { gap: var(--space-3); }
     .brand-mark { height: 21px; }
     .development-banner { display: flex; align-items: flex-start; }
     .development-banner .status-dot { margin-top: 5px; }

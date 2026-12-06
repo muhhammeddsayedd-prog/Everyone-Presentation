@@ -69,12 +69,14 @@ export function TopBar({ nav, recent, environment, status, session, help }: { na
   session: { name: string; initials: string; signOutLabel: string; onSignOut: () => void } | null }) {
   const router = useRouter();
   return <header className="frame-top">
+    <div className="frame-top-start">
     <Link className="frame-brand" href="/home">
       <img className="brand-mark" src="/brand/everyone-wordmark-white.png" alt="" aria-hidden="true" width={800} height={143} />
       <span className="brand-product" aria-hidden="true">Presentation Studio</span>
       <span className="sr-only">Everyone Presentation Studio home</span>
     </Link>
     <div className="topbar-env" title={environment}><span className="status-dot" /><span>{status}</span></div>
+    </div>
     {nav}
     <div className="frame-top-end">
       {help}

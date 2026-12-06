@@ -34,6 +34,21 @@ test('the navigation pill names every destination with a visible label and marks
   expect(errors).toEqual([]);
 });
 
+test('the navigation pill sits on the page centre at desktop widths', async ({ page }) => {
+  const errors = await mock(page);
+  await page.addInitScript(entry => { window.localStorage.setItem('eps.recent-workspaces.v1', JSON.stringify([entry])); }, workspace);
+  for (const width of [1920, 1440, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/projects');
+    const pill = page.getByRole('navigation', { name: 'Main navigation' }).locator('.rail-group');
+    await expect(pill).toBeVisible();
+    const box = await pill.boundingBox();
+    const viewport = await page.evaluate(() => document.documentElement.clientWidth);
+    expect(Math.abs(box!.x + box!.width / 2 - viewport / 2), `centre offset at ${width}px`).toBeLessThanOrEqual(1);
+  }
+  expect(errors).toEqual([]);
+});
+
 test('recent workspaces open from the top bar as a keyboard menu below it', async ({ page }) => {
   const errors = await mock(page);
   await page.addInitScript(entry => { window.localStorage.setItem('eps.recent-workspaces.v1', JSON.stringify([entry])); }, workspace);
