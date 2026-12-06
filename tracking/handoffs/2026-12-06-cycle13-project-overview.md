@@ -83,3 +83,24 @@ Client-only: **no migration, no new domain operation, no API/MCP change.** Every
 - Slides preview → `dpl_4QhWAQZNBAmRiGekENmKxDwpS6bA` (pilot-6h6kj697e). Rollback: pilot-a9j9v14h7.
 - Staging → `dpl_GET5SZQeL8mwmT9f9gB7RMNtQREV` (pilot-ebocfh1rf), with APP_BASE_URL = the staging origin. Rollback: pilot-h848xy0kz.
 - Signed-out smoke on both: /sign-in, /projects and /api/session answer 200, and the served CSS has the new rule.
+
+## Second pass (2026-12-06, owner): breakdown upload, reading speed, title edit — commit 91046df7
+- **Breakdown step (start steps, partial):**
+  - Upload only: the paste box is gone. `start/BreakdownUpload.tsx` uploads on drop (new `uploadFileSource` in `file-source-intake.ts`, with the same checkpoints), then a small note says "Uploaded. Now press Process to read it." Process submits.
+  - One progress bar follows the real job stage (starting, opening, reading, setting up roles) and goes to the roles step at 100%.
+  - No processing text or "Processing details" is shown. A failure shows a plain message, "Read it again" and "Skip, add roles by hand".
+- **Title edit:** the input's line box now holds the whole title; the e2e checks that `scrollHeight` is at most `clientHeight`.
+- **"Stuck processing" diagnosis (live, read-only queries):**
+  - The breakdown job 153ea948 from 21:59 sat queued through the worker outage (m50, fixed by another session; the worker recovered 01:32 UTC). It then read in about 2 min and waited for apply behind another job's reading, because the worker was **serial**. It ended INPUT_CHANGED because the newer upload 6690689c superseded it; that one succeeded at 01:38.
+  - The reading itself is slow because extract_specs v2 writes about 7k output tokens (a 23 KB answer) for a 532-byte brief: evidence is required per field.
+  - Owner choice: **leave the reading format as is** (no v3 schema, no priority tier).
+- **Worker concurrency** (committed, **NOT released**): `runSpecsWorker({ concurrency })`, with the hosted entry using 2 loops. Recovery runs in loop 0 only. Runtime pool max is 2 → 4. Native sandbox cap of 2 still holds.
+  - Tests: worker 320 pass / 0 fail (8 skipped); gateway 21/21; new runtime tests 2/2.
+  - The owner approved the release, but it is **blocked: C: has 0 MB free**, and the image build/push needs GBs.
+  - When space is freed, use the release recipe from the cycle 11 copies handoff: `vc vcr login`, buildx OCI, regctl copy, then pause → env → deploy → ready → pin → resume.
+- **Web deploy** from a clean worktree of 91046df7 (stage receipt `2026-12-06T02-07-36-244Z-f179b9dd`, 649 files, 0 private hits):
+  - Slides `dpl_39bFz9RVkVUw6WXfQqxmicFmqkZb` (pilot-kn9s6u0e8). Rollback: pilot-wmsfv2hrc.
+  - Staging `dpl_Bnr6rrDVP3SWNP8YwMCR7APhDSdr` (pilot-m8kyenxdu). Rollback: pilot-iaqe1cm6u.
+  - Smoke: /sign-in and /projects return 200, and the new CSS is served.
+  - Session -eb plans to deploy 1c0b0109 (which contains 91046df7) after this, once disk space is freed.
+- **Shared worktree:** sessions -8c (Share modal) and -eb (Claude prompts) have uncommitted work here. This session committed only its own paths.
