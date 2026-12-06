@@ -82,3 +82,31 @@ Owner request: a full light mode across colours, cards, buttons, text, text effe
 ## Gotchas
 - **New layered CSS:** a stylesheet imported before `bi-theme.css` must not open `@layer components`. The bundler drops the `@layer` order statement, so the first file to open a layer fixes the order. When `theme.css` opened that layer, `base` started beating `components`, and buttons lost their text colour. Keep `theme.css` unlayered.
 - **Forced-dark area roots:** they must not set `--color-*` tokens in a layer, because the unlayered dark block would override them. That is why the scene slate keeps its own remap and is not listed.
+
+## Light mode pass — deployed 2026-12-06 (owner: "push, merge, commit and deploy")
+- Fixes (f8376b4b):
+  - Folders: darker grey #d6d6d0 in light; the green folder has white text.
+  - Grid/List: inverse-colour pill; the pressed button fills itself if the pill is not painted.
+  - Home newest card: the corner arrow is visible.
+  - Upload tray counters are readable.
+  - Consent page wordmark is inverted in light.
+- Check:
+  - `tools/light-sweep` (whole e2e suite in light with a contrast scanner) plus about 120 end-of-test screens reviewed by eye.
+  - e2e 37/37 for the touched areas, dark mode unchanged, theme-literal guard clean.
+- Merge and build: the branch was fast-forwarded to cycle13/mcp-journey c2a4d9fe, which had already merged f8376b4b and the claude-connect theme toggle expand/contract, and pushed. Built from c2a4d9fe.
+- Slides: dpl_4zc8RRZR (pilot-bbz0ypke4). Rollback: pilot-nlfbrxboe.
+- Staging: dpl_HkKS3gqT (pilot-eb8ovuc8a). Rollback: pilot-xx2brz1e7.
+- Smoke: both serve the boot script and the fixed CSS, and a PATCH through each alias returns AUTH_REQUIRED, so the origin check is correct.
+- m57 is still NOT live.
+
+## m57 live — 2026-12-06 (owner: "Push m57 to live database. Apply and deploy.")
+- m57 was already applied to the live database by the parallel session: owner tool step `c13_m57`, previous `20261206200000`, sha256 77c731fe…, with a dry run `dryrun-m57.mjs`.
+- Live state: history 101, latest 20261206210000.
+- Read-only readback:
+  - role `eps_user_pref_owner` exists;
+  - row-level security is on, with 3 policies;
+  - `eps_get_my_display_preferences()` and `eps_update_my_display_preferences(jsonb,text)` can be executed by authenticated users, not by anon or public, and not by the worker;
+  - 1 saved preference row already exists.
+- Deploy: slides (pilot-137e8o8ny), staging (pilot-7gx2atwjn) and production (pilot-ok42qity0) were already rebuilt by the parallel session from cycle13/mcp-journey 53abf804, which contains this work. Both previews serve the theme boot script and the light-pass CSS.
+- Not redeployed from here: that release carries per-host connector environment settings.
+- The theme is now saved per user on every device.
