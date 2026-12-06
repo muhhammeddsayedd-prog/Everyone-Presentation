@@ -3,6 +3,7 @@
 @layer bi, base, components, features, screens;
 @import './tokens.css';
 @import './styles/bi/latest.tokens.css';
+@import './styles/theme.css';
 @import './styles/fonts.css';
 @import './styles/bi/bi-theme.css' layer(bi);
 @import './styles/bi/brief-intake.css' layer(bi);
@@ -50,6 +51,8 @@
 @import './styles/claude-prompts.css';
 @import './styles/share-links.css';
 @import './styles/role-editor.css';
+/* Light theme component adjustments: last, so they win (every rule is scoped to :root[data-theme="light"]). */
+@import './styles/theme-light.css';
 
 /* Everyone Film editorial template preview: a fixed 1920×1080 canvas scaled as one
    unit. Slide content lives in a Shadow DOM and is styled only by the template. */

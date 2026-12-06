@@ -37,7 +37,7 @@
   .cast-library-page .cast-results-list { gap: 4px; padding: 8px; border: 0; border-radius: var(--ui-radius-26); }
   .cast-master-detail .cast-results-list { padding: 0; }
   .cast-library-page .cast-results-list .cast-card { grid-template-columns: 52px minmax(0, 1fr) auto; padding: 10px 14px; border-radius: var(--ui-radius-20); background: transparent; transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard); }
-  .cast-library-page .cast-results-list .cast-card:hover { background: var(--brand-white); }
+  .cast-library-page .cast-results-list .cast-card:hover { background: var(--color-inverse); }
   .cast-library-page .cast-results-list .cast-card-portrait { width: 52px; height: 52px; border: 0; border-radius: 50%; }
   .cast-library-page .cast-results-list .cast-card-type { display: none; }
   .cast-library-page .cast-results-list .cast-result-details h3 a { color: inherit; }
@@ -60,7 +60,7 @@
   .cast-detail-facts dt { color: color-mix(in srgb, var(--brand-white) 60%, transparent); font-size: var(--ui-text-meta); }
   .cast-detail-facts dd { margin: 0; font-size: var(--ui-text-row-title); font-weight: var(--weight-medium); overflow-wrap: anywhere; }
   .cast-detail-open { justify-self: start; background: var(--brand-white); border-color: var(--brand-white); color: var(--bi-ink); }
-  .cast-detail-open:hover:not(:disabled) { background: var(--brand-white); color: var(--bi-ink); }
+  .cast-detail-open:hover:not(:disabled) { background: var(--color-inverse); color: var(--color-on-inverse); }
   .cast-detail-open svg { width: 14px; height: 14px; transform: rotate(-45deg); }
   @media (max-width: 1199px) { .cast-master-detail { grid-template-columns: minmax(0, 1fr); } .cast-detail-card { position: static; order: -1; } }
   @media (max-width: 767px) {
@@ -202,7 +202,7 @@
   /* ---------- Settings ---------- */
   .settings-nav { gap: 8px; }
   .settings-nav a { min-height: 64px; padding: 8px 14px 8px 8px; gap: 12px; border-radius: var(--radius-full); background: var(--brand-white); color: var(--bi-ink); font-weight: var(--weight-medium); }
-  .settings-nav a:hover { background: var(--brand-white); box-shadow: inset 0 0 0 1px var(--bi-paper-line); }
+  .settings-nav a:hover { background: var(--color-inverse); box-shadow: inset 0 0 0 1px var(--bi-paper-line); }
   .settings-nav-icon { display: grid; place-items: center; width: 46px; height: 46px; flex: none; border-radius: 50%; background: var(--bi-paper-2); }
   .settings-nav-icon svg { color: var(--bi-ink); }
   .settings-nav span:not(.settings-nav-icon) { flex: 1; }

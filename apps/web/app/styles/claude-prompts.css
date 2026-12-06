@@ -44,10 +44,10 @@
 
   /* The popup: over the panel, grown out of the copy button. */
   .cp-compose-layer { position: absolute; inset: 0; z-index: 30; display: grid; align-items: end; padding: 18px; }
-  .cp-compose-scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--bi-ink, #0b0b0c) 34%, transparent); backdrop-filter: blur(6px) saturate(.9); }
+  .cp-compose-scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--bi-ink) 34%, transparent); backdrop-filter: blur(6px) saturate(.9); }
   .cp-compose { position: relative; display: grid; gap: 14px; max-height: calc(100% - 24px); overflow: hidden auto; padding: 20px 20px 16px; border-radius: 26px; transform-origin: 0 0;
     background: var(--color-surface-1, #fff); color: var(--color-text-primary); outline: none;
-    box-shadow: 0 30px 80px -28px rgb(0 0 0 / .65), 0 0 0 1px color-mix(in srgb, var(--color-text-primary) 8%, transparent); }
+    box-shadow: 0 30px 80px -28px rgb(0 0 0 / calc(.65 * var(--shadow-k))), 0 0 0 1px color-mix(in srgb, var(--color-text-primary) 8%, transparent); }
   .cp-compose-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
   .cp-compose-eyebrow { display: inline-flex; align-items: center; gap: 6px; color: var(--color-accent-text, var(--color-accent)); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
   .cp-compose-eyebrow .icon { width: 14px; height: 14px; animation: cp-spin 900ms cubic-bezier(.2, .8, .2, 1) 120ms; }
@@ -125,7 +125,7 @@
   .cp-combo[data-open] .cp-combo-toggle { rotate: 180deg; }
   .cp-combo-toggle .icon { width: 15px; height: 15px; }
   .cp-combo-pop { display: grid; gap: 4px; margin-top: 6px; padding: 6px; border-radius: 16px; background: var(--color-surface-1, #fff);
-    box-shadow: 0 14px 34px -20px rgb(0 0 0 / .45), inset 0 0 0 1px var(--color-border); transform-origin: top center; animation: cp-pop-in 220ms cubic-bezier(.2, .8, .2, 1); }
+    box-shadow: 0 14px 34px -20px rgb(0 0 0 / calc(.45 * var(--shadow-k))), inset 0 0 0 1px var(--color-border); transform-origin: top center; animation: cp-pop-in 220ms cubic-bezier(.2, .8, .2, 1); }
   @keyframes cp-pop-in { from { opacity: 0; transform: translateY(-4px) scaleY(.96); } }
   .cp-combo-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px 2px; font-size: 12px; font-weight: 600; }
   .cp-combo-head span { display: inline-flex; align-items: center; gap: 6px; }
@@ -178,14 +178,14 @@
   /* Minimized: a round button at the bottom right, left of the workspace's panels button when that one shows. */
   .cp-dock-wrap { position: fixed; right: 24px; bottom: 24px; z-index: calc(var(--z-drawer, 400) + 80); display: flex; align-items: center; gap: 10px; animation: sp-dock-in .46s cubic-bezier(.34, 1.56, .64, 1); }
   body:has(.sp-dock-wrap) .cp-dock-wrap { right: calc(24px + 56px + 12px); }
-  .cp-dock { display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: var(--bi-ink, #0b0b0c); color: var(--color-accent, #00cd6d); cursor: pointer;
-    box-shadow: 0 20px 44px -18px rgb(0 0 0 / .8), 0 0 0 1px rgb(255 255 255 / .1); transition: transform var(--duration-fast) var(--ease-standard), background var(--duration-base) var(--ease-standard), color var(--duration-base) var(--ease-standard); }
+  .cp-dock { display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: var(--bi-ink); color: var(--color-accent, #00cd6d); cursor: pointer;
+    box-shadow: 0 20px 44px -18px rgb(0 0 0 / calc(.8 * var(--shadow-k))), 0 0 0 1px rgb(255 255 255 / .1); transition: transform var(--duration-fast) var(--ease-standard), background var(--duration-base) var(--ease-standard), color var(--duration-base) var(--ease-standard); }
   .cp-dock:hover { transform: translateY(-2px); background: var(--color-accent, #00cd6d); color: #000; }
   .cp-dock:active { transform: scale(.94); }
   .cp-dock:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
   .cp-dock-glyph .icon { width: 22px; height: 22px; transition: transform 600ms cubic-bezier(.2, .8, .2, 1); }
   .cp-dock:hover .cp-dock-glyph .icon { transform: rotate(90deg); }
-  .cp-dock-label { order: -1; padding: 7px 12px; border-radius: 999px; background: var(--bi-ink, #0b0b0c); color: #fff; font-size: 13px; white-space: nowrap; pointer-events: none;
+  .cp-dock-label { order: -1; padding: 7px 12px; border-radius: 999px; background: var(--bi-ink); color: #fff; font-size: 13px; white-space: nowrap; pointer-events: none;
     opacity: 0; transform: translateX(8px); transition: opacity var(--duration-base) var(--ease-standard), transform var(--duration-base) var(--ease-standard); }
   .cp-dock-wrap:has(.cp-dock:is(:hover, :focus-visible)) .cp-dock-label { opacity: 1; transform: none; }
   @keyframes cp-spin { to { transform: rotate(360deg); } }

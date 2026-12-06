@@ -33,7 +33,7 @@
 
   /* Step visuals */
   .wg-visual-welcome { position: relative; width: min(340px, 100%); aspect-ratio: 16 / 10; }
-  .wg-cover { position: absolute; inset: 0; z-index: 2; display: grid; align-content: end; gap: 6px; padding: 22px; border-radius: var(--ui-radius-20); background: var(--brand-white); color: var(--bi-ink); box-shadow: 0 30px 60px -30px rgba(0, 0, 0, .8); animation: wg-cover-in var(--duration-slow) var(--ease-enter) both; }
+  .wg-cover { position: absolute; inset: 0; z-index: 2; display: grid; align-content: end; gap: 6px; padding: 22px; border-radius: var(--ui-radius-20); background: var(--brand-white); color: var(--bi-ink); box-shadow: 0 30px 60px -30px rgb(0 0 0 / calc(.8 * var(--shadow-k))); animation: wg-cover-in var(--duration-slow) var(--ease-enter) both; }
   .wg-cover img { position: absolute; top: 18px; right: 18px; width: 86px; }
   .wg-cover strong { font-size: 22px; line-height: 1.05; letter-spacing: -0.02em; }
   .wg-cover span { color: #6b6b70; font-size: 12px; }

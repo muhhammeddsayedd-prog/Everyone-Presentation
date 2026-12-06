@@ -10,17 +10,17 @@
   .profile-cards > * { min-width: 0; }
 
   /* ---------- Hero: photo + name ---------- */
-  .profile-hero { display: flex; align-items: center; gap: clamp(20px, 3vw, 36px); padding: 32px; border-radius: var(--ui-radius-32, 32px); background: var(--bi-paper, #f2f2ef); color: var(--bi-ink, #0b0b0c); }
+  .profile-hero { display: flex; align-items: center; gap: clamp(20px, 3vw, 36px); padding: 32px; border-radius: var(--ui-radius-32, 32px); background: var(--bi-paper); color: var(--bi-ink); }
   .profile-hero-who { display: grid; gap: 6px; min-width: 0; }
   .profile-hero-who h2 { font-size: clamp(26px, 1.6vw + 14px, 40px); line-height: 1.05; letter-spacing: -.03em; font-weight: var(--weight-medium); overflow-wrap: anywhere; }
-  .profile-hero-who p { color: color-mix(in srgb, var(--bi-ink, #0b0b0c) 62%, transparent); font-size: var(--ui-text-small); overflow-wrap: anywhere; }
+  .profile-hero-who p { color: color-mix(in srgb, var(--bi-ink) 62%, transparent); font-size: var(--ui-text-small); overflow-wrap: anywhere; }
   .profile-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
-  .profile-tags li { display: inline-flex; align-items: center; gap: 6px; height: var(--ui-tag, 26px); padding: 0 11px; border-radius: var(--radius-full); background: var(--bi-paper-2, #e6e6e1); color: var(--bi-ink-2, #2a2a2a); font-size: var(--ui-text-tag); font-weight: var(--weight-medium); }
+  .profile-tags li { display: inline-flex; align-items: center; gap: 6px; height: var(--ui-tag, 26px); padding: 0 11px; border-radius: var(--radius-full); background: var(--bi-paper-2); color: var(--bi-ink-2); font-size: var(--ui-text-tag); font-weight: var(--weight-medium); }
   .profile-tags li svg { width: 14px; height: 14px; color: var(--bi-p-green, #087a43); }
 
   .profile-photo-wrap { display: grid; justify-items: center; gap: 10px; flex: none; }
   .profile-photo { position: relative; display: grid; place-items: center; width: 132px; height: 132px; padding: 0; overflow: hidden; border: 0; border-radius: 50%; background: var(--color-accent); color: var(--color-text-on-accent); cursor: pointer;
-    box-shadow: 0 0 0 5px var(--brand-white), 0 18px 36px -22px rgba(0, 0, 0, .55); transition: box-shadow var(--duration-base) var(--ease-standard), transform var(--duration-fast) var(--ease-standard); }
+    box-shadow: 0 0 0 5px var(--brand-white), 0 18px 36px -22px rgb(0 0 0 / calc(.55 * var(--shadow-k))); transition: box-shadow var(--duration-base) var(--ease-standard), transform var(--duration-fast) var(--ease-standard); }
   .profile-photo > img, .profile-photo-initials { position: absolute; inset: 0; width: 100%; height: 100%; }
   .profile-photo > img { object-fit: cover; }
   .profile-photo-initials { display: grid; place-items: center; font-size: 44px; font-weight: var(--weight-semibold); letter-spacing: -.02em; }
@@ -29,14 +29,14 @@
   .profile-photo-cover svg { width: 22px; height: 22px; transition: transform var(--duration-base) var(--ease-standard); }
   .profile-photo:is(:hover, :focus-visible, [data-over], [aria-busy]) .profile-photo-cover { opacity: 1; }
   .profile-photo:hover .profile-photo-cover svg { transform: translateY(-1px); }
-  .profile-photo[data-over] { box-shadow: 0 0 0 5px var(--color-accent), 0 18px 36px -22px rgba(0, 0, 0, .55); }
+  .profile-photo[data-over] { box-shadow: 0 0 0 5px var(--color-accent), 0 18px 36px -22px rgb(0 0 0 / calc(.55 * var(--shadow-k))); }
   .profile-photo:active:not(:disabled) { transform: scale(.98); }
   .profile-photo:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 7px; }
   .profile-photo:disabled { cursor: progress; }
   .profile-photo .spin { animation: profile-spin 1s linear infinite; }
   @keyframes profile-spin { to { transform: rotate(360deg); } }
-  .profile-photo-remove { color: color-mix(in srgb, var(--bi-ink, #0b0b0c) 70%, transparent); }
-  .profile-hero .text-button.profile-photo-remove:hover:not(:disabled) { color: var(--bi-ink, #0b0b0c); }
+  .profile-photo-remove { color: color-mix(in srgb, var(--bi-ink) 70%, transparent); }
+  .profile-hero .text-button.profile-photo-remove:hover:not(:disabled) { color: var(--bi-ink); }
 
   .profile-note { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 16px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-accent) 12%, transparent); color: var(--color-text-secondary); font-size: var(--ui-text-small); }
   .profile-note svg { flex: none; width: 18px; height: 18px; color: var(--color-accent); }

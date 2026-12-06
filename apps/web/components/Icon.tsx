@@ -5,7 +5,7 @@ export type IconName = 'projects' | 'people' | 'slides' | 'processing' | 'settin
   | 'clock' | 'info' | 'alert' | 'trash' | 'link' | 'download' | 'play' | 'film' | 'file' | 'copy' | 'comment' | 'refresh' | 'filter' | 'image' | 'order' | 'external'
   | 'brief' | 'user-plus' | 'board' | 'checklist' | 'history' | 'share' | 'bell' | 'panel-left' | 'panel-right' | 'layers' | 'sparkle' | 'edit' | 'archive' | 'reply' | 'crop'
   | 'home' | 'help' | 'compass' | 'group' | 'ungroup' | 'pin' | 'arrow-up' | 'arrow-down' | 'select' | 'volume' | 'volume-off' | 'columns' | 'rows'
-  | 'library' | 'user' | 'gear' | 'shirt' | 'map-pin' | 'box' | 'crew' | 'camera';
+  | 'library' | 'user' | 'gear' | 'shirt' | 'map-pin' | 'box' | 'crew' | 'camera' | 'sun' | 'moon';
 const paths: Record<IconName, React.ReactNode> = {
   projects: <><path d="M3 7h7l2-3h9v15H3z" /><path d="M3 7V4h7l2 3" /></>,
   people: <><circle cx="9" cy="8" r="3" /><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M21 21v-3a6 6 0 0 0-4-5" /></>,
@@ -85,6 +85,9 @@ const paths: Record<IconName, React.ReactNode> = {
   box: <><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z" /><path d="M3 7.5 12 12l9-4.5M12 12v9" /></>,
   crew: <><circle cx="12" cy="7.5" r="3" /><circle cx="5" cy="10" r="2" /><circle cx="19" cy="10" r="2" /><path d="M7 20a5 5 0 0 1 10 0M2 19a3 3 0 0 1 4.5-2.6M22 19a3 3 0 0 0-4.5-2.6" /></>,
   camera: <><path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13.5" r="3.5" /></>,
+  /* Filled glyphs for the theme toggle: a solid disc with rays, and a solid crescent. */
+  sun: <><circle cx="12" cy="12" r="4.6" fill="currentColor" stroke="none" /><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.55 1.55M17.15 17.15l1.55 1.55M5.3 18.7l1.55-1.55M17.15 6.85l1.55-1.55" strokeWidth="2" /></>,
+  moon: <path d="M20.2 14.6A8.6 8.6 0 0 1 9.4 3.8a.6.6 0 0 0-.8-.7A9.4 9.4 0 1 0 20.9 15.4a.6.6 0 0 0-.7-.8z" fill="currentColor" stroke="none" />,
 };
 
 export function Icon({ name, className, style }: { name: IconName; className?: string; style?: CSSProperties }) {

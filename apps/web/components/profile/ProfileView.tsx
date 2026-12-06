@@ -9,6 +9,7 @@ import { RevealItem, RevealList } from '../motion/Reveal';
 import { glide, seconds, ease } from '../motion/presets';
 import { useToast } from '../ui/Toast';
 import { StudioDateTime } from '../StudioTimeZone';
+import { ThemeChoice } from '../theme/ThemeChoice';
 
 /* Profile (owner request 2026-12-06): the signed-in person's own details. Before the first save it is filled from the
    Google sign-in (name, email, picture); everything stays editable and the photo can be changed or removed. The same
@@ -145,7 +146,10 @@ export function ProfileView({ actor, onDirtyChange = noop, onSaved = noop }: { a
       <RevealItem as="div"><ProfileCard icon="edit" title="Bio" body="A line or two about you.">
         <TextField id="bio" label="Bio" multiline value={draft.bio} max={LIMITS.bio} onChange={set('bio')} />
       </ProfileCard></RevealItem>
-      <RevealItem as="div"><ProfileCard icon="lock" title="Sign-in" body="Your account is managed by your sign-in provider.">
+      <RevealItem as="div"><ProfileCard icon="sun" title="Appearance" body="Dark or light. Saved for you on every device; the sun and moon in the top bar switch it too.">
+        <ThemeChoice />
+      </ProfileCard></RevealItem>
+      <RevealItem as="div"><ProfileCard icon="lock" title="Sign-in"body="Your account is managed by your sign-in provider.">
         <dl className="profile-facts">
           <div><dt>Provider</dt><dd>{profile.provider === 'google' ? 'Google' : profile.provider ?? 'Not provided'}</dd></div>
           <div><dt>Last sign-in</dt><dd><When at={profile.last_sign_in_at} /></dd></div>

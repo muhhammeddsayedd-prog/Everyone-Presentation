@@ -10,6 +10,7 @@ import { motionAllowed } from '../motion/motion';
 import { ease, list, listItem, seconds, settle } from '../motion/presets';
 import GlareHover from '../ui/GlareHover';
 import { useFocusTrap } from '../ui/Overlay';
+import { useThemed } from '../theme/theme';
 
 /* The workspace bar's two menus (owner 2026-12-04, sketch "cleaning UI workspace"): the header band is gone, and its
  * buttons live in two popups beside Slide / All pages. "Project settings" holds People & uploads, Brief & sources and
@@ -18,7 +19,8 @@ import { useFocusTrap } from '../ui/Overlay';
  * tiles stagger in, a glare sweeps a tile on hover, the buttons have a small magnetic pull and Generate sparks.
  * Under reduced motion all of it is off and the popup simply appears. */
 
-const SPARKS = ['#00cd6d', '#7cf0b4', '#ffffff'];
+/* Sparks and glare follow the theme: light stars and screen-blended glare on dark, deep greens and ink on light. */
+const SPARKS = { dark: ['#00cd6d', '#7cf0b4', '#ffffff'], light: ['#176e45', '#00b460', '#0b0b0c'] };
 const GAP = 10;
 
 interface Place { top: number; right: number; maxHeight: number }
@@ -97,15 +99,18 @@ export function PopTile({ icon, title, description, onSelect, disabled, tone, sp
   icon: IconName; title: string; description: string; onSelect: () => void; disabled?: boolean; tone?: 'primary'; spark?: boolean;
 }) {
   const still = useReducedMotion() === true;
+  const sparks = useThemed(SPARKS);
+  const glare = useThemed({ dark: { color: tone === 'primary' ? '#ffffff' : '#00cd6d', opacity: tone === 'primary' ? 0.5 : 0.28, blend: tone === 'primary' ? 'soft-light' as const : 'screen' as const },
+    light: { color: tone === 'primary' ? '#ffffff' : '#176e45', opacity: tone === 'primary' ? 0.42 : 0.16, blend: tone === 'primary' ? 'soft-light' as const : 'multiply' as const } });
   const button = <button type="button" className="bar-tile" data-tone={tone} disabled={disabled} onClick={onSelect}>
     <span className="bar-tile-icon" aria-hidden="true"><Icon name={icon} /></span>
     <span className="bar-tile-text"><b>{title}</b><span>{description}</span></span>
     <Icon name="chevron-right" className="bar-tile-go" />
   </button>;
   return <PopItem className="bar-tile-wrap">
-    <GlareHover className="bar-tile-glare" width="100%" borderRadius="16px" glareColor={tone === 'primary' ? '#ffffff' : '#00cd6d'} glareOpacity={tone === 'primary' ? 0.5 : 0.28}
-      glareSize={60} rimGlint={false} blendMode={tone === 'primary' ? 'soft-light' : 'screen'}>
-      {spark ? <ClickSpark sparkColor={SPARKS} disabled={still || disabled} sparkCount={12} sparkRadius={40} sparkSize={14} shape="star" ring>{button}</ClickSpark> : button}
+    <GlareHover className="bar-tile-glare" width="100%" borderRadius="16px" glareColor={glare.color} glareOpacity={glare.opacity}
+      glareSize={60} rimGlint={false} blendMode={glare.blend}>
+      {spark ? <ClickSpark sparkColor={sparks} disabled={still || disabled} sparkCount={12} sparkRadius={40} sparkSize={14} shape="star" ring>{button}</ClickSpark> : button}
     </GlareHover>
   </PopItem>;
 }

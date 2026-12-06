@@ -46498,6 +46498,277 @@
         "idempotentHint": false,
         "openWorldHint": false
       }
+    },
+    {
+      "name": "get_my_preferences",
+      "description": "Read the user's own display preferences. The acting user's colour theme (dark or light), shared by every device they sign in on. Before the first save it reads as dark with row_version 0.",
+      "operationId": "get_my_preferences",
+      "http": {
+        "method": "GET",
+        "path": "/me/preferences"
+      },
+      "capability": "projects.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "$defs": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/DisplayPreferences"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "DisplayPreferences": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "theme": {
+                "type": "string",
+                "enum": [
+                  "dark",
+                  "light"
+                ],
+                "description": "The colour theme: dark (the default) or light."
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "0 before the first save."
+              },
+              "updated_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "null before the first save."
+              }
+            },
+            "required": [
+              "theme",
+              "row_version",
+              "updated_at"
+            ],
+            "description": "The acting user's own display preferences. Display only; they never grant anything."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "update_my_preferences",
+      "description": "Set the user's own display preferences. Set the acting user's own colour theme to dark or light. Own preferences only; send the row_version you read (0 before the first save). Display only: it changes nothing anyone can see or do.",
+      "operationId": "update_my_preferences",
+      "http": {
+        "method": "PATCH",
+        "path": "/me/preferences"
+      },
+      "capability": "projects.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/DisplayPreferencesPatch"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "body",
+          "idempotency_key"
+        ],
+        "$defs": {
+          "DisplayPreferencesPatch": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "row_version": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "The row_version you read (0 before the first save); stale writes return 409."
+              },
+              "theme": {
+                "type": "string",
+                "enum": [
+                  "dark",
+                  "light"
+                ],
+                "description": "The colour theme: dark (the default) or light."
+              }
+            },
+            "required": [
+              "row_version",
+              "theme"
+            ],
+            "description": "Set the acting user's own colour theme."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/DisplayPreferences"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "DisplayPreferences": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "theme": {
+                "type": "string",
+                "enum": [
+                  "dark",
+                  "light"
+                ],
+                "description": "The colour theme: dark (the default) or light."
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "0 before the first save."
+              },
+              "updated_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "null before the first save."
+              }
+            },
+            "required": [
+              "theme",
+              "row_version",
+              "updated_at"
+            ],
+            "description": "The acting user's own display preferences. Display only; they never grant anything."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
     }
   ],
   "excluded_operations": [

@@ -37,6 +37,7 @@ import { HelpMenu, OnboardingLayer } from './onboarding/HelpMenu';
 import { ProjectAccessGate } from './members/AccessEnded';
 import { SheetsProvider } from './slide-editor/sheets/WorkspaceSheets';
 import { GlobalSheets } from './slide-editor/sheets/GlobalSheets';
+import { syncServerPreferences } from './theme/theme-sync';
 
 const globalEmpty: Record<string, { title: string; body: string; icon: IconName }> = {
   '/presentations': { title: 'No presentations generated', body: 'Presentation versions and real PDF generation are pending M05. Open a project to prepare its casting workspace.', icon: 'slides' },
@@ -71,7 +72,7 @@ function StudioShell() {
     const last = sessionRead.current;
     if (last && last.refresh === refresh && Date.now() - last.at < 60_000) return;
     let current = true;
-    api<Session>('/api/session').then(result => { if (current) { setSession(result.data); setError(''); sessionRead.current = result.data.actor ? { at: Date.now(), refresh } : null; } }).catch(reason => { if (current) setError(errorMessage(reason)); }).finally(() => { if (current) { setLoading(false); setSigningOut(false); } });
+    api<Session>('/api/session').then(result => { if (current) { setSession(result.data); setError(''); syncServerPreferences(result.data.actor?.id ?? null, result.data.preferences); sessionRead.current = result.data.actor ? { at: Date.now(), refresh } : null; } }).catch(reason => { if (current) setError(errorMessage(reason)); }).finally(() => { if (current) { setLoading(false); setSigningOut(false); } });
     return () => { current = false; };
   }, [refresh, pathname]);
   useEffect(() => { leaving.current = false; }, [pathname]);

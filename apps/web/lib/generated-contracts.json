@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "19bc14498e92d69164d41e4b038f10aa2473ee559aa5d70aff3fbf595356ecc3",
+  "x-source-sha256": "8ea877a3adef8a8cb0f41b2bd72ea395932cf8dd8f3ca5182ebac69aa234425a",
   "$defs": {
     "Id": {
       "type": "string",
@@ -15203,6 +15203,67 @@
         "image_base64"
       ],
       "description": "Set the acting user's own profile photo."
+    },
+    "DisplayPreferences": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "theme": {
+          "type": "string",
+          "enum": [
+            "dark",
+            "light"
+          ],
+          "description": "The colour theme: dark (the default) or light."
+        },
+        "row_version": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "0 before the first save."
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "null before the first save."
+        }
+      },
+      "required": [
+        "theme",
+        "row_version",
+        "updated_at"
+      ],
+      "description": "The acting user's own display preferences. Display only; they never grant anything."
+    },
+    "DisplayPreferencesPatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "row_version": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The row_version you read (0 before the first save); stale writes return 409."
+        },
+        "theme": {
+          "type": "string",
+          "enum": [
+            "dark",
+            "light"
+          ],
+          "description": "The colour theme: dark (the default) or light."
+        }
+      },
+      "required": [
+        "row_version",
+        "theme"
+      ],
+      "description": "Set the acting user's own colour theme."
     }
   }
 }

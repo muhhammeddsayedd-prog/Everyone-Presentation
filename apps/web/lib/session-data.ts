@@ -5,6 +5,17 @@ import { readCentralConfig, readPrincipalKind, type CentralCapabilities } from '
 import { getCentralClient } from './central-client';
 import { studioTimeZone } from './studio-time-zone';
 import { getUserProfileService } from './user-profile-service';
+import { getDisplayPreferencesService } from './user-preferences-service';
+import type { DisplayPreferencesOperations, Theme } from '@eps/domain';
+
+/** The signed-in user's saved theme (m57). null when the preferences are unavailable, so the client keeps its local choice. */
+export async function sessionPreferences(principalId: string, load: () => Promise<DisplayPreferencesOperations> = getDisplayPreferencesService)
+  : Promise<{ theme: Theme; row_version: number } | null> {
+  try {
+    const saved = await (await load()).getDisplayPreferences({ principal_id: principalId });
+    return { theme: saved.theme, row_version: saved.row_version };
+  } catch { return null; }
+}
 
 /** What the top bar shows for the signed-in user (m51 profile). A missing or unavailable profile keeps the plain name. */
 async function profileIdentity(principalId: string) {
@@ -35,7 +46,7 @@ export async function getSessionData() {
   const kind = mode === 'supabase' ? await readPrincipalKind(await getCentralClient()) : 'internal';
   const identity = projectSessionIdentity(actor.principal_id, name, capabilities, kind);
   const email = mode === 'supabase' && 'verifiedIdentity' in studio ? studio.verifiedIdentity.email ?? null : null;
-  const profile = await profileIdentity(actor.principal_id);
-  return { mode, ...identity, actor: { ...identity.actor, ...profile, email: profile.email ?? email }, actors,
+  const [profile, preferences] = await Promise.all([profileIdentity(actor.principal_id), sessionPreferences(actor.principal_id)]);
+  return { mode, ...identity, actor: { ...identity.actor, ...profile, email: profile.email ?? email }, preferences, actors,
     ...(mode === 'supabase' ? { storage_origin: readCentralConfig(process.env).url } : {}) };
 }

@@ -11,6 +11,7 @@
   .frame-brand { display: flex; align-items: center; gap: 10px; flex: none; color: var(--color-text-primary); }
   .frame-brand:hover { text-decoration: none; }
   .brand-mark { display: block; align-self: center; width: auto; height: 24px; }
+  :root[data-theme="light"] .frame-top .brand-mark { filter: invert(1); }
   .brand-product { color: var(--color-text-secondary); font-size: var(--ui-text-small); white-space: nowrap; }
   .frame-top-end { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
   .frame-top-end .icon-button { width: var(--ui-control); height: var(--ui-control); border-radius: var(--radius-full); border-color: var(--color-border-strong); }
@@ -20,6 +21,19 @@
   .topbar-settings:hover { color: var(--color-text-primary); text-decoration: none; }
   .topbar-settings:hover svg { transform: rotate(45deg); }
   .frame-top-end .topbar-settings[aria-current] { border-color: var(--color-accent); color: var(--color-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 18%, transparent); }
+  /* Light / dark (owner 2026-12-06): a filled disc always opposite to the page (white on dark, black on light), the
+     glyph opposite to the disc; a sun on dark (go light), a moon on light (go dark). */
+  .theme-toggle { position: relative; display: inline-grid; place-items: center; width: var(--ui-control); height: var(--ui-control); flex: none; padding: 0; overflow: hidden;
+    border: 0; border-radius: 50%; background: var(--theme-toggle-bg); color: var(--theme-toggle-ink); cursor: pointer;
+    transition: transform var(--duration-fast) var(--ease-standard), box-shadow var(--duration-base) var(--ease-standard), background-color var(--duration-slow) var(--ease-standard), color var(--duration-slow) var(--ease-standard); }
+  .theme-toggle:hover { box-shadow: 0 0 0 4px color-mix(in srgb, var(--theme-toggle-bg) 18%, transparent); }
+  .theme-toggle:active { transform: scale(0.94); }
+  .theme-toggle:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+  .theme-toggle-glyph { position: absolute; inset: 0; display: grid; place-items: center; }
+  .theme-toggle-glyph svg { width: 20px; height: 20px; }
+  .theme-toggle:hover .theme-toggle-glyph[data-glyph="sun"] svg { transform: rotate(45deg); }
+  .theme-toggle:hover .theme-toggle-glyph[data-glyph="moon"] svg { transform: rotate(-16deg); }
+  .theme-toggle-glyph svg { transition: transform var(--duration-slow) var(--ease-standard); }
   /* The account: only the photo or initial; it opens Profile, Processing and Sign out. */
   .avatar-button { display: inline-grid; place-items: center; width: var(--ui-control); height: var(--ui-control); padding: 0; border: 1px solid var(--color-border-strong); border-radius: 50%; background: transparent; cursor: pointer;
     transition: border-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-base) var(--ease-standard), transform var(--duration-fast) var(--ease-standard); }
@@ -46,15 +60,15 @@
 
   /* ---------- Navigation pill (white; current item green, gliding) ---------- */
   .rail { grid-column: 2; min-width: 0; }
-  .rail-group { display: flex; align-items: center; gap: 2px; margin: 0; padding: 5px; list-style: none; border-radius: var(--radius-full); background: var(--brand-white); }
+  .rail-group { display: flex; align-items: center; gap: 2px; margin: 0; padding: 5px; list-style: none; border-radius: var(--radius-full); background: var(--pill-bg); box-shadow: 0 0 0 1px var(--pill-line); }
   .rail-group li { display: flex; }
-  .rail-link { position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: var(--radius-full); color: var(--bi-ink); font-size: var(--ui-text-small); font-weight: var(--weight-medium); white-space: nowrap; }
+  .rail-link { position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: var(--radius-full); color: var(--pill-ink); font-size: var(--ui-text-small); font-weight: var(--weight-medium); white-space: nowrap; }
   .rail-link svg { display: none; width: 18px; height: 18px; }
-  .rail-link:hover { text-decoration: none; background: var(--bi-paper-2); }
+  .rail-link:hover { text-decoration: none; background: var(--pill-hover); }
   .rail-link[aria-current] { color: var(--color-text-on-accent); background: transparent; }
   .rail-current { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--color-accent); }
   /* Ink ring drawn inside the link, on the white pill (green on white was 2.1:1; ink stays clear on the green current item too). */
-  .rail-link:focus-visible { outline: 2px solid var(--bi-ink); outline-offset: -4px; box-shadow: none; }
+  .rail-link:focus-visible { outline: 2px solid var(--pill-ink); outline-offset: -4px; box-shadow: none; }
   .rail-slot:empty { display: none; }
   /* Home: a round icon-only button at the start of the pill (owner reference 2026-12-03). The green fill glides onto
      it like any destination; the house lifts a little on hover and settles in when Home becomes current. */
@@ -69,13 +83,13 @@
   .rail-group[data-split] > li:last-child { justify-content: flex-start; }
   .rail-group[data-split] .rail-link:not(.rail-home) { min-width: 128px; justify-content: center; padding: 0 22px; }
   .rail-group[data-split] .rail-home-cell { margin-block: -9px; padding-inline: 10px; }
-  .rail-group[data-split] .rail-link.rail-home { width: 58px; height: 58px; color: var(--brand-white); background: var(--bi-ink); box-shadow: 0 0 0 6px var(--brand-white);
+  .rail-group[data-split] .rail-link.rail-home { width: 58px; height: 58px; color: var(--pill-home-ink); background: var(--pill-home-bg); box-shadow: 0 0 0 6px var(--pill-bg);
     transition: background-color var(--duration-base) var(--ease-standard), transform var(--duration-fast) var(--ease-standard); }
   .rail-group[data-split] .rail-link.rail-home svg { width: 22px; height: 22px; }
-  .rail-group[data-split] .rail-link.rail-home:hover { background: color-mix(in srgb, var(--bi-ink) 82%, var(--brand-white)); }
+  .rail-group[data-split] .rail-link.rail-home:hover { background: color-mix(in srgb, var(--pill-home-bg) 82%, var(--pill-home-ink)); }
   .rail-group[data-split] .rail-link.rail-home:active { transform: scale(.97); }
-  .rail-group[data-split] .rail-link.rail-home[aria-current] { color: var(--color-text-on-accent); background: var(--bi-ink); }
-  .rail-group[data-split] .rail-link.rail-home:focus-visible { outline-color: var(--brand-white); outline-offset: -5px; }
+  .rail-group[data-split] .rail-link.rail-home[aria-current] { color: var(--color-text-on-accent); background: var(--pill-home-bg); }
+  .rail-group[data-split] .rail-link.rail-home:focus-visible { outline-color: var(--pill-home-ink); outline-offset: -5px; }
   .rail-link.rail-home .rail-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .rail-link.rail-home:hover svg { transform: translateY(-1.5px); }
   .rail-link.rail-home[aria-current] svg { animation: rail-home-settle var(--duration-slow) var(--ease-enter); }
@@ -120,9 +134,9 @@
   .step-link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   .step-number { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; border: 1px solid var(--color-border-strong); color: var(--color-text-secondary); font-size: var(--ui-text-meta); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
   li[data-state="before"] .step-number { border-color: color-mix(in srgb, var(--color-accent) 60%, transparent); color: var(--color-accent-text); }
-  .step-link[aria-current] { color: var(--bi-ink); }
-  .step-link[aria-current]:not(:has(.step-current)) { background: var(--brand-white); }
-  .step-current { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--brand-white); transform-origin: left center; }
+  .step-link[aria-current] { color: var(--color-on-inverse); }
+  .step-link[aria-current]:not(:has(.step-current)) { background: var(--color-inverse); }
+  .step-current { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--color-inverse); transform-origin: left center; }
   .step-link[aria-current] .step-number { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-text-on-accent); }
   .step-status { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: var(--radius-full); background: var(--color-surface-3); color: var(--color-text-secondary); font-size: var(--ui-text-tag); font-weight: var(--weight-medium); }
   .step-status-warn { background: var(--color-warning-soft); color: var(--color-warning); }

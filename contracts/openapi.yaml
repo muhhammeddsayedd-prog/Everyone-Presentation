@@ -17502,6 +17502,175 @@ paths:
               $ref: '#/components/schemas/UserProfilePhotoInput'
       description: Set the acting user's own profile photo from a PNG, JPEG or WebP image (base64, up to 2 MB). It is cropped to a centred square,
         stripped of metadata and stored as a 512 px WebP. Send the row_version you read.
+  /me/preferences:
+    get:
+      operationId: get_my_preferences
+      summary: Read the user's own display preferences
+      tags:
+      - profile
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/DisplayPreferences'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read
+      x-mcp-exposed: true
+      x-shared-service-operation: get_my_preferences
+      security:
+      - InternalBearer: []
+      description: The acting user's colour theme (dark or light), shared by every device they sign in on. Before the first save it reads as dark
+        with row_version 0.
+    patch:
+      operationId: update_my_preferences
+      summary: Set the user's own display preferences
+      tags:
+      - profile
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/DisplayPreferences'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read
+      x-mcp-exposed: true
+      x-shared-service-operation: update_my_preferences
+      security:
+      - InternalBearer: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisplayPreferencesPatch'
+      description: 'Set the acting user''s own colour theme to dark or light. Own preferences only; send the row_version you read (0 before the
+        first save). Display only: it changes nothing anyone can see or do.'
 components:
   securitySchemes:
     InternalBearer:
@@ -27508,4 +27677,47 @@ components:
       - row_version
       - image_base64
       description: Set the acting user's own profile photo.
+    DisplayPreferences:
+      type: object
+      additionalProperties: false
+      properties:
+        theme:
+          type: string
+          enum:
+          - dark
+          - light
+          description: 'The colour theme: dark (the default) or light.'
+        row_version:
+          type: integer
+          minimum: 0
+          description: 0 before the first save.
+        updated_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          description: null before the first save.
+      required:
+      - theme
+      - row_version
+      - updated_at
+      description: The acting user's own display preferences. Display only; they never grant anything.
+    DisplayPreferencesPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        row_version:
+          type: integer
+          minimum: 0
+          description: The row_version you read (0 before the first save); stale writes return 409.
+        theme:
+          type: string
+          enum:
+          - dark
+          - light
+          description: 'The colour theme: dark (the default) or light.'
+      required:
+      - row_version
+      - theme
+      description: Set the acting user's own colour theme.
 x-contract-status: implementation specification; verify with generated routes and contract tests

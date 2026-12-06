@@ -20,7 +20,7 @@
   .home-hero-resume > span { display: inline-flex; gap: .35em; min-width: 0; }
   .home-hero-resume-name { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .home-hero-ghost { border-color: color-mix(in srgb, var(--brand-white) 22%, transparent); background: color-mix(in srgb, #000 55%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-  .home-hero-ghost:hover:not(:disabled) { border-color: var(--brand-white); background: var(--brand-white); color: var(--bi-ink); }
+  .home-hero-ghost:hover:not(:disabled) { border-color: var(--color-inverse); background: var(--color-inverse); color: var(--color-on-inverse); }
 
   /* ---------- Cards and section heads ---------- */
   .home-grid { display: grid; gap: var(--space-5); min-width: 0; }

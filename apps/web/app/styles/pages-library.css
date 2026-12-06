@@ -23,7 +23,7 @@
   .candidate-detail > .presentation-read-lock { margin: 0; padding: 0; border: 0; min-width: 0; }
   .profile-breadcrumb { margin-bottom: 0; }
   .profile-hero { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--space-8); align-items: end; }
-  .profile-hero-portrait { position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: var(--radius-md); border: 1px solid var(--color-border); box-shadow: 0 24px 60px rgba(0, 0, 0, .45); }
+  .profile-hero-portrait { position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: var(--radius-md); border: 1px solid var(--color-border); box-shadow: 0 24px 60px rgb(0 0 0 / calc(.45 * var(--shadow-k))); }
   .profile-hero-portrait .library-portrait-initial { font-size: 72px; }
   .profile-hero-identity { display: grid; gap: var(--space-3); justify-items: start; }
   .profile-hero-identity h1 { font-size: 32px; overflow-wrap: anywhere; }

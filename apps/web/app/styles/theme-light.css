@@ -1,0 +1,72 @@
+/* Light theme: component adjustments (owner 2026-12-06). Loaded last and unlayered, and every rule is scoped to
+   :root[data-theme="light"], so dark mode is untouched by construction. Tokens do most of the work (styles/theme.css);
+   this file only covers components that draw dark grounds with literal colours: the ink heads of sheets and trays,
+   the dock, glows tuned for black, and heavy black shadows. Forced-dark areas (.theme-dark) are excluded where a
+   selector could reach into them. Keep rules grouped by the source file they adjust. */
+
+/* ---------- slide-editor.css: side sheets ---------- */
+:root[data-theme="light"] .se-sheet-scrim { background: var(--color-scrim-ui); backdrop-filter: blur(2px); }
+:root[data-theme="light"] .se-sheet.is-behind { filter: var(--dim-behind); }
+:root[data-theme="light"] .se-sheet.is-behind:hover { filter: var(--dim-behind-soft); }
+:root[data-theme="light"] .se-sheet .se-sheet-panel { box-shadow: 0 30px 80px -30px rgba(20, 24, 22, 0.28), 0 0 0 1px rgba(11, 11, 12, 0.08); }
+:root[data-theme="light"] :is(.se-sheet-head, .sp-tray-head) { background: var(--head-glow), var(--head-bg); color: var(--head-ink); border-bottom: 1px solid var(--head-line); }
+:root[data-theme="light"] :is(.se-sheet-head, .sp-tray-head)::after { background: linear-gradient(90deg, var(--color-accent) 0 64px, transparent 64px); }
+:root[data-theme="light"] :is(.se-sheet-head h2, .sp-tray-head h2) { color: var(--head-ink); }
+:root[data-theme="light"] .se-sheet-head p { color: var(--head-ink-muted); }
+:root[data-theme="light"] :is(.se-sheet-eyebrow, .sp-tray-eyebrow) { background: var(--bi-paper); color: var(--bi-ink-2); }
+:root[data-theme="light"] :is(.se-sheet-icon, .sp-tray-eyebrow-icon) { color: var(--color-text-on-accent); }
+:root[data-theme="light"] .se-sheet-title-label { color: var(--bi-ink-3); }
+:root[data-theme="light"] :is(.se-sheet-close, .se-sheet-minimize, .sp-tray-close) { border-color: var(--color-border-strong); background: var(--color-surface-1); color: var(--head-ink); }
+:root[data-theme="light"] :is(.se-sheet-close, .sp-tray-close):hover { border-color: var(--color-inverse); background: var(--color-inverse); color: var(--color-on-inverse); }
+:root[data-theme="light"] .se-sheet-minimize:hover { border-color: transparent; background: var(--color-accent); color: var(--color-text-on-accent); }
+:root[data-theme="light"] .se-sheet-raise-label { background: var(--color-inverse); color: var(--color-on-inverse); }
+
+/* ---------- side-panels.css: the minimized list and the dock ---------- */
+:root[data-theme="light"] .sp-tray-scrim { background: rgba(18, 20, 19, 0.18); }
+:root[data-theme="light"] .sp-tray { box-shadow: 0 40px 100px -30px rgba(20, 24, 22, 0.3), 0 0 0 1px rgba(11, 11, 12, 0.08); }
+:root[data-theme="light"] .sp-tray-count { background: var(--color-accent-soft); color: var(--color-accent-text); }
+:root[data-theme="light"] .sp-tray-head .sp-tray-view { background: var(--bi-paper); border-color: var(--bi-paper-line); }
+:root[data-theme="light"] .sp-tray-head .sp-tray-view > button { color: var(--bi-ink-2); }
+:root[data-theme="light"] .sp-tray-head .sp-tray-view > .segment-indicator { background: var(--color-inverse); }
+:root[data-theme="light"] :is(.sp-tray-head .sp-tray-view:has(> .segment-indicator[data-active]) > [aria-pressed="true"], .sp-tray-head .sp-tray-view > [aria-pressed="true"]) { color: var(--color-on-inverse); }
+/* The dock stays an ink disc on light (a strong anchor in the corner); its glow becomes a soft drop shadow. */
+:root[data-theme="light"] .sp-dock { box-shadow: 0 14px 30px -12px rgba(20, 24, 22, 0.45); }
+:root[data-theme="light"] .sp-dock { color: #00cd6d; }
+:root[data-theme="light"] .sp-dock:hover { box-shadow: 0 18px 36px -14px rgba(20, 24, 22, 0.5), 0 0 0 1.5px var(--color-accent); }
+:root[data-theme="light"] .sp-dock-wrap[data-open] .sp-dock { color: var(--color-text-on-accent); }
+:root[data-theme="light"] .sp-dock-badge { color: var(--color-text-on-accent); }
+:root[data-theme="light"] .sp-dock-wrap[data-open] .sp-dock-badge { background: var(--color-inverse); color: var(--color-on-inverse); }
+:root[data-theme="light"] .sp-dock-fan i { box-shadow: 0 0 0 1px var(--bi-paper-line); }
+
+/* ---------- home.css: the hero (DotGrid colours come from HomeHero via useThemed) ---------- */
+:root[data-theme="light"] .home-hero { background: radial-gradient(90% 140% at 100% 0%, #e9f7ef 0%, rgba(233, 247, 239, 0) 60%), #ffffff; border-color: var(--bi-card-line); }
+:root[data-theme="light"] .home-hero-glow { background: radial-gradient(closest-side, var(--glow-wash), transparent); }
+:root[data-theme="light"] .home-hero-name { background-image: linear-gradient(100deg, var(--color-accent) 0%, var(--color-accent) 38%, #00b460 50%, var(--color-accent) 62%, var(--color-accent) 100%); }
+:root[data-theme="light"] .home-hero-ghost { border-color: var(--color-border-strong); background: color-mix(in srgb, #ffffff 70%, transparent); }
+
+/* ---------- latest.css, onboarding.css, claude-prompts.css: scrims behind dialogs dim the page, they don't black it out ---------- */
+:root[data-theme="light"] :is(.scrim, .modal-layer, .wg-layer) { background: var(--color-scrim-ui); }
+:root[data-theme="light"] .cp-compose-scrim { background: color-mix(in srgb, var(--bi-ink) 16%, transparent); }
+
+/* ---------- components.css: toasts ---------- */
+:root[data-theme="light"] .toast-error { border-color: color-mix(in srgb, var(--color-danger) 45%, transparent); }
+
+/* ---------- onboarding.css: the welcome guide and the tour ---------- */
+:root[data-theme="light"] .wg-stage { background: radial-gradient(120% 90% at 30% 20%, #dff6ea 0%, transparent 62%), #f4f4f1; }
+:root[data-theme="light"] .wg-cover { box-shadow: 0 24px 48px -24px rgba(20, 24, 22, 0.32), 0 0 0 1px rgba(11, 11, 12, 0.06); }
+:root[data-theme="light"] .wg-cover-back { background: #d9d9d4; }
+:root[data-theme="light"] .wg-cover-back-2 { background: var(--color-accent); }
+:root[data-theme="light"] .wg-flow li { background: color-mix(in srgb, #ffffff 82%, transparent); }
+:root[data-theme="light"] .wg-node { background: var(--color-surface-1); }
+:root[data-theme="light"] .tour-scrim { background: var(--color-scrim-ui); }
+
+/* ---------- slide-editor.css: the upload tray keeps the dotted head, on paper instead of ink ---------- */
+:root[data-theme="light"] .upload-tray-head { background: var(--head-bg); color: var(--head-ink); border-bottom: 1px solid var(--head-line); }
+:root[data-theme="light"] .upload-tray-head::before { background-image: radial-gradient(rgba(11, 11, 12, 0.08) 1px, transparent 1.4px); }
+:root[data-theme="light"] .upload-tray-head::after { background: radial-gradient(circle, rgba(0, 180, 96, 0.16), transparent 65%); }
+:root[data-theme="light"] .upload-tray-head p { color: var(--head-ink-muted); }
+:root[data-theme="light"] .upload-tray-close { border-color: var(--color-border-strong); color: var(--head-ink); }
+:root[data-theme="light"] .upload-tray-close:hover { background: var(--color-surface-3); }
+:root[data-theme="light"] .upload-tray-eyebrow { color: var(--head-ink-muted); }
+:root[data-theme="light"] .upload-tray-live { background: rgba(11, 11, 12, 0.25); }
+:root[data-theme="light"] .upload-tray[data-mood="running"] .upload-tray-live { background: var(--color-accent); }

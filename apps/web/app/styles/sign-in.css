@@ -73,7 +73,7 @@
   transition: background var(--duration-fast, 120ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 120ms) var(--ease-standard, ease);
 }
 .si-stage .si-google, .si-stage .si-google:hover { color: #000; }
-.si-google:hover { background: var(--bi-paper, #f2f2ef); box-shadow: 0 0 0 5px color-mix(in oklab, var(--color-accent) 28%, transparent); }
+.si-google:hover { background: var(--bi-paper); box-shadow: 0 0 0 5px color-mix(in oklab, var(--color-accent) 28%, transparent); }
 .si-google:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 .si-google[aria-disabled="true"] { pointer-events: none; opacity: .5; }
 .si-google svg { flex: none; }

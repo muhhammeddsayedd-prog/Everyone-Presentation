@@ -1182,6 +1182,28 @@
           "http_source": "apps/web/lib/user-profile-http.ts"
         }
       ]
+    },
+    {
+      "id": "user-preferences",
+      "label": "The signed-in user's own display preferences (light/dark theme)",
+      "ui_sources": [
+        "apps/web/components/theme/ThemeToggle.tsx",
+        "apps/web/components/theme/theme-sync.ts"
+      ],
+      "operations": [
+        {
+          "operation": "get_my_preferences",
+          "domain_symbol": "getDisplayPreferences",
+          "domain_source": "packages/central/src/user-preferences.ts",
+          "http_source": "apps/web/lib/user-preferences-http.ts"
+        },
+        {
+          "operation": "update_my_preferences",
+          "domain_symbol": "updateDisplayPreferences",
+          "domain_source": "packages/central/src/user-preferences.ts",
+          "http_source": "apps/web/lib/user-preferences-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {
