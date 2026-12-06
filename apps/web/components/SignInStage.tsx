@@ -10,8 +10,8 @@ import DotGrid from './ui/DotGrid';
  * navigation and account are not rendered before sign-in. Change the contents by changing `stateKey`: the rise replays
  * while the dots keep running.
  */
-export function SignInStage({ children, busy, labelledBy, stateKey, environment }: {
-  children: ReactNode; busy?: boolean; labelledBy: string; stateKey: string; environment: { label: string; detail: string };
+export function SignInStage({ children, busy, labelledBy, stateKey }: {
+  children: ReactNode; busy?: boolean; labelledBy: string; stateKey: string;
 }) {
   return (
     <div className="si-stage">
@@ -22,7 +22,6 @@ export function SignInStage({ children, busy, labelledBy, stateKey, environment 
         <AnimatedContent key={stateKey} className="si-box-in" trigger="mount" distance={18} blur={6} duration={0.8} stagger={0.07} ease="power3.out">
           <img className="si-logo" src="/brand/everyone-calligraphy.png" alt="everyone. الناس كلها" width={457} height={240} fetchPriority="high" />
           {children}
-          <p className="si-foot"><span className="si-env" title={environment.detail}>{environment.label}</span></p>
         </AnimatedContent>
       </section>
     </div>

@@ -58,11 +58,10 @@ export function IconRail({ pathname, guest = false }: { pathname: string; guest?
 }
 
 /** The frame: top bar, the project-frame band pages fill, then the page. */
-export function AppFrame({ layout, environment, top, children, setSlot, setStepSlot }: { layout: 'workspace' | 'page'; environment: string; top: ReactNode; children: ReactNode;
+export function AppFrame({ layout, top, children, setSlot, setStepSlot }: { layout: 'workspace' | 'page'; top: ReactNode; children: ReactNode;
   setSlot: (node: HTMLElement | null) => void; setStepSlot: (node: HTMLElement | null) => void }) {
   return <div className="app-frame bi-app" data-layout={layout}>
     {top}
-    <div className="development-banner"><span className="status-dot" /><span>{environment}</span></div>
     <div className="frame-head"><div className="frame-top-slot" ref={setSlot} /><div className="rail-slot" ref={setStepSlot} /></div>
     <div className="frame-body">{children}</div>
   </div>;
@@ -70,10 +69,10 @@ export function AppFrame({ layout, environment, top, children, setSlot, setStepS
 
 export type TopBarSession = { name: string; email: string | null; initials: string; photoUrl: string | null; guest: boolean; signOutLabel: string; onSignOut: () => void };
 
-/** Brand lockup and environment label; the navigation pill on the page centre; Help, recent workspaces, Settings
+/** Brand lockup; the navigation pill on the page centre; Help, recent workspaces, Settings
     and the account (photo or initial) on the right. Navigation from the menus goes through `go`, which asks about
     unsaved changes first, like a link click. */
-export function TopBar({ nav, recent, environment, status, session, help, pathname, go }: { nav: ReactNode; recent: RecentWorkspace[]; environment: string; status: string; help?: ReactNode;
+export function TopBar({ nav, recent, session, help, pathname, go }: { nav: ReactNode; recent: RecentWorkspace[]; help?: ReactNode;
   session: TopBarSession | null; pathname: string; go: (href: string) => void }) {
   return <header className="frame-top">
     <div className="frame-top-start">
@@ -82,7 +81,6 @@ export function TopBar({ nav, recent, environment, status, session, help, pathna
       <span className="brand-product" aria-hidden="true">Presentation Studio</span>
       <span className="sr-only">Everyone Presentation Studio home</span>
     </Link>
-    <div className="topbar-env" title={environment}><span className="status-dot" /><span>{status}</span></div>
     </div>
     {nav}
     <div className="frame-top-end">

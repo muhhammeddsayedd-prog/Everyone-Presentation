@@ -105,7 +105,7 @@ export function ProjectOverview({ projectId, actor, onDirtyChange }: { projectId
   return <PageFrame className="project-overview ov">
     <nav className="ov-crumbs" aria-label="Project">
       <Link className="back-link" href="/projects"><Icon name="chevron-left" />Projects</Link>
-      <span className={`badge ${planned ? 'badge-pending' : started ? 'badge-dot badge-ok' : 'badge-outline'}`}>{typeLabel}{planned ? ' · Planned' : started ? ' · In progress' : ' · Not started'}</span>
+      <span className={`badge ${planned ? 'badge-pending' : started ? 'badge-dot badge-ok' : 'badge-outline'}`}>{typeLabel}{planned ? ' · Planned' : ''}</span>
       <ActionMenu label="Project details" triggerClassName="icon-button icon-button-small ov-more" trigger={<Icon name="more" />} items={[
         { kind: 'label', label: central ? 'Shared central record' : 'Development record' },
         { label: 'Copy project reference', description: project.id, onSelect: () => void copyText(project.id).then(ok => toast(ok ? { message: 'Project reference copied.' } : { message: 'Could not copy. Select the reference instead.', tone: 'error' })) },

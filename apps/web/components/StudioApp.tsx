@@ -105,7 +105,6 @@ function StudioShell() {
   }
   const actor = session?.actor;
   const central = session?.mode === 'supabase';
-  const confirmedFixture = session?.mode === 'local_fixture';
   const segments = pathname.split('/').filter(Boolean);
   const mainRef = useRef<HTMLElement>(null);
   useRouteFade(mainRef, pathname);
@@ -114,15 +113,14 @@ function StudioShell() {
   // Menus navigate through the same unsaved-changes check a link click gets.
   const go = useCallback((href: string) => { void confirmLeave().then(accepted => { if (!accepted) return; leaving.current = true; router.push(href); }); }, [confirmLeave, router]);
   const shown = actor ? actor.display_name || actor.name : '';
-  const environment = central ? 'Central Everyone workspace. Development and release verification are in progress.' : confirmedFixture ? 'Development workspace — synthetic records. Central business integration is unverified.' : 'Opening your workspace…';
   // Signed out of the central workspace: the sign-in stage covers the viewport, and the shell is not rendered behind it.
-  if (central && !actor && !loading && !signingOut && !error) return <BusinessSignIn environment={{ label: 'Central workspace', detail: environment }} />;
+  if (central && !actor && !loading && !signingOut && !error) return <BusinessSignIn />;
   return <StudioTimeZoneProvider timeZone={session?.timezone}><RuntimeMode.Provider value={central ? 'supabase' : 'local_fixture'}><OnboardingProvider actorId={actor?.id ?? null}><FrameSlotProvider value={slots}>
     {/* One set of side panels for the whole Studio (owner 2026-12-06), kept per signed-in person. */}
     <SheetsProvider owner={actor?.id ?? null}>
     <a className="skip-link" href="#main-content">Skip to content</a>
-    <AppFrame layout={isWorkspace && actor ? 'workspace' : 'page'} environment={environment} setSlot={setTopSlot} setStepSlot={setStepSlot}
-      top={<TopBar pathname={pathname} go={go} nav={actor ? <IconRail pathname={pathname} guest={actor.kind === 'external'} /> : null} recent={actor ? recent : []} help={actor ? <HelpMenu recent={recent} /> : null} environment={environment} status={central ? 'Release verification in progress' : confirmedFixture ? 'Development · synthetic records' : 'Opening workspace'}
+    <AppFrame layout={isWorkspace && actor ? 'workspace' : 'page'} setSlot={setTopSlot} setStepSlot={setStepSlot}
+      top={<TopBar pathname={pathname} go={go} nav={actor ? <IconRail pathname={pathname} guest={actor.kind === 'external'} /> : null} recent={actor ? recent : []} help={actor ? <HelpMenu recent={recent} /> : null}
         session={actor ? { name: shown, email: actor.email ?? null, photoUrl: actor.photo_url ?? null, guest: actor.kind === 'external', initials: initials(shown), signOutLabel: central ? 'Sign out' : 'Sign out of development session', onSignOut: signOut } : null} />}>
       <main ref={mainRef} id="main-content" className="main-content" data-scope={scopeLabel} tabIndex={-1}>{loading || signingOut ? <Loading label="Opening Presentation Studio…" /> : error ? <ErrorNotice message={error} retry={() => setRefresh(value => value + 1)} /> : !actor ? (central ? null : <SessionGate actors={session?.actors ?? []} onSignedIn={setSession} />) : <Route pathname={pathname} segments={segments} isWorkspace={isWorkspace} central={central} actor={actor} storageOrigin={session?.storage_origin} onDirtyChange={dirtyChanged} onProfileChanged={() => setRefresh(value => value + 1)} />}</main>
     </AppFrame>

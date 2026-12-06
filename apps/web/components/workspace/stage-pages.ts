@@ -33,6 +33,9 @@ const slideLabel = (slide: ReviewSlide) => slide.kind === 'pending' ? `${slide.s
 const slideKey = (slide: ReviewSlide) => slide.assignment_id ? `a:${slide.assignment_id}` : `p:${slide.slot_id ?? slide.role_id ?? 'requirements'}`;
 
 /** 1.2.0 composes extra pages (category dividers, slot overviews, closing); 1.0/1.1 print a cover plus one page per slide. */
+/** The editor cover shows no date or version line (owner 2026-12-06): the frozen templates' "Draft preview" fallback
+ * only applies when no label is given, so the draft passes empty ones. Saved versions still pass their own. */
+const DRAFT_COVER = { dateLabel: '', versionLabel: '' } as const;
 export function stageDeck(review: DraftResult['review']): StageDeck {
   if (review.template.version === '1.3.0' || review.template.version === '1.4.0' || review.template.version === '1.4.1' || review.template.version === '1.4.2' || review.template.version === '1.4.3' || review.template.version === '1.4.4' || review.template.version === '1.4.5') return slotStageDeck(review);
   if (review.template.version !== '1.2.0') {
@@ -40,7 +43,7 @@ export function stageDeck(review: DraftResult['review']): StageDeck {
       ...review.slides.map((slide, n) => ({ index: n + 1, key: slideKey(slide), label: slideLabel(slide), kind: slide.kind === 'pending' ? 'pending' as const : 'detail' as const, slide }))];
     return { template: review.template.version as '1.0.0' | '1.1.0', review, pages };
   }
-  const deck = composeCastingDeck(review as WorkspaceReview);
+  const deck = composeCastingDeck(review as WorkspaceReview, DRAFT_COVER);
   const overviewCount = new Map<string, number>();
   const pages = deck.pages.map((page): StagePage => {
     const slide = page.layout === 'cover_floward' || page.layout === 'closing_thank_you' ? null : review.slides[page.source_index - 1] ?? null;
@@ -61,7 +64,7 @@ export function stageDeck(review: DraftResult['review']): StageDeck {
  * every page of a copy with `copyId`. */
 function slotStageDeck(review: DraftResult['review']): StageDeck {
   const version = review.template.version as '1.3.0' | '1.4.0' | '1.4.1' | '1.4.2' | '1.4.3' | '1.4.4' | '1.4.5'; const reference = version !== '1.3.0';
-  const deck = (version === '1.4.5' ? composeCopiesDeck(review as WorkspaceReview) as unknown as SlotDeck : version === '1.4.4' ? composeGridDeck(review as WorkspaceReview) as unknown as SlotDeck : version === '1.4.3' ? composeFramedDeck(review as WorkspaceReview) as unknown as SlotDeck : version === '1.4.2' ? composeAgencyDeck(review as WorkspaceReview) as unknown as SlotDeck : version === '1.4.1' ? composeCaptionedDeck(review as WorkspaceReview) : reference ? composeReferenceDeck(review as WorkspaceReview) : composeSlotDeck(review as WorkspaceReview)) as SlotDeck; const used = new Set<string>();
+  const deck = (version === '1.4.5' ? composeCopiesDeck(review as WorkspaceReview, DRAFT_COVER) as unknown as SlotDeck : version === '1.4.4' ? composeGridDeck(review as WorkspaceReview, DRAFT_COVER) as unknown as SlotDeck : version === '1.4.3' ? composeFramedDeck(review as WorkspaceReview, DRAFT_COVER) as unknown as SlotDeck : version === '1.4.2' ? composeAgencyDeck(review as WorkspaceReview, DRAFT_COVER) as unknown as SlotDeck : version === '1.4.1' ? composeCaptionedDeck(review as WorkspaceReview, DRAFT_COVER) : reference ? composeReferenceDeck(review as WorkspaceReview, DRAFT_COVER) : composeSlotDeck(review as WorkspaceReview, DRAFT_COVER)) as SlotDeck; const used = new Set<string>();
   const pages = deck.pages.map((page): StagePage => {
     if (page.layout === 'cover_floward') return { index: page.index, key: 'cover', label: 'Cover', kind: 'cover', slide: null };
     if (page.layout === 'closing_thank_you') return { index: page.index, key: 'closing', label: 'Thank you', kind: 'closing', slide: null };

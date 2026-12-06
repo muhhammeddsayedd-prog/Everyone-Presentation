@@ -650,3 +650,21 @@ Owner report: the minimized panels button only showed on some pages. Cause: the 
   - Merged e2e: global + side panels + Cast Library panels + frame-ui 18/18; top-bar line specs 23 passed, 2 failed (both `foundation`, known pre-existing).
   - Smoke, signed out, both sites: `/` 307; `/home`, `/library`, `/library/cast`, `/profile`, `/api/session` 200; the new panel CSS is served.
   - Signed-in check pending.
+
+## Staging labels removed (2026-12-06)
+
+- **Owner request:** remove every label that marks the app as staging, and the "Draft preview" line on the presentation cover in the workspace.
+- **Removed:**
+  - the top bar status pill ("Release verification in progress") and its tooltip;
+  - the narrow-screen development banner;
+  - the sign-in footer label ("Central workspace");
+  - the "· In progress" / "· Not started" suffix on the project overview badge (Planned keeps "· Planned");
+  - the "preview build … after release" wording, now "cannot be created here yet".
+- **Draft cover:** `stageDeck` passes empty `dateLabel`/`versionLabel`, so the frozen templates' "Draft preview" fallback no longer prints. The template files are unchanged, and saved versions, guest live, PDF and PPTX keep their date/version lines.
+- **Kept:** the "not available yet" notes that explain disabled controls, and the development-only (synthetic) labels.
+- **Commit:** 124a792f on `cycle13/global-panels`.
+- **Tests:** typecheck clean; unit 724 pass, 1 pre-existing failure (auth-sign-in imports DotGrid.css); e2e frame, overview, create, slide-editor modes and lanes 41/42 (the folder-upload spec fails the same without the change).
+- **Released 2026-12-06** (owner: "commit and deploy"):
+  - Slides `dpl_GdeA9ZEbiRFJp2CaBYu2pWFwySGS` (pilot-e314f2tcb), rollback pilot-mxrw0z29l.
+  - Staging `dpl_DTSaKWeUPgCrnMdmMYCMoMqFrn3H` (pilot-myphhnd6u), rollback pilot-l92igfdsq.
+  - Signed-in check pending.

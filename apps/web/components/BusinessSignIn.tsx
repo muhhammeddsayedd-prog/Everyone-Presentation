@@ -24,7 +24,7 @@ function GoogleMark() {
  * Business sign-in on the signed-out stage (AUTH_PAGES_DESIGN.md): Google only. The server returns the central project's own
  * Google authorize URL; the callback sets the session cookies.
  */
-export function BusinessSignIn({ environment }: { environment: { label: string; detail: string } }) {
+export function BusinessSignIn() {
   // React uses the same empty snapshot on the server and during hydration.
   const callbackCode = useSyncExternalStore(subscribeToLocationChange, callbackFailure, noServerCallbackFailure);
   const [leaving, setLeaving] = useState(false);
@@ -39,7 +39,7 @@ export function BusinessSignIn({ environment }: { environment: { label: string; 
       window.location.assign(data.url);
     } catch (reason) { setError(errorMessage(reason)); setLeaving(false); }
   }
-  return <SignInStage stateKey="sign-in" labelledBy="session-title" busy={leaving} environment={environment}>
+  return <SignInStage stateKey="sign-in" labelledBy="session-title" busy={leaving}>
     <h1 id="session-title" className="si-title">Sign in to <GradientText colors={['#00cd6d', '#b8f2d3', '#ffffff', '#00cd6d']} animationSpeed={6}>Everyone</GradientText> Presentation Studio</h1>
     <p className="si-sub">Use your everyone.film Google account.</p>
     {error && <p className="si-error" id="session-error" role="alert">{error}</p>}

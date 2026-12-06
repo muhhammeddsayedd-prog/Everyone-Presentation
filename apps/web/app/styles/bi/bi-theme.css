@@ -300,11 +300,6 @@
 :is([data-slot="sheet-overlay"], [data-slot="dialog-overlay"]):has(+ .bi-portal) { z-index: calc(var(--z-dialog) - 1); }
 
 /* ---------- Environment label (where the app runs; fixed per build) ---------- */
-.bi-env { display: inline-flex; align-items: center; gap: 7px; flex: none; margin: 0; color: var(--color-text-muted); font-size: 12.5px; line-height: 1.2; white-space: nowrap; }
-.bi-env::before { content: ""; width: 6px; height: 6px; flex: none; border-radius: 9px; background: var(--color-warning); }
-.bi-env[data-tone="staging"]::before { background: var(--color-info); }
-.bi-env[data-tone="production"]::before { background: var(--color-accent); }
-.bi-topbar > .bi-env { margin-inline-end: 4px; }
 
 /* ---------- Project frame: back to Projects, the project's key and title, its released areas ---------- */
 .bi-project { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 28px; margin: 10px 0 30px; }
@@ -377,14 +372,11 @@
   .bi-topbar { gap: 10px; padding-inline: 24px; }
   .bi-navpill .bi-navlead { display: none; }
   .bi-navpill a { padding: 0 14px; }
-  .bi-env-more { display: none; }
   /* Still read by assistive technology; only the avatar and Sign out show. */
   .bi-app .shell-account .shell-account-email { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .bi-main { padding-inline: 24px; }
 }
 @media (max-width: 1023px) {
-  .bi-topbar > .bi-env { display: none; }
-  .bi-sheet-head .bi-env { white-space: normal; }
   .bi-project { margin-bottom: 24px; }
   .bi-project-title { font-size: 34px; }
 }
