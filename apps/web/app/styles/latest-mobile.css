@@ -52,8 +52,6 @@
     /* Workspace header, compact (mockup 22/06–09): one-line environment note, no breadcrumb, a smaller title,
        the output switch and Share on one row. The stage keeps the slide and its pager only, so the step's paper
        sheet starts high; the thumbnail strip, template notice and draft disclaimer stay on larger screens. */
-    .app-frame:has(.workspace-frame) .development-banner { padding-block: 6px; }
-    .app-frame:has(.workspace-frame) .development-banner > span:last-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .app-frame:has(.workspace-frame) .workspace-top > .workspace-breadcrumb { display: none; }
     .app-frame:has(.workspace-frame) .workspace-top { gap: var(--space-2); padding-top: 4px; }
     .app-frame:has(.workspace-frame) .workspace-title h1 { font-size: var(--ui-text-title); line-height: 1.15; letter-spacing: -0.02em; }

@@ -36,7 +36,7 @@ function coverNote(workspaceId: string, lane: Lane, existing: PresentationSeries
  * template give the same series). Preview builds never create one: 1.4.4 is not registered on the shared database. */
 export async function ensureLaneSeries(send: Send, workspaceId: string, lane: Lane, existing: PresentationSeries | null): Promise<PresentationSeries> {
   if (existing) return existing;
-  if (PREVIEW_ONLY) throw new Error(`The ${LANE_TITLE[lane]} presentation is created after release. This preview build cannot create it yet.`);
+  if (PREVIEW_ONLY) throw new Error(`The ${LANE_TITLE[lane]} presentation cannot be created here yet.`);
   return send<PresentationSeries>(`series:${lane}`, '/api/v1/presentation-series', 'POST', { workspace_id: workspaceId, output_type: lane });
 }
 export const PREVIEW_ONLY = process.env.NEXT_PUBLIC_EPS_PREVIEW_GENERATION === 'off';
@@ -93,7 +93,7 @@ export function CoverLayer({ layer, workspaceId, project, logos, placed, onProje
     {(open?.kind === 'agency' || open?.kind === 'client') && <Popover key={`card-${open.kind}`} anchor={open.anchor} bounds={layer.stage} label={open.kind === 'agency' ? 'Agency logo' : 'Client logo'} onClose={() => setOpen(null)} width={340}>{logos(open.kind)}</Popover>}
     {open?.kind === 'note' && <Popover anchor={open.anchor} bounds={layer.stage} label="Cover note" onClose={() => setOpen(null)} width={360} placement="below">
       {series || !PREVIEW_ONLY ? <NoteForm lane={draft.output} initial={series?.cover_note ?? ''} busy={commands.busy || !commands.canWrite} onSave={value => { setOpen(null); void commands.run(coverNote(workspaceId, draft.output, series, series?.cover_note ?? null, value)).then(ok => { if (ok) draft.refresh(); }); }} />
-        : <div className="se-pop-body"><h3>Cover note</h3><p className="small muted">The cover note belongs to the {LANE_TITLE[draft.output]} presentation, which this preview build cannot create yet. It is available after release.</p></div>}
+        : <div className="se-pop-body"><h3>Cover note</h3><p className="small muted">The cover note belongs to the {LANE_TITLE[draft.output]} presentation, which cannot be created here yet.</p></div>}
     </Popover>}
   </>;
 }

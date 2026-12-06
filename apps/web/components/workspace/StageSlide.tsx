@@ -64,7 +64,7 @@ export function renderDeck(deck: StageDeck, assets: Record<string, LoadedAsset>,
   }
   const ids = deck.review.slides.flatMap(slide => slide.frames.map(frame => frame.asset_id)).concat(deck.review.cover.logo_asset_id ? [deck.review.cover.logo_asset_id] : []);
   const imageSources = options.imageSources ?? Object.fromEntries(ids.filter(id => /^[a-f0-9-]{36}$/u.test(id)).map(id => [id, `/api/v1/media/${id}/content`]));
-  const html = renderRegisteredReviewDocument(deck.review as WorkspaceReview, { imageSources, videoHrefs: options.videoHrefs, versionLabel: options.versionLabel });
+  const html = renderRegisteredReviewDocument(deck.review as WorkspaceReview, { imageSources, videoHrefs: options.videoHrefs, versionLabel: options.versionLabel ?? '' });
   // The renderer's pages are flat <article> siblings; the print body sets the page font, which the wrapper carries here.
   const style = /<style>([\s\S]*?)<\/style>/u.exec(html)?.[1] ?? '';
   const pages = html.match(/<article class="eps-page[\s\S]*?<\/article>/gu) ?? [];
