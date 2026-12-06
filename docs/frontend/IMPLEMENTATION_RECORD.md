@@ -668,3 +668,36 @@ Owner report: the minimized panels button only showed on some pages. Cause: the 
   - Slides `dpl_GdeA9ZEbiRFJp2CaBYu2pWFwySGS` (pilot-e314f2tcb), rollback pilot-mxrw0z29l.
   - Staging `dpl_DTSaKWeUPgCrnMdmMYCMoMqFrn3H` (pilot-myphhnd6u), rollback pilot-l92igfdsq.
   - Signed-in check pending.
+
+## Project team on the folders + view-only profiles (2026-12-06)
+
+- **Owner request:** show the project's team on the Projects page folders. Hovering a photo shows the name; clicking opens that person's profile, view only.
+- **Owner decisions:**
+  - the folder front keeps everything (status, name, client, count);
+  - the faces are a column of at most two circles on the right edge of the flap;
+  - two people or fewer: each face; more: the creator and a "+N" circle;
+  - the team is the creator plus invited members, leaving out accounts auto-enrolled through @everyone.film;
+  - the profile shows everything, contacts (email, phone) included.
+- **m53** `20261206170000_m53_project_teams.sql` (additive, owner role `eps_team_view_owner`):
+  - `eps_list_project_teams(uuid[])`: 1–100 projects the caller is an active member of; creator first; at most 50 members listed; `total`;
+  - `eps_get_person_profile(uuid)` and `eps_get_person_profile_photo(uuid)`: readable when the caller shares an active project with the person or both are org members; otherwise `PERSON_NOT_FOUND`;
+  - an isolated, postgres-owned Auth lookup `eps.team_auth_users`.
+  - Replica test `tests/db/cycle13/m53-project-teams.sql`: 30/30, with and without m52. A second run is refused.
+- **API/MCP:**
+  - `GET /project-teams?project_ids=` (`list_project_teams`);
+  - `GET /people/{id}/profile` (`get_person_profile`);
+  - `GET /people/{id}/profile/photo` (image, not a tool). Before m53 these answer 503 and the folders show no faces.
+  - New response shapes only, so no contract gate is needed. Catalog: 153 tools; parity PASS.
+- **UI:**
+  - `FolderTeam` is a sibling of the flap, with its box and tilt, so the links never sit inside the flap button.
+  - One batched read serves every folder on the page (kept 1 minute).
+  - "+N" opens a portalled list of the others.
+  - The new `/people/{id}` page (`PersonProfileView`) has a link to Edit your profile on your own page.
+  - The overview hero folder shows the team too.
+  - Client code imports `@eps/domain/project-teams` (the barrel pulls Node modules into the browser bundle).
+- **Tests:**
+  - typecheck clean;
+  - unit 730/731 (the known auth-sign-in failure);
+  - contracts 13/13;
+  - e2e: project-folder-team 4/4, projects-folders 7/7, project-overview-start 8/8.
+- **Not released:** m53 is not applied live; nothing is deployed. Branch `cycle13/folder-team` (worktree EPS-c13-team).

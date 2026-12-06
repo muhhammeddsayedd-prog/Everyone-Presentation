@@ -46498,6 +46498,419 @@
         "idempotentHint": false,
         "openWorldHint": false
       }
+    },
+    {
+      "name": "list_project_teams",
+      "description": "List project teams. The creator and the invited people of each project, for the faces on the Projects page folders. Accounts enrolled through the organisation email domain are left out. Projects the caller is not an active member of are left out silently.",
+      "operationId": "list_project_teams",
+      "http": {
+        "method": "GET",
+        "path": "/project-teams"
+      },
+      "capability": "projects.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "project_ids": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "pattern": "^[^,]+(,[^,]+){0,99}$",
+            "description": "Comma-separated project ids (1 to 100). Projects you are not an active member of are left out."
+          }
+        },
+        "required": [
+          "project_ids"
+        ],
+        "$defs": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ProjectTeam"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "ProjectTeam": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "project_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "creator": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/TeamPerson"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Who created the project; null for projects older than creator tracking."
+              },
+              "members": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "$ref": "#/$defs/TeamPerson"
+                },
+                "description": "The creator first, then by name (at most 50)."
+              },
+              "total": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Everyone on the team, also beyond the 50 listed."
+              }
+            },
+            "required": [
+              "project_id",
+              "creator",
+              "members",
+              "total"
+            ],
+            "description": "A project team: the creator and the people invited to it. Accounts enrolled through the organisation domain are left out."
+          },
+          "TeamPerson": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "principal_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "has_photo": {
+                "type": "boolean",
+                "description": "True when GET /people/{principal_id}/profile/photo returns an image (their own photo or their Google picture)."
+              },
+              "photo_version": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^(google|[0-9]{20})$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Changes when the photo changes; pass it as ?v= on the photo URL. null when there is no photo."
+              }
+            },
+            "required": [
+              "principal_id",
+              "name",
+              "has_photo",
+              "photo_version"
+            ],
+            "description": "One person on a project team."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_person_profile",
+      "description": "Read another person's profile. View only: their display and full name, job title, department, location, bio, phone and sign-in email, and whether they have a photo. Readable when you share an active project with them or you are both organisation members; otherwise 404 PERSON_NOT_FOUND. Before their first save the names come from their sign-in.",
+      "operationId": "get_person_profile",
+      "http": {
+        "method": "GET",
+        "path": "/people/{principal_id}/profile"
+      },
+      "capability": "projects.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "principal_id": {
+            "$ref": "#/$defs/Id"
+          }
+        },
+        "required": [
+          "principal_id"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/PersonProfile"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "PersonProfile": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "principal_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "is_self": {
+                "type": "boolean"
+              },
+              "display_name": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "full_name": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "job_title": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "department": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "phone": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "location": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "bio": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Their sign-in email."
+              },
+              "has_photo": {
+                "type": "boolean"
+              },
+              "photo_version": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^(google|[0-9]{20})$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Changes when the photo changes; pass it as ?v= on the photo URL. null when there is no photo."
+              },
+              "google_picture_url": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^https://[a-z0-9-]+\\.googleusercontent\\.com/"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Their Google picture while they have not set a photo (shown through the app)."
+              }
+            },
+            "required": [
+              "principal_id",
+              "is_self",
+              "display_name",
+              "full_name",
+              "job_title",
+              "department",
+              "phone",
+              "location",
+              "bio",
+              "email",
+              "has_photo",
+              "photo_version",
+              "google_picture_url"
+            ],
+            "description": "Another person's profile, view only. Display only; it never grants anything."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
     }
   ],
   "excluded_operations": [
