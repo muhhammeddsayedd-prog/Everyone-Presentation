@@ -33,7 +33,7 @@ import { announceManualAdd, SheetHost, SheetScope, useWorkspaceSheets } from './
 import { scopeWorkspace, type SheetEntry, type SheetWorkspace } from './sheets/sheet-store';
 import { SlideEditor } from './SlideEditor';
 import { BarMenu, PopItem, PopTile, afterBeat } from './WorkspaceMenus';
-import { AddRole, SpecsLayer } from './SpecsMode';
+import { AddRole, SpecsLayer, StartLayer } from './SpecsMode';
 import { CopyLayer } from './CopyLayer';
 import { useFirstVisitTour } from '../onboarding/useOnboarding';
 
@@ -197,13 +197,15 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
     {top}{notice}
     <SlideEditor modeLabel={LANE_TITLE[lane]} heading={project.name} drop={drop} hint={hint} shortcuts={CAST_SHORTCUTS} center={lanes} tools={barMenus}
       badge={page => { const comments = current ? pageComments(current, page) : 0; return comments ? `${comments} comment${comments === 1 ? '' : 's'}` : page.kind === 'pending' ? 'Open' : undefined; }}
-      aside={({ page, collapsed, toggle }) => <PeopleTray page={page} context={context} onPeople={() => openSheet('people')} collapsed={collapsed} onToggle={toggle} />}
-      railFooter={canWrite ? <div className="se-rail-actions"><button type="button" className="se-rail-action" onClick={() => setAddingRole(true)}><Icon name="plus" />Role</button></div> : undefined}
+      aside={({ page, pages, goTo, collapsed, toggle }) => <PeopleTray page={page} pages={pages} goTo={goTo} context={context} onPeople={() => openSheet('people')} collapsed={collapsed} onToggle={toggle} />}
+      railFooter={canWrite ? (collapsed: boolean) => <div className="se-rail-actions" data-collapsed={collapsed || undefined}>
+        <button type="button" className="se-rail-action" aria-label={collapsed ? 'Add a role' : undefined} title="Add a role" onClick={() => setAddingRole(true)}><Icon name="plus" />{!collapsed && 'Role'}</button></div> : undefined}
       layer={layer => <>
         {layer.page.kind === 'cover' && <CoverLayer key={`c:${lane}`} layer={layer} workspaceId={workspaceId} project={project} logos={logos} placed={{ agency: Boolean(workspace.agency_logo_asset_id), client: Boolean(workspace.logo_asset_id) }} onProjectSaved={onProjectSaved} />}
         <CastLayer key={`${lane}:${slotOf(layer.page) ?? layer.page.key}`} layer={layer} context={context} onProfile={openProfile} onPeople={() => openSheet('people')} tools={tools} />
         <PresentationLayer key={`p:${lane}:${layer.page.key}`} layer={layer} workspaceId={workspaceId} />
         <SpecsLayer key={`s:${lane}:${layer.page.key}`} layer={layer} workspaceId={workspaceId} onDetails={openRole} band={false} />
+        <StartLayer layer={layer} onAddRole={() => setAddingRole(true)} onBrief={() => openSheet('brief')} onPeople={() => openSheet('people')} onRole={openRole} />
         {layer.page.kind === 'copy' && layer.page.copyId && (() => { const copy = draft?.source?.copies?.find(row => row.id === layer.page.copyId);
           return copy && canWrite ? <CopyLayer key={`copy:${copy.id}`} layer={layer} workspaceId={workspaceId} copy={copy} shown={layer.page.label} /> : null; })()}
         {current && <FeedbackBadges layer={layer} feedback={current} />}

@@ -76,6 +76,33 @@ export function AddRole({ workspaceId, onClose }: { workspaceId: string; onClose
   </Modal>;
 }
 
+/** A pending page nothing on the slide can act on: the deck has no roles yet (a new project), or the role has no slot
+ * (headcount unknown). Draws a start card over the silhouette with the way forward instead of a dead slide. */
+export function StartLayer({ layer, onAddRole, onBrief, onPeople, onRole }: { layer: LayerContext; onAddRole: () => void; onBrief: () => void; onPeople: () => void; onRole: (roleId: string) => void }) {
+  const draft = useWorkspaceDraft()!; const commands = useCommands();
+  if (layer.page.kind !== 'pending') return null;
+  const slides = layer.page.slides ?? [layer.page.slide];
+  if (slides.some(slide => slide?.slot_id)) return null;
+  const roleId = roleOf(layer.page); const role = roleId ? draft.source?.roles.find(row => row.id === roleId) ?? null : null;
+  const can = commands.canWrite;
+  const width = Math.min(440, layer.stage.width * 0.6);
+  const style: CSSProperties = { left: (layer.stage.width - width) / 2, top: layer.stage.height * 0.36, width };
+  if (role) return <div className="se-start" style={style} role="group" aria-label={`${role.name} has no slots yet`}>
+    <h3>{role.name} has no slots yet</h3>
+    <p className="small muted">People are placed on a slot. Set how many people this role needs to give it its slides.</p>
+    <div className="se-start-actions"><button type="button" className="button button-primary button-small" disabled={!can} onClick={() => onRole(role.id)}><Icon name="plus" />Add slots</button></div>
+  </div>;
+  return <div className="se-start" style={style} role="group" aria-label="Start the presentation">
+    <h3>No roles yet</h3>
+    <p className="small muted">Each role gets its own slides, and people are added on them. Add a role, or read the roles from a brief.</p>
+    <div className="se-start-actions">
+      <button type="button" className="button button-primary button-small" disabled={!can} onClick={onAddRole}><Icon name="plus" />Add a role</button>
+      <button type="button" className="button button-small" onClick={onBrief}><Icon name="file" />Read roles from a brief</button>
+      <button type="button" className="button button-small" onClick={onPeople}><Icon name="upload" />Upload people</button>
+    </div>
+  </div>;
+}
+
 /** The role name is edited where it prints. `band` adds the edit-only requirements line under it (off in the combined
  * workspace, where the cards sit close below the role name and the picker and tray show the requirements). */
 export function SpecsLayer({ layer, workspaceId, onDetails, band: showBand = true }: { layer: LayerContext; workspaceId: string; onDetails: (roleId: string) => void; band?: boolean }) {

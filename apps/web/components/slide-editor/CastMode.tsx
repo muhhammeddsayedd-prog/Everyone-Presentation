@@ -392,9 +392,11 @@ function LibraryResults({ query, context, role, slotId, slotLabel, position, onD
 /** The people tray under the slide: everyone in the project who is on no slide yet, with how they fit this slide's role.
  * "Add here" places them on the current slot as Option; any card can also be dragged onto the slide or onto a slide in
  * the strip. Collapsing it gives the slide the whole height. */
-export function PeopleTray({ page, context, onPeople, collapsed, onToggle }: { page: StagePage | null; context: CastingContext; onPeople: () => void; collapsed: boolean; onToggle: () => void }) {
+export function PeopleTray({ page, pages = [], goTo, context, onPeople, collapsed, onToggle }: { page: StagePage | null; pages?: readonly StagePage[]; goTo?: (key: string) => void; context: CastingContext; onPeople: () => void; collapsed: boolean; onToggle: () => void }) {
   const draft = useWorkspaceDraft()!; const commands = useCommands(); const confirm = useConfirm(); const fit = useFit(); const source = draft.source!;
   const open = !collapsed; const [everyone, setEveryone] = useState(false); const [showAll, setShowAll] = useState(false);
+  // Off a slot slide (cover, closing, scene divider) "Add to…" lists the deck's slots instead of a dead button.
+  const [choosing, setChoosing] = useState<string | null>(null);
   const profiles = usePoolProfiles(source.pool, source.candidates);
   const slotId = page ? slotOf(page) : null; const slot = slotId ? source.slots.find(row => row.id === slotId) ?? null : null;
   const role = slot ? fit.roles.find(item => item.id === slot.role_id) ?? null : null; const filtered = Boolean(role && hasRoleCastFilters(role.cast_filters));
@@ -408,6 +410,15 @@ export function PeopleTray({ page, context, onPeople, collapsed, onToggle }: { p
   async function addHere(poolId: string, name: string, view: FitView) {
     if (!slot) return; const override = await confirmFit(confirm, view, name, role); if (override === null) return;
     void commands.run(addPerson(context, slot.role_id, slot.id, poolId, laneDefaultPosition(context.output), name, slot.label, override));
+  }
+  // Each slot once, in print order, with the page it starts on.
+  const seenSlots = new Set<string>();
+  const slotPages = pages.flatMap(item => { const id = slotOf(item); const row = id ? source.slots.find(entry => entry.id === id) : null;
+    if (!id || !row || seenSlots.has(id)) return []; seenSlots.add(id); return [{ key: item.key, slot: row, role: fit.roles.find(entry => entry.id === row.role_id) ?? null }]; });
+  async function addTo(poolId: string, name: string, target: (typeof slotPages)[number]) {
+    const override = await confirmFit(confirm, fitView(fit.fits, source.pool.find(item => item.id === poolId)?.candidate_id ?? '', target.role), name, target.role); if (override === null) return;
+    setChoosing(null); goTo?.(target.key);
+    void commands.run(addPerson(context, target.slot.role_id, target.slot.id, poolId, laneDefaultPosition(context.output), name, target.slot.label, override));
   }
   const unplaced = source.pool.filter(item => !placed.has(item.id)).length;
   // The tray is the right-hand panel, mirroring the slide strip: collapsed it is a slim column with the toggle and the count.
@@ -426,8 +437,18 @@ export function PeopleTray({ page, context, onPeople, collapsed, onToggle }: { p
         <span className="se-tray-name" title={name}>{name}</span>
         <span className="se-tray-meta">{[profile?.facts.age_or_range, profile?.facts.city].filter(Boolean).join(' · ') || ' '}</span>
         <FitBadge view={view} />
-        <button type="button" className="se-tray-add" disabled={!slot || commands.busy || !commands.canWrite} aria-label={slot ? `Add here: ${name} to ${slot.label}` : `Open a slot: ${name} is added to the slot slide you open`}
-          onClick={() => void addHere(item.id, name, view)}><Icon name="plus" />{slot ? 'Add here' : 'Open a slot'}</button>
+        {slot ? <button type="button" className="se-tray-add" disabled={commands.busy || !commands.canWrite} aria-label={`Add here: ${name} to ${slot.label}`}
+          onClick={() => void addHere(item.id, name, view)}><Icon name="plus" />Add here</button>
+          : slotPages.length > 0 && <button type="button" className="se-tray-add" disabled={!commands.canWrite} aria-expanded={choosing === item.id}
+            aria-label={`Add to… a slot: ${name}`} title="Choose the slot to add them to"
+            onClick={() => setChoosing(choosing === item.id ? null : item.id)}><Icon name="plus" />Add to…</button>}
+        {!slot && choosing === item.id && <ul className="se-tray-slots" aria-label={`Slots for ${name}`}>{slotPages.map(target => {
+          const here = source.assignments.some(row => row.slot_id === target.slot.id && row.workspace_candidate_id === item.id);
+          const slotView = fitView(fit.fits, item.candidate_id, target.role);
+          const people = source.assignments.filter(row => row.slot_id === target.slot.id && !row.archived).length;
+          return <li key={target.slot.id}><button type="button" className="se-list-item" disabled={here || commands.busy} title={here ? `${name} is already on this slot` : undefined} onClick={() => void addTo(item.id, name, target)}>
+            <span className="se-person"><b>{target.slot.label || target.role?.name || 'Slot'}</b><span className="small muted">{here ? 'Already here' : people ? `${people} ${people === 1 ? 'person' : 'people'}` : 'Open'}</span></span>
+            <FitBadge view={slotView} /></button></li>; })}</ul>}
       </li>; })}
       {!people.length && <li className="se-tray-empty small muted">{hidden.length ? `Nobody here fits ${role?.name ?? 'this role'}. Add people who fit from the Cast Library, or show everyone.` : everyone ? 'Everyone in the project is on this slide.' : 'Everyone in the project is on a slide. Upload or add more from the Cast Library.'}</li>}</ul>}
     {open && <footer className="se-tray-foot">

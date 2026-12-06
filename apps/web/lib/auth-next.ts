@@ -5,8 +5,13 @@ import { cookies } from 'next/headers';
    its link token in the browser's storage, so the path carries no secret. */
 export const AUTH_NEXT_COOKIE = 'eps_auth_next';
 const ALLOWED = new Set(['/invite']);
+/* The OAuth consent page (Claude connecting): returns to the same authorization request after Google sign-in. The id is
+   the provider's 32-character base32 handle, not a secret; the page re-checks it against the signed-in session. */
+const CONSENT = /^\/oauth\/consent\?authorization_id=[a-z2-7]{32}$/u;
 
-export function allowedNext(value: unknown): string | null { return typeof value === 'string' && ALLOWED.has(value) ? value : null; }
+export function allowedNext(value: unknown): string | null {
+  return typeof value === 'string' && value.length <= 80 && (ALLOWED.has(value) || CONSENT.test(value)) ? value : null;
+}
 
 export async function rememberNext(value: unknown, secure: boolean) {
   const next = allowedNext(value);

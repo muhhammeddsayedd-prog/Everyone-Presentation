@@ -45,9 +45,16 @@ test('consent stops at the first accepted resource and fails closed when none is
   await createOAuthConsentCoordinator(client(own, calls), [own, slides]).claim({ authorizationId, action: 'details', requestId });
   assert.deepEqual(calls, [own]);
   const refused: string[] = [];
+  // Every resource answered "not consentable" on the first read: almost always a connector without the Client ID.
   await assert.rejects(createOAuthConsentCoordinator(client(null, refused), [own, slides]).claim({ authorizationId, action: 'details', requestId }),
-    (error: { code?: string }) => error.code === 'OAUTH_AUTHORIZATION_UNAVAILABLE');
+    (error: { code?: string }) => error.code === 'OAUTH_AUTHORIZATION_NOT_CONSENTABLE');
   assert.deepEqual(refused, [own, slides]);
+  // Not on approve/finish, and not for any other database answer: those stay the generic, retryable error.
+  await assert.rejects(createOAuthConsentCoordinator(client(null, []), [own]).claim({ authorizationId, action: 'approve', requestId }),
+    (error: { code?: string }) => error.code === 'OAUTH_AUTHORIZATION_UNAVAILABLE');
+  const other = { rpc() { return { abortSignal() { return Promise.resolve({ data: null, error: { code: '28000', message: 'OAUTH_CONSENT_BROWSER_SESSION_REQUIRED' }, status: 401 }); } }; } } as unknown as SupabaseClient;
+  await assert.rejects(createOAuthConsentCoordinator(other, [own, slides]).claim({ authorizationId, action: 'details', requestId }),
+    (error: { code?: string }) => error.code === 'OAUTH_AUTHORIZATION_UNAVAILABLE');
 });
 
 test('a transport failure never moves on to another resource', async () => {

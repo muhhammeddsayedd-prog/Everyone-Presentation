@@ -18,10 +18,11 @@ test('desktop consent shows verified client/permissions and keyboard approval re
   });
   await page.route('**/oauth-client-callback?*', route => route.fulfill({ contentType: 'text/html', body: '<h1>Synthetic client received the redirect</h1>' }));
   await page.goto(`/oauth/consent?authorization_id=${authorizationId}`);
-  await expect(page.getByText('Synthetic Claude Code', { exact: true })).toBeVisible();
+  await expect(page.getByText('Requested by Synthetic Claude Code', { exact: true })).toBeVisible();
   await expect(page.getByText('synthetic-owner@example.invalid', { exact: true })).toBeVisible();
-  await expect(page.getByText('openid', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'What this connection can do' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Let Synthetic Claude Code work in your Studio' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'What this connection can do' }).getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Deny connection', exact: true })).toBeVisible();
   const approve = page.getByRole('button', { name: 'Approve connection', exact: true });
   await approve.focus(); await expect(approve).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath('desktop-consent.png'), fullPage: true });
@@ -46,23 +47,33 @@ test('desktop uncertain consent checks status without sending another approval',
   expect(actions).toEqual(['details', 'approve', 'details']);
 });
 
-test('desktop signed-out consent requests an existing-account link and preserves its authorization selector', async ({ page }) => {
-  const emails: unknown[] = [];
+test('signed-out consent shows the Google-only sign-in stage and returns to this same request', async ({ page }) => {
+  const starts: unknown[] = [];
   await page.route('**/api/oauth/authorization', route => route.fulfill({ status: 401, json: { error: { code: 'AUTH_REQUIRED' } } }));
-  await page.route('**/api/oauth/sign-in', route => { const body = route.request().postDataJSON(); emails.push(body);
-    return route.fulfill({ json: { request_id: body.request_id, data: { state: 'sign_in_sent', authorization_id: body.authorization_id } } }); });
+  await page.route('**/api/auth/google', route => { starts.push(route.request().postDataJSON());
+    return route.fulfill({ json: { request_id: 'synthetic', data: { url: 'https://synthetic-auth.example.invalid/authorize' } } }); });
+  await page.route('https://synthetic-auth.example.invalid/**', route => route.fulfill({ contentType: 'text/html', body: '<h1>Synthetic Google</h1>' }));
   await page.goto(`/oauth/consent?authorization_id=${authorizationId}`);
-  await page.getByRole('textbox', { name: 'Email address', exact: true }).fill('synthetic-owner@example.invalid');
-  await page.getByRole('button', { name: 'Email me a sign-in link', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Only existing accounts can sign in.' })).toBeVisible();
-  expect(emails).toHaveLength(1); expect(emails[0]).toMatchObject({ authorization_id: authorizationId, email: 'synthetic-owner@example.invalid' });
+  const stage = page.getByRole('region', { name: 'Sign in to Everyone Presentation Studio', exact: true });
+  await expect(stage.getByText('Connect Claude', { exact: true })).toBeVisible();
+  await expect(stage.getByRole('textbox')).toHaveCount(0);
+  await stage.getByRole('button', { name: 'Continue with Google', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Synthetic Google' })).toBeVisible();
+  expect(starts).toEqual([{ next: `/oauth/consent?authorization_id=${authorizationId}` }]);
+});
+
+test('a failed Google return keeps the request and says so', async ({ page }) => {
+  await page.route('**/api/oauth/authorization', route => route.fulfill({ status: 401, json: { error: { code: 'AUTH_REQUIRED' } } }));
+  await page.goto(`/oauth/consent?authorization_id=${authorizationId}&auth=failed`);
+  await expect(page.getByRole('region').getByRole('alert')).toContainText('Sign-in could not be completed.');
+  await expect(page.getByRole('button', { name: 'Continue with Google', exact: true })).toBeVisible();
 });
 
 test('caller-supplied client names and redirects cannot become consent metadata', async ({ page }) => {
   let calls = 0;
   await page.route('**/api/oauth/**', route => { calls++; return route.fulfill({ status: 500, body: '' }); });
   await page.goto(`/oauth/consent?authorization_id=${authorizationId}&client_name=Forged%20client&redirect=https://evil.invalid`);
-  await expect(page.getByRole('alert')).toContainText('This authorization request is unavailable.');
+  await expect(page.getByRole('region').getByRole('alert')).toContainText('This connection request is unavailable.');
   await expect(page.getByText('Forged client')).toHaveCount(0); expect(calls).toBe(0);
 });
 
@@ -105,6 +116,18 @@ test('duplicate authorization query selectors are rejected before a provider req
   let calls = 0;
   await page.route('**/api/oauth/**', route => { calls++; return route.fulfill({ status: 500, body: '' }); });
   await page.goto(`/oauth/consent?authorization_id=${authorizationId}&authorization_id=${authorizationId}`);
-  await expect(page.getByRole('alert')).toContainText('This authorization request is unavailable.');
+  await expect(page.getByRole('region').getByRole('alert')).toContainText('This connection request is unavailable.');
   expect(calls).toEqual(0);
+});
+
+test('a connector added without the Client ID gets the fix, with each site ID to copy', async ({ page }) => {
+  await page.route('**/api/oauth/authorization', route => route.fulfill({ status: 409, json: { error: { code: 'OAUTH_AUTHORIZATION_NOT_CONSENTABLE' } } }));
+  await page.goto(`/oauth/consent?authorization_id=${authorizationId}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Add the Client ID in Claude' })).toBeVisible();
+  const ids = page.getByRole('list', { name: 'Client ID for each site' });
+  await expect(ids.getByRole('listitem')).toHaveCount(3);
+  await expect(ids).toContainText('f35e9c7f-1521-49da-b76c-11a04f6ec130');
+  await expect(page.getByRole('button', { name: 'Copy the Slides Client ID' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve connection' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Check authorization status' })).toHaveCount(0);
 });
