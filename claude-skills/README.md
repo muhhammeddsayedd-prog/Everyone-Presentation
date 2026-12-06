@@ -15,6 +15,8 @@ These skills teach Claude to use the Studio's connector well: the right order of
 
 The skills need the **Everyone Presentation Studio** connector. Setup is in `docs/CLAUDE_CONNECTOR_SETUP.md`.
 
+**Working instructions:** [PROJECT_INSTRUCTIONS.md](PROJECT_INSTRUCTIONS.md) covers how Claude works with the person: kickoff questions, plans, confirmation checkpoints, progress reports and recommended next steps. The skills cover how to call the tools. Paste the instructions into the custom instructions of the claude.ai project the team uses (or the organisation's instructions).
+
 ## Install
 
 **claude.ai, Claude Desktop and mobile:** upload each skill as a zip.
