@@ -76,3 +76,10 @@ Client-only: **no migration, no new domain operation, no API/MCP change.** Every
 1. Owner review on the slides preview (deployed, see above).
 2. When the owner gives the Kylon link, set `NEXT_PUBLIC_CLAUDE_CHANNEL_URL` as an env and build-env on the preview and staging.
 3. Signed-in check: folder click → Open project; double-click; inline rename; a new project through each start method; real breakdown reading.
+
+## Top bar pill centred (2026-12-06, owner: fix on slides and staging)
+- fca42a17: the top bar is a three-column grid (`minmax(0,1fr) auto minmax(0,1fr)`), with the brand and status wrapped in `.frame-top-start`. The pill used to centre between the uneven side groups and sat about 19px left at 1920px. A new e2e check (frame-ui) asserts the pill is within 1px of the page centre at 1920/1440/1280/1024. frame-ui, motion-ui and slide-editor-frame pass (15/15). Typecheck passes.
+- Stage receipt `tracking/evidence/m07/controlled-pilot/2026-12-06T01-14-25-266Z-21423812-web-source.json`: 648 files, 0 private hits. Private inputs were copied in and deleted afterwards.
+- Slides preview → `dpl_4QhWAQZNBAmRiGekENmKxDwpS6bA` (pilot-6h6kj697e). Rollback: pilot-a9j9v14h7.
+- Staging → `dpl_GET5SZQeL8mwmT9f9gB7RMNtQREV` (pilot-ebocfh1rf), with APP_BASE_URL = the staging origin. Rollback: pilot-h848xy0kz.
+- Signed-out smoke on both: /sign-in, /projects and /api/session answer 200, and the served CSS has the new rule.
