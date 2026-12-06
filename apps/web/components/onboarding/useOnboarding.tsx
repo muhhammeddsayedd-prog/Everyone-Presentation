@@ -26,9 +26,11 @@ type Context = State & {
   openWelcome(): void;
   closeWelcome(): void;
   /** The Claude Prompts side panel (cycle 13): open, and the category it was opened on (null = all). UI state only. */
-  prompts: { open: boolean; category: string | null; context: PromptContext };
+  prompts: { open: boolean; category: string | null; context: PromptContext; minimized: boolean };
   openPrompts(category?: string | null, context?: PromptContext): void;
   closePrompts(): void;
+  /** Minimized (owner 2026-12-06): the panel stays mounted, hidden, behind its own dock button; opening it again restores it. */
+  minimizePrompts(minimized: boolean): void;
 };
 /** Facts the prompts are filled with when the panel is opened from a project. */
 export type PromptContext = { project?: string; projectId?: string; client?: string | null };
@@ -40,7 +42,7 @@ export function OnboardingProvider({ actorId, children }: { actorId: string | nu
   const state: State = stored.actor === actorId ? { status: stored.status, value: stored.value } : { status: 'loading', value: null };
   const [activeTour, setActiveTour] = useState<TourId | null>(null);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
-  const [prompts, setPrompts] = useState<Context['prompts']>({ open: false, category: null, context: {} });
+  const [prompts, setPrompts] = useState<Context['prompts']>({ open: false, category: null, context: {}, minimized: false });
   const current = useRef<Onboarding | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const load = useCallback(async () => {
@@ -85,16 +87,17 @@ export function OnboardingProvider({ actorId, children }: { actorId: string | nu
   }, [update]);
   const openWelcome = useCallback(() => { setActiveTour(null); setWelcomeOpen(true); }, []);
   const closeWelcome = useCallback(() => setWelcomeOpen(false), []);
-  const openPrompts = useCallback((category: string | null = null, context: PromptContext = {}) => setPrompts({ open: true, category, context }), []);
-  const closePrompts = useCallback(() => setPrompts(current => ({ ...current, open: false })), []);
-  const value = useMemo<Context>(() => ({ status: state.status, value: state.value, update, activeTour, startTour, endTour, welcomeOpen, openWelcome, closeWelcome, prompts, openPrompts, closePrompts }),
-    [state.status, state.value, update, activeTour, startTour, endTour, welcomeOpen, openWelcome, closeWelcome, prompts, openPrompts, closePrompts]);
+  const openPrompts = useCallback((category: string | null = null, context: PromptContext = {}) => setPrompts({ open: true, category, context, minimized: false }), []);
+  const minimizePrompts = useCallback((minimized: boolean) => setPrompts(current => current.minimized === minimized ? current : { ...current, minimized }), []);
+  const closePrompts = useCallback(() => setPrompts(current => ({ ...current, open: false, minimized: false })), []);
+  const value = useMemo<Context>(() => ({ status: state.status, value: state.value, update, activeTour, startTour, endTour, welcomeOpen, openWelcome, closeWelcome, prompts, openPrompts, closePrompts, minimizePrompts }),
+    [state.status, state.value, update, activeTour, startTour, endTour, welcomeOpen, openWelcome, closeWelcome, prompts, openPrompts, closePrompts, minimizePrompts]);
   return <OnboardingContext.Provider value={value}>{children}</OnboardingContext.Provider>;
 }
 
 const outside: Context = { status: 'unavailable', value: null, update: async () => undefined, activeTour: null, startTour: () => undefined, endTour: () => undefined,
   welcomeOpen: false, openWelcome: () => undefined, closeWelcome: () => undefined,
-  prompts: { open: false, category: null, context: {} }, openPrompts: () => undefined, closePrompts: () => undefined };
+  prompts: { open: false, category: null, context: {}, minimized: false }, openPrompts: () => undefined, closePrompts: () => undefined, minimizePrompts: () => undefined };
 /** Outside the provider (tests, guest pages) guidance is simply off. */
 export function useOnboarding(): Context { return useContext(OnboardingContext) ?? outside; }
 

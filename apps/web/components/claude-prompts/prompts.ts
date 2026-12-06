@@ -1,6 +1,7 @@
 /* Claude Prompts (owner 2026-12-06): ready prompts for Claude in the Kylon channel, which works through the Studio's
  * MCP tools with the asking user's own permissions. Each prompt names what to do in plain words; Claude picks the tools.
- * Placeholders in {braces} are filled from the project the panel was opened on; the rest stay for the user to replace.
+ * Placeholders in {braces} are filled from the project the panel was opened on. The rest ({role}, [brackets]) are blanks:
+ * copying a prompt asks for them first (owner 2026-12-06), and a blank left empty stays in [brackets] for Claude to ask about.
  * Prompts never ask Claude to invent facts or images: missing details stay "Not provided" and open slots stay Pending. */
 
 export const PROMPT_CATEGORIES = [
@@ -54,13 +55,13 @@ export const CLAUDE_PROMPTS: readonly ClaudePrompt[] = [
     prompt: 'Search the cast library for people who fit the role "{role}" in the project "{project}" ({projectId}). Use the role\'s requirements as filters, show me the 10 best matches with why each fits, and do not add anyone until I choose.' },
   { id: 'cast-add', category: 'cast', title: 'Add people to a role', tags: ['assign'],
     when: 'You already know who you want.',
-    prompt: 'In the project "{project}" ({projectId}), add these people to the role "{role}" on the Cast Selection lane: [names]. Put [name] as Main and the others as Options. Tell me if any of them is already on another role.' },
+    prompt: 'In the project "{project}" ({projectId}), add these people to the role "{role}" on the Cast Selection lane: [names]. Put [Main name] as Main and the others as Options. Tell me if any of them is already on another role.' },
   { id: 'cast-fill-all', category: 'cast', title: 'Fill every open slot', tags: ['search', 'assign', 'automated'],
     when: 'A first pass across all roles.',
     prompt: 'For every role in the project "{project}" ({projectId}) that still has open slots, suggest up to 3 people from the cast library each. Show me the list grouped by role first; add them as Options only after I confirm.' },
   { id: 'cast-main', category: 'cast', title: 'Set the Main for each slot', tags: ['main', 'backup'],
     when: 'Turning options into a decision.',
-    prompt: 'In the project "{project}" ({projectId}), show me each slot with its people. For "{role}", make [name] the Main and [name] the Backup.' },
+    prompt: 'In the project "{project}" ({projectId}), show me each slot with its people. For "{role}", make [Main name] the Main and [Backup name] the Backup.' },
   { id: 'cast-duplicates', category: 'cast', title: 'Check for duplicate people', tags: ['library', 'checks'],
     when: 'After adding many people at once.',
     prompt: 'Check the people in the project "{project}" ({projectId}) for possible duplicates in the cast library and list them with the reason. Do not merge anything without asking me.' },
@@ -134,4 +135,37 @@ export function fillPrompt(text: string, context: { project?: string; projectId?
 /** The opening message for "Use Claude" in the start steps. */
 export function openingPrompt(context: { project: string; projectId: string; client?: string | null }): string {
   return fillPrompt(CLAUDE_PROMPTS.find(prompt => prompt.id === 'start-full')!.prompt, context);
+}
+
+/* Blanks (owner 2026-12-06): every {name} or [words] left after `fillPrompt` is a blank the copy popup asks for. The
+ * same blank twice is one field. A blank left empty is copied as [words], so Claude in the channel asks for it. */
+export interface PromptBlank { key: string; label: string; multiline: boolean }
+export type PromptPart = { text: string } | { blank: string; raw: string };
+const BLANK = /\{([a-zA-Z]+)\}|\[([^\]\n]{1,60})\]/gu;
+const LABELS: Record<string, string> = { 'paste the breakdown here': 'Breakdown', number: 'Number of people', audience: 'Who the link was made for', project: 'Project' };
+const blankKey = (match: RegExpExecArray) => (match[1] ?? match[2]).trim().toLocaleLowerCase();
+
+/** The prompt as text and blanks, in order. */
+export function promptParts(text: string): PromptPart[] {
+  const parts: PromptPart[] = []; let last = 0;
+  for (const match of text.matchAll(BLANK)) {
+    if (match.index > last) parts.push({ text: text.slice(last, match.index) });
+    parts.push({ blank: blankKey(match as RegExpExecArray), raw: match[0] }); last = match.index + match[0].length;
+  }
+  if (last < text.length) parts.push({ text: text.slice(last) });
+  return parts;
+}
+/** Each blank once, in the order it first appears. */
+export function promptBlanks(text: string): PromptBlank[] {
+  const seen = new Map<string, PromptBlank>();
+  for (const match of text.matchAll(BLANK)) {
+    const key = blankKey(match as RegExpExecArray); if (seen.has(key)) continue;
+    const label = LABELS[key] ?? key.charAt(0).toLocaleUpperCase() + key.slice(1);
+    seen.set(key, { key, label, multiline: /breakdown|requirements|notes|order/u.test(key) });
+  }
+  return [...seen.values()];
+}
+/** The text to copy: filled blanks take their value, empty ones stay as [words]. */
+export function fillBlanks(text: string, values: Record<string, string>): string {
+  return promptParts(text).map(part => 'text' in part ? part.text : values[part.blank]?.trim() || (part.raw.startsWith('{') ? `[${part.blank}]` : part.raw)).join('');
 }

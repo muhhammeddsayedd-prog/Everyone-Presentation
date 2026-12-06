@@ -39,9 +39,10 @@ export function HelpMenu({ recent }: { recent: RecentWorkspace[] }) {
 
 /** Shell-level: the welcome guide (from Home's first visit or the Help menu) and the running tutorial. */
 export function OnboardingLayer({ name }: { name: string }) {
-  const { value, welcomeOpen, closeWelcome, update, prompts, closePrompts } = useOnboarding();
+  const { value, welcomeOpen, closeWelcome, update, prompts, closePrompts, minimizePrompts } = useOnboarding();
   return <>
-    {prompts.open && <ClaudePromptsPanel key={`${prompts.category ?? 'all'}|${prompts.context.projectId ?? ''}`} category={prompts.category} context={prompts.context} onClose={closePrompts} />}
+    {prompts.open && <ClaudePromptsPanel key={`${prompts.category ?? 'all'}|${prompts.context.projectId ?? ''}`} category={prompts.category} context={prompts.context}
+      minimized={prompts.minimized} onMinimize={minimizePrompts} onClose={closePrompts} />}
     {welcomeOpen && <WelcomeGuide name={firstName(name)} onClose={() => { closeWelcome(); if (value && !value.welcome_completed_at) void update({ welcome_completed: true }); }} />}
     <TourLayer />
   </>;
