@@ -88,10 +88,15 @@ function AddRole({ workspaceId, onCreated, onDirtyChange }: { workspaceId: strin
   </form>;
 }
 
-export function SpecsView({ workspaceId, projectId, canWrite, uploadPurposes = [], storageOrigin, onDirtyChange, onWorkspaceChanged, inSheet = false }: {
+export function SpecsView({ workspaceId, projectId, canWrite, uploadPurposes = [], storageOrigin, onDirtyChange, onWorkspaceChanged, inSheet = false, part, onProcessed, onJobStatus }: {
   workspaceId: string; projectId: string; canWrite: boolean; uploadPurposes?: readonly string[]; storageOrigin?: string; onDirtyChange: (dirty: boolean) => void; onWorkspaceChanged: () => void;
   /** Inside the slide editor's side sheet: one collapsible chapter open at a time, no step navigation. */
   inSheet?: boolean;
+  /** The start steps (cycle 13) show one part at a time: 'intake' is the source brief and its reading; 'review' is the
+   * general requirements and the roles read from it, editable, with Add role. Same components as the sheet. */
+  part?: 'intake' | 'review';
+  /** Intake: the saved requirements are ready (replaces "Load saved requirements"). */ onProcessed?: () => void;
+  /** Intake: the current reading job's status, as it is observed. */ onJobStatus?: (status: string | null) => void;
 }) {
   const confirm = useConfirm();
   const settled = useReducedMotion() === true;
@@ -211,7 +216,7 @@ export function SpecsView({ workspaceId, projectId, canWrite, uploadPurposes = [
     <SourceIntake key={`${workspaceId}/${spec.id}/${refresh}`} spec={spec} canWrite={canWrite} uploadPurposes={uploadPurposes} storageOrigin={storageOrigin} manualEditsPending={manualEditsPending} onDirtyChange={dirtyChanged} onLockChange={sourceLockChanged}
       onPersisted={(saved, savedRoles, nextCursor) => { setSpec(saved); setRoles(savedRoles); setCursor(nextCursor); setSourceEpoch(value => value + 1); onWorkspaceChanged(); }} />
     {spec.processing_job_id && <SpecsProcessing key={`${workspaceId}/${spec.id}/${spec.processing_job_id}`} workspaceId={workspaceId} specId={spec.id} jobId={spec.processing_job_id}
-      loadBlocked={hasUnsaved || sourceLocked || loadingMore} onReload={() => void reload()} />}
+      loadBlocked={hasUnsaved || sourceLocked || loadingMore} onReload={onProcessed ?? (() => void reload())} onStatus={onJobStatus} loadLabel={onProcessed ? 'Check the roles' : undefined} />}
   </>;
   const instructionsBlock = <Instructions key={`${spec.id}/${refresh}/${sourceEpoch}`} spec={spec} canWrite={canWrite && !reordering && !orderPending && !sourceLocked} onSaved={next => { setSpec(current => current && current.row_version > next.row_version ? current : next); onWorkspaceChanged(); }} onDirtyChange={dirtyChanged} />;
   const rolesBlock = <section className="panel roles-panel specs-anchor specs-chapter" id="specs-roles" aria-labelledby="roles-heading">
@@ -235,6 +240,10 @@ export function SpecsView({ workspaceId, projectId, canWrite, uploadPurposes = [
         </section>;
   const scenesBlock = <SpecsScenes workspaceId={workspaceId} projectId={projectId} canWrite={canWrite && !sourceLocked && !undoLocked} refreshKey={`${refresh}/${sourceEpoch}`} onWorkspaceChanged={onWorkspaceChanged} onCount={setSceneCount} />;
   const addRoleBlock = canWrite && !reordering && !orderPending && !sourceLocked && <AddRole workspaceId={workspaceId} onCreated={role => { roleSaved(role); onWorkspaceChanged(); }} onDirtyChange={dirtyChanged} />;
+  if (part === 'intake') return <div className="specs-view specs-start specs-start-intake">{error && <ErrorNotice message={error} retry={() => void reload()} />}{sourceBlock}</div>;
+  if (part === 'review') return <div className="specs-view specs-start specs-start-review">{retirementUndo}
+    <fieldset className="presentation-read-lock" disabled={undoLocked}>{error && <ErrorNotice message={error} retry={() => void reload()} />}
+      {rolesBlock}{addRoleBlock}{instructionsBlock}</fieldset></div>;
   if (inSheet) {
     const slots = roles.reduce((sum, role) => sum + (role.headcount ?? 1), 0);
     const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;

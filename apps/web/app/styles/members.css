@@ -2,11 +2,21 @@
 @layer components {
   .members-panel { display: grid; gap: 14px; margin-top: 18px; padding: 22px 24px 24px; border: 1px solid var(--bi-paper-line, #d6d6d1); border-radius: var(--ui-radius-24, 24px); background: var(--brand-white, #fff); color: var(--bi-ink, #0b0b0c); }
   .members-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
-  .members-title { margin: 0; font-size: 20px; font-weight: var(--weight-medium); letter-spacing: -.02em; }
+  .members-title { margin: 0; font-size: clamp(22px, 1.6vw, 30px); font-weight: var(--weight-semibold, 600); letter-spacing: -.03em; }
   .members-head p { margin: 4px 0 0; }
   .members-subtitle { margin: 8px 0 0; font-size: 13px; font-weight: var(--weight-medium); color: var(--bi-ink-3, #626468); text-transform: uppercase; letter-spacing: .04em; }
   .members-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-  .member-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 6px; border-bottom: 1px solid var(--bi-paper-line, #e4e4df); }
+  .member-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 10px; border-radius: 16px; border-bottom: 1px solid var(--bi-paper-line, #e4e4df);
+    transition: background-color var(--duration-fast, 140ms) var(--ease-standard); }
+  .member-row:hover { background: var(--bi-paper, #f4f4f1); }
+  .member-end, .member-remove { color: var(--bi-ink-2, #3a3b3e); }
+  .member-end svg { width: 14px; height: 14px; }
+  .member-remove:hover:not(:disabled) { color: var(--bi-p-danger, #b42318); }
+  /* Row tools show on hover or focus on desktop; touch screens always show them. */
+  @media (hover: hover) {
+    .member-row .member-end, .member-row .member-remove { opacity: 0; transition: opacity var(--duration-fast, 140ms) var(--ease-standard); }
+    .member-row:is(:hover, :focus-within) .member-end, .member-row:is(:hover, :focus-within) .member-remove { opacity: 1; }
+  }
   .member-row:last-child { border-bottom: 0; }
   .member-row[data-status="expired"] .member-main { opacity: .72; }
   .member-avatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--bi-ink, #0b0b0c); color: var(--color-accent, #00cd6d); font-size: 13px; font-weight: var(--weight-medium); }
@@ -17,7 +27,9 @@
   .member-name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .member-name strong { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
   .member-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
-  .member-role select { min-height: 32px; padding: 0 10px; border: 1px solid var(--color-border-strong); border-radius: var(--ui-radius-pill, 999px); background: transparent; color: inherit; font: inherit; font-size: 13px; }
+  /* background-color only: the shorthand would wipe the chevron image that polish.css paints on every select. */
+  .member-role select { min-height: 32px; padding: 0 30px 0 12px; border: 1px solid var(--color-border-strong); border-radius: var(--ui-radius-pill, 999px); background-color: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+  .member-role select:hover:not(:disabled) { border-color: var(--bi-ink, #0b0b0c); }
   .member-role-label { font-size: 13px; color: var(--bi-ink-3, #626468); }
   .member-end-editor { display: grid; gap: 10px; margin-top: 10px; }
   .invite-form-wrap { display: grid; gap: 14px; }
@@ -79,5 +91,5 @@
     .invite-facts div { grid-template-columns: 1fr; gap: 2px; }
     .members-panel { padding: 18px 16px; }
   }
-  @media (prefers-reduced-motion: reduce) { .invite-segment span { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .invite-segment span, .member-row, .member-row .member-end, .member-row .member-remove { transition: none; } }
 }

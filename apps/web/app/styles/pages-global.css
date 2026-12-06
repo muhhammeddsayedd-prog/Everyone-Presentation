@@ -56,7 +56,6 @@
   .project-card-body .badge { flex: none; }
   .project-card-action { justify-self: start; }
   .project-panel-cover { box-shadow: 0 0 0 1px var(--color-border); border-radius: var(--radius-md); }
-  .project-overview-link { justify-self: start; width: fit-content; }
   .right-panel .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; font-size: var(--text-small); }
   .right-panel .kv dt { color: var(--color-text-muted); }
   .right-panel .kv dd { text-align: right; }
@@ -65,22 +64,6 @@
     .project-card-cover:hover { transform: translateY(-2px); }
   }
   /* Project overview */
-  .overview-hero { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); gap: var(--space-8); align-items: end; }
-  .overview-cover { border-radius: var(--radius-md); box-shadow: 0 0 0 1px var(--color-border), 0 24px 60px rgba(0, 0, 0, .5); }
-  .overview-identity { display: grid; gap: var(--space-2); justify-items: start; padding-bottom: var(--space-2); }
-  .overview-identity h1 { font-size: var(--ui-text-title-lg); overflow-wrap: anywhere; }
-  .overview-identity p { color: var(--color-text-muted); }
-  .overview-modules { display: grid; gap: var(--space-3); }
-  .module-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-4); }
-  .module-card { display: grid; gap: var(--space-3); align-content: start; padding: var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-1); }
-  .module-card header { display: flex; align-items: center; gap: var(--space-3); }
-  .module-card h3 { font-size: var(--ui-text-input); }
-  .module-card header p { color: var(--color-text-muted); font-size: var(--text-small); }
-  .module-card-active { border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border)); }
-  .module-card-planned { border-style: dashed; }
-  .module-card-planned .quick-action-icon { background: var(--color-surface-3); color: var(--color-text-muted); }
-  .module-card select { width: 100%; }
-  @media (max-width: 1023px) { .overview-hero { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); } }
 
   /* Candidate portraits (real frames, or the initial) */
   .library-portrait { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(120% 90% at 30% 20%, var(--color-surface-3), var(--color-surface-1)); }

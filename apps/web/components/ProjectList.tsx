@@ -133,7 +133,7 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
   const canCreate = actor.capabilities?.includes('workspaces.write') ?? true;
   const canCreateProject = actor.capabilities?.includes('projects.read') === true && actor.capabilities.includes('projects.write');
   const counts: Record<Filter, number> = { all: merged.length, started: merged.filter(project => project.casting_workspace_id).length, not_started: merged.filter(project => !project.casting_workspace_id).length };
-  const openLabel = (project: FolderItem) => plannedPresentation(project.presentation_type) ? 'Open project' : project.casting_workspace_id ? 'Resume casting' : 'Open casting';
+  const visit = (project: FolderItem) => router.push(`/projects/${encodeURIComponent(project.id)}`);
   const blocked = (project: FolderItem) => opening !== null || (!plannedPresentation(project.presentation_type) && !project.casting_workspace_id && !canCreate);
   const lastWorkspace = recent[0];
   const lastProject = lastWorkspace ? merged.find(project => project.id === lastWorkspace.projectId) : undefined;
@@ -277,7 +277,7 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
         setSelection(pickSlide(chosen, order, key, { toggle, range }));
         if (item && !toggle && !range) { setSelectedId(item.id); setDetailsOpen(true); }
       },
-      onActivate: () => { if (item) void open(item); else if (group && !group.archived) router.push(`/projects?group=${encodeURIComponent(group.id)}`); },
+      onActivate: () => { if (item) router.push(`/projects/${encodeURIComponent(item.id)}`); else if (group && !group.archived) router.push(`/projects?group=${encodeURIComponent(group.id)}`); },
       onContext: event => openBar({ x: event.clientX, y: event.clientY }),
       onKey: event => {
         const k = event.key;
@@ -304,9 +304,9 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
       const ready = item.presentations.find(paper => paper.latest_ready_version_id);
       const editWhy = writeWhy || (!item.can_edit ? 'Needs write access to this project' : false);
       actions.push(
-        { key: 'open', icon: 'arrow', label: openLabel(item), onSelect: () => void open(item), disabled: blocked(item) ? 'Opening is not available now' : false },
+        { key: 'overview', icon: 'arrow', label: 'Open project', onSelect: () => visit(item) },
+        ...(item.casting_workspace_id ? [{ key: 'open', icon: 'board' as const, label: 'Resume casting', onSelect: () => void open(item), disabled: blocked(item) ? 'Opening is not available now' : false as const }] : []),
         { key: 'details', icon: 'info', label: 'Show details', onSelect: () => { setSelectedId(item.id); setDetailsOpen(true); } },
-        { key: 'overview', icon: 'external', label: 'Project overview', onSelect: () => router.push(`/projects/${encodeURIComponent(item.id)}`) },
         { key: 'share', icon: 'share', label: 'Share latest presentation', onSelect: () => ready && setDialog({ kind: 'share', seriesId: ready.id }), disabled: ready ? false : 'No ready presentation yet' },
         { key: 'color', icon: 'image', label: 'Folder colour', onSelect: color(null), disabled: item.folder.archived ? 'Restore it first' : editWhy, split: true },
         { key: 'pin', icon: 'pin', label: item.folder.pinned ? 'Unpin' : 'Pin to the top', pressed: item.folder.pinned, disabled: item.folder.archived ? 'Restore it first' : editWhy,
@@ -375,14 +375,14 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
   }
   const cardProps = (item: FolderItem, otherPlace: boolean) => ({
     item, newest: item.id === newestId, search: folderSearchState(item, term, matches), term,
-    openLabel: openLabel(item), opening: opening === item.id, blocked: blocked(item), onOpenCasting: () => void open(item), ...pickFor(`p:${item.id}`),
+    openLabel: 'Open project', opening: false, blocked: false, onOpenCasting: () => visit(item), ...pickFor(`p:${item.id}`),
     place: otherPlace ? item.folder.group_id ? groups.find(group => group.id === item.folder.group_id)?.name ?? 'Another group' : 'Projects (top level)' : null });
   const many = chosen.keys.length > 1 ? actionsFor(chosen.keys) : null;
   const gridStyle = layout === 'grid' && columns !== 'auto' ? { '--folder-cols': columns } as React.CSSProperties : undefined;
   const empty = !visible.length && !shownGroups.length && !elsewhere.length;
 
   return <PageFrame className="projects-page" panel={{ title: 'Filters', subtitle: central ? 'Shared central project records' : 'Development project records', label: 'Project filters', body: filtersPanel, filters: { count: (filter === 'all' ? 0 : 1) + (view === 'archived' ? 1 : 0) } }}
-    right={selected && !initial ? <ProjectPanel key={selected.id} project={selected} central={central} opening={opening === selected.id} disabled={blocked(selected)} onOpen={() => open(selected)} onClose={() => setDetailsOpen(false)} /> : undefined}>
+    right={selected && !initial ? <ProjectPanel key={selected.id} project={selected} central={central} onClose={() => setDetailsOpen(false)} /> : undefined}>
     <header className="page-heading page-heading-kpi"><div><h1>Projects</h1><p>{central ? 'Shared Everyone projects and their presentations.' : 'Prepare presentations from your development projects.'}</p></div>
       {!initial && merged.length > 0 && <dl className="page-kpis">
         <div><dt>In progress</dt><dd><KpiNumber value={counts.started} /></dd></div>
@@ -465,7 +465,7 @@ function withProject(base: FolderItem, project: Project): FolderItem {
     row_version: project.row_version, client_row_version: project.client_row_version, can_edit: project.can_edit };
 }
 
-function ProjectPanel({ project, central, opening, disabled, onOpen, onClose }: { project: Project; central: boolean; opening: boolean; disabled: boolean; onOpen: () => void; onClose: () => void }) {
+function ProjectPanel({ project, central, onClose }: { project: Project; central: boolean; onClose: () => void }) {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [series, setSeries] = useState<PresentationSeries[] | null>(null);
   const [error, setError] = useState('');
@@ -484,15 +484,14 @@ function ProjectPanel({ project, central, opening, disabled, onOpen, onClose }: 
   const planned = plannedPresentation(project.presentation_type);
   const status = planned ? 'Planned module' : project.casting_workspace_id ? 'Casting in progress' : 'Casting not started';
   return <RightPanel title={<span dir="auto">{project.name}</span>} subtitle={<span dir="auto">{project.client_name ?? 'Client not provided'}</span>} onClose={onClose} closeLabel="Close project details"
-    footer={<button type="button" className="button button-primary button-block" onClick={onOpen} disabled={disabled} aria-label={`${planned ? 'Open project' : project.casting_workspace_id ? 'Resume casting' : 'Open casting'} for ${project.name}`}>{opening ? 'Opening…' : planned ? 'Open project' : project.casting_workspace_id ? 'Resume casting' : 'Start casting'}<Icon name="arrow" /></button>}>
+    footer={<Link className="button button-primary button-block" href={`/projects/${encodeURIComponent(project.id)}`} aria-label={`Open project ${project.name}`}>Open project<Icon name="arrow" /></Link>}>
     <div className="project-panel-cover"><CoverThumb title={project.name} subtitle={status} client={project.client_name} tone={planned ? 'muted' : 'default'} /></div>
-    {planned ? <p className="muted small">{presentationTypeLabel(project.presentation_type)} preparation and generation are Planned. Open this saved project to manage its shared details.</p> : !project.casting_workspace_id ? <p className="muted small">No casting workspace yet. Opening casting creates one for this central project; project and client details stay in the central record.</p>
+    {planned ? <p className="muted small">{presentationTypeLabel(project.presentation_type)} preparation and generation are Planned. Open the project to manage its shared details.</p> : !project.casting_workspace_id ? <p className="muted small">No presentation started yet. Open the project to choose how to build it.</p>
       : loading ? <Loading label="Loading workspace status…" /> : error ? <ErrorNotice message={error} /> : workspace && <>
         <div className="cluster"><span className="badge badge-outline">Casting</span></div>
         <dl className="kv"><dt>Last presentation</dt><dd>{laneTitle(workspace.active_output)}</dd><dt>Last updated</dt><dd><StudioDateTime value={workspace.updated_at} /></dd><dt>Logo on slides</dt><dd>{workspace.logo_asset_id ? (workspace.logo_placement === 'every_slide' ? 'Every slide' : 'Cover only') : 'No logo selected'}</dd></dl>
         {central && <div className="stack"><h3 className="panel-eyebrow">Presentations</h3>{series === null ? <p className="small muted">Presentation status is unavailable right now.</p> : ready.length ? <ul className="project-panel-series">{ready.map(item => <li key={item.id}><span className="badge badge-dot badge-ok">Ready</span><span>{item.title} v{item.latest_ready_version_no}</span>{item.latest_ready_version_id && <Link className="button button-small button-quiet" href={`/presentations/versions/${item.latest_ready_version_id}`}>Open</Link>}</li>)}</ul> : <p className="small muted">No ready presentation versions yet.</p>}</div>}
       </>}
-    {!planned && <Link className="button button-small project-overview-link" href={`/projects/${project.id}`}>Shared project overview<Icon name="arrow" /></Link>}
     <div className="stack"><h3 className="panel-eyebrow">Other presentation modules</h3><div className="cluster"><span className="badge badge-pending">Wardrobe · Planned</span><span className="badge badge-pending">Art direction · Planned</span><span className="badge badge-pending">Storyboard · Planned</span></div></div>
   </RightPanel>;
 }

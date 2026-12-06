@@ -9,6 +9,7 @@ import { Icon, type IconName } from './Icon';
 import { AppFrame, FrameSlotProvider, IconRail, TopBar, destinations, type FrameSlots } from './shell/Frame';
 import { ProjectList } from './ProjectList';
 import { ProjectOverview } from './ProjectOverview';
+import { PresentationStart } from './start/PresentationStart';
 import { SessionGate } from './SessionGate';
 import { SettingsView } from './SettingsView';
 import { WorkspaceView } from './WorkspaceView';
@@ -142,6 +143,7 @@ function ProjectRoute({ pathname, segments, isWorkspace, central, actor, storage
   if (pathname === '/home') return <HomeView actor={actor} />;
   if (pathname === '/projects') return <ProjectList actor={actor} onDirtyChange={onDirtyChange} />;
   if (segments[0] === 'projects' && segments.length === 2) return <ProjectOverview key={segments[1]} projectId={segments[1]} actor={actor} onDirtyChange={onDirtyChange} />;
+  if (segments[0] === 'projects' && segments[2] === 'start' && segments.length === 3) return <PresentationStart key={segments[1]} projectId={segments[1]} actor={actor} storageOrigin={storageOrigin} />;
   if (pathname === '/library/cast') return <CastLibraryView actor={actor} onDirtyChange={onDirtyChange} renderFacets={facets => <CastLibraryFacets {...facets} />} />;
   if (segments[0] === 'library' && segments[1] === 'cast' && segments.length === 3) return <CandidateDetailView key={segments[2]} candidateId={segments[2]} actor={actor} onDirtyChange={onDirtyChange} />;
   if (central && segments[0] === 'presentations' && segments[1] === 'series' && segments[3] === 'sharing' && segments.length === 4) return <ReviewSharingView seriesId={segments[2]} actor={actor} onDirtyChange={onDirtyChange} />;

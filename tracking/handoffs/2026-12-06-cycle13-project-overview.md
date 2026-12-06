@@ -1,0 +1,64 @@
+# Handoff — Cycle 13: project overview, "Open project", start steps, Claude prompts (2026-12-06)
+
+Branch `cycle13/project-overview`, worktree `D:/Everyone/Presentation/EPS-c13-overview`, from `cycle12/share-live-invite` 8cce8a95.
+Approved plan: `C:\Users\iway\.claude\plans\i-want-to-audit-validated-starlight-of-cde1b4d2-d23f-4700-aec2-3b381d192bb0.md`.
+Client-only: **no migration, no new domain operation, no API/MCP change.** Every step uses existing operations that Claude already has through MCP.
+
+## Owner decisions (2026-12-06)
+- The project details panel on /projects says **Open project** and goes to `/projects/:id`. A **double-click** on a folder opens the overview too; it no longer opens, or creates, the workspace. Papers still open their lane. The right-click bar keeps "Resume casting" for started projects.
+- **Overview redesign:**
+  - The left Project details panel is gone. The title is edited in place (click → input, Enter or blur saves, Esc cancels), and so is the client when one is linked. The project reference is in the ⋯ menu.
+  - A hero has the project's **folder**, which opens on arrival with the saved presentations as papers, beside a 2×2 of module tiles: Cast Presentation on, Art Direction, Wardrobe and Storyboard Planned.
+  - The presentations show as grid cards. A ready version shows a contact sheet of its saved frames.
+  - The members card follows.
+- **Members fix:** "End date" was white on white, because `.members-panel` did not remap the dark tokens. The panel now carries `paper-surface`. The select chevron is restored (`background-color` instead of the shorthand). Row tools show on hover or focus, and always on touch.
+- **Start steps** at `/projects/:id/start`, a full page (owner answer), with three methods and a "Start with" lane (Selection / Shortlist / Final):
+  - **Fully manual:** creates the workspace and opens it with `?open=brief`; the Brief & sources panel opens once.
+  - **Partial automated:** creates the workspace, then the breakdown (paste or upload) is read by the existing specs job. Reading progress is shown, and a failure is reported honestly with "Continue by hand". The roles step lists the roles read (RoleEditor, Add role, General requirements), then "Confirm and open the workspace".
+    - If the user leaves half way, the workspace and the roles read are kept (owner answer).
+  - **Claude:** a card for the Kylon channel, a copyable opening prompt filled with the project, and a "Cheat code prompts" button.
+    - The channel link comes from `NEXT_PUBLIC_CLAUDE_CHANNEL_URL` (https only). The owner gives the link later; until then the page says "Channel link not set up yet".
+- **Claude prompts panel:** 30 prompts in 7 categories (`components/claude-prompts/prompts.ts`), with search, category chips, tag chips and a copy button per card. `{project}`, `{projectId}` and `{client}` are filled from context.
+  - It opens from **? → Claude prompts** on any page and from the Claude step, filtered to "Start a presentation".
+  - It is an unmanaged SideSheet at shell level, so it has no minimize.
+
+## Files
+- **Changed:**
+  - `components/ProjectOverview.tsx` (rewritten)
+  - `ProjectList.tsx`
+  - `projects/ProjectFolder.tsx` (`size="hero"` and `open`)
+  - `members/ProjectMembers.tsx`
+  - `SpecsView.tsx` (`part="intake" | "review"`, `onProcessed`, `onJobStatus`)
+  - `SpecsProcessing.tsx` (`onStatus`, `loadLabel`)
+  - `slide-editor/WorkspaceEditor.tsx` (`?open=brief|people`)
+  - `StudioApp.tsx` (route)
+  - `onboarding/useOnboarding.tsx` (prompts state), `onboarding/HelpMenu.tsx`, `onboarding/WelcomeGuide.tsx`
+- **New:** `overview/EditableText.tsx`, `overview/OverviewPresentationCard.tsx`, `start/PresentationStart.tsx`, `claude-prompts/*`, `ui/CopyButton.tsx`.
+- **CSS:**
+  - New: `project-overview.css`, `presentation-start.css`, `claude-prompts.css`.
+  - Changed: `project-folders.css` (`.pf[data-open]` selectors) and `members.css`.
+  - Stale `.overview-*` and `.module-card*` rules were removed from `latest-a.css` and `pages-global.css`.
+- **Brand full stops** are `<span class="brand-stop" aria-hidden="true">.</span>`, not CSS `::after`. Generated content leaks into heading names, so for example "Members." would fail exact-name queries.
+- **Tests:**
+  - New: `tests/e2e/project-overview-start-ui.spec.ts`.
+  - Updated: `projects-folders.spec.ts` (Open project; double-click opens the overview), `global-pages-ui.spec.ts` and `project-create-ui.spec.ts`.
+- **Deviation from the plan:**
+  - The three planned e2e files are one spec file with six tests.
+  - `PresentationIndex` keeps its own series card. The overview card is a separate component, `OverviewPresentationCard`.
+
+## Evidence (local, synthetic fixture, Windows)
+- `npm run typecheck`: pass. ESLint (`apps/web/components` plus the touched specs): pass.
+- `npm run test:unit`: 703/704. The failure is `auth-sign-in.test.ts`, which imports CSS; it failed before this cycle.
+- e2e `project-overview-start-ui` 6/6, `projects-folders` all pass, `global-pages-ui` all pass, `project-invitations-ui` all pass.
+- `project-create-ui` 8/9. The failing test is `:192 folder selection… refused upload`, an old workspace upload flow that this cycle does not touch and that failed before it. On one run the axe check of the New project dialog caught a colour transition mid-animation; it passed on the rerun.
+- Wider run, also covering home-ui, source-intake-ui, file-source-intake-ui and casting-retirement-ui: the only failures are 13 tests in `casting-retirement-ui` (4) and `file-source-intake-ui` (9). The same 13 fail on the unmodified base 8cce8a95 (rerun with the changes stashed), so they were failing before this cycle.
+- Screenshots: `test-results/c13-*.png` (overview at 1280/1600/2560/390, start choose/reading/roles/claude, prompts panel). The test also checks that nothing scrolls sideways at those widths.
+- **Not verified:**
+  - Real breakdown reading through OpenAI. The fixture job is controlled, and the live extraction issue noted 2026-11-29 may still apply.
+  - The `?open=brief` sheet opening against a real workspace, which the e2e does not drive.
+  - Signed-in checks on a preview.
+
+## Next
+1. Owner review on a preview: stage with the recipe in memory (`stage-web.mjs`, `APP_BASE_URL`), slides preview only.
+2. When the owner gives the Kylon link, set `NEXT_PUBLIC_CLAUDE_CHANNEL_URL` as an env and build-env on the preview and staging.
+3. Signed-in check: folder click → Open project; double-click; inline rename; a new project through each start method; real breakdown reading.

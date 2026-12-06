@@ -59,11 +59,11 @@ export function ProjectMembers({ projectId, compact = false }: { projectId: stri
   }
 
   if (absent) return null;
-  if (!data) return <section className="members-panel" aria-labelledby={`${ids}-title`}><h2 id={`${ids}-title`} className="members-title">Members</h2>
+  if (!data) return <section className="members-panel paper-surface" aria-labelledby={`${ids}-title`}><h2 id={`${ids}-title`} className="members-title">Members</h2>
     {error ? <p className="members-unavailable" role="alert">{error} <button type="button" className="button button-small" onClick={reload}>Try again</button></p> : <Loading label="Loading members…" />}</section>;
-  return <section className={`members-panel${compact ? ' members-compact' : ''}`} aria-labelledby={`${ids}-title`} data-members-panel="">
+  return <section className={`members-panel paper-surface${compact ? ' members-compact' : ''}`} aria-labelledby={`${ids}-title`} data-members-panel="">
     <header className="members-head">
-      <div><h2 id={`${ids}-title`} className="members-title">Members</h2>
+      <div><h2 id={`${ids}-title`} className="members-title">Members<span className="brand-stop" aria-hidden="true">.</span></h2>
         <p className="small muted">{data.members.length} {data.members.length === 1 ? 'person has' : 'people have'} access{data.invitations.length ? ` · ${data.invitations.length} invited` : ''}</p></div>
       {data.can_manage && !inviting && <button type="button" className="button button-primary button-small" onClick={() => { setInviting(true); setRenewed(null); }}><Icon name="plus" />Invite people</button>}
     </header>
@@ -126,8 +126,8 @@ function MemberRow({ member, busy, onRole, onExpiry, onRevoke }: { member: Proje
         <select value={member.role} disabled={busy} onChange={event => onRole(event.target.value as MemberRole)}>
           {(['viewer', 'editor', 'manager'] as const).map(role => <option key={role} value={role}>{ROLE_LABEL[role]}</option>)}</select></label>
         : <span className="member-role-label">{ROLE_LABEL[member.role]}</span>}
-      {member.can_change_expiry && !editingEnd && <button type="button" className="button button-small" disabled={busy} onClick={() => setEditingEnd(true)}><Icon name="clock" />{member.status === 'expired' ? 'Extend' : 'End date'}</button>}
-      {member.can_revoke && <button type="button" className="icon-button icon-button-small" aria-label={`Remove ${member.name}`} disabled={busy} onClick={onRevoke}><Icon name="trash" /></button>}
+      {member.can_change_expiry && !editingEnd && <button type="button" className="button button-small button-quiet member-end" disabled={busy} onClick={() => setEditingEnd(true)}><Icon name="clock" />{member.status === 'expired' ? 'Extend' : 'End date'}</button>}
+      {member.can_revoke && <button type="button" className="icon-button icon-button-small member-remove" aria-label={`Remove ${member.name}`} disabled={busy} onClick={onRevoke}><Icon name="trash" /></button>}
     </div>
   </li>;
 }

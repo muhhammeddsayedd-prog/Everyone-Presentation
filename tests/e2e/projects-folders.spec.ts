@@ -115,12 +115,15 @@ test('projects are standalone folders; papers are the saved presentations and op
   await expect(spring.getByRole('link', { name: 'Open Kitchen hero cut v2 in the workspace' }))
     .toHaveAttribute('href', `/projects/${ids.spring}/casting/f4200000-0000-4000-8000-0000000000d1/shortlist`);
   await expect(spring.getByRole('link', { name: 'Open Final Cast in the workspace' })).toHaveAttribute('href', /\/final$/u);
-  // A click chooses the folder and shows its details; a double click opens its casting workspace.
+  // A click chooses the folder and shows its details, whose one action is "Open project" (owner 2026-12-06); a double
+  // click opens the project overview too, never the workspace (and never creates one).
   await page.getByRole('button', { name: 'Show details for Synthetic Autumn Film' }).click();
   await expect(page.getByRole('complementary').getByText('Synthetic South Client').first()).toBeVisible();
   await expect(folder(page, 'Synthetic Autumn Film')).toHaveAttribute('data-chosen', 'true');
+  await expect(page.getByRole('complementary').getByRole('link', { name: 'Open project Synthetic Autumn Film' })).toHaveAttribute('href', `/projects/${ids.autumn}`);
+  await expect(page.getByRole('complementary').getByText(/Resume casting|Start casting|Shared project overview/u)).toHaveCount(0);
   await page.getByRole('button', { name: 'Show details for Synthetic Autumn Film' }).dblclick();
-  await expect(page).toHaveURL(new RegExp(`/projects/${ids.autumn}/casting/f4200000-0000-4000-8000-0000000000d2/selection$`, 'u'));
+  await expect(page).toHaveURL(new RegExp(`/projects/${ids.autumn}$`, 'u'));
   expect(state.writes).toEqual([]); expect(state.errors).toEqual([]);
 });
 

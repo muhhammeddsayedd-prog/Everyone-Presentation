@@ -1,6 +1,6 @@
 {
   "pack_version": "1.0",
-  "updated_at": "2026-12-03",
+  "updated_at": "2026-12-06T12:00:00+00:00",
   "implementation_started": true,
   "current_milestone": "M07",
   "current_pilot": {
@@ -5334,7 +5334,8 @@
     "2026-12-05 cycle12/share-live-invite: Phase 2 person feedback + live link (m43/m44 local) done.",
     "2026-12-05 cycle12/share-live-invite: Phase 3 download anytime (m45 local) done.",
     "2026-12-05 cycle12/share-live-invite: Phase 4 invitations and Phase 5 fullscreen guest view merged (local only).",
-    "2026-12-05 cycle12 released to the live DB (history 92) and staging dpl_2S6pqLGG; signed-in checks pending."
+    "2026-12-05 cycle12 released to the live DB (history 92) and staging dpl_2S6pqLGG; signed-in checks pending.",
+    "2026-12-06 cycle13/project-overview: overview redesign, Open project, /projects/:id/start (manual, partial, Claude), Claude prompts panel; local and uncommitted, client only, implemented_unverified."
   ],
   "historical_checkpoint_before_production39": {
     "milestone": "M07",

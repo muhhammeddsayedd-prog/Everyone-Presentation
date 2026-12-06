@@ -42,6 +42,9 @@
 @import './styles/cast-library-cards.css';
 @import './styles/settings-page.css';
 @import './styles/project-folders.css';
+@import './styles/project-overview.css';
+@import './styles/presentation-start.css';
+@import './styles/claude-prompts.css';
 
 /* Everyone Film editorial template preview: a fixed 1920×1080 canvas scaled as one
    unit. Slide content lives in a Shadow DOM and is styled only by the template. */

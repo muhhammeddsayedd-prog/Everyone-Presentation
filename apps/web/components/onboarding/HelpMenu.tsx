@@ -9,12 +9,13 @@ import { TOUR_IDS, useOnboarding } from './useOnboarding';
 import { TourLayer } from './Tour';
 import { WelcomeGuide } from './WelcomeGuide';
 import { firstName } from '../home/format';
+import { ClaudePromptsPanel } from '../claude-prompts/ClaudePromptsPanel';
 
 const isWorkspace = (pathname: string) => /^\/projects\/[^/]+\/casting\/[^/]+\/[^/]+$/u.test(pathname);
 
 /** The ? in the top bar: replay the welcome guide or any tutorial, or start the guides over. */
 export function HelpMenu({ recent }: { recent: RecentWorkspace[] }) {
-  const { status, value, openWelcome, startTour, update } = useOnboarding();
+  const { status, value, openWelcome, startTour, update, openPrompts } = useOnboarding();
   const pathname = usePathname();
   const router = useRouter();
   const done = (id: keyof typeof TOURS) => Boolean(value?.tours[id]);
@@ -29,6 +30,7 @@ export function HelpMenu({ recent }: { recent: RecentWorkspace[] }) {
   const items: MenuItem[] = [
     { kind: 'label', label: 'Guides' },
     { label: 'Welcome guide', description: 'How the Studio works, in four steps', onSelect: openWelcome },
+    { label: 'Claude prompts', description: 'Ready prompts to build presentations with Claude', onSelect: () => openPrompts() },
     { kind: 'separator' }, { kind: 'label', label: 'Tutorials' }, ...tours,
     ...(status === 'ready' ? [{ kind: 'separator' } as MenuItem, { label: 'Start the guides over', description: 'Show the welcome guide, checklist and tutorials again', onSelect: () => { void update({ reset: true }); router.push('/home'); } }] : []),
   ];
@@ -37,8 +39,9 @@ export function HelpMenu({ recent }: { recent: RecentWorkspace[] }) {
 
 /** Shell-level: the welcome guide (from Home's first visit or the Help menu) and the running tutorial. */
 export function OnboardingLayer({ name }: { name: string }) {
-  const { value, welcomeOpen, closeWelcome, update } = useOnboarding();
+  const { value, welcomeOpen, closeWelcome, update, prompts, closePrompts } = useOnboarding();
   return <>
+    {prompts.open && <ClaudePromptsPanel key={`${prompts.category ?? 'all'}|${prompts.context.projectId ?? ''}`} category={prompts.category} context={prompts.context} onClose={closePrompts} />}
     {welcomeOpen && <WelcomeGuide name={firstName(name)} onClose={() => { closeWelcome(); if (value && !value.welcome_completed_at) void update({ welcome_completed: true }); }} />}
     <TourLayer />
   </>;

@@ -51,7 +51,7 @@ test('create a shared Casting project before starting any workspace', async ({ p
   await dialog.getByRole('button', { name: 'Create project', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/projects/${projectId}$`));
   await expect(page.getByRole('heading', { name: 'Synthetic new campaign', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Start casting', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Start cast presentation', exact: true }).first()).toHaveAttribute('href', `/projects/${projectId}/start`);
   await page.reload(); await expect(page.getByRole('heading', { name: 'Synthetic new campaign', exact: true })).toBeVisible();
   expect(state.writes).toHaveLength(1); expect(state.writes[0].body).toEqual({ name: 'Synthetic new campaign', presentation_type: 'casting' });
   expect(state.writes[0].key).toHaveLength(36); expect(state.mutations).toEqual(['/api/v1/projects']); expect(state.errors).toEqual([]);
@@ -73,6 +73,7 @@ test('planned project with permitted client saves an overview without a workspac
   const overviewAccessibility = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(overviewAccessibility.violations).toEqual([]);
   await expect(page.getByRole('button', { name: /Start casting|Generate/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Start cast presentation/ })).toHaveCount(0);
   expect(state.writes).toHaveLength(1); expect(state.writes[0].body).toEqual({ name: 'Synthetic wardrobe campaign', presentation_type: 'wardrobe', client_id: clientId });
   expect(state.mutations).toEqual(['/api/v1/projects']); expect(state.errors).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('planned-project-overview.png'), fullPage: true });

@@ -591,3 +591,26 @@ Owner spec pasted 2026-12-05 (after the post-build audit); plan approved the sam
 - **Overflow and missing media still block a file.** The worker renderer refuses overflowing text (`overflow_count === 0` in the hash-locked render proof). Download lists what blocks it ("2 texts do not fit…"). Other warnings never block.
 - **Content-hash reuse is in `eps_generate_version` (m46).** The UI's `package_presentation` and MCP's `generate_version` share it.
 - **"Changed since last download"** compares the lane's newest captured version with the workspace draft revision, and shows on the Share button and in the popup. Home and the project list stop showing the old workspace flag, which never cleared. A per-lane signal there needs the workspace summary to carry download revisions (follow-up).
+
+## 2026-12-06 Cycle 13 — Project overview, "Open project", start steps, Claude prompts (owner decisions)
+- The project details panel on /projects says **Open project** and goes to `/projects/:id`. A **double-click** on a folder opens the overview too; it no longer opens, or creates, the workspace. Papers still open their lane. The right-click bar keeps "Resume casting" for started projects.
+- **Overview redesign:**
+  - The left Project details panel is gone. The title is edited in place (click → input, Enter or blur saves, Esc cancels), and so is the client when one is linked. The project reference is in the ⋯ menu.
+  - A hero has the project's **folder**, which opens on arrival with the saved presentations as papers, beside a 2×2 of module tiles: Cast Presentation on, Art Direction, Wardrobe and Storyboard Planned.
+  - The presentations show as grid cards. A ready version shows a contact sheet of its saved frames.
+  - The members card follows.
+- **Members fix:** "End date" was white on white, because `.members-panel` did not remap the dark tokens. The panel now carries `paper-surface`. The select chevron is restored (`background-color` instead of the shorthand). Row tools show on hover or focus, and always on touch.
+- **Start steps** at `/projects/:id/start`, a full page (owner answer), with three methods and a "Start with" lane (Selection / Shortlist / Final):
+  - **Fully manual:** creates the workspace and opens it with `?open=brief`; the Brief & sources panel opens once.
+  - **Partial automated:** creates the workspace, then the breakdown (paste or upload) is read by the existing specs job. Reading progress is shown, and a failure is reported honestly with "Continue by hand". The roles step lists the roles read (RoleEditor, Add role, General requirements), then "Confirm and open the workspace".
+    - If the user leaves half way, the workspace and the roles read are kept (owner answer).
+  - **Claude:** a card for the Kylon channel, a copyable opening prompt filled with the project, and a "Cheat code prompts" button.
+    - The channel link comes from `NEXT_PUBLIC_CLAUDE_CHANNEL_URL` (https only). The owner gives the link later; until then the page says "Channel link not set up yet".
+- **Claude prompts panel:** 30 prompts in 7 categories (`components/claude-prompts/prompts.ts`), with search, category chips, tag chips and a copy button per card. `{project}`, `{projectId}` and `{client}` are filled from context.
+  - It opens from **? → Claude prompts** on any page and from the Claude step, filtered to "Start a presentation".
+  - It is an unmanaged SideSheet at shell level, so it has no minimize.
+
+**Implementation defaults**
+- Reading a breakdown needs the casting workspace, because specs live on it. The partial path creates it on the breakdown step and reuses an existing one: one casting workspace per project.
+- The prompt catalogue is static in the web app (`components/claude-prompts/prompts.ts`). Prompts ask Claude never to invent facts or images and to wait for confirmation before larger changes.
+- Brand full stops in headings are `aria-hidden` spans, so headings keep their plain accessible names.

@@ -52,7 +52,7 @@ export function WelcomeGuide({ name, onClose }: { name: string; onClose: (comple
     { kicker: 'Welcome', title: `Welcome to Presentation Studio, ${name}.`, body: 'Turn casting material into clear presentations your clients can review. Here is how it works, in under a minute.', visual: <StepWelcome name={name} /> },
     { kicker: 'How it works', title: 'From a brief to a shared presentation', body: 'Every presentation follows the same five steps. Missing facts and open slots are fine: the Studio shows them as Not provided and Pending, never invented.', visual: <StepFlow /> },
     { kicker: 'One cast, three presentations', title: 'Shortlist, Selection and Final', body: 'Place people once. The Shortlist shows everyone placed, the Selection the people you picked, and the Final only the picked Main and Backup.', visual: <StepLanes /> },
-    { kicker: 'Working with Claude', title: 'Claude can do it with you', body: 'Everything here is also available to Claude through the Studio connector, acting as you with your permissions and never more.', visual: <StepClaude /> },
+    { kicker: 'Working with Claude', title: 'Claude can do it with you', body: 'Everything here is also available to Claude through the Studio connector, acting as you with your permissions and never more. Ready prompts are under ? › Claude prompts.', visual: <StepClaude /> },
   ];
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState(1);

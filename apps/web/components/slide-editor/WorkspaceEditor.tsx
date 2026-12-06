@@ -70,6 +70,16 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
   // Side panels (owner 2026-12-04): several can be open, each can be minimized, and asking for one already open or
   // minimized brings that same panel back.
   const openSheet = (kind: 'people' | 'brief' | 'project') => sheets.open({ kind });
+  // The start steps (cycle 13) send a manual start here with ?open=brief: the Brief & sources panel opens once, ready
+  // for roles and requirements, and the parameter is dropped so a reload does not reopen it.
+  const ready = draft?.status === 'ready';
+  useEffect(() => {
+    if (!ready) return;
+    const url = new URL(window.location.href); const wanted = url.searchParams.get('open');
+    if (wanted !== 'brief' && wanted !== 'people') return;
+    url.searchParams.delete('open'); window.history.replaceState(window.history.state, '', url.toString());
+    sheets.open({ kind: wanted });
+  }, [ready, sheets]);
   const openProfile = (candidateId: string) => sheets.open({ kind: 'profile', id: candidateId, label: draft?.source?.candidates[candidateId]?.facts.name ?? undefined });
   const openRole = (roleId: string) => sheets.open({ kind: 'role', id: roleId });
   const [sharing, setSharing] = useState(false); const [showFeedback, setShowFeedback] = useState(true); const [downloading, setDownloading] = useState(false); const [members, setMembers] = useState(false);

@@ -48,7 +48,7 @@ test('projects: filter panel with loaded counts, cover cards and a closable deta
   await expect(list.getByRole('heading', { name: 'Synthetic Spring Campaign', exact: true })).toBeVisible();
   await list.getByRole('button', { name: 'Show details for Synthetic Autumn Film', exact: true }).click();
   const details = page.getByRole('complementary', { name: 'Synthetic Autumn Film' });
-  await expect(details.getByRole('button', { name: 'Open casting for Synthetic Autumn Film', exact: true })).toBeVisible();
+  await expect(details.getByRole('link', { name: 'Open project Synthetic Autumn Film', exact: true })).toBeVisible();
   await details.getByRole('button', { name: 'Close project details', exact: true }).click();
   await expect(details).toHaveCount(0);
   await filters.getByRole('button', { name: 'Not started', exact: true }).click();

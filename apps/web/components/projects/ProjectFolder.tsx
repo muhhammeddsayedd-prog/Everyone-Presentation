@@ -42,11 +42,12 @@ export function Highlight({ text, term }: { text: string; term: string }) {
 }
 
 export function ProjectFolder({ name, tab, client, status, count, color, papers, total, search = 'none', hits, term = '', size = 'card', kind = 'project',
-  emptyLabel = 'No presentations yet', onOpen, onKeyDown, openLabel, selected }: {
+  emptyLabel = 'No presentations yet', onOpen, onKeyDown, openLabel, selected, open = false }: {
   name: string; /** Text on the tab (the project or group name). */ tab: string; client: string | null; status: string; /** "3 presentations" */ count: string;
   color: FolderColor; papers: readonly FolderPaper[]; total: number;
   search?: FolderSearchState; /** Paper ids that match the search. */ hits?: ReadonlySet<string>; term?: string;
-  size?: 'card' | 'mini'; kind?: 'project' | 'group'; emptyLabel?: string;
+  size?: 'card' | 'mini' | 'hero'; kind?: 'project' | 'group'; emptyLabel?: string;
+  /** Keeps the flap open and the papers fanned (the project overview's hero folder). */ open?: boolean;
   /** When set, the flap is a button. Its clicks bubble to the folder card, which selects (Ctrl/Shift aware). */ onOpen?: () => void; onKeyDown?: (event: KeyboardEvent<HTMLButtonElement>) => void;
   openLabel?: string; selected?: boolean;
 }) {
@@ -55,7 +56,7 @@ export function ProjectFolder({ name, tab, client, status, count, color, papers,
   // Matching papers first, then the rest, three drawn.
   const ordered = hits?.size ? [...papers.filter(paper => hits.has(paper.id)), ...papers.filter(paper => !hits.has(paper.id))] : [...papers];
   const shown = ordered.slice(0, SHOWN); const more = Math.max(0, total - shown.length);
-  const interactive = size === 'card';
+  const interactive = size !== 'mini';
   const mark = search === 'match' ? term : '';
   function tilt(event: PointerEvent<HTMLDivElement>) {
     if (still || event.pointerType !== 'mouse' || !stage.current) return;
@@ -72,7 +73,7 @@ export function ProjectFolder({ name, tab, client, status, count, color, papers,
       <img className="pf-wordmark" src="/brand/everyone-logotype.svg" alt="" /></span>
     {papers.length === 0 && interactive && <span className="pf-empty">{emptyLabel}</span>}
   </span>;
-  return <div className={`pf pf-${size} pf-kind-${kind}`} data-color={color} data-search={search} data-selected={selected || undefined} data-empty={papers.length === 0 || undefined}>
+  return <div className={`pf pf-${size} pf-kind-${kind}`} data-color={color} data-search={search} data-selected={selected || undefined} data-empty={papers.length === 0 || undefined} data-open={open || undefined}>
     <div ref={stage} className="pf-stage" onPointerMove={tilt} onPointerLeave={untilt} style={{ '--pf-count': shown.length } as CSSProperties}>
       {/* The back and its tab are one outline (the stage is always 16:11, so the curves never stretch). */}
       <svg className="pf-back" viewBox="0 0 160 110" preserveAspectRatio="none" aria-hidden="true" focusable="false">

@@ -138,16 +138,16 @@
   .pf-empty { position: absolute; top: max(8px, 4.4cqw); right: max(10px, 5.2cqw); font-size: max(9px, 3cqw); color: var(--pf-soft); }
 
   /* Open: hover, keyboard focus inside, a chosen folder, or a search match. The flap tips forward and the papers fan up. */
-  .fc:hover .pf-front, .fc:focus-within .pf-front, .pf[data-search="match"] .pf-front { transform: rotateX(-18deg); box-shadow: 0 -1px 0 rgba(255, 255, 255, .35) inset, 0 -18px 30px -16px rgba(0, 0, 0, .6); }
-  .fc:hover .pf-more, .fc:focus-within .pf-more, .pf[data-search="match"] .pf-more { opacity: 1; }
-  .fc:hover .pf-paper, .fc:focus-within .pf-paper, .pf[data-search="match"] .pf-paper { --y: -32%; }
-  .fc:hover .pf-paper[data-i="0"], .fc:focus-within .pf-paper[data-i="0"], .pf[data-search="match"] .pf-paper[data-i="0"] { --x: -36%; --r: -10deg; --y: -22%; }
-  .fc:hover .pf-paper[data-i="1"], .fc:focus-within .pf-paper[data-i="1"], .pf[data-search="match"] .pf-paper[data-i="1"] { --x: 0%; --r: 0deg; --y: -36%; }
-  .fc:hover .pf-paper[data-i="2"], .fc:focus-within .pf-paper[data-i="2"], .pf[data-search="match"] .pf-paper[data-i="2"] { --x: 36%; --r: 10deg; --y: -22%; }
+  .fc:hover .pf-front, .fc:focus-within .pf-front, .pf[data-search="match"] .pf-front, .pf[data-open] .pf-front { transform: rotateX(-18deg); box-shadow: 0 -1px 0 rgba(255, 255, 255, .35) inset, 0 -18px 30px -16px rgba(0, 0, 0, .6); }
+  .fc:hover .pf-more, .fc:focus-within .pf-more, .pf[data-search="match"] .pf-more, .pf[data-open] .pf-more { opacity: 1; }
+  .fc:hover .pf-paper, .fc:focus-within .pf-paper, .pf[data-search="match"] .pf-paper, .pf[data-open] .pf-paper { --y: -32%; }
+  .fc:hover .pf-paper[data-i="0"], .fc:focus-within .pf-paper[data-i="0"], .pf[data-search="match"] .pf-paper[data-i="0"], .pf[data-open] .pf-paper[data-i="0"] { --x: -36%; --r: -10deg; --y: -22%; }
+  .fc:hover .pf-paper[data-i="1"], .fc:focus-within .pf-paper[data-i="1"], .pf[data-search="match"] .pf-paper[data-i="1"], .pf[data-open] .pf-paper[data-i="1"] { --x: 0%; --r: 0deg; --y: -36%; }
+  .fc:hover .pf-paper[data-i="2"], .fc:focus-within .pf-paper[data-i="2"], .pf[data-search="match"] .pf-paper[data-i="2"], .pf[data-open] .pf-paper[data-i="2"] { --x: 36%; --r: 10deg; --y: -22%; }
   .pf-paper[data-of="1"][data-i="0"] { --x: 0%; }
-  .fc:hover .pf-paper[data-of="1"], .fc:focus-within .pf-paper[data-of="1"], .pf[data-search="match"] .pf-paper[data-of="1"] { --x: 0%; --r: -2deg; }
-  .fc:hover .pf-paper[data-of="2"][data-i="1"], .fc:focus-within .pf-paper[data-of="2"][data-i="1"], .pf[data-search="match"] .pf-paper[data-of="2"][data-i="1"] { --x: 22%; --r: 7deg; --y: -26%; }
-  .fc:hover .pf-paper[data-of="2"][data-i="0"], .fc:focus-within .pf-paper[data-of="2"][data-i="0"], .pf[data-search="match"] .pf-paper[data-of="2"][data-i="0"] { --x: -22%; --r: -7deg; }
+  .fc:hover .pf-paper[data-of="1"], .fc:focus-within .pf-paper[data-of="1"], .pf[data-search="match"] .pf-paper[data-of="1"], .pf[data-open] .pf-paper[data-of="1"] { --x: 0%; --r: -2deg; }
+  .fc:hover .pf-paper[data-of="2"][data-i="1"], .fc:focus-within .pf-paper[data-of="2"][data-i="1"], .pf[data-search="match"] .pf-paper[data-of="2"][data-i="1"], .pf[data-open] .pf-paper[data-of="2"][data-i="1"] { --x: 22%; --r: 7deg; --y: -26%; }
+  .fc:hover .pf-paper[data-of="2"][data-i="0"], .fc:focus-within .pf-paper[data-of="2"][data-i="0"], .pf[data-search="match"] .pf-paper[data-of="2"][data-i="0"], .pf[data-open] .pf-paper[data-of="2"][data-i="0"] { --x: -22%; --r: -7deg; }
   /* Magnet: the paper under the pointer (or focused) lifts above its neighbours. */
   .pf-paper:hover, .pf-paper:focus-within { --lift: 12%; z-index: 2; }
   /* Search: matching papers rise higher and point up. */
