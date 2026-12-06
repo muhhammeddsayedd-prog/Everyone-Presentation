@@ -180,8 +180,9 @@ export function createMcpResourceGate(config: McpOAuthConfig, dependencies: Reso
       if (url !== config.jwksUrl) throw new Error('Unapproved key destination.');
       return publicJson(config.jwksUrl, dependencies.fetch ?? fetch, options.signal);
     } });
-  return async (request: Request): Promise<AuthInfo | Response> => {
-    const observe = (value: StageObservation) => observeMcpAuthorizationStage(dependencies.authorizationTrace, value);
+  // The trace is per request; the gate (and its JWKS cache) is meant to live for the process.
+  return async (request: Request, authorizationTrace: McpAuthorizationTraceOptions | undefined = dependencies.authorizationTrace): Promise<AuthInfo | Response> => {
+    const observe = (value: StageObservation) => observeMcpAuthorizationStage(authorizationTrace, value);
     const denied = boundary(request, config);
     if (denied) { observe({ stage: 'boundary', result: 'denied', status: denied.status,
       reason: denied.status === 403 ? 'origin_mismatch' : 'credentials_in_query' }); return denied; }
@@ -253,7 +254,7 @@ export function createMcpResourceGate(config: McpOAuthConfig, dependencies: Reso
     const extra = result.extra!;
     identities.set(result, Object.freeze({ principalId: extra.principalId as string, sessionId: extra.sessionId as string,
       clientId: result.clientId, capabilities: extra.capabilities as readonly string[] }));
-    observeVerifiedToken(dependencies.authorizationTrace?.traceId, dependencies.verifiedTokenLog, verifiedToken);
+    observeVerifiedToken(authorizationTrace?.traceId, dependencies.verifiedTokenLog, verifiedToken);
     return result;
   };
 }
