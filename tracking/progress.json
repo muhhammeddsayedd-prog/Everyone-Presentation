@@ -4524,7 +4524,27 @@
         "Worker: owned40 full phase/concurrency proof passed; compatible new daemon artifact, forward release and production startup/journeys pending. Native3d reuse graph exact.",
         "Intake: 32k Samsung diagnostic validated and bounded production adapter implemented/1011 checks passed, but production release/job retry and logo completion pending.",
         "AT069 retains earlier automatic-review rejection reason only blocked by policy; do not replay or substitute an equivalent transport."
-      ]
+      ],
+      "mcp_journey_layer": {
+        "plan": "docs/mcp-journey-layer-plan.md",
+        "branch": "cycle13/mcp-journey",
+        "phase0": {
+          "status": "implemented_local",
+          "commits": [
+            "7b2b3b3c",
+            "b57c2ff6",
+            "52002956",
+            "7f49d846"
+          ],
+          "tests": "unit 741/741; contracts 13/13; jobs 19/19; integrations 95/96 (pre-existing specs SDK timeout test); worker 320 + 8 skipped; central 230/230; tsc clean; parity PASS 150 tools incl. routing",
+          "measured_toolset": {
+            "tools": 150,
+            "kb": 575.1,
+            "estimated_tokens": 163596
+          }
+        },
+        "next": "Phase 1 production catch-up (m52, schema level, deploy, live tools/list diff) needs owner approval."
+      }
     }
   ],
   "release_gates": {

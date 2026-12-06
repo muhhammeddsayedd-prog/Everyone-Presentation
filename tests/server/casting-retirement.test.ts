@@ -28,7 +28,8 @@ function fixture() {
       if (url.pathname.endsWith('/roles')) data = roles;
       else if (url.pathname.endsWith('/candidates')) data = pool;
       else if (url.pathname.endsWith('/assignments')) {
-        assert.equal(url.searchParams.get('output_type'), 'selection');
+        // Since m39 the Shortlist lane holds every active assignment; the preview must read all of them.
+        assert.equal(url.searchParams.get('output_type'), 'shortlist');
         data = url.searchParams.get('cursor') ? assignments.slice(1) : assignments.slice(0, 1);
         page.next_cursor = url.searchParams.get('cursor') ? null : 'next-assignment-page';
       } else data = slots.filter(slot => url.pathname.includes('/' + slot.role_id + '/'));
@@ -38,7 +39,7 @@ function fixture() {
   return { read, paths, workspace, roles, slots, pool, assignments, workspaceReads: () => workspaceReads, alter: (callback: typeof alter) => { alter = callback; } };
 }
 
-test('retirement preview reads every Selection page and shows this participation independently across roles', async () => {
+test('retirement preview reads every Shortlist page and shows this participation independently across roles', async () => {
   const h = fixture(); const result = await readCastingRetirementPreview('workspace', { kind: 'workspace_candidate', id: 'person', row_version: 3 }, new AbortController().signal, h.read);
   assert.deepEqual(result.choices.map(row => [row.assignment_id, row.role, row.slot, row.position, row.shortlisted]),
     [['a1', 'Father', 'Father 1', 'main', true], ['a2', 'Manager', 'Manager 1', 'option', false]]);

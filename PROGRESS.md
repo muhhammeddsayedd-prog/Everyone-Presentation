@@ -1,5 +1,10 @@
 # Everyone Presentation Studio - current English-output rollout
 
+## Cycle 13 — MCP journey layer, phase 0: safety net (2026-12-06, branch cycle13/mcp-journey)
+- Status: implemented_local (not pushed, not deployed). Plan approved: docs/mcp-journey-layer-plan.md. Commits 7b2b3b3c, b57c2ff6, 52002956, 7f49d846 and the tracking commit.
+- Evidence: every tool through the official MCP client (150; 148 reach a service, 2 answered by the handler); parity PASS incl. routing; unit 741/741 (the auth-sign-in failure is fixed by the CSS hook); contracts 13/13; jobs 19/19; integrations 95/96 (pre-existing); worker 320 + 8 skipped; central 230/230; tsc clean. The e2e casting-retirement and role-order specs fail identically on the untouched base (stale fixture).
+- Next: phase 1 production catch-up (owner approval). Handoff: tracking/handoffs/2026-12-06-cycle13-mcp-journey-phase0.md.
+
 ## Cycle 13 — Top bar Projects · Home · Library, Library hub, account menu, Profile page (2026-12-06, cycle13/topbar-profile → cycle13/project-overview d6df74e4)
 - Status: **released 2026-12-06 (owner approved): m51 live (history 95); slides preview dpl_GY16ZCG3 (rollback pilot-nws4b16yn), staging dpl_HMoS1DUY (rollback pilot-rhnqvwxya)**. Signed-in checks pending.
 - Evidence: tsc and lint clean; parity 151; unit 720/721 (auth-sign-in pre-existing); contracts 13/13; m51 replica 29/29; e2e frame-ui 6/6, library-hub 2/2, profile-ui 3/3.
