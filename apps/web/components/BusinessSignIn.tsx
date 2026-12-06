@@ -25,23 +25,37 @@ function GoogleMark() {
  * Google authorize URL; the callback sets the session cookies.
  */
 export function BusinessSignIn() {
+  const [leaving, setLeaving] = useState(false);
+  return <SignInStage stateKey="sign-in" labelledBy="session-title" busy={leaving}>
+    <GoogleSignInBody onLeaving={setLeaving} />
+  </SignInStage>;
+}
+
+export const BRAND_GRADIENT = ['#00cd6d', '#b8f2d3', '#ffffff', '#00cd6d'];
+
+/** The sign-in box's contents (title, Google button, status), shared by the app sign-in and Claude's connection page.
+ * `next` is an allowlisted same-origin path the callback returns to (lib/auth-next). */
+export function GoogleSignInBody({ next, sub = 'Use your everyone.film Google account.', onLeaving }: {
+  next?: string; sub?: string; onLeaving?: (leaving: boolean) => void;
+}) {
   // React uses the same empty snapshot on the server and during hydration.
   const callbackCode = useSyncExternalStore(subscribeToLocationChange, callbackFailure, noServerCallbackFailure);
   const [leaving, setLeaving] = useState(false);
   const [requestError, setError] = useState<string | null>(null);
   const error = requestError ?? CALLBACK_MESSAGES[callbackCode] ?? '';
+  function leave(value: boolean) { setLeaving(value); onLeaving?.(value); }
   async function google() {
     if (leaving) return;
-    setLeaving(true); setError('');
+    leave(true); setError('');
     try {
-      const { data } = await api<{ url: string }>('/api/auth/google', mutation('POST', {}));
+      const { data } = await api<{ url: string }>('/api/auth/google', mutation('POST', next ? { next } : {}));
       if (!data?.url?.startsWith('https://')) throw new Error('Google sign-in could not be started.');
       window.location.assign(data.url);
-    } catch (reason) { setError(errorMessage(reason)); setLeaving(false); }
+    } catch (reason) { setError(errorMessage(reason)); leave(false); }
   }
-  return <SignInStage stateKey="sign-in" labelledBy="session-title" busy={leaving}>
-    <h1 id="session-title" className="si-title">Sign in to <GradientText colors={['#00cd6d', '#b8f2d3', '#ffffff', '#00cd6d']} animationSpeed={6}>Everyone</GradientText> Presentation Studio</h1>
-    <p className="si-sub">Use your everyone.film Google account.</p>
+  return <>
+    <h1 id="session-title" className="si-title">Sign in to <GradientText colors={BRAND_GRADIENT} animationSpeed={6}>Everyone</GradientText> Presentation Studio</h1>
+    <p className="si-sub">{sub}</p>
     {error && <p className="si-error" id="session-error" role="alert">{error}</p>}
     <GlareHover className="si-google-wrap" width="100%" borderRadius="999px" glareColor="#00cd6d" glareOpacity={0.55} glareSize={45}
       blendMode="multiply" rimGlint={false} intro>
@@ -49,5 +63,5 @@ export function BusinessSignIn() {
         onClick={() => void google()}><GoogleMark />{leaving ? 'Opening Google…' : 'Continue with Google'}</button>
     </GlareHover>
     {leaving && <p className="si-status" role="status" aria-live="polite"><span className="si-spin" aria-hidden="true" />Checking your details…</p>}
-  </SignInStage>;
+  </>;
 }
