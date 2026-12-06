@@ -47,7 +47,7 @@ const BASE_SHORTCUTS: Shortcut[] = [{ keys: '← →  ·  PgUp PgDn', does: 'Pre
  * save status. It fills the window under the phases bar. Modes decide what can be clicked and what sits below the slide;
  * the slide itself is always the registered template's markup. */
 export function SlideEditor({ modeLabel, heading, layer, railFooter, badge, drop, hint, aside, center, tools, shortcuts = [] }: {
-  modeLabel: string; layer?: (context: LayerContext) => ReactNode; railFooter?: ReactNode;
+  modeLabel: string; layer?: (context: LayerContext) => ReactNode; railFooter?: ReactNode | ((collapsed: boolean) => ReactNode);
   /** The page heading (the project name), kept for screen readers now that the header band is gone. */
   heading?: string;
   badge?: (page: StagePage) => string | undefined; drop?: RailDrop;
@@ -103,7 +103,7 @@ export function SlideEditor({ modeLabel, heading, layer, railFooter, badge, drop
   const people = page ? peopleOn(page) : 0;
   return <section ref={root} className="slide-editor" data-enter="" data-rail={collapsed ? 'collapsed' : 'open'} data-side={aside ? (sideCollapsed ? 'collapsed' : 'open') : undefined} aria-label={`${modeLabel} · slides`}>
     {heading && <h1 className="sr-only">{heading}</h1>}
-    <SlideRail deck={deck} rendered={rendered} current={index} onPick={n => { go(n); setView('slide'); }} badge={badge} drop={drop} footer={railFooter} collapsed={collapsed} organizer={organizer} onOpen={goTo} />
+    <SlideRail deck={deck} rendered={rendered} current={index} onPick={n => { go(n); setView('slide'); }} badge={badge} drop={drop} footer={typeof railFooter === 'function' ? railFooter(collapsed) : collapsed ? null : railFooter} collapsed={collapsed} organizer={organizer} onOpen={goTo} />
     <div className="se-main" data-view={view}>
       <header className="se-bar" data-center={center ? '' : undefined}>
         <div className="se-bar-start">
@@ -294,7 +294,7 @@ function SlideRail({ deck, rendered, current, onPick, badge, drop, footer, colla
       </li>;
     })}</ol>
     {many && !collapsed && <div className="se-dock se-dock-rail"><SlideActionBar docked title={organizer.title} actions={organizer.actions()} /></div>}
-    {!collapsed && footer}</nav>;
+    {footer}</nav>;
 }
 function useDropTarget(page: StagePage, drop?: RailDrop) {
   const [over, setOver] = useState(false); const accepts = drop?.accepts(page) ?? false;

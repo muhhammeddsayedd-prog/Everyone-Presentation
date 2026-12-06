@@ -42,6 +42,29 @@ test('move a role later in the deck from its slide', async ({ page }) => {
   await expect.poll(() => model.writes.find(write => write.method === 'PUT' && write.path.endsWith('/order'))?.body.role_ids).toEqual([R2, R1]);
 });
 
+test('a project with no roles is not a dead slide: the start card adds the first role, and the collapsed strip keeps +', async ({ page }) => {
+  const model = await studio(page);
+  // A new manual project: no roles and nobody placed until the first role is added.
+  let empty = true;
+  await page.route(`**/api/v1/workspaces/${W}/roles*`, route => empty && route.request().method() === 'GET' ? route.fulfill({ json: { request_id: 'synthetic-c11', data: [], page: { next_cursor: null } } }) : route.fallback());
+  await page.route(`**/api/v1/workspaces/${W}/assignments*`, route => empty && route.request().method() === 'GET' ? route.fulfill({ json: { request_id: 'synthetic-c11', data: [], page: { next_cursor: null } } }) : route.fallback());
+  page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith(`/workspaces/${W}/roles`)) empty = false; });
+  await page.goto(specs); await page.getByRole('navigation', { name: 'Slides' }).getByRole('button', { name: /Slide 2 of/ }).first().click();
+  const start = page.getByRole('group', { name: 'Start the presentation' });
+  await expect(start).toBeVisible();
+  await expect(start.getByRole('button', { name: 'Read roles from a brief' })).toBeEnabled();
+  // Collapsing the strip keeps a way to add a role.
+  await page.getByRole('button', { name: 'Hide the slide strip' }).click();
+  await expect(page.getByRole('navigation', { name: 'Slides' }).getByRole('button', { name: 'Add a role' })).toBeVisible();
+  await page.getByRole('button', { name: 'Show the slide strip' }).click();
+  await start.getByRole('button', { name: 'Add a role' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a role' });
+  await dialog.getByLabel('Role name').fill('Neighbour'); await dialog.getByRole('button', { name: 'Add role' }).click();
+  await expect(page.getByRole('navigation', { name: 'Slides' }).getByRole('button', { name: /Neighbour/ }).first()).toBeVisible();
+  expect(model.roles.some(role => role.name === 'Neighbour')).toBe(true);
+  expect(model.errors).toEqual([]);
+});
+
 test('+ Role adds a role with its slides at the end', async ({ page }) => {
   const model = await studio(page); await page.goto(specs);
   await page.getByRole('navigation', { name: 'Slides' }).getByRole('button', { name: 'Role', exact: true }).click();

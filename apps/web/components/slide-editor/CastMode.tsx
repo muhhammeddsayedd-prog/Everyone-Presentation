@@ -439,8 +439,8 @@ export function PeopleTray({ page, pages = [], goTo, context, onPeople, collapse
         <FitBadge view={view} />
         {slot ? <button type="button" className="se-tray-add" disabled={commands.busy || !commands.canWrite} aria-label={`Add here: ${name} to ${slot.label}`}
           onClick={() => void addHere(item.id, name, view)}><Icon name="plus" />Add here</button>
-          : <button type="button" className="se-tray-add" disabled={!commands.canWrite || !slotPages.length} aria-expanded={choosing === item.id}
-            aria-label={`Add to… a slot: ${name}`} title={slotPages.length ? 'Choose the slot to add them to' : 'Add a role first: there is no slot yet'}
+          : slotPages.length > 0 && <button type="button" className="se-tray-add" disabled={!commands.canWrite} aria-expanded={choosing === item.id}
+            aria-label={`Add to… a slot: ${name}`} title="Choose the slot to add them to"
             onClick={() => setChoosing(choosing === item.id ? null : item.id)}><Icon name="plus" />Add to…</button>}
         {!slot && choosing === item.id && <ul className="se-tray-slots" aria-label={`Slots for ${name}`}>{slotPages.map(target => {
           const here = source.assignments.some(row => row.slot_id === target.slot.id && row.workspace_candidate_id === item.id);
