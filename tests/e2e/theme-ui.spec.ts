@@ -117,7 +117,7 @@ test('the Profile page Appearance choice switches and saves the same theme', asy
 test('light grows out of the toggle and contracts back into it on the way to dark', async ({ page }) => {
   await mock(page);
   await page.goto('/projects');
-  const reveal = (name: string) => page.evaluate(async label => {
+  const reveal = async (name: string) => { await expect(page.getByRole('button', { name, exact: true })).toBeVisible(); return page.evaluate(async label => {
     const button = document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
     if (!button) throw new Error(`no ${label} button`);
     button.click();
@@ -127,7 +127,7 @@ test('light grows out of the toggle and contracts back into it on the way to dar
       .filter(animation => String((animation as CSSAnimation).animationName ?? '') === 'theme-reveal')
       .map(animation => ({ pseudo: (animation.effect as KeyframeEffect | null)?.pseudoElement ?? null, direction: (animation.effect as KeyframeEffect | null)?.getTiming().direction ?? null }));
     return { direction, animated };
-  }, name);
+  }, name); };
   const toLight = await reveal('Switch to light mode');
   expect(toLight).toEqual({ direction: 'expand', animated: [{ pseudo: '::view-transition-new(root)', direction: 'normal' }] });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
