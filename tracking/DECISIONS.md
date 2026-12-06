@@ -639,3 +639,8 @@ Owner spec pasted 2026-12-05 (after the post-build audit); plan approved the sam
 - Output checking: strict in tests and CI; lenient in production builds (drift is logged and the data returned with `_meta.eps/contract_warning`), except when an id, `*_id`, `row_version` or `draft_revision` is wrong, which still fails. `MCP_OUTPUT_CHECK=strict|lenient` overrides.
 - Annotation policy: `destructiveHint` marks deletes, revokes, archives and overwrites of shared central records (so `update_project` stays destructive). Reversible edits fenced by `row_version` (hold link, hide slides) are not destructive. `get_candidate_facets` is a POST query that changes nothing, so it stays read-only. The audit's three annotation items are therefore unchanged.
 - Correction to the audit: `reorder_workspace` in `specs-http.ts` is not dead code. It serves the tool when the casting service is not composed (covered by `casting-mcp.test.ts`).
+
+## 2026-12-06 Cycle 13 — MCP journey layer, phase 1
+- Production is promoted from the 2026-11-04 build to the cycle 13 line (folder-invite plus MCP phase 0/1), as approved by the owner ("all of it").
+- m52 was applied after m54, out of version order. Deploy parity therefore asks the database which required versions are missing (m55 `eps_schema_level`) rather than comparing "latest".
+- Finding: MCP clients cache a tool's outputSchema. A top-level `additionalProperties: false` turns an additive field (here the `server` block of get_capabilities) into a client-side validation error until the client re-lists tools. Journey tools (phase 3) therefore allow additive fields in their output envelopes, and contract changes to existing tools are listed in release notes so connectors can be refreshed.

@@ -4543,7 +4543,17 @@
             "estimated_tokens": 163596
           }
         },
-        "next": "Phase 1 production catch-up (m52, schema level, deploy, live tools/list diff) needs owner approval."
+        "next": "Phase 2: claude.ai connector client.",
+        "phase1": {
+          "status": "released",
+          "db": {
+            "m52": "live history 98",
+            "m55": "live history 99 latest 20261206190000"
+          },
+          "production": "dpl_5oJTgiRFvW1JDQEQSzmaM3iHnfUh (rollback pilot-5s9r8lrqz = 2026-11-04 build)",
+          "staging": "dpl_2usdHUtx93S255ncFNFwLRwjWwRX (rollback pilot-lgpje7g0i)",
+          "live_tools_diff": "pending owner-run tools/check_live_mcp.mts with a token"
+        }
       }
     }
   ],
