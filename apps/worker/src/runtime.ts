@@ -125,6 +125,9 @@ export async function processNextSpecsStage(gateway: StageRuntimeGateway, router
 }
 export interface SpecsWorkerOptions extends RuntimeOptions {
   pollMs?: number; recoverMs?: number; notice?: (event: WorkerNotice) => void;
+  /** Independent claim loops in this process (1–4, default 1). SQL leases already make each stage single-owner, so a
+   * long stage (a two-minute specs reading) no longer holds every other job in the queue (cycle 13). */
+  concurrency?: number;
   /** Offline scheduler seam only, not an arbitrary runtime command. */
   sleep?: (milliseconds: number, signal?: AbortSignal) => Promise<void>;
   clock?: () => number;
@@ -135,23 +138,31 @@ function delay(milliseconds: number, signal?: AbortSignal): Promise<void> {
     const timer = setTimeout(finish, milliseconds); signal?.addEventListener('abort', finish, { once: true });
   });
 }
-/** One bounded serial worker. Durable SQL owns retry delays, attempts and stage
- * order. No provider retry, user impersonation, test transport or HTTP listener. */
+/** A bounded worker of `concurrency` serial loops. Durable SQL owns retry delays, attempts, stage order and the one
+ * live lease per stage. No provider retry, user impersonation, test transport or HTTP listener. */
 export async function runSpecsWorker(gateway: StageRuntimeGateway, router: SpecsStageRouter, options: SpecsWorkerOptions): Promise<void> {
-  const poll = options.pollMs ?? 3000; const recovery = options.recoverMs ?? 30_000;
+  const poll = options.pollMs ?? 3000; const recovery = options.recoverMs ?? 30_000; const lanes = options.concurrency ?? 1;
   if (!Number.isSafeInteger(poll) || poll < 100 || poll > 60_000 || !Number.isSafeInteger(recovery) || recovery < 1000 || recovery > 300_000
+    || !Number.isSafeInteger(lanes) || lanes < 1 || lanes > 4
     || !options.openAI.apiKey.trim() || !options.openAI.model.trim()) invalid();
   const clock = options.clock ?? Date.now; let recoverAt = 0;
   const notify = (value: WorkerNotice) => { try { options.notice?.(value); } catch { /* Operator sink cannot change durable work. */ } };
-  try { while (!options.signal?.aborted) {
-    if (clock() >= recoverAt) {
+  // One failing loop stops the others, so the process exits as one unit as before.
+  const stop = new AbortController();
+  const forward = () => stop.abort(); options.signal?.addEventListener('abort', forward, { once: true }); if (options.signal?.aborted) stop.abort();
+  const laneOptions: SpecsWorkerOptions = { ...options, signal: stop.signal };
+  const loop = async (lane: number) => { while (!stop.signal.aborted) {
+    // Recovery is periodic housekeeping; only the first loop runs it.
+    if (lane === 0 && clock() >= recoverAt) {
       try { const value = await bounded(signal => gateway.recover(25, signal), options);
         if (!object(value) || !Number.isSafeInteger(value.recovered) || (value.recovered as number) < 0) invalid();
         notify({ event: 'recovery_completed' });
       } catch (error) { notify({ event: 'recovery_unconfirmed', code: safeCode(error), ...specsRuntimeFailureDiagnostics(error) }); }
       recoverAt = clock() + recovery;
     }
-    const result = await processNextSpecsStage(gateway, router, options); if (result.event !== 'idle') notify(result);
-    if (result.event !== 'stage_callback_committed') await (options.sleep ?? delay)(poll, options.signal);
-  } } finally { await gateway.close?.(); }
+    const result = await processNextSpecsStage(gateway, router, laneOptions); if (result.event !== 'idle') notify(result);
+    if (result.event !== 'stage_callback_committed') await (options.sleep ?? delay)(poll, stop.signal);
+  } };
+  try { await Promise.all(Array.from({ length: lanes }, (_value, lane) => loop(lane).catch(error => { stop.abort(); throw error; }))); }
+  finally { options.signal?.removeEventListener('abort', forward); await gateway.close?.(); }
 }

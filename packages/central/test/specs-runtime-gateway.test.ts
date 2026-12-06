@@ -64,7 +64,7 @@ test('factory pins normal SDK TLS, target and narrow role verification before re
   const config = f.configuration()!;
   assert.equal(config.host, env.EPS_SPECS_PG_HOST); assert.equal(config.port, 5432);
   assert.equal(config.user, 'eps_specs_runtime.pyibofyctwnqpvktepse'); assert.equal(config.database, 'postgres');
-  assert.equal(config.connectionString, undefined); assert.equal(config.max, 2); assert.equal(config.pipeline, false);
+  assert.equal(config.connectionString, undefined); assert.equal(config.max, 4); assert.equal(config.pipeline, false);
   assert.deepEqual(config.ssl, { ca: rootCertificates[0], rejectUnauthorized: true, servername: env.EPS_SPECS_PG_HOST, minVersion: 'TLSv1.2' });
   assert.equal(config.enableChannelBinding, true); assert.equal(config.sslnegotiation, 'postgres');
   assert.equal(config.connectionTimeoutMillis,3000);assert.equal(config.idleTimeoutMillis,30000);

@@ -8,6 +8,7 @@ import { api, errorMessage, mutation, type Actor, type Project, type Workspace }
 import { ErrorNotice, Loading } from '../Feedback';
 import { Icon, type IconName } from '../Icon';
 import { SpecsView } from '../SpecsView';
+import { BreakdownUpload } from './BreakdownUpload';
 import { CopyButton } from '../ui/CopyButton';
 import { useOnboarding } from '../onboarding/useOnboarding';
 import { claudeChannelUrl } from '../claude-prompts/channel';
@@ -49,7 +50,6 @@ export function PresentationStart({ projectId, actor, storageOrigin }: { project
   const [project, setProject] = useState<Project | null>(null);
   const [error, setError] = useState(''); const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState<Method | null>(null);
-  const [jobStatus, setJobStatus] = useState<string | null>(null);
   const canWrite = actor.capabilities?.includes('workspaces.write') === true;
   const base = `/projects/${encodeURIComponent(projectId)}`;
   const href = useCallback((next: Step, nextLane: Lane = lane) => `${base}/start?step=${next}${nextLane !== 'selection' ? `&lane=${nextLane}` : ''}`, [base, lane]);
@@ -85,6 +85,7 @@ export function PresentationStart({ projectId, actor, storageOrigin }: { project
     router.push(href(method === 'partial' ? 'breakdown' : 'claude'));
   }
 
+  const goRoles = useCallback(() => router.push(href('roles')), [router, href]);
   if (!project) return error ? <ErrorNotice message={error} retry={() => setRefresh(value => value + 1)} /> : <Loading label="Loading project…" />;
   const flow: Step[] = step === 'claude' ? ['choose', 'claude'] : ['choose', 'breakdown', 'roles'];
   const at = Math.max(0, flow.indexOf(step));
@@ -121,7 +122,7 @@ export function PresentationStart({ projectId, actor, storageOrigin }: { project
         </>}
 
         {step === 'breakdown' && <Breakdown project={project} canWrite={canWrite} actor={actor} storageOrigin={storageOrigin} ensureWorkspace={ensureWorkspace}
-          jobStatus={jobStatus} onJobStatus={setJobStatus} onRoles={() => router.push(href('roles'))} onBack={() => router.push(href('choose'))}
+          onRoles={goRoles} onBack={() => router.push(href('choose'))}
           onManual={async () => { const workspace = await ensureWorkspace(); router.push(`${base}/casting/${encodeURIComponent(workspace.id)}/${lane}?open=brief`); }} />}
 
         {step === 'roles' && (project.casting_workspace_id ? <>
@@ -138,9 +139,9 @@ export function PresentationStart({ projectId, actor, storageOrigin }: { project
   </div>;
 }
 
-function Breakdown({ project, canWrite, actor, storageOrigin, ensureWorkspace, jobStatus, onJobStatus, onRoles, onBack, onManual }: {
+function Breakdown({ project, canWrite, actor, storageOrigin, ensureWorkspace, onRoles, onBack, onManual }: {
   project: Project; canWrite: boolean; actor: Actor; storageOrigin?: string; ensureWorkspace: () => Promise<Workspace>;
-  jobStatus: string | null; onJobStatus: (status: string | null) => void; onRoles: () => void; onBack: () => void; onManual: () => Promise<void>;
+  onRoles: () => void; onBack: () => void; onManual: () => Promise<void>;
 }) {
   const [workspaceId, setWorkspaceId] = useState<string | null>(project.casting_workspace_id);
   const [error, setError] = useState(''); const [attempt, setAttempt] = useState(0);
@@ -150,27 +151,15 @@ function Breakdown({ project, canWrite, actor, storageOrigin, ensureWorkspace, j
     ensureWorkspace().then(workspace => { if (current) setWorkspaceId(workspace.id); }).catch(reason => { if (current) setError(errorMessage(reason)); });
     return () => { current = false; };
   }, [workspaceId, canWrite, ensureWorkspace, attempt]);
-  const failed = jobStatus === 'failed' || jobStatus === 'cancelled';
-  const reading = jobStatus === 'queued' || jobStatus === 'running';
   return <>
     <div className="ps-intro"><p className="ps-kicker">Step 2 · {project.name}</p><h1 id="ps-title">Add the cast breakdown<span className="ps-accent">.</span></h1>
-      <p className="ps-lead">Paste it or upload the PDF or Word file. It is read into roles, headcounts and requirements; nothing is invented, and you check everything next.</p></div>
-    <div className="ps-reader paper-surface" data-status={jobStatus ?? 'idle'}>
-      {reading && <div className="ps-reading" role="status" aria-live="polite"><span className="ps-reading-bars" aria-hidden="true"><i /><i /><i /><i /></span>Reading the breakdown… this usually takes under a minute.</div>}
-      {jobStatus === 'succeeded' && <div className="ps-read-done" role="status"><Icon name="check" />The breakdown is read. Check the roles next.</div>}
-      {failed && <div className="ps-read-failed" role="alert"><Icon name="alert" /><div><strong>The breakdown could not be read.</strong>
-        <p className="small">Try again with the same or another file, or continue by hand. Processing details show the reason.</p></div></div>}
-      {!canWrite ? <p className="permission-note"><Icon name="lock" />Adding a breakdown needs workspace write permission.</p>
-        : error ? <ErrorNotice message={error} retry={() => { setError(''); setAttempt(value => value + 1); }} />
-          : workspaceId ? <SpecsView workspaceId={workspaceId} projectId={project.id} canWrite={canWrite} uploadPurposes={actor.upload_purposes ?? []} storageOrigin={storageOrigin}
-            onDirtyChange={() => undefined} onWorkspaceChanged={() => undefined} part="intake" onProcessed={onRoles} onJobStatus={onJobStatus} />
-            : <Loading label="Preparing the casting workspace…" />}
-    </div>
+      <p className="ps-lead">Upload the PDF, Word or text file. It is read into roles, headcounts and requirements; nothing is invented, and you check everything next.</p></div>
+    {!canWrite ? <p className="permission-note"><Icon name="lock" />Adding a breakdown needs workspace write permission.</p>
+      : error ? <ErrorNotice message={error} retry={() => { setError(''); setAttempt(value => value + 1); }} />
+        : workspaceId ? <BreakdownUpload workspaceId={workspaceId} canWrite={canWrite} uploadPurposes={actor.upload_purposes ?? []} storageOrigin={storageOrigin} onDone={onRoles} />
+          : <Loading label="Preparing the casting workspace…" />}
     <footer className="ps-foot"><button type="button" className="button" onClick={onBack}><Icon name="chevron-left" />Other ways</button>
-      <span className="ps-foot-end">
-        <button type="button" className="button button-quiet" disabled={!canWrite} onClick={() => void onManual().catch(reason => setError(errorMessage(reason)))}>{failed ? 'Continue by hand' : 'Skip, add roles by hand'}</button>
-        {jobStatus === 'succeeded' && <button type="button" className="button button-primary" onClick={onRoles}>Check the roles<Icon name="arrow" /></button>}
-      </span></footer>
+      <button type="button" className="button button-quiet" disabled={!canWrite} onClick={() => void onManual().catch(reason => setError(errorMessage(reason)))}>Skip, add roles by hand</button></footer>
   </>;
 }
 

@@ -7,6 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 const stamp = '2026-12-06T09:00:00.000Z';
 const id = (n: number) => `c1300000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const P1 = id(1), P2 = id(2), W1 = id(11), W2 = id(12), S1 = id(21), S2 = id(22), V1 = id(31), SPEC = id(41), ROLE = id(51), JOB = id(61);
+const STORAGE = 'https://synthetic.supabase.co'; const UPLOAD = id(71), ASSET = id(72);
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const requirements = { age_range: null, gender_requirement: null, appearance_performance: null, languages: [], accents: [], skills: [], scene_references: [], shoot_dates: [], location: null, availability_requirements: null, other_instructions: null };
 
@@ -27,6 +28,15 @@ async function fixture(page: Page, options: { jobEnds?: 'succeeded' | 'failed'; 
   let job: Record<string, unknown> | null = null;
   const writes: { method: string; path: string; body: Record<string, unknown> }[] = []; const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
+  let reservation: Record<string, unknown> | null = null; let stored = false;
+  const uploadSession = () => ({ id: UPLOAD, asset_id: ASSET, protocol: 'signed_put', status: 'open', maximum_bytes: 20 * 1024 * 1024, expires_at: '2030-01-01T00:00:00Z',
+    upload_headers: { 'Content-Type': reservation!.mime_type, 'x-upsert': 'false' },
+    upload_url: `${STORAGE}/storage/v1/object/upload/sign/eps-specs-assets/assets/${ASSET}/original.${String(reservation!.filename).split('.').at(-1)}?token=synthetic-capability` });
+  await page.route(`${STORAGE}/**`, async route => {
+    const headers = { 'Access-Control-Allow-Origin': new URL(page.url()).origin, 'Access-Control-Allow-Methods': 'PUT, OPTIONS', 'Access-Control-Allow-Headers': 'content-type,x-upsert' };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    stored = true; return route.fulfill({ status: 200, body: '', headers });
+  });
   const member = (n: number, name: string, email: string, self: boolean) => ({ principal_id: id(n), name, email, kind: 'internal', role: self ? 'manager' : 'editor', expires_at: null, status: 'active',
     source: self ? 'creator' : 'invitation', invited_by: null, last_active_at: stamp, row_version: 1, is_self: self, can_change_role: !self, can_change_expiry: !self, can_revoke: !self });
   await page.route('**/api/**', async route => {
@@ -35,8 +45,15 @@ async function fixture(page: Page, options: { jobEnds?: 'succeeded' | 'failed'; 
     const list = (data: unknown[]) => route.fulfill({ json: { request_id: 'c13', data, page: { next_cursor: null } } });
     const body = method === 'GET' ? {} : (request.postDataJSON() ?? {}) as Record<string, unknown>;
     if (method !== 'GET') writes.push({ method, path, body });
-    if (path === '/api/session') return ok({ mode: 'supabase', actor: { id: id(901), name: 'Synthetic Producer',
-      capabilities: options.capabilities ?? ['projects.read', 'projects.write', 'workspaces.read', 'workspaces.write', 'presentations.generate'], upload_purposes: [] }, actors: [] });
+    if (path === '/api/session') return ok({ mode: 'supabase', storage_origin: STORAGE, actor: { id: id(901), name: 'Synthetic Producer',
+      capabilities: options.capabilities ?? ['projects.read', 'projects.write', 'workspaces.read', 'workspaces.write', 'presentations.generate'], upload_purposes: ['specs'] }, actors: [] });
+    if (path === '/api/v1/uploads' && method === 'POST') { reservation = body; return ok(uploadSession(), 201); }
+    if (path === `/api/v1/uploads/${UPLOAD}` && method === 'GET') return ok(uploadSession());
+    if (path === `/api/v1/uploads/${UPLOAD}/complete` && method === 'POST') {
+      if (!stored) return route.fulfill({ status: 409, json: { request_id: 'c13', error: { code: 'UPLOAD_INCOMPLETE', message: 'Incomplete.' } } });
+      return ok({ status: 'ready', processing_job_id: null, asset: { id: ASSET, purpose: 'specs', filename: reservation!.filename, mime_type: reservation!.mime_type,
+        size_bytes: reservation!.size_bytes, sha256: reservation!.sha256, status: 'ready', width: null, height: null, duration_ms: null, source_asset_id: null, source_timestamp_ms: null, created_at: stamp } });
+    }
     if (path === '/api/v1/me/onboarding') return ok({ is_new: false, welcome_completed_at: stamp, checklist_dismissed_at: stamp,
       tours: { workspace: stamp, cast: stamp, presentation: stamp, share: stamp, library: stamp }, dismissed_tips: [], row_version: 1, updated_at: stamp });
     if (path === '/api/v1/project-folders') return list(Object.values(projects).map(project => ({ ...project, folder: { color_key: project.id === P1 ? 'violet' : null, pinned: false, pinned_at: null,
@@ -67,7 +84,7 @@ async function fixture(page: Page, options: { jobEnds?: 'succeeded' | 'failed'; 
     if (path.startsWith(`/api/v1/versions/${V1}/media/`)) return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
     if (path === `/api/v1/workspaces/${W2}/specs` && method === 'GET') return ok(spec);
     if (path === `/api/v1/workspaces/${W2}/specs` && method === 'POST') {
-      spec = { ...spec, source_text: body.source_text, row_version: Number(spec.row_version) + 1, processing_job_id: JOB };
+      spec = { ...spec, source_asset_id: body.source_asset_id ?? null, source_text: body.source_text ?? null, row_version: Number(spec.row_version) + 1, processing_job_id: JOB };
       job = { id: JOB, workspace_id: W2, resource_id: SPEC, kind: 'specs_extract', status: 'running', stage: 'extract_specs', attempt: 1, progress_completed: 1, progress_total: 3, batch_id: null,
         input_asset_id: null, error: null, row_version: 1, created_at: stamp, updated_at: stamp };
       return ok({ job_id: JOB, resource_id: SPEC, poll_url: `/api/v1/jobs/${JOB}`, status: 'queued' }, 202);
@@ -117,6 +134,9 @@ test('the overview has no side panel; the title edits in place; the folder, modu
   // Inline rename: Escape cancels, Enter saves through the central project.
   await page.getByRole('button', { name: 'Edit project name' }).click();
   const input = page.getByRole('textbox', { name: 'Project name' });
+  // The edited title is shown whole: the field is as tall as the text it holds.
+  const box = await input.evaluate(node => ({ client: node.clientHeight, scroll: node.scrollHeight, font: parseFloat(getComputedStyle(node).fontSize) }));
+  expect(box.scroll).toBeLessThanOrEqual(box.client + 1); expect(box.client).toBeGreaterThanOrEqual(box.font);
   await input.fill('Cancelled name'); await input.press('Escape');
   await expect(page.getByRole('heading', { level: 1, name: 'Synthetic Harbour Film' })).toBeVisible();
   await page.getByRole('button', { name: 'Edit project name' }).click();
@@ -161,23 +181,35 @@ test('a new project starts through the steps; manual creates the workspace and o
   expect(state.writes.filter(write => write.method === 'POST')).toEqual([{ method: 'POST', path: '/api/v1/workspaces', body: { project_id: P2, initial_output: 'shortlist' } }]);
 });
 
-test('partial automated: the breakdown is read, the roles are checked, then the workspace opens', async ({ page }) => {
+const breakdown = { name: 'breakdown.txt', mimeType: 'text/plain', buffer: Buffer.from('Young mother, 28-35, two needed. Shoot in Cairo.') };
+
+test('partial automated: upload only, a note says to Process, one progress bar, then the roles', async ({ page }) => {
   const state = await fixture(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`/projects/${P2}/start`);
   await page.getByRole('button', { name: /Partial automated/u }).click();
   await expect(page).toHaveURL(/step=breakdown/u);
   await expect(page.getByRole('heading', { name: 'Add the cast breakdown.' })).toBeVisible();
-  // Reading needs the casting workspace, so it is created once on this step.
+  // Upload only: no paste box and no processing details.
+  await expect(page.getByLabel('Pasted source text')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Paste text' })).toHaveCount(0);
   await expect.poll(() => state.writes.filter(write => write.path === '/api/v1/workspaces').length).toBe(1);
-  await page.getByLabel('Pasted source text').fill('Young mother, 28-35, two needed. Shoot in Cairo.');
-  await page.getByRole('button', { name: 'Process pasted text' }).click();
-  await expect(page.getByText(/Reading the breakdown/u)).toBeVisible();
-  await page.screenshot({ path: 'test-results/c13-start-reading.png', fullPage: true });
+  await expect(page.getByRole('button', { name: 'Process' })).toBeDisabled();
+  await page.screenshot({ path: 'test-results/c13-breakdown-empty.png', fullPage: true });
+  await page.locator('.bu input[type=file]').setInputFiles(breakdown);
+  // Uploaded at once; the note points to Process.
+  await expect(page.getByRole('status').filter({ hasText: 'Uploaded.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Process' })).toBeEnabled();
+  expect(state.writes.filter(write => write.path === `/api/v1/workspaces/${W2}/specs`)).toHaveLength(0);
+  await page.screenshot({ path: 'test-results/c13-breakdown-uploaded.png', fullPage: true });
+  await page.getByRole('button', { name: 'Process' }).click();
+  const bar = page.getByRole('progressbar', { name: 'Reading the breakdown' });
+  await expect(bar).toBeVisible();
+  await expect(page.getByText(/Source processing|Processing details|Source request recorded/u)).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/c13-breakdown-reading.png', fullPage: true });
+  expect(state.writes.filter(write => write.path === `/api/v1/workspaces/${W2}/specs`).map(write => write.body.source_asset_id)).toEqual([ASSET]);
   state.finishJob();
-  await expect(page.getByText('The breakdown is read. Check the roles next.')).toBeVisible({ timeout: 20_000 });
-  await page.locator('.ps-foot').getByRole('button', { name: 'Check the roles' }).click();
-  await expect(page).toHaveURL(/step=roles/u);
+  await expect(page).toHaveURL(/step=roles/u, { timeout: 20_000 });
   await expect(page.getByRole('heading', { name: 'Check the roles.' })).toBeVisible();
   await expect(page.getByLabel('Role name').first()).toHaveValue('Young mother');
   await page.screenshot({ path: 'test-results/c13-start-roles.png', fullPage: true });
@@ -189,11 +221,12 @@ test('partial automated: the breakdown is read, the roles are checked, then the 
 test('partial automated: a failed reading is reported and can continue by hand', async ({ page }) => {
   const state = await fixture(page, { jobEnds: 'failed' });
   await page.goto(`/projects/${P2}/start?step=breakdown`);
-  await page.getByLabel('Pasted source text').fill('A breakdown that cannot be read.');
-  await page.getByRole('button', { name: 'Process pasted text' }).click();
+  await page.locator('.bu input[type=file]').setInputFiles(breakdown);
+  await page.getByRole('button', { name: 'Process' }).click();
   state.finishJob();
-  await expect(page.getByText('The breakdown could not be read.')).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Continue by hand' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'could not be read' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Read it again' })).toBeVisible();
+  await page.getByRole('button', { name: 'Skip, add roles by hand' }).click();
   await expect(page).toHaveURL(new RegExp(`/projects/${P2}/casting/${W2}/selection`, 'u'));
 });
 

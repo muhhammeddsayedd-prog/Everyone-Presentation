@@ -155,6 +155,10 @@ export async function verifySpecsWorkerStartup(environment: Readonly<Record<stri
   }
 }
 
+/** Two claim loops (cycle 13): a long reading or render no longer blocks every other job. Native media tasks keep
+ * their own sandbox limits; the SQL pool is sized for the loops plus heartbeats. */
+export const SPECS_WORKER_CONCURRENCY = 2;
+
 /** Server-only entry. Provider/DB/webhook credentials arrive by a scrubbed child
  * environment; the n8n management key is never an acceptable runtime input. */
 export async function startSpecsWorker(options: { signal?: AbortSignal } = {}): Promise<void> {
@@ -167,7 +171,7 @@ export async function startSpecsWorker(options: { signal?: AbortSignal } = {}): 
     && 'type' in value && value.type === 'shutdown') stop(); };
   process.once('SIGINT', stop); process.once('SIGTERM', stop); process.once('disconnect', stop); process.on('message', message);
   process.stdout.write(JSON.stringify({ event: 'specs_worker_started', authentication: 'narrow_database_login', orchestration: 'n8n_required' }) + '\n');
-  try { await runSpecsWorker(gateway, router, { openAI, signal: controller.signal, review, fit, presentation, presentationExport, framing,
+  try { await runSpecsWorker(gateway, router, { openAI, signal: controller.signal, concurrency: SPECS_WORKER_CONCURRENCY, review, fit, presentation, presentationExport, framing,
     appearance: appearance ? { ...appearance, onMetadata: value => process.stdout.write(JSON.stringify({ event: 'appearance_analysis_metadata', ...value }) + '\n') } : undefined,
     onSpecsDiagnostic: value => process.stdout.write(JSON.stringify({ event: 'specs_stage_processing_failed', ...value }) + '\n'),
     candidate: candidate ? { ...candidate, onDiagnostic: value => process.stdout.write(JSON.stringify({ event: value.error_kind === 'native' ? 'candidate_video_processing_failed' : 'candidate_stage_processing_failed', ...value }) + '\n') } : undefined,

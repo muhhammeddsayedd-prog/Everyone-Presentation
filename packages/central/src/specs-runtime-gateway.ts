@@ -244,7 +244,7 @@ export async function createSpecsRuntimeGateway(supplied: SpecsRuntimeConfig, de
     user: `${SPECS_RUNTIME_ROLE}.${SPECS_RUNTIME_PROJECT}`, password: config.password,
     ssl: { ca: config.caPem, rejectUnauthorized: true, servername: config.host, minVersion: 'TLSv1.2' }, enableChannelBinding: true, sslnegotiation: 'postgres',
     application_name: 'eps-specs-runtime', fallback_application_name: 'eps-specs-runtime', client_encoding: 'UTF8',
-    options: '-c search_path=pg_catalog', pipeline: false, max: 2, min: 0, connectionTimeoutMillis: 3000,
+    options: '-c search_path=pg_catalog', pipeline: false, max: 4, min: 0, connectionTimeoutMillis: 3000,
     statement_timeout: 8000, lock_timeout: 2000, query_timeout: 10_000, idle_in_transaction_session_timeout: 10_000,
     idleTimeoutMillis: 30_000, maxLifetimeSeconds: 300, Client: ScramOnlyClient };
   const pool = dependencies.poolFactory ? dependencies.poolFactory(pgConfig) : new Pool(pgConfig);

@@ -141,3 +141,21 @@ test('hostile code getters cannot bypass diagnostic redaction or break the worke
     assert.equal(notices.length, 1); assert.doesNotMatch(JSON.stringify(notices), /private/u);
   }
 });
+
+test('two claim loops run two stages at once; only one loop recovers; the gateway closes once (cycle 13)', async () => {
+  const f = fixture(); const controller = new AbortController(); let recovered = 0; let closed = 0; let running = 0; let peak = 0; let served = 0;
+  f.gateway.recover = async () => { recovered++; return { recovered: 0 }; };
+  f.gateway.close = async () => { closed++; };
+  const realClaim = f.gateway.claimOutbox;
+  // Two dispatches are waiting; afterwards the queue is empty.
+  f.gateway.claimOutbox = async (limit, signal) => served++ < 2 ? realClaim.call(f.gateway, limit, signal) : { leases: [] };
+  let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve; });
+  const execute = async () => { running++; peak = Math.max(peak, running); if (peak === 2) release(); await gate; running--; return f.execution(); };
+  await runSpecsWorker(f.gateway, f.router, { openAI: options, signal: controller.signal, concurrency: 2, execute,
+    sleep: async () => { if (served >= 2 && running === 0) controller.abort(); await new Promise(resolve => setTimeout(resolve, 1)); } });
+  assert.equal(peak, 2); assert.equal(recovered, 1); assert.equal(closed, 1);
+});
+test('worker concurrency is bounded', async () => {
+  const f = fixture();
+  for (const concurrency of [0, 5, 1.5]) await assert.rejects(runSpecsWorker(f.gateway, f.router, { openAI: options, concurrency }));
+});

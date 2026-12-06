@@ -99,6 +99,25 @@ export async function runFileSource(request: FileSourceRequest, ports: FileSourc
   const move = (value: Phase) => { request.lastOperation = value; phase?.(value); };
   const post = async (path: string, body: string, key: string) => (await ports.json(path, { method: 'POST', body, headers: { 'Idempotency-Key': key }, signal })).data;
   if (request.sourceConflict) invalid();
+  await transferFileSource(request, ports, signal, move);
+  if (!request.accepted) {
+    move('submitting');
+    try { request.accepted = readSourceAccepted(await post(`/api/v1/workspaces/${encodeURIComponent(request.workspaceId)}/specs`,
+      JSON.stringify({ source_asset_id: request.ready!.id, row_version: request.specVersion }), request.submitKey), request.specId); }
+    catch (error) { if (error instanceof ApiError && error.status === 409) request.sourceConflict = true; throw error; }
+  }
+  move('accepted'); return request.accepted;
+}
+/** The upload alone (reserve, PUT, verify), with the same checkpoints; nothing is submitted for processing. The start
+ * steps (cycle 13) upload on drop and submit when the user chooses Process: `runFileSource` then skips straight to it. */
+export async function uploadFileSource(request: FileSourceRequest, ports: FileSourcePorts, suppliedSignal?: AbortSignal, phase?: (value: Phase) => void): Promise<MediaAsset> {
+  const signal = suppliedSignal ?? AbortSignal.timeout(120_000);
+  if (request.sourceConflict) invalid();
+  await transferFileSource(request, ports, signal, value => { request.lastOperation = value; phase?.(value); });
+  return request.ready!;
+}
+async function transferFileSource(request: FileSourceRequest, ports: FileSourcePorts, signal: AbortSignal, move: (value: Phase) => void): Promise<void> {
+  const post = async (path: string, body: string, key: string) => (await ports.json(path, { method: 'POST', body, headers: { 'Idempotency-Key': key }, signal })).data;
   if (!request.session) { move('reserving'); request.session = readSession(await post('/api/v1/uploads', request.reserveBody, request.reserveKey), request); }
   const complete = async () => { move('verifying'); request.ready = readReady(await post(`/api/v1/uploads/${encodeURIComponent(request.session!.id)}/complete`, request.completeBody, request.completeKey), request); };
   if (!request.ready) {
@@ -122,11 +141,4 @@ export async function runFileSource(request: FileSourceRequest, ports: FileSourc
       await complete();
     }
   }
-  if (!request.accepted) {
-    move('submitting');
-    try { request.accepted = readSourceAccepted(await post(`/api/v1/workspaces/${encodeURIComponent(request.workspaceId)}/specs`,
-      JSON.stringify({ source_asset_id: request.ready!.id, row_version: request.specVersion }), request.submitKey), request.specId); }
-    catch (error) { if (error instanceof ApiError && error.status === 409) request.sourceConflict = true; throw error; }
-  }
-  move('accepted'); return request.accepted;
 }
