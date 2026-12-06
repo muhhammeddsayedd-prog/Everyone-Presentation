@@ -95,3 +95,20 @@ test('background: closing the dialog keeps the download running; the file still 
   await expect(page.getByText(/PowerPoint downloaded — everyone-synthetic-summer-campaign-selection-2026-12-05\.pptx is in your browser's downloads\./u)).toBeVisible();
   expect(packages).toBe(2);
 });
+
+test('a job the rendering service never starts is reported plainly instead of spinning forever', async ({ page }) => {
+  await page.clock.install();
+  await studio(page, { series: true });
+  await page.route(`**/api/v1/presentation-series/${SERIES}/packages`, route => route.fulfill({ json: { request_id: 'synthetic-download',
+    data: { state: 'measuring', format: 'pdf', series_id: SERIES, version_id: null, version_no: null, job_id: 'fit-job', download: null, blocking: [] } } }));
+  await page.route('**/api/v1/jobs/*', route => route.fulfill({ json: { request_id: 'synthetic-download', data: { id: 'fit-job', status: 'queued', stage: 'measure_review_fit' } } }));
+  await page.goto(lane('selection'));
+  const dialog = await openDownload(page);
+  await dialog.getByRole('button', { name: /^PDF/ }).click();
+  await expect(dialog.getByRole('status')).toContainText('Checking the layout');
+  for (let n = 0; n < 4; n++) await page.clock.runFor(8_000);
+  await expect(dialog.getByRole('status')).toContainText('Waiting for the rendering service to start');
+  for (let n = 0; n < 10; n++) await page.clock.runFor(8_000);
+  await expect(dialog.getByRole('status')).toContainText('The rendering service has not started this download');
+  await expect(dialog.getByRole('button', { name: /^PDF/ })).toBeEnabled();
+});
