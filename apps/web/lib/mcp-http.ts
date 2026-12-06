@@ -1,6 +1,6 @@
 import { createMcpHandler, type AuthInfo } from '@modelcontextprotocol/server';
 import { DomainError, type Actor } from '@eps/domain';
-import { createStudioMcpServer, requireLocalMcpRequest, type McpServices, type McpToolCompleted } from './mcp.ts';
+import { createStudioMcpServer, defaultToolset, requireLocalMcpRequest, type McpServices, type McpToolCompleted, type McpToolFailed } from './mcp.ts';
 import { createMcpResourceGate, loadMcpAuthorizationMetadata, mcpMetadataResponse, verifiedMcpIdentity,
   observeMcpAuthorizationStage, mcpAuthorizationErrorCode, type McpAuthorizationTraceOptions, type McpIdentity, type McpSessionCheck, type McpVerifiedTokenLog } from './mcp-auth.ts';
 import type { McpAuthConfig } from './mcp-auth-config.ts';
@@ -17,7 +17,14 @@ export interface McpHttpDependencies {
   localContext(request: Request): Promise<{ actor: Actor; services: McpServices }>;
   oauthContext(request: Request, identity: McpIdentity): Promise<McpServices>;
   onToolCompleted?(identity: McpIdentity, event: McpToolCompleted): void | Promise<void>;
+  /** identity is null for the local development transport. */
+  onToolFailed?(identity: McpIdentity | null, event: McpToolFailed): void | Promise<void>;
 }
+/** Per-exchange observability; the handler itself is built once per process. */
+export interface McpExchangeOptions { authorizationTrace?: McpAuthorizationTraceOptions }
+/** Largest JSON-RPC body the transport parses. Each operation then applies its own,
+ * usually 64 KB, limit; only the 2 MB profile photo (as base64) needs more. */
+export const MCP_MAX_REQUEST_BYTES = 3 * 1024 * 1024 + 64 * 1024;
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/u;
 export interface McpProjectReadReceipt { event: 'eps.mcp.project_read_succeeded'; entry_point: 'mcp_http';
   operation: 'get_project' | 'list_projects'; success: true; request_id: string; principal_id: string; client_id: string; project_ids: string[] }
@@ -64,11 +71,12 @@ async function closeWithBody(response: Response, close: () => Promise<void>): Pr
 /** One fresh actor/service/server composition per HTTP exchange, on either supported protocol era. */
 export function createMcpHttpHandler(dependencies: McpHttpDependencies) {
   const gate = dependencies.config.mode === 'oauth' ? createMcpResourceGate(dependencies.config, dependencies) : undefined;
-  return async (request: Request): Promise<Response> => {
+  return async (request: Request, exchange: McpExchangeOptions = {}): Promise<Response> => {
+    const authorizationTrace = exchange.authorizationTrace ?? dependencies.authorizationTrace;
     const observeBusinessFailure = (error: unknown) => {
       if (dependencies.config.mode !== 'oauth') return;
       const status = error instanceof DomainError ? error.status : 503;
-      observeMcpAuthorizationStage(dependencies.authorizationTrace, { stage: 'business_context', result: status === 401 || status === 403 ? 'denied' : 'unavailable',
+      observeMcpAuthorizationStage(authorizationTrace, { stage: 'business_context', result: status === 401 || status === 403 ? 'denied' : 'unavailable',
         status, reason: 'business_context_unavailable', code: mcpAuthorizationErrorCode(error) });
     };
     try {
@@ -77,39 +85,43 @@ export function createMcpHttpHandler(dependencies: McpHttpDependencies) {
       let authInfo: AuthInfo | undefined;
       let allowedCapabilities: readonly string[] | undefined;
       let onToolCompleted: ((event: McpToolCompleted) => void | Promise<void>) | undefined;
+      let identity: McpIdentity | null = null;
       if (dependencies.config.mode === 'disabled') throw new DomainError('MCP_AUTH_CONFIGURATION_REQUIRED', 'Studio MCP access is not configured in this environment.', 503);
       if (dependencies.config.mode === 'local') {
         requireLocalMcpRequest(request, dependencies.runtime);
         ({ actor, services } = await dependencies.localContext(request));
       } else {
-        const result = await gate!(request);
+        const result = await gate!(request, authorizationTrace);
         if (result instanceof Response) return privateResponse(result);
         authInfo = result;
-        const identity = verifiedMcpIdentity(result);
-        actor = { principal_id: identity.principalId };
-        allowedCapabilities = identity.capabilities;
-        try { services = await dependencies.oauthContext(request, identity); }
+        const verified = verifiedMcpIdentity(result); identity = verified;
+        actor = { principal_id: verified.principalId };
+        allowedCapabilities = verified.capabilities;
+        try { services = await dependencies.oauthContext(request, verified); }
         catch (error) { observeBusinessFailure(error); throw error; }
-        if (dependencies.onToolCompleted) onToolCompleted = event => dependencies.onToolCompleted!(identity, event);
+        if (dependencies.onToolCompleted) onToolCompleted = event => dependencies.onToolCompleted!(verified, event);
       }
       // Every composition must be bound to this same central principal before even protocol discovery.
       let current;
       try { current = await services.studio.getCapabilities(actor); }
       catch (error) { observeBusinessFailure(error); throw error; }
       if (current.principal_id !== actor.principal_id) {
-        if (dependencies.config.mode === 'oauth') observeMcpAuthorizationStage(dependencies.authorizationTrace, { stage: 'business_context', result: 'denied',
+        if (dependencies.config.mode === 'oauth') observeMcpAuthorizationStage(authorizationTrace, { stage: 'business_context', result: 'denied',
           status: 403, reason: 'business_principal_mismatch', code: 'ACCESS_DENIED' });
         throw new DomainError('ACCESS_DENIED', 'The business session does not match this delegated identity.', 403);
       }
       if (dependencies.config.mode === 'oauth') {
-        observeMcpAuthorizationStage(dependencies.authorizationTrace, { stage: 'business_context', result: 'accepted', status: null });
-        observeMcpAuthorizationStage(dependencies.authorizationTrace, { stage: 'authorized', result: 'accepted', status: null });
+        observeMcpAuthorizationStage(authorizationTrace, { stage: 'business_context', result: 'accepted', status: null });
+        observeMcpAuthorizationStage(authorizationTrace, { stage: 'authorized', result: 'accepted', status: null });
       }
       const handler = createMcpHandler(context => {
         if (authInfo && context.authInfo !== authInfo) throw new DomainError('AUTH_REQUIRED', 'The request delegation was not preserved.', 401);
-        return createStudioMcpServer(actor, services, { ...(allowedCapabilities ? { allowedCapabilities } : {}),
-          ...(onToolCompleted ? { onToolCompleted } : {}) });
-      }, { legacy: 'stateless', responseMode: 'auto', maxRequestBodySize: 96 * 1024,
+        return createStudioMcpServer(actor, services, { ...(allowedCapabilities ? { allowedCapabilities } : {}), currentCapabilities: current,
+          // Claude Code and power users can ask for every tool; claude.ai gets the small default.
+          toolset: request.headers.get('x-eps-toolset')?.toLowerCase() === 'full' ? 'full' : defaultToolset(),
+          ...(onToolCompleted ? { onToolCompleted } : {}),
+          ...(dependencies.onToolFailed ? { onToolFailed: (event: McpToolFailed) => dependencies.onToolFailed!(identity, { ...event, trace_id: authorizationTrace?.traceId ?? null }) } : {}) });
+      }, { legacy: 'stateless', responseMode: 'auto', maxRequestBodySize: MCP_MAX_REQUEST_BYTES,
         onerror: () => { /* Generic transport logs must not serialize private errors or credentials. */ } });
       try { return privateResponse(await closeWithBody(await handler.fetch(request, authInfo ? { authInfo } : undefined), () => handler.close())); }
       catch (error) { await handler.close(); throw error; }

@@ -91,7 +91,7 @@ function CastingBoardScope({ workspaceId, projectId, actor, initialOutput = 'sel
       const signal = AbortSignal.any([request.controller.signal, deadline]);
       const before = await api<Workspace>(base, { signal });
       const [roles, pool, assignments] = await Promise.all([pages<Role>(`${base}/roles`, signal),
-        pages<WorkspaceCandidate>(`${base}/candidates`, signal), pages<Assignment>(`${base}/assignments?output_type=selection`, signal)]);
+        pages<WorkspaceCandidate>(`${base}/candidates`, signal), pages<Assignment>(`${base}/assignments?output_type=shortlist`, signal)]);
       if (before.data.id !== workspaceId || before.data.project_id !== projectId) throw new Error('This casting workspace does not belong to the requested project.');
       const slots: Slot[] = [];
       for (let index = 0; index < roles.length; index += 4) slots.push(...(await Promise.all(roles.slice(index, index + 4).map(role => pages<Slot>(`/api/v1/roles/${encode(role.id)}/slots`, signal)))).flat());

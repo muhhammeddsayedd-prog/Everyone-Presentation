@@ -1,59 +1,52 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createMcpHttpHandler, mcpProjectReadReceipt } from '../../lib/mcp-http';
-import { observeMcpAuthorizationStage, mcpAuthorizationErrorCode, type McpAuthorizationTraceOptions } from '../../lib/mcp-auth';
+import { observeMcpAuthorizationStage, mcpAuthorizationErrorCode, type McpAuthorizationTraceOptions, type McpIdentity } from '../../lib/mcp-auth';
 import { createMcpCentralSessionCheck, readMcpServerEnvironment } from '../../lib/mcp-central-session';
 import { currentActor } from '../../lib/session';
-import type { createCentralStudio } from '@eps/central';
-import { getSpecsService } from '../../lib/specs';
-import { getScenesService } from '../../lib/scenes';
-import { getJobs } from '../../lib/jobs';
+import type { McpToolFailed } from '../../lib/mcp';
+import { composeServices } from '../../lib/compose-services';
 import { failure } from '../../lib/http';
-import { getStudio } from '../../lib/studio';
-import { getCandidatesService } from '../../lib/candidates';
-import { getAppearanceService } from '../../lib/appearance';
-import { getProfileService } from '../../lib/profile';
-import { getCastingService } from '../../lib/casting';
-import { getReviewService } from '../../lib/review';
-import { getPresentationService } from '../../lib/presentation';
-import { getReviewLinkService } from '../../lib/guest';
-import { optionalSharing } from '../../lib/optional-sharing';
-import { getSettingsService } from '../../lib/settings';
-import { getHomeService } from '../../lib/home';
-import { getOnboardingService } from '../../lib/onboarding';
-import { getUserProfileService } from '../../lib/user-profile-service';
-import { getDisplayPreferencesService } from '../../lib/user-preferences-service';
-import { getPromptMemoryService } from '../../lib/prompt-memory';
-import { getCopiesService } from '../../lib/copies';
-import { getMembersService } from '../../lib/members';
-import { getProjectFoldersService } from '../../lib/project-folders';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+function principalHash(identity: McpIdentity | null) {
+  return identity ? createHash('sha256').update(identity.principalId, 'utf8').digest('hex').slice(0, 16) : null;
+}
+
+type Handler = ReturnType<typeof createMcpHttpHandler>;
+let handler: Handler | undefined;
+const traces = new WeakMap<Request, string>();
+const traceOf = (request: Request) => traces.get(request) ?? 'unavailable';
+/** Built once per process so the resource gate's JWKS cache survives between requests.
+ * If configuration is invalid nothing is cached and the next request reads it again. */
+function mcpHandler(): Handler {
+  if (handler) return handler;
+  const { config, central, runtime: runtimeConfig } = readMcpServerEnvironment();
+  handler = createMcpHttpHandler({ config, runtime: runtimeConfig,
+    verifiedTokenLog: value => console.info('EPS MCP verified token', JSON.stringify(value)),
+    ...(config.mode === 'oauth' && central ? { checkSession: createMcpCentralSessionCheck(central, config.resourceUrl) } : {}),
+    localContext: async request => ({ actor: (await currentActor())!, services: await composeServices(traceOf(request)) }),
+    // OAuth never invokes currentActor or obtains identity through a browser fallback.
+    oauthContext: async request => composeServices(traceOf(request)),
+    onToolCompleted: (identity, event) => {
+      const receipt = mcpProjectReadReceipt(identity, event);
+      if (receipt) console.info('EPS MCP read receipt', JSON.stringify(receipt));
+    },
+    onToolFailed: (identity: McpIdentity | null, event: McpToolFailed) => {
+      console.error('EPS MCP tool failed', JSON.stringify({ event: 'eps.mcp.tool_failed', ...event,
+        principal_sha256_16: principalHash(identity), client_id: identity?.clientId ?? null }));
+    },
+  });
+  return handler;
+}
+
 async function handle(request: Request) {
   const traceId = randomUUID();
+  traces.set(request, traceId);
   const authorizationTrace: McpAuthorizationTraceOptions = { traceId, log: value => console.info('EPS MCP auth trace', JSON.stringify(value)) };
   try {
-    const { config, central, runtime: runtimeConfig } = readMcpServerEnvironment();
-    async function services() {
-      // All factories read the current Next request's same user bearer/session.
-      // The transport verifies their central principal against its authenticated actor.
-      const studio = await getStudio() as Awaited<ReturnType<typeof createCentralStudio>>;
-      return { studio, specs: await getSpecsService(), jobs: await getJobs(), candidates: await getCandidatesService(), appearance: await getAppearanceService(), profile: await getProfileService(),
-        casting: await getCastingService(), review: await getReviewService(), presentation: await getPresentationService(),
-        sharing: await optionalSharing(getReviewLinkService), settings: await getSettingsService(), scenes: await getScenesService(),
-        home: await getHomeService(), onboarding: await getOnboardingService(), promptMemory: await getPromptMemoryService(), userProfile: await getUserProfileService(), preferences: await getDisplayPreferencesService(), copies: await getCopiesService(), members: await getMembersService(), folders: await getProjectFoldersService() };
-    }
-    return createMcpHttpHandler({ config, runtime: runtimeConfig, authorizationTrace,
-      verifiedTokenLog: value => console.info('EPS MCP verified token', JSON.stringify(value)),
-      ...(config.mode === 'oauth' && central ? { checkSession: createMcpCentralSessionCheck(central, config.resourceUrl) } : {}),
-      localContext: async () => ({ actor: (await currentActor())!, services: await services() }),
-      // OAuth never invokes currentActor or obtains identity through a browser fallback.
-      oauthContext: async () => services(),
-      onToolCompleted: (identity, event) => {
-        const receipt = mcpProjectReadReceipt(identity, event);
-        if (receipt) console.info('EPS MCP read receipt', JSON.stringify({ ...receipt, trace_id: traceId }));
-      },
-    })(request);
+    return await mcpHandler()(request, { authorizationTrace });
   } catch (error) {
     observeMcpAuthorizationStage(authorizationTrace, { stage: 'boundary', result: 'unavailable', status: 503,
       reason: 'configuration_unavailable', code: mcpAuthorizationErrorCode(error) });

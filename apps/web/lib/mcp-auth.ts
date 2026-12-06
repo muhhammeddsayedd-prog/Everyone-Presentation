@@ -44,18 +44,19 @@ export interface McpAuthorizationStageTrace {
     | 'MCP_SESSION_VALIDATION_UNAVAILABLE' | 'ACCESS_DENIED' | 'AUTH_REQUIRED' | 'CAPABILITY_REQUIRED' | 'MCP_AUTH_CONFIGURATION_REQUIRED';
 }
 export interface McpAuthorizationTraceOptions { traceId: string; log(value: McpAuthorizationStageTrace): void }
-const LIFECYCLE_CLIENT_ID = 'f2acafd5-d4b6-4176-b86c-067c57e45ecc';
 export interface McpVerifiedTokenTrace {
   event: 'eps.mcp.verified_token'; trace_id: string;
-  client_id: typeof LIFECYCLE_CLIENT_ID; session_sha256: string; iat: number; exp: number;
+  /** One of the configured approved clients (Claude Code, the claude.ai org connector). */
+  client_id: string; session_sha256: string; iat: number; exp: number;
 }
 export type McpVerifiedTokenLog = (value: McpVerifiedTokenTrace) => void | Promise<void>;
 interface VerifiedTokenObservation { clientId: string; sessionId: string; issuedAt: number; expiresAt: number }
 /** Separate from stage enums; only a successfully verified request supplies these fields. */
-function observeVerifiedToken(traceId: string | undefined, log: McpVerifiedTokenLog | undefined, value: VerifiedTokenObservation | undefined): void {
-  if (!traceId || !UUID.test(traceId) || !log || value?.clientId !== LIFECYCLE_CLIENT_ID) return;
+function observeVerifiedToken(traceId: string | undefined, log: McpVerifiedTokenLog | undefined, value: VerifiedTokenObservation | undefined,
+  approvedClientIds: readonly string[]): void {
+  if (!traceId || !UUID.test(traceId) || !log || !value || !UUID.test(value.clientId) || !approvedClientIds.includes(value.clientId)) return;
   try {
-    const event: McpVerifiedTokenTrace = { event: 'eps.mcp.verified_token', trace_id: traceId, client_id: LIFECYCLE_CLIENT_ID,
+    const event: McpVerifiedTokenTrace = { event: 'eps.mcp.verified_token', trace_id: traceId, client_id: value.clientId,
       session_sha256: createHash('sha256').update(value.sessionId, 'utf8').digest('hex'), iat: value.issuedAt, exp: value.expiresAt };
     void Promise.resolve(log(event)).catch(() => { /* A rejected sink never changes authorization or logs its error. */ });
   } catch { /* Hashing and synchronous observer failures cannot change authorization. */ }
@@ -180,8 +181,9 @@ export function createMcpResourceGate(config: McpOAuthConfig, dependencies: Reso
       if (url !== config.jwksUrl) throw new Error('Unapproved key destination.');
       return publicJson(config.jwksUrl, dependencies.fetch ?? fetch, options.signal);
     } });
-  return async (request: Request): Promise<AuthInfo | Response> => {
-    const observe = (value: StageObservation) => observeMcpAuthorizationStage(dependencies.authorizationTrace, value);
+  // The trace is per request; the gate (and its JWKS cache) is meant to live for the process.
+  return async (request: Request, authorizationTrace: McpAuthorizationTraceOptions | undefined = dependencies.authorizationTrace): Promise<AuthInfo | Response> => {
+    const observe = (value: StageObservation) => observeMcpAuthorizationStage(authorizationTrace, value);
     const denied = boundary(request, config);
     if (denied) { observe({ stage: 'boundary', result: 'denied', status: denied.status,
       reason: denied.status === 403 ? 'origin_mismatch' : 'credentials_in_query' }); return denied; }
@@ -253,7 +255,7 @@ export function createMcpResourceGate(config: McpOAuthConfig, dependencies: Reso
     const extra = result.extra!;
     identities.set(result, Object.freeze({ principalId: extra.principalId as string, sessionId: extra.sessionId as string,
       clientId: result.clientId, capabilities: extra.capabilities as readonly string[] }));
-    observeVerifiedToken(dependencies.authorizationTrace?.traceId, dependencies.verifiedTokenLog, verifiedToken);
+    observeVerifiedToken(authorizationTrace?.traceId, dependencies.verifiedTokenLog, verifiedToken, config.approvedClientIds);
     return result;
   };
 }

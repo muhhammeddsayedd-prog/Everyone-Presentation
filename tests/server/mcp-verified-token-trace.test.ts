@@ -58,12 +58,18 @@ test('session pseudonym and signed times stay request-local when one gate author
  assert.deepEqual(events.sort((a,b)=>a.iat-b.iat),[{event:'eps.mcp.verified_token',trace_id:trace,client_id:client,session_sha256:sessionHash(session),iat:now-60,exp:now+300},{event:'eps.mcp.verified_token',trace_id:trace,client_id:client,session_sha256:sessionHash(otherSession),iat:now-30,exp:now+600}]);
 });
 
-test('another approved client and an absent or malformed trace ID keep normal authorization without lifecycle observation',async()=>{
+test('an absent or malformed trace ID keeps normal authorization without lifecycle observation',async()=>{
  const events:unknown[]=[];
- for(const traceId of[undefined,'private-invalid-trace',trace]){
+ for(const traceId of[undefined,'private-invalid-trace']){
   const gate=createMcpResourceGate(config,{fetch:fetcher,checkSession:active,...(traceId?{authorizationTrace:{traceId,log:()=>{}}}:{}),verifiedTokenLog:value=>{events.push(value);}});
-  const credential=traceId===trace?await token({client_id:otherClient,eps_delegation:{v:1,resource,client_id:otherClient,capabilities:['projects.read']}}):await token();
-  assert(!(await gate(incoming(credential)) instanceof Response));
+  assert(!(await gate(incoming(await token())) instanceof Response));
  }
  assert.deepEqual(events,[]);
+});
+test('every approved client is observed under its own client id (Claude Code and the claude.ai org connector)',async()=>{
+ const events:{client_id:string}[]=[];
+ const gate=createMcpResourceGate(config,{fetch:fetcher,checkSession:active,authorizationTrace:{traceId:trace,log:()=>{}},verifiedTokenLog:value=>{events.push(value);}});
+ const credential=await token({client_id:otherClient,eps_delegation:{v:1,resource,client_id:otherClient,capabilities:['projects.read']}});
+ assert(!(await gate(incoming(credential)) instanceof Response));
+ assert.equal(events.length,1);assert.equal(events[0].client_id,otherClient);
 });

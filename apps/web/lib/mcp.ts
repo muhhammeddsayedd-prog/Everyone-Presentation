@@ -1,5 +1,6 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import Ajv2020 from 'ajv/dist/2020';
+import type { ValidateFunction } from 'ajv';
 import addFormats from 'ajv-formats';
 import { Server, type CallToolResult, type Tool } from '@modelcontextprotocol/server';
 import { DomainError, type Actor, type ProjectCreate, type WorkspaceCreate, type WorkspacePatch, type ProjectPatch,
@@ -20,7 +21,11 @@ import { handleReviewLinkRequest, isReviewLinkRoute } from './guest-http';
 import type { ReviewLinkOperations } from '@eps/domain';
 import { handleMediaPlaybackRequest, isMediaPlaybackRoute } from './media-http';
 import { failure, json, NO_STORE } from './http';
-import { validateMcpSuccess } from './mcp-output-validation';
+import { serverInfo } from './server-info';
+import { checkMcpSuccess, outputCheckMode, type McpContractWarning } from './mcp-output-validation';
+import { handleJourneyRequest, isJourneyRoute } from './journey-http';
+import { META_TOOL_NAMES, META_TOOLS, operationScore } from './mcp-meta';
+import type { JourneyContext, OperationResult } from './journey/context';
 import { mcpErrorText } from './mcp-error-text';
 import { mcpCapabilityAllowed } from './mcp-capabilities';
 import { handleSettingsRequest, isSettingsRoute } from './settings-http';
@@ -32,8 +37,9 @@ import { handleProfileRequest, isProfileRoute } from './profile-http';
 import type { ProfileOperations } from './profile';
 import { handleHomeRequest, handleOnboardingRequest, handlePromptMemoryRequest, isHomeRoute, isOnboardingRoute, isPromptMemoryRoute } from './home-http';
 import type { HomeOperations } from './home';
-import type { DisplayPreferencesOperations, OnboardingOperations, ProjectFolderOperations, PromptMemoryOperations, UserProfileOperations } from '@eps/domain';
+import type { DisplayPreferencesOperations, OnboardingOperations, ProjectFolderOperations, ProjectTeamOperations, PromptMemoryOperations, UserProfileOperations } from '@eps/domain';
 import { handleUserProfileRequest, isUserProfileRoute } from './user-profile-http';
+import { handleProjectTeamsRequest, isProjectTeamsRoute } from './project-teams-http';
 import { handleDisplayPreferencesRequest, isDisplayPreferencesRoute } from './user-preferences-http';
 import { handleCopiesRequest, isCopiesRoute } from './copies-http';
 import { handleProjectFoldersRequest, isProjectFoldersRoute } from './project-folders-http';
@@ -55,9 +61,8 @@ const IMPLEMENTED = new Set(['get_capabilities','list_projects','list_clients','
   'list_workspace_uploads','suggest_media_repairs','apply_media_repairs','get_candidate_role_fits','get_cast_filter_options']);
 const CASTING_TOOLS = new Set(['list_assignments','create_assignment','update_assignment','set_slot_main','undo_slot_main','remove_assignment']);
 const REVIEW_TOOLS = new Set(['list_presentation_series','create_presentation_series','get_presentation_series','update_presentation_series','get_workspace_review','create_ai_suggestion','get_ai_suggestion','request_workspace_review_fit','request_portrait_framing','get_casting_retirement','undo_casting_retirement']);
-const PRESENTATION_TOOLS = new Set(['list_versions', 'generate_version', 'get_version', 'download_version_pdf', 'download_version_pptx', 'play_version_media',
-  // Download anytime (cycle 12).
-  'package_presentation']);
+// package_presentation stays an in-app HTTP route (Download dialog); MCP clients get the export operation instead.
+const PRESENTATION_TOOLS = new Set(['list_versions', 'generate_version', 'get_version', 'download_version_pdf', 'download_version_pptx', 'play_version_media']);
 const SHARING_TOOLS = new Set(['list_review_links', 'create_review_link', 'update_review_link', 'revoke_review_link', 'rotate_review_link', 'list_feedback', 'get_feedback_summary', 'create_comment', 'update_comment', 'set_preference', 'prepare_pdf_export', 'get_pdf_export', 'download_pdf_export',
   // Live links (cycle 12): feedback on people, team replies, picks, availability answers, hold.
   'list_person_feedback', 'create_person_comment', 'set_staff_pick', 'answer_availability', 'hold_review_link']);
@@ -73,6 +78,7 @@ const HOME_TOOLS = new Set(['get_home_overview', 'get_onboarding', 'update_onboa
 const USER_PROFILE_TOOLS = new Set(['get_my_profile', 'update_my_profile', 'set_my_profile_photo']);
 /** The user's own display preferences (cycle 13, m57: light/dark theme). Always advertised; a composition without the service answers FEATURE_NOT_IMPLEMENTED. */
 const PREFERENCE_TOOLS = new Set(['get_my_preferences', 'update_my_preferences']);
+const TEAM_TOOLS = new Set(['list_project_teams', 'get_person_profile']);
 /** Presentation copies (cycle 11, m41). Always advertised; a composition without the central copy service answers FEATURE_NOT_IMPLEMENTED. */
 const COPY_TOOLS = new Set(['list_copies', 'create_copy', 'update_copy', 'set_copy_slots', 'ungroup_copy', 'set_slides_hidden']);
 /** Project members and invitations (cycle 12, m47). Always advertised; a composition without the member service answers FEATURE_NOT_IMPLEMENTED. */
@@ -80,18 +86,54 @@ const MEMBER_TOOLS = new Set(['invite_to_project', 'list_project_members', 'upda
   'resend_project_invite', 'accept_project_invitation', 'get_my_project_access']);
 /** Project folders and group folders (cycle 11, m42). Always advertised; a composition without the folder service answers FEATURE_NOT_IMPLEMENTED. */
 const FOLDER_TOOLS = new Set(['list_project_folders', 'update_project_folder', 'list_project_groups', 'create_project_group', 'update_project_group']);
-const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || HOME_TOOLS.has(tool.name) || USER_PROFILE_TOOLS.has(tool.name) || PREFERENCE_TOOLS.has(tool.name) || COPY_TOOLS.has(tool.name) || MEMBER_TOOLS.has(tool.name) || FOLDER_TOOLS.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
+/** Journey tools (MCP journey layer): intent-level reads composed from the operations above. With the escape hatch they form the default toolset. */
+export const JOURNEY_TOOLS = new Set(['find_project', 'project_status', 'find_people', 'view_person', 'contact_sheet', 'review_digest', 'wait_for_job']);
+const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || JOURNEY_TOOLS.has(tool.name) || HOME_TOOLS.has(tool.name) || USER_PROFILE_TOOLS.has(tool.name) || PREFERENCE_TOOLS.has(tool.name) || TEAM_TOOLS.has(tool.name) || COPY_TOOLS.has(tool.name) || MEMBER_TOOLS.has(tool.name) || FOLDER_TOOLS.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
 const ajv = new Ajv2020({ allErrors: true, strict: false }); addFormats(ajv);
-const checks = new Map(entries.map(tool => [tool.name, ajv.compile(tool.inputSchema)]));
-export interface McpServices { studio: Awaited<ReturnType<typeof createCentralStudio>>; specs: SpecsOperations; jobs: JobOperations; candidates: CandidatesOperations; casting?: CastingOperations; review?: ReviewOperations; presentation?: PresentationOperations; sharing?: ReviewLinkOperations; settings?: SettingsOperations; scenes?: ScenesOperations; appearance?: AppearanceOperations; profile?: ProfileOperations; home?: HomeOperations; onboarding?: OnboardingOperations; userProfile?: UserProfileOperations; preferences?: DisplayPreferencesOperations; promptMemory?: PromptMemoryOperations; copies?: CopyOperations; members?: MemberOperations; folders?: ProjectFolderOperations }
+// Compiled on first use: compiling every input schema at import slowed each cold start.
+const checks = new Map<string, ValidateFunction>();
+function inputCheck(name: string): ValidateFunction | undefined {
+  let check = checks.get(name);
+  if (!check) {
+    const entry = entries.find(tool => tool.name === name);
+    if (!entry) return undefined;
+    check = ajv.compile(entry.inputSchema); checks.set(name, check);
+  }
+  return check;
+}
+export interface McpServices { studio: Awaited<ReturnType<typeof createCentralStudio>>; specs: SpecsOperations; jobs: JobOperations; candidates: CandidatesOperations; casting?: CastingOperations; review?: ReviewOperations; presentation?: PresentationOperations; sharing?: ReviewLinkOperations; settings?: SettingsOperations; scenes?: ScenesOperations; appearance?: AppearanceOperations; profile?: ProfileOperations; home?: HomeOperations; onboarding?: OnboardingOperations; userProfile?: UserProfileOperations; preferences?: DisplayPreferencesOperations; promptMemory?: PromptMemoryOperations; copies?: CopyOperations; members?: MemberOperations; folders?: ProjectFolderOperations; teams?: ProjectTeamOperations }
 export interface McpToolCompleted { operation: string; result: Record<string, unknown> }
+export interface McpToolFailed { operation: string; request_id: string; code: string; status: number | null; retryable: boolean; trace_id?: string | null }
 export interface McpAuthority { allowedCapabilities?: readonly string[];
-  onToolCompleted?(event: McpToolCompleted): void | Promise<void> }
-export function implementedMcpTools(castingEnabled = false, reviewEnabled = false, presentationEnabled = false, sharingEnabled = false, settingsEnabled = false): Tool[] {
-  return entries.filter(tool => (castingEnabled || !CASTING_TOOLS.has(tool.name)) && (reviewEnabled || !REVIEW_TOOLS.has(tool.name)) && (presentationEnabled || !PRESENTATION_TOOLS.has(tool.name)) && (sharingEnabled || !SHARING_TOOLS.has(tool.name)) && (settingsEnabled || !SETTINGS_TOOLS.has(tool.name))).map(({ name, description, inputSchema, outputSchema, annotations }) =>
+  /** Capabilities the transport already read for this exchange; saves a second lookup per message. */
+  currentCapabilities?: { principal_id: string; capabilities: readonly string[] };
+  /** Which tools tools/list shows; every tool stays callable by name either way. */
+  toolset?: McpToolset;
+  onToolCompleted?(event: McpToolCompleted): void | Promise<void>;
+  onToolFailed?(event: McpToolFailed): void | Promise<void> }
+
+/** Toolsets: 'default' is the journey tools plus the escape hatch (find/read/run any operation); 'full' lists every tool.
+ * A client asks for 'full' with the X-EPS-Toolset: full header. MCP_DEFAULT_TOOLSET=full restores the old default. */
+export type McpToolset = 'default' | 'full';
+export function mcpToolsets(): McpToolset[] { return ['default', 'full']; }
+export function defaultToolset(env: Record<string, string | undefined> = process.env): McpToolset {
+  return env.MCP_DEFAULT_TOOLSET === 'full' || env.MCP_DEFAULT_TOOLSET === 'atomic' ? 'full' : 'default';
+}
+export interface McpToolListOptions { toolset?: McpToolset; allServices?: boolean;
+  enabled?: { casting?: boolean; review?: boolean; presentation?: boolean; sharing?: boolean; settings?: boolean } }
+
+export function implementedMcpTools(options?: McpToolListOptions): Tool[];
+export function implementedMcpTools(castingEnabled?: boolean, reviewEnabled?: boolean, presentationEnabled?: boolean, sharingEnabled?: boolean, settingsEnabled?: boolean): Tool[];
+export function implementedMcpTools(first: boolean | McpToolListOptions = false, reviewEnabled = false, presentationEnabled = false, sharingEnabled = false, settingsEnabled = false): Tool[] {
+  const all = typeof first === 'object' && first.allServices === true;
+  const enabled = typeof first === 'object' ? { casting: all || Boolean(first.enabled?.casting), review: all || Boolean(first.enabled?.review),
+    presentation: all || Boolean(first.enabled?.presentation), sharing: all || Boolean(first.enabled?.sharing), settings: all || Boolean(first.enabled?.settings) }
+    : { casting: first, review: reviewEnabled, presentation: presentationEnabled, sharing: sharingEnabled, settings: settingsEnabled };
+  const toolset = typeof first === 'object' ? first.toolset ?? 'full' : 'full';
+  return entries.filter(tool => toolset === 'full' || JOURNEY_TOOLS.has(tool.name)).filter(tool => (enabled.casting || !CASTING_TOOLS.has(tool.name)) && (enabled.review || !REVIEW_TOOLS.has(tool.name)) && (enabled.presentation || !PRESENTATION_TOOLS.has(tool.name)) && (enabled.sharing || !SHARING_TOOLS.has(tool.name)) && (enabled.settings || !SETTINGS_TOOLS.has(tool.name))).map(tool => ({ tool, title: (tool as { title?: string }).title })).map(({ tool: { name, description, inputSchema, outputSchema, annotations }, title }) =>
     // JSON-import inference widens literal schema values. The checked-in catalog
     // is validated by AJV here and by the official SDK in protocol tests.
-    ({ name, description, inputSchema, outputSchema, annotations }) as unknown as Tool);
+    ({ name, ...(title ? { title } : {}), description, inputSchema, outputSchema, annotations }) as unknown as Tool);
 }
 
 /** Local development transport only. Browser sessions are not an OAuth authorization
@@ -108,8 +150,13 @@ export function requireLocalMcpRequest(request: Request, config: { adapterMode: 
   }
 }
 
+function required<T>(service: T | undefined, label: string): T {
+  if (!service) throw new DomainError('FEATURE_NOT_IMPLEMENTED', `${label} is not available in this server composition.`, 503);
+  return service;
+}
+
 function operationRequest(name: string, supplied: unknown) {
-  const entry = entries.find(tool => tool.name === name); const check = checks.get(name);
+  const entry = entries.find(tool => tool.name === name); const check = inputCheck(name);
   if (!entry || !check || !check(supplied)) throw new DomainError('VALIDATION_FAILED', 'Tool input does not match an implemented operation.', 400);
   const input = supplied as Record<string, unknown>;
   let path = entry.http.path;
@@ -133,13 +180,14 @@ function operationRequest(name: string, supplied: unknown) {
 
 /** The actor comes from the verified request, never from a tool argument. These are
  * the same Central/RPC and HTTP-mapping operations used by the signed-in UI. */
-export async function invokeMcpTool(name: string, supplied: unknown, actor: Actor, services: McpServices,
-  requestId: string = randomUUID()): Promise<CallToolResult> {
+/** One operation through the shared HTTP mapping, as the signed-in UI calls it. */
+async function operationResponse(name: string, supplied: unknown, actor: Actor, services: McpServices, requestId: string, clientType: 'mcp' | 'api'): Promise<Response> {
   let response: Response;
   try {
     const { request, segments: s, input } = operationRequest(name, supplied);
-    const context = { requestId, clientType: 'mcp' as const, idempotencyKey: input.idempotency_key as string | undefined };
-    if (isHomeRoute(s) || isOnboardingRoute(s) || isPromptMemoryRoute(s)) {
+    const context = { requestId, clientType, idempotencyKey: input.idempotency_key as string | undefined };
+    if (isJourneyRoute(s)) response = await handleJourneyRequest(request, s, journeyContext(actor, services, clientType), requestId);
+    else if (isHomeRoute(s) || isOnboardingRoute(s) || isPromptMemoryRoute(s)) {
       if (isHomeRoute(s) && services.home) response = await handleHomeRequest(request, s, actor, services.home, requestId);
       else if (isOnboardingRoute(s) && services.onboarding) response = await handleOnboardingRequest(request, s, actor, services.onboarding, context);
       else if (isPromptMemoryRoute(s) && services.promptMemory) response = await handlePromptMemoryRequest(request, s, actor, services.promptMemory, context);
@@ -152,6 +200,10 @@ export async function invokeMcpTool(name: string, supplied: unknown, actor: Acto
     else if (isDisplayPreferencesRoute(s) || PREFERENCE_TOOLS.has(name)) {
       if (!services.preferences) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Display preferences are not available in this server composition.', 503);
       response = await handleDisplayPreferencesRequest(request, s, actor, services.preferences, context);
+    }
+    else if (isProjectTeamsRoute(s) || TEAM_TOOLS.has(name)) {
+      if (!services.teams) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Project teams are not available in this server composition.', 503);
+      response = await handleProjectTeamsRequest(request, s, actor, services.teams, context);
     }
     else if (isProjectFoldersRoute(s) || FOLDER_TOOLS.has(name)) {
       if (!services.folders) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Project folders are not available in this server composition.', 503);
@@ -178,8 +230,8 @@ export async function invokeMcpTool(name: string, supplied: unknown, actor: Acto
     else if (SCENE_TOOLS.has(name)) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Scenes are not available in this server composition.', 503);
     else if (isCastingRoute(s) && services.casting) response = await handleCastingRequest(request, s, actor, services.casting, context);
     else if (CASTING_TOOLS.has(name)) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Casting assignments are not available in this server composition.', 503);
-    else if (isManualSpecsRoute(s)) response = await handleSpecsRequest(request, s, actor, services.specs, context);
-    else if (s[0] === 'jobs') response = await handleJobRequest(request, s, actor, services.jobs, context);
+    else if (isManualSpecsRoute(s)) response = await handleSpecsRequest(request, s, actor, required(services.specs, 'Specs'), context);
+    else if (s[0] === 'jobs') response = await handleJobRequest(request, s, actor, required(services.jobs, 'Jobs'), context);
     else if (isAppearanceRoute(s)) {
       if (!services.appearance) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Appearance observations are not available in this server composition.', 503);
       response = await handleAppearanceRequest(request, s, actor, services.appearance, context);
@@ -188,7 +240,7 @@ export async function invokeMcpTool(name: string, supplied: unknown, actor: Acto
       if (!services.profile) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Candidate profiles are not available in this server composition.', 503);
       response = await handleProfileRequest(request, s, actor, services.profile, context);
     }
-    else if (isCandidatesRoute(s)) response = await handleCandidatesRequest(request, s, actor, services.candidates, context);
+    else if (isCandidatesRoute(s)) response = await handleCandidatesRequest(request, s, actor, required(services.candidates, 'The cast library'), context);
     else if (isMediaPlaybackRoute(s)) response = await handleMediaPlaybackRequest(request, s, actor, services.studio, requestId);
     else {
       const studio = services.studio;
@@ -196,7 +248,7 @@ export async function invokeMcpTool(name: string, supplied: unknown, actor: Acto
       const options = { ...list, ...(list.limit ? { limit: Number(list.limit) } : {}) };
       const paged = (value: unknown) => Response.json({ request_id: requestId, ...(value as object) }, { headers: NO_STORE });
       switch (name) {
-        case 'get_capabilities': response = json(await studio.getCapabilities(actor), requestId); break;
+        case 'get_capabilities': response = json({ ...await studio.getCapabilities(actor), server: await serverInfo(studio, actor) }, requestId); break;
         case 'list_projects': response = paged(await studio.listProjects(actor, options)); break;
         case 'list_clients': response = paged(await studio.listClients(actor, options)); break;
         case 'list_presentation_types': response = json(await studio.listPresentationTypes(actor), requestId); break;
@@ -220,33 +272,146 @@ export async function invokeMcpTool(name: string, supplied: unknown, actor: Acto
       }
     }
   } catch (error) { response = failure(error, requestId); }
+  return response;
+}
+
+/** Journey operations compose other operations through this same dispatcher, each with its own capability check. */
+export function journeyContext(actor: Actor, services: McpServices, clientType: 'mcp' | 'api' = 'mcp'): JourneyContext {
+  let permitted: Promise<Set<string>> | undefined;
+  const capabilities = () => permitted ??= services.studio.getCapabilities(actor).then(current => new Set(current.capabilities));
+  return {
+    call: async <T,>(name: string, input: Record<string, unknown> = {}) => {
+      const entry = entries.find(tool => tool.name === name);
+      if (!entry || JOURNEY_TOOLS.has(name)) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'A journey step named an unknown operation.', 503);
+      if (!mcpCapabilityAllowed(entry.capability, await capabilities())) throw new DomainError('CAPABILITY_REQUIRED', 'Your current delegation and business account do not permit this operation.', 403, { capability: entry.capability });
+      const response = await operationResponse(name, input, actor, services, randomUUID(), clientType);
+      const body = await response.json() as Record<string, unknown>;
+      if (!response.ok) {
+        const error = (body.error ?? {}) as { code?: string; message?: string; details?: Record<string, unknown>; retryable?: boolean };
+        throw new DomainError(error.code ?? 'DEPENDENCY_UNAVAILABLE', error.message ?? 'An operation could not be completed.', response.status, error.details ?? {}, error.retryable === true);
+      }
+      return checkMcpSuccess(name, body, outputCheckMode()).value as unknown as OperationResult<T>;
+    },
+    images: {
+      photo: async id => (await required(services.candidates, 'The cast library').getCandidatePhotoContent(actor, id)).bytes,
+      media: async id => (await services.studio.getMediaContent(actor, id)).bytes,
+    },
+  };
+}
+
+/** A journey result's image goes out as an MCP image block, not as base64 inside the JSON. */
+export function journeyContent(structured: Record<string, unknown>): { content: CallToolResult['content']; structuredContent: Record<string, unknown> } {
+  const data = (structured.data ?? {}) as Record<string, unknown>;
+  const image = data.image && typeof data.image === 'object' ? data.image as { base64?: string; mime_type?: string } : null;
+  const { base64, ...imageMeta } = image ?? {};
+  const shown = image ? { ...structured, data: { ...data, image: imageMeta } } : structured;
+  const { summary, ...rest } = (shown.data ?? {}) as Record<string, unknown>;
+  const content: CallToolResult['content'] = [{ type: 'text', text: `${typeof summary === 'string' ? summary : 'Done.'}\n\n${JSON.stringify(rest)}` }];
+  if (base64 && image?.mime_type) content.push({ type: 'image', data: base64, mimeType: image.mime_type });
+  return { content, structuredContent: shown };
+}
+
+export async function invokeMcpTool(name: string, supplied: unknown, actor: Actor, services: McpServices,
+  requestId: string = randomUUID(), clientType: 'mcp' | 'api' = 'mcp'): Promise<CallToolResult> {
+  let response = await operationResponse(name, supplied, actor, services, requestId, clientType);
   let structuredContent: Record<string, unknown>;
+  let contractWarning: McpContractWarning | undefined;
   try {
     structuredContent = await response.json() as Record<string, unknown>;
-    if (response.ok) structuredContent = validateMcpSuccess(name, structuredContent);
+    if (response.ok) {
+      const checked = checkMcpSuccess(name, structuredContent, outputCheckMode());
+      structuredContent = checked.value; contractWarning = checked.warning;
+    }
   } catch (error) {
     response = failure(error instanceof DomainError ? error : new DomainError('OPERATION_RESPONSE_INVALID', 'The operation result did not match its published contract.', 503), requestId);
     structuredContent = await response.json() as Record<string, unknown>;
   }
-  return { content: [{ type: 'text', text: response.ok ? `${name} completed.` : mcpErrorText(structuredContent, entries.some(tool => tool.name === name && tool.http.method !== 'GET')) }],
-    structuredContent, ...(response.ok ? {} : { isError: true }) };
+  // The spec asks servers with structured output to also return it as text: clients that
+  // read only `content` (not every connector host documents structuredContent) still get the data.
+  if (response.ok && JOURNEY_TOOLS.has(name)) {
+    const shaped = journeyContent(structuredContent);
+    return { ...shaped, ...(contractWarning ? { _meta: { 'eps/contract_warning': contractWarning } } : {}) };
+  }
+  return { content: [{ type: 'text', text: response.ok ? JSON.stringify(structuredContent) : mcpErrorText(structuredContent, entries.some(tool => tool.name === name && tool.http.method !== 'GET')) }],
+    structuredContent, ...(response.ok ? {} : { isError: true }),
+    ...(contractWarning ? { _meta: { 'eps/contract_warning': contractWarning } } : {}) };
 }
 
 export function createStudioMcpServer(actor: Actor, services: McpServices, authority: McpAuthority = {}) {
   const server = new Server({ name: 'everyone-presentation-studio', version: '0.1.0' }, { capabilities: { tools: {} } });
   async function currentCapabilities() {
-    const current = await services.studio.getCapabilities(actor);
+    const current = authority.currentCapabilities ?? await services.studio.getCapabilities(actor);
     if (current.principal_id !== actor.principal_id || !Array.isArray(current.capabilities) || current.capabilities.some(value => typeof value !== 'string')) {
       throw new DomainError('CENTRAL_RESPONSE_INVALID', 'The current account authority could not be verified.', 503);
     }
     return new Set(current.capabilities.filter(capability => authority.allowedCapabilities === undefined || authority.allowedCapabilities.includes(capability)));
   }
+  /** Fixed, public fields only: the error envelope was already projected by failure(). */
+  async function reportFailure(operation: string, envelope: unknown, status: number | null = null) {
+    if (!authority.onToolFailed) return;
+    const body = envelope && typeof envelope === 'object' ? envelope as Record<string, unknown> : {};
+    const error = body.error && typeof body.error === 'object' ? body.error as Record<string, unknown> : {};
+    try {
+      await authority.onToolFailed({ operation, request_id: typeof body.request_id === 'string' ? body.request_id.slice(0, 200) : 'unavailable',
+        code: typeof error.code === 'string' && /^[A-Z][A-Z0-9_]{0,99}$/u.test(error.code) ? error.code : 'UNKNOWN',
+        status: typeof error.status === 'number' ? error.status : status, retryable: error.retryable === true });
+    } catch { /* Observability must not change the result. */ }
+  }
+  /** find_operations / read_operation / run_operation: the escape hatch to every operation, under the same gates. */
+  async function metaTool(name: string, args: Record<string, unknown>): Promise<CallToolResult> {
+    const permitted = await currentCapabilities();
+    const usable = entries.filter(entry => !JOURNEY_TOOLS.has(entry.name) && mcpCapabilityAllowed(entry.capability, permitted));
+    if (name === 'find_operations') {
+      const limit = typeof args.limit === 'number' ? args.limit : 8;
+      const describe = (entry: typeof entries[number]) => ({ name: entry.name, title: (entry as { title?: string }).title ?? entry.name, description: entry.description,
+        read_only: entry.annotations.readOnlyHint === true, destructive: entry.annotations.destructiveHint === true, call_with: entry.annotations.readOnlyHint ? 'read_operation' : 'run_operation',
+        required: (entry.inputSchema as { required?: string[] }).required ?? [], arguments: Object.keys((entry.inputSchema as { properties?: object }).properties ?? {}) });
+      if (typeof args.name === 'string') {
+        const entry = usable.find(row => row.name === args.name);
+        if (!entry) throw new DomainError('RESOURCE_NOT_FOUND', 'No operation with that name is available to you.', 404);
+        const result = { operation: describe(entry), input_schema: entry.inputSchema };
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+      }
+      const query = typeof args.query === 'string' ? args.query : '';
+      const matches = usable.map(entry => ({ entry, score: operationScore(query, { name: entry.name, title: (entry as { title?: string }).title, description: entry.description }) }))
+        .filter(row => !query || row.score > 0).sort((a, b) => b.score - a.score || a.entry.name.localeCompare(b.entry.name)).slice(0, limit).map(row => describe(row.entry));
+      const result = { operations: matches, hint: 'Call find_operations with name for the full input schema, then read_operation or run_operation.' };
+      return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+    }
+    const target = typeof args.name === 'string' ? entries.find(entry => entry.name === args.name) : undefined;
+    if (!target || META_TOOL_NAMES.has(target.name)) throw new DomainError('RESOURCE_NOT_FOUND', 'No operation with that name exists. Use find_operations.', 404);
+    if (!mcpCapabilityAllowed(target.capability, permitted)) throw new DomainError('CAPABILITY_REQUIRED', 'Your current delegation and business account do not permit this operation.', 403, { capability: target.capability });
+    const readOnly = target.annotations.readOnlyHint === true;
+    if (name === 'read_operation' && !readOnly) throw new DomainError('VALIDATION_FAILED', `${target.name} changes data: use run_operation.`, 400);
+    const input = { ...(args.arguments && typeof args.arguments === 'object' && !Array.isArray(args.arguments) ? args.arguments as Record<string, unknown> : {}) };
+    const required = (target.inputSchema as { required?: string[] }).required ?? [];
+    if (name === 'run_operation' && required.includes('idempotency_key') && input.idempotency_key === undefined) {
+      // Same operation, same arguments, same person, same 10-minute window: the same key, so a retry is not applied twice.
+      const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object'
+        ? Object.fromEntries(Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => [key, canonical(item)])) : value;
+      input.idempotency_key = 'auto-' + createHash('sha256').update(JSON.stringify([actor.principal_id, target.name, canonical(input), Math.floor(Date.now() / 600000)])).digest('hex').slice(0, 40);
+    }
+    return invokeMcpTool(target.name, input, actor, services);
+  }
   server.setRequestHandler('tools/list', async () => {
     const permitted = await currentCapabilities();
-    return { tools: implementedMcpTools(Boolean(services.casting), Boolean(services.review), Boolean(services.presentation), Boolean(services.sharing), Boolean(services.settings))
-      .filter(tool => mcpCapabilityAllowed(entries.find(entry => entry.name === tool.name)!.capability, permitted)) };
+    // The HTTP transport always says which toolset; a server built directly (tests, tools) lists every tool.
+    const toolset = authority.toolset ?? 'full';
+    return { tools: [...(toolset === 'default' ? META_TOOLS : []), ...implementedMcpTools({ toolset, enabled: { casting: Boolean(services.casting), review: Boolean(services.review), presentation: Boolean(services.presentation), sharing: Boolean(services.sharing), settings: Boolean(services.settings) } })
+      .filter(tool => mcpCapabilityAllowed(entries.find(entry => entry.name === tool.name)!.capability, permitted))] };
   });
   server.setRequestHandler('tools/call', async request => {
+    if (META_TOOL_NAMES.has(request.params.name)) {
+      try {
+        const result = await metaTool(request.params.name, (request.params.arguments ?? {}) as Record<string, unknown>);
+        if (result.isError) await reportFailure(request.params.name, result.structuredContent);
+        return result;
+      } catch (error) {
+        const response = failure(error); const structuredContent = await response.json() as Record<string, unknown>;
+        await reportFailure(request.params.name, structuredContent, response.status);
+        return { content: [{ type: 'text', text: mcpErrorText(structuredContent) }], structuredContent, isError: true };
+      }
+    }
     try {
       const entry = entries.find(tool => tool.name === request.params.name);
       if (entry && !mcpCapabilityAllowed(entry.capability, await currentCapabilities())) {
@@ -254,10 +419,12 @@ export function createStudioMcpServer(actor: Actor, services: McpServices, autho
       }
     } catch (error) {
       const response = failure(error); const structuredContent = await response.json() as Record<string, unknown>;
+      await reportFailure(request.params.name, structuredContent, response.status);
       return { content: [{ type: 'text', text: mcpErrorText(structuredContent) }], structuredContent, isError: true };
     }
     const result = await invokeMcpTool(request.params.name, request.params.arguments ?? {}, actor, services);
-    if (!result.isError && result.structuredContent && typeof result.structuredContent === 'object' && !Array.isArray(result.structuredContent) && authority.onToolCompleted) {
+    if (result.isError) await reportFailure(request.params.name, result.structuredContent);
+    else if (result.structuredContent && typeof result.structuredContent === 'object' && !Array.isArray(result.structuredContent) && authority.onToolCompleted) {
       try { await authority.onToolCompleted({ operation: request.params.name, result: result.structuredContent as Record<string, unknown> }); }
       catch { /* Observability must not change a validated operation result. */ }
     }

@@ -1,0 +1,16 @@
+/* Someone else's profile, view only (owner 2026-12-06). Reuses the Profile page layout (profile-page.css); these rules
+   only cover what differs: no photo picker, plain facts instead of fields, the way back and the unavailable state. */
+@layer screens {
+  .person-page .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .person-crumbs { display: flex; align-items: center; margin-bottom: -16px; }
+  .person-photo { cursor: default; }
+  .person-photo:active:not(:disabled) { transform: none; }
+  .person-facts dd a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; overflow-wrap: anywhere; }
+  .person-facts dd a:hover { text-decoration-color: currentColor; }
+  .person-empty, .person-bio:only-child:empty { color: var(--color-text-muted); }
+  .person-bio { margin: 0; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.5; }
+  .person-missing { display: grid; justify-items: center; gap: 10px; padding: 64px 24px; border-radius: var(--ui-radius-32, 32px); background: var(--color-surface-2); text-align: center; }
+  .person-missing svg { width: 28px; height: 28px; color: var(--color-text-muted); }
+  .person-missing h1 { font-size: var(--text-title, 22px); font-weight: var(--weight-medium); }
+  .person-missing p { color: var(--color-text-muted); }
+}

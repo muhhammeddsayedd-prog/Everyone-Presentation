@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { useReducedMotion } from 'motion/react';
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import type { FolderColor, FolderPresentation, FolderSearchState } from '@eps/domain';
+import type { FolderColor, FolderPresentation, FolderSearchState, ProjectTeam } from '@eps/domain';
 import { Icon } from '../Icon';
+import { FolderTeam } from './FolderTeam';
 
 /* A project (or group) drawn as a folder, after React Bits "Folder" (flap mode, solid), ported to CSS transforms with
  * no new dependency (scoped owner exception 2026-12-05, see motion/README.md). The folder stands alone (owner
@@ -12,7 +13,8 @@ import { Icon } from '../Icon';
  * scales with the folder (container query units), so it stays readable at any card size. Hover or focus opens the flap
  * and the papers rise and fan out; the paper under the pointer lifts. While a search runs a matching folder comes forward
  * with one soft pulse and its matching papers rise higher with a small arrow pointing up; other folders dim in place.
- * Reduced motion: no tilt, pulse or bobbing; states change at once and highlights stay as outlines. */
+ * Reduced motion: no tilt, pulse or bobbing; states change at once and highlights stay as outlines.
+ * The project's team (owner 2026-12-06) sits in a column on the right edge of the flap: see FolderTeam. */
 
 export const LANE_LABEL: Record<FolderPresentation['output_type'], string> = { shortlist: 'Shortlist', selection: 'Selection', final: 'Final' };
 const SHOWN = 3;
@@ -42,7 +44,7 @@ export function Highlight({ text, term }: { text: string; term: string }) {
 }
 
 export function ProjectFolder({ name, tab, client, status, count, color, papers, total, search = 'none', hits, term = '', size = 'card', kind = 'project',
-  emptyLabel = 'No presentations yet', onOpen, onKeyDown, openLabel, selected, logo = null, open = false }: {
+  emptyLabel = 'No presentations yet', onOpen, onKeyDown, openLabel, selected, logo = null, open = false, team = null }: {
   name: string; /** Text on the tab (the project or group name). */ tab: string; client: string | null; status: string; /** "3 presentations" */ count: string;
   color: FolderColor; papers: readonly FolderPaper[]; total: number;
   search?: FolderSearchState; /** Paper ids that match the search. */ hits?: ReadonlySet<string>; term?: string;
@@ -51,6 +53,7 @@ export function ProjectFolder({ name, tab, client, status, count, color, papers,
   /** When set, the flap is a button. Its clicks bubble to the folder card, which selects (Ctrl/Shift aware). */ onOpen?: () => void; onKeyDown?: (event: KeyboardEvent<HTMLButtonElement>) => void;
   openLabel?: string; selected?: boolean;
   /** The linked client's saved logo (media id). Drawn where the Everyone wordmark used to be; nothing when absent or unreadable. */ logo?: string | null;
+  /** The project's team: faces on the right edge of the flap (projects only, not at mini size). */ team?: ProjectTeam | null;
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const [brokenLogo, setBrokenLogo] = useState<string | null>(null);
@@ -61,6 +64,7 @@ export function ProjectFolder({ name, tab, client, status, count, color, papers,
   const shown = ordered.slice(0, SHOWN); const more = Math.max(0, total - shown.length);
   const interactive = size !== 'mini';
   const mark = search === 'match' ? term : '';
+  const showTeam = kind === 'project' && interactive && Boolean(team?.total);
   function tilt(event: PointerEvent<HTMLDivElement>) {
     if (still || event.pointerType !== 'mouse' || !stage.current) return;
     const box = stage.current.getBoundingClientRect();
@@ -76,7 +80,7 @@ export function ProjectFolder({ name, tab, client, status, count, color, papers,
       {showLogo && logo && <img className="pf-logo" src={`/api/v1/media/${encodeURIComponent(logo)}/content`} alt="" loading="lazy" decoding="async" onError={() => setBrokenLogo(logo)} />}</span>
     {papers.length === 0 && interactive && <span className="pf-empty">{emptyLabel}</span>}
   </span>;
-  return <div className={`pf pf-${size} pf-kind-${kind}`} data-color={color} data-search={search} data-selected={selected || undefined} data-empty={papers.length === 0 || undefined} data-open={open || undefined}>
+  return <div className={`pf pf-${size} pf-kind-${kind}`} data-color={color} data-search={search} data-selected={selected || undefined} data-empty={papers.length === 0 || undefined} data-open={open || undefined} data-team={showTeam || undefined}>
     <div ref={stage} className="pf-stage" onPointerMove={tilt} onPointerLeave={untilt} style={{ '--pf-count': shown.length } as CSSProperties}>
       {/* The back and its tab are one outline (the stage is always 16:11, so the curves never stretch). */}
       <svg className="pf-back" viewBox="0 0 160 110" preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -102,6 +106,7 @@ export function ProjectFolder({ name, tab, client, status, count, color, papers,
       {interactive && onOpen ? <button type="button" className="pf-front" data-folder-focus onKeyDown={onKeyDown} aria-pressed={selected}>
         <span className="sr-only">{openLabel ?? `Show details for ${name}`}</span>{face}
       </button> : <div className="pf-front" aria-hidden="true">{face}</div>}
+      {showTeam && <FolderTeam team={team} projectName={name} />}
       {search === 'match' && !still && <span className="pf-pulse" aria-hidden="true" />}
     </div>
   </div>;

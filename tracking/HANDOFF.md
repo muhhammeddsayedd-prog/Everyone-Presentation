@@ -1,5 +1,9 @@
 # Everyone Presentation Studio - current English-output handoff
 
+## Latest — 2026-12-06 Cycle 13 MCP journey layer, phase 0 (cycle13/mcp-journey, local only)
+
+Safety net before the Claude-first journey layer. Every MCP tool is called through the official client in CI, and the parity check now covers routing. The probe found that package_presentation was never routed, so it leaves MCP. The handler is built once per process, a failing service no longer takes the server down, there is one capability read per exchange, and the transport body cap is per route. A lane regression since m39 is fixed: the removal preview missed unpicked people. Unit 741/741, parity PASS (150 tools). Details: [handoff](handoffs/2026-12-06-cycle13-mcp-journey-phase0.md). Next: phase 1 production catch-up, which needs owner approval.
+
 ## Latest — 2026-12-06 Cycle 13 top bar · Library hub · Profile — released (m51 live, history 95; slides dpl_GY16ZCG3, staging dpl_HMoS1DUY)
 
 The pill is now Projects · Home (centred circle) · Library. Settings is a gear, and the account button opens Profile, Processing and Sign out. /library holds Cast Library (live) and four planned libraries. /profile is filled from Google and editable, including the photo. m51 is live. Signed-in check pending. Details, rollbacks and the next action: [tracking/handoffs/2026-12-06-cycle13-topbar-library-profile.md](handoffs/2026-12-06-cycle13-topbar-library-profile.md).

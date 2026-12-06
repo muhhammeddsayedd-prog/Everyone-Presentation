@@ -8,6 +8,7 @@ const files = patterns.flatMap(pattern => {
   if (!matches.length) throw new Error(`Required test suite has no matching files: ${pattern}`);
   return matches;
 });
-const result = spawnSync(process.execPath, ['--import', 'tsx', '--test', ...new Set(files)], { stdio: 'inherit' });
+const cssHooks = new URL('./test-css-hooks.mjs', import.meta.url).href;
+const result = spawnSync(process.execPath, ['--import', 'tsx', '--import', cssHooks, '--test', ...new Set(files)], { stdio: 'inherit' });
 if (result.error) throw result.error;
 process.exitCode = result.status ?? 1;

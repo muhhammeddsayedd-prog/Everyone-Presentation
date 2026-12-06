@@ -30,6 +30,7 @@ function message(error: unknown) {
   if (error instanceof ConsentRequestError && error.status === 429) return 'Sign-in requests are temporarily limited. Check your inbox for a recent link, then try again later.';
   if (error instanceof ConsentRequestError && error.code === 'OAUTH_PROVIDER_RESPONSE_INVALID') return 'This connection request could not be verified. Return to your client and start the connection again.';
   if (error instanceof ConsentRequestError && error.code === 'OAUTH_AUTHORIZATION_IN_PROGRESS') return 'This connection request is already being checked. Wait briefly, then check its status.';
+  if (error instanceof ConsentRequestError && error.code === 'STUDIO_ACCESS_REQUIRED') return 'Your Everyone account has no Presentation Studio access yet. Ask a Studio administrator to add you, then connect again.';
   if (error instanceof ConsentRequestError && error.code === 'OAUTH_AUTHORIZATION_PROCESSED') return 'This connection request has already been processed. Return to your client and start a fresh connection.';
   return 'The authorization service could not be reached. Check the request status or restart the connection from your client.';
 }
@@ -116,7 +117,7 @@ export function OAuthConsent({ authorizationId, callbackFailed = false }: { auth
             {view?.state === 'sign_in_sent' && <p role="status">Check your inbox and open the link in this browser. It returns you to this connection request. Only existing accounts can sign in.</p>}</>
           : consent ? <><div className={styles.client}><span className={styles.clientMark} aria-hidden="true">{consent.client.name.trim().charAt(0).toUpperCase()}</span><div><p className={styles.requested}>Requested by <strong dir="auto">{consent.client.name}</strong></p>
             {consent.client.website && <p className="small muted">Registered client website: <span dir="ltr">{consent.client.website}</span></p>}</div></div>
-            <dl className={styles.details}><div><dt>Everyone account</dt><dd dir="auto">{consent.account_email ?? 'Signed-in business account'}</dd></div><div><dt>Identity scope</dt><dd><code>openid</code> · Identify your signed-in account</dd></div></dl>
+            <dl className={styles.details}><div><dt>Everyone account</dt><dd dir="auto">{consent.account_email ?? 'Signed-in business account'}</dd></div><div><dt>Identity scope</dt><dd><code>openid</code> · Identify your signed-in account</dd></div>{consent.scopes.length === 2 && <div><dt>Stay connected</dt><dd><code>offline_access</code> · Renew access without asking again, until you disconnect or sign out</dd></div>}</dl>
             <h3>What this connection can do</h3><p className={styles.can}><Icon name="check" />Read and change only the projects, casting records, presentations and sharing controls your Everyone account can access. Confirming facts and generating versions follow your current permissions.</p>
             {!uncertain && <div className={styles.actions}><button type="button" className="button button-primary" disabled={busy} onClick={() => void decide('approve')}>{busy ? 'Sending decision…' : 'Approve connection'}</button><button type="button" className="button" disabled={busy} onClick={() => void decide('deny')}>Deny connection</button></div>}</>
           : null}

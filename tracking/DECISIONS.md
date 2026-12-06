@@ -631,3 +631,21 @@ Owner spec pasted 2026-12-05 (after the post-build audit); plan approved the sam
 - "Library" is a hub for several libraries. Cast Library keeps its name inside it; Wardrobe, Locations, Props and Crew show as planned.
 - The Profile page starts from the Google sign-in details and is always editable. It is display-only and never grants anything.
 - Implementation default: the profile photo is stored as the server-made 512px metadata-free WebP on the user's own RLS row, not in a storage bucket, so shared storage.objects policies stay unchanged. The original upload is not kept. The Google picture is fetched server-side from googleusercontent.com only.
+
+## 2026-12-06 Cycle 13 — MCP journey layer, phase 0 (owner-approved plan: docs/mcp-journey-layer-plan.md)
+- Owner decisions: Everyone uses one Claude Team/Enterprise org, so claude.ai connects with one pre-registered OAuth client (no dynamic registration). Uploads come in by link or a one-time upload page. The full tool set stays reachable through escape-hatch tools. Delegations keep the user's own grants; gates are fixed instead.
+- `package_presentation` leaves MCP. It was listed but never routed for MCP; the Download dialog keeps its HTTP route until the single export operation replaces it.
+- Successful MCP results also carry their data as JSON text (MCP spec SHOULD), because not every connector host documents reading structuredContent.
+- Output checking: strict in tests and CI; lenient in production builds (drift is logged and the data returned with `_meta.eps/contract_warning`), except when an id, `*_id`, `row_version` or `draft_revision` is wrong, which still fails. `MCP_OUTPUT_CHECK=strict|lenient` overrides.
+- Annotation policy: `destructiveHint` marks deletes, revokes, archives and overwrites of shared central records (so `update_project` stays destructive). Reversible edits fenced by `row_version` (hold link, hide slides) are not destructive. `get_candidate_facets` is a POST query that changes nothing, so it stays read-only. The audit's three annotation items are therefore unchanged.
+- Correction to the audit: `reorder_workspace` in `specs-http.ts` is not dead code. It serves the tool when the casting service is not composed (covered by `casting-mcp.test.ts`).
+
+## 2026-12-06 Cycle 13 — MCP journey layer, phase 1
+- Production is promoted from the 2026-11-04 build to the cycle 13 line (folder-invite plus MCP phase 0/1), as approved by the owner ("all of it").
+- m52 was applied after m54, out of version order. Deploy parity therefore asks the database which required versions are missing (m55 `eps_schema_level`) rather than comparing "latest".
+- Finding: MCP clients cache a tool's outputSchema. A top-level `additionalProperties: false` turns an additive field (here the `server` block of get_capabilities) into a client-side validation error until the client re-lists tools. Journey tools (phase 3) therefore allow additive fields in their output envelopes, and contract changes to existing tools are listed in release notes so connectors can be refreshed.
+
+## 2026-12-06 Cycle 13 — MCP journey layer, phase 2
+- claude.ai, Desktop and mobile connect through one pre-registered public PKCE client (`b5c75c25…`, redirect `https://claude.ai/api/mcp/auth_callback`), which the org owner adds in Claude's organization connector settings. No dynamic registration for Studio.
+- Consent accepts exactly `openid` or `openid offline_access`, so Claude can keep a refreshable connection. `openid` stays mandatory in every token and session check.
+- Accounts without any Studio capability are refused at consent with a clear message, instead of at every MCP call.

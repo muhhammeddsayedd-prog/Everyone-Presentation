@@ -802,6 +802,14 @@ paths:
         required: true
         schema:
           $ref: '#/components/schemas/Id'
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+        description: Optional. Scoped to actor+operation; replaying the same body returns the original response.
       requestBody:
         required: true
         content:
@@ -1068,6 +1076,14 @@ paths:
         required: true
         schema:
           $ref: '#/components/schemas/Id'
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+        description: Optional. Scoped to actor+operation; replaying the same body returns the original response.
       requestBody:
         required: true
         content:
@@ -1427,6 +1443,14 @@ paths:
         required: true
         schema:
           $ref: '#/components/schemas/Id'
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+        description: Optional. Scoped to actor+operation; replaying the same body returns the original response.
       requestBody:
         required: true
         content:
@@ -1795,6 +1819,14 @@ paths:
         required: true
         schema:
           $ref: '#/components/schemas/Id'
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+        description: Optional. Scoped to actor+operation; replaying the same body returns the original response.
       requestBody:
         required: true
         content:
@@ -4975,6 +5007,14 @@ paths:
         required: true
         schema:
           $ref: '#/components/schemas/Id'
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+        description: Optional. Scoped to actor+operation; replaying the same body returns the original response.
       requestBody:
         required: true
         content:
@@ -10164,8 +10204,8 @@ paths:
   /versions/{version_id}/pptx/content:
     get:
       operationId: get_version_pptx_content
-      summary: Compose an editable PowerPoint of a Ready Everyone Film editorial (template 1.2.0, 1.3.0, 1.4.0, 1.4.1, 1.4.2 or 1.4.3) version
-        from its frozen content, using the caller's own version and media access
+      summary: Compose an editable PowerPoint (or its Keynote variant) of a Ready Everyone Film editorial version from its frozen content, using
+        the caller's own version and media access
       tags:
       - versions
       responses:
@@ -10235,6 +10275,14 @@ paths:
         in: path
         required: true
         schema: *id010
+      - name: variant
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - keynote
+        description: keynote returns the same slides named and labelled for Apple Keynote, which opens PowerPoint files natively.
   /review/session:
     get:
       operationId: guest_get_session
@@ -15636,7 +15684,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
       x-capability: presentations.generate
-      x-mcp-exposed: true
+      x-mcp-exposed: false
       x-shared-service-operation: package_presentation
       security:
       - InternalBearer: []
@@ -15655,7 +15703,8 @@ paths:
               $ref: '#/components/schemas/PackageRequest'
       description: Packages the lane as it is now as PDF, PowerPoint or Keynote (download anytime; there is no separate Generate step). Measures
         the layout when needed and reuses a version that already captured exactly this draft. Repeat after each returned job finishes until state
-        is ready.
+        is ready. Used by the in-app Download dialog; not an MCP tool. The single export operation replaces it for MCP clients. Used by the in-app
+        Download dialog; not an MCP tool. The single export operation replaces it for MCP clients.
   /projects/{project_id}/invitations:
     post:
       operationId: invite_to_project
@@ -17414,6 +17463,82 @@ paths:
       description: Change any of the acting user's own profile fields (blank or null clears one) or remove the photo they set. Own profile only;
         send the row_version you read.
   /me/profile/photo:
+    get:
+      operationId: get_my_profile_photo_content
+      summary: Read the user's own profile photo (or the Google picture before one is set)
+      tags:
+      - profile
+      responses:
+        '200':
+          description: Private WebP bytes; short private cache, nosniff and a sandboxing CSP.
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read
+      x-mcp-exposed: false
+      x-shared-service-operation: get_candidate_photo_content
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: v
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 64
+        description: Version marker that only busts the browser cache.
+      description: Private JPEG bytes of a ready candidate photo or its thumbnail, read with the caller's own session (cast.read). Archive photos
+        never change, so the response may be kept privately for a day.
     put:
       operationId: set_my_profile_photo
       summary: Set the user's own profile photo
@@ -17502,6 +17627,888 @@ paths:
               $ref: '#/components/schemas/UserProfilePhotoInput'
       description: Set the acting user's own profile photo from a PNG, JPEG or WebP image (base64, up to 2 MB). It is cropped to a centred square,
         stripped of metadata and stored as a 512 px WebP. Send the row_version you read.
+  /project-teams:
+    get:
+      operationId: list_project_teams
+      summary: List project teams
+      tags:
+      - profile
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProjectTeam'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read
+      x-mcp-exposed: true
+      x-shared-service-operation: list_project_teams
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: project_ids
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 4000
+          pattern: ^[^,]+(,[^,]+){0,99}$
+        description: Comma-separated project ids (1 to 100). Projects you are not an active member of are left out.
+      description: The creator and the invited people of each project, for the faces on the Projects page folders. Accounts enrolled through the
+        organisation email domain are left out. Projects the caller is not an active member of are left out silently.
+  /people/{principal_id}/profile:
+    get:
+      operationId: get_person_profile
+      summary: Read another person's profile
+      tags:
+      - profile
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/PersonProfile'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read
+      x-mcp-exposed: true
+      x-shared-service-operation: get_person_profile
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: principal_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      description: 'View only: their display and full name, job title, department, location, bio, phone and sign-in email, and whether they have
+        a photo. Readable when you share an active project with them or you are both organisation members; otherwise 404 PERSON_NOT_FOUND. Before
+        their first save the names come from their sign-in.'
+  /journey/projects:
+    get:
+      operationId: find_project
+      summary: Find a project
+      tags:
+      - journey
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/FindProjectResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read
+      x-mcp-exposed: true
+      x-shared-service-operation: findProject
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 25
+          default: 10
+      description: Find projects by name or client (newest first). Use first when the person names a project; then call project_status with its
+        project_id.
+  /projects/{project_id}/status:
+    get:
+      operationId: project_status
+      summary: Project status
+      tags:
+      - journey
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ProjectStatusResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read
+      x-mcp-exposed: true
+      x-shared-service-operation: projectStatus
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      description: 'Where a project stands in one read: roles and open questions from the brief, people per lane (Shortlist, Selection, Final),
+        live client links with feedback counts, and running jobs, plus suggested next steps. Start here for any project.'
+  /workspaces/{workspace_id}/people:
+    get:
+      operationId: find_people
+      summary: Find people for a role
+      tags:
+      - journey
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/FindPeopleResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: cast.read
+      x-mcp-exposed: true
+      x-shared-service-operation: findPeople
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: role_id
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+      - name: fits_role
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: false includes people who do not fit.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 25
+          default: 12
+      description: 'Search the cast library for a presentation, optionally for one role: by default only people who fit the role''s filters, with
+        what is missing or unknown. Then compare faces with contact_sheet or open one with view_person.'
+  /cast-people/{candidate_id}:
+    get:
+      operationId: view_person
+      summary: View a person
+      tags:
+      - journey
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ViewPersonResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: cast.read
+      x-mcp-exposed: true
+      x-shared-service-operation: viewPerson
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: candidate_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: workspace_id
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Id'
+      description: One person's facts, profile values (with their source), tapes, photos and frames, and their current picture as an image you
+        can look at. Give workspace_id to use the picture chosen for that presentation.
+  /contact-sheets:
+    get:
+      operationId: contact_sheet
+      summary: Contact sheet
+      tags:
+      - journey
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ContactSheetResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.read OR cast.read
+      x-mcp-exposed: true
+      x-shared-service-operation: contactSheet
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: workspace_id
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: lane
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - shortlist
+          - selection
+          - final
+      - name: role_id
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: candidate_ids
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          minItems: 1
+          maxItems: 16
+      - name: candidate_id
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Id'
+      description: 'One labelled grid image (up to 16 numbered pictures) to compare faces, with a legend. Choose one: lane (and optionally role_id)
+        for the people cast in a presentation, candidate_ids for several people, or candidate_id for all of one person''s photos and frames.'
+  /workspaces/{workspace_id}/review-digest:
+    get:
+      operationId: review_digest
+      summary: Client feedback digest
+      tags:
+      - journey
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ReviewDigestResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.read
+      x-mcp-exposed: true
+      x-shared-service-operation: reviewDigest
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: lane
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - shortlist
+          - selection
+          - final
+      - name: since
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      description: 'Client feedback from live review links in one read: per person likes, dislikes, comments (newest first), availability answers
+        and staff picks. Optionally one lane and only feedback since a date-time.'
+  /jobs/{job_id}/wait:
+    get:
+      operationId: wait_for_job
+      summary: Wait for a job
+      tags:
+      - journey
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/WaitForJobResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: operations.read OR owning workspace read
+      x-mcp-exposed: true
+      x-shared-service-operation: waitForJob
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: wait_seconds
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 45
+          default: 25
+      description: 'The way to follow long-running work (reading a brief, processing a tape, extracting frames, rendering): waits up to wait_seconds,
+        then says what happened and what to do next. Call again while it is still running.'
   /me/preferences:
     get:
       operationId: get_my_preferences
@@ -17809,6 +18816,8 @@ components:
             type: string
         upload_policy:
           $ref: '#/components/schemas/UploadPolicy'
+        server:
+          $ref: '#/components/schemas/ServerInfo'
       required:
       - principal_id
       - capabilities
@@ -27677,6 +28686,465 @@ components:
       - row_version
       - image_base64
       description: Set the acting user's own profile photo.
+    TeamPerson:
+      type: object
+      additionalProperties: false
+      properties:
+        principal_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        has_photo:
+          type: boolean
+          description: True when GET /people/{principal_id}/profile/photo returns an image (their own photo or their Google picture).
+        photo_version:
+          anyOf:
+          - type: string
+            pattern: ^(google|[0-9]{20})$
+          - type: 'null'
+          description: Changes when the photo changes; pass it as ?v= on the photo URL. null when there is no photo.
+      required:
+      - principal_id
+      - name
+      - has_photo
+      - photo_version
+      description: One person on a project team.
+    ProjectTeam:
+      type: object
+      additionalProperties: false
+      properties:
+        project_id:
+          $ref: '#/components/schemas/Id'
+        creator:
+          anyOf:
+          - $ref: '#/components/schemas/TeamPerson'
+          - type: 'null'
+          description: Who created the project; null for projects older than creator tracking.
+        members:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/TeamPerson'
+          description: The creator first, then by name (at most 50).
+        total:
+          type: integer
+          minimum: 0
+          description: Everyone on the team, also beyond the 50 listed.
+      required:
+      - project_id
+      - creator
+      - members
+      - total
+      description: 'A project team: the creator and the people invited to it. Accounts enrolled through the organisation domain are left out.'
+    PersonProfile:
+      type: object
+      additionalProperties: false
+      properties:
+        principal_id:
+          $ref: '#/components/schemas/Id'
+        is_self:
+          type: boolean
+        display_name:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 80
+          - type: 'null'
+        full_name:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+          - type: 'null'
+        job_title:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 80
+          - type: 'null'
+        department:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 80
+          - type: 'null'
+        phone:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 40
+          - type: 'null'
+        location:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 80
+          - type: 'null'
+        bio:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 600
+          - type: 'null'
+        email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Their sign-in email.
+        has_photo:
+          type: boolean
+        photo_version:
+          anyOf:
+          - type: string
+            pattern: ^(google|[0-9]{20})$
+          - type: 'null'
+          description: Changes when the photo changes; pass it as ?v= on the photo URL. null when there is no photo.
+        google_picture_url:
+          anyOf:
+          - type: string
+            pattern: ^https://[a-z0-9-]+\.googleusercontent\.com/
+          - type: 'null'
+          description: Their Google picture while they have not set a photo (shown through the app).
+      required:
+      - principal_id
+      - is_self
+      - display_name
+      - full_name
+      - job_title
+      - department
+      - phone
+      - location
+      - bio
+      - email
+      - has_photo
+      - photo_version
+      - google_picture_url
+      description: Another person's profile, view only. Display only; it never grants anything.
+    ServerInfo:
+      type: object
+      additionalProperties: false
+      description: What is deployed and against which database level, for deploy-parity checks.
+      properties:
+        build_sha:
+          anyOf:
+          - type: string
+            pattern: ^[0-9a-f]{7,40}$
+          - type: 'null'
+        contract:
+          type: string
+          description: Central response contract this build declares.
+        schema:
+          type: object
+          additionalProperties: false
+          properties:
+            status:
+              type: string
+              enum:
+              - ok
+              - missing_migrations
+              - unavailable
+              description: unavailable means the database cannot report its level (before m55).
+            latest:
+              anyOf:
+              - &id051
+                type: string
+                pattern: ^[0-9]{14}$
+              - type: 'null'
+            total:
+              anyOf:
+              - type: integer
+                minimum: 0
+              - type: 'null'
+            missing:
+              type: array
+              items: *id051
+              description: Required migrations this database does not have.
+            required_latest: *id051
+          required:
+          - status
+          - latest
+          - total
+          - missing
+          - required_latest
+        tool_counts:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+          description: MCP tools per toolset.
+      required:
+      - build_sha
+      - contract
+      - schema
+      - tool_counts
+    NextAction:
+      type: object
+      additionalProperties: false
+      required:
+      - tool
+      - arguments
+      - why
+      properties:
+        tool:
+          type: string
+        arguments:
+          type: object
+        why:
+          type: string
+      description: A suggested next call. Arguments are ready to send; add text or keys the why mentions.
+    JourneyImage:
+      type: object
+      additionalProperties: true
+      required:
+      - mime_type
+      - width
+      - height
+      - bytes
+      - caption
+      properties:
+        mime_type:
+          type: string
+          enum:
+          - image/jpeg
+        base64:
+          type: string
+          description: Image bytes over HTTP. MCP sends the image as an image content block instead.
+        width:
+          type: integer
+          minimum: 0
+        height:
+          type: integer
+          minimum: 0
+        bytes:
+          type: integer
+          minimum: 0
+        caption:
+          type: string
+    FindProjectResult:
+      type: object
+      additionalProperties: true
+      properties:
+        summary:
+          type: string
+          description: One or two sentences for the person you are helping.
+        next_actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/NextAction'
+        projects:
+          type: array
+          items:
+            type: object
+      required:
+      - summary
+      - next_actions
+      - projects
+    ProjectStatusResult:
+      type: object
+      additionalProperties: true
+      properties:
+        summary:
+          type: string
+          description: One or two sentences for the person you are helping.
+        next_actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/NextAction'
+        project:
+          type: object
+        workspace:
+          anyOf:
+          - type: object
+          - type: 'null'
+        roles:
+          type: array
+          items:
+            type: object
+        counts:
+          anyOf:
+          - type: object
+          - type: 'null'
+        lanes:
+          type: array
+          items:
+            type: object
+        active_jobs:
+          type: array
+          items:
+            type: object
+      required:
+      - summary
+      - next_actions
+      - project
+      - workspace
+      - roles
+      - lanes
+      - active_jobs
+    FindPeopleResult:
+      type: object
+      additionalProperties: true
+      properties:
+        summary:
+          type: string
+          description: One or two sentences for the person you are helping.
+        next_actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/NextAction'
+        people:
+          type: array
+          items:
+            type: object
+      required:
+      - summary
+      - next_actions
+      - people
+    ViewPersonResult:
+      type: object
+      additionalProperties: true
+      properties:
+        summary:
+          type: string
+          description: One or two sentences for the person you are helping.
+        next_actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/NextAction'
+        person:
+          type: object
+        profile:
+          anyOf:
+          - type: object
+          - type: 'null'
+        in_project:
+          anyOf:
+          - type: object
+          - type: 'null'
+        picture:
+          anyOf:
+          - type: object
+          - type: 'null'
+        photos:
+          type: array
+          items:
+            type: object
+        tapes:
+          type: array
+          items:
+            type: object
+        frames:
+          type: array
+          items:
+            type: object
+        image:
+          anyOf:
+          - $ref: '#/components/schemas/JourneyImage'
+          - type: 'null'
+      required:
+      - summary
+      - next_actions
+      - person
+      - photos
+      - frames
+      - image
+    ContactSheetResult:
+      type: object
+      additionalProperties: true
+      properties:
+        summary:
+          type: string
+          description: One or two sentences for the person you are helping.
+        next_actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/NextAction'
+        title:
+          type: string
+        legend:
+          type: array
+          items:
+            type: object
+        shown:
+          type: integer
+          minimum: 0
+        total:
+          type: integer
+          minimum: 0
+        image:
+          anyOf:
+          - $ref: '#/components/schemas/JourneyImage'
+          - type: 'null'
+      required:
+      - summary
+      - next_actions
+      - title
+      - legend
+      - shown
+      - total
+      - image
+    ReviewDigestResult:
+      type: object
+      additionalProperties: true
+      properties:
+        summary:
+          type: string
+          description: One or two sentences for the person you are helping.
+        next_actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/NextAction'
+        lanes:
+          type: array
+          items:
+            type: string
+            enum:
+            - shortlist
+            - selection
+            - final
+        series_ids:
+          type: array
+          items:
+            type: string
+        totals:
+          anyOf:
+          - type: object
+          - type: 'null'
+        people:
+          type: array
+          items:
+            type: object
+        more_people:
+          type: integer
+          minimum: 0
+      required:
+      - summary
+      - next_actions
+      - lanes
+      - people
+    WaitForJobResult:
+      type: object
+      additionalProperties: true
+      properties:
+        summary:
+          type: string
+          description: One or two sentences for the person you are helping.
+        next_actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/NextAction'
+        job:
+          type: object
+        outcome:
+          anyOf:
+          - type: object
+          - type: 'null'
+      required:
+      - summary
+      - next_actions
+      - job
+      - outcome
     DisplayPreferences:
       type: object
       additionalProperties: false

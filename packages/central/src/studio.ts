@@ -230,6 +230,16 @@ export async function createCentralStudio(client: SupabaseClient, options: Centr
       if (limits.length) policy.maximum_file_bytes = Math.max(...limits);
       return result;
     },
+    /** m55: latest/total applied migrations and which of `required` are missing (deploy parity). */
+    async getSchemaLevel(actor: Actor, required: readonly string[]) {
+      return rpc(actor, 'eps_schema_level', { p_required: [...required] }, value => {
+        const object = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+        const versions = (field: unknown) => Array.isArray(field) && field.every(item => typeof item === 'string' && /^\d{14}$/u.test(item));
+        if (!(object.latest === null || typeof object.latest === 'string' && /^\d{14}$/u.test(object.latest)) || !Number.isSafeInteger(object.total)
+          || !versions(object.missing)) throw new DomainError('CENTRAL_RESPONSE_INVALID', 'The schema level response was not recognised.', 503);
+        return { latest: object.latest as string | null, total: object.total as number, missing: object.missing as string[] };
+      });
+    },
     async listProjects(actor: Actor, options: ListOptions = {}) { return rpc(actor, 'eps_list_projects', listArguments(options), value => listDto(value, projectDto)); },
     async listPresentationTypes(actor: Actor) {
       const grants = await rpc(actor, 'eps_get_capabilities', {}, capabilitiesDto);

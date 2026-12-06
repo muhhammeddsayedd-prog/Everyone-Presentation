@@ -39,7 +39,9 @@ async function fixture(page: Page, options: { failPreview?: boolean; lostRemoval
       if (path === '/api/v1/workspaces/' + workspace + '/candidates') return list(pool.filter(item => !removed.has(item.id)));
       if (path.endsWith('/assignments')) {
         if (options.failPreview && previewArmed && !previewFailed) { previewFailed = true; return fail('DEPENDENCY_UNAVAILABLE'); }
-        return list(assignments.filter(row => !row.archived));
+        // The server's m39 lanes: shortlist (default) = every active assignment; selection = picked; final = picked Main/Backup.
+        const lane = new URL(req.url()).searchParams.get('output_type') ?? 'shortlist';
+        return list(assignments.filter(row => !row.archived && (lane === 'shortlist' || row.shortlist_included && (lane === 'selection' || ['main', 'backup'].includes(row.position)))));
       }
       if (path.endsWith('/supporting-files') || path.endsWith('/media')) return list([]);
       if (path.startsWith('/api/v1/candidates/')) { const id = path.split('/').at(-1)!; return ok({ id, facts: { name: id === 'profile-1' ? 'Synthetic A' : 'Synthetic B', casting_id: null }, review_status: 'unreviewed' }); }
@@ -83,7 +85,7 @@ test('project removal fails closed on an unavailable preview and retries actual 
   await expect(review.getByRole('button', { name: 'Confirm remove from project', exact: true })).toBeDisabled();
   expect(model.writes).toEqual([]);
   await review.getByRole('button', { name: 'Try again', exact: true }).click();
-  await expect(review).toContainText('Currently shown: 1 casting assignment, 1 Main, 1 shortlisted.');
+  await expect(review).toContainText('Currently shown: 1 casting assignment, 1 Main, 1 in the Selection.');
   await expect(review).toContainText('including choices added after this preview');
   await expect(review).toContainText('Candidate record profile-1');
   await expect(review).not.toContainText('Private assignment note');
@@ -114,7 +116,7 @@ test('role archive names current Main and Shortlist consequences before retiring
   const role = page.locator('.role-editor'); await role.getByText('Edit requirements', { exact: true }).click();
   await role.getByRole('button', { name: 'Remove role', exact: true }).click();
   const review = role.getByRole('region', { name: 'Review casting removal' });
-  await expect(review).toContainText('Currently shown: 2 casting assignments, 1 Main, 1 shortlisted.');
+  await expect(review).toContainText('Currently shown: 2 casting assignments, 1 Main, 1 in the Selection.');
   await expect(review).toContainText('Shared profiles, introductions and saved presentation versions remain.');
   expect(model.writes).toEqual([]); await review.getByRole('button', { name: 'Confirm archive', exact: true }).click();
   await expect(role).toHaveCount(0); expect(model.assignments.every(row => row.archived)).toBe(true); expect(model.removed.size).toBe(0); expect(model.errors).toEqual([]);
@@ -127,7 +129,7 @@ test('slot reduction previews only explicitly selected slots and retains other c
   await role.getByRole('group', { name: 'Choose slots to archive' }).getByRole('checkbox', { name: 'Father 1', exact: true }).check();
   await role.getByRole('button', { name: 'Review slot reduction', exact: true }).click();
   const review = role.getByRole('region', { name: 'Review casting removal' });
-  await expect(review).toContainText('Currently shown: 1 casting assignment, 1 Main, 1 shortlisted.');
+  await expect(review).toContainText('Currently shown: 1 casting assignment, 1 Main, 1 in the Selection.');
   expect(model.writes).toEqual([]); await review.getByRole('button', { name: 'Confirm archive selected slots', exact: true }).click();
   await expect.poll(() => model.role.headcount).toBe(1); expect(model.assignments.map(row => row.archived)).toEqual([true, false]); expect(model.errors).toEqual([]);
 });

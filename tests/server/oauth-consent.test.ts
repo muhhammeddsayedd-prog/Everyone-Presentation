@@ -19,12 +19,12 @@ const redirect = { redirect_url: 'http://localhost:54321/callback?code=synthetic
 
 /** Synthetic native state is pending until one provider action consumes it.
  * Consumed GETs return400; unlike the former fixture, they never replay redirects. */
-function provider(autoApproved = false) {
+function provider(autoApproved = false, scope = 'openid') {
   const calls: string[] = []; let uncertain = false, malformed = false;
   let phase: 'new' | 'claimed' | 'ready' | 'done' = 'new';
   const native = { user_id: null as string | null, status: 'pending' };
   const binding = () => ({ authorization_id: authorizationId, redirect_uri: details.redirect_uri, client: details.client,
-    scope: 'openid', ...native, expires_at: '2099-01-01T00:00:00Z' });
+    scope, ...native, expires_at: '2099-01-01T00:00:00Z' });
   const coordinator: OAuthConsentCoordinator = {
     claim: async input => {
       assert.equal(input.authorizationId, authorizationId); assert.equal(input.requestId, requestId);
@@ -51,7 +51,7 @@ function provider(autoApproved = false) {
       assert.equal(id, authorizationId); calls.push('details'); if (native.status !== 'pending') return consumed();
       native.user_id = principalId;
       if (autoApproved) { native.status = 'approved'; return { data: redirect, error: null }; }
-      return { data: details, error: null };
+      return { data: { ...details, scope }, error: null };
     },
     approveAuthorization: async (id, options) => {
       assert.equal(id, authorizationId); assert.deepEqual(options, { skipBrowserRedirect: true }); calls.push('approve');
@@ -90,6 +90,31 @@ test('consent displays only provider-verified client/account/scope and rejects m
   }
 });
 
+test('claude.ai asks for openid offline_access: consent shows both; other scope sets and a changed scope stay refused', async () => {
+  for (const requested of ['openid offline_access', 'offline_access openid']) {
+    const p = provider(false, requested);
+    assert.deepEqual((await p.inspect() as { scopes: string[] }).scopes, ['offline_access', 'openid']);
+  }
+  for (const requested of ['openid email', 'offline_access', 'openid offline_access profile', 'openid  offline_access']) {
+    await assert.rejects(provider(false, requested).inspect(), { code: 'OAUTH_PROVIDER_RESPONSE_INVALID' }, requested);
+  }
+  // The provider's details must repeat the bound scope exactly.
+  const q = provider(false, 'openid offline_access'); replaceDetails(q, { ...details, scope: 'openid' });
+  await assert.rejects(q.inspect(), { code: 'OAUTH_PROVIDER_RESPONSE_INVALID' });
+  assert.ok(parseOAuthConsentEnvelope({ request_id: requestId, data: { state: 'consent', authorization_id: authorizationId,
+    client: { id: clientId, name: 'Claude', website: null }, account_email: null, scopes: ['offline_access', 'openid'] } }, requestId));
+  assert.throws(() => parseOAuthConsentEnvelope({ request_id: requestId, data: { state: 'consent', authorization_id: authorizationId,
+    client: { id: clientId, name: 'Claude', website: null }, account_email: null, scopes: ['openid', 'email'] } }, requestId));
+});
+test('an account without Studio access is told so before any provider call, and access does not change a normal consent', async () => {
+  const p = provider();
+  const denied = await handleOAuthConsentRequest(request(body()), { config, getBrowserContext: async () => ({ ...p.context(), hasStudioAccess: async () => false }) });
+  assert.equal(denied.status, 403);
+  assert.equal(((await denied.json()) as { error: { code: string } }).error.code, 'STUDIO_ACCESS_REQUIRED');
+  assert.deepEqual(p.calls, []);
+  const allowed = await handleOAuthConsentRequest(request(body()), { config, getBrowserContext: async () => ({ ...p.context(), hasStudioAccess: async () => true }) });
+  assert.equal(allowed.status, 200);
+});
 test('pinned Auth omitempty client metadata supports omitted URI/logo fields without weakening the closed consent view', async () => {
   const clients = [{ id: clientId, name: details.client.name }, { id: clientId, name: details.client.name, uri: details.client.uri },
     { id: clientId, name: details.client.name, logo_uri: 'https://client.example.invalid/logo.png' },

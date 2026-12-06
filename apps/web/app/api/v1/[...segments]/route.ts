@@ -1,4 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { handleJourneyRequest, isJourneyRoute } from '../../../../lib/journey-http';
+import { journeyContext } from '../../../../lib/mcp';
+import { composeServices } from '../../../../lib/compose-services';
+import { serverInfo } from '../../../../lib/server-info';
 import { DomainError, type ProjectCreate, type ListOptions, type ProjectPatch, type WorkspaceCreate, type WorkspacePatch,
   type UploadSessionCreate, type CompleteUpload, type AudiencePresetCreate, type AudiencePresetPatch } from '@eps/domain';
 import { currentActor } from '../../../../lib/session';
@@ -40,6 +44,8 @@ import { getUserProfileService } from '../../../../lib/user-profile-service';
 import { handleUserProfileRequest, isUserProfileRoute } from '../../../../lib/user-profile-http';
 import { getDisplayPreferencesService } from '../../../../lib/user-preferences-service';
 import { handleDisplayPreferencesRequest, isDisplayPreferencesRoute } from '../../../../lib/user-preferences-http';
+import { getProjectTeamsService } from '../../../../lib/project-teams-service';
+import { handleProjectTeamsRequest, isProjectTeamsRoute } from '../../../../lib/project-teams-http';
 import { getPromptMemoryService } from '../../../../lib/prompt-memory';
 import { handleCopiesRequest, isCopiesRoute } from '../../../../lib/copies-http';
 import { getCopiesService } from '../../../../lib/copies';
@@ -89,10 +95,13 @@ async function handle(request: Request, context: Context) {
     if (isInvitationLookupRoute(s)) return await handleInvitationLookup(request, s, await getInvitationLookup(), requestId);
     if (method !== 'GET') requireSameOrigin(request, true);
     const actor = (await currentActor())!;
+    // Journey reads compose other operations through the same dispatcher MCP uses (one code path, each step capability-checked).
+    if (isJourneyRoute(s)) return await handleJourneyRequest(request, s, journeyContext(actor, await composeServices(requestId), 'api'), requestId);
     if (isHomeRoute(s)) return await handleHomeRequest(request, s, actor, await getHomeService(), requestId);
     if (isOnboardingRoute(s)) return await handleOnboardingRequest(request, s, actor, await getOnboardingService(), mutation);
     if (isUserProfileRoute(s)) return await handleUserProfileRequest(request, s, actor, await getUserProfileService(), mutation);
     if (isDisplayPreferencesRoute(s)) return await handleDisplayPreferencesRequest(request, s, actor, await getDisplayPreferencesService(), mutation);
+    if (isProjectTeamsRoute(s)) return await handleProjectTeamsRequest(request, s, actor, await getProjectTeamsService(), mutation);
     if (isPromptMemoryRoute(s)) return await handlePromptMemoryRequest(request, s, actor, await getPromptMemoryService(), mutation);
     if (isCopiesRoute(s)) return await handleCopiesRequest(request, s, actor, await getCopiesService(), mutation);
     if (isMembersRoute(s)) return await handleMembersRequest(request, s, actor, await getMembersService(), mutation);
@@ -121,7 +130,7 @@ async function handle(request: Request, context: Context) {
     const body = async <T,>(schema: string) => validateContract<T>(schema, await readJson(request));
     const paged = (result: { data: unknown; page: { next_cursor: string | null } }) =>
       Response.json({ request_id: requestId, ...result }, { headers: NO_STORE });
-    if (s.length === 1 && s[0] === 'capabilities' && method === 'GET') return json(await studio.getCapabilities(actor), requestId);
+    if (s.length === 1 && s[0] === 'capabilities' && method === 'GET') return json({ ...await studio.getCapabilities(actor), server: await serverInfo(studio, actor) }, requestId);
     if (s.length === 1 && s[0] === 'presentation-types' && method === 'GET') {
       if (url.search) throw new DomainError('INVALID_REQUEST', 'This catalogue does not accept query parameters.', 400);
       return json(await studio.listPresentationTypes(actor), requestId);

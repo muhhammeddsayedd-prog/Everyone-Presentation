@@ -1,0 +1,97 @@
+/* Cast profile, full page and side panel (owner 2026-12-06): the project-overview style. A compact hero on a card with
+   a soft green glow holds the portrait, the name set large with the brand's green full stop, round status pills and
+   only the main facts that were provided. The introduction video comes straight after it. Theme tokens only, so the
+   dark page and the paper side panel both read well. Loaded last; only transform/opacity/colour animate. */
+@layer screens {
+  .candidate-profile .page-frame-main { gap: clamp(16px, 1.6vw, 24px); }
+
+  /* ---------- Back pill ---------- */
+  .cp-crumbs { display: flex; align-items: center; gap: 10px; }
+  .cp-back { display: inline-flex; align-items: center; gap: 6px; min-height: var(--ui-control-sm, 32px); padding: 0 14px 0 10px; border: 1px solid var(--color-border-strong);
+    border-radius: 999px; color: var(--color-text-primary); font-size: var(--ui-text-small, 13px); text-decoration: none;
+    transition: background-color var(--duration-fast, 140ms) var(--ease-standard); }
+  .cp-back:hover { background: var(--color-surface-2); text-decoration: none; }
+  .cp-back:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .cp-back svg { width: 14px; height: 14px; transition: transform var(--duration-fast, 140ms) var(--ease-standard); }
+  .cp-back:hover svg { transform: translateX(-2px); }
+
+  /* ---------- Hero ---------- */
+  .cp-hero { display: flex; flex-wrap: wrap; align-items: stretch; gap: clamp(18px, 2.4vw, 36px); margin: 0; padding: clamp(14px, 1.6vw, 22px);
+    border-radius: clamp(24px, 2vw, 32px); box-shadow: inset 0 0 0 1px var(--bi-card-line, var(--color-border));
+    background: radial-gradient(110% 120% at 0% 0%, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 58%), var(--bi-card-bg, var(--color-surface-1)); }
+  .cp-portrait { position: relative; flex: 0 1 230px; min-width: 128px; aspect-ratio: 4 / 5; overflow: hidden; border-radius: clamp(18px, 1.6vw, 24px);
+    background: var(--color-surface-2); box-shadow: 0 24px 44px -28px rgb(0 0 0 / calc(.6 * var(--shadow-k))); }
+  .cp-portrait .library-portrait { position: absolute; inset: 0; display: grid; place-items: center; width: 100%; height: 100%; border: 0; border-radius: 0; }
+  .cp-portrait .library-portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .cp-portrait .library-portrait-initial { font-size: clamp(48px, 6vw, 84px); font-weight: var(--weight-semibold, 600); color: var(--color-text-muted); }
+
+  .cp-identity { container-type: inline-size; display: flex; flex-direction: column; gap: 14px; flex: 1 1 300px; min-width: 0; padding: clamp(4px, 1vw, 14px) clamp(0px, 1vw, 12px) 4px 0; }
+  .cp-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .cp-tags .badge { min-height: 28px; padding: 0 12px; font-size: 13px; font-weight: var(--weight-medium); }
+  .cp-tags .badge-dot::before { width: 7px; height: 7px; }
+  .cp-tag { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 12px; border-radius: 999px; color: var(--color-text-secondary);
+    box-shadow: inset 0 0 0 1px var(--color-border-strong); font-size: 13px; font-weight: var(--weight-medium); white-space: nowrap; }
+  .cp-tag svg { width: 14px; height: 14px; color: var(--color-accent); }
+  .cp-name { margin: 0; color: var(--color-text-primary); font-size: clamp(34px, 11cqw, 88px); font-weight: var(--weight-semibold, 600); line-height: .98;
+    letter-spacing: -.045em; overflow-wrap: anywhere; }
+  /* No name supplied: said plainly, smaller and muted, so it never reads like a real name. */
+  .cp-name[data-missing] { color: var(--color-text-muted); font-size: clamp(28px, 7cqw, 52px); font-weight: var(--weight-medium); letter-spacing: -.03em; }
+  /* Generated casting IDs can be 40+ characters: they wrap instead of pushing the hero wider. */
+  .cp-tags .cp-tag { max-width: 100%; white-space: normal; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .cp-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 0; padding: 0; list-style: none; }
+  .cp-facts li { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 14px 0 11px; border-radius: 999px; background: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+    color: var(--color-text-primary); font-size: 14px; overflow-wrap: anywhere; }
+  .cp-facts svg { flex: none; width: 15px; height: 15px; color: var(--color-accent); }
+  .cp-status { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--bi-card-line, var(--color-border)); }
+  .cp-confirmed { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: var(--ui-text-small, 13px); }
+  .cp-confirmed svg { width: 16px; height: 16px; padding: 3px; border-radius: 50%; background: color-mix(in srgb, var(--color-accent) 20%, transparent); color: var(--color-accent); }
+
+  /* ---------- Introduction: the video leads ---------- */
+  .cp-section { display: grid; gap: 16px; margin: 0; padding: clamp(14px, 1.6vw, 22px); border-radius: clamp(24px, 2vw, 32px); background: var(--bi-card-bg, var(--color-surface-1));
+    box-shadow: inset 0 0 0 1px var(--bi-card-line, var(--color-border)); }
+  .cp-section-head { display: flex; align-items: center; gap: 10px; padding: 2px 4px 0; }
+  .cp-section-head h2 { margin: 0; color: var(--color-text-primary); font-size: clamp(22px, 1.6vw + 6px, 32px); font-weight: var(--weight-semibold, 600); line-height: 1.05; letter-spacing: -.035em; }
+  .candidate-profile .profile-media .candidate-source { display: grid; gap: 14px; margin: 0; padding: 0; border: 0; background: transparent; }
+  .candidate-profile .profile-media .candidate-source + .candidate-source { padding-top: 22px; border-top: 1px solid var(--bi-card-line, var(--color-border)); }
+  .candidate-profile .profile-video-stage { border-radius: clamp(16px, 1.4vw, 22px); }
+
+  .cp-video-meta { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+  .cp-transcript { display: contents; }
+  .cp-transcript > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px 0 12px; border-radius: 999px; list-style: none; cursor: pointer;
+    color: var(--color-text-primary); box-shadow: inset 0 0 0 1px var(--color-border-strong); font-size: 13px; font-weight: var(--weight-medium);
+    transition: background-color var(--duration-fast, 140ms) var(--ease-standard); }
+  .cp-transcript > summary::-webkit-details-marker { display: none; }
+  .cp-transcript > summary::marker { content: none; }
+  .cp-transcript > summary::before, .cp-transcript > summary::after { content: none; display: none; }
+  .cp-transcript > summary:hover { background: var(--color-surface-2); }
+  .cp-transcript > summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .cp-transcript > summary svg { width: 14px; height: 14px; }
+  .cp-transcript > summary svg:first-child { color: var(--color-accent); }
+  .cp-transcript > summary svg:last-child { transition: transform var(--duration-fast, 140ms) var(--ease-standard); }
+  .cp-transcript[open] > summary { background: color-mix(in srgb, var(--color-text-primary) 8%, transparent); }
+  .cp-transcript[open] > summary svg:last-child { transform: rotate(180deg); }
+  .cp-transcript-body { flex-basis: 100%; max-height: 320px; overflow: auto; padding: 14px 16px; border-radius: 18px; background: color-mix(in srgb, var(--color-text-primary) 6%, transparent); line-height: 1.55; }
+  .cp-transcript-body > * { margin: 0; }
+
+  .candidate-profile .cp-frames { display: grid; gap: 12px; min-width: 0; margin: 4px 0 0; padding: 0; border: 0; }
+  .candidate-profile .cp-frames legend { display: flex; align-items: center; gap: 10px; float: left; width: 100%; margin: 0; padding: 0; }
+  .cp-frames-title { color: var(--color-text-primary); font-size: 18px; font-weight: var(--weight-medium); letter-spacing: -.02em; }
+  .candidate-profile .cp-frames .candidate-frame > img { transition: transform 320ms var(--ease-standard); }
+  .candidate-profile .cp-frames .candidate-frame:hover > img { transform: translateY(-2px); }
+
+  .cp-empty { display: flex; align-items: center; gap: 14px; padding: 20px 22px; border-radius: 22px; border: 1px dashed var(--color-border-strong); color: var(--color-text-secondary); }
+  .cp-empty svg { flex: none; width: 24px; height: 24px; color: var(--color-accent); }
+  .cp-empty p { margin: 0; }
+
+  /* Later sections follow the same heading scale. */
+  .candidate-profile .editor-section h2 { font-size: clamp(20px, 1.1vw + 6px, 26px); font-weight: var(--weight-semibold, 600); letter-spacing: -.03em; }
+
+  @media (max-width: 640px) {
+    .cp-portrait { flex-basis: 120px; min-width: 96px; }
+    .cp-identity { flex-basis: 180px; }
+    .cp-facts li { min-height: 28px; font-size: 13px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cp-back svg, .cp-transcript > summary svg:last-child, .candidate-profile .cp-frames .candidate-frame > img { transition: none; }
+  }
+}
