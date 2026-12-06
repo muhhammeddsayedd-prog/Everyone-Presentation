@@ -405,7 +405,7 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
       </Link>}
       <nav className="jump-to" aria-label="Jump to">
         <p className="jump-to-title" aria-hidden="true">Jump to</p>
-        <Link className="quick-action" href="/library/cast"><span className="quick-action-icon"><Icon name="people" /></span><span><strong>Cast Library</strong><span>Reusable talent across projects</span></span></Link>
+        <Link className="quick-action" href="/library"><span className="quick-action-icon"><Icon name="library" /></span><span><strong>Library</strong><span>Cast and other reusable material</span></span></Link>
         <Link className="quick-action" href="/presentations"><span className="quick-action-icon"><Icon name="slides" /></span><span><strong>Presentations</strong><span>Saved versions and review links</span></span></Link>
       </nav>
     </div>

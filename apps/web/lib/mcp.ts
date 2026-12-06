@@ -32,7 +32,8 @@ import { handleProfileRequest, isProfileRoute } from './profile-http';
 import type { ProfileOperations } from './profile';
 import { handleHomeRequest, handleOnboardingRequest, handlePromptMemoryRequest, isHomeRoute, isOnboardingRoute, isPromptMemoryRoute } from './home-http';
 import type { HomeOperations } from './home';
-import type { OnboardingOperations, ProjectFolderOperations, PromptMemoryOperations } from '@eps/domain';
+import type { OnboardingOperations, ProjectFolderOperations, PromptMemoryOperations, UserProfileOperations } from '@eps/domain';
+import { handleUserProfileRequest, isUserProfileRoute } from './user-profile-http';
 import { handleCopiesRequest, isCopiesRoute } from './copies-http';
 import { handleProjectFoldersRequest, isProjectFoldersRoute } from './project-folders-http';
 import type { CopyOperations } from '@eps/domain';
@@ -67,6 +68,8 @@ const SCENE_TOOLS = new Set(['list_scenes', 'create_scene', 'update_scene', 'reo
 const HOME_TOOLS = new Set(['get_home_overview', 'get_onboarding', 'update_onboarding',
   // Claude prompt memory (cycle 13, m52).
   'get_prompt_memory', 'update_prompt_memory']);
+/** The user's own profile (cycle 13, m51). Always advertised; a composition without the profile service answers FEATURE_NOT_IMPLEMENTED. */
+const USER_PROFILE_TOOLS = new Set(['get_my_profile', 'update_my_profile', 'set_my_profile_photo']);
 /** Presentation copies (cycle 11, m41). Always advertised; a composition without the central copy service answers FEATURE_NOT_IMPLEMENTED. */
 const COPY_TOOLS = new Set(['list_copies', 'create_copy', 'update_copy', 'set_copy_slots', 'ungroup_copy', 'set_slides_hidden']);
 /** Project members and invitations (cycle 12, m47). Always advertised; a composition without the member service answers FEATURE_NOT_IMPLEMENTED. */
@@ -74,10 +77,10 @@ const MEMBER_TOOLS = new Set(['invite_to_project', 'list_project_members', 'upda
   'resend_project_invite', 'accept_project_invitation', 'get_my_project_access']);
 /** Project folders and group folders (cycle 11, m42). Always advertised; a composition without the folder service answers FEATURE_NOT_IMPLEMENTED. */
 const FOLDER_TOOLS = new Set(['list_project_folders', 'update_project_folder', 'list_project_groups', 'create_project_group', 'update_project_group']);
-const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || HOME_TOOLS.has(tool.name) || COPY_TOOLS.has(tool.name) || MEMBER_TOOLS.has(tool.name) || FOLDER_TOOLS.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
+const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || HOME_TOOLS.has(tool.name) || USER_PROFILE_TOOLS.has(tool.name) || COPY_TOOLS.has(tool.name) || MEMBER_TOOLS.has(tool.name) || FOLDER_TOOLS.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
 const ajv = new Ajv2020({ allErrors: true, strict: false }); addFormats(ajv);
 const checks = new Map(entries.map(tool => [tool.name, ajv.compile(tool.inputSchema)]));
-export interface McpServices { studio: Awaited<ReturnType<typeof createCentralStudio>>; specs: SpecsOperations; jobs: JobOperations; candidates: CandidatesOperations; casting?: CastingOperations; review?: ReviewOperations; presentation?: PresentationOperations; sharing?: ReviewLinkOperations; settings?: SettingsOperations; scenes?: ScenesOperations; appearance?: AppearanceOperations; profile?: ProfileOperations; home?: HomeOperations; onboarding?: OnboardingOperations; promptMemory?: PromptMemoryOperations; copies?: CopyOperations; members?: MemberOperations; folders?: ProjectFolderOperations }
+export interface McpServices { studio: Awaited<ReturnType<typeof createCentralStudio>>; specs: SpecsOperations; jobs: JobOperations; candidates: CandidatesOperations; casting?: CastingOperations; review?: ReviewOperations; presentation?: PresentationOperations; sharing?: ReviewLinkOperations; settings?: SettingsOperations; scenes?: ScenesOperations; appearance?: AppearanceOperations; profile?: ProfileOperations; home?: HomeOperations; onboarding?: OnboardingOperations; userProfile?: UserProfileOperations; promptMemory?: PromptMemoryOperations; copies?: CopyOperations; members?: MemberOperations; folders?: ProjectFolderOperations }
 export interface McpToolCompleted { operation: string; result: Record<string, unknown> }
 export interface McpAuthority { allowedCapabilities?: readonly string[];
   onToolCompleted?(event: McpToolCompleted): void | Promise<void> }
@@ -138,6 +141,10 @@ export async function invokeMcpTool(name: string, supplied: unknown, actor: Acto
       else if (isOnboardingRoute(s) && services.onboarding) response = await handleOnboardingRequest(request, s, actor, services.onboarding, context);
       else if (isPromptMemoryRoute(s) && services.promptMemory) response = await handlePromptMemoryRequest(request, s, actor, services.promptMemory, context);
       else throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Home is not available in this server composition.', 503);
+    }
+    else if (isUserProfileRoute(s) || USER_PROFILE_TOOLS.has(name)) {
+      if (!services.userProfile) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Profiles are not available in this server composition.', 503);
+      response = await handleUserProfileRequest(request, s, actor, services.userProfile, context);
     }
     else if (isProjectFoldersRoute(s) || FOLDER_TOOLS.has(name)) {
       if (!services.folders) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Project folders are not available in this server composition.', 503);

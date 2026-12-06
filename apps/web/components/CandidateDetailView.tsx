@@ -85,7 +85,7 @@ export function CandidateDetailView({candidateId,actor,onDirtyChange}:{candidate
       actions:canWrite&&!candidate.archived?<button className="button button-small" disabled={busy||anyMediaDirty} onClick={()=>{setFacts(candidate.facts);setEditing(value=>!value);}}>{editing?'Discard edits':'Edit facts'}</button>:undefined,
       body:factsBody,
       footer:canWrite&&!candidate.archived?<button className="button button-danger-quiet" disabled={lockOthers} onClick={()=>void confirm({title:'Archive this profile?',description:'It is removed from future Cast Library searches. Existing project selections and saved versions remain available.',confirmLabel:'Archive candidate',danger:true}).then(accepted=>{if(accepted)void save(`/api/v1/candidates/${candidateId}/archive`,'POST',{row_version:candidate.row_version},'Candidate archived.');})}><Icon name="trash"/>Archive candidate</button>:undefined}}>
-      <div className="workspace-breadcrumb profile-breadcrumb"><Link href="/library/cast">Cast Library</Link><Icon name="chevron-right"/><span dir="auto">{candidate.facts.name??'Name not provided'}</span></div>
+      <div className="workspace-breadcrumb profile-breadcrumb"><Link href="/library">Library</Link><Icon name="chevron-right"/><Link href="/library/cast">Cast Library</Link><Icon name="chevron-right"/><span dir="auto">{candidate.facts.name??'Name not provided'}</span></div>
       <div className="profile-hero">
         <div className="profile-hero-portrait"><CandidatePortrait candidateId={candidateId} name={candidate.facts.name} size="large"/></div>
         <header className="profile-hero-identity">

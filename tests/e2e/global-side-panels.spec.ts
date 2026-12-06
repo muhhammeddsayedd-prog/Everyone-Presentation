@@ -38,7 +38,7 @@ test('leaving a workspace parks its panels in the button, which shows on every p
   await expect(page.getByRole('dialog', { name: 'People in this project' })).toHaveCount(0);
 
   // Every page shows the button, also after a full load.
-  for (const path of ['/home', '/settings', '/processing', '/library/cast']) {
+  for (const path of ['/home', '/settings', '/processing', '/profile', '/library', '/library/cast']) {
     await page.goto(path); await expect(dock(page), path).toHaveAccessibleName('Minimized panels, 2');
   }
 
@@ -55,7 +55,7 @@ test('leaving a workspace parks its panels in the button, which shows on every p
   await expect(dock(page)).toHaveAccessibleName('Minimized panels, 1');
 
   // The profile stays open while moving around the Studio.
-  await go(page, 'Settings'); await expect(page).toHaveURL(/\/settings$/u);
+  await go(page, 'Library'); await expect(page).toHaveURL(/\/library$/u);
   await expect(page.getByRole('dialog', { name: profileName(1) })).toBeVisible();
   await page.getByRole('button', { name: `Minimize ${profileName(1)}` }).click();
   await expect(dock(page)).toHaveAccessibleName('Minimized panels, 2');

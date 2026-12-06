@@ -51,12 +51,12 @@ async function mock(page: Page, options: { onboarding?: Record<string, unknown>;
   return { errors, patches, state };
 }
 
-test('signing in lands on Home; Home is the first, current destination in the navigation pill', async ({ page }) => {
+test('signing in lands on Home; Home is the middle, current destination in the navigation pill', async ({ page }) => {
   const { errors } = await mock(page, { onboarding: { ...fresh, is_new: false, row_version: 1, welcome_completed_at: '2026-12-01T00:00:00.000Z' } });
   await page.goto('/');
   await expect(page).toHaveURL(/\/home$/u);
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
-  await expect(nav.getByRole('link').first()).toHaveAccessibleName('Home');
+  await expect(nav.getByRole('link').nth(1)).toHaveAccessibleName('Home');
   await expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('link', { name: 'Everyone Presentation Studio home' })).toHaveAttribute('href', '/home');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Alex.');

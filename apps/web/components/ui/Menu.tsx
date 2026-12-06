@@ -1,15 +1,17 @@
 'use client';
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Icon } from '../Icon';
+import { Icon, type IconName } from '../Icon';
 
 export type MenuItem =
-  | { kind?: 'action'; label: string; onSelect: () => void; disabled?: boolean; danger?: boolean; checked?: boolean; description?: string }
+  | { kind?: 'action'; label: string; onSelect: () => void; disabled?: boolean; danger?: boolean; checked?: boolean; description?: string; icon?: IconName; current?: boolean }
   | { kind: 'separator' }
   | { kind: 'label'; label: string };
 
 /** Per-item action menu (menu button pattern): arrow keys move, Enter/Space select, Escape closes and refocuses the trigger. */
-export function ActionMenu({ label, items, trigger, disabled, align = 'end', triggerClassName }: { label: string; items: MenuItem[]; trigger?: ReactNode; disabled?: boolean; align?: 'start' | 'end' | 'side'; triggerClassName?: string }) {
+/** `head` is a non-focusable block above the items (an account summary); `menuClassName` styles one menu. */
+export function ActionMenu({ label, items, trigger, disabled, align = 'end', triggerClassName, head, menuClassName, triggerTip }: { label: string; items: MenuItem[]; trigger?: ReactNode; disabled?: boolean; align?: 'start' | 'end' | 'side'; triggerClassName?: string;
+  head?: ReactNode; menuClassName?: string; triggerTip?: string }) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<CSSProperties | null>(null);
   const [follow, setFollow] = useState(0); const focusedOnOpen = useRef(false);
@@ -68,14 +70,15 @@ export function ActionMenu({ label, items, trigger, disabled, align = 'end', tri
     else if (event.key === 'Tab') close(false);
   }
   return <span className="menu-anchor">
-    <button ref={button} type="button" className={triggerClassName ?? (trigger ? 'button button-small' : 'icon-button icon-button-small')} aria-label={trigger && !triggerClassName ? undefined : label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} disabled={disabled}
+    <button ref={button} type="button" className={triggerClassName ?? (trigger ? 'button button-small' : 'icon-button icon-button-small')} aria-label={trigger && !triggerClassName ? undefined : label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} disabled={disabled} data-tip={triggerTip && !open ? triggerTip : undefined} data-tip-side={triggerTip ? 'end' : undefined}
       onClick={() => setOpen(value => !value)} onKeyDown={event => { if (event.key === 'ArrowDown' && !open) { event.preventDefault(); setOpen(true); } }}>
       {trigger ?? <Icon name="more" />}
     </button>
-    {open && <div ref={menu} id={id} className="menu" role="menu" aria-label={label} onKeyDown={keydown} style={place ?? { visibility: 'hidden', ...(align === 'start' ? { left: 0, right: 'auto' } : {}) }}>
+    {open && <div ref={menu} id={id} className={menuClassName ? `menu ${menuClassName}` : 'menu'} role="menu" aria-label={label} onKeyDown={keydown} style={place ?? { visibility: 'hidden', ...(align === 'start' ? { left: 0, right: 'auto' } : {}) }}>
+      {head && <div className="menu-head" role="presentation">{head}</div>}
       {items.map((item, index) => item.kind === 'separator' ? <hr key={index} /> : item.kind === 'label' ? <div key={index} className="menu-label" role="presentation">{item.label}</div>
-        : <button key={index} type="button" tabIndex={-1} role={item.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={item.checked} className={item.danger ? 'menu-danger' : undefined} disabled={item.disabled}
-          onClick={() => { close(); item.onSelect(); }}>{item.label}</button>)}
+        : <button key={index} type="button" tabIndex={-1} role={item.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={item.checked} aria-current={item.current ? 'page' : undefined} className={item.danger ? 'menu-danger' : undefined} disabled={item.disabled}
+          onClick={() => { close(); item.onSelect(); }}>{item.icon && <Icon name={item.icon} className="menu-icon" />}{item.label}</button>)}
     </div>}
   </span>;
 }

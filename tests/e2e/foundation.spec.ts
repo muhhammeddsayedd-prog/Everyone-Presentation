@@ -120,7 +120,9 @@ test('acting-user scope is enforced in UI and direct requests', async ({ page })
   expect((await page.request.get('/api/v1/projects/20000000-0000-4000-8000-000000000003')).status()).toBe(404);
   await page.getByRole('button', { name: /Open casting|Resume casting/ }).first().click();
   await expect(page.getByLabel('Project name', { exact: true })).toHaveAttribute('readonly', '');
-  await page.getByRole('button', { name: 'Sign out of development session' }).click();
+  // Sign out lives in the account menu (owner 2026-12-06).
+  await page.getByRole('button', { name: /^Account: /u }).click();
+  await page.getByRole('menuitem', { name: 'Sign out of development session' }).click();
   await page.getByLabel('Development identity').selectOption(libraryViewer);
   await page.getByRole('button', { name: 'Enter development workspace' }).click();
   // Signing in lands on Home (cycle 12); the narrower identity then finds no projects.

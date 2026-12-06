@@ -44,6 +44,8 @@
 @import './styles/project-folders.css';
 @import './styles/candidate-profile-panel.css';
 @import './styles/project-overview.css';
+@import './styles/library-hub.css';
+@import './styles/profile-page.css';
 @import './styles/presentation-start.css';
 @import './styles/claude-prompts.css';
 @import './styles/share-links.css';

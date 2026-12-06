@@ -110,13 +110,15 @@ test('a signed-in invitee accepts; a different account is told which address to 
   await expect(page.getByRole('button', { name: 'Accept invitation' })).toBeDisabled();
 });
 
-test('guests have no Cast Library or Settings in the navigation and those routes stay closed', async ({ page }) => {
+test('guests have no Library or Settings in the top bar and those routes stay closed', async ({ page }) => {
   const { errors } = await mock(page, { kind: 'external' });
   await page.goto(`/projects/${project.id}`);
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
   await expect(nav.getByRole('link', { name: 'Projects' })).toBeVisible();
-  await expect(nav.getByRole('link', { name: 'Cast Library' })).toHaveCount(0);
-  await expect(nav.getByRole('link', { name: 'Settings' })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'Library' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0);
+  await page.goto('/library');
+  await expect(page.getByRole('heading', { name: 'Not available for guests' })).toBeVisible();
   await page.goto('/library/cast');
   await expect(page.getByRole('heading', { name: 'Not available for guests' })).toBeVisible();
   await page.goto('/settings');
