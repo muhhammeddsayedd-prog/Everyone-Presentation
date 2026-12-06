@@ -12,10 +12,10 @@ interface PackageStatus {
   download: { content_url: string; filename: string } | null; blocking: { code: string; message: string; entity_id: string | null }[];
 }
 type Phase = { kind: 'choose' } | { kind: 'working'; label: string } | { kind: 'done'; filename: string } | { kind: 'blocked'; items: PackageStatus['blocking'] } | { kind: 'error'; message: string; maybeRunning: boolean };
-export const FORMATS: { format: DownloadFormat; title: string; description: string; icon: 'file' | 'slides' }[] = [
-  { format: 'pdf', title: 'PDF', description: 'All pages, as guests see them', icon: 'file' },
-  { format: 'pptx', title: 'PowerPoint', description: 'Editable slides (.pptx)', icon: 'slides' },
-  { format: 'keynote', title: 'Keynote', description: 'Opens in Keynote (.pptx tuned for Keynote)', icon: 'slides' },
+export const FORMATS: { format: DownloadFormat; title: string; description: string; extension: string; logo: string }[] = [
+  { format: 'pdf', title: 'PDF', description: 'All pages, as guests see them', extension: '.pdf', logo: '/brand/formats/pdf.png' },
+  { format: 'pptx', title: 'PowerPoint', description: 'Editable slides', extension: '.pptx', logo: '/brand/formats/powerpoint.png' },
+  { format: 'keynote', title: 'Keynote', description: 'Opens in Keynote, tuned for it', extension: '.pptx', logo: '/brand/formats/keynote.png' },
 ];
 /** Errors that say for sure nothing more is happening (anything else after a lost answer may still be running). */
 const DEFINITE = new Set(['TEMPLATE_UNAVAILABLE', 'PRESENTATION_PROCESSING_UNAVAILABLE', 'SNAPSHOT_INVALID', 'ASSET_UNAVAILABLE', 'PDF_BUDGET_EXCEEDED',
@@ -76,11 +76,11 @@ export async function packageAndDownload(seriesId: string, format: DownloadForma
 
 /** Download (cycle 12): choose PDF, PowerPoint or Keynote; the current draft is packaged and saved as a file. */
 export function DownloadDialog({ seriesId, title, ensureSeries, onClose, onDownloaded }: { seriesId: string | null; title: string; ensureSeries: () => Promise<string | null>; onClose: () => void; onDownloaded: () => void }) {
-  const [phase, setPhase] = useState<Phase>({ kind: 'choose' }); const controller = useRef<AbortController | null>(null);
+  const [phase, setPhase] = useState<Phase>({ kind: 'choose' }); const [active, setActive] = useState<DownloadFormat | null>(null); const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   async function start(format: DownloadFormat) {
     controller.current?.abort(); const own = new AbortController(); controller.current = own;
-    setPhase({ kind: 'working', label: 'Preparing…' });
+    setActive(format); setPhase({ kind: 'working', label: 'Preparing…' });
     try {
       const id = seriesId ?? await ensureSeries(); if (!id) { setPhase({ kind: 'error', message: 'This presentation could not be prepared for download.', maybeRunning: false }); return; }
       const result = await packageAndDownload(id, format, own.signal, label => setPhase({ kind: 'working', label }));
@@ -93,14 +93,21 @@ export function DownloadDialog({ seriesId, title, ensureSeries, onClose, onDownl
     }
   }
   const busy = phase.kind === 'working';
-  return <Modal title={`Download · ${title}`} description="The presentation as it is now. Nothing you have not changed is rendered twice." onClose={() => { controller.current?.abort(); onClose(); }}
+  return <Modal title={`Download · ${title}`} description="Choose a format. The file shows the presentation as it is now." onClose={() => { controller.current?.abort(); onClose(); }}
     footer={<button type="button" className="button" onClick={() => { controller.current?.abort(); onClose(); }}>{phase.kind === 'done' ? 'Done' : 'Close'}</button>}>
-    <div className="download-formats" role="group" aria-label="Format">
-      {FORMATS.map(item => <button key={item.format} type="button" className="download-format" disabled={busy} onClick={() => void start(item.format)}>
-        <Icon name={item.icon} /><span><b>{item.title}</b><span className="small muted">{item.description}</span></span></button>)}
+    <div className="download-formats" role="group" aria-label="Format" data-busy={busy || undefined}>
+      {FORMATS.map(item => {
+        const mine = active === item.format; const state = mine && busy ? 'working' : mine && phase.kind === 'done' ? 'done' : mine && (phase.kind === 'blocked' || phase.kind === 'error') ? 'problem' : undefined;
+        return <button key={item.format} type="button" className={`download-format download-format-${item.format}`} data-state={state} disabled={busy} onClick={() => void start(item.format)}>
+          <span className="download-format-title"><b>{item.title}</b><span className="download-format-description">{item.description}</span></span>
+          <span className="download-format-logo" aria-hidden="true"><img src={item.logo} alt="" width={56} height={56} draggable={false} /></span>
+          <span className="download-format-foot" aria-hidden="true"><span className="download-format-ext">{item.extension}</span>
+            <span className="download-format-go">{state === 'working' ? <span className="download-spinner" /> : <Icon name={state === 'done' ? 'check' : 'download'} />}</span></span>
+        </button>;
+      })}
     </div>
     <div className="download-status" role="status" aria-live="polite">
-      {phase.kind === 'working' && <p><span className="spinner" aria-hidden="true" /> {phase.label}</p>}
+      {phase.kind === 'working' && <p><span className="download-spinner" aria-hidden="true" /> {phase.label}</p>}
       {phase.kind === 'done' && <p><Icon name="check" /> Downloaded {phase.filename}.</p>}
       {phase.kind === 'blocked' && <div className="notice notice-error"><p><b>Fix these first:</b></p><ul>{phase.items.map((item, n) => <li key={`${item.code}:${n}`}>{item.message}</li>)}</ul>
         <p className="small">These are also marked on the slides.</p></div>}

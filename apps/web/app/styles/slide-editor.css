@@ -1056,15 +1056,75 @@
   }
 }
 
-/* Download (cycle 12): pick a format; the dialog shows progress and anything that blocks a file. */
-.download-formats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--space-3, 12px); }
-.download-format { display: flex; gap: var(--space-3, 12px); align-items: flex-start; text-align: start; padding: var(--space-3, 12px) var(--space-4, 16px);
-  border: 1px solid var(--line, rgba(0, 0, 0, 0.12)); border-radius: var(--radius-md, 12px); background: var(--surface, #fff); color: inherit; cursor: pointer; min-height: 44px; }
-.download-format > span { display: grid; gap: 2px; }
-.download-format:hover:not(:disabled), .download-format:focus-visible { border-color: var(--accent, #0b6b3a); outline: none; box-shadow: 0 0 0 3px var(--focus-ring, rgba(11, 107, 58, 0.25)); }
-.download-format:disabled { opacity: 0.55; cursor: progress; }
-.download-status { margin-top: var(--space-4, 16px); min-height: 1.5em; }
-.download-status ul { margin: var(--space-2, 8px) 0 0; padding-inline-start: 1.2em; }
+/* Download (cycle 12, redesigned 2026-12-06): three file tiles with the app's own logo. The tile lifts and its logo
+   glows in the app's colour on hover; while it packages, a light runs around the chosen tile and the others step back. */
+.download-formats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 6px; }
+.download-format { --tint: 255, 255, 255; position: relative; isolation: isolate; display: grid; grid-template-rows: auto 1fr auto; gap: 14px;
+  min-height: 212px; padding: 18px 18px 16px; text-align: start; cursor: pointer; overflow: hidden;
+  color: var(--color-text-primary); background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: var(--ui-radius-26, 26px);
+  transition: transform 260ms var(--ease-enter), border-color 200ms var(--ease-standard), background-color 200ms var(--ease-standard), opacity 200ms var(--ease-standard), box-shadow 260ms var(--ease-standard); }
+.download-format-pdf { --tint: 255, 33, 22; }
+.download-format-pptx { --tint: 237, 108, 71; }
+.download-format-keynote { --tint: 42, 128, 255; }
+/* The app-coloured glow behind the logo. */
+.download-format::before { content: ""; position: absolute; z-index: -1; inset: -40% 10% 35% -40%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(var(--tint), 0.32), rgba(var(--tint), 0) 100%); opacity: 0.35; transform: scale(0.85);
+  transition: opacity 320ms var(--ease-standard), transform 420ms var(--ease-enter); }
+.download-format-logo { order: -1; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 18px;
+  background: color-mix(in srgb, var(--brand-white, #fff) 6%, transparent); border: 1px solid color-mix(in srgb, var(--brand-white, #fff) 10%, transparent);
+  transition: transform 320ms var(--ease-enter); }
+.download-format-logo img { width: 44px; height: 44px; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35)); user-select: none; }
+.download-format-title { display: grid; gap: 4px; align-content: start; }
+.download-format-title b { font-size: 17px; font-weight: var(--weight-semibold, 600); letter-spacing: -0.01em; line-height: 1.2; }
+.download-format-description { font-size: 13px; line-height: 1.35; color: var(--color-text-secondary); }
+.download-format-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.download-format-ext { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: var(--weight-semibold, 600); letter-spacing: 0.04em;
+  color: var(--color-text-secondary); border: 1px solid var(--color-border-strong); font-variant-numeric: tabular-nums; }
+.download-format-go { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 999px; color: var(--color-text-primary);
+  border: 1px solid var(--color-border-strong); transition: background-color 200ms var(--ease-standard), color 200ms var(--ease-standard), border-color 200ms var(--ease-standard), transform 260ms var(--ease-enter); }
+.download-format-go .icon, .download-format-go svg { width: 16px; height: 16px; }
+.download-format:hover:not(:disabled), .download-format:focus-visible { transform: translateY(-3px); outline: none;
+  border-color: rgba(var(--tint), 0.55); background: color-mix(in srgb, var(--color-surface-2) 88%, rgb(var(--tint)));
+  box-shadow: 0 18px 40px -22px rgba(var(--tint), 0.7); }
+.download-format:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 55%, transparent), 0 18px 40px -22px rgba(var(--tint), 0.7); }
+.download-format:hover:not(:disabled)::before, .download-format:focus-visible::before { opacity: 1; transform: scale(1); }
+.download-format:hover:not(:disabled) .download-format-logo, .download-format:focus-visible .download-format-logo { transform: translateY(-2px) rotate(-4deg) scale(1.04); }
+.download-format:hover:not(:disabled) .download-format-go, .download-format:focus-visible .download-format-go { background: var(--brand-white, #fff); border-color: var(--brand-white, #fff); color: var(--bi-ink, #0a0a0a); transform: translateY(1px); }
+.download-format:active:not(:disabled) { transform: translateY(-1px) scale(0.99); }
+/* While one tile packages: the others step back, the chosen one keeps its glow and a light circles its edge. */
+.download-formats[data-busy] .download-format { cursor: progress; }
+.download-formats[data-busy] .download-format:not([data-state]) { opacity: 0.4; }
+.download-format[data-state] { border-color: rgba(var(--tint), 0.55); }
+.download-format[data-state]::before { opacity: 1; transform: scale(1); }
+.download-format[data-state="working"]::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: conic-gradient(from var(--download-sweep, 0deg), transparent 0 70%, rgba(var(--tint), 0.95) 85%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: download-sweep 1.6s linear infinite; }
+.download-format[data-state="done"] .download-format-go { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-text-on-accent, #0a0a0a); }
+.download-format[data-state="problem"] { border-color: var(--color-danger, #e5484d); }
+.download-format:disabled { opacity: 1; }
+@property --download-sweep { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes download-sweep { to { --download-sweep: 360deg; } }
+.download-spinner { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent;
+  animation: download-spin 0.8s linear infinite; vertical-align: -3px; }
+@keyframes download-spin { to { transform: rotate(360deg); } }
+.download-status { margin-top: 16px; min-height: 1.5em; }
+.download-status > p { display: flex; align-items: center; gap: 10px; color: var(--color-text-secondary); font-size: 14px; }
+.download-status > p .icon, .download-status > p svg { width: 16px; height: 16px; color: var(--color-accent); }
+.download-status ul { margin: 8px 0 0; padding-inline-start: 1.2em; }
+@media (max-width: 560px) {
+  .download-formats { grid-template-columns: 1fr; }
+  .download-format { grid-template-columns: auto 1fr auto; grid-template-rows: auto; align-items: center; min-height: 0; padding: 12px 14px; }
+  .download-format-logo { width: 52px; height: 52px; border-radius: 16px; }
+  .download-format-logo img { width: 36px; height: 36px; }
+  .download-format-ext { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .download-format, .download-format::before, .download-format-logo, .download-format-go { transition: none; }
+  .download-format:hover:not(:disabled), .download-format:focus-visible, .download-format:hover:not(:disabled) .download-format-logo { transform: none; }
+  .download-format[data-state="working"]::after { animation: none; background: rgba(var(--tint), 0.7); }
+  .download-spinner { animation-duration: 2.4s; }
+}
 .se-fb-a { display: inline-flex; gap: 4px; align-items: center; }
 .se-fb-a-available { color: var(--success, #0b6b3a); }
 .se-fb-a-not_available { color: var(--danger, #b42318); }
