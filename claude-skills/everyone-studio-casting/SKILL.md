@@ -1,0 +1,86 @@
+---
+name: everyone-studio-casting
+description: Find, compare, add and place cast in Everyone Presentation Studio. Use when the person asks to suggest or search people for a role, compare faces, look at someone's profile or tapes, add a person by hand, put people on the Shortlist, Selection or Final, make someone Main or Backup, remove a casting choice, check who fits a role, handle possible duplicates, or confirm facts as Reviewed. Covers find_people, contact_sheet, view_person, cast_people, add_person and the related operations.
+---
+
+# Find and place cast
+
+Follow the core rules of the `everyone-studio` skill:
+- never invent facts or pictures;
+- ask before casting someone who doesn't fit, removing anyone or merging;
+- one new `idempotency_key` per intent.
+
+**AI never decides the cast.** You suggest and explain; the person chooses.
+
+## Get your bearings
+
+Run `project_status { project_id }`. You need:
+- `workspace.id`;
+- each role's `slots` (`slot_id`, `label`, `open`, `main_assignment_id`);
+- the lane counts.
+
+Use slot IDs from here whenever a role has more than one slot.
+
+## Suggest people for a role
+
+1. `find_people { workspace_id, role_id, limit }`. By default it shows only people who fit the role's cast filters.
+   - `role_fit.missing` means the requirement isn't met.
+   - `role_fit.unknown` means the profile lacks the value. Say "unknown", not "fits".
+   - Use `q` for a name or text, and `fits_role: false` to see everyone (say that it widens the search).
+2. Compare faces with `contact_sheet { candidate_ids: [...≤16] }`. Look at the image, and refer to people by the number and name in the legend.
+3. For a shortlist of suggestions, give each person a one-line reason drawn **only from their returned facts** (age, city, languages, skills, tapes, reviewed). Don't add anyone until the person chooses.
+4. Open one person in full with `view_person { candidate_id, workspace_id }`: facts with sources, tapes, frames and the current picture.
+
+## Place people: cast_people
+
+Send one batch of up to 30 moves:
+
+```
+cast_people { workspace_id, body: { moves: [
+  { candidate_id, slot_id, lane: "selection", position: "main" },
+  { candidate_id, role_id, lane: "shortlist" },
+  { remove: true, assignment_id }
+] }, idempotency_key: "cast-<project>-<role>-<time>" }
+```
+
+How it behaves:
+- **Lanes are nested.**
+  - `lane: "shortlist"` keeps someone on the Shortlist only, which *unpicks* them from Selection and Final.
+  - `selection` picks them.
+  - `final` picks them as Main or Backup (Backup by default; Option is refused).
+  - Leaving `lane` out keeps the current pick.
+- **Main:**
+  - One per slot. Setting a new Main moves the old Main to Backup.
+  - Asking for Backup or Option for the current Main clears the Main first.
+  - Before replacing someone else's Main, tell the person who will move.
+- **Slots:** with only `role_id`, the person goes to their existing slot, else a slot without a Main (for main), else an empty slot. Use `slot_id` when it matters, for example "Waiter 2".
+- **Doesn't fit:** that move returns `needs_confirmation`; the others still apply. Tell the person which requirement isn't met (the message names it). Only after a yes, resend that move with `override_requirements: true` and a new key.
+- **Removing** a casting choice (`remove: true, assignment_id`) takes that person out of the slot. Ask first. Get `assignment_id` from `contact_sheet { workspace_id, lane }` or `review_digest`.
+- The result has one entry per move, plus the new lane counts. Confirm what changed in one or two lines.
+
+To check the result visually, use `contact_sheet { workspace_id, lane: "selection" }`, or pass `role_id` for one role.
+
+## Add someone who isn't in the library
+
+Use `add_person { workspace_id, body: { facts: { name, ...only what the person gave you }, role_id | slot_id }, idempotency_key }`.
+
+- Facts you weren't given stay out. They show as "Not provided".
+- `needs_confirmation` means they don't fit the role. The library person is already created. Ask; then repeat with `override_requirements: true` and the **same key**. If the answer is no, say the person stays in the library unplaced.
+- `possible_duplicate: true`: run `read_operation list_duplicate_matches { candidate_id }`, show the matches with their evidence, and let the person decide. To link or keep, use `run_operation resolve_duplicate` (`action`, `row_version`). Merges are hard to undo, so never decide it yourself.
+- A tape comes in through `bring_in_file { kind: "video", link, candidate_id? }` (`everyone-studio-files`).
+
+## Facts and Reviewed
+
+- Library facts are shared across all projects. Correct them (`run_operation update_candidate` with `row_version`) only when the person gives the correction, and say it changes the library.
+- For deck-only wording, use slide wording instead (`everyone-studio-slides`).
+- **Reviewed** means "someone confirmed these facts are correct". It is not casting approval. Use `run_operation confirm_candidate_reviewed { candidate_id, body: { row_version, confirmation_note? } }` only when the person says they checked. It needs the `cast.review` permission.
+- For "who isn't reviewed?", use `project_status.counts.unreviewed_people`, then `view_person` (`person.reviewed`) for the people concerned.
+
+## Fit checks
+
+For "does everyone fit?": for each role, compare the cast people's returned facts with the role requirements and filters. Report mismatches and unknowns per person and role. Use only profile facts; never judge from photos.
+
+## Undo
+
+- A replaced Main can be restored with `run_operation undo_slot_main` (see `find_operations name=undo_slot_main`).
+- Removed or archived casting can be brought back with `read_operation get_casting_retirement` and `run_operation undo_casting_retirement`.

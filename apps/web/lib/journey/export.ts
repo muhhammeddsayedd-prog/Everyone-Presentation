@@ -29,10 +29,13 @@ export async function exportPresentation(ctx: JourneyContext, workspaceId: strin
   const format = (body.format ?? 'pdf') as ExportFormat;
   if (!FORMATS.includes(format)) invalid('format is pdf, pptx or keynote.');
   const series = await seriesFor(ctx, workspaceId, lane, key);
+  // The packaging steps are keyed by the draft too: the same key after an edit packages the edited presentation
+  // instead of replaying the earlier (older) file.
+  const draft = await optional(ctx.call<{ draft_revision: number }>('get_workspace', { workspace_id: workspaceId }).then(result => result.data.draft_revision));
   const sleep = ctx.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms))); const now = ctx.now ?? Date.now;
   const deadline = now() + 45_000;
   for (let round = 0; round < 6; round++) {
-    const status = await ctx.packageLane(series.id, format, stepKey(key, 'package', format, round));
+    const status = await ctx.packageLane(series.id, format, stepKey(key, 'package', format, ...(draft === null ? [] : [`draft-${draft}`]), round));
     if (status.state === 'ready' && status.version_id) {
       const url = downloadLink(ctx.appOrigin, status.version_id, format);
       return { summary: `The ${lane} ${LABEL[format]} is ready${status.version_no ? ` (version ${status.version_no})` : ''}. Give the person this link: ${url}`,
@@ -48,8 +51,9 @@ export async function exportPresentation(ctx: JourneyContext, workspaceId: strin
     // measuring or rendering: follow the job, then package again (a finished fit or render is reused).
     if (!status.job_id) break;
     let job = (await ctx.call<Job>('get_job', { job_id: status.job_id })).data;
-    while (!['succeeded', 'failed', 'cancelled'].includes(job.status) && now() < deadline) { await sleep(2000); job = (await ctx.call<Job>('get_job', { job_id: status.job_id })).data; }
-    if (job.status === 'failed' || job.status === 'cancelled') {
+    const ended = (value: string) => ['succeeded', 'failed', 'cancelled', 'waiting_for_input'].includes(value);
+    while (!ended(job.status) && now() < deadline) { await sleep(2000); job = (await ctx.call<Job>('get_job', { job_id: status.job_id })).data; }
+    if (job.status === 'failed' || job.status === 'cancelled' || job.status === 'waiting_for_input') {
       return { summary: `Export stopped: ${job.error?.message ?? `the ${status.state === 'measuring' ? 'layout check' : 'render'} ${job.status}`}.`, status: 'failed', format, lane, series_id: series.id,
         version_id: status.version_id, version_no: status.version_no, download_url: null, blocking: [], job_id: status.job_id, next_actions: [] as NextAction[] };
     }
@@ -59,7 +63,7 @@ export async function exportPresentation(ctx: JourneyContext, workspaceId: strin
         next_actions: [{ tool: 'wait_for_job', arguments: { job_id: status.job_id }, why: 'Wait for it, then call export again with the same arguments and idempotency_key.' }] satisfies NextAction[] };
     }
   }
-  invalid('The export did not settle; try again.');
+  invalid('The export did not settle. Wait a minute, then call export again with a new idempotency_key.');
 }
 
 interface VersionSlide { order: number; kind: string; role_label: string | null; slot_label: string | null; position: string | null; candidate_id: string | null;
@@ -78,7 +82,9 @@ export async function checkExport(ctx: JourneyContext, input: { version_id?: str
     versionId = series?.latest_ready_version_id ?? invalid(`The ${lane} has not been exported yet. Use export first.`);
   }
   const version = (await ctx.call<Version>('get_version', { version_id: versionId })).data;
-  const workspaceId = input.workspace_id ?? (series?.workspace_id ?? (await ctx.call<PresentationSeries>('get_presentation_series', { series_id: version.series_id })).data.workspace_id);
+  const seriesRow = series ?? (await ctx.call<PresentationSeries>('get_presentation_series', { series_id: version.series_id })).data;
+  const workspaceId = input.workspace_id ?? seriesRow.workspace_id;
+  const versionLane: Lane = isLane(seriesRow.output_type) ? seriesRow.output_type : 'selection';
   const review = await optional(ctx.call<Review>('get_workspace_review', { workspace_id: workspaceId, series_id: version.series_id }).then(result => result.data));
   const slides = [...version.slides].sort((a, b) => a.order - b.order).map(slide => ({ order: slide.order, kind: slide.kind, role: slide.role_label, slot: slide.slot_label,
     position: slide.position, candidate_id: slide.candidate_id, person: slide.fields?.name_or_id ?? null,
@@ -105,5 +111,6 @@ export async function checkExport(ctx: JourneyContext, input: { version_id?: str
   if (blocking.length) notes.push(`${blocking.length} issue(s) would block a new export.`);
   return { summary: notes.join(' '), version: { id: version.id, version_no: version.version_no, status: version.status, created_at: version.created_at, template_version: version.template_version },
     up_to_date: upToDate, slides, missing_pictures: missingPictures, current_issues: blocking.map(issue => ({ code: issue.code, message: issue.message })), legend, image,
-    next_actions: (upToDate === false ? [{ tool: 'export', arguments: { workspace_id: workspaceId, body: { format: 'pdf' } }, why: 'Export the current version.' }] : []) satisfies NextAction[] };
+    next_actions: (upToDate === false ? [{ tool: 'export', arguments: { workspace_id: workspaceId, body: { lane: versionLane, format: 'pdf' } },
+      why: 'Export the current presentation (send a new idempotency_key).' }] : []) satisfies NextAction[] };
 }

@@ -30,7 +30,7 @@ export async function waitForJob(ctx: JourneyContext, input: { job_id: string; w
   }
   if (job.status !== 'succeeded') {
     if (job.status === 'failed' && (job.can_retry ?? job.error?.retryable))
-      next_actions.push({ tool: 'run_operation', arguments: { name: 'retry_job', arguments: { job_id: job.id, body: { row_version: job.row_version } } }, why: 'The failure is retryable.' });
+      next_actions.push({ tool: 'run_operation', arguments: { name: 'retry_job', arguments: { job_id: job.id, body: { row_version: job.row_version } } }, why: 'The failure is retryable: retry once, then wait_for_job again (new idempotency_key).' });
     return { summary: `${label}: ${job.status}${job.error ? ` — ${job.error.message}` : ''}.`, ...base, outcome: { error: job.error }, next_actions };
   }
   let outcome: Record<string, unknown> = {};
@@ -39,7 +39,7 @@ export async function waitForJob(ctx: JourneyContext, input: { job_id: string; w
     const active = roles.filter(role => !role.archived);
     const questions = active.reduce((sum, role) => sum + role.clarifications.filter(item => item.resolved !== true).length, 0);
     outcome = { roles: active.map(role => role.name), open_questions: questions };
-    next_actions.push({ tool: 'run_operation', arguments: { name: 'list_roles', arguments: { workspace_id: job.workspace_id } }, why: 'Check the roles read from the brief and answer open questions.' });
+    next_actions.push({ tool: 'read_operation', arguments: { name: 'list_roles', arguments: { workspace_id: job.workspace_id } }, why: 'Check the roles read from the brief and answer open questions.' });
     return { summary: `${label}: done. ${active.length} role${active.length === 1 ? '' : 's'} (${active.map(role => role.name).join(', ')}), ${questions} open question${questions === 1 ? '' : 's'}.`, ...base, outcome, next_actions };
   }
   if (job.kind === 'candidate_scan' && job.candidate_result) {
@@ -49,7 +49,7 @@ export async function waitForJob(ctx: JourneyContext, input: { job_id: string; w
     outcome = { frame_extraction: job.frame_extraction ?? null };
   } else if (job.kind === 'presentation_render' && job.resource_id) {
     outcome = { version_id: job.resource_id };
-    next_actions.push({ tool: 'run_operation', arguments: { name: 'get_version', arguments: { version_id: job.resource_id } }, why: 'Check the rendered presentation.' });
+    next_actions.push({ tool: 'check_export', arguments: { version_id: job.resource_id }, why: 'Check what the client will see in the rendered presentation.' });
   }
   return { summary: `${label}: done.`, ...base, outcome, next_actions };
 }

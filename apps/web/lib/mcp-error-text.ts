@@ -15,6 +15,17 @@ export function mcpErrorText(value: unknown, mutation = false): string {
     if (typeof version === 'number' && Number.isSafeInteger(version) && version >= (field === 'current_draft_revision' ? 0 : 1)) details[field] = version;
   }
   Object.assign(details, safeLogoErrorDetails(source));
+  // Safe, actionable details: which input fields failed their schema (paths and rules, never values), which
+  // capability a refusal needs, and how long to wait after a rate limit.
+  if (Array.isArray(source.fields)) {
+    const text = (item: unknown, max: number) => typeof item === 'string' && item.length <= max ? item : undefined;
+    details.fields = source.fields.slice(0, 10).map(record).map(field => Object.fromEntries(Object.entries({
+      path: text(field.path, 300), keyword: text(field.keyword, 60), message: text(field.message, 300), property: text(field.property, 100),
+      allowed: Array.isArray(field.allowed) && field.allowed.length <= 30 && field.allowed.every(item => typeof item === 'string' && item.length <= 60) ? field.allowed : undefined,
+    }).filter(([, item]) => item !== undefined)));
+  }
+  if (typeof source.capability === 'string' && /^[a-z_]{1,40}\.[a-z_]{1,40}$/u.test(source.capability)) details.capability = source.capability;
+  if (typeof source.retry_after_seconds === 'number' && Number.isSafeInteger(source.retry_after_seconds) && source.retry_after_seconds >= 0) details.retry_after_seconds = source.retry_after_seconds;
   const code = typeof error.code === 'string' && /^[A-Z][A-Z0-9_]{0,99}$/u.test(error.code) ? error.code : 'DEPENDENCY_UNAVAILABLE';
   let message = typeof error.message === 'string' && error.message.length <= 2000 ? error.message : 'The operation could not be completed. Contact the workspace administrator.';
   if (mutation && ['OPERATION_RESPONSE_INVALID', 'CENTRAL_RESPONSE_INVALID', 'DEPENDENCY_UNAVAILABLE'].includes(code)) {

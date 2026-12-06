@@ -33,6 +33,8 @@ export async function castPeople(ctx: JourneyContext, workspaceId: string, body:
     }
     const lane: Lane | undefined = move.lane === undefined ? undefined : isLane(move.lane) ? move.lane : invalid(`moves[${index}].lane is shortlist, selection or final.`);
     const position = move.position === undefined ? (lane === 'final' ? 'backup' : undefined) : ['main', 'backup', 'option'].includes(move.position as string) ? move.position as Assignment['position'] : invalid(`moves[${index}].position is main, backup or option.`);
+    // Final holds only the picked Main and Backup of each slot: an Option there would silently stay out of Final.
+    if (lane === 'final' && position === 'option') invalid(`moves[${index}]: Final holds only Main and Backup. Use lane selection for an Option, or position main or backup.`);
     // The person in this project.
     let pool = await listAll<PoolRow>(ctx.call, 'list_workspace_candidates', { workspace_id: workspaceId }, 2000);
     let person = typeof move.workspace_candidate_id === 'string' ? pool.find(row => row.id === move.workspace_candidate_id)
@@ -43,14 +45,17 @@ export async function castPeople(ctx: JourneyContext, workspaceId: string, body:
       pool = await listAll<PoolRow>(ctx.call, 'list_workspace_candidates', { workspace_id: workspaceId }, 2000);
       person = pool.find(row => row.candidate_id === move.candidate_id) ?? invalid(`moves[${index}]: the person could not be added.`);
     }
-    // The slot: given (found in its role), or chosen in the role: this person's existing place first, then a slot without a Main when Main is asked.
+    // The slot: given (found in its role), or chosen in the role: this person's existing place first, then a slot without a Main
+    // when Main is asked, then an empty slot, then a slot without a Main, and only then the first slot.
     const mine = assignments.filter(row => row.workspace_candidate_id === person!.id);
     let slot: Slot | undefined;
     if (typeof move.slot_id === 'string') slot = await findSlot(ctx, workspaceId, move.slot_id, typeof move.role_id === 'string' ? move.role_id : undefined);
     else if (typeof move.role_id === 'string') {
       const slots = (await listAll<Slot>(ctx.call, 'list_slots', { role_id: move.role_id })).filter(row => !row.archived);
+      const withoutMain = (row: Slot) => !assignments.some(a => a.slot_id === row.id && a.position === 'main');
+      const empty = (row: Slot) => !assignments.some(a => a.slot_id === row.id);
       slot = slots.find(row => mine.some(a => a.slot_id === row.id))
-        ?? (position === 'main' ? slots.find(row => !assignments.some(a => a.slot_id === row.id && a.position === 'main')) : undefined) ?? slots[0];
+        ?? (position === 'main' ? slots.find(withoutMain) : slots.find(empty) ?? slots.find(withoutMain)) ?? slots[0];
     } else invalid(`moves[${index}] needs role_id or slot_id.`);
     if (!slot) invalid(`moves[${index}]: no active slot found; raise the role's headcount with adjust_roles first.`);
     const target: Slot = slot;
@@ -67,6 +72,14 @@ export async function castPeople(ctx: JourneyContext, workspaceId: string, body:
       }
       assignment = (await listAll<Assignment>(ctx.call, 'list_assignments', { workspace_id: workspaceId, output_type: 'shortlist' }, 2000))
         .find(row => row.slot_id === target.id && row.workspace_candidate_id === person!.id) ?? invalid(`moves[${index}]: the new casting choice could not be read back.`);
+    }
+    // A Main changes position only through the slot's Main operation: clearing it moves the Main to Backup,
+    // and an Option is then one ordinary position change away.
+    if (position && position !== 'main' && assignment.position === 'main') {
+      const fresh = (await listAll<Slot>(ctx.call, 'list_slots', { role_id: target.role_id })).find(row => row.id === target.id) ?? target;
+      await ctx.call('set_slot_main', { slot_id: target.id, idempotency_key: k('clear-main'), body: { assignment_id: null, expected_slot_row_version: fresh.row_version, replacement_behavior: 'move_previous_to_backup' } });
+      assignment = (await listAll<Assignment>(ctx.call, 'list_assignments', { workspace_id: workspaceId, output_type: 'shortlist' }, 2000)).find(row => row.id === assignment!.id)
+        ?? invalid(`moves[${index}]: the casting choice could not be read back after clearing the Main.`);
     }
     const picked = lane === undefined ? assignment.shortlist_included : lane !== 'shortlist';
     if (picked !== assignment.shortlist_included || position && position !== 'main' && position !== assignment.position) {
@@ -113,10 +126,12 @@ export async function setPicture(ctx: JourneyContext, workspaceId: string, body:
       const job = (await ctx.call<{ job_id: string }>('extract_candidate_frames', { candidate_media_id: tape.id, idempotency_key: stepKey(key, 'extract', tape.id, at), body: { source_asset_id: tape.source_asset_id, timestamps_ms: [at] } })).data;
       const sleep = ctx.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms))); const now = ctx.now ?? Date.now; const deadline = now() + 40_000;
       let state = (await ctx.call<Job>('get_job', { job_id: job.job_id })).data;
-      while (!['succeeded', 'failed', 'cancelled'].includes(state.status) && now() < deadline) { await sleep(2000); state = (await ctx.call<Job>('get_job', { job_id: job.job_id })).data; }
+      const ended = (status: string) => ['succeeded', 'failed', 'cancelled', 'waiting_for_input'].includes(status);
+      while (!ended(state.status) && now() < deadline) { await sleep(2000); state = (await ctx.call<Job>('get_job', { job_id: job.job_id })).data; }
       if (state.status !== 'succeeded') {
-        return { summary: state.status === 'failed' ? `The frame could not be extracted: ${state.error?.message ?? 'unknown error'}.` : 'The frame is still being extracted.', status: state.status === 'failed' ? 'failed' : 'pending',
-          job_id: job.job_id, picture: null, next_actions: state.status === 'failed' ? [] : [{ tool: 'wait_for_job', arguments: { job_id: job.job_id }, why: 'Wait for the frame, then call set_picture again with the same arguments.' }] satisfies NextAction[] };
+        const stopped = ended(state.status);
+        return { summary: stopped ? `The frame could not be extracted (${state.status.replace(/_/g, ' ')}): ${state.error?.message ?? 'no detail given'}.` : 'The frame is still being extracted.', status: stopped ? 'failed' : 'pending',
+          job_id: job.job_id, picture: null, next_actions: stopped ? [] : [{ tool: 'wait_for_job', arguments: { job_id: job.job_id }, why: 'Wait for the frame, then call set_picture again with the same arguments and the same idempotency_key.' }] satisfies NextAction[] };
       }
       tape = await tapes(); frame = near(tape) ?? invalid('The extracted frame could not be found at that moment.');
     }

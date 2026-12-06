@@ -3,7 +3,10 @@ import { CENTRAL_CONTRACT } from '@eps/central';
 import catalog from '../../../contracts/mcp-tool-catalog.json';
 
 /** Tools per toolset, from the catalog the server serves (parity keeps runtime and catalog equal). */
-export function mcpToolCounts(): Record<string, number> { return { full: catalog.tools.length }; }
+export function mcpToolCounts(): Record<string, number> {
+  // The default toolset (what claude.ai sees) is the journey tools plus find_operations, read_operation and run_operation.
+  return { full: catalog.tools.length, default: catalog.tools.filter(tool => (tool as { toolset?: string }).toolset === 'journey').length + 3 };
+}
 
 /** Migrations this build relies on, from cycle 11 (m41) on. Versions can land out of order,
  * so deploy parity asks the database which of these are missing rather than comparing "latest".

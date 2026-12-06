@@ -95,7 +95,7 @@ export function ConnectClaudeGuide({ onConnected, onPrompts }: { onConnected: ()
         <summary>Not working?</summary>
         <ul>
           <li>The Studio page says your account has no access: ask a Studio administrator to add you.</li>
-          <li>Files attached in the chat do not reach the Studio (a Claude limit). Share a Google Drive or Dropbox link, or ask Claude for a one-time upload link.</li>
+          <li>Files attached in the chat do not reach the Studio (a Claude limit). Share a Google Drive or Dropbox link, or ask Claude for the Studio upload page and drop the file there.</li>
           <li>To disconnect, open <strong>Settings → Connectors</strong> in Claude and choose <strong>Disconnect</strong>.</li>
         </ul>
       </details>

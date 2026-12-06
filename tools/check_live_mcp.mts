@@ -4,7 +4,8 @@
  *   EPS_MCP_TOKEN=<bearer> node --import tsx tools/check_live_mcp.mts [--url=https://everyone-presentation-pilot.vercel.app/mcp] [--sha=<expected build>]
  *
  * The token is a Studio MCP access token for an account you control (never commit or log it).
- * --sha defaults to this checkout's HEAD. Exit 1 when anything differs.
+ * --sha defaults to this checkout's HEAD. Exit 1 when anything differs. It lists the full toolset (X-EPS-Toolset: full):
+ * the default list for claude.ai is the journey tools plus find/read/run_operation, without output schemas.
  */
 import { execFileSync } from 'node:child_process';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
@@ -17,7 +18,7 @@ const token = process.env.EPS_MCP_TOKEN;
 if (!token) { console.error('Set EPS_MCP_TOKEN to a Studio MCP access token.'); process.exit(2); }
 
 const client = new Client({ name: 'eps-live-parity', version: '1.0.0' });
-const transport = new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers: { authorization: `Bearer ${token}` } } });
+const transport = new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers: { authorization: `Bearer ${token}`, 'x-eps-toolset': 'full' } } });
 try {
   await client.connect(transport);
   const tools = [];
