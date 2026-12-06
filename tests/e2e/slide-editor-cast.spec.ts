@@ -144,6 +144,21 @@ test('the people tray adds someone who is on no slide, sorted by fit', async ({ 
   expect(model.live().some(row => row.workspace_candidate_id === POOL[2] && row.slot_id === S1)).toBe(true);
 });
 
+test('off a slot slide the tray offers Add to…, a list of slots, instead of a disabled button', async ({ page }) => {
+  const model = await studio(page); await page.goto(cast);
+  const tray = page.getByRole('region', { name: 'People tray' });
+  // The cover is open: no card shows a dead button.
+  await expect(tray.locator('.se-tray-add:disabled')).toHaveCount(0);
+  await tray.getByRole('button', { name: `Add to… a slot: ${NAMES[2]}` }).click();
+  const slots = tray.getByRole('list', { name: `Slots for ${NAMES[2]}` });
+  await expect(slots.getByRole('button')).toHaveCount(2);
+  await slots.getByRole('button', { name: /Kid 1/ }).click();
+  // The person lands on that slot and its slide opens.
+  await expect(card(page, NAMES[2])).toHaveAccessibleName(`${NAMES[2]}, Option. Open actions`);
+  await expect(page.locator('.se-title b')).toContainText('Kid');
+  expect(model.live().some(row => row.workspace_candidate_id === POOL[2] && row.slot_id === S2)).toBe(true);
+});
+
 test('a tray card without a project frame shows the archive photo, not a placeholder icon', async ({ page }) => {
   await studio(page);
   await page.route(`**/api/v1/candidates/${CAND[2]}/photos`, route => route.fulfill({ json: { request_id: 'synthetic-c11', data: [{ id: id(95), position: 1, cover: true, width: 800, height: 1000, asset_id: id(96), thumb_asset_id: id(97) }], page: { next_cursor: null } } }));

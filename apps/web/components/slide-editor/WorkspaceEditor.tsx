@@ -197,7 +197,7 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
     {top}{notice}
     <SlideEditor modeLabel={LANE_TITLE[lane]} heading={project.name} drop={drop} hint={hint} shortcuts={CAST_SHORTCUTS} center={lanes} tools={barMenus}
       badge={page => { const comments = current ? pageComments(current, page) : 0; return comments ? `${comments} comment${comments === 1 ? '' : 's'}` : page.kind === 'pending' ? 'Open' : undefined; }}
-      aside={({ page, collapsed, toggle }) => <PeopleTray page={page} context={context} onPeople={() => openSheet('people')} collapsed={collapsed} onToggle={toggle} />}
+      aside={({ page, pages, goTo, collapsed, toggle }) => <PeopleTray page={page} pages={pages} goTo={goTo} context={context} onPeople={() => openSheet('people')} collapsed={collapsed} onToggle={toggle} />}
       railFooter={canWrite ? <div className="se-rail-actions"><button type="button" className="se-rail-action" onClick={() => setAddingRole(true)}><Icon name="plus" />Role</button></div> : undefined}
       layer={layer => <>
         {layer.page.kind === 'cover' && <CoverLayer key={`c:${lane}`} layer={layer} workspaceId={workspaceId} project={project} logos={logos} placed={{ agency: Boolean(workspace.agency_logo_asset_id), client: Boolean(workspace.logo_asset_id) }} onProjectSaved={onProjectSaved} />}
