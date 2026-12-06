@@ -6,13 +6,37 @@ interface Project { id: string; name: string; casting_workspace_id: string | nul
 interface Workspace { id: string; project_id: string; row_version: number }
 interface Specs { id: string; row_version: number; processing_job_id: string | null }
 interface Clarification { field_path: string; reason: string; source: unknown; resolved: boolean }
-interface Role { id: string; name: string; headcount: number | null; row_version: number; archived: boolean; clarifications: Clarification[] }
+interface Role { id: string; name: string; headcount: number | null; row_version: number; archived: boolean; clarifications: Clarification[]; requirements?: Record<string, unknown> | null }
 interface Slot { id: string; label: string; archived: boolean }
 interface Assignment { id: string; slot_id: string; workspace_candidate_id: string; position: string; shortlist_included: boolean }
 interface PoolRow { id: string; candidate_id: string }
 
 const EMPTY_REQUIREMENTS = { age_range: null, gender_requirement: null, appearance_performance: null, languages: [], accents: [], skills: [],
   scene_references: [], shoot_dates: [], location: null, availability_requirements: null, other_instructions: null };
+
+const TEXT_KEYS = ['age_range', 'gender_requirement', 'appearance_performance', 'location', 'availability_requirements', 'other_instructions'];
+const LIST_KEYS = ['languages', 'accents', 'skills', 'scene_references', 'shoot_dates'];
+
+/** A caller's partial requirements, checked and normalised to the shape create_role/update_role accept: only the 11 keys,
+ * text or null for text keys, a list of strings for list keys (a single string becomes a one-item list, null an empty list). */
+export function roleRequirements(value: unknown, path: string, base: Record<string, unknown> = EMPTY_REQUIREMENTS): Record<string, unknown> {
+  const given = value === undefined || value === null ? {} : object(value, path);
+  const unknown = Object.keys(given).filter(key => !TEXT_KEYS.includes(key) && !LIST_KEYS.includes(key));
+  if (unknown.length) invalid(`${path} has unknown key(s) ${unknown.map(key => JSON.stringify(key.slice(0, 40))).join(', ')}. Use only: ${[...TEXT_KEYS, ...LIST_KEYS].join(', ')}.`);
+  const result: Record<string, unknown> = {};
+  for (const key of TEXT_KEYS) {
+    const entry = key in given ? given[key] : base[key] ?? null;
+    if (entry !== null && typeof entry !== 'string') invalid(`${path}.${key} must be text or null.`);
+    result[key] = typeof entry === 'string' && entry.trim() ? entry.trim() : null;
+  }
+  for (const key of LIST_KEYS) {
+    const entry = key in given ? given[key] : base[key] ?? [];
+    const list = entry === null ? [] : typeof entry === 'string' ? [entry] : entry;
+    if (!Array.isArray(list) || list.some(item => typeof item !== 'string')) invalid(`${path}.${key} must be a list of text (or one text).`);
+    result[key] = (list as string[]).map(item => item.trim()).filter(Boolean);
+  }
+  return result;
+}
 
 /** Start (or continue) a presentation: the project, its workspace and, with brief text, the reading of the brief. */
 export async function startPresentation(ctx: JourneyContext, input: Record<string, unknown>, idempotencyKey?: string) {
@@ -88,14 +112,18 @@ export async function adjustRoles(ctx: JourneyContext, workspaceId: string, body
     if (change.action === 'add') {
       if (typeof change.name !== 'string' || !change.name.trim()) invalid(`changes[${index}].name is required to add a role.`);
       const headcount = change.headcount ?? 1;
-      const role = (await ctx.call<Role>('create_role', { workspace_id: workspaceId, idempotency_key: k, body: { name: change.name.trim(), headcount,
-        requirements: { ...EMPTY_REQUIREMENTS, ...(change.requirements && typeof change.requirements === 'object' ? change.requirements as object : {}) } } })).data;
+      if (typeof headcount !== 'number' || !Number.isInteger(headcount) || headcount < 1 || headcount > 200) invalid(`changes[${index}].headcount must be a whole number from 1 to 200 when adding a role.`);
+      const requirements = roleRequirements(change.requirements, `changes[${index}].requirements`);
+      const role = (await ctx.call<Role>('create_role', { workspace_id: workspaceId, idempotency_key: k, body: { name: change.name.trim(), headcount, requirements } })).data;
       applied.push({ action: 'add', role_id: role.id, name: role.name });
     } else {
       const role = (await listAll<Role>(ctx.call, 'list_roles', { workspace_id: workspaceId })).find(row => row.id === change.role_id && !row.archived) ?? roleOf(change.role_id);
       if (change.action === 'update') {
         const patch: Record<string, unknown> = { row_version: role.row_version };
-        for (const field of ['name', 'category', 'requirements', 'presentation_note', 'cast_filters']) if (field in change) patch[field] = change[field];
+        for (const field of ['name', 'category', 'presentation_note', 'cast_filters']) if (field in change) patch[field] = change[field];
+        // Partial requirements merge onto the role's current ones; update_role replaces the whole set.
+        if ('requirements' in change) patch.requirements = roleRequirements(change.requirements, `changes[${index}].requirements`, role.requirements ?? EMPTY_REQUIREMENTS);
+        if (patch.presentation_note === '') patch.presentation_note = null;
         await ctx.call('update_role', { role_id: role.id, idempotency_key: k, body: patch });
         applied.push({ action: 'update', role_id: role.id, fields: Object.keys(patch).filter(field => field !== 'row_version') });
       } else if (change.action === 'resolve_questions') {

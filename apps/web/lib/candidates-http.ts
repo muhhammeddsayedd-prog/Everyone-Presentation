@@ -16,21 +16,23 @@ export function isCandidatesRoute(s: string[]) {
     || s[0] === 'candidate-photos' && s.length === 3 && s[2] === 'content'
     || s[0] === 'candidate-media' && s.length === 4 && s[2] === 'frames' && s[3] === 'extract';
 }
-const invalid = (): never => { throw new DomainError('INVALID_REQUEST', 'Provide supported candidate filters and bounded resource identifiers.', 400); };
+const invalid = (field?: string, hint?: string): never => { throw new DomainError('INVALID_REQUEST', field ? `${field}: ${hint ?? 'is not a supported candidate filter or is too long.'}` : 'Provide supported candidate filters and bounded resource identifiers.', 400,
+  field ? { fields: [{ path: '/' + field, keyword: 'format', message: hint ?? 'is not a supported candidate filter or is too long.' }] } : {}); };
+const FACETS_HINT = 'facets must be a JSON object of value lists using get_candidate_facets keys, e.g. {"playing_age":["age_35_44"],"stated_gender":["male"]}. age_or_range is its own filter, not a facet.';
 function search(url: URL, candidates: boolean): CandidateSearch {
   const result: Record<string, unknown> = {};
   const text = ['cursor', ...(candidates ? ['q','workspace_id','role_id','age_or_range','stated_gender','height_measurements','language','accent','skill','city','previous_project_role','classification'] : [])];
   for (const [key, value] of url.searchParams) {
-    if (url.searchParams.getAll(key).length !== 1 || value.length > (key === 'cursor' || key === 'facets' ? 4000 : 500)) invalid();
+    if (url.searchParams.getAll(key).length !== 1 || value.length > (key === 'cursor' || key === 'facets' ? 4000 : 500)) invalid(key, 'is given more than once or is too long.');
     // A4: facet filters arrive as one JSON object {facet:[values]}; the domain parser validates keys and values.
-    if (candidates && key === 'facets') { try { result.facets = JSON.parse(value); } catch { invalid(); } continue; }
+    if (candidates && key === 'facets') { try { result.facets = JSON.parse(value); } catch { invalid('facets', FACETS_HINT); } continue; }
     if (text.includes(key)) result[key] = value;
     else if (key === 'limit' && /^[1-9][0-9]*$/u.test(value) && Number(value) <= 100) result.limit = Number(value);
     else if (candidates && key === 'include_unknown' && ['true','false'].includes(value)) result.include_unknown = value === 'true';
     else if (candidates && key === 'review_status' && ['reviewed','unreviewed'].includes(value)) result.review_status = value;
     else if (candidates && key === 'facet_include_unknown' && ['true','false'].includes(value)) result.facet_include_unknown = value === 'true';
     else if (candidates && (key === 'fits_any_role' || key === 'show_all') && ['true','false'].includes(value)) result[key] = value === 'true';
-    else invalid();
+    else invalid(key);
   }
   return result as CandidateSearch;
 }

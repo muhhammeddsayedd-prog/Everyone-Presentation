@@ -124,9 +124,11 @@ export function parseFacetFilters(value: unknown): FacetFilters {
   if (input.include_unknown !== undefined && typeof input.include_unknown !== 'boolean') invalid('include_unknown must be a boolean.');
   const facets: Partial<Record<string, string[]>> = {};
   if (input.facets !== undefined) {
-    if (!input.facets || typeof input.facets !== 'object' || Array.isArray(input.facets)) invalid('facets must be an object of value lists.');
+    if (!input.facets || typeof input.facets !== 'object' || Array.isArray(input.facets)) invalid(`facets must be an object of value lists, e.g. {"playing_age":["age_35_44"]}. Facet keys: ${FACET_KEYS.join(', ')}.`);
     for (const [key, list] of Object.entries(input.facets as Record<string, unknown>)) {
-      if (!FACET_KEYS.includes(key) || !Array.isArray(list) || list.length > 50 || list.some(item => typeof item !== 'string' || !item.length || item.length > 200)) invalid('Unsupported facet filter.');
+      if (!FACET_KEYS.includes(key) || !Array.isArray(list) || list.length > 50 || list.some(item => typeof item !== 'string' || !item.length || item.length > 200)) invalid(!FACET_KEYS.includes(key)
+        ? `Unsupported facet "${key.slice(0, 60)}". Facet keys: ${FACET_KEYS.join(', ')}.${key === 'age_or_range' ? ' age_or_range is its own filter, not a facet.' : ''}`
+        : `facets.${key} must be a list of up to 50 value keys from get_candidate_facets.`);
       if ((list as string[]).length) facets[key] = [...new Set(list as string[])];
     }
   }

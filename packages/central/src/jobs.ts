@@ -39,6 +39,8 @@ export interface CentralJob {
   resource_id: string | null; error: { code: string; message: string; details: Record<string, string | number>; retryable: boolean } | null;
   created_at: string; updated_at: string; row_version: number; frame_extraction?: FrameExtractionOutcome;
   can_retry?: boolean; can_cancel?: boolean;
+  /** Cycle 13 (m60): the error of the attempt before this one, on a job that retried or failed (codes only). */
+  last_attempt_error?: { code: string; reason_code?: string; attempt: number; at: string } | null;
   /** A succeeded candidate_scan: the person and the project row it produced (null row for a re-scan). */
   candidate_result?: { candidate_id: string; candidate_media_id: string; workspace_candidate_id: string | null;
     /** Recorded by the save step; null for jobs finished before outcomes were recorded (unknown). */
@@ -57,7 +59,14 @@ function jobDto(value: unknown): CentralJob {
   const hasCandidateResult=Object.hasOwn(object(value),'candidate_result');
   const actionKind = object(value).kind === 'presentation_render' || object(value).kind === 'presentation_export';
   const hasActions = actionKind || Object.hasOwn(object(value), 'can_retry') || Object.hasOwn(object(value), 'can_cancel');
-  const row = exact(value, ['id', 'workspace_id', 'kind', 'status', 'stage', 'attempt', 'progress_completed', 'progress_total', 'batch_id', 'input_asset_id', 'resource_id', 'error', 'created_at', 'updated_at', 'row_version',...(hasOutcome?['frame_extraction']:[]), ...(hasCandidateResult?['candidate_result']:[]), ...(hasActions ? ['can_retry', 'can_cancel'] : [])]);
+  const hasLastAttempt = Object.hasOwn(object(value), 'last_attempt_error');
+  const row = exact(value, ['id', 'workspace_id', 'kind', 'status', 'stage', 'attempt', 'progress_completed', 'progress_total', 'batch_id', 'input_asset_id', 'resource_id', 'error', 'created_at', 'updated_at', 'row_version',...(hasOutcome?['frame_extraction']:[]), ...(hasCandidateResult?['candidate_result']:[]), ...(hasActions ? ['can_retry', 'can_cancel'] : []), ...(hasLastAttempt ? ['last_attempt_error'] : [])]);
+  if (hasLastAttempt && row.last_attempt_error !== null) {
+    const last = object(row.last_attempt_error);
+    if (Object.keys(last).some(key => !['code', 'reason_code', 'attempt', 'at'].includes(key)) || typeof last.code !== 'string' || !/^[A-Z][A-Z0-9_]{1,63}$/u.test(last.code)
+      || last.reason_code !== undefined && (typeof last.reason_code !== 'string' || !/^[A-Z][A-Z0-9_]{1,63}$/u.test(last.reason_code))
+      || !count(last.attempt) || typeof last.at !== 'string' || last.at.length > 40 || !Number.isFinite(Date.parse(last.at))) fail();
+  }
   if(hasOutcome!==(row.kind==='frame_extract'&&row.status==='succeeded'))fail();
   if(hasCandidateResult){
     const result=exact(row.candidate_result,['candidate_id','candidate_media_id','workspace_candidate_id','candidate_outcome','membership_outcome']);

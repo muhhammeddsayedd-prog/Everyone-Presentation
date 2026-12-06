@@ -1,5 +1,5 @@
 import { contactSheet as drawSheet, fitImage, type EncodedImage } from './images';
-import { invalid, isLane, listAll, mapLimit, optional, personName, type JourneyContext, type Lane, type NextAction } from './context';
+import { invalid, isLane, listAll, listUnpaged, mapLimit, optional, personName, type JourneyContext, type Lane, type NextAction } from './context';
 
 interface Facts { name: string | null; age_or_range: string | null; stated_gender: string | null; city: string | null; languages: string[];
   height_measurements?: string | null; skills_experience?: string | null; classification?: string | null }
@@ -8,11 +8,12 @@ interface SearchRow { id: string; facts: Facts; tape_count?: number; portrait_ph
 interface Candidate { id: string; facts: Facts; review_status: string; possible_duplicate: boolean; row_version: number }
 interface Photo { id: string; position: number; cover: boolean; asset_id: string; thumb_asset_id: string }
 interface Media { id: string; available_frames: { asset_id: string; timestamp_ms: number }[]; languages?: string[]; selected_frame_asset_ids?: string[] }
-interface PoolRow { id: string; candidate_id: string; portrait_asset_id: string | null; portrait_source: 'frame' | 'photo' | null; media_selection_state: string }
+interface PoolRow { id: string; candidate_id: string; portrait_asset_id: string | null; portrait_source: 'frame' | 'photo' | null; media_selection_state: string;
+  portrait_crop?: { focal_x: number; focal_y: number; zoom?: number } | null }
 interface Assignment { id: string; slot_id: string; workspace_candidate_id: string; position: string; shortlist_included: boolean }
-interface Role { id: string; name: string; archived: boolean }
+interface Role { id: string; name: string; archived: boolean; cast_filters?: Record<string, unknown> | null }
 interface Slot { id: string; label: string; archived: boolean }
-interface Picture { kind: 'photo' | 'frame'; asset_id: string }
+interface Picture { kind: 'photo' | 'frame'; asset_id: string; focal?: { x: number; y: number } }
 
 const facts = (value: Facts) => ({ name: personName(value), age: value.age_or_range ?? 'Not provided', gender: value.stated_gender ?? 'Not provided',
   city: value.city ?? 'Not provided', languages: value.languages ?? [] });
@@ -23,19 +24,34 @@ export async function findPeople(ctx: JourneyContext, input: { workspace_id: str
   const query: Record<string, unknown> = { workspace_id: input.workspace_id, limit };
   if (input.q) query.q = input.q;
   if (input.role_id) { query.role_id = input.role_id; if (input.fits_role === false) query.show_all = true; }
-  const rows = (await ctx.call<SearchRow[]>('search_candidates', query)).data;
+  const [rows, role] = await Promise.all([ctx.call<SearchRow[]>('search_candidates', query).then(result => result.data),
+    input.role_id ? optional(listAll<Role>(ctx.call, 'list_roles', { workspace_id: input.workspace_id }).then(roles => roles.find(row => row.id === input.role_id) ?? null)) : Promise.resolve(null)]);
+  // A role with no cast filters says nothing about who fits: report that instead of "fits" for everyone.
+  const unfiltered = Boolean(role && !hasCastFilters(role.cast_filters));
   const people = rows.map(row => ({ candidate_id: row.id, ...facts(row.facts), tapes: row.tape_count ?? 0, reviewed: row.review_status === 'reviewed',
     has_picture: Boolean(row.portrait_photo || row.portrait_frame_asset_id),
-    ...(row.role_fit ? { role_fit: { fits: row.role_fit.fits, missing: row.role_fit.failed, unknown: row.role_fit.unknown } } : {}) }));
+    ...(row.role_fit && !unfiltered ? { role_fit: { fits: row.role_fit.fits, missing: row.role_fit.failed, unknown: row.role_fit.unknown } } : {}),
+    ...(row.role_fit && unfiltered ? { role_fit: 'no filters set' } : {}) }));
   const next_actions: NextAction[] = [];
+  if (unfiltered) next_actions.push({ tool: 'run_operation', arguments: { name: 'suggest_candidate_filters', arguments: { role_id: input.role_id } },
+    why: 'This role has no cast filters, so everyone is listed. Suggest filters (playing age, gender), then set them with adjust_roles update cast_filters.' });
   if (people.length) next_actions.push({ tool: 'contact_sheet', arguments: { workspace_id: input.workspace_id, candidate_ids: people.slice(0, 16).map(row => row.candidate_id) }, why: 'Compare their faces in one picture.' });
   if (people[0]) next_actions.push({ tool: 'view_person', arguments: { candidate_id: people[0].candidate_id, workspace_id: input.workspace_id }, why: `Open ${people[0].name}'s full profile.` });
-  return { summary: `${people.length} ${people.length === 1 ? 'person' : 'people'} found${input.role_id ? ' for the role' : ''}.`, people, next_actions };
+  return { summary: `${people.length} ${people.length === 1 ? 'person' : 'people'} found${input.role_id ? ' for the role' : ''}${unfiltered ? ' (the role has no cast filters yet, so nobody was filtered out)' : ''}.`, people, next_actions };
+}
+
+/** True when a role's cast_filters hold at least one real constraint. */
+export function hasCastFilters(filters: Record<string, unknown> | null | undefined): boolean {
+  if (!filters || typeof filters !== 'object') return false;
+  return Object.values(filters).some(value => Array.isArray(value) ? value.length > 0
+    : value && typeof value === 'object' ? Object.values(value).some(entry => entry !== null && entry !== undefined)
+    : value === true);
 }
 
 async function pictureOf(ctx: JourneyContext, candidateId: string, pool?: PoolRow): Promise<Picture | null> {
-  if (pool?.portrait_asset_id && pool.portrait_source) return { kind: pool.portrait_source, asset_id: pool.portrait_asset_id };
-  const photos = await optional(listAll<Photo>(ctx.call, 'list_candidate_photos', { candidate_id: candidateId }, 20));
+  if (pool?.portrait_asset_id && pool.portrait_source) return { kind: pool.portrait_source, asset_id: pool.portrait_asset_id,
+    ...(pool.portrait_crop ? { focal: { x: pool.portrait_crop.focal_x, y: pool.portrait_crop.focal_y } } : {}) };
+  const photos = await optional(listUnpaged<Photo>(ctx.call, 'list_candidate_photos', { candidate_id: candidateId }, 20));
   const photo = photos?.find(row => row.cover) ?? photos?.[0];
   if (photo) return { kind: 'photo', asset_id: photo.thumb_asset_id || photo.asset_id };
   const media = await optional(listAll<Media>(ctx.call, 'get_candidate_media', { candidate_id: candidateId }, 10));
@@ -53,7 +69,7 @@ export async function viewPerson(ctx: JourneyContext, input: { candidate_id: str
   const [candidate, profile, photos, media, pool] = await Promise.all([
     ctx.call<Candidate>('get_candidate', { candidate_id: input.candidate_id }).then(result => result.data),
     optional(ctx.call<{ fields: { key: string; effective: { value: unknown; source: string } | null }[] }>('get_candidate_profile', { candidate_id: input.candidate_id }).then(result => result.data)),
-    optional(listAll<Photo>(ctx.call, 'list_candidate_photos', { candidate_id: input.candidate_id }, 20)),
+    optional(listUnpaged<Photo>(ctx.call, 'list_candidate_photos', { candidate_id: input.candidate_id }, 20)),
     optional(listAll<Media>(ctx.call, 'get_candidate_media', { candidate_id: input.candidate_id }, 10)),
     input.workspace_id ? optional(listAll<PoolRow>(ctx.call, 'list_workspace_candidates', { workspace_id: input.workspace_id }, 1000)) : Promise.resolve(null),
   ]);
@@ -89,7 +105,7 @@ export async function contactSheet(ctx: JourneyContext, input: { workspace_id?: 
   let entries: Omit<Entry, 'label'>[]; let total: number; let title: string;
   if (input.candidate_id) {
     const [candidate, photos, media] = await Promise.all([ctx.call<Candidate>('get_candidate', { candidate_id: input.candidate_id }).then(result => result.data),
-      optional(listAll<Photo>(ctx.call, 'list_candidate_photos', { candidate_id: input.candidate_id }, 20)),
+      optional(listUnpaged<Photo>(ctx.call, 'list_candidate_photos', { candidate_id: input.candidate_id }, 20)),
       optional(listAll<Media>(ctx.call, 'get_candidate_media', { candidate_id: input.candidate_id }, 10))]);
     const pictures = [...(photos ?? []).map(row => ({ title: `Photo ${row.position}${row.cover ? ' (cover)' : ''}`, detail: { kind: 'photo', photo_id: row.id, asset_id: row.asset_id },
       picture: { kind: 'photo' as const, asset_id: row.thumb_asset_id || row.asset_id } })),
@@ -130,7 +146,7 @@ export async function contactSheet(ctx: JourneyContext, input: { workspace_id?: 
   if (!entries.length) return { summary: `${title}: nobody to show.`, title, legend: [], shown: 0, total, image: null, next_actions: [] as NextAction[] };
   const numbered: Entry[] = entries.map((entry, index) => ({ ...entry, label: index + 1 }));
   const bytes = await mapLimit(numbered, 4, entry => bytesOf(ctx, entry.picture));
-  const image = await drawSheet(numbered.map((entry, index) => ({ label: entry.label, bytes: bytes[index] })));
+  const image = await drawSheet(numbered.map((entry, index) => ({ label: entry.label, bytes: bytes[index], focal: entry.picture?.focal })));
   const legend: Record<string, unknown>[] = numbered.map((entry, index) => ({ number: entry.label, title: entry.title, has_picture: Boolean(bytes[index]), ...entry.detail }));
   const next_actions: NextAction[] = legend.filter(row => typeof row.candidate_id === 'string').slice(0, 1)
     .map(row => ({ tool: 'view_person', arguments: { candidate_id: row.candidate_id as string, ...(input.workspace_id ? { workspace_id: input.workspace_id } : {}) }, why: `Open ${row.title}'s profile.` }));

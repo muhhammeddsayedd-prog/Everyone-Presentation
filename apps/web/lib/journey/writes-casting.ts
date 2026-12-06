@@ -1,4 +1,4 @@
-import { invalid, isLane, listAll, type JourneyContext, type Lane, type NextAction } from './context';
+import { invalid, isLane, listAll, listUnpaged, type JourneyContext, type Lane, type NextAction } from './context';
 import { failedWith, object, requireKey, stepKey } from './writes-common';
 
 interface PoolRow { id: string; candidate_id: string; row_version: number }
@@ -113,7 +113,7 @@ export async function setPicture(ctx: JourneyContext, workspaceId: string, body:
   if (choices.length !== 1) invalid('Choose one: photo_id, frame_asset_id, or candidate_media_id with timestamp_ms.');
   let asset: { id: string; source: 'photo' | 'frame' };
   if (typeof body.photo_id === 'string') {
-    const photo = (await listAll<Photo>(ctx.call, 'list_candidate_photos', { candidate_id: body.candidate_id })).find(row => row.id === body.photo_id) ?? invalid('That photo is not one of this person\'s photos.');
+    const photo = (await listUnpaged<Photo>(ctx.call, 'list_candidate_photos', { candidate_id: body.candidate_id })).find(row => row.id === body.photo_id) ?? invalid('That photo is not one of this person\'s photos.');
     asset = { id: photo.asset_id, source: 'photo' };
   } else if (typeof body.frame_asset_id === 'string') asset = { id: body.frame_asset_id, source: 'frame' };
   else {

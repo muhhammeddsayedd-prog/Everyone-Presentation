@@ -173,6 +173,16 @@ function required<T>(service: T | undefined, label: string): T {
   return service;
 }
 
+/** Checks an operation's input against its catalog schema without running it (contract tests use this to prove every
+ * internal journey call matches the operation it names). Returns the AJV-style field list; empty when it matches. */
+export function validateOperationInput(name: string, supplied: unknown): { ok: boolean; known: boolean; message: string | null; fields: { path: string; keyword: string; message: string }[] } {
+  try { operationRequest(name, supplied); return { ok: true, known: true, message: null, fields: [] }; }
+  catch (error) {
+    const fields = error instanceof DomainError && Array.isArray(error.details?.fields) ? error.details.fields as { path: string; keyword: string; message: string }[] : [];
+    return { ok: false, known: !(error instanceof DomainError && error.code === 'RESOURCE_NOT_FOUND'), message: error instanceof Error ? error.message : String(error), fields };
+  }
+}
+
 function operationRequest(name: string, supplied: unknown) {
   const entry = entries.find(tool => tool.name === name); const check = inputCheck(name);
   if (!entry || !check) throw new DomainError('RESOURCE_NOT_FOUND', `No tool or operation named ${JSON.stringify(String(name).slice(0, 64))}. Use find_operations to look one up.`, 404);
@@ -198,7 +208,7 @@ function operationRequest(name: string, supplied: unknown) {
   const url = new URL(`http://127.0.0.1/api/v1${path}`);
   for (const [key,value] of Object.entries(input)) {
     // Empty values mean 'not given' everywhere (some handlers rejected cursor= while others ignored it).
-    if (!parameters.has(key) && !['body','idempotency_key'].includes(key) && value !== undefined && value !== '') url.searchParams.set(key, String(value));
+    if (!parameters.has(key) && !['body','idempotency_key'].includes(key) && value !== undefined && value !== '') url.searchParams.set(key, value !== null && typeof value === 'object' && !Array.isArray(value) ? JSON.stringify(value) : String(value)); // a facets object travels as JSON; lists stay comma-separated
   }
   const headers = { 'Content-Type': 'application/json' };
   const request = new Request(url, { method: entry.http.method, headers,
@@ -214,7 +224,7 @@ async function operationResponse(name: string, supplied: unknown, actor: Actor, 
   try {
     const { request, segments: s, input } = operationRequest(name, supplied);
     const context = { requestId, clientType, idempotencyKey: input.idempotency_key as string | undefined };
-    if (isJourneyRoute(s)) response = await handleJourneyRequest(request, s, journeyContext(actor, services, clientType), requestId, context.idempotencyKey);
+    if (isJourneyRoute(s)) response = await handleJourneyRequest(request, s, journeyContext(actor, services, clientType, name), requestId, context.idempotencyKey);
     else if (isHomeRoute(s) || isOnboardingRoute(s) || isPromptMemoryRoute(s)) {
       if (isHomeRoute(s) && services.home) response = await handleHomeRequest(request, s, actor, services.home, requestId);
       else if (isOnboardingRoute(s) && services.onboarding) response = await handleOnboardingRequest(request, s, actor, services.onboarding, context);
@@ -303,8 +313,13 @@ async function operationResponse(name: string, supplied: unknown, actor: Actor, 
   return response;
 }
 
+function databaseCode(body: Record<string, unknown>): string | null {
+  const details = ((body.error ?? {}) as { details?: Record<string, unknown> }).details;
+  return details && typeof details.database_code === 'string' ? details.database_code : null;
+}
+
 /** Journey operations compose other operations through this same dispatcher, each with its own capability check. */
-export function journeyContext(actor: Actor, services: McpServices, clientType: 'mcp' | 'api' = 'mcp'): JourneyContext {
+export function journeyContext(actor: Actor, services: McpServices, clientType: 'mcp' | 'api' = 'mcp', toolName?: string): JourneyContext {
   let permitted: Promise<Set<string>> | undefined;
   const capabilities = () => permitted ??= services.studio.getCapabilities(actor).then(current => new Set(current.capabilities));
   return {
@@ -312,10 +327,23 @@ export function journeyContext(actor: Actor, services: McpServices, clientType: 
       const entry = entries.find(tool => tool.name === name);
       if (!entry || JOURNEY_TOOLS.has(name)) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'A journey step named an unknown operation.', 503);
       if (!mcpCapabilityAllowed(entry.capability, await capabilities())) throw new DomainError('CAPABILITY_REQUIRED', 'Your current delegation and business account do not permit this operation.', 403, { capability: entry.capability });
-      const response = await operationResponse(name, input, actor, services, randomUUID(), clientType);
-      const body = await response.json() as Record<string, unknown>;
+      let response = await operationResponse(name, input, actor, services, randomUUID(), clientType);
+      let body = await response.json() as Record<string, unknown>;
+      // A database statement timeout (57014) under a burst of parallel calls usually clears on a second try: retry once, after a short jittered pause.
+      // Safe for writes too: every journey write carries a derived idempotency key, so a replay never applies twice.
+      if (!response.ok && databaseCode(body) === '57014') {
+        await new Promise(resolve => setTimeout(resolve, 300 + Math.floor(Math.random() * 500)));
+        response = await operationResponse(name, input, actor, services, randomUUID(), clientType);
+        body = await response.json() as Record<string, unknown>;
+      }
       if (!response.ok) {
         const error = (body.error ?? {}) as { code?: string; message?: string; details?: Record<string, unknown>; retryable?: boolean };
+        if (error.code === 'VALIDATION_FAILED' && toolName) {
+          // Name the tool the caller used; the internal operation stays in the details for diagnosis.
+          const message = (error.message ?? 'Input is invalid.').replace(/^Tool input does not match the [a-z_]+ schema/u, 'Input is invalid');
+          throw new DomainError('VALIDATION_FAILED', `${toolName}: ${message}`, response.status, { ...(error.details ?? {}), operation: name }, false);
+        }
+        if (databaseCode(body) === '57014') throw new DomainError('DEPENDENCY_UNAVAILABLE', 'The database was busy and timed out twice. Nothing was applied twice; wait a few seconds and run the same call again (fewer calls in parallel helps).', response.status, { ...(error.details ?? {}), reason_code: 'DATABASE_BUSY', operation: name }, true);
         throw new DomainError(error.code ?? 'DEPENDENCY_UNAVAILABLE', error.message ?? 'An operation could not be completed.', response.status, error.details ?? {}, error.retryable === true);
       }
       return checkMcpSuccess(name, body, outputCheckMode()).value as unknown as OperationResult<T>;

@@ -7191,9 +7191,25 @@
             "type": "string"
           },
           "facets": {
-            "type": "string",
-            "maxLength": 4000,
-            "description": "JSON object {facet: [values]} using get_candidate_facets keys. OR within a facet, AND across facets; appearance facets use confirmed and corrected observations only. Result counts equal get_candidate_facets totals for the same filters."
+            "anyOf": [
+              {
+                "type": "object",
+                "maxProperties": 40,
+                "additionalProperties": {
+                  "type": "array",
+                  "maxItems": 50,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                }
+              },
+              {
+                "type": "string",
+                "maxLength": 4000
+              }
+            ],
+            "description": "Appearance/profile facet filters as an object {facet_key: [values]} (or the same object JSON-encoded), using get_candidate_facets keys such as playing_age, stated_gender, city. OR within a facet, AND across facets. age_or_range is not a facet: pass it as its own filter."
           },
           "facet_include_unknown": {
             "type": "boolean",
@@ -22546,6 +22562,41 @@
                   "candidate_outcome",
                   "membership_outcome"
                 ]
+              },
+              "last_attempt_error": {
+                "description": "Cycle 13 (m60): the error of the previous attempt of a job that retried or failed (codes only); null when none was kept. Absent for earlier clients.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "code",
+                      "attempt",
+                      "at"
+                    ],
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+                      },
+                      "reason_code": {
+                        "type": "string",
+                        "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+                      },
+                      "attempt": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -22979,6 +23030,41 @@
                   "workspace_candidate_id",
                   "candidate_outcome",
                   "membership_outcome"
+                ]
+              },
+              "last_attempt_error": {
+                "description": "Cycle 13 (m60): the error of the previous attempt of a job that retried or failed (codes only); null when none was kept. Absent for earlier clients.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "code",
+                      "attempt",
+                      "at"
+                    ],
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+                      },
+                      "reason_code": {
+                        "type": "string",
+                        "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+                      },
+                      "attempt": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               }
             },
@@ -23608,6 +23694,41 @@
                   "workspace_candidate_id",
                   "candidate_outcome",
                   "membership_outcome"
+                ]
+              },
+              "last_attempt_error": {
+                "description": "Cycle 13 (m60): the error of the previous attempt of a job that retried or failed (codes only); null when none was kept. Absent for earlier clients.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "code",
+                      "attempt",
+                      "at"
+                    ],
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+                      },
+                      "reason_code": {
+                        "type": "string",
+                        "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+                      },
+                      "attempt": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               }
             },
@@ -48502,7 +48623,177 @@
                 "maximum": 200
               },
               "requirements": {
-                "type": "object"
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Any of the 11 role requirement keys; keys left out are empty on add and unchanged on update.",
+                "properties": {
+                  "age_range": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "gender_requirement": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "appearance_performance": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "languages": {
+                    "description": "A list of short strings (a single string is accepted as a one-item list).",
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "maxItems": 50,
+                        "items": {
+                          "type": "string",
+                          "maxLength": 500
+                        }
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "accents": {
+                    "description": "A list of short strings (a single string is accepted as a one-item list).",
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "maxItems": 50,
+                        "items": {
+                          "type": "string",
+                          "maxLength": 500
+                        }
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "skills": {
+                    "description": "A list of short strings (a single string is accepted as a one-item list).",
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "maxItems": 50,
+                        "items": {
+                          "type": "string",
+                          "maxLength": 500
+                        }
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "scene_references": {
+                    "description": "A list of short strings (a single string is accepted as a one-item list).",
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "maxItems": 50,
+                        "items": {
+                          "type": "string",
+                          "maxLength": 500
+                        }
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "shoot_dates": {
+                    "description": "A list of short strings (a single string is accepted as a one-item list).",
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "maxItems": 50,
+                        "items": {
+                          "type": "string",
+                          "maxLength": 500
+                        }
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "location": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "availability_requirements": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "other_instructions": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
               },
               "cast_filters": {
                 "type": "object"

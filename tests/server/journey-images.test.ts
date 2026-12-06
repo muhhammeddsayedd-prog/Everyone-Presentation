@@ -27,3 +27,23 @@ test('a 16-tile contact sheet of noisy photos stays under budget; missing or bro
   await assert.rejects(contactSheet([]));
   await assert.rejects(contactSheet(Array.from({ length: 17 }, (_v, i) => ({ label: i + 1, bytes: null }))));
 });
+
+test('contact sheet tiles keep a centred person in a landscape archive photo in frame (EPS-06)', async () => {
+  const { coverCrop } = await import('../../apps/web/lib/journey/images.ts');
+  // An 856x480 archive card: grey backdrop, a bright white patch at the left edge (what 'attention' chased), the person (red) in the middle.
+  const photo = await sharp({ create: { width: 856, height: 480, channels: 3, background: '#777777' } }).composite([
+    { input: await sharp({ create: { width: 120, height: 480, channels: 3, background: '#ffffff' } }).png().toBuffer(), left: 0, top: 0 },
+    { input: await sharp({ create: { width: 120, height: 300, channels: 3, background: '#ff0000' } }).png().toBuffer(), left: 368, top: 120 }]).jpeg().toBuffer();
+  const tile = await coverCrop(photo, 200, 250);
+  const { data, info } = await sharp(tile).raw().toBuffer({ resolveWithObject: true });
+  const at = (x: number, y: number) => { const i = (y * info.width + x) * info.channels; return [data[i], data[i + 1], data[i + 2]]; };
+  const [r, g] = at(100, 150);
+  assert.ok(r > 200 && g < 80, 'the centre of the tile shows the person');
+  const [er, eg, eb] = at(2, 150);
+  assert.ok(!(er > 230 && eg > 230 && eb > 230), 'the bright backdrop at the edge is not chosen');
+  // A stored focus point moves the crop.
+  const left = await coverCrop(photo, 200, 250, { x: 0, y: 0.5 });
+  const raw = await sharp(left).raw().toBuffer({ resolveWithObject: true });
+  const i = (150 * raw.info.width + 5) * raw.info.channels;
+  assert.ok(raw.data[i] > 230 && raw.data[i + 1] > 230, 'focal x 0 shows the left edge');
+});

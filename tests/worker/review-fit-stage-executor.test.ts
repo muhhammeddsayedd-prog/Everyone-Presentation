@@ -53,10 +53,12 @@ test('completed replay, malformed scope and changed snapshot binding do no measu
 });
 
 test('invalid proof is never published as succeeded and permanent asset errors stay redacted', async () => {
+  // EPS-01: an unacceptable measurement fails the job at once, with a reason code, instead of leaving it to expire three times.
   for (const patch of [{ input_fingerprint: 'c'.repeat(64) }, { font_hashes: {} }, { extra: true },
-    { overflows: [{ slide_index: 1, field: 'private_source', axis: 'vertical', overflow_px: 1 }] }]) {
-    const h = harness(); await assert.rejects(executeReviewFitStage(h.lease, h.gateway, { measure: async () => ({ ...h.proof, ...patch }) as ReviewFitMeasurement }), { code: 'STAGE_INPUT_INVALID' });
-    assert.equal(h.events.length, 0);
+    { overflows: [{ slide_index: 1, field: 'Private source!', axis: 'vertical', overflow_px: 1 }] }]) {
+    const h = harness(); await executeReviewFitStage(h.lease, h.gateway, { measure: async () => ({ ...h.proof, ...patch }) as ReviewFitMeasurement });
+    assert.equal(h.events.length, 1); assert.equal(h.events[0].event_type, 'failed'); assert.equal(h.events[0].error?.retryable, false);
+    assert.deepEqual(h.events[0].error?.details, { reason_code: 'MEASUREMENT_INVALID' });
   }
   for (const [error, retryable] of [[new ReviewFitError('FIT_TEMPLATE_MISMATCH'), false], [new ReviewFitError('FIT_MEASUREMENT_FAILED'), true], [new Error('private browser launch path'), true]] as const) {
     const h = harness(); await executeReviewFitStage(h.lease, h.gateway, { measure: async () => { throw error; } });
@@ -84,4 +86,11 @@ test('fit heartbeat ordering is serialized and cancellation or stale ownership s
   const canceled = harness(); const controller = new AbortController();
   await assert.rejects(executeReviewFitStage(canceled.lease, canceled.gateway, { signal: controller.signal, measure: async () => { controller.abort(); return canceled.proof; } }), { code: 'PROCESSING_CANCELLED' });
   assert.equal(canceled.events.length, 0);
+});
+
+test('template 1.4.x overflow fields (captions, cover note, copy titles) are accepted measurements, not invalid proof (EPS-01)', async () => {
+  for (const field of ['presentation.caption_name', 'presentation.caption_details', 'presentation.subtitle', 'presentation.note', 'cover_note', 'copy.title', 'copy.subtitle']) {
+    const h = harness(); await executeReviewFitStage(h.lease, h.gateway, { measure: async () => ({ ...h.proof, overflows: [{ slide_index: 1, field, axis: 'horizontal', overflow_px: 12 }] }) as ReviewFitMeasurement });
+    assert.equal(h.events.at(-1)?.event_type, 'succeeded', field);
+  }
 });

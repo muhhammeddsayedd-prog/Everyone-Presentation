@@ -180,12 +180,25 @@ export function confirmCandidateFacts(before: StoredCandidate, input: CandidateC
     reviewed_facts_fingerprint: candidateFactsFingerprint(before.facts, before.field_sources), row_version: before.row_version + 1, updated_at: now };
 }
 function searchText(value: string): string { return value.replace(/^[ \t\r\n]+|[ \t\r\n]+$/gu, ''); }
-/** Interpret only explicitly stated bounded integer ages/ranges. Raw facts remain untouched. */
-function suppliedAgeBounds(value: string): [number, number] | null {
-  const match = /^([0-9]{1,3})(?: *[-–—] *([0-9]{1,3}))?$/u.exec(searchText(value));
-  if (!match) return null;
-  const minimum = Number(match[1]); const maximum = Number(match[2] ?? match[1]);
-  return minimum <= maximum && maximum <= 130 ? [minimum, maximum] : null;
+/** Age span stated in a supplied age text (SQL mirror: eps.age_text_bounds, m59). Reads "13", "14 years old", "34 years",
+ * "30-40", "Age 35-44, Age 45-54" (the whole span), "Teen 13-17", "Age 65+", the archive words Baby/Kids/Child, and
+ * Arabic-Indic digits. Anything else gives null; raw facts remain untouched. */
+export function suppliedAgeBounds(value: string): [number, number] | null {
+  const text = searchText(value).replace(/[٠-٩]/gu, digit => String(digit.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/gu, digit => String(digit.charCodeAt(0) - 0x06f0)).toLocaleLowerCase('en');
+  const spans: [number, number][] = [];
+  for (const raw of text.split(/[,;/|]+/u)) {
+    const part = raw.trim(); let match: RegExpExecArray | null;
+    if ((match = /^(?:age\s*)?([0-9]{1,3})\s*\+$/u.exec(part))) spans.push([Number(match[1]), 110]);
+    else if ((match = /([0-9]{1,3})\s*(?:-|–|—|to)\s*([0-9]{1,3})/u.exec(part))) spans.push([Number(match[1]), Number(match[2])]);
+    else if ((match = /^(?:age\s*)?([0-9]{1,3})\s*(?:years?(?:\s*old)?|yrs?|y\/?o)?$/u.exec(part))) spans.push([Number(match[1]), Number(match[1])]);
+    else if (['baby', 'babies', 'infant'].includes(part)) spans.push([0, 2]);
+    else if (['kid', 'kids', 'child', 'children'].includes(part)) spans.push([3, 12]);
+    else if (/^teens?$/u.test(part)) spans.push([13, 17]);
+  }
+  const valid = spans.filter(([low, high]) => low <= high);
+  if (!valid.length) return null;
+  const minimum = Math.min(...valid.map(span => span[0])); const maximum = Math.max(...valid.map(span => span[1]));
+  return maximum <= 130 ? [minimum, maximum] : null;
 }
 export function candidateSearchMatch(facts: CandidateFacts, search: CandidateSearch): CandidateSearchMatch | null {
   const lower = (value: string) => value.toLocaleLowerCase('en');

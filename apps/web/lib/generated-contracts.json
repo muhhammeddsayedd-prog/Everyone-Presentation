@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "f685dfe5eab08b8a4cead301733900ae5031cd380a6a89cd50f8b45023daf96a",
+  "x-source-sha256": "b377e9550d0136daa4a000de25738228318ed911e7e671115a7702a5ee7ab72b",
   "$defs": {
     "Id": {
       "type": "string",
@@ -4540,6 +4540,41 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "last_attempt_error": {
+          "description": "Cycle 13 (m60): the error of the previous attempt of a job that retried or failed (codes only); null when none was kept. Absent for earlier clients.",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "attempt",
+                "at"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+                },
+                "reason_code": {
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+                },
+                "attempt": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "at": {
+                  "type": "string",
+                  "maxLength": 40
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "id": {
           "$ref": "#/$defs/Id"
         },
@@ -16023,7 +16058,177 @@
           "maximum": 200
         },
         "requirements": {
-          "type": "object"
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Any of the 11 role requirement keys; keys left out are empty on add and unchanged on update.",
+          "properties": {
+            "age_range": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "gender_requirement": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "appearance_performance": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "languages": {
+              "description": "A list of short strings (a single string is accepted as a one-item list).",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "maxItems": 50,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "accents": {
+              "description": "A list of short strings (a single string is accepted as a one-item list).",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "maxItems": 50,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "skills": {
+              "description": "A list of short strings (a single string is accepted as a one-item list).",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "maxItems": 50,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "scene_references": {
+              "description": "A list of short strings (a single string is accepted as a one-item list).",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "maxItems": 50,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "shoot_dates": {
+              "description": "A list of short strings (a single string is accepted as a one-item list).",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "maxItems": 50,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "location": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "availability_requirements": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "other_instructions": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
         },
         "cast_filters": {
           "type": "object"

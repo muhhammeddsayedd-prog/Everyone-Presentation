@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { assertOperationInput } from './journey-contract.ts';
 import assert from 'node:assert/strict';
 import { DomainError } from '@eps/domain';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
@@ -23,6 +24,7 @@ function fake(handlers: Record<string, Handler>, extra: Partial<JourneyContext> 
   const calls: { name: string; input: Record<string, unknown> }[] = [];
   const call: OperationCall = async (name, input = {}) => {
     calls.push({ name, input });
+    assertOperationInput(name, input); // EPS-02: every internal call must match the schema of the operation it names
     const handler = handlers[name];
     if (!handler) throw new Error(`unexpected operation ${name}`);
     const value = handler(input) as { data?: unknown };

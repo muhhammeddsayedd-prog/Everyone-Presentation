@@ -46,6 +46,13 @@ export async function listAll<T>(call: OperationCall, name: string, input: Recor
   return rows.slice(0, maxRows);
 }
 
+/** Reads a list operation that returns everything at once and takes no paging arguments (its schema has no
+ * `limit`/`cursor`, e.g. list_candidate_photos): sending them would fail schema validation. */
+export async function listUnpaged<T>(call: OperationCall, name: string, input: Record<string, unknown>, maxRows = 500): Promise<T[]> {
+  const result = await call<T[]>(name, input);
+  return (Array.isArray(result.data) ? result.data : []).slice(0, maxRows);
+}
+
 /** Runs async work with bounded concurrency, keeping input order. */
 export async function mapLimit<T, R>(items: readonly T[], limit: number, work: (item: T, index: number) => Promise<R>): Promise<R[]> {
   const results = new Array<R>(items.length); let next = 0;

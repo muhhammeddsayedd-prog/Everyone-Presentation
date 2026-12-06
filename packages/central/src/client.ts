@@ -19,7 +19,7 @@ function assertServer() {
 export const CENTRAL_CONTRACT_HEADER = 'X-EPS-Contract';
 /** Cycle 11 adds role cast filters and role fit (m38); cycle 12 adds live links, person feedback, Never links and the
  * automatic project access setting (m48). The database sends each release's keys only to that contract or later. */
-export const CENTRAL_CONTRACT = '2026-12-cycle12';
+export const CENTRAL_CONTRACT = '2026-12-cycle13';
 export function withCentralContract(init?: RequestInit): Headers {
   const headers = new Headers(init?.headers); headers.set(CENTRAL_CONTRACT_HEADER, CENTRAL_CONTRACT); return headers;
 }
