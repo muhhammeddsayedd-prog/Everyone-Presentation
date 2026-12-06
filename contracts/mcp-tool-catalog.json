@@ -45008,6 +45008,537 @@
       }
     },
     {
+      "name": "get_prompt_memory",
+      "description": "Read the user's recent prompt values. The values the acting user last used to fill Claude prompt blanks (projects, roles, people, numbers, review links), up to 5 per kind, newest first. The prompt popup offers them as suggestions; row_version is 0 before anything was saved.",
+      "operationId": "get_prompt_memory",
+      "http": {
+        "method": "GET",
+        "path": "/me/prompt-memory"
+      },
+      "capability": "projects.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "$defs": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/PromptMemory"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "PromptMemory": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "entries": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "project": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "$ref": "#/$defs/PromptMemoryEntry"
+                    }
+                  },
+                  "role": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "$ref": "#/$defs/PromptMemoryEntry"
+                    }
+                  },
+                  "person": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "$ref": "#/$defs/PromptMemoryEntry"
+                    }
+                  },
+                  "number": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "$ref": "#/$defs/PromptMemoryEntry"
+                    }
+                  },
+                  "link": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "$ref": "#/$defs/PromptMemoryEntry"
+                    }
+                  }
+                },
+                "description": "Up to 5 values per kind, newest first."
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "0 before the first save."
+              },
+              "updated_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "entries",
+              "row_version",
+              "updated_at"
+            ],
+            "description": "The acting user's own recent prompt values. Suggestions only: they never fill a prompt by themselves and never grant anything."
+          },
+          "PromptMemoryEntry": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "What goes into the prompt (a project or role name, a person, a number, who a link was made for)."
+              },
+              "ref": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/PromptMemoryRef"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "used_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "label",
+              "ref",
+              "used_at"
+            ]
+          },
+          "PromptMemoryRef": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "project_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "workspace_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "role_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "candidate_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "link_id": {
+                "$ref": "#/$defs/Id"
+              }
+            },
+            "description": "Ids used only to load the right roles and people later; never copied into a prompt."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "update_prompt_memory",
+      "description": "Remember or clear the user's prompt values. Remember the values just used in a prompt (each moves to the front of its kind; 5 per kind are kept) or clear them all. Clearing also removes this operation's earlier replies. Own record only; send the row_version you read.",
+      "operationId": "update_prompt_memory",
+      "http": {
+        "method": "PATCH",
+        "path": "/me/prompt-memory"
+      },
+      "capability": "projects.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/PromptMemoryPatch"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "body",
+          "idempotency_key"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "PromptMemoryPatch": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "row_version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "The row_version you read (0 before the first save); stale writes return 409."
+                  },
+                  "remember": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 12,
+                    "items": {
+                      "$ref": "#/$defs/PromptMemoryValue"
+                    },
+                    "description": "Each value moves to the front of its kind; the same label and reference count once."
+                  }
+                },
+                "required": [
+                  "row_version",
+                  "remember"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "row_version": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "clear": {
+                    "type": "boolean",
+                    "const": true,
+                    "description": "Remove every remembered value."
+                  }
+                },
+                "required": [
+                  "row_version",
+                  "clear"
+                ]
+              }
+            ],
+            "description": "Remember the values just used, or clear everything."
+          },
+          "PromptMemoryRef": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "project_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "workspace_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "role_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "candidate_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "link_id": {
+                "$ref": "#/$defs/Id"
+              }
+            },
+            "description": "Ids used only to load the right roles and people later; never copied into a prompt."
+          },
+          "PromptMemoryValue": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "project",
+                  "role",
+                  "person",
+                  "number",
+                  "link"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "What goes into the prompt (a project or role name, a person, a number, who a link was made for)."
+              },
+              "ref": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/PromptMemoryRef"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "label"
+            ]
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/PromptMemory"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "PromptMemory": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "entries": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "project": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "$ref": "#/$defs/PromptMemoryEntry"
+                    }
+                  },
+                  "role": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "$ref": "#/$defs/PromptMemoryEntry"
+                    }
+                  },
+                  "person": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "$ref": "#/$defs/PromptMemoryEntry"
+                    }
+                  },
+                  "number": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "$ref": "#/$defs/PromptMemoryEntry"
+                    }
+                  },
+                  "link": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "$ref": "#/$defs/PromptMemoryEntry"
+                    }
+                  }
+                },
+                "description": "Up to 5 values per kind, newest first."
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "0 before the first save."
+              },
+              "updated_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "entries",
+              "row_version",
+              "updated_at"
+            ],
+            "description": "The acting user's own recent prompt values. Suggestions only: they never fill a prompt by themselves and never grant anything."
+          },
+          "PromptMemoryEntry": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "What goes into the prompt (a project or role name, a person, a number, who a link was made for)."
+              },
+              "ref": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/PromptMemoryRef"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "used_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "label",
+              "ref",
+              "used_at"
+            ]
+          },
+          "PromptMemoryRef": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "project_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "workspace_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "role_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "candidate_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "link_id": {
+                "$ref": "#/$defs/Id"
+              }
+            },
+            "description": "Ids used only to load the right roles and people later; never copied into a prompt."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "get_my_profile",
       "description": "Read the user's own profile. The acting user's display name, full name, job title, department, phone, location and bio, their sign-in email and provider, and whether they set a photo. Before the first save the names come from the Google sign-in (is_prefilled is true).",
       "operationId": "get_my_profile",

@@ -15,6 +15,7 @@ import { rememberWorkspace } from './recent-workspaces';
 import { CommandProvider } from './slide-editor/commands';
 import { WorkspaceEditor } from './slide-editor/WorkspaceEditor';
 import { isLane, type Lane } from './workspace/lanes';
+import { useFocusProject } from './claude-prompts/prompt-focus';
 
 // Owner decision 2026-12-02: the workspace has no steps. Its address names one of the three presentations
 // (/projects/P/casting/W/shortlist | selection | final). The former step addresses open the user's last presentation.
@@ -66,6 +67,8 @@ function WorkspaceScope({ projectId, workspaceId, step, actor, storageOrigin, on
   const lastLane: Lane = workspace && isLane(workspace.active_output) ? workspace.active_output : 'shortlist';
   const former = !lane && FORMER_STEPS.has(step);
   useEffect(() => { if (former && workspace) router.replace(`${base}/${lastLane}`); }, [former, workspace, router, base, lastLane]);
+  // Claude prompts: this project and workspace are "open now" (a suggestion in the prompt blanks).
+  useFocusProject(project, workspace?.id);
   const draftProject = useMemo(() => ({ name: project?.name ?? '', client_name: project?.client_name ?? null }), [project?.name, project?.client_name]);
   useEffect(() => { if (project && workspace) rememberWorkspace({ href: `${base}/${lane ?? lastLane}`, projectId, workspaceId, name: project.name }); }, [project, workspace, projectId, workspaceId, base, lane, lastLane]);
   /** Remembers the lane as the user's last one (a per-user preference; failures only mean the next visit opens elsewhere). */

@@ -10,6 +10,9 @@ import type { PromptContext } from '../onboarding/useOnboarding';
 import { CLAUDE_PROMPTS, PROMPT_CATEGORIES, fillPrompt, promptBlanks, promptParts, type ClaudePrompt, type PromptCategory } from './prompts';
 import { PromptComposer } from './PromptComposer';
 import { claudeChannelUrl } from './channel';
+import { usePromptMemory } from './usePromptMemory';
+import { usePromptFocus } from './prompt-focus';
+import { useRecentWorkspaces } from '../recent-workspaces';
 
 /* Claude Prompts (owner 2026-12-06): "cheat code" prompts for Claude in the Kylon channel, part of the guides. A side
  * panel over any page (the ? menu, the start steps), searchable and filtered by category; each card copies its prompt,
@@ -34,7 +37,8 @@ export function ClaudePromptsPanel({ category: initial, context, minimized, onMi
   const [leaving, setLeaving] = useState(false);
   const [composing, setComposing] = useState<{ prompt: ClaudePrompt; text: string } | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
-  const [remembered, setRemembered] = useState<Record<string, string>>({});
+  // Smart blanks: the user's remembered values (account), recent projects (this browser) and what is open now.
+  const memory = usePromptMemory(); const recent = useRecentWorkspaces(); const focus = usePromptFocus();
   const sheet = useRef<HTMLElement | null>(null); const dock = useRef<HTMLButtonElement>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const channel = claudeChannelUrl();
@@ -92,8 +96,7 @@ export function ClaudePromptsPanel({ category: initial, context, minimized, onMi
           : <div className="cp-empty"><Icon name="search" /><p>No prompt matches “{query}”.</p><button type="button" className="button button-small" onClick={() => { setQuery(''); setCategory(null); }}>Show all prompts</button></div>}
       </div>
       {composing && <PromptComposer key={composing.prompt.id} title={composing.prompt.title} text={composing.text}
-        source={source} remembered={remembered}
-        onRemember={values => setRemembered(current => ({ ...current, ...Object.fromEntries(Object.entries(values).filter(([, value]) => value.trim())) }))}
+        source={source} memory={memory} recent={recent} focus={focus} context={context}
         onDone={done => { const id = composing.prompt.id; setComposing(null); if (done) setCopied(id); }} />}
     </SideSheet>
     {minimized && typeof document !== 'undefined' && createPortal(<div className="cp-dock-wrap">

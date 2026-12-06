@@ -1135,6 +1135,27 @@
       ]
     },
     {
+      "id": "prompt-memory",
+      "label": "Claude prompt memory (recent values suggested in prompt blanks)",
+      "ui_sources": [
+        "apps/web/components/claude-prompts/usePromptMemory.ts"
+      ],
+      "operations": [
+        {
+          "operation": "get_prompt_memory",
+          "domain_symbol": "getPromptMemory",
+          "domain_source": "packages/central/src/prompt-memory.ts",
+          "http_source": "apps/web/lib/home-http.ts"
+        },
+        {
+          "operation": "update_prompt_memory",
+          "domain_symbol": "updatePromptMemory",
+          "domain_source": "packages/central/src/prompt-memory.ts",
+          "http_source": "apps/web/lib/home-http.ts"
+        }
+      ]
+    },
+    {
       "id": "user-profile",
       "label": "The signed-in user's own profile (names, work details, photo)",
       "ui_sources": [

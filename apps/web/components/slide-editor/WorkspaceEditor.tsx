@@ -213,7 +213,7 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
       ensureSeries={async () => { let id: string | null = null; const ok = await commands.run({ label: 'Prepare download', done: 'Ready to package.',
         run: async send => { id = (await ensureLaneSeries(send, workspaceId, lane, null)).id; } }); if (ok) draft?.refresh(); return id; }} />}
     <SheetHost render={renderSheet} />
-    {sharing && <Modal title={`Share the ${LANE_TITLE[lane]}`} description="A review link shows this presentation live, as you build it. Links last 30 days unless you choose otherwise." onClose={() => { setSharing(false); feedback.reload(); }}
+    {sharing && <Modal title={`Share the ${LANE_TITLE[lane]}`} onClose={() => { setSharing(false); feedback.reload(); }}
       footer={<button type="button" className="button button-primary" onClick={() => setSharing(false)}>Done</button>}>
       {series && series.audience_snapshot.scope === 'external' ? <ReviewLinksPanel seriesId={series.id} workspaceId={workspaceId} actor={actor} onDirtyChange={() => undefined} />
         : series ? <div className="empty-state lane-share-empty"><Icon name="lock" /><h2>Internal audience</h2><p>The {LANE_TITLE[lane]} is set to an internal audience ({series.audience_snapshot.label}). Review links are for external audiences: choose an external audience preset in Settings, then share again.</p></div>

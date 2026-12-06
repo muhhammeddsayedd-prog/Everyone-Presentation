@@ -1,0 +1,16 @@
+{
+ "action": "env",
+ "after": {
+  "EPS_DAEMON_SOURCE_SHA256": "cfc47d3ef9b9ab3d97f3ba0389a2e2b3a7d5abb0088d6465b48e758e0600fae5",
+  "EPS_NATIVE_COMPATIBILITY_SHA256": "fb4a3b2e28f8bd012af9cec626dff52a4731cf9032b25cda0163fd81cbf4e721",
+  "EPS_NATIVE_MANIFEST_SHA256": "42989b8c1ee043609ba0e8bff058c5eeabffaeb5fe7d6482ed782ff9c1b92239"
+ },
+ "before": {
+  "EPS_DAEMON_SOURCE_SHA256": "6a076e2eb87a39b32970780f04dc0d9962dab7c1f149ca54b4a104a4377b5bfb",
+  "EPS_NATIVE_COMPATIBILITY_SHA256": "fde89f7805f1a86457c3d1a75351bc23274835ead9085d23580df5d561392268",
+  "EPS_NATIVE_MANIFEST_SHA256": "6be67d2b01ac0ec04ccfdff26928daf12c72f52d36f9df135482cc1dd803dfde"
+ },
+ "recorded_at": "2026-12-06T02:48:06.533939+00:00",
+ "result": "passed",
+ "schema_version": "eps-m08-worker-rollout.v1"
+}

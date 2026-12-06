@@ -104,3 +104,27 @@ Client-only: **no migration, no new domain operation, no API/MCP change.** Every
   - Smoke: /sign-in and /projects return 200, and the new CSS is served.
   - Session -eb plans to deploy 1c0b0109 (which contains 91046df7) after this, once disk space is freed.
 - **Shared worktree:** sessions -8c (Share modal) and -eb (Claude prompts) have uncommitted work here. This session committed only its own paths.
+
+## Share modal review links redesign (2026-12-06, session -8c, owner: commit and deploy to slides and staging)
+- ef665285: `ReviewLinksPanel.tsx`, new `styles/share-links.css` (imported last in globals.css), Share Modal description removed in `WorkspaceEditor.tsx`.
+  - Explanations moved into ⓘ InfoTips; create card (label + access, Private | Shared segmented control, PDF switch, white Create button); compact link rows with status dot, one meta line, icon actions (same accessible names), access-time bar; "Link ready" card.
+  - Fixed: radios stretched full width by `.review-link-create input:not([type=checkbox])`; ink Create button invisible on the dark modal.
+  - Revoked rows show no actions; expired rows hide Hold only (Rotate stays: m06 fixtures use links that expired 2026-11-29).
+- Tests: m06-link-confirmation, m06-link-expiry-dst, share-drawer-ui 7/7; slide-editor-lanes + slide-editor-workspace-bar + guest-sharing-recovery passed; tsc clean for touched files.
+- Web deploy from ef665285 (clean tree; stage receipt `2026-12-06T02-26-09-832Z-ef040e76`, 651 files, 0 private hits); contains 1c0b0109 (Claude prompts dock):
+  - Slides `dpl_2zuwdehjqC5Z5pWpDS39jz9xesvN` (pilot-koucp7dvf). Rollback: pilot-kn9s6u0e8.
+  - Staging `dpl_AzUs1UuCQYcWivDYXswroZsZ7oYu` (pilot-fz8y8nftt), APP_BASE_URL = staging origin. Rollback: pilot-m8kyenxdu.
+  - Smoke: /sign-in and /projects 200 on both; share-links CSS served on both. Signed-in check of the Share modal pending.
+
+## Worker release (2026-12-06, owner approved): 2 claim loops live
+- **Build run `fab84224-382a-4387-bbc6-e2ff660e6056`**, source `cfc47d3e…` (from 91046df7 worker files; the worktree's worker paths were clean).
+  - The native image could NOT be reused from cd5962fa: its sealed graph includes the `packages/domain` barrel, which changed in cycle 12. Both images were rebuilt.
+  - Native `sha256:70d37181…` (tag native:c13-fab84224) and daemon `sha256:c7f1df8e…` (tag daemon:c13-fab84224). Registry digests read back equal. Built with buildx to an OCI dir and copied with regctl 0.11.7, as in the cycle 11 recipe.
+  - Seal env: daemon `cfc47d3e…`, compatibility `fb4a3b2e…`, manifest `42989b8c…`.
+- **Rollout:** receipts are in `tracking/evidence/cycle13/worker-release`. The steps were state → pause 02:47:20Z → env → deploy → ready → pin → resume 02:50:46Z.
+  - Paused for about 3.5 min. Pins moved from `f4301b25` to `70d37181` for `frame_extraction_config` (tool) and `portrait_framing_config` (same SQL pattern, guarded by the old value).
+  - The worker deployment is **`dpl_66GNhnHVB5iEDi2BKjXL4HW1QwJk`**, READY. Logs show `specs_worker_started`, a matching `hosted_worker_source_identity`, and `recovery_completed` every 30 s from one loop.
+  - The tool ran from the main checkout (the only Supabase-linked one), with `EPS_ROLLOUT_PLAN`/`EPS_ROLLOUT_EVIDENCE` pointing here.
+  - The drain check excluded one extra terminal job, 8890a013 (presentation_export, SNAPSHOT_INVALID, retryable=false, never retried), via a scratchpad wrapper; every other counter was 0.
+- **Rollback:** deploy or promote `dpl_9WMANHpL` (daemon 86ca4c3d), set the three seal env values back from the `-env.json` receipt `before`, and pin both configs back to `sha256:f4301b25…`. Run all of it inside a pause.
+- **Not yet observed:** a real job on the new worker. The next upload, render or download is the first; watch `vc logs --deployment dpl_66GNhnHV…`.

@@ -21,6 +21,7 @@ import { getSettingsService } from '../../lib/settings';
 import { getHomeService } from '../../lib/home';
 import { getOnboardingService } from '../../lib/onboarding';
 import { getUserProfileService } from '../../lib/user-profile-service';
+import { getPromptMemoryService } from '../../lib/prompt-memory';
 import { getCopiesService } from '../../lib/copies';
 import { getMembersService } from '../../lib/members';
 import { getProjectFoldersService } from '../../lib/project-folders';
@@ -39,7 +40,7 @@ async function handle(request: Request) {
       return { studio, specs: await getSpecsService(), jobs: await getJobs(), candidates: await getCandidatesService(), appearance: await getAppearanceService(), profile: await getProfileService(),
         casting: await getCastingService(), review: await getReviewService(), presentation: await getPresentationService(),
         sharing: await optionalSharing(getReviewLinkService), settings: await getSettingsService(), scenes: await getScenesService(),
-        home: await getHomeService(), onboarding: await getOnboardingService(), userProfile: await getUserProfileService(), copies: await getCopiesService(), members: await getMembersService(), folders: await getProjectFoldersService() };
+        home: await getHomeService(), onboarding: await getOnboardingService(), promptMemory: await getPromptMemoryService(), userProfile: await getUserProfileService(), copies: await getCopiesService(), members: await getMembersService(), folders: await getProjectFoldersService() };
     }
     return createMcpHttpHandler({ config, runtime: runtimeConfig, authorizationTrace,
       verifiedTokenLog: value => console.info('EPS MCP verified token', JSON.stringify(value)),

@@ -139,10 +139,15 @@ export function openingPrompt(context: { project: string; projectId: string; cli
 
 /* Blanks (owner 2026-12-06): every {name} or [words] left after `fillPrompt` is a blank the copy popup asks for. The
  * same blank twice is one field. A blank left empty is copied as [words], so Claude in the channel asks for it. */
-export interface PromptBlank { key: string; label: string; multiline: boolean }
+/** What a blank is (cycle 13 smart blanks): it decides the field and where its choices and suggestions come from.
+ * Every kind still accepts typed text. */
+export type BlankKind = 'project' | 'role' | 'person' | 'people' | 'number' | 'link' | 'roleOrder' | 'text';
+export interface PromptBlank { key: string; label: string; multiline: boolean; kind: BlankKind }
+const KINDS: Record<string, BlankKind> = { project: 'project', role: 'role', 'main name': 'person', 'backup name': 'person', name: 'person', names: 'people',
+  number: 'number', audience: 'link', 'role order': 'roleOrder' };
 export type PromptPart = { text: string } | { blank: string; raw: string };
 const BLANK = /\{([a-zA-Z]+)\}|\[([^\]\n]{1,60})\]/gu;
-const LABELS: Record<string, string> = { 'paste the breakdown here': 'Breakdown', number: 'Number of people', audience: 'Who the link was made for', project: 'Project' };
+const LABELS: Record<string, string> = { 'paste the breakdown here': 'Breakdown', number: 'Number of people', audience: 'Who the link was made for', project: 'Project', names: 'People' };
 const blankKey = (match: RegExpExecArray) => (match[1] ?? match[2]).trim().toLocaleLowerCase();
 
 /** The prompt as text and blanks, in order. */
@@ -161,7 +166,8 @@ export function promptBlanks(text: string): PromptBlank[] {
   for (const match of text.matchAll(BLANK)) {
     const key = blankKey(match as RegExpExecArray); if (seen.has(key)) continue;
     const label = LABELS[key] ?? key.charAt(0).toLocaleUpperCase() + key.slice(1);
-    seen.set(key, { key, label, multiline: /breakdown|requirements|notes|order/u.test(key) });
+    const kind = KINDS[key] ?? 'text';
+    seen.set(key, { key, label, kind, multiline: kind === 'text' && /breakdown|requirements|notes/u.test(key) });
   }
   return [...seen.values()];
 }
