@@ -1004,21 +1004,6 @@
       ]
     },
     {
-      "id": "download_anytime",
-      "label": "Download anytime: package the lane as PDF, PowerPoint or Keynote",
-      "ui_sources": [
-        "apps/web/components/slide-editor/DownloadDialog.tsx"
-      ],
-      "operations": [
-        {
-          "operation": "package_presentation",
-          "domain_symbol": "packagePresentation",
-          "domain_source": "apps/web/lib/package-http.ts",
-          "http_source": "apps/web/lib/package-http.ts"
-        }
-      ]
-    },
-    {
       "id": "person_feedback",
       "label": "Live review links: guest feedback on people, team replies, picks, availability, hold",
       "ui_sources": [
@@ -1518,6 +1503,23 @@
       "introduced_m07": false,
       "sources": [
         "apps/web/lib/members-http.ts"
+      ]
+    },
+    "package_presentation": {
+      "implementation": "in_app_download_dialog",
+      "introduced_m07": false,
+      "reason": "The Download dialog packages a lane through this route. It was never routed for MCP; the single export operation replaces it there.",
+      "sources": [
+        "apps/web/lib/package-http.ts",
+        "apps/web/components/slide-editor/DownloadDialog.tsx"
+      ]
+    },
+    "get_my_profile_photo_content": {
+      "implementation": "authorized_binary_companion",
+      "introduced_m07": false,
+      "reason": "Image bytes of the user's own profile photo for the signed-in browser; get_my_profile is the user tool.",
+      "sources": [
+        "apps/web/lib/user-profile-http.ts"
       ]
     }
   },

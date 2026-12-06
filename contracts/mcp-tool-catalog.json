@@ -8,6 +8,7 @@
   "tools": [
     {
       "name": "get_capabilities",
+      "title": "Get capabilities",
       "description": "Read acting-user capabilities and configured input limits",
       "operationId": "get_capabilities",
       "http": {
@@ -160,6 +161,7 @@
     },
     {
       "name": "list_projects",
+      "title": "List projects",
       "description": "List authorized existing central projects",
       "operationId": "list_projects",
       "http": {
@@ -380,6 +382,7 @@
     },
     {
       "name": "get_project",
+      "title": "Get project",
       "description": "Read canonical project/client data through integration adapter",
       "operationId": "get_project",
       "http": {
@@ -574,6 +577,7 @@
     },
     {
       "name": "update_project",
+      "title": "Update project",
       "description": "Update authorized shared project/client fields",
       "operationId": "update_project",
       "http": {
@@ -821,6 +825,7 @@
     },
     {
       "name": "list_workspaces",
+      "title": "List workspaces",
       "description": "List accessible casting workspaces",
       "operationId": "list_workspaces",
       "http": {
@@ -1036,6 +1041,7 @@
     },
     {
       "name": "create_workspace",
+      "title": "Create workspace",
       "description": "Create or return casting workspace for existing authorized project",
       "operationId": "create_workspace",
       "http": {
@@ -1252,6 +1258,7 @@
     },
     {
       "name": "get_workspace",
+      "title": "Get workspace",
       "description": "Read working casting workspace",
       "operationId": "get_workspace",
       "http": {
@@ -1441,6 +1448,7 @@
     },
     {
       "name": "update_workspace",
+      "title": "Update workspace",
       "description": "Update workspace branding and UI-independent preferences",
       "operationId": "update_workspace",
       "http": {
@@ -1457,6 +1465,12 @@
           },
           "body": {
             "$ref": "#/$defs/WorkspacePatch"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "Optional. Reuse the same key to retry the same change safely; a different change with the same key returns 409."
           }
         },
         "required": [
@@ -1687,6 +1701,7 @@
     },
     {
       "name": "get_specs",
+      "title": "Get specs",
       "description": "Read source and initial extracted specs",
       "operationId": "get_specs",
       "http": {
@@ -1966,6 +1981,7 @@
     },
     {
       "name": "submit_specs",
+      "title": "Submit specs",
       "description": "Submit initial specs source for extraction",
       "operationId": "submit_specs",
       "http": {
@@ -2154,6 +2170,7 @@
     },
     {
       "name": "update_specs",
+      "title": "Update specs",
       "description": "Correct instructions and clarification state",
       "operationId": "update_specs",
       "http": {
@@ -2170,6 +2187,12 @@
           },
           "body": {
             "$ref": "#/$defs/SpecPatch"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "Optional. Reuse the same key to retry the same change safely; a different change with the same key returns 409."
           }
         },
         "required": [
@@ -2587,6 +2610,7 @@
     },
     {
       "name": "list_roles",
+      "title": "List roles",
       "description": "List roles with requirements and all scene references",
       "operationId": "list_roles",
       "http": {
@@ -3355,6 +3379,7 @@
     },
     {
       "name": "create_role",
+      "title": "Create role",
       "description": "Create role and individual slots",
       "operationId": "create_role",
       "http": {
@@ -4206,6 +4231,7 @@
     },
     {
       "name": "suggest_candidate_filters",
+      "title": "Suggest candidate filters",
       "description": "Suggest editable source-backed library filters for a role",
       "operationId": "suggest_candidate_filters",
       "http": {
@@ -4355,6 +4381,7 @@
     },
     {
       "name": "update_role",
+      "title": "Update role",
       "description": "Correct role name or requirements, or set its template 1.4.0 presentation note Cast filters (m38): cast_filters holds the structured requirements (closed options, stored values, ranges, yes-only flags; see contracts/role-cast-filters.json and get_cast_filter_options). While a role has filters its age range, gender, languages, accents and skills wording is derived from them; other requirement lines are role notes.",
       "operationId": "update_role",
       "http": {
@@ -4371,6 +4398,12 @@
           },
           "body": {
             "$ref": "#/$defs/RolePatch"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "Optional. Reuse the same key to retry the same change safely; a different change with the same key returns 409."
           }
         },
         "required": [
@@ -5699,6 +5732,7 @@
     },
     {
       "name": "archive_role",
+      "title": "Archive role",
       "description": "Archive role and active slot assignments with recoverable history",
       "operationId": "archive_role",
       "http": {
@@ -5852,6 +5886,7 @@
     },
     {
       "name": "list_slots",
+      "title": "List slots",
       "description": "List individual slots in role",
       "operationId": "list_slots",
       "http": {
@@ -6035,6 +6070,7 @@
     },
     {
       "name": "resize_role_slots",
+      "title": "Resize role slots",
       "description": "Resize slot count with explicit retirement choices",
       "operationId": "resize_role_slots",
       "http": {
@@ -6806,6 +6842,7 @@
     },
     {
       "name": "update_slot",
+      "title": "Update slot",
       "description": "Rename an individual slot or set its template 1.4.0 presentation note",
       "operationId": "update_slot",
       "http": {
@@ -6822,6 +6859,12 @@
           },
           "body": {
             "$ref": "#/$defs/SlotPatch"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "Optional. Reuse the same key to retry the same change safely; a different change with the same key returns 409."
           }
         },
         "required": [
@@ -7003,6 +7046,7 @@
     },
     {
       "name": "search_candidates",
+      "title": "Search candidates",
       "description": "Search shared cast library by supplied profile attributes. Role filters (m38): with workspace_id and role_id only people who fit that role are returned (each row has role_fit); with fits_any_role only people who fit at least one open role (each row has fitting_role_ids). A person whose profile lacks a filtered value does not fit. show_all keeps everyone, labelled. role_filter.hidden_count counts the people hidden on the first page.",
       "operationId": "search_candidates",
       "http": {
@@ -7594,6 +7638,7 @@
     },
     {
       "name": "create_candidate",
+      "title": "Create candidate",
       "description": "Create manually entered Unreviewed candidate",
       "operationId": "create_candidate",
       "http": {
@@ -7965,6 +8010,7 @@
     },
     {
       "name": "get_candidate",
+      "title": "Get candidate",
       "description": "Read reusable candidate profile",
       "operationId": "get_candidate",
       "http": {
@@ -8243,6 +8289,7 @@
     },
     {
       "name": "update_candidate",
+      "title": "Update candidate",
       "description": "Save confirmed corrections to reusable facts",
       "operationId": "update_candidate",
       "http": {
@@ -8621,6 +8668,7 @@
     },
     {
       "name": "confirm_candidate_reviewed",
+      "title": "Confirm candidate reviewed",
       "description": "Confirm current candidate information and mark Reviewed",
       "operationId": "confirm_candidate_reviewed",
       "http": {
@@ -8939,6 +8987,7 @@
     },
     {
       "name": "archive_candidate",
+      "title": "Archive candidate",
       "description": "Archive library candidate without erasing snapshots",
       "operationId": "archive_candidate",
       "http": {
@@ -9092,6 +9141,7 @@
     },
     {
       "name": "get_candidate_media",
+      "title": "Get candidate media",
       "description": "Read candidate source recordings, transcript and frames",
       "operationId": "get_candidate_media",
       "http": {
@@ -9427,6 +9477,7 @@
     },
     {
       "name": "update_candidate_frames",
+      "title": "Update candidate frames",
       "description": "Choose and order up to three library default real frames",
       "operationId": "update_candidate_frames",
       "http": {
@@ -9763,6 +9814,7 @@
     },
     {
       "name": "extract_candidate_frames",
+      "title": "Extract candidate frames",
       "description": "Extract real frames at chosen video timestamps",
       "operationId": "extract_candidate_frames",
       "http": {
@@ -9930,6 +9982,7 @@
     },
     {
       "name": "list_duplicate_matches",
+      "title": "List duplicate matches",
       "description": "Read evidence-based possible library matches",
       "operationId": "list_duplicate_matches",
       "http": {
@@ -10091,6 +10144,7 @@
     },
     {
       "name": "resolve_duplicate",
+      "title": "Resolve duplicate",
       "description": "Keep new candidate or explicitly link scanned record to existing profile",
       "operationId": "resolve_duplicate",
       "http": {
@@ -10427,6 +10481,7 @@
     },
     {
       "name": "create_upload_session",
+      "title": "Create upload session",
       "description": "Create scoped direct-to-storage upload session",
       "operationId": "create_upload_session",
       "http": {
@@ -10733,6 +10788,7 @@
     },
     {
       "name": "get_upload_session",
+      "title": "Get upload session",
       "description": "Resume/check upload session",
       "operationId": "get_upload_session",
       "http": {
@@ -10973,6 +11029,7 @@
     },
     {
       "name": "complete_upload",
+      "title": "Complete upload",
       "description": "Verify stored bytes and enqueue appropriate processing job",
       "operationId": "complete_upload",
       "http": {
@@ -11261,6 +11318,7 @@
     },
     {
       "name": "cancel_upload",
+      "title": "Cancel upload",
       "description": "Cancel incomplete upload without affecting other batch files",
       "operationId": "cancel_upload",
       "http": {
@@ -11380,6 +11438,7 @@
     },
     {
       "name": "get_media",
+      "title": "Get media",
       "description": "Read permitted asset metadata",
       "operationId": "get_media",
       "http": {
@@ -11606,6 +11665,7 @@
     },
     {
       "name": "play_media",
+      "title": "Play media",
       "description": "Get short-lived authorized media access",
       "operationId": "play_media",
       "http": {
@@ -11739,6 +11799,7 @@
     },
     {
       "name": "list_workspace_candidates",
+      "title": "List workspace candidates",
       "description": "List project pool including unassigned candidates",
       "operationId": "list_workspace_candidates",
       "http": {
@@ -12017,6 +12078,7 @@
     },
     {
       "name": "add_workspace_candidate",
+      "title": "Add workspace candidate",
       "description": "Reuse a library person in the project (idempotent per person; already_member when already added) and pin default media Role requirements (m38): the person must fit at least one open role (or the role of slot_id); otherwise ROLE_REQUIREMENTS_NOT_MET (409) unless override_requirements is set after the producer confirmed.",
       "operationId": "add_workspace_candidate",
       "http": {
@@ -12388,6 +12450,7 @@
     },
     {
       "name": "update_workspace_candidate",
+      "title": "Update workspace candidate",
       "description": "Edit project availability, selected media and internal notes",
       "operationId": "update_workspace_candidate",
       "http": {
@@ -12766,6 +12829,7 @@
     },
     {
       "name": "remove_workspace_candidate",
+      "title": "Remove workspace candidate",
       "description": "Remove candidate from project pool and active assignments",
       "operationId": "remove_workspace_candidate",
       "http": {
@@ -12919,7 +12983,8 @@
     },
     {
       "name": "list_assignments",
-      "description": "List active assignments; Selection is all of these",
+      "title": "List assignments",
+      "description": "List active assignments for one lane. output_type shortlist (the default) returns every active assignment; selection returns the picked ones (shortlist_included); final returns picked Main and Backup assignments.",
       "operationId": "list_assignments",
       "http": {
         "method": "GET",
@@ -13173,6 +13238,7 @@
     },
     {
       "name": "create_assignment",
+      "title": "Create assignment",
       "description": "Assign candidate to slot as Option, optionally explicitly Shortlisted Role requirements (m38): a person who does not fit the slot's role cast filters is refused with ROLE_REQUIREMENTS_NOT_MET (409) naming the requirements; set override_requirements only after the producer confirmed.",
       "operationId": "create_assignment",
       "http": {
@@ -13441,6 +13507,7 @@
     },
     {
       "name": "update_assignment",
+      "title": "Update assignment",
       "description": "Edit Option/Backup, explicit Shortlist and slide wording",
       "operationId": "update_assignment",
       "http": {
@@ -13872,6 +13939,7 @@
     },
     {
       "name": "set_slot_main",
+      "title": "Set slot main",
       "description": "Atomically set or clear the one Main in a slot",
       "operationId": "set_slot_main",
       "http": {
@@ -14246,6 +14314,7 @@
     },
     {
       "name": "undo_slot_main",
+      "title": "Undo slot main",
       "description": "Undo prior Main change if affected slot is unchanged",
       "operationId": "undo_slot_main",
       "http": {
@@ -14640,6 +14709,7 @@
     },
     {
       "name": "remove_assignment",
+      "title": "Remove assignment",
       "description": "Remove active slot assignment while retaining version history",
       "operationId": "remove_assignment",
       "http": {
@@ -14793,6 +14863,7 @@
     },
     {
       "name": "reorder_workspace",
+      "title": "Reorder workspace",
       "description": "Apply role, slot and assignment ordering transactionally",
       "operationId": "reorder_workspace",
       "http": {
@@ -15033,6 +15104,7 @@
     },
     {
       "name": "get_workspace_review",
+      "title": "Get workspace review",
       "description": "Get missing facts, Pending slots, text overflow and generation readiness",
       "operationId": "get_workspace_review",
       "http": {
@@ -15808,6 +15880,7 @@
     },
     {
       "name": "create_ai_suggestion",
+      "title": "Create AI suggestion",
       "description": "Prepare optional contextual or wording assistance",
       "operationId": "create_ai_suggestion",
       "http": {
@@ -16119,6 +16192,7 @@
     },
     {
       "name": "get_ai_suggestion",
+      "title": "Get AI suggestion",
       "description": "Read suggestion without changing facts or choices",
       "operationId": "get_ai_suggestion",
       "http": {
@@ -16294,6 +16368,7 @@
     },
     {
       "name": "list_audience_presets",
+      "title": "List audience presets",
       "description": "List saved audience presets",
       "operationId": "list_audience_presets",
       "http": {
@@ -16458,6 +16533,7 @@
     },
     {
       "name": "create_audience_preset",
+      "title": "Create audience preset",
       "description": "Create audience preset",
       "operationId": "create_audience_preset",
       "http": {
@@ -16629,6 +16705,7 @@
     },
     {
       "name": "update_audience_preset",
+      "title": "Update audience preset",
       "description": "Update preset for future series; old series scope frozen",
       "operationId": "update_audience_preset",
       "http": {
@@ -16645,6 +16722,12 @@
           },
           "body": {
             "$ref": "#/$defs/AudiencePresetPatch"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "Optional. Reuse the same key to retry the same change safely; a different change with the same key returns 409."
           }
         },
         "required": [
@@ -16800,6 +16883,7 @@
     },
     {
       "name": "archive_audience_preset",
+      "title": "Archive audience preset",
       "description": "Archive preset for future selection while preserving series snapshots",
       "operationId": "archive_audience_preset",
       "http": {
@@ -16953,6 +17037,7 @@
     },
     {
       "name": "list_presentation_series",
+      "title": "List presentation series",
       "description": "List scoped presentation series",
       "operationId": "list_presentation_series",
       "http": {
@@ -17233,6 +17318,7 @@
     },
     {
       "name": "create_presentation_series",
+      "title": "Create presentation series",
       "description": "Create/reuse series scoped to workspace, output and audience snapshot. Omit audience_preset_id for an ordinary series: the configured default review audience is used (AUDIENCE_DEFAULT_REQUIRED when Settings has none). Pass an audience only for an explicit review context.",
       "operationId": "create_presentation_series",
       "http": {
@@ -17506,6 +17592,7 @@
     },
     {
       "name": "get_presentation_series",
+      "title": "Get presentation series",
       "description": "Read series and latest ready version pointer",
       "operationId": "get_presentation_series",
       "http": {
@@ -17745,6 +17832,7 @@
     },
     {
       "name": "update_presentation_series",
+      "title": "Update presentation series",
       "description": "Rename/archive a series or set its template 1.4.0 cover note without changing its audience scope",
       "operationId": "update_presentation_series",
       "http": {
@@ -18030,6 +18118,7 @@
     },
     {
       "name": "list_versions",
+      "title": "List versions",
       "description": "List fixed generated versions",
       "operationId": "list_versions",
       "http": {
@@ -18760,7 +18849,8 @@
     },
     {
       "name": "generate_version",
-      "description": "Capture immutable input and enqueue validated presentation rendering Prefer package_presentation: it measures the layout, reuses captured content and returns the download.",
+      "title": "Generate version",
+      "description": "Capture immutable input and enqueue validated presentation rendering. Used for saved versions; the app has no separate Generate step and downloads a lane at any time.",
       "operationId": "generate_version",
       "http": {
         "path": "/presentation-series/{series_id}/versions",
@@ -18941,6 +19031,7 @@
     },
     {
       "name": "get_version",
+      "title": "Get version",
       "description": "Read fixed version manifest and ordered slides",
       "operationId": "get_version",
       "http": {
@@ -19636,6 +19727,7 @@
     },
     {
       "name": "download_version_pdf",
+      "title": "Download version PDF",
       "description": "Obtain authorized fixed-version PDF download",
       "operationId": "download_version_pdf",
       "http": {
@@ -19763,6 +19855,7 @@
     },
     {
       "name": "list_review_links",
+      "title": "List review links",
       "description": "List manageable review links; raw tokens omitted",
       "operationId": "list_review_links",
       "http": {
@@ -19993,7 +20086,8 @@
     },
     {
       "name": "create_review_link",
-      "description": "Create 30-day default bearer link following latest ready in same series",
+      "title": "Create review link",
+      "description": "Create a live review link for a presentation series (30 days by default, at most 180, or never with confirm_never). Guests see the lane as it is now and follow later edits, unless the link is held with hold_review_link.",
       "operationId": "create_review_link",
       "http": {
         "method": "POST",
@@ -20266,6 +20360,7 @@
     },
     {
       "name": "update_review_link",
+      "title": "Update review link",
       "description": "Edit link expiry, label and PDF download permission",
       "operationId": "update_review_link",
       "http": {
@@ -20524,6 +20619,7 @@
     },
     {
       "name": "revoke_review_link",
+      "title": "Revoke review link",
       "description": "Revoke subsequent review/media access",
       "operationId": "revoke_review_link",
       "http": {
@@ -20761,6 +20857,7 @@
     },
     {
       "name": "rotate_review_link",
+      "title": "Rotate review link",
       "description": "Replace bearer secret and invalidate old token/session capability",
       "operationId": "rotate_review_link",
       "http": {
@@ -21020,6 +21117,7 @@
     },
     {
       "name": "list_feedback",
+      "title": "List feedback",
       "description": "Read external comments and preferences attached to viewed version",
       "operationId": "list_feedback",
       "http": {
@@ -21322,6 +21420,7 @@
     },
     {
       "name": "create_comment",
+      "title": "Create comment",
       "description": "Add named internal actor comment visible in external review",
       "operationId": "create_comment",
       "http": {
@@ -21557,6 +21656,7 @@
     },
     {
       "name": "update_comment",
+      "title": "Update comment",
       "description": "Edit own comment or resolve external feedback as permitted",
       "operationId": "update_comment",
       "http": {
@@ -21787,6 +21887,7 @@
     },
     {
       "name": "set_preference",
+      "title": "Set preference",
       "description": "Set own role/candidate preference separately from cast position",
       "operationId": "set_preference",
       "http": {
@@ -22013,6 +22114,7 @@
     },
     {
       "name": "list_jobs",
+      "title": "List jobs",
       "description": "List durable processing jobs in accessible scope",
       "operationId": "list_jobs",
       "http": {
@@ -22469,6 +22571,7 @@
     },
     {
       "name": "get_job",
+      "title": "Get job",
       "description": "Read durable job progress and result identifiers",
       "operationId": "get_job",
       "http": {
@@ -22883,6 +22986,7 @@
     },
     {
       "name": "retry_job",
+      "title": "Retry job",
       "description": "Retry failed stage using preserved successful outputs",
       "operationId": "retry_job",
       "http": {
@@ -23056,6 +23160,7 @@
     },
     {
       "name": "cancel_job",
+      "title": "Cancel job",
       "description": "Request cancellation and prevent late result application",
       "operationId": "cancel_job",
       "http": {
@@ -23510,6 +23615,7 @@
     },
     {
       "name": "get_settings",
+      "title": "Get settings",
       "description": "Read nonsecret runtime settings and active template",
       "operationId": "get_settings",
       "http": {
@@ -23642,6 +23748,7 @@
     },
     {
       "name": "update_settings",
+      "title": "Update settings",
       "description": "Update allowed app settings (timezone, template for new series, default review audience) without exposing credentials",
       "operationId": "update_settings",
       "http": {
@@ -23831,6 +23938,7 @@
     },
     {
       "name": "prepare_pdf_export",
+      "title": "Prepare PDF export",
       "description": "Prepare or reuse fixed-version link-scoped PDF with secure video grants",
       "operationId": "prepare_pdf_export",
       "http": {
@@ -24060,6 +24168,7 @@
     },
     {
       "name": "get_pdf_export",
+      "title": "Get PDF export",
       "description": "Read external PDF export preparation state",
       "operationId": "get_pdf_export",
       "http": {
@@ -24240,6 +24349,7 @@
     },
     {
       "name": "download_pdf_export",
+      "title": "Download PDF export",
       "description": "Download authorized cached link-scoped PDF when ready and enabled",
       "operationId": "download_pdf_export",
       "http": {
@@ -24367,6 +24477,7 @@
     },
     {
       "name": "list_candidate_support",
+      "title": "List candidate support",
       "description": "List private supporting files attached to a candidate",
       "operationId": "list_candidate_support",
       "http": {
@@ -24658,6 +24769,7 @@
     },
     {
       "name": "archive_candidate_support",
+      "title": "Archive candidate support",
       "description": "Archive a supporting-file association without deleting retained bytes",
       "operationId": "archive_candidate_support",
       "http": {
@@ -24799,6 +24911,7 @@
     },
     {
       "name": "request_workspace_review_fit",
+      "title": "Request workspace review fit",
       "description": "Measure the exact selected template against a captured review fingerprint",
       "operationId": "request_workspace_review_fit",
       "http": {
@@ -24959,6 +25072,7 @@
     },
     {
       "name": "request_portrait_framing",
+      "title": "Request portrait framing",
       "description": "Find the face in every pinned project portrait so template 1.4.3 frames them all to one face size and eye line. Queues detection only where it is missing; safe to repeat. Returns counts and each picture's face geometry.",
       "operationId": "request_portrait_framing",
       "http": {
@@ -25196,6 +25310,7 @@
     },
     {
       "name": "get_casting_retirement",
+      "title": "Get casting retirement",
       "description": "Read the latest typed restoration choice for a retired resource",
       "operationId": "get_casting_retirement",
       "http": {
@@ -25374,6 +25489,7 @@
     },
     {
       "name": "undo_casting_retirement",
+      "title": "Undo casting retirement",
       "description": "Restore a retirement with its current workspace revision and recorded inverse",
       "operationId": "undo_casting_retirement",
       "http": {
@@ -25529,6 +25645,7 @@
     },
     {
       "name": "play_version_media",
+      "title": "Play version media",
       "description": "Authorize the original video retained by an exact fixed version",
       "operationId": "play_version_media",
       "http": {
@@ -25856,7 +25973,8 @@
     },
     {
       "name": "get_workspace_summary",
-      "description": "Read one consistent current workspace snapshot. Requires workspaces.read and current canonical project access. Counts all active roles, participation and assignments without cursor truncation. Unknown headcount or unresolved role markers count once per role. Selection includes every active Option/Main/Backup assignment; Shortlist is explicit. Open slots have no Selection assignment, including provisional slots. Global library archival retains project participation. Unreviewed uses the Reviewed facts/source fingerprint and is null without cast.read. Ready entries retain every audience series, sorted by series_id; invalid pointers or more than 1000 Ready series fail explicitly. review_issue_count is always null. No mutation or provider call.",
+      "title": "Get workspace summary",
+      "description": "Read one consistent current workspace snapshot. Requires workspaces.read and current canonical project access. Counts all active roles, participation and assignments without cursor truncation. Unknown headcount or unresolved role markers count once per role. assignment_count follows the lanes: shortlist counts every active assignment, selection the picked ones and final the picked Main and Backup. Open slots have no active assignment, including provisional slots. Global library archival retains project participation. Unreviewed uses the Reviewed facts/source fingerprint and is null without cast.read. Ready entries retain every audience series, sorted by series_id; invalid pointers or more than 1000 Ready series fail explicitly. review_issue_count is always null. No mutation or provider call.",
       "operationId": "get_workspace_summary",
       "http": {
         "method": "GET",
@@ -26083,6 +26201,7 @@
     },
     {
       "name": "get_feedback_summary",
+      "title": "Get feedback summary",
       "description": "Read full body-free feedback counts on the exact requested Ready version in one snapshot, without cursor/limit truncation. All actual slides appear in ordinal order, including zero cover rows. Pending slides have comments only. Count visible undeleted comment rows including replies, unresolved rows with resolved=false, and current stored votes by value. Totals sum per_slide; unresolved_count cannot exceed comment_count. No bodies, names or author/session identifiers. Signed-in authority remains workspaces.read plus current presentation/project scope; guest authority remains the existing live link/session/external-series checks and excludes all internal comment counts. No mutation or provider call.",
       "operationId": "get_feedback_summary",
       "http": {
@@ -26276,6 +26395,7 @@
     },
     {
       "name": "create_project",
+      "title": "Create project",
       "description": "Create a real central project and initial presentation intent",
       "operationId": "create_project",
       "http": {
@@ -26503,6 +26623,7 @@
     },
     {
       "name": "list_clients",
+      "title": "List clients",
       "description": "List active clients authorized for project association",
       "operationId": "list_clients",
       "http": {
@@ -26643,6 +26764,7 @@
     },
     {
       "name": "list_presentation_types",
+      "title": "List presentation types",
       "description": "List available and planned presentation types",
       "operationId": "list_presentation_types",
       "http": {
@@ -26761,7 +26883,8 @@
     },
     {
       "name": "download_version_pptx",
-      "description": "Build the editable PowerPoint of a Ready version saved with the Everyone Film editorial template (1.2.0, 1.3.0, 1.4.0, 1.4.1, 1.4.2 or 1.4.3), from the same frozen content as its PDF, using only the caller's own version and media access. Returns the slide count, size and filename of the verified build and download_url: the in-app content route that requires the same signed-in user (no bearer or public URL). Open it in a browser signed in to the app; it is rebuilt from the same frozen content on download. Retained 1.0.0/1.1.0 versions return PPTX_TEMPLATE_UNSUPPORTED; unfinished versions return PRESENTATION_NOT_READY. Nothing is stored or shared.",
+      "title": "Download version PowerPoint",
+      "description": "Build the editable PowerPoint of a Ready version saved with the Everyone Film editorial template (1.2.0 or later), from the same frozen content as its PDF, using only the caller's own version and media access. Returns the slide count, size and filename of the verified build and download_url: the in-app content route that requires the same signed-in user (no bearer or public URL). Open it in a browser signed in to the app; it is rebuilt from the same frozen content on download. Retained 1.0.0/1.1.0 versions return PPTX_TEMPLATE_UNSUPPORTED; unfinished versions return PRESENTATION_NOT_READY. Nothing is stored or shared.",
       "operationId": "download_version_pptx",
       "http": {
         "method": "POST",
@@ -26910,6 +27033,7 @@
     },
     {
       "name": "list_candidate_photos",
+      "title": "List candidate photos",
       "description": "List the photos imported with a person from the cast archive (at most 50), the cover photo first. Each row gives the full-size asset_id and the small thumb_asset_id; read either through GET /candidate-photos/{asset_id}/content with the same signed-in user. People without archive photos return an empty list.",
       "operationId": "list_candidate_photos",
       "http": {
@@ -27203,6 +27327,7 @@
     },
     {
       "name": "list_workspace_uploads",
+      "title": "List workspace uploads",
       "description": "List your candidate video uploads in a project with their processing state",
       "operationId": "list_workspace_uploads",
       "http": {
@@ -27534,6 +27659,7 @@
     },
     {
       "name": "suggest_media_repairs",
+      "title": "Suggest media repairs",
       "description": "Suggest presentation media for legacy project rows",
       "operationId": "suggest_media_repairs",
       "http": {
@@ -27730,6 +27856,7 @@
     },
     {
       "name": "apply_media_repairs",
+      "title": "Apply media repairs",
       "description": "Apply suggested presentation media to listed legacy rows",
       "operationId": "apply_media_repairs",
       "http": {
@@ -28063,6 +28190,7 @@
     },
     {
       "name": "list_scenes",
+      "title": "List scenes",
       "description": "Active scenes ordered by sort_order; each includes its role occurrences. Pages use the last scene id as cursor. A role is the canonical character; all occurrences of a role share its slots, Main/Option/Backup and shortlist. To cast a separate person (for example a younger Father), create a new role with create_role. Every scene change marks the draft as having unpublished changes.",
       "operationId": "list_scenes",
       "http": {
@@ -28540,6 +28668,7 @@
     },
     {
       "name": "create_scene",
+      "title": "Create scene",
       "description": "Creates a confirmed scene appended last. Link roles to it with link_scene_occurrence. A role is the canonical character; all occurrences of a role share its slots, Main/Option/Backup and shortlist. To cast a separate person (for example a younger Father), create a new role with create_role. Every scene change marks the draft as having unpublished changes.",
       "operationId": "create_scene",
       "http": {
@@ -29077,6 +29206,7 @@
     },
     {
       "name": "update_scene",
+      "title": "Update scene",
       "description": "Revision-fenced partial update of the scene record; source_refs and status are read-only here. A role is the canonical character; all occurrences of a role share its slots, Main/Option/Backup and shortlist. To cast a separate person (for example a younger Father), create a new role with create_role. Every scene change marks the draft as having unpublished changes.",
       "operationId": "update_scene",
       "http": {
@@ -29623,6 +29753,7 @@
     },
     {
       "name": "reorder_scenes",
+      "title": "Reorder scenes",
       "description": "Supply exactly the full active scene set in its new order with the workspace row_version; returns the new workspace row_version. A role is the canonical character; all occurrences of a role share its slots, Main/Option/Backup and shortlist. To cast a separate person (for example a younger Father), create a new role with create_role. Every scene change marks the draft as having unpublished changes.",
       "operationId": "reorder_scenes",
       "http": {
@@ -29784,6 +29915,7 @@
     },
     {
       "name": "archive_scene",
+      "title": "Archive scene",
       "description": "Archives the scene and its occurrences only. Archiving a scene never touches roles, slots, assignments or candidates; affected_ids lists the scene and archived occurrence ids. A role is the canonical character; all occurrences of a role share its slots, Main/Option/Backup and shortlist. To cast a separate person (for example a younger Father), create a new role with create_role. Every scene change marks the draft as having unpublished changes.",
       "operationId": "archive_scene",
       "http": {
@@ -29924,6 +30056,7 @@
     },
     {
       "name": "link_scene_occurrence",
+      "title": "Link scene occurrence",
       "description": "Links a role to the scene explicitly by role_id (never by name); returns the parent scene. slot_ids [] or omitted = every slot of the role. Re-linking a role whose link was removed reactivates it. A role is the canonical character; all occurrences of a role share its slots, Main/Option/Backup and shortlist. To cast a separate person (for example a younger Father), create a new role with create_role. Every scene change marks the draft as having unpublished changes.",
       "operationId": "link_scene_occurrence",
       "http": {
@@ -30442,6 +30575,7 @@
     },
     {
       "name": "update_scene_occurrence",
+      "title": "Update scene occurrence",
       "description": "Revision-fenced update of one occurrence; returns the parent scene. Casting decisions stay on the role and its slots. A role is the canonical character; all occurrences of a role share its slots, Main/Option/Backup and shortlist. To cast a separate person (for example a younger Father), create a new role with create_role. Every scene change marks the draft as having unpublished changes.",
       "operationId": "update_scene_occurrence",
       "http": {
@@ -30966,6 +31100,7 @@
     },
     {
       "name": "unlink_scene_occurrence",
+      "title": "Unlink scene occurrence",
       "description": "Removes the occurrence and returns the parent scene; the role, its slots and assignments are unchanged. A role is the canonical character; all occurrences of a role share its slots, Main/Option/Backup and shortlist. To cast a separate person (for example a younger Father), create a new role with create_role. Every scene change marks the draft as having unpublished changes.",
       "operationId": "unlink_scene_occurrence",
       "http": {
@@ -31435,6 +31570,7 @@
     },
     {
       "name": "list_role_occurrences",
+      "title": "List role occurrences",
       "description": "Every active occurrence of the role in active scene order (at most 500, one page). A role is the canonical character; all occurrences of a role share its slots, Main/Option/Backup and shortlist. To cast a separate person (for example a younger Father), create a new role with create_role. Every scene change marks the draft as having unpublished changes.",
       "operationId": "list_role_occurrences",
       "http": {
@@ -31627,6 +31763,7 @@
     },
     {
       "name": "confirm_scene_proposals",
+      "title": "Confirm scene proposals",
       "description": "Scenes and occurrences proposed by specs extraction stay proposed until confirmed or rejected. Omit scene_ids and occurrence_ids to confirm every active proposal in the workspace; supply the workspace row_version. A proposed occurrence whose role changed since the import (proposal_stale) is never confirmed over that edit; it is returned in skipped_occurrence_ids. A role is the canonical character; all occurrences of a role share its slots, Main/Option/Backup and shortlist. To cast a separate person (for example a younger Father), create a new role with create_role. Every scene change marks the draft as having unpublished changes.",
       "operationId": "confirm_scene_proposals",
       "http": {
@@ -31814,6 +31951,7 @@
     },
     {
       "name": "reject_scene_proposals",
+      "title": "Reject scene proposals",
       "description": "Rejects proposals (confirmed rows are not affected; use archive_scene or unlink_scene_occurrence for those). Rejecting a scene also removes its links. Rejected proposals are kept as reviewed history and a later import does not propose the same scene again. Omit both lists to reject every active proposal; supply the workspace row_version. A role is the canonical character; all occurrences of a role share its slots, Main/Option/Backup and shortlist. To cast a separate person (for example a younger Father), create a new role with create_role. Every scene change marks the draft as having unpublished changes.",
       "operationId": "reject_scene_proposals",
       "http": {
@@ -32001,6 +32139,7 @@
     },
     {
       "name": "list_candidate_observations",
+      "title": "List candidate observations",
       "description": "Per authorised photo or video frame: neutral visible-appearance suggestions (model), confirmed values and human overrides, each with source media, frame time, confidence and evidence. Ambiguous or multi-person media is flagged and never merged into one person. Also returns supplied information with its real source (archive import, transcript or manual); stated age is supplied information, separate from playing-age suggestions. Search uses confirmed and overridden values only.",
       "operationId": "list_candidate_observations",
       "http": {
@@ -32825,6 +32964,7 @@
     },
     {
       "name": "review_candidate_observation",
+      "title": "Review candidate observation",
       "description": "Confirm a visible-appearance suggestion, reject it, override it with a value from the closed vocabulary, or reset it to a suggestion. Repeating the same decision is idempotent; a different decision on a stale row_version returns 409. On ambiguous media, confirming selects that person as the candidate; another person on the same media then conflicts. Reanalysis never changes confirmed, rejected or overridden rows.",
       "operationId": "review_candidate_observation",
       "http": {
@@ -33396,6 +33536,7 @@
     },
     {
       "name": "start_enrichment_batch",
+      "title": "Start enrichment batch",
       "description": "Queue appearance analysis for listed candidates or for candidates matching facet filters, with an item limit and a spend cap in cents (stops when usage reaches it). Uses only existing authorised photos and frames; results are suggestions awaiting review. The same Idempotency-Key and body returns the same batch.",
       "operationId": "start_enrichment_batch",
       "http": {
@@ -34155,6 +34296,7 @@
     },
     {
       "name": "get_enrichment_batch",
+      "title": "Get enrichment batch",
       "description": "Progress, per-item status and recorded token usage/spend of a batch you started (or any batch with operations.read).",
       "operationId": "get_enrichment_batch",
       "http": {
@@ -34442,6 +34584,7 @@
     },
     {
       "name": "get_candidate_facets",
+      "title": "Get candidate facets",
       "description": "Counts distinct active people per facet value (OR within a facet, AND across facets; each facet counted with the other filters applied) plus an explicit unknown count. Sources: confirmed or overridden observations, attributed archive labels and supplied facts; unreviewed suggestions are never counted. Optional q matches normalised English/Arabic names, casting ID and tags. Read-only.",
       "operationId": "get_candidate_facets",
       "http": {
@@ -35092,6 +35235,7 @@
     },
     {
       "name": "get_candidate_profile",
+      "title": "Get candidate profile",
       "description": "Every structured profile field (identity, body measurements in cm/kg, clothing sizes with their system, appearance, languages and dialects, skills, experience, internal willingness) with the effective value and every source behind it: staff entry, said on video (with the quote), slate, confirmed appearance, cast archive, or read from the height/measurements text. Precedence: staff > stated > confirmed appearance > archive > parsed text. Measurements and sizes are never estimated from appearance. Willingness and every value except height are internal and never reach slides or guests.",
       "operationId": "get_candidate_profile",
       "http": {
@@ -35600,6 +35744,7 @@
     },
     {
       "name": "update_candidate_profile",
+      "title": "Update candidate profile",
       "description": "Staff entries only, for one or more fields: set a value (in the field unit: cm, kg, years; sizes as {system, value}; with optional original wording in raw and the date it was true in as_of, required for age), mark a field Not provided (hides every other source), or clear the staff entry so the stated, archive, appearance or parsed value shows again. Archive data is corrected this way; the import record is kept. row_version is the profile version; a stale version returns 409. Unchanged changes do not bump the version. The same Idempotency-Key and body returns the first response.",
       "operationId": "update_candidate_profile",
       "http": {
@@ -36405,6 +36550,7 @@
     },
     {
       "name": "list_candidate_profile_fields",
+      "title": "List candidate profile fields",
       "description": "The profile field registry: groups, each field with its type, unit (cm, kg or years) or size systems, bounds, allowed values, visibility (only height is client-visible), allowed sources and filter kind, plus the rules (no estimation from appearance; staff entries win). Read-only and static per release.",
       "operationId": "list_candidate_profile_fields",
       "http": {
@@ -36715,6 +36861,7 @@
     },
     {
       "name": "get_candidate_role_fits",
+      "title": "Get candidate role fits",
       "description": "For up to 100 library people, how each fits every open role of the project: fits, the filters they fail and the filters their profile does not provide. Roles without cast filters fit everyone. Use before create_assignment or add_workspace_candidate; a person who does not fit is refused unless override_requirements is true after the producer confirmed.",
       "operationId": "get_candidate_role_fits",
       "http": {
@@ -36928,6 +37075,7 @@
     },
     {
       "name": "get_cast_filter_options",
+      "title": "Get cast filter options",
       "description": "The stored library values (most common first, up to 300 each) that the nationality, lookalike, languages and accents role filters can use, with how many people have each. Closed options for the other filters are in contracts/role-cast-filters.json.",
       "operationId": "get_cast_filter_options",
       "http": {
@@ -37124,6 +37272,7 @@
     },
     {
       "name": "get_home_overview",
+      "title": "Get home overview",
       "description": "Read the Home dashboard. What needs the acting user now (failed or waiting jobs, roles needing clarification, people not reviewed, open slots, guest links expiring within 7 days, unresolved guest comments), the pulse counts, the most recently changed workspaces with their Shortlist/Selection/Final sizes, running processing and active guest links. Composed from the user's existing scoped reads; a source the user cannot read is unavailable and its counts are null, never zero.",
       "operationId": "get_home_overview",
       "http": {
@@ -37741,6 +37890,7 @@
     },
     {
       "name": "get_onboarding",
+      "title": "Get onboarding",
       "description": "Read the user's guide progress. The acting user's own welcome guide, workspace tutorials, Home checklist and dismissed tips. is_new is true before anything was saved.",
       "operationId": "get_onboarding",
       "http": {
@@ -37914,6 +38064,7 @@
     },
     {
       "name": "update_onboarding",
+      "title": "Update onboarding",
       "description": "Record the user's guide progress. Record what the acting user did with the guidance: finished or reopened the welcome guide, completed or reset tutorials (workspace, cast, presentation, share, library), dismissed the checklist or tips, or reset everything. Own record only; send the row_version you read.",
       "operationId": "update_onboarding",
       "http": {
@@ -38169,6 +38320,7 @@
     },
     {
       "name": "list_copies",
+      "title": "List copies",
       "description": "List the presentation copies. The workspace's copies: named groups of slot slides that the deck (template 1.4.5+) prints after a Copy title slide. Copies are shared by the Shortlist, Selection and Final lanes; a slot is in at most one copy. Also returns the workspace row_version every copy write needs.",
       "operationId": "list_copies",
       "http": {
@@ -38355,6 +38507,7 @@
     },
     {
       "name": "create_copy",
+      "title": "Create copy",
       "description": "Group slots into a copy. Creates a copy of the given active slots (1-200) with an optional title and subtitle (no title = automatic \"Copy N\"). Slots already in another copy move into the new one; a copy left with no slot is ungrouped. Send the workspace row_version; the draft gets unpublished changes.",
       "operationId": "create_copy",
       "http": {
@@ -38604,6 +38757,7 @@
     },
     {
       "name": "update_copy",
+      "title": "Update copy",
       "description": "Rename a copy. Changes the title and/or subtitle printed on the Copy title slide. A blank or null title returns to the automatic \"Copy N\". Send the workspace row_version.",
       "operationId": "update_copy",
       "http": {
@@ -38840,6 +38994,7 @@
     },
     {
       "name": "set_copy_slots",
+      "title": "Set copy slots",
       "description": "Replace a copy's slots. Sets exactly which active slots belong to the copy. Slots in another copy move here (an emptied copy is ungrouped); an empty list ungroups this copy. Send the workspace row_version.",
       "operationId": "set_copy_slots",
       "http": {
@@ -39061,6 +39216,7 @@
     },
     {
       "name": "ungroup_copy",
+      "title": "Ungroup copy",
       "description": "Ungroup a copy. Removes the copy and its title slide; the slides stay in the deck. Send the workspace row_version.",
       "operationId": "ungroup_copy",
       "http": {
@@ -39272,6 +39428,7 @@
     },
     {
       "name": "list_project_folders",
+      "title": "List project folders",
       "description": "List project folders. Projects as folders for the Projects page: each project with its team-wide folder display (colour, pin, group, order, Studio archive) and its papers (up to six saved presentations). Ordered pinned first, then saved order. q also matches presentation titles and returns matched_presentation_ids. Same visibility as list_projects.",
       "operationId": "list_project_folders",
       "http": {
@@ -39715,6 +39872,7 @@
     },
     {
       "name": "update_project_folder",
+      "title": "Update project folder",
       "description": "Change a project folder. Colour, pin, archive or restore (Studio only, for everyone; never deletes the canonical project), move into a group folder or back to the top level, or move next to another folder (before_id/after_id). Needs write access to the project. Send the folder row_version (0 before its first save). Rename and client changes stay on update_project.",
       "operationId": "update_project_folder",
       "http": {
@@ -40178,6 +40336,7 @@
     },
     {
       "name": "list_project_groups",
+      "title": "List project groups",
       "description": "List group folders. Team-wide group folders on the Projects page, in their saved order, each with its project count and up to six project names.",
       "operationId": "list_project_groups",
       "http": {
@@ -40395,6 +40554,7 @@
     },
     {
       "name": "create_project_group",
+      "title": "Create project group",
       "description": "Create a group folder. Creates a team-wide group folder at the end of the group list. Move projects into it with update_project_folder.",
       "operationId": "create_project_group",
       "http": {
@@ -40622,6 +40782,7 @@
     },
     {
       "name": "update_project_group",
+      "title": "Update project group",
       "description": "Change a group folder. Rename, recolour, move next to another group, or archive (its projects return to the top level) / restore. Send the group row_version.",
       "operationId": "update_project_group",
       "http": {
@@ -40877,6 +41038,7 @@
     },
     {
       "name": "list_person_feedback",
+      "title": "List person feedback",
       "description": "List guest feedback on people. Everything said about each person on this lane's review links, across snapshots: comments (internal notes included, with link, snapshot and 'from an earlier version'), Like/Dislike counts and who reacted, old Maybe votes, the team's private picks and the availability answer.",
       "operationId": "list_person_feedback",
       "http": {
@@ -41356,6 +41518,7 @@
     },
     {
       "name": "create_person_comment",
+      "title": "Create person comment",
       "description": "Comment on a person or reply. Adds an internal note (default) or a message guests can read about one person, or replies to a specific comment (the reply keeps its visibility and reaches the link the comment came from). Signed with the acting user's name.",
       "operationId": "create_person_comment",
       "http": {
@@ -41627,6 +41790,7 @@
     },
     {
       "name": "set_staff_pick",
+      "title": "Set staff pick",
       "description": "Set the team's private pick. The acting user's Like/Dislike on a person (null clears it). Picks are internal: guests never see them.",
       "operationId": "set_staff_pick",
       "http": {
@@ -41778,6 +41942,7 @@
     },
     {
       "name": "answer_availability",
+      "title": "Answer availability",
       "description": "Answer an availability question. Sets Available, Not available or Checking (with an optional note) for a person; guests of every link on the lane see it on that person.",
       "operationId": "answer_availability",
       "http": {
@@ -42008,261 +42173,8 @@
       }
     },
     {
-      "name": "package_presentation",
-      "description": "Download the presentation. Packages the lane as it is now as PDF, PowerPoint or Keynote (download anytime; there is no separate Generate step). Measures the layout when needed and reuses a version that already captured exactly this draft. Repeat after each returned job finishes until state is ready.",
-      "operationId": "package_presentation",
-      "http": {
-        "method": "POST",
-        "path": "/presentation-series/{series_id}/packages"
-      },
-      "capability": "presentations.generate",
-      "inputSchema": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "series_id": {
-            "$ref": "#/$defs/Id"
-          },
-          "idempotency_key": {
-            "type": "string",
-            "minLength": 16,
-            "maxLength": 200
-          },
-          "body": {
-            "$ref": "#/$defs/PackageRequest"
-          }
-        },
-        "required": [
-          "series_id",
-          "idempotency_key",
-          "body"
-        ],
-        "$defs": {
-          "Id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
-          },
-          "PackageRequest": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "format": {
-                "type": "string",
-                "enum": [
-                  "pdf",
-                  "pptx",
-                  "keynote"
-                ],
-                "description": "keynote = a .pptx tuned for Keynote."
-              }
-            },
-            "required": [
-              "format"
-            ],
-            "description": "Package the lane as it is now in one format."
-          }
-        }
-      },
-      "outputSchema": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "request_id": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/$defs/PackageStatus"
-          },
-          "warnings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/Warning"
-            }
-          }
-        },
-        "required": [
-          "request_id",
-          "data"
-        ],
-        "$defs": {
-          "DateTime": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "Id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
-          },
-          "PackageStatus": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "state": {
-                "type": "string",
-                "enum": [
-                  "measuring",
-                  "rendering",
-                  "ready",
-                  "blocked",
-                  "failed"
-                ]
-              },
-              "format": {
-                "type": "string",
-                "enum": [
-                  "pdf",
-                  "pptx",
-                  "keynote"
-                ]
-              },
-              "series_id": {
-                "$ref": "#/$defs/Id"
-              },
-              "version_id": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/Id"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "version_no": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 1
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "job_id": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/Id"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "download": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "properties": {
-                      "content_url": {
-                        "type": "string"
-                      },
-                      "filename": {
-                        "type": "string"
-                      },
-                      "download_url": {
-                        "type": "string"
-                      },
-                      "expires_at": {
-                        "$ref": "#/$defs/DateTime"
-                      }
-                    },
-                    "required": [
-                      "content_url",
-                      "filename"
-                    ]
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "blocking": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "entity_id": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/$defs/Id"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "entity_id"
-                  ]
-                }
-              }
-            },
-            "required": [
-              "state",
-              "format",
-              "series_id",
-              "version_id",
-              "version_no",
-              "job_id",
-              "download",
-              "blocking"
-            ],
-            "description": "measuring/rendering: wait for job_id (get_job), then call again. ready: download.content_url (signed-in session) or, for PDF, download_url (a 90 s direct link). blocked: fix the listed slides first. The same draft is never rendered twice."
-          },
-          "Warning": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              },
-              "entity_id": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/Id"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            "required": [
-              "code",
-              "message",
-              "entity_id"
-            ]
-          }
-        }
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false,
-        "idempotentHint": false,
-        "openWorldHint": false
-      }
-    },
-    {
       "name": "hold_review_link",
+      "title": "Hold review link",
       "description": "Hold or release a review link. Hold captures the lane now and keeps guests on that snapshot while you keep editing; release shows the live lane again.",
       "operationId": "hold_review_link",
       "http": {
@@ -42486,6 +42398,7 @@
     },
     {
       "name": "invite_to_project",
+      "title": "Invite to project",
       "description": "Invite someone to a project. Project managers invite one email address with a role (viewer, editor or manager) and an access end (or null for never). Returns the invitation and its single-use invite_url, shown once: copy it to the invitee (the app sends no email). The link expires after 14 days. Addresses at the organisation domain are labelled Team, others Guest; Guests get building rights inside invited projects only, never the talent library.",
       "operationId": "invite_to_project",
       "http": {
@@ -42780,6 +42693,7 @@
     },
     {
       "name": "list_project_members",
+      "title": "List project members",
       "description": "List project members. Members with Team/Guest kind, role, access end (or never), who invited them and last activity (managers see emails, inviters and activity), plus pending invitations. Each member says whether the caller may change the role, the access end or remove them.",
       "operationId": "list_project_members",
       "http": {
@@ -43150,6 +43064,7 @@
     },
     {
       "name": "update_project_member",
+      "title": "Update project member",
       "description": "Change a member's role or access end. Managers change roles; the person who invited the member or a manager changes when access ends (null = never). Nobody changes their own access. Send the member row_version.",
       "operationId": "update_project_member",
       "http": {
@@ -43570,6 +43485,7 @@
     },
     {
       "name": "revoke_project_member",
+      "title": "Revoke project member",
       "description": "Remove a member. The person who invited the member or a manager removes their access to this project. Send the member row_version.",
       "operationId": "revoke_project_member",
       "http": {
@@ -43969,6 +43885,7 @@
     },
     {
       "name": "get_my_project_access",
+      "title": "Get my project access",
       "description": "Read your own access to a project. Whether your access is active, ended (with the date and who to ask) or removed.",
       "operationId": "get_my_project_access",
       "http": {
@@ -44134,6 +44051,7 @@
     },
     {
       "name": "revoke_project_invitation",
+      "title": "Revoke project invitation",
       "description": "Withdraw an invitation. The inviter or a manager withdraws a pending invitation; its link stops working. Send the invitation row_version.",
       "operationId": "revoke_project_invitation",
       "http": {
@@ -44376,6 +44294,7 @@
     },
     {
       "name": "resend_project_invite",
+      "title": "Resend project invite",
       "description": "Get a new invite link. Rotates the invitation link: the old link stops working, a new single-use invite_url is returned once and the 14 days start again.",
       "operationId": "resend_project_invite",
       "http": {
@@ -44637,6 +44556,7 @@
     },
     {
       "name": "accept_project_invitation",
+      "title": "Accept project invitation",
       "description": "Accept a project invitation. Accepts with the token from the invite link. The signed-in account's confirmed email must be the invited address; each link works once.",
       "operationId": "accept_project_invitation",
       "http": {
@@ -44791,6 +44711,7 @@
     },
     {
       "name": "set_slides_hidden",
+      "title": "Set slides hidden",
       "description": "Hide or show slides. Hides (hidden=true) or shows (hidden=false) slides, given as their slot ids. A hidden slide stays in the workspace and the editor, but every review and generated PDF/PPTX leaves it out, in the Shortlist, Selection and Final lanes alike; saved versions keep what they captured. Send the workspace row_version; the draft gets unpublished changes.",
       "operationId": "set_slides_hidden",
       "http": {
@@ -45009,6 +44930,7 @@
     },
     {
       "name": "get_prompt_memory",
+      "title": "Get prompt memory",
       "description": "Read the user's recent prompt values. The values the acting user last used to fill Claude prompt blanks (projects, roles, people, numbers, review links), up to 5 per kind, newest first. The prompt popup offers them as suggestions; row_version is 0 before anything was saved.",
       "operationId": "get_prompt_memory",
       "http": {
@@ -45212,6 +45134,7 @@
     },
     {
       "name": "update_prompt_memory",
+      "title": "Update prompt memory",
       "description": "Remember or clear the user's prompt values. Remember the values just used in a prompt (each moves to the front of its kind; 5 per kind are kept) or clear them all. Clearing also removes this operation's earlier replies. Own record only; send the row_version you read.",
       "operationId": "update_prompt_memory",
       "http": {
@@ -45540,6 +45463,7 @@
     },
     {
       "name": "get_my_profile",
+      "title": "Get my profile",
       "description": "Read the user's own profile. The acting user's display name, full name, job title, department, phone, location and bio, their sign-in email and provider, and whether they set a photo. Before the first save the names come from the Google sign-in (is_prefilled is true).",
       "operationId": "get_my_profile",
       "http": {
@@ -45809,6 +45733,7 @@
     },
     {
       "name": "update_my_profile",
+      "title": "Update my profile",
       "description": "Update the user's own profile. Change any of the acting user's own profile fields (blank or null clears one) or remove the photo they set. Own profile only; send the row_version you read.",
       "operationId": "update_my_profile",
       "http": {
@@ -46196,6 +46121,7 @@
     },
     {
       "name": "set_my_profile_photo",
+      "title": "Set my profile photo",
       "description": "Set the user's own profile photo. Set the acting user's own profile photo from a PNG, JPEG or WebP image (base64, up to 2 MB). It is cropped to a centred square, stripped of metadata and stored as a 512 px WebP. Send the row_version you read.",
       "operationId": "set_my_profile_photo",
       "http": {
@@ -46584,6 +46510,14 @@
     {
       "operation_id": "fail_job_stage",
       "reason": "Service-only workflow callback, never user/agent-exposed"
+    },
+    {
+      "operation_id": "package_presentation",
+      "reason": "In-app Download dialog only; the single export operation replaces it for MCP clients"
+    },
+    {
+      "operation_id": "get_my_profile_photo_content",
+      "reason": "Binary companion of get_my_profile; image bytes for the signed-in browser"
     }
   ]
 }

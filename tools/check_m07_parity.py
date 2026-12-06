@@ -48,10 +48,19 @@ const rows=implementedMcpTools(true,true,true,true,true).map(t=>{
     def check(condition, message):
         if not condition:
             errors.append(message)
-    check(len(runtime) == len(tools) == 151, 'Runtime/catalog must contain151 implemented user tools.')
+    check(len(runtime) == len(tools), 'Runtime and catalog must contain the same number of implemented user tools.')
     check({row['name'] for row in runtime} == set(tools), 'Runtime and catalog tool names differ.')
+    # Routing: every listed tool, called through the official MCP client, must reach a shared service.
+    probe = subprocess.run(['node', '--import', 'tsx', 'tools/mcp-route-probe-cli.mts', '--json'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', timeout=300)
+    try:
+        routing = json.loads(probe.stdout)
+    except json.JSONDecodeError:
+        raise RuntimeError('MCP routing probe failed to run; run tools/mcp-route-probe-cli.mts directly.')
+    check(routing['total'] == len(tools), 'Routing probe must call every implemented tool.')
+    for row in routing['unreached']:
+        check(False, f'{row["tool"]}: listed but not routed to a shared service ({row.get("code") or "no service call"}).')
     rows = [row for group in inventory['groups'] for row in group['operations']]
-    check(len(rows) == len({row['operation'] for row in rows}) == 151, 'Meaningful-action inventory must cover each user operation once.')
+    check(len(rows) == len({row['operation'] for row in rows}) == len(tools), 'Meaningful-action inventory must cover each user operation once.')
     check({row['operation'] for row in rows} == set(tools), 'UI semantic groups and MCP catalog differ.')
     sources = {'contracts/openapi.yaml', 'contracts/mcp-tool-catalog.json', 'contracts/operation-parity.json', 'apps/web/lib/mcp.ts', 'apps/web/lib/mcp-output-validation.ts', 'tools/check_m07_parity.py'}
     def digest(value):

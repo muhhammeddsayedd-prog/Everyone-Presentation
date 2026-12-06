@@ -802,6 +802,14 @@ paths:
         required: true
         schema:
           $ref: '#/components/schemas/Id'
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+        description: Optional. Scoped to actor+operation; replaying the same body returns the original response.
       requestBody:
         required: true
         content:
@@ -1068,6 +1076,14 @@ paths:
         required: true
         schema:
           $ref: '#/components/schemas/Id'
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+        description: Optional. Scoped to actor+operation; replaying the same body returns the original response.
       requestBody:
         required: true
         content:
@@ -1427,6 +1443,14 @@ paths:
         required: true
         schema:
           $ref: '#/components/schemas/Id'
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+        description: Optional. Scoped to actor+operation; replaying the same body returns the original response.
       requestBody:
         required: true
         content:
@@ -1795,6 +1819,14 @@ paths:
         required: true
         schema:
           $ref: '#/components/schemas/Id'
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+        description: Optional. Scoped to actor+operation; replaying the same body returns the original response.
       requestBody:
         required: true
         content:
@@ -4975,6 +5007,14 @@ paths:
         required: true
         schema:
           $ref: '#/components/schemas/Id'
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+        description: Optional. Scoped to actor+operation; replaying the same body returns the original response.
       requestBody:
         required: true
         content:
@@ -10164,8 +10204,8 @@ paths:
   /versions/{version_id}/pptx/content:
     get:
       operationId: get_version_pptx_content
-      summary: Compose an editable PowerPoint of a Ready Everyone Film editorial (template 1.2.0, 1.3.0, 1.4.0, 1.4.1, 1.4.2 or 1.4.3) version
-        from its frozen content, using the caller's own version and media access
+      summary: Compose an editable PowerPoint (or its Keynote variant) of a Ready Everyone Film editorial version from its frozen content, using
+        the caller's own version and media access
       tags:
       - versions
       responses:
@@ -10235,6 +10275,14 @@ paths:
         in: path
         required: true
         schema: *id010
+      - name: variant
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - keynote
+        description: keynote returns the same slides named and labelled for Apple Keynote, which opens PowerPoint files natively.
   /review/session:
     get:
       operationId: guest_get_session
@@ -15636,7 +15684,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
       x-capability: presentations.generate
-      x-mcp-exposed: true
+      x-mcp-exposed: false
       x-shared-service-operation: package_presentation
       security:
       - InternalBearer: []
@@ -15655,7 +15703,7 @@ paths:
               $ref: '#/components/schemas/PackageRequest'
       description: Packages the lane as it is now as PDF, PowerPoint or Keynote (download anytime; there is no separate Generate step). Measures
         the layout when needed and reuses a version that already captured exactly this draft. Repeat after each returned job finishes until state
-        is ready.
+        is ready. Used by the in-app Download dialog; not an MCP tool. The single export operation replaces it for MCP clients.
   /projects/{project_id}/invitations:
     post:
       operationId: invite_to_project
@@ -17414,6 +17462,82 @@ paths:
       description: Change any of the acting user's own profile fields (blank or null clears one) or remove the photo they set. Own profile only;
         send the row_version you read.
   /me/profile/photo:
+    get:
+      operationId: get_my_profile_photo_content
+      summary: Read the user's own profile photo (or the Google picture before one is set)
+      tags:
+      - profile
+      responses:
+        '200':
+          description: Private WebP bytes; short private cache, nosniff and a sandboxing CSP.
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read
+      x-mcp-exposed: false
+      x-shared-service-operation: get_candidate_photo_content
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: v
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 64
+        description: Version marker that only busts the browser cache.
+      description: Private JPEG bytes of a ready candidate photo or its thumbnail, read with the caller's own session (cast.read). Archive photos
+        never change, so the response may be kept privately for a day.
     put:
       operationId: set_my_profile_photo
       summary: Set the user's own profile photo
