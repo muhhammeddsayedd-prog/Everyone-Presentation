@@ -22,7 +22,7 @@ export async function POST(request: Request) {
       const identity = await verifyCentralUser(client);
       trace({ event: 'eps.oauth.browser_session_verified', trace_id: traceId });
       return { principalId: identity.principal_id, email: identity.email, provider: client.auth.oauth,
-        coordinator: createOAuthConsentCoordinator(client, `${config.baseUrl}/mcp`, { traceId, approvedClientIds: config.approvedClientIds, log: trace }),
+        coordinator: createOAuthConsentCoordinator(client, config.resources ?? `${config.baseUrl}/mcp`, { traceId, approvedClientIds: config.approvedClientIds, log: trace }),
         hasStudioAccess: async () => {
           const { data, error } = await client.rpc('eps_get_capabilities', {});
           // Unknown answers do not block consent; the MCP session check still refuses an account without grants.

@@ -3,7 +3,8 @@ import { mapSignInError } from './auth-sign-in.ts';
 import { closed, object, OAUTH_UUID, OAUTH_AUTHORIZATION_ID, safeOAuthRedirect, type OAuthConsentView } from './oauth-consent-contract.ts';
 export { safeOAuthRedirect } from './oauth-consent-contract.ts';
 
-export interface OAuthConsentConfig { baseUrl: string; approvedClientIds: readonly string[] }
+/** `resources`: this host's /mcp first, then delegated hosts' (see readConsentDelegates). Absent = this host's only. */
+export interface OAuthConsentConfig { baseUrl: string; approvedClientIds: readonly string[]; resources?: readonly string[] }
 export interface OAuthBrowserIdentity { principalId: string; email: string | null }
 interface ProviderResult { data: unknown; error: unknown }
 export interface OAuthConsentProvider {

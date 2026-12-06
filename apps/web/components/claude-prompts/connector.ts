@@ -8,9 +8,14 @@ const CLAUDE_AI_CLIENT_ID = 'b5c75c25-bda1-41a4-a0bd-d4d139e26931';
 export const CONNECTOR_NAME = 'Everyone Presentation Studio';
 export const CONNECTOR_TEST_PROMPT = 'List my Everyone projects.';
 
-/** The MCP endpoint of this deployment, so production and staging each show their own. */
-export function connectorUrl(origin: string = typeof window === 'undefined' ? '' : window.location.origin): string {
-  return `${origin.replace(/\/+$/u, '')}/mcp`;
+/** The one MCP endpoint the claude.ai client is bound to. The consent binding allows exactly one enabled resource per
+ * client (eps.mcp_oauth_resources), and preview hosts (slides, staging) are not that resource, so the guide must not
+ * hand out the current page's origin: a connector on another host fails at sign-in ("Couldn't register ..."). */
+const CLAUDE_AI_CONNECTOR_URL = 'https://everyone-presentation-pilot.vercel.app/mcp';
+
+export function connectorUrl(): string {
+  const value = process.env.NEXT_PUBLIC_CLAUDE_CONNECTOR_URL?.trim();
+  return value && /^https:\/\/[^/?#@\s]+\/mcp$/u.test(value) ? value : CLAUDE_AI_CONNECTOR_URL;
 }
 
 export function connectorClientId(): string {
