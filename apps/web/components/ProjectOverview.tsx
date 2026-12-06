@@ -20,6 +20,7 @@ import { ActionMenu } from './ui/Menu';
 import { useToast } from './ui/Toast';
 import { StudioDateTime } from './StudioTimeZone';
 import { laneTitle } from './workspace/lanes';
+import { useFocusProject } from './claude-prompts/prompt-focus';
 import { EditableText } from './overview/EditableText';
 import { OverviewPresentationCard } from './overview/OverviewPresentationCard';
 
@@ -39,6 +40,8 @@ export function ProjectOverview({ projectId, actor, onDirtyChange }: { projectId
   const toast = useToast();
   const still = useReducedMotion() === true;
   const [project, setProject] = useState<Project | null>(null);
+  // Claude prompts: this project is "open now" (a suggestion in the prompt blanks).
+  useFocusProject(project, project?.casting_workspace_id);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   // undefined while loading, null when the list could not be read.
   const [series, setSeries] = useState<PresentationSeries[] | null | undefined>(undefined);

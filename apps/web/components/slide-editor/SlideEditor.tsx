@@ -13,6 +13,7 @@ import { buildTargets, collectHits, type SlideTargets } from './hit-map';
 import { useDraftDeck } from './useDraftDeck';
 import { SlideActionBar, type SlideAction } from './SlideActionBar';
 import { railBlocks, useSlideOrganizer, type SlideOrganizer } from './useSlideOrganizer';
+import { useFocusRole } from '../claude-prompts/prompt-focus';
 
 /** What a mode draws over the current slide. Coordinates are stage pixels of the drawn slide. */
 export interface LayerContext {
@@ -72,6 +73,9 @@ export function SlideEditor({ modeLabel, heading, layer, railFooter, badge, drop
   const goTo = useCallback((key: string) => { setCurrentKey(key); setView('slide'); }, []);
   const open = useCallback((key: string) => setCurrentKey(key), []);
   const organizer = useSlideOrganizer({ deck, currentKey: deck?.pages[index]?.key ?? currentKey, goTo: open, show: goTo });
+  // Claude prompts: the role on screen is "open now" (a suggestion in the prompt blanks).
+  const onScreen = deck?.pages[index]?.slide ?? null;
+  useFocusRole(onScreen?.role_id ? { id: onScreen.role_id, name: onScreen.role_name } : null);
   // The editor fills the window below wherever it starts (under the phases bar); measured, never guessed.
   useEffect(() => {
     const node = root.current; if (!node) return;

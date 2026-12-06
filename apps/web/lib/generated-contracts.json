@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "e32b8cdff7e17a87f046b2e7cb0f6cb290eeaf6352266cfea85c8b18b0a475cc",
+  "x-source-sha256": "6be2ea48e426e0bf936039e3a72d92d18f7f9c3d72d74d3141567352d0f3752a",
   "$defs": {
     "Id": {
       "type": "string",
@@ -14679,6 +14679,213 @@
         "slots"
       ],
       "description": "The workspace's new row_version and the requested slots as they are now."
+    },
+    "PromptMemoryEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "What goes into the prompt (a project or role name, a person, a number, who a link was made for)."
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PromptMemoryRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "used_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "label",
+        "ref",
+        "used_at"
+      ]
+    },
+    "PromptMemoryRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "workspace_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "role_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "candidate_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "link_id": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "description": "Ids used only to load the right roles and people later; never copied into a prompt."
+    },
+    "PromptMemory": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "entries": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "project": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "$ref": "#/$defs/PromptMemoryEntry"
+              }
+            },
+            "role": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "$ref": "#/$defs/PromptMemoryEntry"
+              }
+            },
+            "person": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "$ref": "#/$defs/PromptMemoryEntry"
+              }
+            },
+            "number": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "$ref": "#/$defs/PromptMemoryEntry"
+              }
+            },
+            "link": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "$ref": "#/$defs/PromptMemoryEntry"
+              }
+            }
+          },
+          "description": "Up to 5 values per kind, newest first."
+        },
+        "row_version": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "0 before the first save."
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "entries",
+        "row_version",
+        "updated_at"
+      ],
+      "description": "The acting user's own recent prompt values. Suggestions only: they never fill a prompt by themselves and never grant anything."
+    },
+    "PromptMemoryValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "role",
+            "person",
+            "number",
+            "link"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "What goes into the prompt (a project or role name, a person, a number, who a link was made for)."
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PromptMemoryRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "label"
+      ]
+    },
+    "PromptMemoryPatch": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "row_version": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The row_version you read (0 before the first save); stale writes return 409."
+            },
+            "remember": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 12,
+              "items": {
+                "$ref": "#/$defs/PromptMemoryValue"
+              },
+              "description": "Each value moves to the front of its kind; the same label and reference count once."
+            }
+          },
+          "required": [
+            "row_version",
+            "remember"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "row_version": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "clear": {
+              "type": "boolean",
+              "const": true,
+              "description": "Remove every remembered value."
+            }
+          },
+          "required": [
+            "row_version",
+            "clear"
+          ]
+        }
+      ],
+      "description": "Remember the values just used, or clear everything."
     }
   }
 }
