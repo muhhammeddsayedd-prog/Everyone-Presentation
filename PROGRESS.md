@@ -1,5 +1,15 @@
 # Everyone Presentation Studio - current English-output rollout
 
+## Cycle 13 — Light and dark mode, sun/moon toggle (2026-12-06, branch cycle13/light-mode)
+- Status: **deployed to the slides preview dpl_Dnk3uqZQ (rollback pilot-2ilxj7wjp) and staging dpl_GhJHxMYM (rollback pilot-gy58xlh5q)** from 71a87b8c (feature 42331eda + merge of cycle13/mcp-journey a429fa5b). Pushed. **m57 is not live** (needs owner approval), so the theme is saved per browser only until then. Signed-in check pending.
+- Evidence:
+  - theme e2e 7/7; the theme, folders, folder-team and frame e2e specs 25/25 after the merge.
+  - The dark pixel diff is 0% on fixture routes.
+  - Unit tests on the merge: 778/780. The 2 failures (theme-literal baseline, required-migration list) were fixed, and their files re-run 6/6.
+  - Parity PASS (161 tools); tsc and lint report only pre-existing test-file errors from the merged branches.
+  - Full e2e: 261 pass, 115 fail. The same specs fail on the untouched base (stale older-flow specs).
+- Handoff: tracking/handoffs/2026-12-06-cycle13-light-mode.md.
+
 ## Cycle 13 — MCP journey layer, phase 0: safety net (2026-12-06, branch cycle13/mcp-journey)
 - Status: implemented_local (not pushed, not deployed). Plan approved: docs/mcp-journey-layer-plan.md. Commits 7b2b3b3c, b57c2ff6, 52002956, 7f49d846 and the tracking commit.
 - Evidence: every tool through the official MCP client (150; 148 reach a service, 2 answered by the handler); parity PASS incl. routing; unit 741/741 (the auth-sign-in failure is fixed by the CSS hook); contracts 13/13; jobs 19/19; integrations 95/96 (pre-existing); worker 320 + 8 skipped; central 230/230; tsc clean. The e2e casting-retirement and role-order specs fail identically on the untouched base (stale fixture).

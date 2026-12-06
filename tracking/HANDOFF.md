@@ -1,5 +1,9 @@
 # Everyone Presentation Studio - current English-output handoff
 
+## Latest — 2026-12-06 Cycle 13 light and dark mode — deployed (slides dpl_Dnk3uqZQ, staging dpl_GhJHxMYM; m57 not live)
+
+The full light theme is in, with a filled sun/moon button beside the account and an Appearance choice on Profile. Dark stays the default. Sign-in, guest pages, the slide canvas, the cast detail card and media overlays stay dark. The branch is merged with cycle13/mcp-journey a429fa5b and pushed. m57 (per-user theme) awaits owner approval; until then the choice is kept per browser. Details, rollbacks and the next action: [handoff](handoffs/2026-12-06-cycle13-light-mode.md).
+
 ## Latest — 2026-12-06 Cycle 13 MCP journey layer, phase 0 (cycle13/mcp-journey, local only)
 
 Safety net before the Claude-first journey layer. Every MCP tool is called through the official client in CI, and the parity check now covers routing. The probe found that package_presentation was never routed, so it leaves MCP. The handler is built once per process, a failing service no longer takes the server down, there is one capability read per exchange, and the transport body cap is per route. A lane regression since m39 is fixed: the removal preview missed unpicked people. Unit 741/741, parity PASS (150 tools). Details: [handoff](handoffs/2026-12-06-cycle13-mcp-journey-phase0.md). Next: phase 1 production catch-up, which needs owner approval.

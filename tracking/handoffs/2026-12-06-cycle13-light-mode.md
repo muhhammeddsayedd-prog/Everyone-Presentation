@@ -1,11 +1,17 @@
-# 2026-12-06 — Cycle 13 light and dark mode (cycle13/light-mode, local only)
+# 2026-12-06 — Cycle 13 light and dark mode (cycle13/light-mode) — deployed to slides and staging
+
+**Deployed 2026-12-06** (owner: "commit, deploy and merge all and push"). The build is from 71a87b8c, the pushed `cycle13/light-mode` branch.
+- Slides preview: dpl_Dnk3uqZQ (pilot-5fc5qxodx). Rollback: pilot-2ilxj7wjp.
+- Staging: dpl_GhJHxMYM (pilot-lkfwpe9t7). Rollback: pilot-gy58xlh5q.
+- Signed-out smoke: both serve the theme boot script, `/api/session` answers, and a PATCH through each alias passes the origin check (AUTH_REQUIRED).
+- **m57 is NOT live.** Until it is, the theme is saved in each browser only.
 
 Owner request: a full light mode across colours, cards, buttons, text, text effects, animations and effects, plus a filled sun/moon button right beside the account button. The disc is always the opposite of the page (white on dark, black on light), and the glyph is the opposite of the disc.
 
 ## Owner decisions (2026-12-06)
 - The icon shows the target: a sun on dark (switch to light), a moon on light (switch to dark).
 - Dark is the default. Light is opt-in.
-- The choice is saved per user, on every device. It lives on the server (m53) and is cached in the browser (`eps.theme.v1`) so the page loads without a flash of the wrong theme.
+- The choice is saved per user, on every device. It lives on the server (m57) and is cached in the browser (`eps.theme.v1`) so the page loads without a flash of the wrong theme.
 - These stay dark in both themes:
   - the sign-in page
   - overlays on photos and video
@@ -15,13 +21,14 @@ Owner request: a full light mode across colours, cards, buttons, text, text effe
 - Slides and PDF/PPTX exports are untouched. They never read app tokens.
 
 ## What was built
-- **Branch:** `cycle13/light-mode`, worktree `D:/Everyone/Presentation/EPS-c13-theme`. It was created from 2cba6cc3 (cycle13/global-panels, the commit behind live slides dpl_GdeA9ZEb). **Not committed, pushed or deployed.**
-- **Server (m53):**
-  - Migration `supabase/migrations/20261206170000_m53_user_display_preferences.sql`. It requires m51 only, not m52, which is staged but not live. It creates the `eps.user_display_preferences` table and role `eps_user_pref_owner`, plus three functions: `eps_get_my_display_preferences`, `eps_update_my_display_preferences` and the worker guard.
+- **Branch:** `cycle13/light-mode`, worktree `D:/Everyone/Presentation/EPS-c13-theme`. It was created from 2cba6cc3 (cycle13/global-panels).
+- **Commits:** feature 42331eda. Merge 71a87b8c brings in cycle13/mcp-journey a429fa5b (folder invite, folder team, cast profile, MCP phases 0–3). **Pushed** to origin.
+- **Server (m57):**
+  - Migration `supabase/migrations/20261206210000_m57_user_display_preferences.sql`. It was renumbered from m53, because the folder-team m53 (`20261206170000_m53_project_teams`) went live first. It requires m51 and applies after m56 (live history 100). It creates the `eps.user_display_preferences` table and role `eps_user_pref_owner`, plus three functions: `eps_get_my_display_preferences`, `eps_update_my_display_preferences` and the worker guard.
   - API: `GET` and `PATCH /api/v1/me/preferences`. PATCH takes `{ row_version, theme }` and needs an Idempotency-Key.
   - `/api/session` returns `preferences: { theme, row_version } | null`.
   - MCP: `get_my_preferences` and `update_my_preferences`, with input `{ body: { row_version, theme }, idempotency_key }`.
-  - OpenAPI, the MCP catalog, operation parity and the generated contracts were updated (tools 151 → 153).
+  - OpenAPI, the MCP catalog, operation parity and the generated contracts were updated (161 tools after the merge). The preferences service is registered in `compose-services.ts` and in the MCP route probe. m57 is in `REQUIRED_MIGRATIONS`.
 - **Theme runtime:**
   - `components/theme/theme.ts`: the store, the boot script and the circular View Transition reveal. Reduced motion makes the switch instant. The boot script also owns `<meta name="theme-color">`.
   - `theme-sync.ts`: on each session read the server value wins. The toggle saves optimistically; on a 409 it re-reads and retries, and any other failure rolls back with a toast.
@@ -61,16 +68,16 @@ Owner request: a full light mode across colours, cards, buttons, text, text effe
     - The failures are older-flow specs on this line, such as casting-board, cycle7-a1-intake, live-stage, file/source-intake, role-order and foundation.
     - With the theme changes stashed, the same specs fail on the unmodified base 2cba6cc3: all 53 failures seen before that run was stopped at 54/67 match one for one. The theme work did not cause them; they are stale tests against the redesigned UI.
     - The theme spec still passes 6/6 after the changes were restored.
-  - m53 passed its 21 SQL checks on a throwaway replica (m49 → m51 → m53). A second run is refused.
+  - m57 (as m53) passed its 21 SQL checks on a throwaway replica (m49 → m51 → m57). A second run is refused. It has not been re-run on a replica at m56.
 - **Visual audit:** `THEME_AUDIT=<folder> npx playwright test theme-visual-audit` captures the editor, panels, Cast Library, guest and sign-in in both themes.
 
 ## Not done / next exact action
 1. Owner reviews light mode on a preview, signed in.
 2. On approval, release:
-   - **Migration:** apply m53 live through the owner tool step pattern, with a backup and a rolled-back dry run. m52 is not live, so decide the order: m52 then m53, or m53 alone. m53 depends only on m51.
+   - **Migration:** apply m57 live through the owner tool step pattern (previous `20261206200000`), with a backup and a rolled-back dry run. This needs the owner's approval.
    - **Merge:** merge into the live line.
    - **Deploy:** deploy slides and staging (staging needs `APP_BASE_URL`), then record the rollback aliases.
-3. Without m53 live, `/api/session` returns `preferences: null` and the theme is kept in the browser only. Nothing breaks.
+3. Without m57 live, `/api/session` returns `preferences: null`. The toggle then works and is kept in each browser only, with no save call. get_capabilities reports m57 as missing.
 
 ## Gotchas
 - **New layered CSS:** a stylesheet imported before `bi-theme.css` must not open `@layer components`. The bundler drops the `@layer` order statement, so the first file to open a layer fixes the order. When `theme.css` opened that layer, `base` started beating `components`, and buttons lost their text colour. Keep `theme.css` unlayered.
