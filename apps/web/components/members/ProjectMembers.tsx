@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { InvitationLink, MemberRole, ProjectInvitation, ProjectMember, ProjectMembers as Members } from '../../../../packages/domain/src/members-types';
 import { api, ApiError, errorMessage, mutation } from '../api';
 import { Loading } from '../Feedback';
@@ -15,7 +15,9 @@ const encode = encodeURIComponent;
 /** The project's people: Team/Guest, role, when access ends, who invited them and last activity, plus pending
  * invitations. Managers change roles; the inviter or a manager changes the end date, removes access, withdraws or
  * renews an invitation. Mounted in Project settings, on the project page, and (at merge) in the Share popup. */
-export function ProjectMembers({ projectId, compact = false }: { projectId: string; compact?: boolean }) {
+/** `startInviting` opens the invite form as soon as the list shows the caller may invite (the Projects action bar's
+ * Invite people). */
+export function ProjectMembers({ projectId, compact = false, startInviting = false }: { projectId: string; compact?: boolean; startInviting?: boolean }) {
   const ids = useId();
   const [data, setData] = useState<Members | null>(null);
   const [error, setError] = useState('');
@@ -26,6 +28,8 @@ export function ProjectMembers({ projectId, compact = false }: { projectId: stri
   const [busy, setBusy] = useState<string | null>(null);
   const [renewed, setRenewed] = useState<InvitationLink | null>(null);
   const confirm = useConfirm(); const toast = useToast();
+  const autoInvited = useRef(false);
+  useEffect(() => { if (startInviting && data?.can_manage && !autoInvited.current) { autoInvited.current = true; setInviting(true); } }, [startInviting, data?.can_manage]);
   const reload = useCallback(() => setRefresh(value => value + 1), []);
   useEffect(() => {
     let current = true;
@@ -58,7 +62,7 @@ export function ProjectMembers({ projectId, compact = false }: { projectId: stri
     finally { setBusy(null); }
   }
 
-  if (absent) return null;
+  if (absent) return startInviting ? <p className="members-unavailable">People can't be invited to this project yet.</p> : null;
   if (!data) return <section className="members-panel paper-surface" aria-labelledby={`${ids}-title`}><h2 id={`${ids}-title`} className="members-title">Members</h2>
     {error ? <p className="members-unavailable" role="alert">{error} <button type="button" className="button button-small" onClick={reload}>Try again</button></p> : <Loading label="Loading members…" />}</section>;
   return <section className={`members-panel paper-surface${compact ? ' members-compact' : ''}`} aria-labelledby={`${ids}-title`} data-members-panel="">

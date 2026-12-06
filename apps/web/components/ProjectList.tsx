@@ -21,6 +21,8 @@ import { KpiNumber } from './motion/KpiNumber';
 import { glide } from './motion/presets';
 import { NewProject } from './NewProject';
 import { ShareDrawer } from './ShareDrawer';
+import { ProjectMembers } from './members/ProjectMembers';
+import { Modal } from './ui/Overlay';
 import { plannedPresentation, presentationTypeLabel } from './project-presentation';
 import { parseProjectCreateIntent, projectCreateIntentSnapshot, subscribeProjectCreateIntent } from '../lib/project-create-intent';
 import { SearchField, useLiveResults, useLiveSearch } from './ui/useLiveSearch';
@@ -39,7 +41,7 @@ import { PROJECT_COLUMN_CHOICES, PROJECT_COLUMNS_KEY, PROJECT_DENSITIES, PROJECT
 
 type Filter = 'all' | 'started' | 'not_started';
 const filters: { value: Filter; label: string; icon: IconName }[] = [{ value: 'all', label: 'All', icon: 'projects' }, { value: 'started', label: 'Casting in progress', icon: 'board' }, { value: 'not_started', label: 'Not started', icon: 'clock' }];
-type Dialog = { kind: 'edit'; item: FolderItem } | { kind: 'move'; items: FolderItem[] } | { kind: 'group-selected'; items: FolderItem[] } | { kind: 'new-group' } | { kind: 'rename-group'; group: ProjectGroup } | { kind: 'share'; seriesId: string };
+type Dialog = { kind: 'edit'; item: FolderItem } | { kind: 'move'; items: FolderItem[] } | { kind: 'group-selected'; items: FolderItem[] } | { kind: 'new-group' } | { kind: 'rename-group'; group: ProjectGroup } | { kind: 'share'; seriesId: string } | { kind: 'members'; item: FolderItem };
 
 export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyChange: (dirty: boolean) => void }) {
   const central = useRuntimeMode() === 'supabase';
@@ -314,6 +316,7 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
         ...(item.casting_workspace_id ? [{ key: 'open', icon: 'board' as const, label: 'Resume casting', onSelect: () => void open(item), disabled: blocked(item) ? 'Opening is not available now' : false as const }] : []),
         { key: 'details', icon: 'info', label: 'Show details', onSelect: () => { setSelectedId(item.id); setDetailsOpen(true); } },
         { key: 'share', icon: 'share', label: 'Share latest presentation', onSelect: () => ready && setDialog({ kind: 'share', seriesId: ready.id }), disabled: ready ? false : 'No ready presentation yet' },
+        { key: 'invite', icon: 'user-plus', label: 'Invite people', onSelect: () => setDialog({ kind: 'members', item }) },
         { key: 'color', icon: 'image', label: 'Folder colour', onSelect: color(null), disabled: item.folder.archived ? 'Restore it first' : editWhy, split: true },
         { key: 'pin', icon: 'pin', label: item.folder.pinned ? 'Unpin' : 'Pin to the top', pressed: item.folder.pinned, disabled: item.folder.archived ? 'Restore it first' : editWhy,
           onSelect: () => void save(item, { pinned: !item.folder.pinned }, { message: item.folder.pinned ? `${item.name} unpinned.` : `${item.name} pinned to the top.`, undo: { pinned: item.folder.pinned } }) },
@@ -462,6 +465,10 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
       <SlideActionBar docked title={many.title} actions={many.actions} />
       <button type="button" className="icon-button" aria-label="Clear the choice" onClick={() => setSelection(EMPTY_SELECTION)}><Icon name="close" /></button></div>}
     {dialog?.kind === 'share' && <ShareDrawer seriesId={dialog.seriesId} actor={actor} onClose={() => setDialog(null)} />}
+    {dialog?.kind === 'members' && <Modal title={`People in ${dialog.item.name}`} description="Invite team members or guests to build this project with you. Only you or a project manager can change how long their access lasts." onClose={() => setDialog(null)}
+      footer={<button type="button" className="button button-primary" onClick={() => setDialog(null)}>Done</button>}>
+      <ProjectMembers projectId={dialog.item.id} startInviting />
+    </Modal>}
   </PageFrame>;
 }
 
