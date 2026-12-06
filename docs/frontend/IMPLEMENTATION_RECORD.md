@@ -701,3 +701,21 @@ Owner report: the minimized panels button only showed on some pages. Cause: the 
   - contracts 13/13;
   - e2e: project-folder-team 4/4, projects-folders 7/7, project-overview-start 8/8.
 - **Not released:** m53 is not applied live; nothing is deployed. Branch `cycle13/folder-team` (worktree EPS-c13-team).
+- **Released 2026-12-06** (owner: "Apply the m53 live, with all backup and dry run, and deploy"):
+  - **Dry run on live** (`dryrun-m53.mjs`, rolled back):
+    - live was at history 95, latest 20261206150000;
+    - the worker kept its 12 functions;
+    - 6 new policies, all for `eps_team_view_owner`;
+    - authenticated can execute the 3 public functions; anon and the internal lookups are closed;
+    - an anonymous call is refused with `AUTH_REQUIRED`.
+  - **Applied** with owner tool step `c13_m53` (backup `apply-migration.mjs.bak-2026-12-06-m53`, sha 2987a131…). History is **96**, latest **20261206170000**. Post-check: worker 12, anon closed.
+  - **m52 (prompt memory) is still not live.** Its timestamp 20261206160000 is now older than the latest, so its step needs `previous: '20261206170000'`.
+  - **Deploy:** the cast profile redesign (`cycle13/profile-design` 2c7edd23) went live on both sites during this release, so it was merged in first (merge 50091bb2). Built from 50091bb2 (receipt 2026-12-06T05-46-14-663Z-3394a4fc):
+    - slides `dpl_8i6kD2UBt6Ry94gRNj3G1Adg3M7C` (pilot-dxytp4bia), rollback pilot-lc778iwc9;
+    - staging `dpl_Gk2kXxsRpDRYserFCYEH2ft4QEMe` (pilot-bfmrtxm5s), rollback pilot-ogd34cr7g.
+  - **Smoke, signed out, both sites:**
+    - `/` 307;
+    - `/projects`, `/people/{id}`, `/profile` and `/api/session` 200;
+    - `/api/v1/project-teams` and `/api/v1/people/{id}/profile` 401.
+  - **Signed-in check pending.**
+  - **Note:** after the merge, `tsc` reports one error in `tests/e2e/cast-profile-inline-video.spec.ts:114` (from the profile-design branch; test only). The e2e specs still pass, 8/8.
