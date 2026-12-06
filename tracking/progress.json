@@ -16831,8 +16831,8 @@
     "date": "2026-12-06",
     "branch": "cycle13/claude-skills",
     "base": "cycle13/mcp-journey 67b5833a",
-    "status": "implemented_local",
-    "deployed": false,
+    "status": "released_production",
+    "deployed": true,
     "pushed": false,
     "audit": "docs/MCP_API_AUDIT.md",
     "skills": "claude-skills/",
@@ -16850,7 +16850,13 @@
       "parity": "PASS",
       "skills_check": "ok"
     },
-    "next": "Owner approval to merge into cycle13/mcp-journey and deploy; upload skill zips to claude.ai",
-    "handoff": "tracking/handoffs/2026-12-06-cycle13-mcp-audit-skills.md"
+    "next": "Merge cycle13/claude-skills into cycle13/mcp-journey before any other prod deploy; claude.ai users reconnect; upload skill zips",
+    "handoff": "tracking/handoffs/2026-12-06-cycle13-mcp-audit-skills.md",
+    "production": {
+      "deployment": "dpl_JBRGSrCn1qSF3GjhJERX1tzDRypF",
+      "url": "everyone-presentation-pilot-khnuc0zp6",
+      "rollback": "dpl_AFtzeYhi (pilot-dczs10by0)",
+      "merged": "cycle13/mcp-journey d1b83969"
+    }
   }
 }

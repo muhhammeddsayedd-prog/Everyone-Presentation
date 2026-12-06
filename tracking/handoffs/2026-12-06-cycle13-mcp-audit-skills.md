@@ -33,6 +33,9 @@
 - `node tools/check-claude-skills.mjs` is ok: 8 skills, names checked against 173 catalog tools.
 - Live, read-only on production (pre-fix): `find_project`, `project_status` (test project "Test Ammar") and `find_operations`. They confirmed finding 3 (no slot IDs) and finding 8 (the `find_people` next action pointed at the first role).
 
+## Release
+- **Released to production 2026-12-06 (owner asked "commit and deploy")**: prod dpl_JBRGSrCn (pilot-khnuc0zp6) from cycle13/claude-skills = these commits + merge of cycle13/mcp-journey d1b83969 (includes the empty-project start card, not previously in prod). Rollback: `vercel alias set everyone-presentation-pilot-dczs10by0-muhammed-abdelrahman.vercel.app everyone-presentation-pilot.vercel.app` (dpl_AFtzeYhi). Stage receipt tracking/evidence/m07/controlled-pilot/2026-12-06T12-43-13-728Z-b39f0a72-web-source.json (714 files, 0 private hits). Smoke: / 307, /projects and /api/session 200, /api/v1/capabilities 401, PRM 200, /mcp 401 with resource_metadata; signed-in project_status (Test Ammar) shows slots and points find_people at the open role. **Production now runs cycle13/claude-skills: merge it before any other prod deploy.** Staging and slides not redeployed.
+
 ## Next exact actions
 1. Owner: approve merging `cycle13/claude-skills` into `cycle13/mcp-journey` and a production deploy.
    - Tool descriptions change, so claude.ai users must reconnect or refresh the connector to see them.
