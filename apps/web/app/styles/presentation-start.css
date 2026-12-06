@@ -150,7 +150,61 @@
   .ps-cheat-button:focus-visible { outline: 3px solid var(--color-text-primary); outline-offset: 3px; }
   .ps-cheat-button svg { width: 28px; height: 28px; }
 
+  /* Connected or not (owner 2026-12-06): a two-way switch, then either the cards above or the connect guide. */
+  .ps-claude-mode { gap: 6px; padding: 4px; width: fit-content; max-width: 100%; border-radius: 999px; background: var(--color-surface-1, #141416); box-shadow: inset 0 0 0 1px var(--color-border); }
+  .ps-claude-mode .ps-lane-option span { gap: 8px; min-height: 40px; padding: 0 18px; box-shadow: none; font-size: 14px; color: var(--color-text-secondary); }
+  .ps-claude-mode .ps-lane-option input:checked + span { color: var(--bi-ink); }
+  .ps-claude-mode .ps-lane-option svg { width: 15px; height: 15px; }
+  .ps-prompts-pointer { box-sizing: border-box; width: 100%; max-width: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: clamp(12px, 1.4vw, 22px) 0 0; padding: 12px 16px; border-radius: 18px;
+    background: color-mix(in srgb, var(--color-accent) 10%, transparent); color: var(--color-text-secondary); font-size: 14px; }
+  .ps-prompts-pointer > svg { flex: none; width: 16px; height: 16px; color: var(--color-accent); }
+  .ps-prompts-pointer > span { flex: 1 1 320px; }
+  .ps-prompts-pointer strong { color: var(--color-text-primary); }
+
+  .ps-connect { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(12px, 1.4vw, 22px); align-items: start; }
+  .ps-connect[data-video="off"] { grid-template-columns: minmax(0, 1fr); }
+  .ps-connect-video { position: sticky; top: 16px; display: grid; gap: 8px; margin: 0; }
+  .ps-connect-video video { width: 100%; aspect-ratio: 16 / 9; border-radius: 24px; background: #000; box-shadow: inset 0 0 0 1px var(--color-border); }
+  .ps-connect-video figcaption { color: var(--color-text-muted); font-size: 13px; }
+  .ps-connect-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .ps-connect[data-video="off"] .ps-connect-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+  .ps-connect-step { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: start; gap: 14px; padding: clamp(16px, 1.6vw, 22px); border-radius: 22px;
+    background: var(--color-surface-1, #141416); box-shadow: inset 0 0 0 1px var(--color-border); transition: box-shadow 200ms ease, background 200ms ease; }
+  .ps-connect-step[data-active] { box-shadow: inset 0 0 0 2px var(--color-accent); }
+  .ps-connect-num { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--bi-paper); color: var(--bi-ink); font-size: 14px; font-weight: var(--weight-semibold, 600); }
+  .ps-connect-step[data-active] .ps-connect-num { background: var(--color-accent); }
+  .ps-connect-body { display: grid; align-content: start; gap: 10px; min-width: 0; }
+  .ps-connect-body h3 { margin: 4px 0 0; font-size: 17px; font-weight: var(--weight-semibold, 600); letter-spacing: -.01em; }
+  .ps-connect-body p { margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 1.5; }
+  .ps-connect-body strong { color: var(--color-text-primary); font-weight: var(--weight-medium); }
+  .ps-connect-seek { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+  .ps-connect-seek svg { width: 14px; height: 14px; color: var(--color-accent); }
+  .ps-connect-seek:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; border-radius: 6px; }
+  .ps-connect-fields { display: grid; gap: 6px; }
+  .ps-connect-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; padding: 8px 8px 8px 12px; border-radius: 14px;
+    background: color-mix(in srgb, var(--color-text-primary) 5%, transparent); }
+  .ps-connect-field-label { grid-column: 1 / -1; color: var(--color-text-muted); font-size: 12px; }
+  .ps-connect-field-value, .ps-connect-try code { min-width: 0; overflow-wrap: anywhere; font: 13px/1.4 var(--font-mono, ui-monospace, monospace); color: var(--color-text-primary); }
+  .ps-connect-field-hint { grid-column: 1 / -1; color: var(--color-text-muted); font-size: 12px; }
+  .ps-connect-try { justify-self: start; min-width: min(100%, 320px); display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 12px; border-radius: 14px; background: var(--bi-paper); }
+  .ps-connect-try code { color: var(--bi-ink); }
+  .ps-connect-try .copy-button { color: var(--bi-ink); }
+  .ps-connect-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ps-connect-more { grid-column: 1 / -1; display: grid; gap: 8px; }
+  .ps-connect-more details { padding: 12px 16px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--color-border); font-size: 14px; color: var(--color-text-secondary); }
+  .ps-connect-more summary { cursor: pointer; color: var(--color-text-primary); font-weight: var(--weight-medium); }
+  .ps-connect-more ul { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+  .ps-connect-more p { margin: 10px 0 0; }
+
+  /* "Show me": the ? in the top bar rings for a moment, because Claude prompts always live there. */
+  .help-button[data-coach] { position: relative; box-shadow: 0 0 0 2px var(--color-accent); animation: ps-coach 850ms ease-out 3; }
+  @keyframes ps-coach { from { box-shadow: 0 0 0 2px var(--color-accent), 0 0 0 0 color-mix(in srgb, var(--color-accent) 60%, transparent); }
+    to { box-shadow: 0 0 0 2px var(--color-accent), 0 0 0 14px transparent; } }
+
   @media (max-width: 1000px) {
+    .ps-connect { grid-template-columns: minmax(0, 1fr); }
+    .ps-connect-video { position: static; }
+    .ps-claude-mode { border-radius: 22px; }
     .ps-methods { grid-template-columns: minmax(0, 1fr); }
     .ps-method { min-height: 0; }
     .ps-method-title { margin-top: 6px; }
@@ -158,7 +212,8 @@
     .ps-claude-channel { grid-row: auto; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .ps-method, .ps-method-go svg, .ps-cheat-button { transition: none !important; }
+    .ps-method, .ps-method-go svg, .ps-cheat-button, .ps-connect-step { transition: none !important; }
+    .help-button[data-coach] { animation: none; }
     .ps-method:hover:not(:disabled), .ps-cheat-button:hover { transform: none; }
     .bu-stage, .bu-sheet, .bu-bar-fill { transition: none !important; }
     .bu-bar-fill::after, .bu-process[data-ready], .bu-sheet-file { animation: none !important; }
