@@ -24,7 +24,7 @@
   .stage-canvas { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center; gap: var(--space-3); padding: 24px 32px 10px; container-type: size; outline: none; }
   .stage-canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--color-accent); }
   .stage-frame { width: min(100cqw - 64px, (100cqh - 84px) * 16 / 9); min-width: 0; }
-  .stage-slide { position: relative; width: 100%; overflow: hidden; border-radius: 4px; background: var(--color-surface-2); box-shadow: 0 30px 70px -20px rgb(0 0 0 / .65), 0 0 0 1px rgb(255 255 255 / .04); }
+  .stage-slide { position: relative; width: 100%; overflow: hidden; border-radius: 4px; background: var(--color-surface-2); box-shadow: 0 30px 70px -20px rgb(0 0 0 / calc(.65 * var(--shadow-k))), 0 0 0 1px rgb(255 255 255 / .04); }
   .stage-slide-canvas { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
   .stage-pager { display: flex; align-items: center; gap: var(--space-3); }
   .stage-count { min-width: 56px; text-align: center; font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
@@ -210,7 +210,7 @@
     /* Phones (mockup 19): the live slide first, then the step's controls as a bottom sheet above the step tab bar. */
     .workspace-frame.page-frame { display: flex; flex-direction: column; }
     .workspace-frame > .page-frame-main { order: -1; padding: 0; }
-    .workspace-frame > .config-panel { position: relative; margin-top: -12px; border: 0; border-top: 1px solid var(--color-border-strong); border-radius: 20px 20px 0 0; padding-bottom: 64px; box-shadow: 0 -12px 32px rgba(0, 0, 0, .45); z-index: 1; }
+    .workspace-frame > .config-panel { position: relative; margin-top: -12px; border: 0; border-top: 1px solid var(--color-border-strong); border-radius: 20px 20px 0 0; padding-bottom: 64px; box-shadow: 0 -12px 32px rgb(0 0 0 / calc(.45 * var(--shadow-k))); z-index: 1; }
     .workspace-frame > .config-panel::before { content: ""; display: block; width: 44px; height: 4px; margin: 10px auto 0; border-radius: 2px; background: var(--color-border-strong); }
     /* The step footer stays above the fixed bottom tab bar instead of sliding under it */
     .workspace-frame .config-panel .workspace-continue { bottom: 64px; }

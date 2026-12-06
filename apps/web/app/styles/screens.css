@@ -194,7 +194,7 @@
   .review-summary-head h3 { font-size: var(--text-h3); overflow-wrap: anywhere; }
   .review-summary-head p { color: var(--color-text-muted); font-size: var(--text-small); margin-top: 4px; }
   .slide-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
-  .slide-chip { aspect-ratio: 16 / 9; border-radius: 4px; background: #f6f4ef; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); position: relative; }
+  .slide-chip { aspect-ratio: 16 / 9; border-radius: 4px; background: #f6f4ef; box-shadow: inset 0 0 0 1px rgb(0 0 0 / calc(.08 * var(--shadow-k))); position: relative; }
   .slide-chip::after { content: ""; position: absolute; left: 12%; top: 22%; width: 40%; height: 10%; border-radius: 2px; background: #c9c6be; }
   .slide-chip-cover::after { top: auto; bottom: 22%; width: 56%; background: #2b2a27; }
   .slide-chip-pending { background: transparent; box-shadow: none; border: 1px dashed var(--color-border-strong); }

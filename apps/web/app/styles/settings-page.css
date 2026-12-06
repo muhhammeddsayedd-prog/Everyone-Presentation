@@ -13,7 +13,7 @@
 
   /* ---------- Sections nav: the ink pill is one element that glides between links ---------- */
   .settings-nav a { position: relative; isolation: isolate; transition: color var(--duration-base) var(--ease-standard), box-shadow var(--duration-base) var(--ease-standard); }
-  .settings-nav a[aria-current] { background: var(--brand-white); }
+  .settings-nav a[aria-current] { background: var(--color-inverse); }
   .settings-nav-pill { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--bi-ink); }
   .settings-nav-icon { transition: background-color var(--duration-base) var(--ease-standard); }
   .settings-nav-icon svg { transition: color var(--duration-base) var(--ease-standard); }

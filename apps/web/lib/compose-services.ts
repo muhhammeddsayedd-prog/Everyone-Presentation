@@ -17,6 +17,7 @@ import { getSettingsService } from './settings';
 import { getHomeService } from './home';
 import { getOnboardingService } from './onboarding';
 import { getUserProfileService } from './user-profile-service';
+import { getDisplayPreferencesService } from './user-preferences-service';
 import { getProjectTeamsService } from './project-teams-service';
 import { getPromptMemoryService } from './prompt-memory';
 import { getCopiesService } from './copies';
@@ -29,7 +30,7 @@ const OPTIONAL_FACTORIES = {
   specs: getSpecsService, jobs: getJobs, candidates: getCandidatesService, appearance: getAppearanceService, profile: getProfileService,
   casting: getCastingService, review: getReviewService, presentation: getPresentationService, sharing: () => optionalSharing(getReviewLinkService),
   settings: getSettingsService, scenes: getScenesService, home: getHomeService, onboarding: getOnboardingService, promptMemory: getPromptMemoryService,
-  userProfile: getUserProfileService, copies: getCopiesService, members: getMembersService, folders: getProjectFoldersService, teams: getProjectTeamsService,
+  userProfile: getUserProfileService, preferences: getDisplayPreferencesService, copies: getCopiesService, members: getMembersService, folders: getProjectFoldersService, teams: getProjectTeamsService,
 } as const;
 
 export async function composeServices(traceId: string): Promise<McpServices> {

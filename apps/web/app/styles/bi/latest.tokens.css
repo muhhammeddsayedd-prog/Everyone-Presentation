@@ -171,19 +171,7 @@
   --ui-focus-glow: 0 0 0 4px var(--color-accent-soft); /* input focus halo */
 }
 
-/* ---------- Light theme (client-facing previews; optional) ---------- */
-:root[data-theme="light"] {
-  color-scheme: light;
-  --color-bg: #ffffff; --color-surface-1: #f7f7f7; --color-surface-2: #efefef; --color-surface-3: #e6e6e6;
-  --color-border: #dadada; --color-border-strong: #b5b5b5; --color-overlay: rgba(0, 0, 0, 0.48);
-  --color-text-primary: #000000; --color-text-secondary: #3d3f42; --color-text-muted: #626468; --color-text-label: #626468;
-  --color-text-on-accent: #000000;
-  --color-accent: #176e45; --color-accent-strong: #0f4a2f; --color-accent-deep: #00b460;
-  --color-accent-soft: rgba(23, 110, 69, 0.10); --color-accent-ring: rgba(23, 110, 69, 0.5);
-  --color-success: #176e45; --color-warning: #9a6100; --color-danger: #c62828; --color-info: #1f66c9;
-  --chart-grid: #efefef; --chart-axis: #b5b5b5; --chart-label: #626468;
-  --elevation-pop: 0 0 0 1px var(--color-border), 0 12px 32px rgba(0, 0, 0, 0.12);
-}
+/* The light theme lives in styles/theme.css (<html data-theme="light">). */
 
 @media (prefers-reduced-motion: reduce) {
   :root { --duration-fast: 0ms; --duration-base: 0ms; --duration-slow: 0ms; }

@@ -12,6 +12,8 @@ import { BreakdownUpload } from './BreakdownUpload';
 import { CopyButton } from '../ui/CopyButton';
 import { useOnboarding } from '../onboarding/useOnboarding';
 import { claudeChannelUrl } from '../claude-prompts/channel';
+import { pointAtHelp, rememberedMode, rememberMode, type ClaudeMode } from '../claude-prompts/connector';
+import { ConnectClaudeGuide } from './ConnectClaudeGuide';
 import { openingPrompt } from '../claude-prompts/prompts';
 import { LANE_TITLE, type Lane } from '../workspace/lanes';
 import { ease, seconds } from '../motion/presets';
@@ -23,7 +25,8 @@ import type { Role } from '@eps/domain';
  *  - Fully manual: the workspace opens on Brief & sources to add roles, cast and requirements by hand.
  *  - Partial automated: the cast breakdown is read (OpenAI through the specs job), the roles it found are checked and
  *    edited here, then the workspace opens ready for cast and notes.
- *  - Claude: the Kylon channel, an opening prompt and the Claude prompts panel; Claude builds it through MCP.
+ *  - Claude: first "connected or not"; not connected shows the connector guide (ConnectClaudeGuide), connected shows
+ *    the Kylon channel, an opening prompt and the Claude prompts panel; Claude builds it through MCP.
  * The step is in the URL (?step=) so Back works. Reading needs the casting workspace (specs live on it), so the partial
  * path creates it first; leaving half way keeps the workspace and what was read (owner answer 2026-12-06).
  * Everything here uses the existing operations (create workspace, submit/read specs, roles), which Claude has too. */
@@ -168,12 +171,55 @@ function Breakdown({ project, canWrite, actor, storageOrigin, ensureWorkspace, o
   </>;
 }
 
+const CLAUDE_MODES: { key: ClaudeMode; label: string }[] = [
+  { key: 'ready', label: 'Claude is connected to the Studio' },
+  { key: 'setup', label: 'Claude is not connected yet' },
+];
+
 function ClaudeStep({ project, onBack, onPrompts }: { project: Project; onBack: () => void; onPrompts: () => void }) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const reduced = useReducedMotion() === true;
   const channel = claudeChannelUrl();
   const opening = openingPrompt({ project: project.name, projectId: project.id, client: project.client_name });
+  // Connected or not: from the URL (Back and reload keep it), else the last choice on this device, else the setup guide.
+  // The switch answers at once; the URL follows (as the lane does).
+  const [mode, setModeState] = useState<ClaudeMode>(() => {
+    const fromUrl = params.get('claude');
+    return fromUrl === 'ready' || fromUrl === 'setup' ? fromUrl : rememberedMode() ?? 'setup';
+  });
+  const setMode = useCallback((next: ClaudeMode) => {
+    setModeState(next); rememberMode(next);
+    const query = new URLSearchParams(params.toString()); query.set('claude', next);
+    router.replace(`?${query.toString()}`, { scroll: false });
+  }, [params, router]);
+  const showPrompts = useCallback(() => { onPrompts(); pointAtHelp(); }, [onPrompts]);
   return <>
-    <div className="ps-intro"><p className="ps-kicker">Build with Claude · {project.name}</p><h1 id="ps-title">Let Claude build it with you<span className="ps-accent">.</span></h1>
-      <p className="ps-lead">In the Kylon channel, start a thread and say what you need. Claude works through the Studio as you, with your permissions and never more: it sets up the roles, finds cast and prepares the presentation while you decide.</p></div>
+    <div className="ps-intro"><p className="ps-kicker">Build with Claude · {project.name}</p>
+      {mode === 'ready' ? <>
+        <h1 id="ps-title">Let Claude build it with you<span className="ps-accent">.</span></h1>
+        <p className="ps-lead">In the Kylon channel, start a thread and say what you need. Claude works through the Studio as you, with your permissions and never more: it sets up the roles, finds cast and prepares the presentation while you decide.</p>
+      </> : <>
+        <h1 id="ps-title">Connect Claude to the Studio<span className="ps-accent">.</span></h1>
+        <p className="ps-lead">Do this once, in about two minutes. Add the Studio as a connector in your Claude account; after that Claude can open this project and build the presentation with you.</p>
+      </>}
+    </div>
+    <div className="ps-lane ps-claude-mode" role="radiogroup" aria-label="Is Claude connected?">
+      {CLAUDE_MODES.map(item => <label key={item.key} className="ps-lane-option"><input type="radio" name="ps-claude-mode" value={item.key} checked={mode === item.key} onChange={() => setMode(item.key)} />
+        <span><Icon name={item.key === 'ready' ? 'check' : 'link'} />{item.label}</span></label>)}
+    </div>
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.div key={mode} initial={reduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0, y: -8 }} transition={{ duration: seconds.base, ease: ease.standard }}>
+        {mode === 'setup' ? <ConnectClaudeGuide onConnected={() => setMode('ready')} onPrompts={showPrompts} /> : <ClaudeReady channel={channel} opening={opening} onPrompts={showPrompts} />}
+      </motion.div>
+    </AnimatePresence>
+    <footer className="ps-foot"><button type="button" className="button" onClick={onBack}><Icon name="chevron-left" />Other ways</button>
+      <Link className="button button-quiet" href={`/projects/${encodeURIComponent(project.id)}`}>Back to the project</Link></footer>
+  </>;
+}
+
+function ClaudeReady({ channel, opening, onPrompts }: { channel: string | null; opening: string; onPrompts: () => void }) {
+  return <>
     <div className="ps-claude">
       <section className="ps-claude-card ps-claude-channel" aria-labelledby="ps-channel">
         <span className="ps-claude-badge"><Icon name="sparkle" />Kylon · Presentation generation</span>
@@ -191,7 +237,8 @@ function ClaudeStep({ project, onBack, onPrompts }: { project: Project; onBack: 
         <button type="button" className="ps-cheat-button" onClick={onPrompts} aria-label="Open Claude prompts" data-tip="Claude prompts"><Icon name="sparkle" /></button>
       </section>
     </div>
-    <footer className="ps-foot"><button type="button" className="button" onClick={onBack}><Icon name="chevron-left" />Other ways</button>
-      <Link className="button button-quiet" href={`/projects/${encodeURIComponent(project.id)}`}>Back to the project</Link></footer>
+    <p className="ps-prompts-pointer"><Icon name="info" />
+      <span>Keep Claude prompts open while you chat: copy a prompt, paste it in Claude. You can open it any time from <strong>?</strong> → <strong>Claude prompts</strong> in the top bar.</span>
+      <button type="button" className="button button-small" onClick={onPrompts}>Show me</button></p>
   </>;
 }

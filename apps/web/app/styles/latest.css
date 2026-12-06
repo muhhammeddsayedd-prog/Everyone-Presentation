@@ -30,24 +30,24 @@
   .button-block { width: 100%; }
   .icon-button { border-radius: var(--radius-full); }
   .icon-button:active:not(:disabled) { transform: scale(.94); }
-  .icon-button[aria-pressed="true"] { color: var(--color-text-on-accent); background: var(--brand-white); }
+  .icon-button[aria-pressed="true"] { color: var(--color-on-inverse); background: var(--color-inverse); }
   .text-button:hover:not(:disabled) { color: var(--color-accent-text); }
 
   /* ---------- Segmented, tabs, chips, badges: pills; white = selected ---------- */
   .segmented { padding: 4px; gap: 2px; border-radius: var(--radius-full); background: var(--color-surface-1); border-color: var(--color-border); }
   .segmented > button, .segmented > a, .segmented > label { min-height: 36px; padding: 0 16px; border-radius: var(--radius-full); font-size: var(--ui-text-small); }
-  .segmented > [aria-pressed="true"], .segmented > [aria-selected="true"], .segmented > [aria-current], .segmented > label:has(input:checked) { background: var(--brand-white); color: var(--bi-ink); box-shadow: none; }
-  .segmented > .segment-indicator { border-radius: var(--radius-full); background: var(--brand-white); box-shadow: none; }
-  .segmented:has(> .segment-indicator[data-active]) > :is([aria-pressed="true"], [aria-selected="true"], [aria-current], label:has(input:checked)) { background: transparent; color: var(--bi-ink); }
+  .segmented > [aria-pressed="true"], .segmented > [aria-selected="true"], .segmented > [aria-current], .segmented > label:has(input:checked) { background: var(--color-inverse); color: var(--color-on-inverse); box-shadow: none; }
+  .segmented > .segment-indicator { border-radius: var(--radius-full); background: var(--color-inverse); box-shadow: none; }
+  .segmented:has(> .segment-indicator[data-active]) > :is([aria-pressed="true"], [aria-selected="true"], [aria-current], label:has(input:checked)) { background: transparent; color: var(--color-on-inverse); }
   .segmented > [aria-pressed="true"] .count, .segmented > [aria-pressed="true"] > .segment-count { color: var(--bi-ink-3); }
   .tabs { gap: var(--space-2); border-bottom: 0; }
   .tabs > [role="tab"], .tabs > a { min-height: 40px; padding: 0 16px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); color: var(--color-text-secondary); }
-  .tabs > [aria-selected="true"], .tabs > [aria-current] { background: var(--brand-white); border-color: var(--brand-white); color: var(--bi-ink); }
+  .tabs > [aria-selected="true"], .tabs > [aria-current] { background: var(--color-inverse); border-color: var(--color-inverse); color: var(--color-on-inverse); }
   .tabs > [aria-selected="true"] .count, .tabs > [aria-current] .count { color: var(--bi-ink-3); }
   .badge { min-height: var(--ui-chip); padding: 0 10px; font-size: var(--ui-text-tag); font-weight: var(--weight-medium); }
   .chip { min-height: 32px; padding: 0 14px; font-size: var(--ui-text-meta); transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard); }
   .chip:active { transform: scale(.96); }
-  .chip[aria-pressed="true"], .chip.on { background: var(--brand-white); border-color: var(--brand-white); color: var(--bi-ink); }
+  .chip[aria-pressed="true"], .chip.on { background: var(--color-inverse); border-color: var(--color-inverse); color: var(--color-on-inverse); }
 
   /* ---------- Fields ---------- */
   .search-field { min-height: var(--ui-control); padding-left: 16px; border-radius: var(--radius-full); width: min(100%, 440px); }
@@ -134,7 +134,7 @@
   .kpi-count[data-counting] > span { color: transparent; }
   .kpi-count[data-counting]::after { content: counter(kpi); counter-reset: kpi var(--kpi-n); position: absolute; inset: 0; color: var(--color-text-primary); animation: kpi-count 800ms var(--ease-enter) forwards; }
   /* Main marker: white on dark, ink on paper (the old rule used the text colour as a fill). */
-  .position-main { background: var(--brand-white); color: var(--bi-ink); }
+  .position-main { background: var(--color-inverse); color: var(--color-on-inverse); }
   :is(.config-panel, .paper-surface) .position-main { background: var(--bi-ink); color: var(--brand-white); }
 }
 
@@ -146,7 +146,7 @@
   .notched-corner::before { top: 0; left: calc(-1 * var(--ui-radius-24)); }
   .notched-corner::after { bottom: calc(-1 * var(--ui-radius-24)); right: 0; }
   .notched-go { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--color-border-strong); color: var(--color-text-primary); transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), transform var(--duration-base) var(--ease-standard); }
-  .notched:hover .notched-go, .notched-go:hover { background: var(--brand-white); color: var(--bi-ink); transform: rotate(-8deg); }
+  .notched:hover .notched-go, .notched-go:hover { background: var(--color-inverse); color: var(--color-on-inverse); transform: rotate(-8deg); }
   /* The newest item in a set: the single green card. */
   .card-newest { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-text-on-accent); --color-text-muted: var(--bi-on-accent-muted); --color-text-secondary: var(--bi-on-accent-muted); }
 }

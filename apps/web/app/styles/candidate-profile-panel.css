@@ -50,7 +50,7 @@
   .profile-video-toggle { position: absolute; inset: 0 0 52px; z-index: 1; display: grid; place-items: center; padding: 0; border: 0; background: transparent; cursor: pointer; }
   .profile-video-toggle:focus-visible { outline: 3px solid var(--color-accent); outline-offset: -3px; }
   .profile-video-toggle[aria-busy="true"] { cursor: progress; }
-  .profile-video-play { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: rgb(255 255 255 / .92); color: #0b0b0c; box-shadow: 0 10px 30px rgb(0 0 0 / .35);
+  .profile-video-play { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: rgb(255 255 255 / .92); color: #0b0b0c; box-shadow: 0 10px 30px rgb(0 0 0 / calc(.35 * var(--shadow-k)));
     transition: transform var(--duration-fast, .15s) var(--ease-standard, ease); }
   .profile-video-play svg { width: 24px; height: 24px; margin-left: 4px; fill: currentColor; }
   .profile-video-toggle:hover .profile-video-play { transform: scale(1.06); }

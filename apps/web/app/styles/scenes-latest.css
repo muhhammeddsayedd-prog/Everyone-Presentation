@@ -38,7 +38,7 @@
 .scene-breakdown .scene-nav-item:focus-visible { outline: 2px solid var(--bi-ink); outline-offset: 2px; }
 .scene-breakdown .scene-nav-item > :not(.scene-nav-current) { position: relative; z-index: 1; }
 .scene-nav-current { position: absolute; inset: -1px; z-index: 0; border-radius: inherit; background: var(--bi-ink); }
-.scene-breakdown .scene-nav-item[aria-current='true'] { border-color: var(--bi-ink); background: var(--brand-white); color: var(--brand-white); }
+.scene-breakdown .scene-nav-item[aria-current='true'] { border-color: var(--bi-ink); background: var(--color-inverse); color: var(--brand-white); }
 .scene-breakdown .scene-nav-number { grid-area: num; display: inline-grid; place-items: center; min-width: 40px; height: 40px; padding: 0 8px; border-radius: var(--radius-full);
   background: var(--bi-paper-2); color: var(--bi-ink); font-size: var(--ui-text-lede); font-weight: var(--weight-medium); letter-spacing: -0.01em; transition: background-color var(--duration-fast) var(--ease-standard); }
 .scene-breakdown .scene-nav-item[aria-current='true'] .scene-nav-number { background: var(--color-accent); color: var(--color-text-on-accent); }
@@ -168,7 +168,7 @@
 /* Add a role: a dashed pill across the list until it opens. */
 .scene-breakdown .scene-add-role { display: block; }
 .scene-breakdown .scene-add-role > .button { width: 100%; min-height: var(--ui-control); border: 1px dashed color-mix(in srgb, var(--bi-ink) 30%, var(--bi-paper)); background: transparent; color: var(--bi-ink); font-size: var(--ui-text-small); }
-.scene-breakdown .scene-add-role > .button:hover:not(:disabled) { border-style: solid; border-color: var(--bi-ink); background: var(--brand-white); }
+.scene-breakdown .scene-add-role > .button:hover:not(:disabled) { border-style: solid; border-color: var(--bi-ink); background: var(--color-inverse); }
 
 /* ---------- Proposals ---------- */
 .scene-breakdown .scene-proposal { display: grid; gap: 10px; margin: 0; padding: 16px 18px; border: 1px dashed var(--color-warning); border-radius: var(--ui-radius-20);

@@ -13,6 +13,7 @@ export { createCentralCasting } from './casting.ts';
 export { createCentralReview } from './review.ts';
 export { createCentralOnboarding } from './onboarding.ts';
 export { createCentralUserProfile } from './user-profile.ts';
+export { createCentralDisplayPreferences } from './user-preferences.ts';
 export { createCentralProjectTeams } from './project-teams.ts';
 export { createCentralPromptMemory } from './prompt-memory.ts';
 export { createCentralCopies } from './copies.ts';

@@ -257,6 +257,9 @@ test('Claude: the channel state, the opening prompt copies, and the prompts pane
   await page.goto(`/projects/${P2}/start`);
   await page.getByRole('button', { name: /Build it with Claude/u }).click();
   await expect(page).toHaveURL(/step=claude/u);
+  // A first visit opens on the connect guide; once connected, the channel and prompts.
+  await page.getByRole('button', { name: /I'm connected, continue/u }).click();
+  await expect(page).toHaveURL(/claude=ready/u);
   // No channel link is configured in the fixture build: say so honestly.
   await expect(page.getByText(/Channel link not set up yet/u)).toBeVisible();
   await expect(page.locator('.ps-opening')).toContainText(`"Synthetic Fresh Start" (${P2})`);
@@ -276,6 +279,54 @@ test('Claude: the channel state, the opening prompt copies, and the prompts pane
   await page.screenshot({ path: 'test-results/c13-claude-prompts.png' });
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
+  expect(state.writes).toEqual([]); expect(state.errors).toEqual([]);
+});
+
+test('Claude: not connected shows the connect guide, the choice is remembered, and Show me points at Claude prompts', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const state = await fixture(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`/projects/${P2}/start?step=claude`);
+  const mode = page.getByRole('radiogroup', { name: 'Is Claude connected?' });
+  await expect(mode.getByRole('radio', { name: 'Claude is not connected yet' })).toBeChecked();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Connect Claude to the Studio');
+  const steps = page.getByRole('list', { name: 'Connect Claude to the Studio' }).locator(':scope > li');
+  await expect(steps).toHaveCount(5);
+  // The MCP URL is this deployment's own; the client ID is the public claude.ai client.
+  const origin = new URL(page.url()).origin;
+  await expect(page.locator('.ps-connect-field-value').nth(1)).toHaveText(`${origin}/mcp`);
+  await expect(page.locator('.ps-connect-field-value').nth(2)).toHaveText(/^[0-9a-f-]{36}$/u);
+  await page.getByRole('button', { name: 'Copy Remote MCP server URL' }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${origin}/mcp`);
+  // No recording yet: no broken player.
+  await expect(page.locator('video')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/c13-claude-connect.png', fullPage: true });
+  // Show me opens Claude prompts and rings the ? in the top bar.
+  await page.getByRole('button', { name: 'Show me Claude prompts' }).click();
+  await expect(page.getByRole('dialog', { name: 'Claude prompts' })).toBeVisible();
+  await expect(page.locator('.help-button[data-coach]')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  // Switching is kept in the URL and on this device.
+  await mode.getByRole('radio', { name: 'Claude is connected to the Studio' }).check();
+  await expect(page).toHaveURL(/claude=ready/u);
+  await expect(page.locator('.ps-opening')).toBeVisible();
+  await page.goto(`/projects/${P2}/start?step=claude`);
+  await expect(mode.getByRole('radio', { name: 'Claude is connected to the Studio' })).toBeChecked();
+  await page.setViewportSize({ width: 390, height: 900 });
+  await mode.getByRole('radio', { name: 'Claude is not connected yet' }).check();
+  await expect(page.locator('.ps-opening')).toHaveCount(0);
+  await expect(page.locator('.ps-connect')).toBeVisible();
+  await page.screenshot({ path: 'test-results/c13-claude-connect-mobile.png', fullPage: true });
+  // Light theme reads the same tokens.
+  await page.evaluate(() => { localStorage.setItem('eps.theme.v1', 'light'); });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('.ps-connect')).toBeVisible();
+  await page.screenshot({ path: 'test-results/c13-claude-connect-light.png', fullPage: true });
+  await mode.getByRole('radio', { name: 'Claude is connected to the Studio' }).check();
+  await expect(page.locator('.ps-connect')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/c13-start-claude-light.png', fullPage: true });
   expect(state.writes).toEqual([]); expect(state.errors).toEqual([]);
 });
 

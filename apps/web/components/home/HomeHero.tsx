@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useContext } from 'react';
 import type { Actor } from '../api';
 import { Icon } from '../Icon';
+import { useThemed } from '../theme/theme';
 import DotGrid from '../ui/DotGrid';
 import { StudioTimeZone } from '../StudioTimeZone';
 import type { RecentWorkspace } from '../recent-workspaces';
@@ -35,10 +36,12 @@ export function HomeHero({ actor, overview, resume }: { actor: Actor; overview: 
   // Home renders only after the signed-in session loaded in the browser, so the clock is the viewer's own.
   const now = { greeting: partOfDay(timeZone), date: new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone }).format(new Date()) };
   const canCreate = actor.capabilities?.includes('projects.write') === true;
+  // The dot field follows the theme: graphite dots and a green glow on black; paper-grey dots and deep green on light.
+  const dots = useThemed({ dark: { base: '#3a3a40', active: '#00cd6d', glow: 0.5 }, light: { base: '#d4d4ce', active: '#176e45', glow: 0.15 } });
   return <section className="home-hero" aria-labelledby="home-hero-title">
     <div className="home-hero-stage" aria-hidden="true">
-      <DotGrid className="home-hero-dots" dotSize={2.5} gap={24} baseColor="#3a3a40" activeColor="#00cd6d" proximity={140} strength={0.7}
-        shockRadius={220} shockStrength={3} glow={0.5} swell={0.7} fade={0.65} />
+      <DotGrid className="home-hero-dots" dotSize={2.5} gap={24} baseColor={dots.base} activeColor={dots.active} proximity={140} strength={0.7}
+        shockRadius={220} shockStrength={3} glow={dots.glow} swell={0.7} fade={0.65} />
       <div className="home-hero-glow" />
     </div>
     <div className="home-hero-content">

@@ -1,0 +1,233 @@
+/* Light and dark themes (owner request 2026-12-06). Dark is the default; light is opt-in per user and is switched
+   with <html data-theme="light"> (the sun/moon button beside the account, stored per user on the server and cached
+   in localStorage as eps.theme.v1). Unlayered, loaded right after the token files, so it wins over the bi :root.
+
+   Three rules keep the themes from drifting:
+   1. Rules use semantic tokens (--color-*, --surface-*, --shadow-*, --glow-*). Brand primitives (--brand-white,
+      --brand-black, --bi-ink, --bi-paper) never change: slides, exports and photos rely on them.
+   2. Every token that light changes is declared in the dark block below, which is applied to :root AND to
+      the forced-dark areas the owner chose (2026-12-06): the sign-in stage, the guest review theatre and the guest
+      pages (incl. the /m/ original-video viewer), the slide editor's canvas, and anything marked .theme-dark
+      (overlays on photos and video). They stay dark inside a light page. Tokens built from other tokens are
+      redeclared too, because a custom property resolves var() where it is declared. A forced-dark root must not set
+      --color-* tokens of its own in a layer (this unlayered block would override them): the scene slate does, so it
+      keeps its own remap instead of being listed here.
+   3. The light block changes only values, never which tokens exist. */
+
+:root, .theme-dark, .si-stage, .gv-root, .guest-shell, .se-canvas, .cast-detail-card {
+  color-scheme: dark;
+
+  --color-bg: #000000;
+  --color-surface-1: #0b0b0c;
+  --color-surface-2: #141416;
+  --color-surface-3: #1c1c1f;
+  --color-border: #26262a;
+  --color-border-strong: #3a3a40;
+  --color-overlay: rgba(0, 0, 0, 0.72);
+
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #c4c4c4;
+  --color-text-muted: #8e9094;
+  --color-text-label: #7d7f82;
+  --color-text-on-accent: #000000;
+
+  --color-accent: #00cd6d;
+  --color-accent-strong: #00b460;
+  --color-accent-deep: #176e45;
+  --color-accent-soft: rgba(0, 205, 109, 0.12);
+  --color-accent-ring: rgba(0, 205, 109, 0.55);
+  --color-accent-text: var(--color-accent);
+
+  --color-success: #00cd6d;
+  --color-warning: #f5b544;
+  --color-danger: #ff6b6b;
+  --color-info: #5aa9ff;
+  --color-success-soft: rgba(0, 205, 109, 0.14);
+  --color-warning-soft: rgba(245, 181, 68, 0.14);
+  --color-danger-soft: rgba(255, 107, 107, 0.14);
+  --color-info-soft: rgba(90, 169, 255, 0.14);
+  --color-on-danger: #000000;
+
+  /* The "selected" fill of a secondary control: white with ink text on dark, ink with white text on light. */
+  --color-inverse: #ffffff;
+  --color-on-inverse: #0b0b0c;
+  --color-on-inverse-muted: #626468;
+  --color-inverse-hover: #e8e8e4;
+
+  /* Cards and hairlines (the bi card: a soft dark gradient on dark, white with a hairline on light). */
+  --bi-card-bg: linear-gradient(180deg, #151517 0%, #0e0e10 100%);
+  --bi-card-line: #1d1d21;
+  --bi-line: #222226;
+  --bi-on-accent-muted: #04452a;
+
+  /* The navigation pill and the notch ring around its Home circle. */
+  --pill-bg: #ffffff;
+  --pill-ink: #0b0b0c;
+  --pill-hover: #e8e8e4;
+  --pill-line: transparent;
+  --pill-home-bg: #0b0b0c;
+  --pill-home-ink: #ffffff;
+
+  /* Heads of sheets, the dock and trays: ink bands on both themes would be heavy on light, so they follow the theme. */
+  --head-bg: #0b0b0c;
+  --head-glow: radial-gradient(120% 140% at 0% 0%, #1b1b1e 0%, #0b0b0c 55%);
+  --head-ink: #ffffff;
+  --head-ink-muted: rgba(255, 255, 255, 0.62);
+  --head-line: rgba(255, 255, 255, 0.1);
+
+  /* Drop shadows (overlays only) and glows. On light, glows become crisp accent rings and shadows get much softer. */
+  --shadow-1: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-2: 0 18px 44px rgba(0, 0, 0, 0.6);
+  --shadow-3: 0 28px 80px rgba(0, 0, 0, 0.8);
+  --shadow-hairline: 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --glow-accent: 0 0 28px rgba(0, 205, 109, 0.35);
+  --glow-ring: 0 0 0 3px rgba(0, 205, 109, 0.22);
+  --glow-wash: rgba(0, 205, 109, 0.16);
+  /* Dimming the UI behind sheets and dialogs (never used over photos; those keep --color-scrim). */
+  --color-scrim-ui: rgba(0, 0, 0, 0.62);
+  --dim-behind: brightness(0.72);
+  --dim-behind-soft: brightness(0.86);
+  /* Multipliers for literal shadows and glows in component files: rgb(0 0 0 / calc(.8 * var(--shadow-k))). */
+  --shadow-k: 1;
+  --glow-k: 1;
+  --glow-rgb: 0 205 109;
+
+  --elevation-1: 0 0 0 1px var(--color-border);
+  --elevation-2: 0 0 0 1px var(--color-border-strong);
+  --elevation-pop: 0 0 0 1px var(--color-border-strong), 0 16px 40px rgba(0, 0, 0, 0.6);
+  --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-accent);
+  --ui-accent-hover: #2fe08a;
+  --ui-hover-glow: 0 0 0 5px var(--color-accent-soft);
+  --ui-focus-glow: 0 0 0 4px var(--color-accent-soft);
+
+  --chart-grid: #1c1c1f; --chart-axis: #3a3a40; --chart-label: #8e9094;
+
+  /* Colours handed to canvas/WebGL effects (read with getComputedStyle by useThemeTokens). */
+  --fx-dot-base: #3a3a40;
+  --fx-dot-active: #00cd6d;
+  --fx-dot-glow: 0.7;
+  --fx-glare: #ffffff;
+  --fx-glare-blend: soft-light;
+  --fx-spark-1: #00cd6d;
+  --fx-spark-2: #7cf0b4;
+  --fx-spark-3: #ffffff;
+  --fx-sheen: #c9ffe4;
+
+  --theme-toggle-bg: #ffffff;
+  --theme-toggle-ink: #000000;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --color-bg: #f4f4f1;
+  --color-surface-1: #ffffff;
+  --color-surface-2: #fafaf8;
+  --color-surface-3: #ebebe7;
+  --color-border: #e0e0db;
+  --color-border-strong: #c6c6c0;
+  --color-overlay: rgba(18, 20, 19, 0.4);
+
+  --color-text-primary: #0b0b0c;
+  --color-text-secondary: #3d3f42;
+  --color-text-muted: #5c5e62;
+  --color-text-label: #5c5e62;
+  --color-text-on-accent: #ffffff;
+
+  --color-accent: #176e45;
+  --color-accent-strong: #0f5a37;
+  --color-accent-deep: #0f4a2f;
+  --color-accent-soft: #dff6ea;
+  --color-accent-ring: rgba(23, 110, 69, 0.45);
+  --color-accent-text: #0d5c37;
+
+  --color-success: #0d6b40;
+  --color-warning: #7a4d00;
+  --color-danger: #b42323;
+  --color-info: #1f5aa6;
+  --color-success-soft: #dff6ea;
+  --color-warning-soft: #fbefd7;
+  --color-danger-soft: #fde3e3;
+  --color-info-soft: #e3eefc;
+  --color-on-danger: #ffffff;
+
+  --color-inverse: #0b0b0c;
+  --color-on-inverse: #ffffff;
+  --color-on-inverse-muted: rgba(255, 255, 255, 0.72);
+  --color-inverse-hover: #2a2b2e;
+
+  --bi-card-bg: #ffffff;
+  --bi-card-line: #e3e3de;
+  --bi-line: #e6e6e1;
+  --bi-on-accent-muted: rgba(255, 255, 255, 0.8);
+
+  --pill-bg: #ffffff;
+  --pill-ink: #0b0b0c;
+  --pill-hover: #f0f0ec;
+  --pill-line: #dcdcd6;
+  --pill-home-bg: #0b0b0c;
+  --pill-home-ink: #ffffff;
+
+  --head-bg: #ffffff;
+  --head-glow: radial-gradient(120% 140% at 0% 0%, #f1faf5 0%, #ffffff 60%);
+  --head-ink: #0b0b0c;
+  --head-ink-muted: #5c5e62;
+  --head-line: #e6e6e1;
+
+  --shadow-1: 0 6px 18px rgba(20, 24, 22, 0.08);
+  --shadow-2: 0 14px 36px rgba(20, 24, 22, 0.12);
+  --shadow-3: 0 24px 64px rgba(20, 24, 22, 0.16);
+  --shadow-hairline: 0 0 0 1px rgba(11, 11, 12, 0.06);
+  --glow-accent: 0 0 0 1px rgba(23, 110, 69, 0.35);
+  --glow-ring: 0 0 0 3px rgba(23, 110, 69, 0.16);
+  --glow-wash: rgba(0, 180, 96, 0.1);
+  --color-scrim-ui: rgba(18, 20, 19, 0.34);
+  --dim-behind: saturate(0.85) opacity(0.7);
+  --dim-behind-soft: saturate(0.92) opacity(0.85);
+  --shadow-k: 0.26;
+  --glow-k: 0.5;
+  --glow-rgb: 23 110 69;
+
+  --elevation-1: 0 0 0 1px var(--color-border);
+  --elevation-2: 0 0 0 1px var(--color-border-strong);
+  --elevation-pop: 0 0 0 1px var(--color-border), 0 12px 32px rgba(20, 24, 22, 0.12);
+  --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-accent);
+  --ui-accent-hover: #0f5a37;
+  --ui-hover-glow: 0 0 0 4px rgba(23, 110, 69, 0.14);
+  --ui-focus-glow: 0 0 0 4px rgba(23, 110, 69, 0.14);
+
+  --chart-grid: #ebebe7; --chart-axis: #c6c6c0; --chart-label: #5c5e62;
+
+  --fx-dot-base: #d4d4ce;
+  --fx-dot-active: #176e45;
+  --fx-dot-glow: 0.25;
+  --fx-glare: #176e45;
+  --fx-glare-blend: multiply;
+  --fx-spark-1: #176e45;
+  --fx-spark-2: #00b460;
+  --fx-spark-3: #0b0b0c;
+  --fx-sheen: #00b460;
+
+  --theme-toggle-bg: #000000;
+  --theme-toggle-ink: #ffffff;
+}
+
+/* Forced-dark islands paint their own ground and text so they read as dark wherever they sit. */
+.theme-dark { color: var(--color-text-primary); }
+/* Pages that are a forced-dark area from edge to edge (sign-in, guest review) keep a black page behind them. */
+:root[data-theme="light"]:has(body .si-stage, body .gv-root, body .guest-shell) { color-scheme: dark; background: #000000; }
+:root[data-theme="light"] body:has(.si-stage, .gv-root, .guest-shell) { background: #000000; }
+
+/* While the theme switches without a view transition, nothing animates its colours (no staggered fades). */
+html[data-theme-switching] *, html[data-theme-switching] *::before, html[data-theme-switching] *::after { transition: none !important; }
+
+/* The circular reveal from the toggle (View Transitions API). Light grows out of the button (expand); going back to
+   dark, the light page sits on top and shrinks back into the button (contract), uncovering the dark page beneath. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html[data-theme-switching="expand"]::view-transition-new(root) { animation: theme-reveal 460ms cubic-bezier(0.2, 0, 0, 1) both; }
+html[data-theme-switching="contract"]::view-transition-old(root) { z-index: 1; animation: theme-reveal 460ms cubic-bezier(0.4, 0, 1, 1) reverse both; }
+html[data-theme-switching="contract"]::view-transition-new(root) { z-index: 0; }
+@keyframes theme-reveal {
+  from { clip-path: circle(0 at var(--theme-x, 100%) var(--theme-y, 0)); }
+  to { clip-path: circle(var(--theme-r, 150vmax) at var(--theme-x, 100%) var(--theme-y, 0)); }
+}

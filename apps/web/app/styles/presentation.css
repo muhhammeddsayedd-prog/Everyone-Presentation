@@ -139,8 +139,8 @@
   .saved-stage-body { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; justify-items: center; gap: var(--space-3); padding: 24px 32px 16px; outline: none; }
   .saved-stage-body:focus-visible { box-shadow: inset 0 0 0 2px var(--color-accent); }
   .saved-stage-body > * { width: min(100%, 1180px); }
-  .saved-stage-body .saved-casting-slide { box-shadow: 0 30px 70px -20px rgb(0 0 0 / .65); }
-  .saved-stage-body .ef-preview-frame { box-shadow: 0 30px 70px -20px rgb(0 0 0 / .65); }
+  .saved-stage-body .saved-casting-slide { box-shadow: 0 30px 70px -20px rgb(0 0 0 / calc(.65 * var(--shadow-k))); }
+  .saved-stage-body .ef-preview-frame { box-shadow: 0 30px 70px -20px rgb(0 0 0 / calc(.65 * var(--shadow-k))); }
   .saved-stage .notice { margin: 12px 20px 0; }
   .saved-stage-strip { flex: none; border-top: 1px solid var(--color-border); background: var(--color-surface-1); }
   .saved-stage-strip ol { display: flex; gap: 8px; overflow-x: auto; margin: 0; padding: 10px 16px 12px; list-style: none; scrollbar-width: thin; }
@@ -214,7 +214,7 @@
   /* Original introduction (saved version and guest) */
   .media-stage { position: sticky; top: var(--topbar-height); height: calc(100vh - var(--topbar-height)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; background: var(--color-bg); }
   .media-stage-body { display: grid; place-items: center; padding: 24px 40px; min-height: 0; }
-  .media-player { position: relative; width: min(100%, (100vh - 260px) * 16 / 9, 1280px); aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #000; box-shadow: 0 30px 70px -20px rgb(0 0 0 / .7); }
+  .media-player { position: relative; width: min(100%, (100vh - 260px) * 16 / 9, 1280px); aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #000; box-shadow: 0 30px 70px -20px rgb(0 0 0 / calc(.7 * var(--shadow-k))); }
   .media-player video { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; background: #000; }
   .guest-media-page { max-width: 1440px; margin: 0 auto; padding: var(--space-6) var(--space-6) var(--space-10); }
   .guest-media-head { display: grid; gap: 4px; margin-bottom: var(--space-4); }
