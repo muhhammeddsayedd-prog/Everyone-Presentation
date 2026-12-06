@@ -1,0 +1,139 @@
+import { contactSheet as drawSheet, fitImage, type EncodedImage } from './images';
+import { invalid, isLane, listAll, mapLimit, optional, personName, type JourneyContext, type Lane, type NextAction } from './context';
+
+interface Facts { name: string | null; age_or_range: string | null; stated_gender: string | null; city: string | null; languages: string[];
+  height_measurements?: string | null; skills_experience?: string | null; classification?: string | null }
+interface SearchRow { id: string; facts: Facts; tape_count?: number; portrait_photo?: { asset_id: string; thumb_asset_id: string } | null;
+  portrait_frame_asset_id?: string | null; membership?: unknown; role_fit?: { fits: boolean; failed: string[]; unknown: string[] } | null; review_status: string }
+interface Candidate { id: string; facts: Facts; review_status: string; possible_duplicate: boolean; row_version: number }
+interface Photo { id: string; position: number; cover: boolean; asset_id: string; thumb_asset_id: string }
+interface Media { id: string; available_frames: { asset_id: string; timestamp_ms: number }[]; languages?: string[]; selected_frame_asset_ids?: string[] }
+interface PoolRow { id: string; candidate_id: string; portrait_asset_id: string | null; portrait_source: 'frame' | 'photo' | null; media_selection_state: string }
+interface Assignment { id: string; slot_id: string; workspace_candidate_id: string; position: string; shortlist_included: boolean }
+interface Role { id: string; name: string; archived: boolean }
+interface Slot { id: string; label: string; archived: boolean }
+interface Picture { kind: 'photo' | 'frame'; asset_id: string }
+
+const facts = (value: Facts) => ({ name: personName(value), age: value.age_or_range ?? 'Not provided', gender: value.stated_gender ?? 'Not provided',
+  city: value.city ?? 'Not provided', languages: value.languages ?? [] });
+
+/** Search the cast library for a workspace, optionally for one role (fit reasons included). */
+export async function findPeople(ctx: JourneyContext, input: { workspace_id: string; role_id?: string; q?: string; fits_role?: boolean; limit?: number }) {
+  const limit = Math.min(Math.max(input.limit ?? 12, 1), 25);
+  const query: Record<string, unknown> = { workspace_id: input.workspace_id, limit };
+  if (input.q) query.q = input.q;
+  if (input.role_id) { query.role_id = input.role_id; if (input.fits_role === false) query.show_all = true; }
+  const rows = (await ctx.call<SearchRow[]>('search_candidates', query)).data;
+  const people = rows.map(row => ({ candidate_id: row.id, ...facts(row.facts), tapes: row.tape_count ?? 0, reviewed: row.review_status === 'reviewed',
+    has_picture: Boolean(row.portrait_photo || row.portrait_frame_asset_id),
+    ...(row.role_fit ? { role_fit: { fits: row.role_fit.fits, missing: row.role_fit.failed, unknown: row.role_fit.unknown } } : {}) }));
+  const next_actions: NextAction[] = [];
+  if (people.length) next_actions.push({ tool: 'contact_sheet', arguments: { workspace_id: input.workspace_id, candidate_ids: people.slice(0, 16).map(row => row.candidate_id) }, why: 'Compare their faces in one picture.' });
+  if (people[0]) next_actions.push({ tool: 'view_person', arguments: { candidate_id: people[0].candidate_id, workspace_id: input.workspace_id }, why: `Open ${people[0].name}'s full profile.` });
+  return { summary: `${people.length} ${people.length === 1 ? 'person' : 'people'} found${input.role_id ? ' for the role' : ''}.`, people, next_actions };
+}
+
+async function pictureOf(ctx: JourneyContext, candidateId: string, pool?: PoolRow): Promise<Picture | null> {
+  if (pool?.portrait_asset_id && pool.portrait_source) return { kind: pool.portrait_source, asset_id: pool.portrait_asset_id };
+  const photos = await optional(listAll<Photo>(ctx.call, 'list_candidate_photos', { candidate_id: candidateId }, 20));
+  const photo = photos?.find(row => row.cover) ?? photos?.[0];
+  if (photo) return { kind: 'photo', asset_id: photo.thumb_asset_id || photo.asset_id };
+  const media = await optional(listAll<Media>(ctx.call, 'get_candidate_media', { candidate_id: candidateId }, 10));
+  const frame = media?.flatMap(row => row.available_frames)[0];
+  return frame ? { kind: 'frame', asset_id: frame.asset_id } : null;
+}
+async function bytesOf(ctx: JourneyContext, picture: Picture | null): Promise<Uint8Array | null> {
+  if (!picture) return null;
+  try { return picture.kind === 'photo' ? await ctx.images.photo(picture.asset_id) : await ctx.images.media(picture.asset_id); }
+  catch { return null; }
+}
+
+/** A person's profile with their current picture as an image, plus the frames and photos that could be chosen. */
+export async function viewPerson(ctx: JourneyContext, input: { candidate_id: string; workspace_id?: string }) {
+  const [candidate, profile, photos, media, pool] = await Promise.all([
+    ctx.call<Candidate>('get_candidate', { candidate_id: input.candidate_id }).then(result => result.data),
+    optional(ctx.call<{ fields: { key: string; effective: { value: unknown; source: string } | null }[] }>('get_candidate_profile', { candidate_id: input.candidate_id }).then(result => result.data)),
+    optional(listAll<Photo>(ctx.call, 'list_candidate_photos', { candidate_id: input.candidate_id }, 20)),
+    optional(listAll<Media>(ctx.call, 'get_candidate_media', { candidate_id: input.candidate_id }, 10)),
+    input.workspace_id ? optional(listAll<PoolRow>(ctx.call, 'list_workspace_candidates', { workspace_id: input.workspace_id }, 1000)) : Promise.resolve(null),
+  ]);
+  const poolRow = pool?.find(row => row.candidate_id === input.candidate_id);
+  const picture = await pictureOf(ctx, input.candidate_id, poolRow);
+  const bytes = await bytesOf(ctx, picture);
+  const image: EncodedImage | null = bytes ? await fitImage(bytes).catch(() => null) : null;
+  // Only provided values; each with where it came from (staff, video, slate, appearance, archive).
+  const profileFields = profile ? Object.fromEntries(profile.fields.filter(field => field.effective && field.effective.value !== null
+    && !(Array.isArray(field.effective.value) && !field.effective.value.length)).map(field => [field.key, { value: field.effective!.value, source: field.effective!.source }])) : null;
+  const name = personName(candidate.facts);
+  const frames = (media ?? []).flatMap(row => row.available_frames.map(frame => ({ asset_id: frame.asset_id, candidate_media_id: row.id, timestamp_ms: frame.timestamp_ms })));
+  const next_actions: NextAction[] = [];
+  if (frames.length + (photos?.length ?? 0) > 1) next_actions.push({ tool: 'contact_sheet', arguments: { candidate_id: input.candidate_id, ...(input.workspace_id ? { workspace_id: input.workspace_id } : {}) }, why: `Compare all of ${name}'s photos and frames.` });
+  return { summary: `${name}: ${candidate.facts.age_or_range ?? 'age not provided'}, ${candidate.facts.city ?? 'city not provided'}. ${photos?.length ?? 0} photo${photos?.length === 1 ? '' : 's'}, ${frames.length} frame${frames.length === 1 ? '' : 's'}${image ? '' : ', no picture available'}.`,
+    person: { candidate_id: candidate.id, ...facts(candidate.facts), height: candidate.facts.height_measurements ?? 'Not provided', skills: candidate.facts.skills_experience ?? 'Not provided',
+      classification: candidate.facts.classification ?? 'Not provided', reviewed: candidate.review_status === 'reviewed', possible_duplicate: candidate.possible_duplicate, row_version: candidate.row_version },
+    profile: profileFields,
+    in_project: poolRow ? { workspace_candidate_id: poolRow.id, picture_chosen: poolRow.media_selection_state === 'pinned' } : null,
+    picture: picture ? { ...picture } : null,
+    photos: (photos ?? []).map(row => ({ photo_id: row.id, asset_id: row.asset_id, cover: row.cover })),
+    tapes: (media ?? []).map(row => ({ candidate_media_id: row.id, frames: row.available_frames.length, languages: row.languages ?? [] })),
+    frames: frames.slice(0, 40),
+    image: image ? { ...image, caption: `${name}${picture ? ` (${picture.kind})` : ''}` } : null,
+    next_actions };
+}
+
+/** One labelled grid image: the people in a lane (optionally one role), a list of people, or one person's photos and frames. */
+export async function contactSheet(ctx: JourneyContext, input: { workspace_id?: string; lane?: string; role_id?: string; candidate_ids?: string[]; candidate_id?: string }) {
+  const modes = [input.candidate_id, input.candidate_ids?.length, input.lane || input.role_id].filter(Boolean).length;
+  if (modes !== 1) invalid('Choose one: candidate_id (one person\'s pictures), candidate_ids (several people), or lane/role_id (people cast in the workspace).');
+  interface Entry { label: number; title: string; detail: Record<string, unknown>; picture: Picture | null }
+  let entries: Omit<Entry, 'label'>[]; let total: number; let title: string;
+  if (input.candidate_id) {
+    const [candidate, photos, media] = await Promise.all([ctx.call<Candidate>('get_candidate', { candidate_id: input.candidate_id }).then(result => result.data),
+      optional(listAll<Photo>(ctx.call, 'list_candidate_photos', { candidate_id: input.candidate_id }, 20)),
+      optional(listAll<Media>(ctx.call, 'get_candidate_media', { candidate_id: input.candidate_id }, 10))]);
+    const pictures = [...(photos ?? []).map(row => ({ title: `Photo ${row.position}${row.cover ? ' (cover)' : ''}`, detail: { kind: 'photo', photo_id: row.id, asset_id: row.asset_id },
+      picture: { kind: 'photo' as const, asset_id: row.thumb_asset_id || row.asset_id } })),
+      ...(media ?? []).flatMap(row => row.available_frames.map(frame => ({ title: `Frame at ${(frame.timestamp_ms / 1000).toFixed(1)}s`,
+        detail: { kind: 'frame', asset_id: frame.asset_id, candidate_media_id: row.id, timestamp_ms: frame.timestamp_ms }, picture: { kind: 'frame' as const, asset_id: frame.asset_id } })))];
+    total = pictures.length; entries = pictures.slice(0, 16); title = `${personName(candidate.facts)}: photos and frames`;
+  } else if (input.candidate_ids?.length) {
+    if (input.candidate_ids.length > 16) invalid('A contact sheet holds up to 16 people.');
+    const pool = input.workspace_id ? await optional(listAll<PoolRow>(ctx.call, 'list_workspace_candidates', { workspace_id: input.workspace_id }, 1000)) : null;
+    entries = await mapLimit(input.candidate_ids, 4, async id => {
+      const candidate = (await ctx.call<Candidate>('get_candidate', { candidate_id: id })).data;
+      return { title: personName(candidate.facts), detail: { candidate_id: id, age: candidate.facts.age_or_range ?? 'Not provided' },
+        picture: await pictureOf(ctx, id, pool?.find(row => row.candidate_id === id)) };
+    });
+    total = entries.length; title = 'People';
+  } else {
+    if (!input.workspace_id) invalid('A lane or role needs its workspace_id.');
+    const lane: Lane = input.lane === undefined ? 'shortlist' : isLane(input.lane) ? input.lane : invalid('lane is shortlist, selection or final.');
+    const [assignments, pool, roles] = await Promise.all([listAll<Assignment>(ctx.call, 'list_assignments', { workspace_id: input.workspace_id, output_type: lane }, 1000),
+      listAll<PoolRow>(ctx.call, 'list_workspace_candidates', { workspace_id: input.workspace_id }, 1000),
+      listAll<Role>(ctx.call, 'list_roles', { workspace_id: input.workspace_id })]);
+    const chosenRoles = roles.filter(role => !role.archived && (!input.role_id || role.id === input.role_id));
+    if (input.role_id && !chosenRoles.length) invalid('That role is not in this workspace.');
+    const slots = new Map<string, { slot: Slot; role: Role }>();
+    for (const role of chosenRoles) for (const slot of await listAll<Slot>(ctx.call, 'list_slots', { role_id: role.id })) if (!slot.archived) slots.set(slot.id, { slot, role });
+    const rows = assignments.filter(row => slots.has(row.slot_id));
+    total = rows.length;
+    entries = await mapLimit(rows.slice(0, 16), 4, async row => {
+      const poolRow = pool.find(item => item.id === row.workspace_candidate_id);
+      const candidate = poolRow ? (await ctx.call<Candidate>('get_candidate', { candidate_id: poolRow.candidate_id })).data : null;
+      const place = slots.get(row.slot_id)!;
+      return { title: candidate ? personName(candidate.facts) : 'Not provided', detail: { candidate_id: poolRow?.candidate_id ?? null, assignment_id: row.id,
+        role: place.role.name, slot: place.slot.label, position: row.position, in_selection: row.shortlist_included },
+        picture: poolRow ? await pictureOf(ctx, poolRow.candidate_id, poolRow) : null };
+    });
+    title = `${lane[0].toUpperCase()}${lane.slice(1)}${input.role_id ? `: ${chosenRoles[0].name}` : ''}`;
+  }
+  if (!entries.length) return { summary: `${title}: nobody to show.`, title, legend: [], shown: 0, total, image: null, next_actions: [] as NextAction[] };
+  const numbered: Entry[] = entries.map((entry, index) => ({ ...entry, label: index + 1 }));
+  const bytes = await mapLimit(numbered, 4, entry => bytesOf(ctx, entry.picture));
+  const image = await drawSheet(numbered.map((entry, index) => ({ label: entry.label, bytes: bytes[index] })));
+  const legend: Record<string, unknown>[] = numbered.map((entry, index) => ({ number: entry.label, title: entry.title, has_picture: Boolean(bytes[index]), ...entry.detail }));
+  const next_actions: NextAction[] = legend.filter(row => typeof row.candidate_id === 'string').slice(0, 1)
+    .map(row => ({ tool: 'view_person', arguments: { candidate_id: row.candidate_id as string, ...(input.workspace_id ? { workspace_id: input.workspace_id } : {}) }, why: `Open ${row.title}'s profile.` }));
+  return { summary: `${title}: ${legend.length} shown${total > legend.length ? ` of ${total}` : ''}. ${legend.map(row => `${row.number}. ${row.title}`).join('; ')}`,
+    title, legend, shown: legend.length, total, image: { ...image, caption: title }, next_actions };
+}

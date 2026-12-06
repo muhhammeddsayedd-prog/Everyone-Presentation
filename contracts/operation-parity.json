@@ -1189,6 +1189,57 @@
           "http_source": "apps/web/lib/project-teams-http.ts"
         }
       ]
+    },
+    {
+      "id": "journey-reads",
+      "label": "Journey reads for Claude (project status, people, contact sheets, feedback digest, job follow-up)",
+      "ui_sources": [
+        "apps/web/lib/journey-http.ts"
+      ],
+      "operations": [
+        {
+          "operation": "find_project",
+          "domain_symbol": "findProject",
+          "domain_source": "apps/web/lib/journey/projects.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        },
+        {
+          "operation": "project_status",
+          "domain_symbol": "projectStatus",
+          "domain_source": "apps/web/lib/journey/projects.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        },
+        {
+          "operation": "find_people",
+          "domain_symbol": "findPeople",
+          "domain_source": "apps/web/lib/journey/people.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        },
+        {
+          "operation": "view_person",
+          "domain_symbol": "viewPerson",
+          "domain_source": "apps/web/lib/journey/people.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        },
+        {
+          "operation": "contact_sheet",
+          "domain_symbol": "contactSheet",
+          "domain_source": "apps/web/lib/journey/people.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        },
+        {
+          "operation": "review_digest",
+          "domain_symbol": "reviewDigest",
+          "domain_source": "apps/web/lib/journey/feedback.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        },
+        {
+          "operation": "wait_for_job",
+          "domain_symbol": "waitForJob",
+          "domain_source": "apps/web/lib/journey/jobs.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {

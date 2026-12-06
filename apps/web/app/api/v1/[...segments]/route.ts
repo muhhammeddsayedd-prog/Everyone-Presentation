@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { handleJourneyRequest, isJourneyRoute } from '../../../../lib/journey-http';
+import { journeyContext } from '../../../../lib/mcp';
+import { composeServices } from '../../../../lib/compose-services';
 import { serverInfo } from '../../../../lib/server-info';
 import { DomainError, type ProjectCreate, type ListOptions, type ProjectPatch, type WorkspaceCreate, type WorkspacePatch,
   type UploadSessionCreate, type CompleteUpload, type AudiencePresetCreate, type AudiencePresetPatch } from '@eps/domain';
@@ -90,6 +93,8 @@ async function handle(request: Request, context: Context) {
     if (isInvitationLookupRoute(s)) return await handleInvitationLookup(request, s, await getInvitationLookup(), requestId);
     if (method !== 'GET') requireSameOrigin(request, true);
     const actor = (await currentActor())!;
+    // Journey reads compose other operations through the same dispatcher MCP uses (one code path, each step capability-checked).
+    if (isJourneyRoute(s)) return await handleJourneyRequest(request, s, journeyContext(actor, await composeServices(requestId), 'api'), requestId);
     if (isHomeRoute(s)) return await handleHomeRequest(request, s, actor, await getHomeService(), requestId);
     if (isOnboardingRoute(s)) return await handleOnboardingRequest(request, s, actor, await getOnboardingService(), mutation);
     if (isUserProfileRoute(s)) return await handleUserProfileRequest(request, s, actor, await getUserProfileService(), mutation);

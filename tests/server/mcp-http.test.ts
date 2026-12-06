@@ -98,7 +98,7 @@ test('official HTTP clients use signed delegation and central user RPCs with con
   const h = await harness();
   const run = async (id: string, modern: boolean, expectInvalid = false) => {
     const client = new Client({ name: 'eps-http-integration-test', version: '1.0.0' }, { versionNegotiation: { mode: modern ? { pin: '2026-07-28' } : 'legacy' } });
-    const transport = new StreamableHTTPClientTransport(new URL(resource), { requestInit: { headers: { authorization: `Bearer ${await credential(id)}` } },
+    const transport = new StreamableHTTPClientTransport(new URL(resource), { requestInit: { headers: { authorization: `Bearer ${await credential(id)}`, 'x-eps-toolset': 'full' } },
       fetch: async (input, init) => { const request = new Request(input, init); const headers = new Headers(request.headers); headers.set('host', '127.0.0.1:3000');
         const response = await h.handle(new Request(request, { headers })); assert.equal(response.headers.has('mcp-session-id'), false); return response; } });
     try {

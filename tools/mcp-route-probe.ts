@@ -25,6 +25,7 @@ const OTHER_ID = '20000000-0000-4000-8000-000000000002';
 /** A valid 1x1 PNG, enough for the photo handler to decode. */
 const PNG_1X1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 export const INPUT_OVERRIDES: Record<string, Record<string, unknown>> = {
+  contact_sheet: { candidate_ids: [ID] },
   invite_to_project: { body: { email: 'person@example.com', role: 'viewer', access_expires_at: null } },
   set_my_profile_photo: { body: { row_version: 1, image_base64: PNG_1X1 } },
   undo_slot_main: { body: { undo_event_id: OTHER_ID, slot_id: ID, expected_slot_row_version: 1, restore_assignment_positions: [{ assignment_id: OTHER_ID, position: 'main' }] } },

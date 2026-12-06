@@ -8,6 +8,7 @@
  * --budget-kb fails (exit 1) when the default toolset is larger than the budget.
  */
 import { implementedMcpTools, mcpToolsets } from '../apps/web/lib/mcp.ts';
+import { META_TOOLS } from '../apps/web/lib/mcp-meta.ts';
 
 const args = process.argv.slice(2);
 const asJson = args.includes('--json');
@@ -22,7 +23,8 @@ function measure(tools: ReturnType<typeof implementedMcpTools>) {
   return { tools: tools.length, bytes, kb: Math.round(bytes / 102.4) / 10, estimated_tokens: Math.round(bytes / BYTES_PER_TOKEN), largest };
 }
 
-const report = Object.fromEntries(mcpToolsets().map(name => [name, measure(implementedMcpTools({ toolset: name, allServices: true }))]));
+// The default toolset is what tools/list sends: the escape-hatch tools plus the journey tools.
+const report = Object.fromEntries(mcpToolsets().map(name => [name, measure([...(name === 'default' ? META_TOOLS : []), ...implementedMcpTools({ toolset: name, allServices: true })])]));
 if (asJson) console.log(JSON.stringify(report, null, 2));
 else {
   for (const [name, value] of Object.entries(report)) {

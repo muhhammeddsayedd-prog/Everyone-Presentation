@@ -3,58 +3,12 @@ import { createMcpHttpHandler, mcpProjectReadReceipt } from '../../lib/mcp-http'
 import { observeMcpAuthorizationStage, mcpAuthorizationErrorCode, type McpAuthorizationTraceOptions, type McpIdentity } from '../../lib/mcp-auth';
 import { createMcpCentralSessionCheck, readMcpServerEnvironment } from '../../lib/mcp-central-session';
 import { currentActor } from '../../lib/session';
-import type { createCentralStudio } from '@eps/central';
-import { DomainError } from '@eps/domain';
-import type { McpServices, McpToolFailed } from '../../lib/mcp';
-import { getSpecsService } from '../../lib/specs';
-import { getScenesService } from '../../lib/scenes';
-import { getJobs } from '../../lib/jobs';
+import type { McpToolFailed } from '../../lib/mcp';
+import { composeServices } from '../../lib/compose-services';
 import { failure } from '../../lib/http';
-import { getStudio } from '../../lib/studio';
-import { getCandidatesService } from '../../lib/candidates';
-import { getAppearanceService } from '../../lib/appearance';
-import { getProfileService } from '../../lib/profile';
-import { getCastingService } from '../../lib/casting';
-import { getReviewService } from '../../lib/review';
-import { getPresentationService } from '../../lib/presentation';
-import { getReviewLinkService } from '../../lib/guest';
-import { optionalSharing } from '../../lib/optional-sharing';
-import { getSettingsService } from '../../lib/settings';
-import { getHomeService } from '../../lib/home';
-import { getOnboardingService } from '../../lib/onboarding';
-import { getUserProfileService } from '../../lib/user-profile-service';
-import { getProjectTeamsService } from '../../lib/project-teams-service';
-import { getPromptMemoryService } from '../../lib/prompt-memory';
-import { getCopiesService } from '../../lib/copies';
-import { getMembersService } from '../../lib/members';
-import { getProjectFoldersService } from '../../lib/project-folders';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-/** Every factory except the studio is optional: when one cannot be built, only its own
- * tools answer FEATURE_NOT_IMPLEMENTED; discovery and every other tool keep working. */
-const OPTIONAL_FACTORIES = {
-  specs: getSpecsService, jobs: getJobs, candidates: getCandidatesService, appearance: getAppearanceService, profile: getProfileService,
-  casting: getCastingService, review: getReviewService, presentation: getPresentationService, sharing: () => optionalSharing(getReviewLinkService),
-  settings: getSettingsService, scenes: getScenesService, home: getHomeService, onboarding: getOnboardingService, promptMemory: getPromptMemoryService,
-  userProfile: getUserProfileService, copies: getCopiesService, members: getMembersService, folders: getProjectFoldersService, teams: getProjectTeamsService,
-} as const;
-
-async function services(traceId: string): Promise<McpServices> {
-  // All factories read the current Next request's same user bearer/session.
-  // The transport verifies their central principal against its authenticated actor.
-  const studio = await getStudio() as Awaited<ReturnType<typeof createCentralStudio>>;
-  const names = Object.keys(OPTIONAL_FACTORIES) as (keyof typeof OPTIONAL_FACTORIES)[];
-  const settled = await Promise.allSettled(names.map(name => OPTIONAL_FACTORIES[name]()));
-  const composed: Record<string, unknown> = { studio };
-  settled.forEach((result, index) => {
-    if (result.status === 'fulfilled') { if (result.value !== undefined) composed[names[index]] = result.value; return; }
-    const code = result.reason instanceof DomainError ? result.reason.code : 'UNAVAILABLE';
-    console.error('EPS MCP service unavailable', JSON.stringify({ event: 'eps.mcp.service_unavailable', trace_id: traceId, service: names[index], code }));
-  });
-  return composed as unknown as McpServices;
-}
 
 function principalHash(identity: McpIdentity | null) {
   return identity ? createHash('sha256').update(identity.principalId, 'utf8').digest('hex').slice(0, 16) : null;
@@ -72,9 +26,9 @@ function mcpHandler(): Handler {
   handler = createMcpHttpHandler({ config, runtime: runtimeConfig,
     verifiedTokenLog: value => console.info('EPS MCP verified token', JSON.stringify(value)),
     ...(config.mode === 'oauth' && central ? { checkSession: createMcpCentralSessionCheck(central, config.resourceUrl) } : {}),
-    localContext: async request => ({ actor: (await currentActor())!, services: await services(traceOf(request)) }),
+    localContext: async request => ({ actor: (await currentActor())!, services: await composeServices(traceOf(request)) }),
     // OAuth never invokes currentActor or obtains identity through a browser fallback.
-    oauthContext: async request => services(traceOf(request)),
+    oauthContext: async request => composeServices(traceOf(request)),
     onToolCompleted: (identity, event) => {
       const receipt = mcpProjectReadReceipt(identity, event);
       if (receipt) console.info('EPS MCP read receipt', JSON.stringify(receipt));

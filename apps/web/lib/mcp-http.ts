@@ -1,6 +1,6 @@
 import { createMcpHandler, type AuthInfo } from '@modelcontextprotocol/server';
 import { DomainError, type Actor } from '@eps/domain';
-import { createStudioMcpServer, requireLocalMcpRequest, type McpServices, type McpToolCompleted, type McpToolFailed } from './mcp.ts';
+import { createStudioMcpServer, defaultToolset, requireLocalMcpRequest, type McpServices, type McpToolCompleted, type McpToolFailed } from './mcp.ts';
 import { createMcpResourceGate, loadMcpAuthorizationMetadata, mcpMetadataResponse, verifiedMcpIdentity,
   observeMcpAuthorizationStage, mcpAuthorizationErrorCode, type McpAuthorizationTraceOptions, type McpIdentity, type McpSessionCheck, type McpVerifiedTokenLog } from './mcp-auth.ts';
 import type { McpAuthConfig } from './mcp-auth-config.ts';
@@ -117,6 +117,8 @@ export function createMcpHttpHandler(dependencies: McpHttpDependencies) {
       const handler = createMcpHandler(context => {
         if (authInfo && context.authInfo !== authInfo) throw new DomainError('AUTH_REQUIRED', 'The request delegation was not preserved.', 401);
         return createStudioMcpServer(actor, services, { ...(allowedCapabilities ? { allowedCapabilities } : {}), currentCapabilities: current,
+          // Claude Code and power users can ask for every tool; claude.ai gets the small default.
+          toolset: request.headers.get('x-eps-toolset')?.toLowerCase() === 'full' ? 'full' : defaultToolset(),
           ...(onToolCompleted ? { onToolCompleted } : {}),
           ...(dependencies.onToolFailed ? { onToolFailed: (event: McpToolFailed) => dependencies.onToolFailed!(identity, { ...event, trace_id: authorizationTrace?.traceId ?? null }) } : {}) });
       }, { legacy: 'stateless', responseMode: 'auto', maxRequestBodySize: MCP_MAX_REQUEST_BYTES,

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "3bc46bc759f18e6dc8c3397565bbd226e4f43846f162caedb8fef0ad25c830e3",
+  "x-source-sha256": "ba47e66143f3d548a6746bf912a29f69a259f89f4d815359c9e03d52ee2bc09f",
   "$defs": {
     "Id": {
       "type": "string",
@@ -15524,6 +15524,416 @@
         "contract",
         "schema",
         "tool_counts"
+      ]
+    },
+    "NextAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tool",
+        "arguments",
+        "why"
+      ],
+      "properties": {
+        "tool": {
+          "type": "string"
+        },
+        "arguments": {
+          "type": "object"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "description": "A suggested next call. Arguments are ready to send; add text or keys the why mentions."
+    },
+    "JourneyImage": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "mime_type",
+        "width",
+        "height",
+        "bytes",
+        "caption"
+      ],
+      "properties": {
+        "mime_type": {
+          "type": "string",
+          "enum": [
+            "image/jpeg"
+          ]
+        },
+        "base64": {
+          "type": "string",
+          "description": "Image bytes over HTTP. MCP sends the image as an image content block instead."
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "caption": {
+          "type": "string"
+        }
+      }
+    },
+    "FindProjectResult": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "summary": {
+          "type": "string",
+          "description": "One or two sentences for the person you are helping."
+        },
+        "next_actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NextAction"
+          }
+        },
+        "projects": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "required": [
+        "summary",
+        "next_actions",
+        "projects"
+      ]
+    },
+    "ProjectStatusResult": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "summary": {
+          "type": "string",
+          "description": "One or two sentences for the person you are helping."
+        },
+        "next_actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NextAction"
+          }
+        },
+        "project": {
+          "type": "object"
+        },
+        "workspace": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "counts": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lanes": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "active_jobs": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "required": [
+        "summary",
+        "next_actions",
+        "project",
+        "workspace",
+        "roles",
+        "lanes",
+        "active_jobs"
+      ]
+    },
+    "FindPeopleResult": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "summary": {
+          "type": "string",
+          "description": "One or two sentences for the person you are helping."
+        },
+        "next_actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NextAction"
+          }
+        },
+        "people": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "required": [
+        "summary",
+        "next_actions",
+        "people"
+      ]
+    },
+    "ViewPersonResult": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "summary": {
+          "type": "string",
+          "description": "One or two sentences for the person you are helping."
+        },
+        "next_actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NextAction"
+          }
+        },
+        "person": {
+          "type": "object"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "in_project": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "picture": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "photos": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "tapes": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "image": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JourneyImage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "summary",
+        "next_actions",
+        "person",
+        "photos",
+        "frames",
+        "image"
+      ]
+    },
+    "ContactSheetResult": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "summary": {
+          "type": "string",
+          "description": "One or two sentences for the person you are helping."
+        },
+        "next_actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NextAction"
+          }
+        },
+        "title": {
+          "type": "string"
+        },
+        "legend": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "shown": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "image": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JourneyImage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "summary",
+        "next_actions",
+        "title",
+        "legend",
+        "shown",
+        "total",
+        "image"
+      ]
+    },
+    "ReviewDigestResult": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "summary": {
+          "type": "string",
+          "description": "One or two sentences for the person you are helping."
+        },
+        "next_actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NextAction"
+          }
+        },
+        "lanes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "shortlist",
+              "selection",
+              "final"
+            ]
+          }
+        },
+        "series_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "totals": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "people": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "more_people": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "summary",
+        "next_actions",
+        "lanes",
+        "people"
+      ]
+    },
+    "WaitForJobResult": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "summary": {
+          "type": "string",
+          "description": "One or two sentences for the person you are helping."
+        },
+        "next_actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NextAction"
+          }
+        },
+        "job": {
+          "type": "object"
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "summary",
+        "next_actions",
+        "job",
+        "outcome"
       ]
     }
   }
