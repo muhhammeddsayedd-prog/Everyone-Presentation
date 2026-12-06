@@ -199,7 +199,7 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
       footer={<button type="button" className="button button-primary" onClick={() => setMembers(false)}>Done</button>}>
       <ProjectMembers projectId={project.id} />
     </Modal>}
-    {downloading && <DownloadDialog seriesId={series?.id ?? null} title={LANE_TITLE[lane]} onClose={() => setDownloading(false)} onDownloaded={() => { setDownloads(value => value + 1); draft?.refresh(); }}
+    {downloading && <DownloadDialog scope={`${workspaceId}:${lane}`} seriesId={series?.id ?? null} title={LANE_TITLE[lane]} onClose={() => setDownloading(false)} onDownloaded={() => { setDownloads(value => value + 1); draft?.refresh(); }}
       ensureSeries={async () => { let id: string | null = null; const ok = await commands.run({ label: 'Prepare download', done: 'Ready to package.',
         run: async send => { id = (await ensureLaneSeries(send, workspaceId, lane, null)).id; } }); if (ok) draft?.refresh(); return id; }} />}
     <SheetHost render={renderSheet} />

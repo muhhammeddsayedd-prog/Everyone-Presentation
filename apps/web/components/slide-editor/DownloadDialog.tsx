@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { api, ApiError, errorMessage } from '../api';
 import { Icon } from '../Icon';
 import { Modal } from '../ui/Overlay';
+import { useToast, type ToastInput } from '../ui/Toast';
 import type { DownloadFormat } from '../../../../packages/domain/src/download-filename';
 
 /** What the package endpoint answers (apps/web/lib/package-http.ts). */
@@ -11,7 +12,7 @@ interface PackageStatus {
   state: 'measuring' | 'rendering' | 'ready' | 'blocked' | 'failed'; format: DownloadFormat; version_id: string | null; version_no: number | null; job_id: string | null;
   download: { content_url: string; filename: string } | null; blocking: { code: string; message: string; entity_id: string | null }[];
 }
-type Phase = { kind: 'choose' } | { kind: 'working'; label: string } | { kind: 'done'; filename: string } | { kind: 'blocked'; items: PackageStatus['blocking'] } | { kind: 'error'; message: string; maybeRunning: boolean };
+type Phase = { kind: 'working'; label: string } | { kind: 'done'; filename: string } | { kind: 'blocked'; items: PackageStatus['blocking'] } | { kind: 'error'; message: string; maybeRunning: boolean };
 export const FORMATS: { format: DownloadFormat; title: string; description: string; extension: string; logo: string }[] = [
   { format: 'pdf', title: 'PDF', description: 'All pages, as guests see them', extension: '.pdf', logo: '/brand/formats/pdf.png' },
   { format: 'pptx', title: 'PowerPoint', description: 'Editable slides', extension: '.pptx', logo: '/brand/formats/powerpoint.png' },
@@ -74,31 +75,84 @@ export async function packageAndDownload(seriesId: string, format: DownloadForma
   throw new Error('The presentation kept changing while it was being packaged. Try again.');
 }
 
-/** Download (cycle 12): choose PDF, PowerPoint or Keynote; the current draft is packaged and saved as a file. */
-export function DownloadDialog({ seriesId, title, ensureSeries, onClose, onDownloaded }: { seriesId: string | null; title: string; ensureSeries: () => Promise<string | null>; onClose: () => void; onDownloaded: () => void }) {
-  const [phase, setPhase] = useState<Phase>({ kind: 'choose' }); const [active, setActive] = useState<DownloadFormat | null>(null); const controller = useRef<AbortController | null>(null);
-  useEffect(() => () => controller.current?.abort(), []);
-  async function start(format: DownloadFormat) {
-    controller.current?.abort(); const own = new AbortController(); controller.current = own;
-    setActive(format); setPhase({ kind: 'working', label: 'Preparing…' });
+/* Background downloads (2026-12-06): a download belongs to the page, not to the dialog. Closing the dialog leaves it
+   running; the browser saves the file when it is ready and a toast says so. Reopening the dialog shows what is still running. */
+export interface DownloadJob { key: string; scope: string; format: DownloadFormat; label: string; state: Phase; startedAt: number; finishedAt: number | null }
+const jobs = new Map<string, DownloadJob>(); const listeners = new Set<() => void>(); const watchers = new Map<string, number>();
+let snapshot: DownloadJob[] = []; const NONE: DownloadJob[] = [];
+function emit() { snapshot = [...jobs.values()]; listeners.forEach(listener => listener()); }
+function subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
+const running = () => [...jobs.values()].some(job => job.state.kind === 'working');
+function warnBeforeLeaving(event: BeforeUnloadEvent) { if (running()) { event.preventDefault(); event.returnValue = ''; } }
+function watch(scope: string) { watchers.set(scope, (watchers.get(scope) ?? 0) + 1); return () => { const n = (watchers.get(scope) ?? 1) - 1; if (n > 0) watchers.set(scope, n); else watchers.delete(scope); }; }
+
+/** What the toast says when a download finishes while nobody is looking at the dialog. */
+function outcomeToast(job: DownloadJob): ToastInput {
+  const state = job.state;
+  if (state.kind === 'done') return { message: `${job.label} downloaded — ${state.filename} is in your browser's downloads.`, timeout: 8000 };
+  if (state.kind === 'blocked') return { tone: 'error', timeout: 12000, message: `${job.label} could not be made: ${state.items[0]?.message ?? 'something on the slides needs fixing'}${state.items.length > 1 ? ` (+${state.items.length - 1} more)` : ''} These are marked on the slides.` };
+  return { tone: 'error', timeout: 12000, message: `${job.label} download failed: ${state.kind === 'error' ? state.message : 'try again'}${state.kind === 'error' && state.maybeRunning ? ' It may still be running; trying again never renders twice.' : ''}` };
+}
+
+/** Start (or keep) one background download per lane and format. It is never cancelled by closing the dialog. */
+export function startDownload(input: { scope: string; format: DownloadFormat; seriesId: string | null; ensureSeries: () => Promise<string | null>; notify: (toast: ToastInput) => void; onDownloaded: () => void }) {
+  const key = `${input.scope}:${input.format}`;
+  if (jobs.get(key)?.state.kind === 'working') return;
+  const label = FORMATS.find(item => item.format === input.format)?.title ?? input.format;
+  let job: DownloadJob = { key, scope: input.scope, format: input.format, label, state: { kind: 'working', label: 'Preparing…' }, startedAt: Date.now(), finishedAt: null };
+  const update = (state: Phase, finished = false) => { job = { ...job, state, finishedAt: finished ? Date.now() : null }; jobs.set(key, job); emit(); };
+  jobs.delete(key); jobs.set(key, job); emit();
+  if (typeof window !== 'undefined') window.addEventListener('beforeunload', warnBeforeLeaving);
+  void (async () => {
     try {
-      const id = seriesId ?? await ensureSeries(); if (!id) { setPhase({ kind: 'error', message: 'This presentation could not be prepared for download.', maybeRunning: false }); return; }
-      const result = await packageAndDownload(id, format, own.signal, label => setPhase({ kind: 'working', label }));
-      if (result.state === 'blocked') setPhase({ kind: 'blocked', items: result.blocking });
-      else if (result.state === 'failed') setPhase({ kind: 'error', message: result.blocking[0]?.message ?? 'The presentation could not be packaged.', maybeRunning: false });
-      else { setPhase({ kind: 'done', filename: result.download?.filename ?? '' }); onDownloaded(); }
+      const id = input.seriesId ?? await input.ensureSeries();
+      if (!id) { update({ kind: 'error', message: 'This presentation could not be prepared for download.', maybeRunning: false }, true); return; }
+      const result = await packageAndDownload(id, input.format, new AbortController().signal, label => update({ kind: 'working', label }));
+      if (result.state === 'blocked') update({ kind: 'blocked', items: result.blocking }, true);
+      else if (result.state === 'failed') update({ kind: 'error', message: result.blocking[0]?.message ?? 'The presentation could not be packaged.', maybeRunning: false }, true);
+      else { update({ kind: 'done', filename: result.download?.filename ?? '' }, true); input.onDownloaded(); }
     } catch (reason) {
-      if (own.signal.aborted) return;
-      setPhase({ kind: 'error', message: errorMessage(reason), maybeRunning: maybeStillRunning(reason) });
+      update({ kind: 'error', message: errorMessage(reason), maybeRunning: maybeStillRunning(reason) }, true);
+    } finally {
+      if (!running() && typeof window !== 'undefined') window.removeEventListener('beforeunload', warnBeforeLeaving);
+      if (!watchers.has(input.scope)) input.notify(outcomeToast(job));
     }
-  }
-  const busy = phase.kind === 'working';
-  return <Modal title={`Download · ${title}`} description="Choose a format. The file shows the presentation as it is now." onClose={() => { controller.current?.abort(); onClose(); }}
-    footer={<button type="button" className="button" onClick={() => { controller.current?.abort(); onClose(); }}>{phase.kind === 'done' ? 'Done' : 'Close'}</button>}>
-    <div className="download-formats" role="group" aria-label="Format" data-busy={busy || undefined}>
+  })();
+}
+
+/** The lane's downloads that are running, or that finished while this dialog was open. */
+function useDownloads(scope: string, since: number) {
+  const all = useSyncExternalStore(subscribe, () => snapshot, () => NONE);
+  return useMemo(() => all.filter(job => job.scope === scope && (job.state.kind === 'working' || (job.finishedAt ?? 0) >= since)).sort((a, b) => a.startedAt - b.startedAt), [all, scope, since]);
+}
+
+function JobStatus({ job, named }: { job: DownloadJob; named: boolean }) {
+  const name = named ? `${job.label} · ` : ''; const state = job.state;
+  if (state.kind === 'working') return <p><span className="download-spinner" aria-hidden="true" /> {name}{state.label}</p>;
+  if (state.kind === 'done') return <p><Icon name="check" /> {name}Downloaded {state.filename}.</p>;
+  if (state.kind === 'blocked') return <div className="notice notice-error"><p><b>{name}Fix these first:</b></p><ul>{state.items.map((item, n) => <li key={`${item.code}:${n}`}>{item.message}</li>)}</ul>
+    <p className="small">These are also marked on the slides.</p></div>;
+  return <div className="notice notice-error"><p>{name}{state.message}</p>{state.maybeRunning && <p className="small">It may still be running. Try again: the same draft is never rendered twice.</p>}</div>;
+}
+
+/** Download (cycle 12): choose PDF, PowerPoint or Keynote; the current draft is packaged and saved as a file in the background. */
+export function DownloadDialog({ scope, seriesId, title, ensureSeries, onClose, onDownloaded }: { scope: string; seriesId: string | null; title: string; ensureSeries: () => Promise<string | null>; onClose: () => void; onDownloaded: () => void }) {
+  const notify = useToast(); const [openedAt] = useState(() => Date.now());
+  useEffect(() => watch(scope), [scope]);
+  const visible = useDownloads(scope, openedAt);
+  const working = visible.filter(job => job.state.kind === 'working');
+  const close = () => {
+    if (working.length) notify({ message: `${working.map(job => job.label).join(' and ')} ${working.length > 1 ? 'keep' : 'keeps'} downloading in the background. You will be told when ${working.length > 1 ? 'they are' : 'it is'} ready.`, timeout: 6000 });
+    onClose();
+  };
+  return <Modal title={`Download · ${title}`} description="Choose a format. The file shows the presentation as it is now." onClose={close}
+    footer={<button type="button" className="button" onClick={close}>{visible.length && !working.length && visible.every(job => job.state.kind === 'done') ? 'Done' : 'Close'}</button>}>
+    <div className="download-formats" role="group" aria-label="Format">
       {FORMATS.map(item => {
-        const mine = active === item.format; const state = mine && busy ? 'working' : mine && phase.kind === 'done' ? 'done' : mine && (phase.kind === 'blocked' || phase.kind === 'error') ? 'problem' : undefined;
-        return <button key={item.format} type="button" className={`download-format download-format-${item.format}`} data-state={state} disabled={busy} onClick={() => void start(item.format)}>
+        const job = visible.find(entry => entry.format === item.format); const kind = job?.state.kind;
+        const state = kind === 'working' ? 'working' : kind === 'done' ? 'done' : kind === 'blocked' || kind === 'error' ? 'problem' : undefined;
+        return <button key={item.format} type="button" className={`download-format download-format-${item.format}`} data-state={state} disabled={state === 'working'}
+          onClick={() => startDownload({ scope, format: item.format, seriesId, ensureSeries, notify, onDownloaded })}>
           <span className="download-format-title"><b>{item.title}</b><span className="download-format-description">{item.description}</span></span>
           <span className="download-format-logo" aria-hidden="true"><img src={item.logo} alt="" width={56} height={56} draggable={false} /></span>
           <span className="download-format-foot" aria-hidden="true"><span className="download-format-ext">{item.extension}</span>
@@ -107,11 +161,8 @@ export function DownloadDialog({ seriesId, title, ensureSeries, onClose, onDownl
       })}
     </div>
     <div className="download-status" role="status" aria-live="polite">
-      {phase.kind === 'working' && <p><span className="download-spinner" aria-hidden="true" /> {phase.label}</p>}
-      {phase.kind === 'done' && <p><Icon name="check" /> Downloaded {phase.filename}.</p>}
-      {phase.kind === 'blocked' && <div className="notice notice-error"><p><b>Fix these first:</b></p><ul>{phase.items.map((item, n) => <li key={`${item.code}:${n}`}>{item.message}</li>)}</ul>
-        <p className="small">These are also marked on the slides.</p></div>}
-      {phase.kind === 'error' && <div className="notice notice-error"><p>{phase.message}</p>{phase.maybeRunning && <p className="small">It may still be running. Try again: the same draft is never rendered twice.</p>}</div>}
+      {visible.map(job => <JobStatus key={job.key} job={job} named={visible.length > 1} />)}
+      {working.length > 0 && <p className="download-background-hint">You can close this window. The download keeps going and you will be told when it is ready.</p>}
     </div>
   </Modal>;
 }

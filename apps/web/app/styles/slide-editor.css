@@ -1091,9 +1091,8 @@
 .download-format:hover:not(:disabled) .download-format-logo, .download-format:focus-visible .download-format-logo { transform: translateY(-2px) rotate(-4deg) scale(1.04); }
 .download-format:hover:not(:disabled) .download-format-go, .download-format:focus-visible .download-format-go { background: var(--brand-white, #fff); border-color: var(--brand-white, #fff); color: var(--bi-ink, #0a0a0a); transform: translateY(1px); }
 .download-format:active:not(:disabled) { transform: translateY(-1px) scale(0.99); }
-/* While one tile packages: the others step back, the chosen one keeps its glow and a light circles its edge. */
-.download-formats[data-busy] .download-format { cursor: progress; }
-.download-formats[data-busy] .download-format:not([data-state]) { opacity: 0.4; }
+/* While a tile packages (in the background, so other formats stay available) it keeps its glow and a light circles its edge. */
+.download-format[data-state="working"] { cursor: progress; }
 .download-format[data-state] { border-color: rgba(var(--tint), 0.55); }
 .download-format[data-state]::before { opacity: 1; transform: scale(1); }
 .download-format[data-state="working"]::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; padding: 1px; pointer-events: none;
@@ -1112,6 +1111,8 @@
 .download-status > p { display: flex; align-items: center; gap: 10px; color: var(--color-text-secondary); font-size: 14px; }
 .download-status > p .icon, .download-status > p svg { width: 16px; height: 16px; color: var(--color-accent); }
 .download-status ul { margin: 8px 0 0; padding-inline-start: 1.2em; }
+.download-status { display: grid; gap: 8px; }
+.download-status > p.download-background-hint { font-size: 12.5px; color: var(--color-text-muted); }
 @media (max-width: 560px) {
   .download-formats { grid-template-columns: 1fr; }
   .download-format { grid-template-columns: auto 1fr auto; grid-template-rows: auto; align-items: center; min-height: 0; padding: 12px 14px; }
