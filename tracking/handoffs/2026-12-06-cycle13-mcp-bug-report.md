@@ -44,3 +44,10 @@ Production web unchanged (dpl_JBRGSrCn line) — the claude.ai connector on prod
 1. Free space on D: and restart Docker Desktop, then release the worker (native + daemon rebuild: packages/domain changed) — this is what fixes EPS-01.
 2. Signed-in retest on staging/slides through a connector to that host: EPS-02/06/07/09/10, export (after worker).
 3. Owner: production web deploy after retests; review the duplicate list; delete/archive the test projects.
+
+## 2026-12-06 16:45 UTC — breakdown stuck behind the cast rescan (m62)
+- Report: cast breakdown upload sat at "The reading service is busy" (12%). Cause: `eps.claim_job_outbox` was strictly oldest-first; the cast-audit rescan had ~380 candidate_scan jobs queued (356 dispatches ahead of specs job 03fff9cb, each scan stage re-queued at the back). Worker healthy (2 loops).
+- Fix m62 `20261206231000_m62_interactive_jobs_first.sql`: bulk kinds (candidate_scan, frame_extract, candidate_appearance, portrait_framing) are offered after every other ready dispatch; order within a group unchanged. md5-pinned, owner/ACL re-checked. Dry run on live (rolled back) OK; owner approved; applied with owner tool step `c13_m62` (tool backup `.bak-2026-12-06-m62`). Live history 106, latest 20261206231000.
+- Result: job 03fff9cb went queued → extract_specs → succeeded (apply_specs) within ~2 min of applying.
+- Owner then asked to stop the rescan: all 379 remaining candidate_scan jobs cancelled through `public.eps_cancel_job` acting as their requester (reason "Owner stopped the cast rescan 2026-12-06"). Earlier finished scans and filled facts unchanged. No web/worker deploy needed (DB-only change).
+- Test: tests/server/claim-interactive-first.test.ts (2) + worker-role-public-grants (2): 4/4 pass.
