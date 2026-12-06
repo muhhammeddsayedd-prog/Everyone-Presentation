@@ -644,3 +644,8 @@ Owner spec pasted 2026-12-05 (after the post-build audit); plan approved the sam
 - Production is promoted from the 2026-11-04 build to the cycle 13 line (folder-invite plus MCP phase 0/1), as approved by the owner ("all of it").
 - m52 was applied after m54, out of version order. Deploy parity therefore asks the database which required versions are missing (m55 `eps_schema_level`) rather than comparing "latest".
 - Finding: MCP clients cache a tool's outputSchema. A top-level `additionalProperties: false` turns an additive field (here the `server` block of get_capabilities) into a client-side validation error until the client re-lists tools. Journey tools (phase 3) therefore allow additive fields in their output envelopes, and contract changes to existing tools are listed in release notes so connectors can be refreshed.
+
+## 2026-12-06 Cycle 13 — MCP journey layer, phase 2
+- claude.ai, Desktop and mobile connect through one pre-registered public PKCE client (`b5c75c25…`, redirect `https://claude.ai/api/mcp/auth_callback`), which the org owner adds in Claude's organization connector settings. No dynamic registration for Studio.
+- Consent accepts exactly `openid` or `openid offline_access`, so Claude can keep a refreshable connection. `openid` stays mandatory in every token and session check.
+- Accounts without any Studio capability are refused at consent with a clear message, instead of at every MCP call.
