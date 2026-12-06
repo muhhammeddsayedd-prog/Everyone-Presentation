@@ -8,6 +8,7 @@ import { plannedPresentation, presentationTypeLabel } from '../project-presentat
 import type { FolderItem, ProjectGroup } from './folder-api';
 import { Highlight, presentationPapers, ProjectFolder, type FolderPaper } from './ProjectFolder';
 import type { ProjectDensity } from './project-view-prefs';
+import { useProjectTeam } from './project-teams';
 
 export function folderStatus(item: FolderItem): string {
   return plannedPresentation(item.presentation_type) ? 'Planned module' : item.casting_workspace_id ? 'Casting in progress' : 'Casting not started';
@@ -49,6 +50,7 @@ function StatusBadge({ item }: { item: FolderItem }) {
 export function FolderCard(props: FolderCardProps) {
   const { item, newest, search, term, chosen, onKey, drag, place } = props;
   const papers = presentationPapers(item.presentations, item.id, item.casting_workspace_id);
+  const team = useProjectTeam(item.id);
   return <div className="fc" data-search={search.state} data-chosen={chosen || undefined} data-pinned={item.folder.pinned || undefined} data-drop={drag?.side ?? undefined}
     data-dragging={drag?.dragging || undefined} draggable={Boolean(drag) || undefined} onDragStart={drag?.onDragStart} onDragEnd={drag?.onDragEnd} onDragOver={drag?.onDragOver}
     onDrop={drag?.onDrop} {...pointer(props)}>
@@ -58,7 +60,7 @@ export function FolderCard(props: FolderCardProps) {
     {chosen && <span className="fc-check" aria-hidden="true"><Icon name="check" /></span>}
     <ProjectFolder name={item.name} tab={item.name} client={item.client_name} status={folderStatus(item)} count={paperCount(item.presentation_count)}
       color={folderColor(item, newest)} papers={papers} total={item.presentation_count} search={search.state} hits={search.papers} term={term}
-      onOpen={() => undefined} onKeyDown={onKey} selected={chosen} openLabel={`Show details for ${item.name}`} logo={item.client_id ? item.client_logo_asset_id : null} />
+      onOpen={() => undefined} onKeyDown={onKey} selected={chosen} openLabel={`Show details for ${item.name}`} logo={item.client_id ? item.client_logo_asset_id : null} team={team} />
   </div>;
 }
 

@@ -14,7 +14,7 @@ import { exampleFor } from './mcp-schema-example.ts';
 
 export const PROBE_CODE = 'PROBE_SERVICE_REACHED';
 const SERVICE_NAMES = ['specs', 'jobs', 'candidates', 'casting', 'review', 'presentation', 'sharing', 'settings', 'scenes', 'appearance',
-  'profile', 'home', 'onboarding', 'userProfile', 'promptMemory', 'copies', 'members', 'folders'] as const;
+  'profile', 'home', 'onboarding', 'userProfile', 'promptMemory', 'copies', 'members', 'folders', 'teams'] as const;
 
 /** Tools whose handler answers from static data without calling a service. */
 export const ANSWERED_WITHOUT_SERVICE = new Set(['list_candidate_profile_fields', 'get_capabilities']);

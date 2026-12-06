@@ -668,3 +668,73 @@ Owner report: the minimized panels button only showed on some pages. Cause: the 
   - Slides `dpl_GdeA9ZEbiRFJp2CaBYu2pWFwySGS` (pilot-e314f2tcb), rollback pilot-mxrw0z29l.
   - Staging `dpl_DTSaKWeUPgCrnMdmMYCMoMqFrn3H` (pilot-myphhnd6u), rollback pilot-l92igfdsq.
   - Signed-in check pending.
+
+## Project team on the folders + view-only profiles (2026-12-06)
+
+- **Owner request:** show the project's team on the Projects page folders. Hovering a photo shows the name; clicking opens that person's profile, view only.
+- **Owner decisions:**
+  - the folder front keeps everything (status, name, client, count);
+  - the faces are a column of at most two circles on the right edge of the flap;
+  - two people or fewer: each face; more: the creator and a "+N" circle;
+  - the team is the creator plus invited members, leaving out accounts auto-enrolled through @everyone.film;
+  - the profile shows everything, contacts (email, phone) included.
+- **m53** `20261206170000_m53_project_teams.sql` (additive, owner role `eps_team_view_owner`):
+  - `eps_list_project_teams(uuid[])`: 1–100 projects the caller is an active member of; creator first; at most 50 members listed; `total`;
+  - `eps_get_person_profile(uuid)` and `eps_get_person_profile_photo(uuid)`: readable when the caller shares an active project with the person or both are org members; otherwise `PERSON_NOT_FOUND`;
+  - an isolated, postgres-owned Auth lookup `eps.team_auth_users`.
+  - Replica test `tests/db/cycle13/m53-project-teams.sql`: 30/30, with and without m52. A second run is refused.
+- **API/MCP:**
+  - `GET /project-teams?project_ids=` (`list_project_teams`);
+  - `GET /people/{id}/profile` (`get_person_profile`);
+  - `GET /people/{id}/profile/photo` (image, not a tool). Before m53 these answer 503 and the folders show no faces.
+  - New response shapes only, so no contract gate is needed. Catalog: 153 tools; parity PASS.
+- **UI:**
+  - `FolderTeam` is a sibling of the flap, with its box and tilt, so the links never sit inside the flap button.
+  - One batched read serves every folder on the page (kept 1 minute).
+  - "+N" opens a portalled list of the others.
+  - The new `/people/{id}` page (`PersonProfileView`) has a link to Edit your profile on your own page.
+  - The overview hero folder shows the team too.
+  - Client code imports `@eps/domain/project-teams` (the barrel pulls Node modules into the browser bundle).
+- **Tests:**
+  - typecheck clean;
+  - unit 730/731 (the known auth-sign-in failure);
+  - contracts 13/13;
+  - e2e: project-folder-team 4/4, projects-folders 7/7, project-overview-start 8/8.
+- **Not released:** m53 is not applied live; nothing is deployed. Branch `cycle13/folder-team` (worktree EPS-c13-team).
+- **Released 2026-12-06** (owner: "Apply the m53 live, with all backup and dry run, and deploy"):
+  - **Dry run on live** (`dryrun-m53.mjs`, rolled back):
+    - live was at history 95, latest 20261206150000;
+    - the worker kept its 12 functions;
+    - 6 new policies, all for `eps_team_view_owner`;
+    - authenticated can execute the 3 public functions; anon and the internal lookups are closed;
+    - an anonymous call is refused with `AUTH_REQUIRED`.
+  - **Applied** with owner tool step `c13_m53` (backup `apply-migration.mjs.bak-2026-12-06-m53`, sha 2987a131…). History is **96**, latest **20261206170000**. Post-check: worker 12, anon closed.
+  - **m52 (prompt memory) is still not live.** Its timestamp 20261206160000 is now older than the latest, so its step needs `previous: '20261206170000'`.
+  - **Deploy:** the cast profile redesign (`cycle13/profile-design` 2c7edd23) went live on both sites during this release, so it was merged in first (merge 50091bb2). Built from 50091bb2 (receipt 2026-12-06T05-46-14-663Z-3394a4fc):
+    - slides `dpl_8i6kD2UBt6Ry94gRNj3G1Adg3M7C` (pilot-dxytp4bia), rollback pilot-lc778iwc9;
+    - staging `dpl_Gk2kXxsRpDRYserFCYEH2ft4QEMe` (pilot-bfmrtxm5s), rollback pilot-ogd34cr7g.
+  - **Smoke, signed out, both sites:**
+    - `/` 307;
+    - `/projects`, `/people/{id}`, `/profile` and `/api/session` 200;
+    - `/api/v1/project-teams` and `/api/v1/people/{id}/profile` 401.
+  - **Signed-in check pending.**
+  - **Note:** after the merge, `tsc` reports one error in `tests/e2e/cast-profile-inline-video.spec.ts:114` (from the profile-design branch; test only). The e2e specs still pass, 8/8.
+- **Forward fix m54 (2026-12-06; owner report "I can't see the profile images"):**
+  - **Cause:** only the 7 projects created after m47 carry a `creator` membership. The other 28 hold only domain memberships, so their teams were empty.
+  - **Fix:** m54 `20261206180000_m54_project_team_audit_creator.sql` takes the creator of a project without one from its earliest `create_project` audit event, kept only while that person is still a member. It replaces `eps_list_project_teams` only, with the same owner, grants and shape, and adds a `create_project`-only audit read policy for `eps_team_view_owner`.
+  - **Checks:** replica 7/7 (m53 still 30/30), second run refused; live dry run clean (worker 12).
+  - **Applied** with step `c13_m53`'s follow-up `c13_m54` (backup `apply-migration.mjs.bak-2026-12-06-m54`, sha 324db320…). History is **97**, latest **20261206180000**.
+  - **Post-check as a real member (rolled back):** 35 projects visible, 30 with a creator, 30 with a photo. The 5 left are older imports with no creation record. No web redeploy needed.
+  - **m52's step now needs `previous: '20261206180000'`.**
+
+## Cycle 13 — Invite people from the Projects folder action bar (2026-12-06)
+
+Owner request: add "add member" to the Projects action bar, opening the invite member/guest popup.
+
+- Right-clicking one folder shows **Invite people** (user-plus icon) after "Share latest presentation". It opens the People popup ("People in {project}") with `ProjectMembers startInviting`. The invite form opens as soon as the list confirms the caller can manage members; others see the list only. No database change.
+- Commit 5d3879df on `cycle13/folder-invite` (worktree EPS-c13-invite), based on folder-team 287748b6.
+- Checks: `tsc` clean; e2e projects-folders 8/8 (new: right-click Invite people creates a guest link) and project-invitations-ui 5/5.
+- **Released 2026-12-06** (owner: "commit and deploy"). Built from 5d3879df (receipt 2026-12-06T06-51-48-110Z-c9cf702f):
+  - slides `dpl_9VvDZkpTGvcirV8yjRyGNXftimt9` (pilot-2ilxj7wjp), rollback pilot-dxytp4bia;
+  - staging `dpl_3YGb7TzTDhBNGNhgcuPkFCpMZwus` (pilot-lgpje7g0i), rollback pilot-bfmrtxm5s.
+  - Smoke, signed out, both sites: `/` 307; `/projects` and `/api/session` 200. Signed-in check pending.

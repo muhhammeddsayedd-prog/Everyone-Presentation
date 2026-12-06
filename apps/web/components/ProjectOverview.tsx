@@ -15,6 +15,7 @@ import { PageFrame } from './shell/PageFrame';
 import { ProjectFolder, presentationPapers } from './projects/ProjectFolder';
 import { listFolders } from './projects/folder-api';
 import { paperCount } from './projects/FolderViews';
+import { useProjectTeam } from './projects/project-teams';
 import { RevealItem, RevealList } from './motion/Reveal';
 import { ActionMenu } from './ui/Menu';
 import { useToast } from './ui/Toast';
@@ -83,6 +84,7 @@ export function ProjectOverview({ projectId, actor, onDirtyChange }: { projectId
     return () => clearTimeout(timer);
   }, [loaded, still]);
 
+  const team = useProjectTeam(project?.id);
   const save = useCallback(async (patch: Record<string, unknown>) => {
     if (!project) return;
     const result = await api<Project>(`/api/v1/projects/${encodeURIComponent(project.id)}`, mutation('PATCH', { row_version: project.row_version, ...patch }));
@@ -123,7 +125,7 @@ export function ProjectOverview({ projectId, actor, onDirtyChange }: { projectId
     <section className="ov-hero" aria-label="Project and presentation modules">
       <div className="ov-folder">
         <ProjectFolder name={project.name} tab={project.name} client={project.client_name} status={status} count={paperCount(shown.length)} color={color ?? (started ? 'green' : 'neutral')}
-          papers={papers} total={shown.length} size="hero" open={open} logo={project.client_id ? project.client_logo_asset_id : null} emptyLabel={started ? 'No presentations yet' : 'Nothing started yet'} />
+          papers={papers} total={shown.length} size="hero" open={open} logo={project.client_id ? project.client_logo_asset_id : null} emptyLabel={started ? 'No presentations yet' : 'Nothing started yet'} team={team} />
       </div>
       <ul className="ov-modules" aria-label="Presentation modules">
         {MODULES.map(module => {

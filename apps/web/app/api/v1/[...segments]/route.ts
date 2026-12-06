@@ -38,6 +38,8 @@ import { getHomeService } from '../../../../lib/home';
 import { getOnboardingService } from '../../../../lib/onboarding';
 import { getUserProfileService } from '../../../../lib/user-profile-service';
 import { handleUserProfileRequest, isUserProfileRoute } from '../../../../lib/user-profile-http';
+import { getProjectTeamsService } from '../../../../lib/project-teams-service';
+import { handleProjectTeamsRequest, isProjectTeamsRoute } from '../../../../lib/project-teams-http';
 import { getPromptMemoryService } from '../../../../lib/prompt-memory';
 import { handleCopiesRequest, isCopiesRoute } from '../../../../lib/copies-http';
 import { getCopiesService } from '../../../../lib/copies';
@@ -90,6 +92,7 @@ async function handle(request: Request, context: Context) {
     if (isHomeRoute(s)) return await handleHomeRequest(request, s, actor, await getHomeService(), requestId);
     if (isOnboardingRoute(s)) return await handleOnboardingRequest(request, s, actor, await getOnboardingService(), mutation);
     if (isUserProfileRoute(s)) return await handleUserProfileRequest(request, s, actor, await getUserProfileService(), mutation);
+    if (isProjectTeamsRoute(s)) return await handleProjectTeamsRequest(request, s, actor, await getProjectTeamsService(), mutation);
     if (isPromptMemoryRoute(s)) return await handlePromptMemoryRequest(request, s, actor, await getPromptMemoryService(), mutation);
     if (isCopiesRoute(s)) return await handleCopiesRequest(request, s, actor, await getCopiesService(), mutation);
     if (isMembersRoute(s)) return await handleMembersRequest(request, s, actor, await getMembersService(), mutation);

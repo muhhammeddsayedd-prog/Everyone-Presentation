@@ -90,6 +90,14 @@ async function fixture(page: Page) {
       }
       return ok(dto(row));
     }
+    const members = /^\/api\/v1\/projects\/([^/]+)\/members$/u.exec(path);
+    if (members && method === 'GET') return ok({ project_id: members[1], can_manage: true, invitations: [], members: [{ principal_id: 'synthetic-folders', name: 'Synthetic Producer',
+      email: 'producer@example.invalid', kind: 'internal', role: 'manager', expires_at: null, status: 'active', source: 'creator', invited_by: null, last_active_at: stamp, row_version: 1,
+      is_self: true, can_change_role: false, can_change_expiry: false, can_revoke: false }] });
+    const invite = /^\/api\/v1\/projects\/([^/]+)\/invitations$/u.exec(path);
+    if (invite && method === 'POST') return ok({ invitation: { id: 'f4200000-0000-4000-8000-0000000000f1', project_id: invite[1], email: body.email, label: 'guest', role: body.role,
+      access_expires_at: body.access_expires_at ?? null, invite_expires_at: '2026-12-19T09:00:00Z', status: 'pending', message: null, invited_by: { id: 'synthetic-folders', name: 'Synthetic Producer' },
+      created_at: stamp, accepted_at: null, row_version: 1 }, invite_url: 'https://example.invalid/invite/synthetic-token' }, 201);
     return route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND', message: 'Synthetic route unavailable.' } } });
   });
   return { rows, groups, writes, errors };
@@ -321,4 +329,22 @@ test('reduced motion keeps every state without tilt or pulses', async ({ page })
   await page.getByRole('searchbox', { name: 'Search projects, clients or presentations' }).fill('kitchen');
   await expect(page.locator('.fc[data-search="match"]')).toHaveCount(1);
   await expect(page.locator('.pf-pulse')).toHaveCount(0);
+});
+
+test('right-click Invite people opens the project members popup with the invite form ready', async ({ page }) => {
+  const state = await fixture(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/projects');
+  await folder(page, 'Synthetic Autumn Film').click({ button: 'right' });
+  await page.getByRole('toolbar', { name: 'Synthetic Autumn Film' }).getByRole('button', { name: 'Invite people' }).click();
+  const dialog = page.getByRole('dialog', { name: 'People in Synthetic Autumn Film' });
+  await expect(dialog.getByText('Synthetic Producer (you)')).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Invite people' })).toBeVisible();
+  await dialog.getByLabel('Email addresses').fill('guest@example.invalid');
+  await dialog.getByRole('button', { name: 'Create invite link' }).click();
+  await expect(dialog.locator('[data-invite-email="guest@example.invalid"]')).toBeVisible();
+  expect(state.writes.find(item => item.path === `/api/v1/projects/${ids.autumn}/invitations`)?.body).toMatchObject({ email: 'guest@example.invalid' });
+  await dialog.getByRole('button', { name: 'Done' }).last().click();
+  await expect(dialog).toHaveCount(0);
+  expect(state.errors).toEqual([]);
 });

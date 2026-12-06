@@ -15703,7 +15703,8 @@ paths:
               $ref: '#/components/schemas/PackageRequest'
       description: Packages the lane as it is now as PDF, PowerPoint or Keynote (download anytime; there is no separate Generate step). Measures
         the layout when needed and reuses a version that already captured exactly this draft. Repeat after each returned job finishes until state
-        is ready. Used by the in-app Download dialog; not an MCP tool. The single export operation replaces it for MCP clients.
+        is ready. Used by the in-app Download dialog; not an MCP tool. The single export operation replaces it for MCP clients. Used by the in-app
+        Download dialog; not an MCP tool. The single export operation replaces it for MCP clients.
   /projects/{project_id}/invitations:
     post:
       operationId: invite_to_project
@@ -17626,6 +17627,187 @@ paths:
               $ref: '#/components/schemas/UserProfilePhotoInput'
       description: Set the acting user's own profile photo from a PNG, JPEG or WebP image (base64, up to 2 MB). It is cropped to a centred square,
         stripped of metadata and stored as a 512 px WebP. Send the row_version you read.
+  /project-teams:
+    get:
+      operationId: list_project_teams
+      summary: List project teams
+      tags:
+      - profile
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProjectTeam'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read
+      x-mcp-exposed: true
+      x-shared-service-operation: list_project_teams
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: project_ids
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 4000
+          pattern: ^[^,]+(,[^,]+){0,99}$
+        description: Comma-separated project ids (1 to 100). Projects you are not an active member of are left out.
+      description: The creator and the invited people of each project, for the faces on the Projects page folders. Accounts enrolled through the
+        organisation email domain are left out. Projects the caller is not an active member of are left out silently.
+  /people/{principal_id}/profile:
+    get:
+      operationId: get_person_profile
+      summary: Read another person's profile
+      tags:
+      - profile
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/PersonProfile'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read
+      x-mcp-exposed: true
+      x-shared-service-operation: get_person_profile
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: principal_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      description: 'View only: their display and full name, job title, department, location, bio, phone and sign-in email, and whether they have
+        a photo. Readable when you share an active project with them or you are both organisation members; otherwise 404 PERSON_NOT_FOUND. Before
+        their first save the names come from their sign-in.'
 components:
   securitySchemes:
     InternalBearer:
@@ -27632,4 +27814,140 @@ components:
       - row_version
       - image_base64
       description: Set the acting user's own profile photo.
+    TeamPerson:
+      type: object
+      additionalProperties: false
+      properties:
+        principal_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        has_photo:
+          type: boolean
+          description: True when GET /people/{principal_id}/profile/photo returns an image (their own photo or their Google picture).
+        photo_version:
+          anyOf:
+          - type: string
+            pattern: ^(google|[0-9]{20})$
+          - type: 'null'
+          description: Changes when the photo changes; pass it as ?v= on the photo URL. null when there is no photo.
+      required:
+      - principal_id
+      - name
+      - has_photo
+      - photo_version
+      description: One person on a project team.
+    ProjectTeam:
+      type: object
+      additionalProperties: false
+      properties:
+        project_id:
+          $ref: '#/components/schemas/Id'
+        creator:
+          anyOf:
+          - $ref: '#/components/schemas/TeamPerson'
+          - type: 'null'
+          description: Who created the project; null for projects older than creator tracking.
+        members:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/TeamPerson'
+          description: The creator first, then by name (at most 50).
+        total:
+          type: integer
+          minimum: 0
+          description: Everyone on the team, also beyond the 50 listed.
+      required:
+      - project_id
+      - creator
+      - members
+      - total
+      description: 'A project team: the creator and the people invited to it. Accounts enrolled through the organisation domain are left out.'
+    PersonProfile:
+      type: object
+      additionalProperties: false
+      properties:
+        principal_id:
+          $ref: '#/components/schemas/Id'
+        is_self:
+          type: boolean
+        display_name:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 80
+          - type: 'null'
+        full_name:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+          - type: 'null'
+        job_title:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 80
+          - type: 'null'
+        department:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 80
+          - type: 'null'
+        phone:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 40
+          - type: 'null'
+        location:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 80
+          - type: 'null'
+        bio:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 600
+          - type: 'null'
+        email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Their sign-in email.
+        has_photo:
+          type: boolean
+        photo_version:
+          anyOf:
+          - type: string
+            pattern: ^(google|[0-9]{20})$
+          - type: 'null'
+          description: Changes when the photo changes; pass it as ?v= on the photo URL. null when there is no photo.
+        google_picture_url:
+          anyOf:
+          - type: string
+            pattern: ^https://[a-z0-9-]+\.googleusercontent\.com/
+          - type: 'null'
+          description: Their Google picture while they have not set a photo (shown through the app).
+      required:
+      - principal_id
+      - is_self
+      - display_name
+      - full_name
+      - job_title
+      - department
+      - phone
+      - location
+      - bio
+      - email
+      - has_photo
+      - photo_version
+      - google_picture_url
+      description: Another person's profile, view only. Display only; it never grants anything.
 x-contract-status: implementation specification; verify with generated routes and contract tests

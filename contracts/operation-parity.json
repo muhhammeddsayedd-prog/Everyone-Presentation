@@ -1167,6 +1167,28 @@
           "http_source": "apps/web/lib/user-profile-http.ts"
         }
       ]
+    },
+    {
+      "id": "project-teams",
+      "label": "Project teams on the folders and other people's profiles, view only",
+      "ui_sources": [
+        "apps/web/components/projects/FolderTeam.tsx",
+        "apps/web/components/profile/PersonProfileView.tsx"
+      ],
+      "operations": [
+        {
+          "operation": "list_project_teams",
+          "domain_symbol": "listProjectTeams",
+          "domain_source": "packages/central/src/project-teams.ts",
+          "http_source": "apps/web/lib/project-teams-http.ts"
+        },
+        {
+          "operation": "get_person_profile",
+          "domain_symbol": "getPersonProfile",
+          "domain_source": "packages/central/src/project-teams.ts",
+          "http_source": "apps/web/lib/project-teams-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {
