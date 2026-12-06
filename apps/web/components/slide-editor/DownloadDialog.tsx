@@ -22,16 +22,27 @@ export const FORMATS: { format: DownloadFormat; title: string; description: stri
 const DEFINITE = new Set(['TEMPLATE_UNAVAILABLE', 'PRESENTATION_PROCESSING_UNAVAILABLE', 'SNAPSHOT_INVALID', 'ASSET_UNAVAILABLE', 'PDF_BUDGET_EXCEEDED',
   'TEMPLATE_UPGRADE_REQUIRED', 'PPTX_TEMPLATE_UNSUPPORTED', 'PPTX_TOO_LARGE', 'PPTX_ASSET_UNSUPPORTED', 'LAYOUT_NOT_READY', 'INPUT_CHANGED', 'STALE_RESOURCE_VERSION', 'ACCESS_DENIED', 'RESOURCE_NOT_FOUND', 'VALIDATION_FAILED']);
 export function maybeStillRunning(reason: unknown) {
+  if (reason instanceof ServiceWaitError) return true; // queued: it runs when the service is back
   if (!(reason instanceof ApiError)) return true; // network loss or a timeout: the server may have accepted it
   if (DEFINITE.has(reason.code)) return false;
   return [408, 429, 502, 504].includes(reason.status) || reason.status >= 500 && reason.code === 'DEPENDENCY_UNAVAILABLE';
 }
 const sleep = (ms: number, signal: AbortSignal) => new Promise<void>((resolve, reject) => { const timer = setTimeout(resolve, ms); signal.addEventListener('abort', () => { clearTimeout(timer); reject(signal.reason); }, { once: true }); });
-async function waitForJob(id: string, signal: AbortSignal) {
+/** A job nobody has started after this long means the rendering service is not running: say so instead of waiting forever. */
+export const QUEUE_PATIENCE_MS = 90_000; const QUEUE_NOTICE_MS = 20_000;
+export class ServiceWaitError extends Error {}
+async function waitForJob(id: string, signal: AbortSignal, onQueued: (label: string) => void) {
+  const started = Date.now(); let everStarted = false;
   for (let n = 0; n < 400; n++) {
     const job = (await api<{ id: string; status: string; error_code?: string | null }>(`/api/v1/jobs/${encodeURIComponent(id)}`, { signal })).data;
     if (['succeeded', 'failed', 'cancelled'].includes(job.status)) return job;
-    await sleep(n < 10 ? 1000 : 2500, signal);
+    if (job.status !== 'queued') everStarted = true;
+    else if (!everStarted) {
+      const waited = Date.now() - started;
+      if (waited >= QUEUE_PATIENCE_MS) throw new ServiceWaitError('The rendering service has not started this download. It stays in the queue and runs as soon as the service is back; try again in a few minutes.');
+      if (waited >= QUEUE_NOTICE_MS) onQueued('Waiting for the rendering service to start…');
+    }
+    await sleep(n < 60 ? 1000 : 2000, signal);
   }
   throw new Error('This is taking longer than usual. Try again in a minute — nothing is rendered twice.');
 }
@@ -68,7 +79,7 @@ export async function packageAndDownload(seriesId: string, format: DownloadForma
     if (status.state === 'ready' && status.download) { progress('Downloading…'); await save(status.download.content_url, status.download.filename, signal); return status; }
     if (!status.job_id) throw new Error('The presentation could not be packaged. Try again.');
     progress(status.state === 'measuring' ? 'Checking the layout…' : 'Packaging… rendering slides');
-    const job = await waitForJob(status.job_id, signal);
+    const job = await waitForJob(status.job_id, signal, progress);
     if (job.status !== 'succeeded') return { ...status, state: 'failed', blocking: [{ code: job.error_code ?? 'JOB_FAILED', entity_id: null,
       message: status.state === 'measuring' ? 'The layout could not be measured. Try again in a moment.' : 'The presentation could not be rendered. Try again; if it fails again, check the warnings on the slides.' }] };
   }
