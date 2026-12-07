@@ -39,7 +39,7 @@ end$wpf_target$;
 create function eps.name_search_norm(p_text text) returns text language sql immutable parallel safe set search_path='' as $$
  select btrim(regexp_replace(regexp_replace(
   translate(lower(normalize(coalesce(p_text,''),NFKD)),'ٱىةکیøłđıß٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹','ايهكيoldis01234567890123456789'),
-  '[̀-ًͯ-ٰٟـء'’‘`ʿʾ]','','g'),
+  '[̀-ًͯ-ٰٟـء''’‘`ʿʾ]','','g'),
   '[^a-z0-9ء-ي]+',' ','g'))$$;
 
 create function eps.name_search_tokens(p_norm text) returns text[] language plpgsql immutable parallel safe set search_path='' as $$
@@ -71,7 +71,8 @@ declare arabic boolean;source text;cls text;result text:='';previous text:='-';f
  arabic:=p_token~'[ء-ي]';
  if arabic then
   source:=replace(regexp_replace(p_token,'^ال(?=[ء-ي]{3,}$)',''),'لله','له');
-  source:=translate(regexp_replace(source,'[^ء-ي]','-','g'),'اعبتثجحخدذرزسشصضطظغفقكلمنهوي','--bttjhxdzrzsssdtzgfkklmnhwy');
+  -- Arabic letters outside the table (rare forms) count as vowels, as in name-search.ts.
+  source:=regexp_replace(translate(regexp_replace(source,'[^ء-ي]','-','g'),'اعبتثجحخدذرزسشصضطظغفقكلمنهوي','--bttjhxdzrzsssdtzgfkklmnhwy'),'[^a-z-]','-','g');
  else
   source:=regexp_replace(p_token,'^(?:al|el)(?=[a-z]{4,}$)','');
   source:=replace(replace(replace(replace(replace(replace(replace(replace(source,'kh','x'),'gh','G'),'sh','s'),'ch','s'),'th','t'),'dh','d'),'ph','f'),'ck','k');
@@ -123,7 +124,7 @@ create function eps.name_search_alias(p_skeleton text) returns text language sql
 create function eps.name_search_keys(p_name text,p_name_ar text,p_casting_id text,
  out names text,out casting_norm text,out prefixes text[],out skel_prefixes text[],out typo text[]) language plpgsql stable set search_path='' as $$
 declare first_name text:=eps.name_search_norm(p_name);second_name text:=eps.name_search_norm(p_name_ar);full_names text[]:='{}';
- token text;skeleton text;alias text;pre text[]:='{}';skel text[]:='{}';typos text[]:='{}';begin
+ token text;skeleton text;alias_skel text;pre text[]:='{}';skel text[]:='{}';typos text[]:='{}';begin
  if first_name<>'' then full_names:=full_names||first_name;end if;
  if second_name<>'' and second_name<>first_name then full_names:=full_names||second_name;end if;
  names:='|'||array_to_string(full_names,'|')||'|';
@@ -133,8 +134,8 @@ declare first_name text:=eps.name_search_norm(p_name);second_name text:=eps.name
   skeleton:=eps.name_search_skeleton(token);
   continue when skeleton='';
   skel:=skel||eps.name_search_skel_prefixes(skeleton);typos:=typos||eps.name_search_typo_stored(skeleton);
-  alias:=eps.name_search_alias(skeleton);
-  if alias is not null then skel:=skel||eps.name_search_skel_prefixes(alias);typos:=typos||eps.name_search_typo_stored(alias);end if;
+  alias_skel:=eps.name_search_alias(skeleton);
+  if alias_skel is not null then skel:=skel||eps.name_search_skel_prefixes(alias_skel);typos:=typos||eps.name_search_typo_stored(alias_skel);end if;
  end loop;
  prefixes:=array(select x from(select distinct x from unnest(pre) x) d order by x collate "C");
  skel_prefixes:=array(select x from(select distinct x from unnest(skel) x) d order by x collate "C");
@@ -156,7 +157,7 @@ end$$;
 
 -- 2. Keys per person, current through the projection trigger.
 create table eps.candidate_name_keys(
- candidate_id uuid primary key references eps.candidates(id) on delete restrict,
+ candidate_id uuid primary key references eps.candidates(id) on delete cascade,
  names text not null,casting_norm text not null,
  prefixes text[] not null,skel_prefixes text[] not null,typo text[] not null,
  updated_at timestamptz not null default clock_timestamp());
