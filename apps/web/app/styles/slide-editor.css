@@ -1200,6 +1200,14 @@
   .se-hidden-chip b { color: var(--color-text-primary); font-weight: var(--weight-medium); }
   .se-hidden-chip .button .icon { width: 14px; height: 14px; }
   @media (prefers-reduced-motion: reduce) { .se-thumb[data-hidden] .stage-slide, .se-page[data-hidden] .stage-slide, .se-canvas[data-hidden] .se-slide .stage-slide { transition: none; } }
+
+  /* Delete slides confirmation (work package E, item 20): the effect in one line, then the role choice. */
+  .delete-slides { display: grid; gap: var(--space-3); }
+  .delete-slides-effect { margin: 0; color: var(--color-text-primary); }
+  .delete-slides-roles { display: grid; gap: var(--space-2); margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: 10px; }
+  .delete-slides-roles legend { padding: 0 var(--space-1); color: var(--color-text-secondary); }
+  .delete-slides-roles .radio-row { display: flex; align-items: center; gap: var(--space-2); min-height: 32px; cursor: pointer; }
+  .delete-slides-roles input { accent-color: var(--color-danger); margin: 0; }
 }
 
 /* Package D (item 11): where a person already is in this presentation; "On this slide" disables Add. */

@@ -4,6 +4,7 @@ import agencyRegistry from '../../packages/templates/versions/1.4.2/registry.jso
 import framedRegistry from '../../packages/templates/versions/1.4.3/registry.json';
 import gridRegistry from '../../packages/templates/versions/1.4.4/registry.json';
 import copiesRegistry from '../../packages/templates/versions/1.4.5/registry.json';
+import fixedGridRegistry from '../../packages/templates/versions/1.4.6/registry.json';
 import type { PictureState, PresentationContext, PresentationScene, ReviewSlide, WorkspaceReview } from '../../packages/domain/src/review-types.ts';
 import { slideWordingFields } from '../../packages/domain/src/casting-types.ts';
 
@@ -29,6 +30,8 @@ export const framedTemplate = { key: framedRegistry.key, version: framedRegistry
 export const gridTemplate = { key: gridRegistry.key, version: gridRegistry.version, content_sha256: gridRegistry.content_sha256, font_key: gridRegistry.font_key };
 /** Template 1.4.5: 1.4.4 with Copy title pages (`presentation.copies`). */
 export const copiesTemplate = { key: copiesRegistry.key, version: copiesRegistry.version, content_sha256: copiesRegistry.content_sha256, font_key: copiesRegistry.font_key };
+/** Template 1.4.6: 1.4.5 with the fixed-gap slot grid (one row up to four, two rows up to twelve). */
+export const fixedGridTemplate = { key: fixedGridRegistry.key, version: fixedGridRegistry.version, content_sha256: fixedGridRegistry.content_sha256, font_key: fixedGridRegistry.font_key };
 
 /** Asset identities: frame of person p = refId(5000 + p), its video refId(6000 + p), photo refId(7000 + p), logo refId(9000). */
 export function referenceReview(roles: RefRole[], options: RefOptions = {}): WorkspaceReview {
@@ -59,7 +62,7 @@ export function referenceReview(roles: RefRole[], options: RefOptions = {}): Wor
   const scenes: PresentationScene[] = (options.scenes ?? []).map((scene, n) => ({ scene_id: refId(10000 + n), scene_number: String(n + 1), title: scene.title, sequence_label: scene.sequence ?? null, setting: scene.setting ?? null,
     occurrences: scene.occurrences.map((item, m) => ({ occurrence_id: refId(11000 + n * 50 + m), role_id: refId(100 + item.role), display_title: item.display ?? null, setting_override: item.setting ?? null, presentation_note: item.note ?? null, deck_placement: item.placement ?? 'auto' })) }));
   const template = options.template ?? referenceTemplate;
-  const copies = template.version === '1.4.5' ? { copies: (options.copies ?? []).map((copy, n) => ({ copy_id: refId(12000 + n), title: copy.title ?? null, subtitle: copy.subtitle ?? null, slot_ids: copy.slots.map(([r, s]) => refId(1000 + r * 20 + s)) })) } : {};
+  const copies = template.version === '1.4.5' || template.version === '1.4.6' ? { copies: (options.copies ?? []).map((copy, n) => ({ copy_id: refId(12000 + n), title: copy.title ?? null, subtitle: copy.subtitle ?? null, slot_ids: copy.slots.map(([r, s]) => refId(1000 + r * 20 + s)) })) } : {};
   const output = options.output ?? 'shortlist'; const candidates = slides.filter(slide => slide.kind === 'candidate');
   return { workspace_id: refId(1), series_id: refId(2), input_fingerprint: 'c'.repeat(64), draft_revision: 1, output_type: output,
     candidate_slide_count: candidates.length, pending_slide_count: slides.length - candidates.length, issues: [], can_generate: false, unreviewed_candidate_ids: [],

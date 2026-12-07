@@ -1,16 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import type { PresentationCopy } from '../../../../packages/domain/src/copies-types';
-import type { Role } from '../../../../packages/domain/src/specs-types';
-import { CastingRetirementReview } from '../CastingRetirementReview';
-import { buildResizeRequest } from '../role-slots-form';
 import { useToast } from '../ui/Toast';
 import type { StageDeck, StagePage } from '../workspace/stage-pages';
 import { useWorkspaceDraft } from '../workspace/WorkspaceDraftProvider';
 import { useCommands } from './commands';
 import { requestCopyEdit } from './CopyLayer';
-import { addToCopy, groupIntoCopy, isSlidePage, moveSlide, planDelete, planMove, removeFromCopies, setSlidesHidden, slotIdsOf, ungroupCopy, type DeletePlan } from './copy-ops';
+import { addToCopy, deleteSlides, DELETE_UNDO_MS, forgetPendingDeletion, groupIntoCopy, isSlidePage, moveSlide, planMove, planSlideDeletion, readPendingDeletion, removeFromCopies, restoreDeletion, setSlidesHidden, slotIdsOf, ungroupCopy } from './copy-ops';
+import { DeleteSlidesDialog } from './DeleteSlidesDialog';
 import type { SlideAction } from './SlideActionBar';
 import { railBlocks, type RailBlock } from './slide-plans';
 export { railBlocks, type RailBlock };
@@ -32,7 +30,7 @@ export function useSlideOrganizer({ deck, currentKey, goTo, show }: { deck: Stag
   const [raw, setSelection] = useState<SlideSelection>(EMPTY_SELECTION);
   const selection = pruneSelection(raw, order);
   const [bar, setBar] = useState<ContextBar | null>(null);
-  const [deleting, setDeleting] = useState<Exclude<DeletePlan, { kind: 'none' }> | null>(null);
+  const [deleting, setDeleting] = useState<{ slotIds: string[]; slides: number; copy: PresentationCopy | null } | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string[]>([]);
   const [announce, setAnnounce] = useState('');
@@ -96,11 +94,24 @@ export function useSlideOrganizer({ deck, currentKey, goTo, show }: { deck: Stag
     const members = page.kind === 'copy' && page.copyId ? pages.filter(item => item.copyId === page.copyId && isSlidePage(item)) : [page];
     return hideAction([...new Set(members.flatMap(slotIdsOf))], members.length);
   }
-  function startDelete(ids: string[]) {
-    const plan = planDelete(roles, slots, ids);
-    if (plan.kind === 'none') { toast({ message: plan.reason, tone: 'error' }); return; }
-    setDeleting(plan);
+  const assignments = useMemo(() => source?.assignments ?? [], [source?.assignments]);
+  /** Opens the delete confirmation for slides (or a copy with its slides); nothing is sent until it is confirmed. */
+  function startDelete(ids: string[], slides: number, copy: PresentationCopy | null = null) {
+    const plan = planSlideDeletion(roles, slots, assignments, ids, true);
+    if ('kind' in plan && !copy) { toast({ message: plan.reason, tone: 'error' }); return; }
+    setDeleting({ slotIds: ids, slides, copy });
   }
+  // A deletion made shortly before a reload can still be undone for the rest of its ten seconds.
+  const offered = useRef<string | null>(null);
+  useEffect(() => {
+    if (!workspaceId || !commands.canWrite || offered.current === workspaceId) return; offered.current = workspaceId;
+    const pending = readPendingDeletion(workspaceId); if (!pending) return;
+    const undo = restoreDeletion(workspaceId, pending.roleIds, pending.label);
+    toast({ message: `${pending.label}: you can still undo this.`, timeout: Math.max(1000, Math.min(DELETE_UNDO_MS, pending.expiresAt - Date.now())),
+      action: { label: 'Undo', onSelect: async () => { await commands.run({ label: undo.label ?? 'Undo delete', done: `${pending.label} undone.`, run: async send => { await undo.run(send); } }); } } });
+    const timer = setTimeout(() => forgetPendingDeletion(workspaceId), Math.max(0, pending.expiresAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [workspaceId, commands, toast]);
   function actions(): SlideAction[] {
     const only = chosen.length === 1 ? chosen[0] : null;
     if (only?.kind === 'copy' && only.copyId) {
@@ -113,6 +124,9 @@ export function useSlideOrganizer({ deck, currentKey, goTo, show }: { deck: Stag
         { key: 'pin', icon: 'pin', label: pinned.includes(id) ? 'Keep closed in the strip' : 'Keep open in the strip', pressed: pinned.includes(id), onSelect: () => togglePin(id) },
         { key: 'select', icon: 'select', label: `Select its ${plural(members.length, 'slide')}`, disabled: members.length ? false : 'It has no slides', onSelect: () => { const keys = members.map(page => page.key); setSelection({ keys, anchor: keys[0] ?? null }); say(keys); } },
         { key: 'ungroup', icon: 'ungroup', label: 'Ungroup', split: true, disabled: !copy ? 'This copy is still loading' : readOnly, onSelect: () => { if (copy) void commands.run(ungroupCopy(workspaceId, copy, only.label)); } },
+        // Viewers and view-only guests never see Delete (item 20).
+        ...(commands.canWrite ? [{ key: 'delete', icon: 'trash', danger: true, label: `Delete ${only.label}…`, disabled: !copy ? 'This copy is still loading' : readOnly,
+          onSelect: () => { if (copy) startDelete(memberSlots, members.filter(isSlidePage).length, copy); } } satisfies SlideAction] : []),
       ];
     }
     if (!slidesChosen.length) {
@@ -136,9 +150,12 @@ export function useSlideOrganizer({ deck, currentKey, goTo, show }: { deck: Stag
     if (target && slidesChosen.some(page => page.copyId !== target.id)) list.push({ key: 'add', icon: 'plus', label: `Add to ${copyName(target)}`, disabled: readOnly,
       onSelect: () => void commands.run(addToCopy(workspaceId, target, slotIds.filter(id => !target.slot_ids.includes(id)), copyName(target))) });
     if (inCopy.length) list.push({ key: 'leave', icon: 'ungroup', label: 'Take out of the copy', disabled: readOnly, onSelect: () => void commands.run(removeFromCopies(workspaceId, inCopy, slidesChosen.filter(page => page.copyId).length)) });
-    const plan = planDelete(roles, slots, slotIds);
-    list.push({ key: 'delete', icon: 'trash', danger: true, split: true, label: plan.kind === 'role' ? `Delete the ${plan.role.name || 'role'} role` : slidesChosen.length > 1 ? `Delete ${slidesChosen.length} slides` : 'Delete slide',
-      disabled: plan.kind === 'none' ? plan.reason : readOnly, onSelect: () => startDelete(slotIds) });
+    // Viewers and view-only guests never see Delete (item 20).
+    if (commands.canWrite) {
+      const plan = planSlideDeletion(roles, slots, assignments, slotIds, true);
+      list.push({ key: 'delete', icon: 'trash', danger: true, split: true, label: slidesChosen.length > 1 ? `Delete ${slidesChosen.length} slides…` : 'Delete slide…',
+        disabled: 'kind' in plan ? plan.reason : readOnly, onSelect: () => startDelete(slotIds, slidesChosen.length) });
+    }
     if (chosen.length > 1) list.push({ key: 'clear', icon: 'close', label: 'Clear selection', onSelect: clear });
     return list;
   }
@@ -157,7 +174,11 @@ export function useSlideOrganizer({ deck, currentKey, goTo, show }: { deck: Stag
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && key.toLowerCase() === 'h' && slotIds.length) {
       event.preventDefault(); const action = hideAction(slotIds, slidesChosen.length); if (!action.disabled) action.onSelect(); else toast({ message: action.disabled, tone: 'error' }); return true;
     }
-    if ((key === 'Delete' || key === 'Backspace') && slotIds.length && commands.canWrite) { event.preventDefault(); startDelete(slotIds); return true; }
+    if ((key === 'Delete' || key === 'Backspace') && commands.canWrite && !commands.busy) {
+      const only = chosen.length === 1 ? chosen[0] : null; const copy = only?.kind === 'copy' && only.copyId ? copies.get(only.copyId) ?? null : null;
+      if (copy) { const members = pages.filter(page => page.copyId === copy.id && isSlidePage(page)); event.preventDefault(); startDelete([...new Set(members.flatMap(slotIdsOf))], members.length, copy); return true; }
+      if (slotIds.length) { event.preventDefault(); startDelete(slotIds, slidesChosen.length); return true; }
+    }
     if (key === 'F2' && focusKey) { const page = byKey.get(focusKey); if (page?.kind === 'copy' && page.copyId) { event.preventDefault(); show(page.key); const id = page.copyId; requestCopyEdit(id); return true; } }
     if ((key === 'ContextMenu' || (key === 'F10' && event.shiftKey)) && focusKey) {
       event.preventDefault(); const rect = focusRect(); openBar(focusKey, rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : { x: 200, y: 200 }); return true;
@@ -167,18 +188,17 @@ export function useSlideOrganizer({ deck, currentKey, goTo, show }: { deck: Stag
 
   const title = chosen.length > 1 ? `${chosen.length} slides` : chosen[0]?.kind === 'copy' ? chosen[0].label : chosen[0] ? `Slide ${chosen[0].index + 1}` : 'Slides';
   const deleteDialog: ReactNode = deleting && source ? (() => {
-    const role = deleting.role as Role;
-    const done = (message: string) => { setDeleting(null); clear(); toast({ message }); draft?.refresh(true); };
-    if (deleting.kind === 'role') return <CastingRetirementReview key={`r:${role.id}:${role.row_version}`} workspaceId={workspaceId} scope={{ kind: 'role', id: role.id, row_version: role.row_version }}
-      scopeLabel={`the ${role.name || 'unnamed'} role, all its slides and every casting choice on them`} confirmLabel="Delete the role and its slides" cancelLabel="Keep it"
-      request={{ path: `/api/v1/roles/${encodeURIComponent(role.id)}/archive`, body: { row_version: role.row_version, reason: null } }} onSaved={() => done(`${role.name || 'The role'} deleted with its slides.`)} onCancel={() => setDeleting(null)} />;
-    let body: ReturnType<typeof buildResizeRequest>;
-    try { body = buildResizeRequest(role, String((role.headcount ?? 1) - deleting.slotIds.length), deleting.slotIds, slots.filter(slot => slot.role_id === role.id), true); }
-    catch (reason) { queueMicrotask(() => { setDeleting(null); toast({ message: `The slides could not be deleted: ${reason instanceof Error ? reason.message : 'the role changed.'} Open the role to change its slots.`, tone: 'error' }); }); return null; }
-    return <CastingRetirementReview key={`s:${role.id}:${deleting.slotIds.join()}`} workspaceId={workspaceId} scope={{ kind: 'slots', id: role.id, row_version: role.row_version, slot_ids: deleting.slotIds }}
-      scopeLabel={`${plural(deleting.slotIds.length, 'slide')} of ${role.name || 'the role'} and every casting choice on ${deleting.slotIds.length === 1 ? 'it' : 'them'} (${role.name || 'the role'} keeps ${plural(deleting.remaining, 'slide')})`}
-      confirmLabel={deleting.slotIds.length === 1 ? 'Delete the slide' : `Delete ${deleting.slotIds.length} slides`} cancelLabel="Keep them"
-      request={{ path: `/api/v1/roles/${encodeURIComponent(role.id)}/slots/resize`, body }} onSaved={() => done(`${plural(deleting.slotIds.length, 'slide')} deleted.`)} onCancel={() => setDeleting(null)} />;
+    const { slotIds: ids, slides, copy } = deleting; const name = copy ? copyName(copy) : null;
+    const close = () => { setDeleting(null); clear(); };
+    return <DeleteSlidesDialog request={{ slideCount: slides, copy: name ? { name } : null, plan: removeRoles => planSlideDeletion(roles, slots, assignments, ids, removeRoles) }}
+      onCancel={() => setDeleting(null)}
+      onUngroup={copy && name ? () => { close(); void commands.run(ungroupCopy(workspaceId, copy, name)); } : undefined}
+      onDelete={(plan, removeRoles) => {
+        close();
+        const what = copy && name ? `${name} and its ${plural(plan.slides, 'slide')}` : plural(plan.slides, 'slide');
+        const roles = removeRoles && plan.emptied.length ? ` and ${plural(plan.emptied.length, 'role')}` : '';
+        void commands.run(deleteSlides(workspaceId, plan, `Delete ${what}`, `${what.charAt(0).toUpperCase()}${what.slice(1)}${roles} deleted. People stay in the cast library.`));
+      }} />;
   })() : null;
 
   return { selection, selected, chosen, pick, clear, onContext, onKey, bar, closeBar: () => setBar(null), actions, title, deleteDialog, announce, isHidden, showAction,

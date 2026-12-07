@@ -1,4 +1,7 @@
-import { invalid, laneCounts, laneLine, listAll, listUnpaged, parseLane, type JourneyContext, type Lane, type LaneCounts, type NextAction } from './context';
+import { createHash } from 'node:crypto';
+import type { Role as RoleRow, Slot as SlotRow } from '../../../../packages/domain/src/specs-types';
+import { planSlideDeletion } from '../../components/slide-editor/slide-plans';
+import { invalid, laneCounts, laneLine, listAll, listUnpaged, mapLimit, parseLane, type JourneyContext, type Lane, type LaneCounts, type NextAction } from './context';
 import { object, requireKey, stepKey } from './writes-common';
 import { castSlotOnce, laneOf } from './cast-bulk';
 
@@ -119,13 +122,51 @@ export async function castPeople(ctx: JourneyContext, workspaceId: string, body:
 // set_picture lives in ./picture (cycle 14: crop presets and zoom); re-exported so existing imports keep working.
 export { setPicture } from './picture';
 
-/** Hide or show slides and reorder the roles. */
+/** Hide or show slides, reorder the roles, delete slides (with a preview to confirm) and undo a deletion: the slide
+ * editor's slide actions. Deleting uses the editor's own plan (slide-plans.ts planSlideDeletion): one saved removal per
+ * role, which the server records so `restore_role_ids` can put it back. People stay in the project and the library. */
 export async function organiseSlides(ctx: JourneyContext, workspaceId: string, body: Record<string, unknown>, idempotencyKey?: string) {
   const key = requireKey(idempotencyKey);
   const ids = (field: string) => body[field] === undefined ? [] : Array.isArray(body[field]) && (body[field] as unknown[]).every(item => typeof item === 'string') ? body[field] as string[] : invalid(`${field} must be a list of ids.`);
-  const hide = ids('hide_slot_ids'); const show = ids('show_slot_ids'); const order = ids('role_order');
-  if (!hide.length && !show.length && !order.length) invalid('Give hide_slot_ids, show_slot_ids or role_order.');
-  const done: string[] = [];
+  const hide = ids('hide_slot_ids'); const show = ids('show_slot_ids'); const order = ids('role_order'); const remove = ids('delete_slot_ids'); const restore = ids('restore_role_ids');
+  if (!hide.length && !show.length && !order.length && !remove.length && !restore.length) invalid('Give hide_slot_ids, show_slot_ids, role_order, delete_slot_ids or restore_role_ids.');
+  if (body.delete_empty_roles !== undefined && typeof body.delete_empty_roles !== 'boolean') invalid('delete_empty_roles must be true or false.');
+  const done: string[] = []; const deletedRoles: string[] = [];
+  if (remove.length) {
+    const roles = (await listAll<RoleRow>(ctx.call, 'list_roles', { workspace_id: workspaceId })).filter(role => !role.archived);
+    const slots = (await mapLimit(roles, 2, role => listAll<SlotRow>(ctx.call, 'list_slots', { role_id: role.id }))).flat();
+    const assignments = (await listAll<Assignment & { archived?: boolean }>(ctx.call, 'list_assignments', { workspace_id: workspaceId, output_type: 'shortlist' }, 2000)).map(row => ({ ...row, archived: row.archived ?? false }));
+    const removeEmpty = body.delete_empty_roles as boolean | undefined;
+    const plan = planSlideDeletion(roles, slots, assignments, remove, removeEmpty ?? true);
+    if ('kind' in plan) invalid(plan.reason);
+    const unknown = remove.filter(id => !slots.some(slot => slot.id === id && !slot.archived));
+    if (unknown.length) invalid(`These slot ids are not active slides of this workspace: ${unknown.join(', ')}.`);
+    const affected = assignments.filter(row => !row.archived && plan.steps.some(step => step.retire.includes(row.slot_id))).map(row => row.id).sort();
+    const expected = 'confirm-' + createHash('sha256').update(JSON.stringify([workspaceId, [...remove].sort(), removeEmpty ?? null, plan.steps.map(step => [step.kind, step.role.id, step.role.row_version, step.retire]), affected])).digest('hex').slice(0, 32);
+    const askRoles = plan.emptied.length > 0 && removeEmpty === undefined;
+    if (askRoles || body.confirm_token !== expected) {
+      const emptied = plan.emptied.map(role => role.name || 'Unnamed role');
+      return { summary: `Deleting ${plan.slides} slide${plan.slides === 1 ? '' : 's'} removes ${plan.choices} casting choice${plan.choices === 1 ? '' : 's'} from ${plan.slides === 1 ? 'it' : 'them'}. People stay in the cast library.`
+        + (askRoles ? ` ${emptied.join(', ')} would lose ${plan.emptied.length === 1 ? 'its' : 'their'} last slide: ask whether to delete ${plan.emptied.length === 1 ? 'that role' : 'those roles'} too (delete_empty_roles: true) or keep ${plan.emptied.length === 1 ? 'it' : 'each'} with ${plan.emptied.length === 1 ? 'its' : 'their'} first slide (false).` : ' Confirm to apply.'),
+        status: 'needs_confirmation', applied: [] as string[],
+        preview: { slides: plan.slides, casting_choices: plan.choices, people: plan.people, roles_left_without_slides: emptied, roles_kept_with_first_slide: removeEmpty === false ? plan.kept : 0 },
+        confirm_token: askRoles ? null : expected,
+        next_actions: askRoles ? [] : [{ tool: 'organise_slides', arguments: { workspace_id: workspaceId, body: { ...body, confirm_token: expected } }, why: 'Only after the person agrees: send the same body with this confirm_token and the same idempotency_key.' }] satisfies NextAction[] };
+    }
+    for (const [n, step] of plan.steps.entries()) {
+      const k = stepKey(key, 'delete', n);
+      if (step.kind === 'role') await ctx.call('archive_role', { role_id: step.role.id, idempotency_key: k, body: { row_version: step.role.row_version, reason: null } });
+      else await ctx.call('resize_role_slots', { role_id: step.role.id, idempotency_key: k, body: { row_version: step.role.row_version, desired_count: step.remaining, retire_slot_ids: step.retire } });
+      deletedRoles.push(step.role.id);
+    }
+    done.push(`deleted ${plan.slides} slide${plan.slides === 1 ? '' : 's'}${removeEmpty && plan.emptied.length ? ` and ${plan.emptied.length} role${plan.emptied.length === 1 ? '' : 's'}` : ''}`);
+  }
+  for (const [n, roleId] of [...restore].reverse().entries()) {
+    const choice = (await ctx.call<{ undo_event_id: string; expected_workspace_row_version: number; can_undo: boolean; unavailable_reason: string | null }>('get_casting_retirement', { workspace_id: workspaceId, resource_id: roleId })).data;
+    if (!choice.can_undo) invalid(`The deletion for role ${roleId} cannot be undone: ${choice.unavailable_reason ?? 'it changed since'}.`);
+    await ctx.call('undo_casting_retirement', { workspace_id: workspaceId, event_id: choice.undo_event_id, idempotency_key: stepKey(key, 'restore', n), body: { expected_workspace_row_version: choice.expected_workspace_row_version } });
+    done.push(`restored the deleted slides of role ${roleId}`);
+  }
   for (const [field, slotIds, hidden] of [['hide', hide, true], ['show', show, false]] as const) {
     if (!slotIds.length) continue;
     const workspace = (await ctx.call<{ row_version: number }>('get_workspace', { workspace_id: workspaceId })).data;
@@ -137,5 +178,6 @@ export async function organiseSlides(ctx: JourneyContext, workspaceId: string, b
     await ctx.call('reorder_workspace', { workspace_id: workspaceId, idempotency_key: stepKey(key, 'order'), body: { row_version: workspace.row_version, role_ids: order } });
     done.push('reordered the roles');
   }
-  return { summary: `Done: ${done.join(', ')}.`, applied: done, next_actions: [] as NextAction[] };
+  return { summary: `Done: ${done.join(', ')}.`, status: 'applied', applied: done, deleted_role_ids: deletedRoles,
+    next_actions: deletedRoles.length ? [{ tool: 'organise_slides', arguments: { workspace_id: workspaceId, body: { restore_role_ids: deletedRoles } }, why: 'Undo the deletion if the person changes their mind (new idempotency_key).' }] satisfies NextAction[] : [] as NextAction[] };
 }

@@ -17,9 +17,9 @@ export const REQUIRED_MIGRATIONS = [
   '20261206150000', '20261206160000', '20261206170000', '20261206180000', '20261206190000', '20261206200000',
   '20261206210000', '20261206220000', '20261206221000', '20261206222000', '20261206230000', '20261206231000',
   // Cycle 14: m63 framing errors, m65 export speed/attempts, m66 bulk casting, m67 search age reliability, m68 project labels/client refusals;
-  // m69d casting model, m69b specs apply modes, wp_f smart cast search.
+  // m69d casting model, m69b specs apply modes, wp_f smart cast search, m69g access scopes, m69 template 1.4.6 (fixed-gap slot grid).
   '20261207100000', '20261207120000', '20261207130000', '20261207140000', '20261207150000', '20261207160000',
-  '20261207175000', '20261208100000',
+  '20261207175000', '20261208100000', '20261208170000', '20261208180000',
 ] as const;
 
 export interface ServerInfo {

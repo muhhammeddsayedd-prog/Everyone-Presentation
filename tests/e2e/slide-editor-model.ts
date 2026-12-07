@@ -60,6 +60,7 @@ export async function studio(page: Page, options: Options = {}) {
   let jobPolls = 0; let extractAt: number | null = null; let extractRequests = 0;
   page.on('pageerror', error => errors.push(error.message));
   const live = () => rows.filter(row => !row.archived);
+  const retirements = new Map<string, { event: string; slots: string[]; rows: string[]; role: boolean; headcount: number | null; undone: boolean }>();
   const bump = (slotId?: string) => { revision++; workspaceRow++; const slot = slots.find(item => item.id === slotId); if (slot) slot.row_version++; };
   let undoMain: { slot: string; before: Record<string, Row['position']> } | null = null;
   let projectName = 'Synthetic Summer Campaign'; let projectRow = 1; let coverNote: string | null = null; let seriesRow = 1;
@@ -245,9 +246,24 @@ export async function studio(page: Page, options: Options = {}) {
     }
     if (method === 'POST' && /^\/api\/v1\/roles\/[^/]+\/slots\/resize$/u.test(path)) { const role = roles.find(item => path.includes(item.id))!; const input = body() as { row_version: number; desired_count: number; retire_slot_ids?: string[] };
       if (input.row_version !== role.row_version) return fail(409, 'STALE_RESOURCE_VERSION');
-      for (const slot of slots) if (input.retire_slot_ids?.includes(slot.id)) slot.archived = true;
+      const retired = slots.filter(slot => input.retire_slot_ids?.includes(slot.id)); for (const slot of retired) slot.archived = true;
+      const retiredRows = rows.filter(row => !row.archived && retired.some(slot => slot.id === row.slot_id)); for (const row of retiredRows) row.archived = true;
+      retirements.set(role.id, { event: id(next++), slots: retired.map(slot => slot.id), rows: retiredRows.map(row => row.id), role: false, headcount: role.headcount, undone: false });
       role.headcount = input.desired_count; role.row_version++; bump(); return ok(role); }
-    if (method === 'POST' && /^\/api\/v1\/roles\/[^/]+\/archive$/u.test(path)) { const role = roles.find(item => path.includes(item.id))!; role.archived = true; bump(); return ok(role); }
+    if (method === 'POST' && /^\/api\/v1\/roles\/[^/]+\/archive$/u.test(path)) { const role = roles.find(item => path.includes(item.id))!; role.archived = true;
+      const retired = slots.filter(slot => slot.role_id === role.id && !slot.archived); const retiredRows = rows.filter(row => !row.archived && retired.some(slot => slot.id === row.slot_id)); for (const row of retiredRows) row.archived = true;
+      retirements.set(role.id, { event: id(next++), slots: retired.map(slot => slot.id), rows: retiredRows.map(row => row.id), role: true, headcount: role.headcount, undone: false });
+      bump(); return ok(role); }
+    // Work package E: the recorded removal of a role's slides (or the role) and its Undo, as the server keeps them.
+    const retirementRead = path.match(/^\/api\/v1\/workspaces\/[^/]+\/retirements\/([^/]+)$/u);
+    if (method === 'GET' && retirementRead) { const item = retirements.get(retirementRead[1]); if (!item) return fail(404, 'RESOURCE_NOT_FOUND');
+      return ok({ workspace_id: W, resource_id: retirementRead[1], operation: item.role ? 'archive_role' : 'retire_slots', undo_event_id: item.event, expected_workspace_row_version: workspaceRow,
+        assignment_ids: item.rows, slot_ids: item.slots, main_count: 0, shortlist_count: 0, can_undo: !item.undone, unavailable_reason: item.undone ? 'ALREADY_UNDONE' : null }); }
+    const retirementUndo = path.match(/^\/api\/v1\/workspaces\/[^/]+\/retirements\/([^/]+)\/undo$/u);
+    if (method === 'POST' && retirementUndo) { const entry = [...retirements.entries()].find(([, item]) => item.event === retirementUndo[1]); if (!entry || entry[1].undone) return fail(409, 'RETIREMENT_UNDO_INVALID');
+      const [roleId, item] = entry; const role = roles.find(row => row.id === roleId)!; item.undone = true; role.archived = false; role.headcount = item.headcount ?? 1;
+      for (const slot of slots) if (item.slots.includes(slot.id)) slot.archived = false; for (const row of rows) if (item.rows.includes(row.id)) row.archived = false;
+      role.row_version++; bump(); return ok({ success: true, affected_ids: [...item.slots, ...item.rows], workspace_row_version: workspaceRow }); }
     if (method === 'PATCH' && path === `/api/v1/projects/${P}`) { const input = body(); if (typeof input.name === 'string') projectName = input.name; projectRow++; bump(); return ok({ id: P, name: projectName, client_id: null, client_name: 'Synthetic Client', client_logo_asset_id: null, row_version: projectRow, client_row_version: 1, casting_workspace_id: W, can_edit: true, presentation_type: 'casting' }); }
     if (method === 'PATCH' && path === `/api/v1/presentation-series/${SERIES}`) { const input = body(); if (input.row_version !== seriesRow) return fail(409, 'STALE_RESOURCE_VERSION'); coverNote = (input.cover_note as string | null) ?? null; seriesRow++; bump(); return ok(series()); }
     if (method === 'PATCH' && path.startsWith('/api/v1/candidates/')) { const n = CAND.indexOf(path.split('/').at(-1)!); const input = body(); if (input.row_version !== candidateRows[n]) return fail(409, 'STALE_RESOURCE_VERSION'); candidateFacts[n] = input.facts as ReturnType<typeof facts>; candidateRows[n]++; bump(); return ok({ id: CAND[n] }); }

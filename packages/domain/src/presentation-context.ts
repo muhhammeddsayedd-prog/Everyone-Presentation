@@ -3,13 +3,13 @@ import type { PresentationContext } from './review-types.ts';
 
 /** Template versions whose review, snapshot, render context and manifest carry a `presentation` context.
  * Earlier versions never accept it, so their validation is unchanged. */
-export const PRESENTATION_CONTEXT_VERSIONS: readonly string[] = ['1.4.0', '1.4.1', '1.4.2', '1.4.3', '1.4.4', '1.4.5'];
+export const PRESENTATION_CONTEXT_VERSIONS: readonly string[] = ['1.4.0', '1.4.1', '1.4.2', '1.4.3', '1.4.4', '1.4.5', '1.4.6'];
 export const hasPresentationContext = (version: unknown) => typeof version === 'string' && PRESENTATION_CONTEXT_VERSIONS.includes(version);
 /** Template versions whose portraits always carry `framing` (with `zoom` for manual, `subject` for auto). Earlier versions reject those keys. */
-export const FRAMED_PORTRAIT_VERSIONS: readonly string[] = ['1.4.3', '1.4.4', '1.4.5'];
+export const FRAMED_PORTRAIT_VERSIONS: readonly string[] = ['1.4.3', '1.4.4', '1.4.5', '1.4.6'];
 export const hasFramedPortraits = (version: unknown) => typeof version === 'string' && FRAMED_PORTRAIT_VERSIONS.includes(version);
 /** Template versions whose presentation context always carries `copies` (see copies-types.ts). Earlier versions reject the key. */
-export const COPIES_VERSIONS: readonly string[] = ['1.4.5'];
+export const COPIES_VERSIONS: readonly string[] = ['1.4.5', '1.4.6'];
 export const hasCopies = (version: unknown) => typeof version === 'string' && COPIES_VERSIONS.includes(version);
 const PORTRAIT_FRAMINGS: readonly string[] = ['manual', 'auto', 'pending', 'no_face'];
 

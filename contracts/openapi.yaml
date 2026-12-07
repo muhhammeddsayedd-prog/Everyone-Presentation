@@ -19152,8 +19152,11 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/OrganiseSlidesInput'
-      description: Hide or show slides (by slot id) and reorder the roles. Hidden slides stay in the workspace but leave every review link and
-        download.
+      description: 'Hide or show slides (by slot id), reorder the roles, delete slides and undo a deletion. Hidden slides stay in the workspace
+        but leave every review link and download. delete_slot_ids first answers needs_confirmation with the slides and casting choices removed
+        (people stay in the cast library) and a confirm_token; when a role would lose its last slide, ask whether to delete the role too (delete_empty_roles:
+        true) or keep it with its first slide (false). Send the same body with the confirm_token and the same idempotency_key to apply. restore_role_ids
+        (from deleted_role_ids) puts a deletion back.'
   /workspaces/{workspace_id}/client-links:
     post:
       operationId: share_with_client
@@ -32313,6 +32316,25 @@ components:
             $ref: '#/components/schemas/Id'
           minItems: 1
           maxItems: 200
+        delete_slot_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          minItems: 1
+          maxItems: 200
+        delete_empty_roles:
+          type: boolean
+          description: 'When a role would lose its last slide: true deletes the role too, false keeps it with its first slide.'
+        confirm_token:
+          type: string
+          maxLength: 100
+          description: From the needs_confirmation answer to the same delete_slot_ids.
+        restore_role_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          minItems: 1
+          maxItems: 20
     ShareWithClientInput:
       type: object
       additionalProperties: false

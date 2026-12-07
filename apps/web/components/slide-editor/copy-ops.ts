@@ -1,10 +1,12 @@
 import type { CopyCreated, CopyList, PresentationCopy } from '../../../../packages/domain/src/copies-types';
-import type { Role } from '../../../../packages/domain/src/specs-types';
+import type { Role, Slot } from '../../../../packages/domain/src/specs-types';
+import { buildResizeRequest } from '../role-slots-form';
+import { retirementUnavailable } from '../retirement-undo';
 import { api, type Workspace } from '../api';
 import { listAll } from './casting-ops';
 import type { Command, Send, Undo } from './commands';
-import type { SlideMove } from './slide-plans';
-export { isSlidePage, planDelete, planMove, slotIdsOf, type DeletePlan, type SlideMove } from './slide-plans';
+import type { SlideDeletion, SlideMove } from './slide-plans';
+export { isSlidePage, planDelete, planMove, planSlideDeletion, slotIdsOf, type DeletePlan, type DeletionStep, type SlideDeletion, type SlideMove } from './slide-plans';
 
 /** Slide and copy changes from the strip and the All slides gallery, as commands (one write at a time, each with Undo).
  * Copies use the m41 endpoints; moving a slide reuses the workspace order endpoint. Every write reads the workspace's
@@ -108,4 +110,57 @@ export function moveSlide(workspaceId: string, move: Exclude<SlideMove, { kind: 
 
 export async function freshRole(workspaceId: string, roleId: string) {
   return (await listAll<Role>(`/api/v1/workspaces/${encode(workspaceId)}/roles`)).find(row => row.id === roleId && !row.archived) ?? null;
+}
+
+/** Deleting slides keeps an Undo for ten seconds, also across a reload: the server records each role's removal (the slots
+ * are archived, never erased), and this browser remembers which roles to restore until the time is up. */
+export const DELETE_UNDO_MS = 10000;
+export interface PendingDeletion { workspaceId: string; roleIds: string[]; label: string; expiresAt: number }
+const pendingKey = (workspaceId: string) => `eps.slideEditor.pendingDelete.${workspaceId}`;
+export function readPendingDeletion(workspaceId: string, now = Date.now()): PendingDeletion | null {
+  try {
+    const value = JSON.parse(window.sessionStorage.getItem(pendingKey(workspaceId)) ?? 'null') as PendingDeletion | null;
+    if (!value || value.workspaceId !== workspaceId || !Array.isArray(value.roleIds) || !value.roleIds.every(id => typeof id === 'string') || typeof value.expiresAt !== 'number' || typeof value.label !== 'string') return null;
+    if (value.expiresAt <= now) { window.sessionStorage.removeItem(pendingKey(workspaceId)); return null; }
+    return value;
+  } catch { return null; }
+}
+export function forgetPendingDeletion(workspaceId: string) { try { window.sessionStorage.removeItem(pendingKey(workspaceId)); } catch { /* per-tab convenience only */ } }
+function rememberPendingDeletion(value: PendingDeletion) { try { window.sessionStorage.setItem(pendingKey(value.workspaceId), JSON.stringify(value)); } catch { /* the toast still offers Undo */ } }
+
+interface RetirementChoice { undo_event_id: string; expected_workspace_row_version: number; can_undo: boolean; unavailable_reason: string | null }
+/** Restores the recorded removals of these roles, newest first (each restore re-reads the workspace revision). */
+export function restoreDeletion(workspaceId: string, roleIds: readonly string[], label: string): Undo {
+  return { label: `Undo ${label.toLowerCase()}`, run: async send => {
+    for (const [n, roleId] of [...roleIds].reverse().entries()) {
+      const choice = (await api<RetirementChoice>(`/api/v1/workspaces/${encode(workspaceId)}/retirements/${encode(roleId)}`)).data;
+      if (!choice.can_undo) throw new Error(retirementUnavailable(choice.unavailable_reason));
+      await send(`undo-delete:${n}`, `/api/v1/workspaces/${encode(workspaceId)}/retirements/${encode(choice.undo_event_id)}/undo`, 'POST', { expected_workspace_row_version: choice.expected_workspace_row_version });
+    }
+    forgetPendingDeletion(workspaceId);
+  } };
+}
+/** Deletes the planned slides role by role (see planSlideDeletion). The people stay in the project and the cast library. */
+export function deleteSlides(workspaceId: string, plan: SlideDeletion, label: string, done: string): Command {
+  return { label, done, run: async send => {
+    const touched: string[] = [];
+    try {
+      for (const [n, step] of plan.steps.entries()) {
+        const role = await freshRole(workspaceId, step.role.id); if (!role) throw new Error(`${step.role.name || 'A role'} is no longer in the workspace.`);
+        if (step.kind === 'role') await send(`delete:${n}`, `/api/v1/roles/${encode(role.id)}/archive`, 'POST', { row_version: role.row_version, reason: null });
+        else {
+          const roleSlots = (await listAll<Slot>(`/api/v1/roles/${encode(role.id)}/slots`)).filter(slot => !slot.archived);
+          const body = buildResizeRequest(role, String(roleSlots.length - step.retire.length), step.retire, roleSlots, true);
+          await send(`delete:${n}`, `/api/v1/roles/${encode(role.id)}/slots/resize`, 'POST', body);
+        }
+        touched.push(step.role.id);
+      }
+    } catch (reason) {
+      // Roles already removed stay removed (each was saved on its own); their Undo is kept so nothing is stranded.
+      if (touched.length) rememberPendingDeletion({ workspaceId, roleIds: touched, label, expiresAt: Date.now() + DELETE_UNDO_MS });
+      throw reason;
+    }
+    rememberPendingDeletion({ workspaceId, roleIds: touched, label, expiresAt: Date.now() + DELETE_UNDO_MS });
+    return restoreDeletion(workspaceId, touched, label);
+  } };
 }

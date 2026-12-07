@@ -19,7 +19,7 @@ import { useCommands, type Command } from './commands';
 import { fitView, partitionByFit, poolPicture, rolesFitKey, usePoolProfiles, useRoleFits, type FitMap, type FitView } from './cast-people';
 import { hasRoleCastFilters, parseRoleFit, roleFilterSummary, roleFitReason } from '../../../../packages/domain/src/role-cast-filters';
 import type { Role } from '../../../../packages/domain/src/specs-types';
-import { nextCellPlan, type PersonTarget, type Rect } from './hit-map';
+import { gridGeometryOf, nextCellPlan, type PersonTarget, type Rect } from './hit-map';
 import { AddPersonSlot } from './AddPersonSlot';
 import { FrameMode, shownPicture } from './FrameMode';
 import { Popover } from './Popover';
@@ -107,9 +107,9 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
   const name = (target: PersonTarget) => target.slide.fields.name_or_id && !/^not provided$/iu.test(target.slide.fields.name_or_id) ? target.slide.fields.name_or_id : 'Unnamed person';
   const people = targets.people.filter(target => target.slide.slot_id === slot.id);
   const chosen = people.find(target => target.slide.assignment_id === selected) ?? null;
-  // "+" only on the slot's last page: earlier pages are full (eighteen people) and continue there.
+  // "+" only on the slot's last page: earlier pages are full (eighteen people, twelve from 1.4.6) and continue there.
   const lastPage = layer.deck.pages.filter(item => slotOf(item) === slot.id).at(-1)?.key === page.key;
-  const plan = !targets.pending && lastPage ? nextCellPlan(people, stage, layer.deck.template === '1.4.4' || layer.deck.template === '1.4.5') : null;
+  const plan = !targets.pending && lastPage ? nextCellPlan(people, stage, gridGeometryOf(layer.deck.template)) : null;
   const anchor: Rect | null = targets.pending ?? (plan ? plan.ghost ?? { x: plan.circle.x - 16, y: plan.circle.y - 16, w: 32, h: 32 } : null);
   const slotOrder = source.assignments.filter(item => item.slot_id === slot.id).sort((a, b) => a.sort_order - b.sort_order).map(item => item.id);
   function reorder(dragged: string, before: string) {
