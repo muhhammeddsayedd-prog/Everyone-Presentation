@@ -1,4 +1,4 @@
-import type { MediaAsset, Spec, UploadSession } from '@eps/domain';
+import type { MediaAsset, Spec, SpecApplyMode, UploadSession } from '@eps/domain';
 import { ApiError } from './api';
 import { readSourceAccepted, type SourceAccepted } from './source-intake';
 
@@ -33,6 +33,8 @@ export interface FileSourceRequest {
   readonly reserveKey: string; readonly completeKey: string; submitKey: string;
   session: UploadSession | null; transferAttempted: boolean; ready: MediaAsset | null; accepted: SourceAccepted | null;
   lastOperation: Phase; sourceConflict: boolean;
+  /** What the reading does to roles already there (m69b); null sends no apply_mode (the server default, replace). */
+  applyMode: SpecApplyMode | null;
 }
 export interface FileSourcePorts {
   storageOrigin: string;
@@ -49,7 +51,7 @@ export async function captureFileSource(spec: SourceScope, file: File, createKey
     reserveBody: JSON.stringify({ purpose: 'specs', workspace_id: spec.workspace_id, filename: file.name, mime_type: mimeType, size_bytes: file.size, sha256 }),
     completeBody: JSON.stringify({ actual_size_bytes: file.size, start_processing: false, sha256 }),
     reserveKey: createKey(), completeKey: createKey(), submitKey: createKey(), session: null, transferAttempted: false,
-    ready: null, accepted: null, lastOperation: 'reserving', sourceConflict: false };
+    ready: null, accepted: null, lastOperation: 'reserving', sourceConflict: false, applyMode: null };
 }
 export function specsTransferDestination(session: Pick<UploadSession, 'asset_id' | 'upload_url' | 'upload_headers'>, storageOrigin: string, mime: DocumentMime) {
   try {
@@ -88,6 +90,12 @@ function readReady(value: unknown, request: FileSourceRequest): MediaAsset {
     || typeof asset.created_at !== 'string' || !Number.isFinite(Date.parse(asset.created_at))) invalid();
   return structuredClone(asset) as unknown as MediaAsset;
 }
+/** Chooses what the reading does to existing roles. A different choice is a different request, so it gets a new key;
+ * an accepted request keeps its choice. */
+export function chooseApplyMode(request: FileSourceRequest, mode: SpecApplyMode | null, createKey: () => string) {
+  if (request.accepted || request.applyMode === mode) return;
+  request.applyMode = mode; request.submitKey = createKey();
+}
 export function rebaseFileSource(request: FileSourceRequest, spec: SourceScope, createKey: () => string) {
   if (!request.ready || request.accepted || !request.sourceConflict || spec.id !== request.specId || spec.workspace_id !== request.workspaceId || !positive(spec.row_version)) invalid();
   request.specVersion = spec.row_version; request.submitKey = createKey(); request.sourceConflict = false;
@@ -103,7 +111,7 @@ export async function runFileSource(request: FileSourceRequest, ports: FileSourc
   if (!request.accepted) {
     move('submitting');
     try { request.accepted = readSourceAccepted(await post(`/api/v1/workspaces/${encodeURIComponent(request.workspaceId)}/specs`,
-      JSON.stringify({ source_asset_id: request.ready!.id, row_version: request.specVersion }), request.submitKey), request.specId); }
+      JSON.stringify({ source_asset_id: request.ready!.id, row_version: request.specVersion, ...(request.applyMode ? { apply_mode: request.applyMode } : {}) }), request.submitKey), request.specId); }
     catch (error) { if (error instanceof ApiError && error.status === 409) request.sourceConflict = true; throw error; }
   }
   move('accepted'); return request.accepted;

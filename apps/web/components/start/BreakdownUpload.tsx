@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AnimatePresence, m as motion, useReducedMotion } from 'motion/react';
-import type { Role, Spec } from '@eps/domain';
+import type { Role, Spec, SpecApplyMode } from '@eps/domain';
 import { ApiError, api, mutation } from '../api';
 import { Icon } from '../Icon';
 import { Modal } from '../ui/Overlay';
-import { captureFileSource, documentFileMetadata, FileSourceError, runFileSource, uploadFileSource, type FileSourceRequest } from '../file-source-intake';
+import { captureFileSource, chooseApplyMode, documentFileMetadata, FileSourceError, runFileSource, uploadFileSource, type FileSourceRequest } from '../file-source-intake';
 import { readSpecsProcessingJob } from '../specs-processing';
 import { ease, seconds } from '../motion/presets';
 import { breakdownSummary, type TrackedTask } from '../jobs/job-progress';
@@ -22,7 +22,9 @@ type Phase =
   | { kind: 'loading' } | { kind: 'idle' } | { kind: 'uploading'; file: File }
   | { kind: 'uploaded'; file: File } | { kind: 'reading'; file: File | null; jobId: string | null }
   | { kind: 'done' } | { kind: 'failed'; file: File | null; message: string; canRetry: boolean };
-type Existing = { roles: number; edited: boolean; cast: boolean; known: boolean };
+/** Roles and people already in the project, so the question can say what each choice does. */
+type Existing = { roles: number; cast: number; known: boolean };
+type Choice = 'add' | 'replace_all';
 
 const readable = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 const kind = (name: string) => (/\.([a-z0-9]{1,5})$/iu.exec(name)?.[1] ?? 'doc').toUpperCase();
@@ -49,6 +51,9 @@ export function BreakdownUpload({ workspaceId, canWrite, uploadPurposes, storage
   const [dragging, setDragging] = useState(false);
   const [asking, setAsking] = useState(false);
   const [existing, setExisting] = useState<Existing | null>(null);
+  const [choice, setChoice] = useState<Choice>('add');
+  // The choice the last reading was sent with, so Read it again repeats it.
+  const sentMode = useRef<SpecApplyMode | null>(null);
   const request = useRef<FileSourceRequest | null>(null);
   const allowed = canWrite && uploadPurposes.includes('specs') && Boolean(storageOrigin);
   const ports = { storageOrigin: storageOrigin ?? '', json: api<unknown>, put: (url: string, init: RequestInit) => fetch(url, init) };
@@ -133,14 +138,18 @@ export function BreakdownUpload({ workspaceId, canWrite, uploadPurposes, storage
         api<{ assignment_count: { shortlist: number; selection: number; final: number | null } }>(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/summary`).catch(() => null),
       ]);
       const counts = summary?.data.assignment_count;
-      setExisting({ roles: roles.data.length, edited: roles.data.some(role => role.row_version !== 1), known: !roles.page?.next_cursor && Boolean(summary),
-        cast: Boolean(counts && (counts.shortlist || counts.selection || counts.final)) });
-    } catch { setExisting({ roles: 0, edited: false, cast: false, known: false }); }
+      // Every lane is a subset of everyone cast, so the largest count is the number of people on roles.
+      setExisting({ roles: roles.data.length, known: !roles.page?.next_cursor, cast: counts ? Math.max(counts.shortlist, counts.selection, counts.final ?? 0) : 0 });
+      setChoice('add');
+    } catch { setExisting({ roles: 0, cast: 0, known: false }); }
   }
 
   async function process() {
     if (phase.kind !== 'uploaded' || !request.current) return;
     const file = phase.file; setAsking(false);
+    // No roles yet: nothing to add to or replace, so the plain reading is sent.
+    const mode: SpecApplyMode | null = existing && existing.roles > 0 ? choice : null;
+    chooseApplyMode(request.current, mode, () => crypto.randomUUID()); sentMode.current = mode;
     setPhase({ kind: 'reading', file, jobId: null });
     try {
       const accepted = await runFileSource(request.current, ports, AbortSignal.timeout(60_000));
@@ -163,7 +172,7 @@ export function BreakdownUpload({ workspaceId, canWrite, uploadPurposes, storage
     const file = phase.file;
     setPhase({ kind: 'reading', file, jobId: null });
     try {
-      const result = await api<{ job_id: string }>(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/specs`, mutation('POST', { source_asset_id: fresh.source_asset_id, row_version: fresh.row_version }));
+      const result = await api<{ job_id: string }>(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/specs`, mutation('POST', { source_asset_id: fresh.source_asset_id, row_version: fresh.row_version, ...(sentMode.current ? { apply_mode: sentMode.current } : {}) }));
       center.trackJob({ jobId: result.data.job_id, jobKind: 'specs_extract', title: 'Breakdown', fileName: file?.name ?? null, ...meta });
       setPhase({ kind: 'reading', file, jobId: result.data.job_id });
     } catch { setPhase({ kind: 'failed', file, canRetry: false, message: 'The breakdown could not be sent again. Drop the file again, or add the roles by hand.' }); }
@@ -173,10 +182,6 @@ export function BreakdownUpload({ workspaceId, canWrite, uploadPurposes, storage
   const progress = phase.kind === 'reading' ? { value: readingTask?.percent ?? null, label: readingTask?.step ?? 'Sending for reading' }
     : phase.kind === 'done' ? { value: 100, label: 'Done' } : null;
   const busy = phase.kind === 'uploading' || phase.kind === 'reading' || phase.kind === 'loading';
-  // Replacing needs untouched roles and no one cast; the server refuses otherwise, so say so before asking.
-  const blocked = existing && existing.roles > 0 && (existing.edited || existing.cast)
-    ? existing.cast ? 'People are already cast in these roles, so reading a new breakdown would not change them. Remove the cast first, or edit the roles by hand.'
-      : 'These roles were edited, so reading a new breakdown would not change them. Edit the roles by hand instead.' : null;
 
   if (!allowed) return <div className="bu bu-off" role="note"><Icon name="lock" /><p>Uploading a breakdown isn’t available with your access. Add the roles by hand instead.</p></div>;
   return <div className="bu" data-phase={phase.kind}>
@@ -222,25 +227,37 @@ export function BreakdownUpload({ workspaceId, canWrite, uploadPurposes, storage
     {phase.kind === 'failed' && <div className="bu-failed" role="alert"><Icon name="alert" /><p>{phase.message}</p>
       {phase.canRetry && <button type="button" className="button button-small" onClick={() => void retry()}>Read it again</button>}</div>}
 
-    {asking && phase.kind === 'uploaded' && <ProcessQuestion file={phase.file} existing={existing} blocked={blocked}
+    {asking && phase.kind === 'uploaded' && <ProcessQuestion file={phase.file} existing={existing} choice={choice} onChoice={setChoice}
       onProcess={() => void process()} onLater={() => setAsking(false)} />}
   </div>;
 }
 
-/** "Process this breakdown?": the file as it was uploaded, and what reading it will do. */
-function ProcessQuestion({ file, existing, blocked, onProcess, onLater }: { file: File; existing: Existing | null; blocked: string | null; onProcess: () => void; onLater: () => void }) {
+/** "Process this breakdown?": the file as it was uploaded, and what reading it will do. With roles already in the
+ * project it asks whether to add this file's roles or replace them (m69b); nothing is deleted either way. */
+function ProcessQuestion({ file, existing, choice, onChoice, onProcess, onLater }: { file: File; existing: Existing | null; choice: Choice;
+  onChoice: (choice: Choice) => void; onProcess: () => void; onLater: () => void }) {
   const process = useRef<HTMLButtonElement>(null);
-  const replacing = Boolean(existing && existing.roles > 0);
-  return <Modal title="Process this breakdown?" onClose={onLater} initialFocus={blocked ? undefined : process}
+  const roles = existing?.roles ?? 0; const cast = existing?.cast ?? 0;
+  const count = (value: number, one: string, many: string, more = false) => `${value}${more ? '+' : ''} ${value === 1 && !more ? one : many}`;
+  const roleText = count(roles, 'role', 'roles', existing ? !existing.known : false);
+  const action = roles === 0 ? 'Process' : choice === 'add' ? 'Add the roles' : cast ? 'Replace roles and cast' : 'Replace the roles';
+  return <Modal title="Process this breakdown?" onClose={onLater} initialFocus={process}
     footer={<><button type="button" className="button" onClick={onLater}>Not now</button>
-      <button ref={process} type="button" className="button button-primary" disabled={!existing || Boolean(blocked)} onClick={onProcess}>
-        {replacing ? 'Replace the roles' : 'Process'}<Icon name="sparkle" /></button></>}>
+      <button ref={process} type="button" className={`button ${roles && choice === 'replace_all' && cast ? 'button-danger' : 'button-primary'}`} disabled={!existing} onClick={onProcess}>
+        {action}<Icon name="sparkle" /></button></>}>
     <div className="bd-file"><FilePreview file={file} />
       <div className="bd-meta"><strong dir="auto">{file.name}</strong><span>{kind(file.name)} · {readable(file.size)}</span><span>Uploaded</span></div></div>
     {!existing ? <p className="bd-note" aria-live="polite">Checking the current roles…</p>
-      : blocked ? <p className="bd-note" role="note">{blocked}</p>
-        : replacing ? <p className="bd-note">This project has {existing.roles}{existing.known ? '' : '+'} {existing.roles === 1 ? 'role' : 'roles'} from an earlier breakdown. Processing replaces them with the roles in this file; the earlier ones are archived, not deleted.</p>
-          : <p className="bd-note">The file is read into roles, headcounts and requirements. Nothing is invented, and you check everything next. You can leave the page while it reads.</p>}
+      : roles === 0 ? <p className="bd-note">The file is read into roles, headcounts and requirements. Nothing is invented, and you check everything next. You can leave the page while it reads.</p>
+        : <fieldset className="bd-choices">
+          <legend>This project already has {roleText}{cast ? ` and ${count(cast, 'person', 'people')} cast` : ''}.</legend>
+          <label className="bd-choice"><input type="radio" name="bd-apply" value="add" checked={choice === 'add'} onChange={() => onChoice('add')} />
+            <span><strong>Add as new roles</strong><small>Keeps the current roles{cast ? ' and everyone cast' : ''}. The roles in this file are added after them.</small></span></label>
+          <label className="bd-choice"><input type="radio" name="bd-apply" value="replace_all" checked={choice === 'replace_all'} onChange={() => onChoice('replace_all')} />
+            <span><strong>Replace the roles</strong><small>{cast
+              ? `Takes ${count(cast, 'person', 'people')} off their roles, then replaces the ${roleText} with this file's roles. The people stay in the project, and nothing is deleted.`
+              : `Replaces the ${roleText} with this file's roles. The current ones are archived, not deleted.`}</small></span></label>
+        </fieldset>}
   </Modal>;
 }
 
