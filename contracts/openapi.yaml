@@ -19518,10 +19518,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ExportInput'
-      description: Download a lane at any time as PDF, PowerPoint or Keynote (lane defaults to selection, format to pdf). Measures and renders when
-        needed, reuses what is already rendered, and answers a download link to give the person (it opens only for people signed in to Studio who may
-        see the project; for a client use share_with_client). If it says pending, wait_for_job, then call export again with the same arguments and key.
-        Every call is recorded (attempt_id); check_export lists recent attempts and why one stopped.
+      description: Download a lane at any time as PDF, PowerPoint or Keynote (lane defaults to selection, format to pdf). Measures and renders
+        when needed, reuses what is already rendered, and answers a download link to give the person (it opens only for people signed in to Studio
+        who may see the project; for a client use share_with_client). If it says pending, wait_for_job, then call export again with the same arguments
+        and key. Every call is recorded (attempt_id); check_export lists recent attempts and why one stopped.
   /export-checks:
     get:
       operationId: check_export
@@ -19627,10 +19627,10 @@ paths:
         schema:
           type: boolean
           default: true
-      description: 'What the client will see in an exported version: slide by slide (person, role, fields), people without a picture, whether the presentation
-        changed since, and the slides'' pictures as one image. Give version_id, or workspace_id with a lane for its latest export. Also lists the lane''s
-        recent export attempts (how far each got, seconds per step, the error if it stopped); for a lane never exported it says what the last try ran
-        into.'
+      description: 'What the client will see in an exported version: slide by slide (person, role, fields), people without a picture, whether
+        the presentation changed since, and the slides'' pictures as one image. Give version_id, or workspace_id with a lane for its latest export.
+        Also lists the lane''s recent export attempts (how far each got, seconds per step, the error if it stopped); for a lane never exported
+        it says what the last try ran into.'
   /workspaces/{workspace_id}/files:
     post:
       operationId: bring_in_file
@@ -30921,6 +30921,11 @@ components:
           type: object
           description: 'Jobs that failed in the last 24 hours: total, by_kind (count and reasons with counts) and latest (up to 5, with reason,
             message and can_retry). complete is false when more than 500 failed jobs exist.'
+        recent_exports:
+          type: array
+          items:
+            type: object
+          description: Recent export attempts of the presentation (empty without a presentation).
       required:
       - summary
       - next_actions
