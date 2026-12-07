@@ -108,7 +108,7 @@ export function useFirstVisitTour(id: TourId, ready = true) {
   useEffect(() => {
     if (asked.current || !ready || status !== 'ready' || !value || activeTour || welcomeOpen) return;
     // A user who has not finished the welcome guide meets it on Home first; tutorials wait.
-    if (!value.welcome_completed_at || value.tours[id]) return;
+    if (!value.welcome_completed_at || value.tours?.[id]) return;
     asked.current = true;
     const timer = setTimeout(() => startTour(id), 700);
     return () => clearTimeout(timer);

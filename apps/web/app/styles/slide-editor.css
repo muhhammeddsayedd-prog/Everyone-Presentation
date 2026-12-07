@@ -172,7 +172,10 @@
 
   /* ---------- Popovers ---------- */
   .se-popover { position: absolute; z-index: 7; max-height: min(560px, 80vh); overflow: auto; padding: 18px; border: 1px solid var(--color-border-strong); border-radius: 22px; background: var(--color-surface-1); box-shadow: 0 24px 60px rgb(0 0 0 / calc(.65 * var(--shadow-k))); color: var(--color-text-primary); }
-  .se-popover-close { position: absolute; top: 10px; right: 10px; }
+  /* Above the card content: a positioned header later in the card (the logo card's) used to paint over it and swallow
+     the click (package A, item 3). At least a 32px target, 44px on touch. */
+  .se-popover-close { position: absolute; z-index: 3; top: 10px; right: 10px; min-width: 32px; min-height: 32px; }
+  @media (pointer: coarse) { .se-popover-close { min-width: 44px; min-height: 44px; } }
   .se-pop-body { display: grid; gap: 12px; }
   .se-pop-body h3 { margin: 0; padding-right: 36px; font-size: 16px; font-weight: var(--weight-medium); letter-spacing: -.01em; }
   .se-search { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border: 1px solid var(--color-border-strong); border-radius: 14px; background: var(--color-surface-2); }
@@ -427,7 +430,7 @@
   .se-avatar .library-portrait-initial { font-size: 15px; }
 
   @media (max-width: 1100px) {
-    .slide-editor, .slide-editor[data-rail="collapsed"], .slide-editor[data-side] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: auto; min-height: calc(100dvh - var(--se-top, 240px)); }
+    .slide-editor, .slide-editor[data-rail="collapsed"], .slide-editor[data-side] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: auto; min-height: 0; }
     /* Narrow screens: the people panel drops under the slide and its cards scroll sideways again. */
     .slide-editor[data-side] { grid-template-rows: auto minmax(0, 1fr) auto; }
     .slide-editor[data-side="collapsed"] .se-side { align-items: stretch; padding: 8px 10px; }
@@ -440,7 +443,11 @@
     .se-rail-list { flex: 1; grid-auto-flow: column; grid-auto-columns: 140px; overflow-x: auto; overflow-y: hidden; padding: 4px; }
     .slide-editor[data-rail="collapsed"] .se-rail-list { grid-auto-columns: 40px; }
     .se-rail .se-rail-action { display: none; }
-    .se-canvas { min-height: 56vw; padding: 12px 52px 26px; }
+    /* Stacked, the editor is as tall as what it shows (package A, item 2): the page scroll ends at the last slide, not in
+       black space stretched to fill the window. The canvas takes its height from the slide's width. */
+    .se-canvas { flex: none; min-height: 0; padding: 12px 52px 26px; container-type: inline-size; }
+    .se-slide { width: 100%; }
+    .se-pages-wrap { flex: none; overflow: visible; }
     .se-sheet { top: 0; right: 0; bottom: 0; width: 100vw; }
     .se-sheet .se-sheet-panel { border-radius: 0; }
   }

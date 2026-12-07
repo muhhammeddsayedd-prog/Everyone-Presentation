@@ -8,6 +8,7 @@ import { ErrorNotice } from './Feedback';
 import { Icon } from './Icon';
 import { captureLogoUpload, finishLogoUpload, logoRecoveryKey, parseLogoUpload, LogoSelectionConflict, type LogoTarget, type LogoUploadIntent } from './logo-upload-recovery';
 import { SegmentIndicator } from './motion/SegmentIndicator';
+import { useToast } from './ui/Toast';
 
 type LogoFieldProps = { actorId: string; workspace: Workspace; canWrite: boolean; canUpload: boolean; onSaved: (workspace: Workspace) => void; onDirtyChange: (dirty: boolean) => void };
 
@@ -48,6 +49,8 @@ function LogoUploadField({ actorId, workspace, clientLogoAssetId, canWrite, canU
   const client = target === 'logo_asset_id';
   const selectedLogo = client ? workspace.logo_asset_id : workspace.agency_logo_asset_id ?? null;
   const noun = client ? 'logo' : 'agency logo';
+  const named = client ? 'client logo' : 'agency logo';
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -150,6 +153,21 @@ function LogoUploadField({ actorId, workspace, clientLogoAssetId, canWrite, canU
     catch (reason) { setError(errorMessage(reason)); setStatus(''); }
     finally { setBusy(false); }
   }
+  /** Remove the selected logo (package A, item 3). It leaves the card and the slide at once; the saved workspace then
+   * replaces the optimistic copy. If the save fails the logo comes back, with an error toast and the notice on the card.
+   * The original file is kept; the next download and the live client link no longer draw the logo. */
+  async function remove() {
+    if (busy || !canWrite || running.current) return;
+    const previous = workspace;
+    setBusy(true); setError(''); setStatus(`Removing the ${named}…`);
+    onSaved({ ...workspace, [target]: null });
+    try { await patch({ [target]: null }); if (mounted.current) setStatus(client ? 'Client logo removed' : 'Agency logo removed'); }
+    catch (reason) {
+      const message = errorMessage(reason);
+      if (mounted.current) { onSaved(previous); setError(message); setStatus(''); }
+      toast({ message: `The ${named} could not be removed. ${message}`, tone: 'error' });
+    } finally { if (mounted.current) setBusy(false); }
+  }
   async function reloadBranding() {
     setBusy(true);
     try { onSaved((await api<Workspace>(`/api/v1/workspaces/${workspace.id}`)).data); setPendingPlacement(null); setError(''); if (selectionConflict) setSelectionConflict('choose'); setStatus('Saved branding reloaded'); }
@@ -166,7 +184,7 @@ function LogoUploadField({ actorId, workspace, clientLogoAssetId, canWrite, canU
   const uploadBlocked = busy || !canUpload || !recoveryReady || Boolean(uploadProgress?.transferAttempted);
   if (variant === 'card') {
     const drop = (event: DragEvent) => { event.preventDefault(); setDragging(false); const file = event.dataTransfer.files?.[0]; if (file && !uploadBlocked) void upload(file); };
-    const title = client ? 'Client logo' : 'Agency logo'; const named = client ? 'client logo' : 'agency logo';
+    const title = client ? 'Client logo' : 'Agency logo';
     // Owner 2026-12-03: while a logo uploads the card shows a progress bar only. The steps behind it (reserve,
     // transfer, check, apply) are announced to screen readers but never printed; the resume notice appears only
     // when an upload stopped part way and nothing is running.
@@ -188,7 +206,7 @@ function LogoUploadField({ actorId, workspace, clientLogoAssetId, canWrite, canU
         </figure>
         {!hasUpload && !uploading && <div className="logo-card-actions">
           <button type="button" className="logo-card-action" disabled={uploadBlocked} onClick={() => input.current?.click()}><Icon name="upload" />{busy ? 'Working…' : <>Replace<span className="sr-only"> {named}</span></>}</button>
-          <button type="button" className="logo-card-action logo-card-action-remove" disabled={busy || !canWrite} onClick={() => change({ [target]: null })}><Icon name="trash" />Remove<span className="sr-only"> {named}</span></button>
+          <button type="button" className="logo-card-action logo-card-action-remove" disabled={busy || !canWrite} onClick={event => { event.stopPropagation(); void remove(); }}><Icon name="trash" />Remove<span className="sr-only"> {named}</span></button>
         </div>}
       </> : uploading ? <div className="logo-card-stage" data-empty data-uploading>
           <span className="logo-card-empty"><span className="logo-card-plus"><Icon name="upload" /></span>{progress}</span>
@@ -215,7 +233,7 @@ function LogoUploadField({ actorId, workspace, clientLogoAssetId, canWrite, canU
         <input ref={input} id={inputId} className="file-input" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy || !canUpload || !recoveryReady || Boolean(uploadProgress?.transferAttempted)} onChange={event => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
         {selectedLogo ? <img className="logo-thumb" src={`/api/v1/media/${selectedLogo}/content`} alt={client ? 'Selected client logo' : 'Selected agency logo'} />
           : <p className="small muted logo-none">{client ? 'No client logo selected' : 'No agency logo selected'}</p>}
-        <div className="button-row"><button className="button" disabled={busy || !canUpload || !recoveryReady || Boolean(uploadProgress?.transferAttempted)} onClick={() => input.current?.click()}><Icon name="upload" />{hasUpload ? `Select original ${noun}` : selectedLogo ? `Replace ${noun}` : `Upload ${noun}`}</button>{selectedLogo && !hasUpload && <button className="button button-quiet" disabled={busy || !canWrite} onClick={() => change({ [target]: null })}>{client ? 'Remove' : 'Remove agency logo'}</button>}</div></div>
+        <div className="button-row"><button className="button" disabled={busy || !canUpload || !recoveryReady || Boolean(uploadProgress?.transferAttempted)} onClick={() => input.current?.click()}><Icon name="upload" />{hasUpload ? `Select original ${noun}` : selectedLogo ? `Replace ${noun}` : `Upload ${noun}`}</button>{selectedLogo && !hasUpload && <button type="button" className="button button-quiet" disabled={busy || !canWrite} onClick={() => void remove()}>{client ? 'Remove' : 'Remove agency logo'}</button>}</div></div>
       {hasUpload && <div className="notice notice-info"><p>The stored file is kept while you finish checking and applying this {noun}.</p><div className="button-row">
         {!closedUpload && !selectionConflict && <button className="button" disabled={busy || !canUpload} onClick={() => void finish()}>Check and resume {noun}</button>}
         {selectionConflict === 'choose' && <button className="button" disabled={busy || !canUpload} onClick={() => void finish(undefined, true)}>Use verified logo with current branding</button>}

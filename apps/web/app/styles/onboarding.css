@@ -66,8 +66,9 @@
   .tour-block { position: absolute; inset: 0; }
   .tour-scrim { position: absolute; inset: 0; background: color-mix(in srgb, #000 62%, transparent); }
   .tour-spot { position: fixed; border-radius: var(--ui-radius-20); box-shadow: 0 0 0 2px var(--color-accent), 0 0 0 9999px color-mix(in srgb, #000 62%, transparent); pointer-events: none; transition: top var(--duration-slow) var(--ease-standard), left var(--duration-slow) var(--ease-standard), width var(--duration-slow) var(--ease-standard), height var(--duration-slow) var(--ease-standard); }
-  .tour-card { position: fixed; z-index: 1; display: grid; gap: 10px; width: 340px; max-width: calc(100vw - 24px); padding: 18px 20px 16px; border: 1px solid var(--color-border-strong); border-radius: var(--ui-radius-24); background: var(--bi-card-bg, #0b0b0c); box-shadow: var(--elevation-pop); outline: none; animation: info-tip-in var(--duration-base) var(--ease-enter); }
+  .tour-card { position: fixed; z-index: 1; display: grid; gap: 10px; width: 340px; max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; padding: 18px 20px 16px; border: 1px solid var(--color-border-strong); border-radius: var(--ui-radius-24); background: var(--bi-card-bg, #0b0b0c); box-shadow: var(--elevation-pop); outline: none; animation: info-tip-in var(--duration-base) var(--ease-enter); }
   .tour-card[data-centred] { width: 400px; }
+  /* Package A: the card is placed by tour-placement.ts (16px from every window edge, measured size). */
   .tour-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
   .tour-kicker { color: var(--color-accent); font-size: var(--ui-text-meta); font-weight: var(--weight-semibold); }
   .tour-card h2 { margin: 0; font-size: var(--ui-text-sub); font-weight: var(--weight-medium); letter-spacing: -0.01em; }
