@@ -104,3 +104,27 @@ All runs are at or under about 2 s, the same as m59; the spread is noise on a sh
 2. `find_people` on Breadfast: ages read like "25–34 (range)", and the summary has the "Ages: X exact, Y only a range…" line.
 3. `find_people exact_age_only=true`: only "(exact)" ages, and the possible-minor note appears when it applies.
 4. `find_people age_or_range="30-40"`: works. A `search_candidates` call without the new keys returns rows with no age keys (older clients see no change).
+
+## Review fixes (branch `cycle14/review-briefs` from 2c75c40f)
+1. **Odd age spans no longer fail a search page.**
+   - **m67 (edited in place, not applied):** `eps.search_age_reliability` reports `unknown` (span null, possible_minor false) when the span is impossible: youngest < 0 (a future date of birth), youngest > 130, or youngest > oldest. It caps the oldest age at 130.
+   - **m67 exact filter:** the page and hidden_count filter is now `search_age_exact(vals) and search_age_reliability(vals)->>'age_kind'='exact'`. The reliability function is declared `cost 1000` so the cheap jsonb test runs first, and the filter always agrees with the reported kind.
+   - **New self-checks:** future date of birth, age_years -3 and 200, min > max, and [100,140] capped to [100,130]. A whole-library check (`M67_SPAN_OUT_OF_RANGE`) confirms every live row gets an in-range span or none. The old `M67_EXACT_DISAGREES` check was replaced, since the filter now uses the kind itself.
+   - **New body md5 pin:** `50b14e89322d49510b2a817efa9afb58`. The target pin `d94956fa0386be22529a5688889b54c2` is unchanged.
+   - **Central parser (`packages/central/src/candidates.ts`):** a row with a bad span becomes `{age_kind:'unknown', age_span:null, possible_minor:false}` and the rest of the page is kept. Only a broken shape still fails: a missing key, an unknown kind, or possible_minor that is not a boolean. `exact_age_only` no longer fails the page over a non-exact row.
+   - **Dry run again (live, rolled back):** all m67 checks passed. Live has 0 rows with a raw `role_age_span` outside 0–130 or with min > max. Counts are unchanged: exact 120, range 6,716, unknown 3. Timings after m67, in ms:
+
+     | search | pass 1 | pass 2 |
+     |---|---|---|
+     | plain | 631 | 635 |
+     | role | 997 | 1027 |
+     | role + age_reliability | 978 | 961 |
+     | exact_age_only | 711 | 685 |
+     | role + exact_age_only | 957 | 825 |
+     | age_or_range | 1259 | 1466 |
+     | age_or_range + exact_age_only | 1683 | 1771 |
+
+     Before m67: plain 632–748, role 1019–1259, age_or_range 1238–1252.
+2. **`jobRetries` uses `stage_attempts` when the job record has it** (sum of max(0, n-1) per stage).
+   - Without it, the old rule is fixed: a queued stage with no error has not been claimed yet, so it counts `index` stages. A queued stage with an error was claimed and waits for its retry, so it counts `index + 1`.
+   - Note: `get_job` (jobs_dto) does not return `stage_attempts` today, so live uses the corrected fallback. Adding it to the job record would be an eps.jobs_dto change, which I did not make.

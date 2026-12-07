@@ -44,6 +44,26 @@ test('jobRetries counts retries, not stage claims (live Breadfast brief: attempt
   assert.deepEqual(jobRetries({ kind: 'unknown_kind', stage: null, attempt: 1, status: 'running' }), { retries: 0, step: null });
 });
 
+test('jobRetries reads stage_attempts when present and handles queued stages after an earlier retry', () => {
+  const E = { code: 'DEPENDENCY_UNAVAILABLE', message: 'x', retryable: true };
+  // With stage_attempts: every claim after a stage's first.
+  assert.equal(jobRetries({ kind: 'specs_extract', stage: 'apply_specs', attempt: 3, status: 'succeeded', stage_attempts: { prepare_document: 1, extract_specs: 1, apply_specs: 1 } }).retries, 0);
+  assert.equal(jobRetries({ kind: 'specs_extract', stage: 'apply_specs', attempt: 5, status: 'succeeded', stage_attempts: { prepare_document: 3, extract_specs: 1, apply_specs: 1 } }).retries, 2);
+  // Next stage queued (not claimed) after prepare_document was retried once.
+  assert.equal(jobRetries({ kind: 'specs_extract', stage: 'extract_specs', attempt: 2, status: 'queued', stage_attempts: { prepare_document: 2 } }).retries, 1);
+  // extract_specs claimed once, failed, queued for its retry: one claim so far, no retry yet.
+  assert.equal(jobRetries({ kind: 'specs_extract', stage: 'extract_specs', attempt: 2, status: 'queued', error: E, stage_attempts: { prepare_document: 1, extract_specs: 1 } }).retries, 0);
+  assert.equal(jobRetries({ kind: 'specs_extract', stage: 'extract_specs', attempt: 4, status: 'failed', stage_attempts: { prepare_document: 1, extract_specs: 3 } }).retries, 2);
+  // A malformed stage_attempts falls back to the attempt rule.
+  assert.equal(jobRetries({ kind: 'specs_extract', stage: 'apply_specs', attempt: 3, status: 'succeeded', stage_attempts: { apply_specs: -1 } as Record<string, number> }).retries, 0);
+  // Without stage_attempts: the same two queued cases from attempt alone.
+  assert.equal(jobRetries({ kind: 'specs_extract', stage: 'extract_specs', attempt: 2, status: 'queued' }).retries, 1);
+  assert.equal(jobRetries({ kind: 'specs_extract', stage: 'extract_specs', attempt: 2, status: 'queued', error: E }).retries, 0);
+  assert.equal(jobRetries({ kind: 'specs_extract', stage: 'extract_specs', attempt: 3, status: 'queued', error: E }).retries, 1);
+  assert.equal(jobRetries({ kind: 'specs_extract', stage: 'apply_specs', attempt: 3, status: 'queued' }).retries, 1);
+  assert.equal(jobRetries({ kind: 'specs_extract', stage: 'apply_specs', attempt: 2, status: 'queued' }).retries, 0);
+});
+
 test('wait_for_job does not call a clean three-stage brief reading "Attempt 3"', async () => {
   const { ctx } = fake({ get_job: () => job({}), list_roles: () => [{ id: 'r1', name: 'Mother', archived: false, clarifications: [] }] });
   const done = await waitForJob(ctx, { job_id: 'j1', wait_seconds: 0 });
@@ -138,10 +158,22 @@ test('central search parser accepts the m67 age keys only whole and requires the
   rows = [{ ...base }];
   assert.equal((await service.searchCandidates(actor, {})).data[0].age_kind, undefined);
   await assert.rejects(service.searchCandidates(actor, { age_reliability: true }));
-  rows = [{ ...base, age_kind: 'range', age_span: [25, 34], possible_minor: false }];
-  await assert.rejects(service.searchCandidates(actor, { exact_age_only: true }));
-  for (const broken of [{ age_kind: 'range' }, { age_kind: 'unknown', age_span: [1, 2], possible_minor: false }, { age_kind: 'range', age_span: [40, 30], possible_minor: false },
-    { age_kind: 'guess', age_span: null, possible_minor: false }]) {
+  // A bad span (future date of birth, aged past 130, youngest above oldest, wrong shape) is downgraded to unknown for that
+  // row only; the rest of the page is kept.
+  const good = { ...base, id: '20000000-0000-4000-8000-000000000002', age_kind: 'exact', age_span: [34, 34], possible_minor: false };
+  for (const odd of [{ age_kind: 'exact', age_span: [-1, -1], possible_minor: true }, { age_kind: 'range', age_span: [100, 140], possible_minor: false },
+    { age_kind: 'range', age_span: [40, 30], possible_minor: false }, { age_kind: 'range', age_span: null, possible_minor: false },
+    { age_kind: 'playing_age', age_span: [12.5, 20], possible_minor: true }, { age_kind: 'unknown', age_span: [1, 2], possible_minor: true }]) {
+    rows = [{ ...base, ...odd }, good];
+    const page = await service.searchCandidates(actor, { age_reliability: true });
+    assert.equal(page.data.length, 2, JSON.stringify(odd));
+    assert.deepEqual([page.data[0].age_kind, page.data[0].age_span, page.data[0].possible_minor], ['unknown', null, false], JSON.stringify(odd));
+    assert.deepEqual(page.data[1].age_span, [34, 34]);
+    // exact_age_only does not fail the page over such a row either.
+    assert.equal((await service.searchCandidates(actor, { exact_age_only: true })).data.length, 2);
+  }
+  // A broken shape is still a contract failure.
+  for (const broken of [{ age_kind: 'range' }, { age_kind: 'guess', age_span: null, possible_minor: false }, { age_kind: 'range', age_span: [25, 34], possible_minor: 'no' }]) {
     rows = [{ ...base, ...broken }];
     await assert.rejects(service.searchCandidates(actor, {}), JSON.stringify(broken));
   }
