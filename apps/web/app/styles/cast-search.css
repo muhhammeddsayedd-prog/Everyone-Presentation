@@ -1,0 +1,8 @@
+/* Package F, smart cast search: the matched part of a name is marked, and a quiet note says why a less obvious row
+   matched (sounds like, similar spelling, Arabic name, casting ID). Same in the Cast Library and the slide picker. */
+@layer screens {
+  mark.cast-search-hit { padding: 0; border-radius: 2px; color: inherit; font-weight: var(--weight-semibold);
+    background: color-mix(in srgb, var(--color-accent) 24%, transparent); box-shadow: 0 1px 0 color-mix(in srgb, var(--color-accent) 70%, transparent); }
+  .cast-search-reason { display: block; overflow: hidden; text-overflow: ellipsis; text-wrap-mode: nowrap; color: var(--color-text-muted); }
+  .se-person .cast-search-reason { line-height: 1.3; }
+}

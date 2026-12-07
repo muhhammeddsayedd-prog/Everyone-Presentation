@@ -1,7 +1,10 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
-import type { CandidateFacts, LibraryCandidate, WorkspaceCandidateAdded } from '@eps/domain';
+import { nameKeys, nameMatchTier, nameQuery, type CandidateFacts, type LibraryCandidate, type WorkspaceCandidateAdded } from '@eps/domain';
+import type { Envelope } from '../api';
+import { cachedRead } from '../../lib/cast-search-cache';
+import { CAST_SEARCH_DELAY_MS, CastSearchBadge, CastSearchTerm, castSearchCache, MatchedText, MatchReason, useCastSearchMatch } from '../cast-search/CastSearch';
 import { inCastingOutput, type Assignment } from '../../../../packages/domain/src/casting-types';
 import { api, errorMessage } from '../api';
 import { CandidatePortrait } from '../CandidatePortrait';
@@ -265,10 +268,15 @@ function PeoplePicker({ context, roleId, slotId, slotLabel, pages, onDone, onPeo
   // Shortlist and Final: people already on this slot in a wider lane are brought in (starred up), not added twice.
   const waiting = lane === 'shortlist' ? [] : source.assignments.filter(row => row.slot_id === slotId && !row.archived && !inCastingOutput(lane, row));
   const poolName = (poolId: string) => { const pool = source.pool.find(item => item.id === poolId); return (pool && profiles[pool.candidate_id]?.facts.name) || 'This person'; };
-  const term = query.trim().toLowerCase();
-  const matching = source.pool.map(item => ({ item, profile: profiles[item.candidate_id] ?? null, view: fitView(fit.fits, item.candidate_id, role) }))
-    .filter(({ profile }) => !term || (profile?.facts.name ?? '').toLowerCase().includes(term) || (profile?.facts.casting_id ?? '').toLowerCase().includes(term))
-    .sort((a, b) => (a.profile?.facts.name ?? '').localeCompare(b.profile?.facts.name ?? ''));
+  // Package F: the same smart match as the Cast Library (Arabic or English, partial, by sound, one typo), best first.
+  // Package D: people already on this slide stay listed, disabled, as "Added".
+  const typed = useMemo(() => nameQuery(query), [query]);
+  const matching = source.pool.map(item => {
+    const profile = profiles[item.candidate_id] ?? null;
+    const tier = typed.text ? nameMatchTier(typed, nameKeys(profile?.facts.name ?? null, null, profile?.facts.casting_id ?? null)) : 0;
+    return { item, profile, view: fitView(fit.fits, item.candidate_id, role), tier };
+  }).filter(entry => entry.tier !== null)
+    .sort((a, b) => (a.tier ?? 0) - (b.tier ?? 0) || (a.profile?.facts.name ?? '').localeCompare(b.profile?.facts.name ?? ''));
   // m38: only people who fit the role's requirements are listed unless the producer asks to see everyone.
   const { shown, hidden } = partitionByFit(matching, entry => entry.view);
   const pool = showAll ? [...shown, ...hidden] : shown;
@@ -308,18 +316,18 @@ function PeoplePicker({ context, roleId, slotId, slotLabel, pages, onDone, onPeo
           <span className="se-person"><b>{label}</b><span className="small muted">{row.shortlist_included ? 'On the Shortlist' : 'In the Selection'}</span></span>
           <span className="se-add">{lane === 'final' ? 'Push to Final' : 'Add to Shortlist'}</span></button></li>; })}</ul>
     </section>}
-    {tab === 'project' ? <>{checking && <p className="small muted" role="status">Checking who fits…</p>}
+    <CastSearchTerm term={query.trim()}>{tab === 'project' ? <>{checking && <p className="small muted" role="status">Checking who fits…</p>}
       <ul className="se-list se-people">{(checking ? [] : pool).map(({ item, profile, view }) => { const picture = poolPicture(item); const here = onSlot.has(item.id); const where = presenceLabel(presence.get(item.id), slotId); return <li key={item.id}>
       <button type="button" className="se-list-item" data-nofit={view.fits === false || undefined} data-here={here || undefined} disabled={commands.busy || here} aria-disabled={here || undefined}
         title={here ? `${profile?.facts.name ?? 'This person'} is already on this slide. A person is on a slide once; add them to another slide instead.` : undefined}
         onClick={() => { if (!here) void add(item.id, profile?.facts.name ?? 'This person', view); }}>
         <span className="se-avatar">{picture ? <img src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : <CandidatePortrait candidateId={item.candidate_id} name={profile?.facts.name ?? null} />}</span>
-        <span className="se-person"><b>{profile?.facts.name ?? 'Loading…'}</b><span className="small muted">{view.fits === false ? view.reason : personDetails(profile?.facts) || ' '}</span>
-          {where && <span className="se-presence" data-here={here || undefined}>{where}</span>}</span>
+        <PickerName candidateId={item.candidate_id} name={profile?.facts.name ?? null} castingId={profile?.facts.casting_id ?? null} detail={view.fits === false ? view.reason : personDetails(profile?.facts) || ' '}
+          extra={where ? <span className="se-presence" data-here={here || undefined}>{where}</span> : null} />
         <FitBadge view={view} /><span className="se-add">{here ? 'Added' : 'Add'}</span></button></li>; })}
       {!checking && !pool.length && <li className="small muted se-picker-empty">{hidden.length ? `Nobody in the project fits ${role?.name ?? 'this role'} yet. Search the Cast Library, or show everyone.` : source.pool.length ? 'Everyone in the project is already on this slide, or no name matches.' : 'Nobody is in the project yet. Search the Cast Library or upload.'}</li>}</ul>
       {filtered && hidden.length > 0 && <HiddenToggle hidden={hidden.length} showAll={showAll} onToggle={() => setShowAll(!showAll)} />}</>
-      : <LibraryResults query={query} context={context} role={role} slotId={slotId} slotLabel={slotLabel} position={position} presence={presence} onDone={onDone} />}
+      : <LibraryResults query={query} context={context} role={role} slotId={slotId} slotLabel={slotLabel} position={position} presence={presence} onDone={onDone} />}</CastSearchTerm>
     </div>
   </div>;
 }
@@ -350,16 +358,20 @@ function LibraryResults({ query, context, role, slotId, slotLabel, position, pre
   const roleId = role?.id ?? ''; const filtersKey = JSON.stringify(role?.cast_filters ?? {}); const filtered = Boolean(role && hasRoleCastFilters(role.cast_filters));
   useEffect(() => {
     const term = query.trim(); const controller = new AbortController();
+    // m38: the server lists only people who fit the slot's role (show_all keeps everyone, labelled).
+    const params = new URLSearchParams({ include_unknown: 'true', workspace_id: context.workspaceId, limit: String(LIBRARY_PAGE), ...(roleId ? { role_id: roleId } : {}), ...(showAll ? { show_all: 'true' } : {}), ...(term ? { q: term } : {}) });
+    const url = `/api/v1/candidates?${params}`;
+    const show = (result: Envelope<LibraryCandidate[]>) => {
+      setItems(result.data); setCursor(result.page?.next_cursor ?? null);
+      setHidden((result as unknown as { role_filter?: { hidden_count: number | null } }).role_filter?.hidden_count ?? null); setState('idle'); };
+    // Package F: a search already made in this tab shows at once; otherwise it runs ~120 ms after typing stops.
+    const cached = castSearchCache.get(url) !== undefined;
     const timer = setTimeout(() => {
       setState('loading'); setCursor(null); setMore('idle');
-      // m38: the server lists only people who fit the slot's role (show_all keeps everyone, labelled).
-      const params = new URLSearchParams({ include_unknown: 'true', workspace_id: context.workspaceId, limit: String(LIBRARY_PAGE), ...(roleId ? { role_id: roleId } : {}), ...(showAll ? { show_all: 'true' } : {}), ...(term ? { q: term } : {}) });
       search.current = { params, controller };
-      api<LibraryCandidate[]>(`/api/v1/candidates?${params}`, { signal: controller.signal }).then(result => {
-        setItems(result.data); setCursor(result.page?.next_cursor ?? null);
-        setHidden((result as unknown as { role_filter?: { hidden_count: number | null } }).role_filter?.hidden_count ?? null); setState('idle'); })
+      cachedRead(castSearchCache, url, () => api<LibraryCandidate[]>(url, { signal: controller.signal }) as Promise<Envelope<unknown[]>>).then(result => show(result as Envelope<LibraryCandidate[]>))
         .catch(reason => { if (!controller.signal.aborted) { setError(errorMessage(reason)); setState('error'); } });
-    }, 250);
+    }, cached ? 0 : CAST_SEARCH_DELAY_MS);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [query, context.workspaceId, roleId, filtersKey, showAll]);
   const loadMore = useCallback(() => {
@@ -381,7 +393,7 @@ function LibraryResults({ query, context, role, slotId, slotLabel, position, pre
     const name = candidate.facts.name ?? 'This person';
     const fit = candidate.role_fit ? parseRoleFit(candidate.role_fit) : null;
     const override = await confirmFit(confirm, { fits: filtered && fit ? fit.fits : null, reason: fit ? roleFitReason(fit) : '' }, name, role); if (override === null) return;
-    onDone(true);
+    onDone(true); castSearchCache.clear();
     void commands.run({ label: `Add ${name}`, done: `${name} added to the project and to ${slotLabel}.`, run: async send => {
       const poolId = candidate.membership?.workspace_candidate_id ?? (await send<WorkspaceCandidateAdded>(`library:${candidate.id}`, `/api/v1/workspaces/${encode(context.workspaceId)}/candidates`, 'POST',
         { candidate_id: candidate.id, slot_id: slotId, ...(override ? { override_requirements: true } : {}) })).id;
@@ -395,8 +407,8 @@ function LibraryResults({ query, context, role, slotId, slotLabel, position, pre
     <button type="button" className="se-list-item" data-nofit={view.fits === false || undefined} data-here={here || undefined} disabled={commands.busy || here} aria-disabled={here || undefined}
       title={here ? `${candidate.facts.name ?? 'This person'} is already on this slide. A person is on a slide once; add them to another slide instead.` : undefined} onClick={() => { if (!here) void place(candidate); }}>
       <span className="se-avatar"><CandidatePortrait candidateId={candidate.id} name={candidate.facts.name} hint={{ photo: candidate.portrait_photo, frameAssetId: candidate.portrait_frame_asset_id }} /></span>
-      <span className="se-person"><b>{candidate.facts.name ?? 'Unnamed person'}</b><span className="small muted">{view.fits === false ? view.reason : [personDetails(candidate.facts), candidate.membership && !where ? 'In project' : ''].filter(Boolean).join(' · ') || ' '}</span>
-        {where && <span className="se-presence" data-here={here || undefined}>{where}</span>}</span>
+      <PickerName candidateId={candidate.id} name={candidate.facts.name} nameAr={candidate.name_ar} fallback="Unnamed person" castingId={candidate.facts.casting_id} detail={view.fits === false ? view.reason : [personDetails(candidate.facts), candidate.membership && !where ? 'In project' : ''].filter(Boolean).join(' · ') || ' '}
+        extra={where ? <span className="se-presence" data-here={here || undefined}>{where}</span> : null} />
       <FitBadge view={view} /><span className="se-add">{here ? 'Added' : 'Add'}</span></button></li>; })}
     {state === 'idle' && !items.length && <li className="small muted">{filtered && !showAll ? `No one in the Cast Library fits ${role?.name ?? 'this role'}${query.trim() ? ' with that name' : ''}.` : 'No one matches. Try another name or casting ID.'}</li>}
     {state === 'idle' && cursor && <li ref={sentinel} className="se-library-more">
@@ -470,4 +482,13 @@ export function PeopleTray({ page, pages = [], goTo, context, onPeople, collapse
       {slot && <button type="button" className="se-rail-action" onClick={() => fit.openRequirements(slot.role_id)}><Icon name="edit" />Requirements</button>}
       <button type="button" className="se-rail-action" onClick={onPeople}><Icon name="upload" />Upload or add from Library</button></footer>}
   </section>;
+}
+
+/** A picker row's name with the matched part marked, why it matched (by sound, Arabic name, casting ID) and the
+ * cast search badge slot (package F; package D adds "In this presentation"). */
+function PickerName({ candidateId, name, nameAr = null, castingId, detail, fallback = 'Loading…', extra = null }: { candidateId: string; name: string | null; nameAr?: string | null; castingId: string | null; detail: string; fallback?: string; extra?: ReactNode }) {
+  const person = useMemo(() => ({ name, name_ar: nameAr, casting_id: castingId }), [name, nameAr, castingId]);
+  const match = useCastSearchMatch(person);
+  return <span className="se-person"><b dir="auto">{name ? <MatchedText text={name} field="name" match={match} /> : fallback}</b>
+    <MatchReason match={match} person={person} /><CastSearchBadge candidateId={candidateId} /><span className="small muted">{detail}</span>{extra}</span>;
 }
