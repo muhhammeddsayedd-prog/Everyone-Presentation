@@ -65,7 +65,9 @@ export async function packagePresentation(actor: Actor, seriesId: string, value:
   }
   const rowVersion = await timed('workspace_ms', () => deps.workspaceRowVersion(actor, series.workspace_id));
   const accepted = await timed('generate_ms', () => deps.presentation.generateVersion(actor, series.id, { expected_workspace_row_version: rowVersion,
-    expected_draft_revision: review.draft_revision, expected_input_fingerprint: review.input_fingerprint }, context));
+    expected_draft_revision: review.draft_revision, expected_input_fingerprint: review.input_fingerprint }, context,
+    // This step reviewed just above, so the database may hand back a version of exactly this content without a second review.
+    { reuseCheckedReview: true }));
   const version = await timed('version_ms', () => deps.presentation.getVersion(actor, accepted.resource_id));
   return { ...await versionState(actor, series.id, version, accepted.job_id, format, deps, timed), timings };
 }

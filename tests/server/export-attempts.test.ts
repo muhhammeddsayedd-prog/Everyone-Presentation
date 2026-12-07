@@ -92,6 +92,15 @@ test('blocked and failed exports are recorded with their reason; a recording out
   assert.equal(ok.status, 'ready'); assert.equal(ok.attempt_id, null); assert.equal(down.updates.length, 0);
 });
 
+test('an unexpected error is recorded with a generic detail, never its own text', async () => {
+  const store = attempts();
+  const ctx = context(async () => { throw new Error('connect ECONNREFUSED 10.0.0.7:5432 password=synthetic-secret'); }, store);
+  await assert.rejects(exportPresentation(ctx, W, { lane: 'shortlist' }, KEY), /ECONNREFUSED/u);
+  const row = store.rows.get('a1')!;
+  assert.equal(row.error?.code, 'EXPORT_FAILED'); assert.equal(row.error?.detail, 'An unexpected error stopped the export.');
+  assert.doesNotMatch(JSON.stringify(store.updates), /ECONNREFUSED|synthetic-secret/u);
+});
+
 test('check_export says what the last try ran into when a lane was never exported, and lists recent attempts', async () => {
   const store = attempts();
   const ctx = context(async () => { throw new DomainError('DEPENDENCY_UNAVAILABLE', 'timed out', 503, { database_code: '57014' }); }, store);

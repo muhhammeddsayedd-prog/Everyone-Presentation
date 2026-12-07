@@ -48,7 +48,9 @@ function failure(error: unknown): { code: string; detail: string } {
     const extra = ['database_code', 'reason_code', 'operation'].flatMap(key => typeof details[key] === 'string' ? [`${key}=${details[key] as string}`] : []);
     return { code: /^[A-Z0-9_]{1,64}$/u.test(error.code) ? error.code : 'EXPORT_FAILED', detail: [error.message, ...extra].join(' ').slice(0, 1000) };
   }
-  return { code: 'EXPORT_FAILED', detail: (error instanceof Error ? error.message : String(error)).slice(0, 1000) };
+  // An unexpected error's own text can hold internal details; every project reader sees attempt records, so only a
+  // generic line is kept. The error itself is rethrown and handled (and logged) by the server's error projection as before.
+  return { code: 'EXPORT_FAILED', detail: 'An unexpected error stopped the export.' };
 }
 
 /** Download a lane at any time as PDF, PowerPoint or Keynote: measures and renders when needed (content already rendered is

@@ -145,3 +145,36 @@ recommend the function budget (in m65) instead, and, as the next speed lever, ma
 4. Export the same lane again with a new key: answers in well under a second with the same version (early reuse).
 5. Forced failure: export a lane with a blocking issue (e.g. a pinned picture deleted) → `check_export` / attempts
    show `blocked` with the reason.
+
+## Review fixes (branch cycle14/review-export from 2c75c40f)
+1. **Early reuse is opt-in.** `eps_generate_version` accepts an optional boolean `reuse_checked_review` (anything
+   else → VALIDATION_FAILED). Only when it is `true` does the m46 reuse run before the source locks and the review.
+   Library facts, review status, media/frame and logo availability do not bump the draft, so every other caller keeps
+   the full locks + review + INPUT_CHANGED path. The flag cannot come from user input: `parseGenerateVersion` still
+   refuses unknown keys; the central client adds it only through `generateVersion(..., { reuseCheckedReview: true })`,
+   which only `packagePresentation` (it has just reviewed) passes. The migration now patches two exact-once needles
+   (the `review_body` allowed keys, and the lock line); the target md5 pin is unchanged
+   (`75054de974f7620fd6d95a8e026514e9`), and the self-check also looks for both new texts.
+2. `eps_start_export_attempt`: a missing or null `format` (and a null `client_type`) is VALIDATION_FAILED; in
+   `eps_update_export_attempt` a null `stage`/`status` is VALIDATION_FAILED too (was a silent no-op).
+3. `export.ts failure()`: an unexpected (non-DomainError) error is recorded as `EXPORT_FAILED` with the generic
+   detail "An unexpected error stopped the export."; the error is still rethrown to the server's error projection.
+
+Dry run of the revised m65 (live, rolled back, Breadfast Final):
+| step | ms | result |
+|---|---|---|
+| flagged generate, new content | 5,307 | queued |
+| flagged generate again | 23 | early reuse |
+| plain generate, same content | 2,061 | full path, late m46 reuse |
+| change one library fact (draft and row unchanged) | – | – |
+| plain generate, now-stale fingerprint | 2,054 | INPUT_CHANGED |
+| flag "yes" | – | VALIDATION_FAILED |
+| start attempt without format / with null format | – | VALIDATION_FAILED / VALIDATION_FAILED |
+| update attempt with null status | – | VALIDATION_FAILED |
+Harness: `tracking/evidence/cycle14-export/review-fixes-tail.sql`.
+
+Tests: new cases in `packages/central/test/presentation.test.ts` (flag only via options; flag in input refused
+before any call), `tests/server/package-download.test.ts` (packaging asks for the reuse),
+`tests/server/export-attempts.test.ts` (generic detail, raw text never stored). `test:central` 232/232; server set
+(export-attempts, package-download, editorial-pptx, mcp-journey, mcp-every-tool, mcp-error-projection,
+presentation-http, journey-files-export, server-info) 52/52; typecheck clean apart from the existing e2e error.

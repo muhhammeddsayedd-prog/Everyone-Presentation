@@ -71,7 +71,10 @@ export interface PresentationContent { bytes: Uint8Array; mimeType: string; file
 export type PresentationMutationContext = MutationContext & { idempotencyKey: string };
 export interface PresentationOperations {
   listVersions(actor: Actor, seriesId: string, options?: VersionListOptions): Promise<{ data: PresentationVersion[]; page: Page }>;
-  generateVersion(actor: Actor, seriesId: string, input: GenerateVersion, context: PresentationMutationContext): Promise<ReviewJobAccepted>;
+  /** `options.reuseCheckedReview`: only for a caller that has just computed the review itself (the export packaging step):
+   * a ready or rendering version of exactly that reviewed content is returned before any source lock or second review
+   * (m65). Never set from user input; the public generate_version operation always takes the full path. */
+  generateVersion(actor: Actor, seriesId: string, input: GenerateVersion, context: PresentationMutationContext, options?: { reuseCheckedReview?: boolean }): Promise<ReviewJobAccepted>;
   getVersion(actor: Actor, versionId: string): Promise<PresentationVersion>;
   /** `known`: the same version already read in this request (its id must match), so it is not read again. */
   downloadVersionPdf(actor: Actor, versionId: string, known?: PresentationVersion): Promise<PdfDownload>;
