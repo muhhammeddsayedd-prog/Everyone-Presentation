@@ -56,3 +56,23 @@ Merge first in wave 1 (packages E, G, I, K, M, N read these rules). Not pushed, 
   not added.
 - `CastingBoard.tsx` is unused legacy code and was left as is.
 - Release: apply m69d (owner approval), then web deploy; m69d must go live before the web that sends `final_included`.
+
+## Release 2026-12-07 (owner: staging and slides only)
+- Merged: `cycle14/breadfast-fixes` fast-forwarded to 73e869d7; pushed with `wp/d-casting-model`.
+- Live database: owner tool `Mostafa Database/migration/04-import/apply-migration.mjs` (backup `.bak-2026-12-07-wpd`),
+  step `wpd_m69d` (sha256 367e05d4…, previous 20261207150000) → **history 112, latest 20261207160000**. Before applying,
+  all 23 touched live function bodies matched the ones the migration was built from. After: 81 active Final rows
+  (unchanged), `assignments_one_main` dropped, default titles swapped; `notify pgrst, 'reload schema'` sent.
+- Web (stage receipt `tracking/evidence/m07/controlled-pilot/2026-12-07T18-37-24-809Z-17e75e29-web-source.json`,
+  721 files, 0 private hits; private copies deleted), each with per-host APP_BASE_URL, MCP env and EPS_BUILD_SHA=73e869d7:
+
+| Site | Deployment | Rollback |
+|---|---|---|
+| staging | dpl_C2QkHrM4 (pilot-n8xsw3o7t) | pilot-3t5obqqd0 (dpl_Hchys1rG) |
+| slides | dpl_FXQfAo6D (pilot-cgp1qd9hl) | pilot-1voxg1g41 (dpl_An6cnakv) |
+
+- Smoke: `/` 307, `/mcp` 401 with each host's own protected-resource URL.
+- **Production web is NOT deployed and its casting is broken since m69d** (its central adapter rejects the new
+  `final_included` field). Fix = deploy this code to production (after merging into cycle13/mcp-journey). Rolling the
+  previews back does not help production; only a production deploy (or a reverse migration) does.
+- Worker not released (not needed for m69d; the pinned templates still print the pre-m69d heading).
