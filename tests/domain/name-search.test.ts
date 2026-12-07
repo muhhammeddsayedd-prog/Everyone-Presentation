@@ -54,7 +54,8 @@ test('typo keys overlap at exactly one edit, not two', () => {
   assert.ok(close('kld', 'xld'));     // swapped class
   assert.ok(close('mhmd', 'mhmmd') || close('mhmmd', 'mhmd')); // one extra
   assert.ok(close('rhmn', 'rhmnn'));
-  assert.ok(close('xld', 'xlsd'));    // one missing
+  assert.ok(close('ksrn', 'ksrnt'));  // one missing (five classes)
+  assert.ok(!close('hmd', 'mhmd') && !close('mhmd', 'hmd')); // Ahmed is not a typo of Mohamed
   assert.ok(!close('rhmn', 'brhm'));  // two edits
   assert.ok(!close('ab', 'ac'));      // too short to guess
 });
@@ -68,6 +69,9 @@ test('ranking tiers: exact, starts with, contains, sounds like, similar spelling
   assert.equal(tier('Muhammad'), 3); assert.equal(tier('mohamad salah'), 3);
   assert.equal(tier('Mohanmed Salah'), 4); assert.equal(tier('Mohamed Zalah'), null); // two-class keys are too short to guess a typo
   assert.equal(tier('Omar'), null); assert.equal(tier(''), null); assert.equal(tier('   '), null);
+  // A typed number must start a name word, even in a sound match: Person 1 is not Person 57.
+  const numbered = nameKeys('Synthetic Person 57', null, 'C8-SYN-57');
+  assert.equal(nameMatchTier(nameQuery('person 1'), numbered), null); assert.equal(nameMatchTier(nameQuery('persen 5'), numbered), 3);
 });
 
 test('explainNameMatch highlights the matched part in the original spelling', () => {

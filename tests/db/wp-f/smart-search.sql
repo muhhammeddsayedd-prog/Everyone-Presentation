@@ -1260,6 +1260,18 @@ create temp table wpf_fixture as select $fixture${
    "name": "Mohd Ibrahim",
    "name_ar": null,
    "casting_id": "EPS-606"
+  },
+  {
+   "id": 9,
+   "name": "Serena Shaker",
+   "name_ar": null,
+   "casting_id": "EPS-707"
+  },
+  {
+   "id": 10,
+   "name": "Sarah Nabil",
+   "name_ar": "سارة نبيل",
+   "casting_id": "EPS-808"
   }
  ],
  "tiers": [
@@ -1273,7 +1285,144 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
+   }
+  },
+  {
+   "q": "Ahmed",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null,
+    "9": null,
+    "10": null
+   }
+  },
+  {
+   "q": "Mohanmed",
+   "tiers": {
+    "1": 4,
+    "2": null,
+    "3": 4,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": 4,
+    "9": null,
+    "10": null
+   }
+  },
+  {
+   "q": "sara",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null,
+    "9": null,
+    "10": 1
+   }
+  },
+  {
+   "q": "سارة",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null,
+    "9": null,
+    "10": 1
+   }
+  },
+  {
+   "q": "Sera",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null,
+    "9": null,
+    "10": 3
+   }
+  },
+  {
+   "q": "Shak",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null,
+    "9": 1,
+    "10": null
+   }
+  },
+  {
+   "q": "Muhammad 1",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null,
+    "9": null,
+    "10": null
+   }
+  },
+  {
+   "q": "mohamed 10",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null,
+    "9": null,
+    "10": null
+   }
+  },
+  {
+   "q": "EPS 1",
+   "tiers": {
+    "1": 2,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1286,7 +1435,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": 3
+    "8": 3,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1299,7 +1450,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": 3
+    "8": 3,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1312,7 +1465,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": 3
+    "8": 3,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1325,7 +1480,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": 3
+    "8": 3,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1338,7 +1495,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": 1
+    "8": 1,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1351,7 +1510,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": 3
+    "8": 3,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1364,7 +1525,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": 3
+    "8": 3,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1377,7 +1540,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1390,7 +1555,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1403,7 +1570,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1416,7 +1585,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1429,7 +1600,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1442,7 +1615,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1455,7 +1630,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1468,7 +1645,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1481,7 +1660,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1494,7 +1675,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1507,7 +1690,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1520,7 +1705,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1533,7 +1720,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1546,7 +1735,9 @@ create temp table wpf_fixture as select $fixture${
     "5": 3,
     "6": null,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1559,7 +1750,9 @@ create temp table wpf_fixture as select $fixture${
     "5": 1,
     "6": null,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1572,7 +1765,9 @@ create temp table wpf_fixture as select $fixture${
     "5": 3,
     "6": null,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1585,7 +1780,9 @@ create temp table wpf_fixture as select $fixture${
     "5": 1,
     "6": null,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1598,7 +1795,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": 0,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1611,7 +1810,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": 3,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1624,7 +1825,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": 0,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1637,7 +1840,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": 1,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1650,7 +1855,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": 1,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1663,7 +1870,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": 1,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1676,7 +1885,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": 1,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1689,7 +1900,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": 1
+    "8": 1,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1702,7 +1915,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": 3
+    "8": 3,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1715,7 +1930,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": 3
+    "8": 3,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1728,7 +1945,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1741,7 +1960,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   },
   {
@@ -1754,7 +1975,9 @@ create temp table wpf_fixture as select $fixture${
     "5": null,
     "6": null,
     "7": null,
-    "8": null
+    "8": null,
+    "9": null,
+    "10": null
    }
   }
  ],
@@ -1789,16 +2012,12 @@ create temp table wpf_fixture as select $fixture${
      "محمد"
     ],
     "skeletonPrefixes": [
-     "mh",
+     "=mhmd",
+     "=sl",
      "mhm",
-     "mhmd",
-     "sl"
+     "mhmd"
     ],
     "typo": [
-     "d:hmd",
-     "d:mhd",
-     "d:mhm",
-     "d:mmd",
      "p:0:hmd",
      "p:1:mmd",
      "p:2:mhd",
@@ -1827,8 +2046,8 @@ create temp table wpf_fixture as select $fixture${
      "youssef"
     ],
     "skeletonPrefixes": [
-     "l",
-     "ys",
+     "=l",
+     "=ysf",
      "ysf"
     ],
     "typo": [
@@ -1863,7 +2082,7 @@ select ('f3000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,'WPF-FILL-'||n,
 from generate_series(1,60) n;
 select eps.refresh_candidate_projection(id) from eps.candidates where id::text like 'f2000000%' or id::text like 'f3000000%';
 
-do $test$declare fx jsonb;item jsonb;p jsonb;k record;expected jsonb;got smallint;id uuid;q text;
+do $test$declare fx jsonb;item jsonb;p jsonb;k record;expected jsonb;got smallint;pid uuid;q text;
  all_ids uuid[];page jsonb;listed uuid[]:='{}';cursor text;tiers integer[];old_ids uuid[];new_ids uuid[];search jsonb;begin
  select f into fx from wpf_fixture;
  -- 1. Same normalisation, words and sound keys as TypeScript.
@@ -1880,8 +2099,8 @@ do $test$declare fx jsonb;item jsonb;p jsonb;k record;expected jsonb;got smallin
  end loop;
  -- 2. Stored keys (built by the trigger) equal nameKeys.
  for item in select jsonb_array_elements(fx->'keys') loop
-  id:=('f2000000-0000-4000-8000-'||lpad(item->>'person',12,'0'))::uuid;
-  select * into k from eps.candidate_name_keys where candidate_id=id;
+  pid:=('f2000000-0000-4000-8000-'||lpad(item->>'person',12,'0'))::uuid;
+  select * into k from eps.candidate_name_keys where candidate_id=pid;
   perform pg_temp.ok('keys:'||(item->>'person'),k is not null
    and k.names='|'||(select string_agg(x,'|') from jsonb_array_elements_text(item->'keys'->'full') x)||'|'
    and to_jsonb(k.prefixes)=item->'keys'->'prefixes' and to_jsonb(k.skel_prefixes)=item->'keys'->'skeletonPrefixes'
@@ -1892,8 +2111,8 @@ do $test$declare fx jsonb;item jsonb;p jsonb;k record;expected jsonb;got smallin
  for item in select jsonb_array_elements(fx->'tiers') loop
   q:=item->>'q';
   for p in select jsonb_array_elements(fx->'people') loop
-   id:=('f2000000-0000-4000-8000-'||lpad(p->>'id',12,'0'))::uuid;
-   select r.tier into got from eps.cast_library_ranked(jsonb_build_object('q',q)) r where r.id=id;
+   pid:=('f2000000-0000-4000-8000-'||lpad(p->>'id',12,'0'))::uuid;
+   select r.tier into got from eps.cast_library_ranked(jsonb_build_object('q',q)) r where r.id=pid;
    expected:=item->'tiers'->(p->>'id');
    perform pg_temp.ok('tier:'||q||':'||(p->>'id'),case when expected='null'::jsonb then got is null or got=5 else got=(expected#>>'{}')::smallint end,
     jsonb_build_object('db',got,'ts',expected));
@@ -1934,6 +2153,14 @@ do $test$declare fx jsonb;item jsonb;p jsonb;k record;expected jsonb;got smallin
  perform pg_temp.ok('alias:before',not exists(select 1 from eps.candidate_name_keys where candidate_id='f3000000-0000-4000-8000-000000000005' and 'ysf'=any(skel_prefixes)));
  insert into eps.name_search_aliases(alias,canonical) values('smn','ysf');
  perform pg_temp.ok('alias:rebuilt',exists(select 1 from eps.candidate_name_keys where candidate_id='f3000000-0000-4000-8000-000000000005' and 'ysf'=any(skel_prefixes)));
+ -- 8. Someone written with triggers off (a restore) has no keys row; the search works their keys out instead.
+ perform set_config('session_replication_role','replica',true);
+ insert into eps.candidates(id,casting_id,facts,source_kind,created_by,created_at)
+ values('f4000000-0000-4000-8000-000000000001','WPF-NOKEYS',jsonb_build_object('name','Mohamed Nokeys','casting_id','WPF-NOKEYS','languages','[]'::jsonb,'accents','[]'::jsonb),
+  'archive','f1000000-0000-4000-8000-000000000001',now());
+ perform set_config('session_replication_role','origin',true);
+ perform pg_temp.ok('nokeys:absent',not exists(select 1 from eps.candidate_name_keys where candidate_id='f4000000-0000-4000-8000-000000000001'));
+ perform pg_temp.ok('nokeys:ranked',(select r.tier from eps.cast_library_ranked('{"q":"Muhammad"}') r where r.id='f4000000-0000-4000-8000-000000000001')=3);
  perform pg_temp.ok('grants:keys',not has_table_privilege('authenticated','eps.candidate_name_keys','select') and not has_table_privilege('anon','eps.candidate_name_keys','select'));
  perform pg_temp.ok('grants:helpers',not has_function_privilege('authenticated','eps.cast_library_ranked(jsonb)','execute') and not has_function_privilege('anon','eps.name_search_norm(text)','execute'));
 end$test$;

@@ -18,7 +18,7 @@
  *     Yusuf and يوسف give "ysf". Known overlap: Mahmoud / محمود also give "mhmd" (they rank as "sounds like").
  *  4. Tiers (lower ranks first): 0 exact name or casting ID; 1 starts with (the whole name, or every typed word starts
  *     a name word); 2 contains (name or casting ID); 3 sounds like (every typed word's skeleton starts a name word's
- *     skeleton, aliases included); 4 one typo (a skeleton one edit away). The database adds tier 5 for matches in
+ *     skeleton, or equals it when under three classes; aliases included; typed numbers must still start a word); 4 one typo (a skeleton one edit away). The database adds tier 5 for matches in
  *     other profile text (city, tags…), which the Library has always searched. */
 
 const MARK = /[̀-ًͯ-ٰٟـء]/u;
@@ -120,18 +120,18 @@ export function skeletonDeletes(skeleton: string): string[] {
   return [...skeleton].map((_, i) => skeleton.slice(0, i) + skeleton.slice(i + 1));
 }
 
-/** One-typo keys of a stored skeleton: s:<skeleton> (three classes or more), d:<one class removed> (four or more, so
- * a query missing one class matches) and p:<position>:<one class removed> (equal keys from both sides = one class
+/** One-typo keys of a stored skeleton: s:<skeleton> (three classes or more), d:<one class removed> (five or more, so
+ * a query missing one class matches; shorter keys would join distinct names such as Ahmed hmd and Mohamed mhmd) and p:<position>:<one class removed> (equal keys from both sides = one class
  * swapped at that position). typoQueryKeys are the mirror image, so the two sets overlap only at one edit. */
 export function typoStoredKeys(skeleton: string): string[] {
   if (skeleton.length < 3) return [];
   const deletes = skeletonDeletes(skeleton);
-  return [`s:${skeleton}`, ...(skeleton.length >= 4 ? deletes.map(d => `d:${d}`) : []), ...deletes.map((d, i) => `p:${i}:${d}`)];
+  return [`s:${skeleton}`, ...(skeleton.length >= 5 ? deletes.map(d => `d:${d}`) : []), ...deletes.map((d, i) => `p:${i}:${d}`)];
 }
 export function typoQueryKeys(skeleton: string): string[] {
   if (skeleton.length < 3) return [];
   const deletes = skeletonDeletes(skeleton);
-  return [`d:${skeleton}`, ...(skeleton.length >= 4 ? deletes.map(d => `s:${d}`) : []), ...deletes.map((d, i) => `p:${i}:${d}`)];
+  return [`d:${skeleton}`, ...(skeleton.length >= 5 ? deletes.map(d => `s:${d}`) : []), ...deletes.map((d, i) => `p:${i}:${d}`)];
 }
 
 /** Built-in aliases between skeletons that sound-alike folding cannot join (short and foreign forms). The database
@@ -149,14 +149,20 @@ export function nameSkeletonAlias(skeleton: string, aliases: ReadonlyArray<reado
 export interface NameKeys {
   full: string[];             // normalised whole names (English, Arabic)
   prefixes: string[];         // every prefix of every token and variant
-  skeletonPrefixes: string[]; // every prefix (two classes or more) of every skeleton and alias; one-class skeletons whole
+  skeletonPrefixes: string[]; // every prefix (three classes or more) of every skeleton and alias, and each whole one as =<skeleton>
   typo: string[];             // typoStoredKeys of every skeleton and alias
   castingId: string;          // normalised casting ID
 }
 
+/** How a typed sound key is looked up: three classes or more match the start of a word's key, shorter ones only a whole
+ * word ("Sara" finds Sarah, not Serena or Shared). */
+export function skeletonLookup(skeleton: string): string {
+  return skeleton.length >= 3 ? skeleton : `=${skeleton}`;
+}
+
 function addSkeleton(skeleton: string, prefixes: Set<string>, typo: Set<string>) {
-  if (skeleton.length === 1) prefixes.add(skeleton);
-  for (let n = 2; n <= skeleton.length; n++) prefixes.add(skeleton.slice(0, n));
+  prefixes.add(`=${skeleton}`);
+  for (let n = 3; n <= skeleton.length; n++) prefixes.add(skeleton.slice(0, n));
   for (const key of typoStoredKeys(skeleton)) typo.add(key);
 }
 
@@ -177,18 +183,19 @@ export function nameKeys(name: string | null, nameAr: string | null, castingId: 
 export type NameMatchTier = 0 | 1 | 2 | 3 | 4;
 export const NAME_MATCH_LABEL: Record<NameMatchTier, string> = { 0: 'Exact match', 1: 'Starts with', 2: 'Contains', 3: 'Sounds like', 4: 'Similar spelling' };
 
-export interface NameQuery { text: string; tokens: string[]; skeletons: string[]; }
+/** bare = typed words without a sound key (numbers): a sound or spelling match still needs each to start a name word. */
+export interface NameQuery { text: string; tokens: string[]; skeletons: string[]; bare: string[]; }
 
 export function nameQuery(q: string): NameQuery {
   const text = normaliseName(q);
   const tokens = nameTokens(text);
-  return { text, tokens, skeletons: tokens.map(nameSkeleton).filter(Boolean) };
+  return { text, tokens, skeletons: tokens.map(nameSkeleton).filter(Boolean), bare: tokens.filter(token => !nameSkeleton(token)) };
 }
 
 type Aliases = ReadonlyArray<readonly [string, string]>;
 function skeletonSounds(s: string, keys: NameKeys, aliases: Aliases): boolean {
   const alias = nameSkeletonAlias(s, aliases);
-  return keys.skeletonPrefixes.includes(s) || (alias !== null && keys.skeletonPrefixes.includes(alias));
+  return keys.skeletonPrefixes.includes(skeletonLookup(s)) || (alias !== null && keys.skeletonPrefixes.includes(skeletonLookup(alias)));
 }
 function skeletonClose(s: string, keys: NameKeys, aliases: Aliases): boolean {
   return skeletonSounds(s, keys, aliases) || typoQueryKeys(s).some(key => keys.typo.includes(key));
@@ -201,7 +208,7 @@ export function nameMatchTier(query: NameQuery, keys: NameKeys, aliases: Aliases
   if (keys.full.includes(query.text) || id === query.text) return 0;
   if (keys.full.some(value => value.startsWith(query.text)) || (query.tokens.length > 0 && query.tokens.every(t => keys.prefixes.includes(t)))) return 1;
   if (keys.full.some(value => value.includes(query.text)) || (id !== '' && id.includes(query.text))) return 2;
-  if (!query.skeletons.length) return null;
+  if (!query.skeletons.length || !query.bare.every(t => keys.prefixes.includes(t))) return null;
   if (query.skeletons.every(s => skeletonSounds(s, keys, aliases))) return 3;
   if (query.skeletons.some(s => s.length >= 3) && query.skeletons.every(s => skeletonClose(s, keys, aliases))) return 4;
   return null;

@@ -96,15 +96,18 @@ create function eps.name_search_deletes(p_skeleton text) returns text[] language
 -- One-typo keys (see typoStoredKeys / typoQueryKeys): the two sets overlap only when the skeletons are one edit apart.
 create function eps.name_search_typo_stored(p_skeleton text) returns text[] language sql immutable parallel safe set search_path='' as $$
  select case when length(coalesce(p_skeleton,''))<3 then '{}'::text[] else array['s:'||p_skeleton]
-  ||case when length(p_skeleton)>=4 then array(select 'd:'||d from unnest(eps.name_search_deletes(p_skeleton)) d) else '{}'::text[] end
+  ||case when length(p_skeleton)>=5 then array(select 'd:'||d from unnest(eps.name_search_deletes(p_skeleton)) d) else '{}'::text[] end
   ||array(select 'p:'||(i-1)||':'||d from unnest(eps.name_search_deletes(p_skeleton)) with ordinality x(d,i)) end$$;
 create function eps.name_search_typo_query(p_skeleton text) returns text[] language sql immutable parallel safe set search_path='' as $$
  select case when length(coalesce(p_skeleton,''))<3 then '{}'::text[] else array['d:'||p_skeleton]
-  ||case when length(p_skeleton)>=4 then array(select 's:'||d from unnest(eps.name_search_deletes(p_skeleton)) d) else '{}'::text[] end
+  ||case when length(p_skeleton)>=5 then array(select 's:'||d from unnest(eps.name_search_deletes(p_skeleton)) d) else '{}'::text[] end
   ||array(select 'p:'||(i-1)||':'||d from unnest(eps.name_search_deletes(p_skeleton)) with ordinality x(d,i)) end$$;
+-- Stored sound keys: each whole key as =<key>, and its prefixes of three classes or more (see skeletonLookup).
 create function eps.name_search_skel_prefixes(p_skeleton text) returns text[] language sql immutable parallel safe set search_path='' as $$
- select case when length(coalesce(p_skeleton,''))=0 then '{}'::text[] when length(p_skeleton)=1 then array[p_skeleton]
-  else array(select left(p_skeleton,n) from generate_series(2,length(p_skeleton)) n order by n) end$$;
+ select case when length(coalesce(p_skeleton,''))=0 then '{}'::text[]
+  else array['='||p_skeleton]||array(select left(p_skeleton,n) from generate_series(3,length(p_skeleton)) n order by n) end$$;
+create function eps.name_search_lookup(p_skeleton text) returns text language sql immutable parallel safe set search_path='' as $$
+ select case when p_skeleton is null then null when length(p_skeleton)>=3 then p_skeleton else '='||p_skeleton end$$;
 
 -- Aliases between skeletons (lower-case consonant classes). Staff may add rows; any change rebuilds every key.
 create table eps.name_search_aliases(
@@ -142,17 +145,22 @@ declare first_name text:=eps.name_search_norm(p_name);second_name text:=eps.name
  typo:=array(select x from(select distinct x from unnest(typos) x) d order by x collate "C");
 end$$;
 
--- The typed text, worked out once per search (same as nameQuery). typo_tok[i] = the typo keys of skels[i].
+-- The typed text, worked out once per search (same as nameQuery). typo_tok[i] = the typo keys of skels[i]; bare = typed words
+-- without a sound key (numbers), which a sound or spelling match still needs as word starts.
 create function eps.name_search_query(p_q text,out q text,out toks text[],out skels text[],out alts text[],out any_skels text[],
- out typo text[],out typo_tok jsonb,out long boolean) language plpgsql stable set search_path='' as $$begin
+ out typo text[],out typo_tok jsonb,out long boolean,out bare text[],out sk text[],out ak text[]) language plpgsql stable set search_path='' as $$begin
  q:=nullif(eps.name_search_norm(p_q),'');
  toks:=eps.name_search_tokens(q);
  skels:=array(select s from unnest(toks) with ordinality u(t,i) cross join lateral(select eps.name_search_skeleton(u.t) s) x where x.s<>'' order by u.i);
  alts:=array(select eps.name_search_alias(u.s) from unnest(skels) with ordinality u(s,i) order by u.i);
- any_skels:=skels||array(select a from unnest(alts) a where a is not null);
+ -- sk/ak: the lookup form of each typed key and its alias (skeletonLookup).
+ sk:=array(select eps.name_search_lookup(u.s) from unnest(skels) with ordinality u(s,i) order by u.i);
+ ak:=array(select eps.name_search_lookup(u.a) from unnest(alts) with ordinality u(a,i) order by u.i);
+ any_skels:=sk||array(select a from unnest(ak) a where a is not null);
  typo_tok:=coalesce((select jsonb_agg(to_jsonb(eps.name_search_typo_query(u.s)) order by u.i) from unnest(skels) with ordinality u(s,i)),'[]'::jsonb);
  typo:=array(select distinct k from unnest(skels) s cross join unnest(eps.name_search_typo_query(s)) k);
  long:=exists(select 1 from unnest(skels) s where length(s)>=3);
+ bare:=array(select t from unnest(toks) t where eps.name_search_skeleton(t)='');
 end$$;
 
 -- 2. Keys per person, current through the projection trigger.
@@ -213,9 +221,9 @@ create function eps.cast_library_ranked(p_search jsonb) returns table(id uuid,ti
     case when strpos(k.names,'|'||nq.q||'|')>0 or k.casting_norm=nq.q then 0
      when strpos(k.names,'|'||nq.q)>0 or cardinality(nq.toks)>0 and k.prefixes@>nq.toks then 1
      when strpos(k.names,nq.q)>0 or strpos(k.casting_norm,nq.q)>0 then 2
-     when cardinality(nq.skels)>0 and k.skel_prefixes&&nq.any_skels and not exists(select 1 from unnest(nq.skels,nq.alts) t(s,a)
+     when cardinality(nq.skels)>0 and k.prefixes@>nq.bare and k.skel_prefixes&&nq.any_skels and not exists(select 1 from unnest(nq.sk,nq.ak) t(s,a)
        where not(k.skel_prefixes@>array[t.s] or t.a is not null and k.skel_prefixes@>array[t.a])) then 3
-     when nq.long and(k.typo&&nq.typo or k.skel_prefixes&&nq.any_skels) and not exists(select 1 from unnest(nq.skels,nq.alts) with ordinality t(s,a,i)
+     when nq.long and k.prefixes@>nq.bare and(k.typo&&nq.typo or k.skel_prefixes&&nq.any_skels) and not exists(select 1 from unnest(nq.sk,nq.ak) with ordinality t(s,a,i)
        where not(k.skel_prefixes@>array[t.s] or t.a is not null and k.skel_prefixes@>array[t.a]
         or k.typo&&array(select jsonb_array_elements_text(nq.typo_tok->(t.i::integer-1))))) then 4 end end)::smallint,
    -- Tier 5: exactly the text test the Library made before (normalised name / casting ID / tag, or any supplied fact).
@@ -224,7 +232,11 @@ create function eps.cast_library_ranked(p_search jsonb) returns table(id uuid,ti
     or position(s.q_lower in lower(coalesce((select string_agg(case when jsonb_typeof(value)='array' then (select string_agg(element,' ') from jsonb_array_elements_text(value) element) else value#>>'{}' end,' ') from jsonb_each(c.facts)),'')))>0
     then 5::smallint end) end tier
   from s cross join nq cross join eps.candidates c left join eps.candidate_search_projection p on p.candidate_id=c.id
-   left join eps.candidate_name_keys k on k.candidate_id=c.id
+   -- Stored keys; for anyone without a row (written with triggers off, e.g. a restore) they are worked out here.
+   left join lateral(select k0.candidate_id,k0.names,k0.casting_norm,k0.prefixes,k0.skel_prefixes,k0.typo from eps.candidate_name_keys k0 where k0.candidate_id=c.id
+    union all select c.id,x.names,x.casting_norm,x.prefixes,x.skel_prefixes,x.typo
+    from eps.name_search_keys(c.facts->>'name',(select a.name_ar from eps.candidate_attributes a where a.candidate_id=c.id),c.casting_id) x
+    where s.has_q and not exists(select 1 from eps.candidate_name_keys k1 where k1.candidate_id=c.id)) k on true
   where (not s.has_fields or eps.cast_search_match(c.facts,s.fields) is not null)
    and (not s.has_review or s.want_reviewed=eps.cast_is_reviewed(c))
    and (not s.has_facets or s.facet_filters->'facets'='{}'::jsonb
@@ -323,7 +335,7 @@ revoke create on schema eps from eps_appearance_owner;
 do $wpf_grants$declare fn text;owner_role text;begin
  foreach fn in array array['eps.name_search_norm(text)','eps.name_search_tokens(text)','eps.name_search_variants(text[])','eps.name_search_skeleton(text)',
   'eps.name_search_deletes(text)','eps.name_search_typo_stored(text)','eps.name_search_typo_query(text)','eps.name_search_skel_prefixes(text)',
-  'eps.name_search_alias(text)','eps.name_search_keys(text,text,text)','eps.name_search_query(text)','eps.name_search_refresh(uuid)',
+  'eps.name_search_alias(text)','eps.name_search_lookup(text)','eps.name_search_keys(text,text,text)','eps.name_search_query(text)','eps.name_search_refresh(uuid)',
   'eps.name_search_keys_trigger()','eps.name_search_aliases_trigger()','eps.cast_library_ranked(jsonb)'] loop
   execute format('revoke all on function %s from public,anon,authenticated,service_role',fn);
   for owner_role in select rolname from pg_roles where rolname ~ '^eps_[a-z_]+_owner$' loop
@@ -340,7 +352,7 @@ end$wpf_backfill$;
 -- 7. Read back: bodies, owners, grants, keys for everyone.
 do $wpf_check$declare acl_before text:='{eps_cast_owner=X/eps_cast_owner,authenticated=X/eps_cast_owner}';begin
  if (select md5(replace(prosrc,chr(13),'')) from pg_proc where oid='public.eps_search_candidates(jsonb)'::regprocedure)<>'db0454da9178c4b019c8e24d376097b5' then raise exception 'WPF_SEARCH_BODY';end if;
- if (select md5(replace(prosrc,chr(13),'')) from pg_proc where oid='eps.cast_library_ranked(jsonb)'::regprocedure)<>'7e917aa40d0bd96b5438facc7aaf18b9' then raise exception 'WPF_RANKED_BODY';end if;
+ if (select md5(replace(prosrc,chr(13),'')) from pg_proc where oid='eps.cast_library_ranked(jsonb)'::regprocedure)<>'bc53b814b2d5e4243cc4a172285e6aec' then raise exception 'WPF_RANKED_BODY';end if;
  if (select md5(replace(prosrc,chr(13),'')) from pg_proc where oid='eps.cast_library_matches(jsonb)'::regprocedure)<>'f7fdf842e0d41e0ccd5938e4cddbb063' then raise exception 'WPF_MATCHER_BODY';end if;
  if (select pg_get_userbyid(proowner) from pg_proc where oid='public.eps_search_candidates(jsonb)'::regprocedure)<>'eps_cast_owner'
   or (select proacl::text from pg_proc where oid='public.eps_search_candidates(jsonb)'::regprocedure)<>acl_before
