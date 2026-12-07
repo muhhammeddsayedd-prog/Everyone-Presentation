@@ -1,8 +1,8 @@
 # 2026-12-07 — Package C: frame editor on the slide
 
-Branch `wp/c-frame-editor` (worktree `D:/Everyone/Presentation/EPS-wp/c-frame-editor`), based on 9e689d82. Not committed, not pushed. No migration, no worker change.
+Branch `wp/c-frame-editor` (worktree `D:/Everyone/Presentation/EPS-wp/c-frame-editor`), based on 9e689d82. Committed aa3deb45 and pushed to origin/wp/c-frame-editor. No migration, no worker change.
 
-The worktree was first created on C:, which then ran out of space. It was recreated on D: with the same sparse checkout (`tracking/evidence/` left out). The changes were carried over as a patch plus a tar of the files, checked byte for byte. Backup: `D:/Everyone/Presentation/EPS-wp/_c-backup/` (can be deleted once this is committed).
+The worktree was first created on C:, which then ran out of space. It was recreated on D: with the same sparse checkout (`tracking/evidence/` left out). The changes were carried over as a patch plus a tar of the files, checked byte for byte.
 
 ## What changed
 
@@ -36,10 +36,11 @@ The worktree was first created on C:, which then ran out of space. It was recrea
 - **Four failures that are not from this package.** The same specs on the branch without these changes, at 9e689d82 with them stashed, fail the same way:
   - `portrait-framing-ui.spec.ts`: 3 fail. The tests click "Edit project material for …", which they can no longer reach.
   - `slide-editor-picker-layout.spec.ts`: 1 fails. ClickSpark (`components/motion/bits/ClickSpark.tsx`) calls `arc` with a negative radius, which logs a console error. It depends on timing: on the plain branch it broke a different picker test.
+- Full `npm run test:unit`: 258 passed, 0 failed, then the run stopped producing output and was stopped after about 30 minutes. Only `slide-editor-frame-autosave.test.ts` was run on its own to the end (11/11).
 - `tsc --noEmit`: the only error is in `tests/e2e/cast-profile-inline-video.spec.ts`, which this package does not touch. ESLint is clean on the changed files.
 
 ## Next
 
-1. Commit on `wp/c-frame-editor`, then delete `EPS-wp/_c-backup`.
+1. Done: committed and pushed; the C:→D: backup is deleted.
 2. Merge with the other packages. FrameMode, ReplacePicture and the slide-editor model may overlap with package E (slide layout).
 3. Check in a signed-in preview: frame a person, reload, and confirm the crop stuck.
