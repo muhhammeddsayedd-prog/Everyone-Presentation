@@ -11,6 +11,7 @@ import { invitePeople, replyToClient, shareWithClient } from './journey/writes-s
 import { checkExport, exportPresentation } from './journey/export';
 import { bringInFile } from './journey/files';
 import { castSlot, setNotes } from './journey/cast-bulk';
+import { archiveProject, labelProject } from './journey/lifecycle';
 
 /** Journey writes: method + path → operation. Each composes existing operations, one idempotency key per step. */
 type Write = (context: JourneyContext, id: string, body: Record<string, unknown>, key?: string) => Promise<unknown>;
@@ -29,6 +30,9 @@ const WRITES: { method: string; match(s: string[]): boolean; run: Write }[] = [
   // Bulk casting (cycle 14): a whole slot, or many notes, in one call.
   { method: 'POST', match: s => s.length === 3 && s[0] === 'workspaces' && s[2] === 'slot-casting', run: castSlot },
   { method: 'POST', match: s => s.length === 3 && s[0] === 'workspaces' && s[2] === 'notes', run: setNotes },
+  // Cycle 14 (m68): archive/restore (Projects page archive) and the 'test' label.
+  { method: 'POST', match: s => s.length === 3 && s[0] === 'projects' && s[2] === 'archive', run: archiveProject },
+  { method: 'POST', match: s => s.length === 3 && s[0] === 'projects' && s[2] === 'label-changes', run: labelProject },
 ];
 
 /* Journey reads (MCP journey layer phase 3): intent-level reads composed from the existing operations.
@@ -72,7 +76,7 @@ export async function handleJourneyRequest(request: Request, s: string[], contex
     }
     if (request.method !== 'GET') throw new DomainError('METHOD_NOT_ALLOWED', 'Journey reads use GET.', 405);
     const url = new URL(request.url);
-    if (s[0] === 'journey') { const q = query(url, ['q', 'limit']); return json(await findProject(context, { q: q.text('q'), limit: q.int('limit') }), requestId); }
+    if (s[0] === 'journey') { const q = query(url, ['q', 'limit', 'archived', 'label']); return json(await findProject(context, { q: q.text('q'), limit: q.int('limit'), archived: q.bool('archived'), label: q.text('label', 20) }), requestId); }
     if (s[0] === 'projects') { query(url, []); return json(await projectStatus(context, { project_id: s[1] }), requestId); }
     if (s[0] === 'workspaces' && s[2] === 'people') {
       const q = query(url, ['role_id', 'q', 'fits_role', 'age_or_range', 'exact_age_only', 'limit']);

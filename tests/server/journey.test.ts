@@ -58,7 +58,7 @@ test('project_status without a workspace says so and points at starting one; mis
   const status = await projectStatus(ctx, { project_id: P });
   assert.equal(status.workspace, null);
   assert.equal(status.next_actions[0].tool, 'start_presentation'); assert.deepEqual(status.next_actions[0].arguments, { body: { project_id: status.project.id } });
-  const found = await findProject(fake({ list_projects: () => [{ id: P, name: 'New', client_name: null, casting_workspace_id: null, can_edit: true }] }).ctx, { q: 'new' });
+  const found = await findProject(fake({ list_project_folders: () => [{ id: P, name: 'New', client_name: null, casting_workspace_id: null, can_edit: true, folder: { archived: false }, labels: [] }] }).ctx, { q: 'new' });
   assert.equal(found.projects[0].client, 'Not provided');
 });
 
@@ -143,7 +143,7 @@ test('wait_for_job polls until done, explains a brief reading, and offers a retr
 });
 
 test('journey HTTP routes take only their own query parameters and GET', async () => {
-  const { ctx } = fake({ list_projects: () => [] });
+  const { ctx } = fake({ list_project_folders: () => [] });
   const ok = await handleJourneyRequest(new Request('http://x/api/v1/journey/projects?q=juice'), ['journey', 'projects'], ctx, 'r');
   assert.equal(ok.status, 200);
   assert.equal((await handleJourneyRequest(new Request('http://x/api/v1/journey/projects?owner=me'), ['journey', 'projects'], ctx, 'r')).status, 400);

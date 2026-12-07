@@ -1394,6 +1394,35 @@
           "http_source": "apps/web/lib/journey-http.ts"
         }
       ]
+    },
+    {
+      "id": "cycle14-project-lifecycle",
+      "label": "Project lifecycle: archive/restore and the test label (Projects page and Claude)",
+      "ui_sources": [
+        "apps/web/components/ProjectList.tsx",
+        "apps/web/components/projects/folder-api.ts",
+        "apps/web/lib/journey-http.ts"
+      ],
+      "operations": [
+        {
+          "operation": "set_project_label",
+          "domain_symbol": "setProjectLabel",
+          "domain_source": "packages/central/src/project-folders.ts",
+          "http_source": "apps/web/lib/project-folders-http.ts"
+        },
+        {
+          "operation": "archive_project",
+          "domain_symbol": "archiveProject",
+          "domain_source": "apps/web/lib/journey/lifecycle.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        },
+        {
+          "operation": "label_project",
+          "domain_symbol": "labelProject",
+          "domain_source": "apps/web/lib/journey/lifecycle.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {

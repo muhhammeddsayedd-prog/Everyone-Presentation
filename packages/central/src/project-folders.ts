@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError, type Actor, type MutationContext } from '../../domain/src/types.ts';
-import { parseProjectFolderPatch, parseProjectGroupCreate, parseProjectGroupPatch, projectFolderItemDto, projectGroupDto,
+import { parseProjectFolderPatch, parseProjectGroupCreate, parseProjectGroupPatch, parseProjectLabelChange, projectFolderItemDto, projectGroupDto,
   type ProjectFolderListOptions, type ProjectFolderOperations } from '../../domain/src/project-folders.ts';
 import { verifyCentralUser } from './client.ts';
 import { listDto, projectDto } from './dto.ts';
@@ -56,6 +56,8 @@ export async function createCentralProjectFolders(client: SupabaseClient): Promi
     if (input.group_id) out.group_id = input.group_id;
     if (input.cursor) out.cursor = input.cursor;
     if (input.limit !== undefined) out.limit = input.limit;
+    if (input.label) out.label = input.label;
+    if (input.project_id) out.project_id = input.project_id;
     return out;
   }
   return {
@@ -81,6 +83,14 @@ export async function createCentralProjectFolders(client: SupabaseClient): Promi
       const patch = parseProjectGroupPatch(input, groupId);
       const saved = projectGroupDto(await rpc(actor, 'eps_update_project_group', { p_group_id: groupId, p_input: patch, p_idempotency_key: idempotency }, context));
       if (saved.id !== groupId || saved.row_version !== patch.row_version + 1) throw new DomainError('CENTRAL_RESPONSE_INVALID', 'The group change was not acknowledged.', 503);
+      return saved;
+    },
+    // m68: before it is live the RPC is missing (PGRST202) and this answers FEATURE_NOT_IMPLEMENTED.
+    async setProjectLabel(actor, projectId, input, context) {
+      const idempotency = key(actor, projectId, context);
+      const change = parseProjectLabelChange(input);
+      const saved = folderItem(await rpc(actor, 'eps_set_project_label', { p_project_id: projectId, p_input: change, p_idempotency_key: idempotency }, context));
+      if (saved.id !== projectId || saved.labels.includes(change.label) !== change.on) throw new DomainError('CENTRAL_RESPONSE_INVALID', 'The label change was not acknowledged.', 503);
       return saved;
     },
   };

@@ -33,6 +33,7 @@ import type { UploadSession } from '@eps/domain';
 import { readRuntimeConfig } from './config';
 import type { JourneyContext, OperationResult, UploadTarget } from './journey/context';
 import { mcpErrorText } from './mcp-error-text';
+import { contactsFrom, explainRefusal, type ContactLookup } from './mcp-refusals';
 import { mcpCapabilityAllowed } from './mcp-capabilities';
 import { handleSettingsRequest, isSettingsRoute } from './settings-http';
 import type { SettingsOperations } from '@eps/domain';
@@ -93,7 +94,9 @@ const COPY_TOOLS = new Set(['list_copies', 'create_copy', 'update_copy', 'set_co
 const MEMBER_TOOLS = new Set(['invite_to_project', 'list_project_members', 'update_project_member', 'revoke_project_member', 'revoke_project_invitation',
   'resend_project_invite', 'accept_project_invitation', 'get_my_project_access']);
 /** Project folders and group folders (cycle 11, m42). Always advertised; a composition without the folder service answers FEATURE_NOT_IMPLEMENTED. */
-const FOLDER_TOOLS = new Set(['list_project_folders', 'update_project_folder', 'list_project_groups', 'create_project_group', 'update_project_group']);
+const FOLDER_TOOLS = new Set(['list_project_folders', 'update_project_folder', 'list_project_groups', 'create_project_group', 'update_project_group',
+  // Cycle 14 (m68): the Studio 'test' label.
+  'set_project_label']);
 /** Journey tools (MCP journey layer): intent-level reads composed from the operations above. With the escape hatch they form the default toolset. */
 export const JOURNEY_TOOLS = new Set(['find_project', 'project_status', 'find_people', 'view_person', 'contact_sheet', 'review_digest', 'wait_for_job',
   // Journey writes (phase 4).
@@ -101,7 +104,9 @@ export const JOURNEY_TOOLS = new Set(['find_project', 'project_status', 'find_pe
   // Files and export (phase 5).
   'export', 'check_export', 'bring_in_file',
   // Bulk casting (cycle 14).
-  'cast_slot', 'set_notes']);
+  'cast_slot', 'set_notes',
+  // Project lifecycle (cycle 14, m68).
+  'archive_project', 'label_project']);
 const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || JOURNEY_TOOLS.has(tool.name) || HOME_TOOLS.has(tool.name) || USER_PROFILE_TOOLS.has(tool.name) || PREFERENCE_TOOLS.has(tool.name) || TEAM_TOOLS.has(tool.name) || COPY_TOOLS.has(tool.name) || MEMBER_TOOLS.has(tool.name) || FOLDER_TOOLS.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
 const ajv = new Ajv2020({ allErrors: true, strict: false }); addFormats(ajv);
 // Compiled on first use: compiling every input schema at import slowed each cold start.
@@ -330,7 +335,7 @@ export function journeyContext(actor: Actor, services: McpServices, clientType: 
     call: async <T,>(name: string, input: Record<string, unknown> = {}) => {
       const entry = entries.find(tool => tool.name === name);
       if (!entry || JOURNEY_TOOLS.has(name)) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'A journey step named an unknown operation.', 503);
-      if (!mcpCapabilityAllowed(entry.capability, await capabilities())) throw new DomainError('CAPABILITY_REQUIRED', 'Your current delegation and business account do not permit this operation.', 403, { capability: entry.capability });
+      if (!mcpCapabilityAllowed(entry.capability, await capabilities())) throw new DomainError('CAPABILITY_REQUIRED', `Nothing was changed: a step of this (${name}) needs ${entry.capability}, which your account does not have.`, 403, { capability: entry.capability, operations: [name] });
       let response = await operationResponse(name, input, actor, services, randomUUID(), clientType);
       let body = await response.json() as Record<string, unknown>;
       // A database statement timeout (57014) under a burst of parallel calls usually clears on a second try: retry once, after a short jittered pause.
@@ -357,7 +362,7 @@ export function journeyContext(actor: Actor, services: McpServices, clientType: 
       const blocked = operations.flatMap(name => { const entry = entries.find(tool => tool.name === name); return entry && !mcpCapabilityAllowed(entry.capability, granted) ? [entry] : []; });
       if (blocked.length) {
         const needed = [...new Set(blocked.map(entry => entry.capability))];
-        throw new DomainError('CAPABILITY_REQUIRED', `Nothing was changed: this needs ${needed.join(', ')}, which your account does not have. Ask a producer to do it, or to give you that access.`, 403,
+        throw new DomainError('CAPABILITY_REQUIRED', `Nothing was changed: this needs ${needed.join(', ')}, which your account does not have.`, 403,
           { capability: needed[0], capabilities: needed, operations: blocked.map(entry => entry.name) });
       }
     },
@@ -411,6 +416,16 @@ export function journeyContent(structured: Record<string, unknown>): { content: 
   return { content, structuredContent: shown };
 }
 
+/** Who can act on a refused project: its managers, then editors, read with the caller's own access (m47 members). */
+export function refusalContacts(actor: Actor, services: McpServices): ContactLookup {
+  return async scope => {
+    if (!services.members) return [];
+    const projectId = scope.projectId ?? (scope.workspaceId ? (await services.studio.getWorkspace(actor, scope.workspaceId)).project_id : undefined);
+    if (!projectId) return [];
+    return contactsFrom((await services.members.listProjectMembers(actor, projectId)).members);
+  };
+}
+
 export async function invokeMcpTool(name: string, supplied: unknown, actor: Actor, services: McpServices,
   requestId: string = randomUUID(), clientType: 'mcp' | 'api' = 'mcp'): Promise<CallToolResult> {
   let response = await operationResponse(name, supplied, actor, services, requestId, clientType);
@@ -426,6 +441,8 @@ export async function invokeMcpTool(name: string, supplied: unknown, actor: Acto
     response = failure(error instanceof DomainError ? error : new DomainError('OPERATION_RESPONSE_INVALID', 'The operation result did not match its published contract.', 503), requestId);
     structuredContent = await response.json() as Record<string, unknown>;
   }
+  // Cycle 14: a refusal says what to tell the person (and, for a permission refusal, who can do it).
+  if (!response.ok) structuredContent = await explainRefusal(structuredContent, supplied, refusalContacts(actor, services));
   // The spec asks servers with structured output to also return it as text: clients that
   // read only `content` (not every connector host documents structuredContent) still get the data.
   if (response.ok && JOURNEY_TOOLS.has(name)) {
@@ -507,7 +524,9 @@ export function createStudioMcpServer(actor: Actor, services: McpServices, autho
         if (result.isError) await reportFailure(request.params.name, result.structuredContent);
         return result;
       } catch (error) {
-        const response = failure(error); const structuredContent = await response.json() as Record<string, unknown>;
+        const response = failure(error);
+        const args = (request.params.arguments ?? {}) as Record<string, unknown>;
+        const structuredContent = await explainRefusal(await response.json() as Record<string, unknown>, args.arguments, refusalContacts(actor, services));
         await reportFailure(request.params.name, structuredContent, response.status);
         return { content: [{ type: 'text', text: mcpErrorText(structuredContent) }], structuredContent, isError: true };
       }
@@ -518,7 +537,8 @@ export function createStudioMcpServer(actor: Actor, services: McpServices, autho
         throw new DomainError('CAPABILITY_REQUIRED', 'Your current delegation and business account do not permit this operation.', 403, { capability: entry.capability });
       }
     } catch (error) {
-      const response = failure(error); const structuredContent = await response.json() as Record<string, unknown>;
+      const response = failure(error);
+      const structuredContent = await explainRefusal(await response.json() as Record<string, unknown>, request.params.arguments, refusalContacts(actor, services));
       await reportFailure(request.params.name, structuredContent, response.status);
       return { content: [{ type: 'text', text: mcpErrorText(structuredContent) }], structuredContent, isError: true };
     }

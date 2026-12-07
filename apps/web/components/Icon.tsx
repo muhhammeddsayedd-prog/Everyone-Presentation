@@ -5,7 +5,7 @@ export type IconName = 'projects' | 'people' | 'slides' | 'processing' | 'settin
   | 'clock' | 'info' | 'alert' | 'trash' | 'link' | 'download' | 'play' | 'film' | 'file' | 'copy' | 'comment' | 'refresh' | 'filter' | 'image' | 'order' | 'external'
   | 'brief' | 'user-plus' | 'board' | 'checklist' | 'history' | 'share' | 'bell' | 'panel-left' | 'panel-right' | 'layers' | 'sparkle' | 'edit' | 'archive' | 'reply' | 'crop'
   | 'home' | 'help' | 'compass' | 'group' | 'ungroup' | 'pin' | 'arrow-up' | 'arrow-down' | 'select' | 'volume' | 'volume-off' | 'columns' | 'rows'
-  | 'library' | 'user' | 'gear' | 'shirt' | 'map-pin' | 'box' | 'crew' | 'camera' | 'sun' | 'moon';
+  | 'library' | 'user' | 'gear' | 'shirt' | 'map-pin' | 'box' | 'crew' | 'camera' | 'sun' | 'moon' | 'flask';
 const paths: Record<IconName, React.ReactNode> = {
   projects: <><path d="M3 7h7l2-3h9v15H3z" /><path d="M3 7V4h7l2 3" /></>,
   people: <><circle cx="9" cy="8" r="3" /><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M21 21v-3a6 6 0 0 0-4-5" /></>,
@@ -88,6 +88,8 @@ const paths: Record<IconName, React.ReactNode> = {
   /* Filled glyphs for the theme toggle: a solid disc with rays, and a solid crescent. */
   sun: <><circle cx="12" cy="12" r="4.6" fill="currentColor" stroke="none" /><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.55 1.55M17.15 17.15l1.55 1.55M5.3 18.7l1.55-1.55M17.15 6.85l1.55-1.55" strokeWidth="2" /></>,
   moon: <path d="M20.2 14.6A8.6 8.6 0 0 1 9.4 3.8a.6.6 0 0 0-.8-.7A9.4 9.4 0 1 0 20.9 15.4a.6.6 0 0 0-.7-.8z" fill="currentColor" stroke="none" />,
+  /* A test (trial run) project: a lab flask. */
+  flask: <><path d="M9 3h6M10 3v6l-5.4 9.6A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.4-2.4L14 9V3" /><path d="M7.2 15h9.6" /></>,
 };
 
 export function Icon({ name, className, style }: { name: IconName; className?: string; style?: CSSProperties }) {
