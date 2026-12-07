@@ -1,3 +1,4 @@
+import { recentExportAttempts } from './export';
 import { laneSeries } from '../../components/workspace/lanes';
 import { DomainError, type PresentationSeries } from '@eps/domain';
 import { invalid, LANES, listAll, mapLimit, optional, type JourneyContext, type Lane, type NextAction } from './context';
@@ -67,10 +68,12 @@ export async function projectStatus(ctx: JourneyContext, input: { project_id: st
     optional(listAll<Job>(ctx.call, 'list_jobs', { workspace_id: workspaceId, status: 'running' }, 50)),
     optional(listAll<Assignment>(ctx.call, 'list_assignments', { workspace_id: workspaceId, output_type: 'shortlist' }, 2000)),
   ]);
-  const [waiting, failed] = await Promise.all([
+  const [waiting, failed, exportAttempts] = await Promise.all([
     optional(listAll<Job>(ctx.call, 'list_jobs', { workspace_id: workspaceId, status: 'waiting_for_input' }, 50)),
     // list_jobs pages by job id, not time: read the failed ones (bounded) and keep the last 24 hours.
     optional(listAll<Job>(ctx.call, 'list_jobs', { workspace_id: workspaceId, status: 'failed' }, 500)),
+    // Cycle 14 (m65): recent export attempts, so an export that failed or was cut off is visible here too.
+    recentExportAttempts(ctx, workspaceId, { limit: 5 }),
   ]);
   // Slot ids per role, so casting, pictures and hide/show can name a slot without another read.
   const liveRoles = roles.filter(role => !role.archived);
@@ -119,13 +122,15 @@ export async function projectStatus(ctx: JourneyContext, input: { project_id: st
     `Shortlist ${summary.assignment_count.shortlist}, Selection ${summary.assignment_count.selection}, Final ${summary.assignment_count.final ?? 0}.`];
   if (questions.length) lines.push(`${questions.length} role${questions.length === 1 ? '' : 's'} with open questions.`);
   if (work.line) lines.push(work.line);
+  const lastExport = exportAttempts[0];
+  if (lastExport && ['failed', 'abandoned', 'blocked'].includes(lastExport.status)) lines.push(`Last export: ${lastExport.summary}`);
   return { summary: lines.join(' '), ...base,
     workspace: { id: workspace.id, title: workspace.title, active_lane: workspace.active_output, row_version: workspace.row_version, draft_revision: workspace.draft_revision,
       has_unpublished_changes: workspace.has_unpublished_changes },
     roles: activeRoles,
     counts: { people_in_project: summary.project_candidate_count, unreviewed_people: summary.unreviewed_candidate_count, open_slots: summary.open_slot_count,
       roles_with_open_questions: summary.roles_needing_clarification },
-    lanes, live_links_readable: links !== null, active_jobs, jobs: work.groups, failed_last_24h: work.failed_last_24h, next_actions };
+    lanes, live_links_readable: links !== null, active_jobs, jobs: work.groups, failed_last_24h: work.failed_last_24h, recent_exports: exportAttempts, next_actions };
 }
 
 /** A running job with no word from the worker for this long has stalled: a stage lease lasts 90 s and every
