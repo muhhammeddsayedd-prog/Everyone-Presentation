@@ -52,6 +52,7 @@ import { handleCopiesRequest, isCopiesRoute } from './copies-http';
 import { handleProjectFoldersRequest, isProjectFoldersRoute } from './project-folders-http';
 import type { CopyOperations } from '@eps/domain';
 import { handleMembersRequest, isMembersRoute } from './members-http';
+import { handleAccessScopeRequest, isAccessScopeRoute, type AccessHandlers } from './access-http';
 import type { MemberOperations } from '@eps/domain';
 
 const IMPLEMENTED = new Set(['get_capabilities','list_projects','list_clients','list_presentation_types','create_project','get_project','update_project','list_workspaces','create_workspace',
@@ -93,6 +94,10 @@ const COPY_TOOLS = new Set(['list_copies', 'create_copy', 'update_copy', 'set_co
 /** Project members and invitations (cycle 12, m47). Always advertised; a composition without the member service answers FEATURE_NOT_IMPLEMENTED. */
 const MEMBER_TOOLS = new Set(['invite_to_project', 'list_project_members', 'update_project_member', 'revoke_project_member', 'revoke_project_invitation',
   'resend_project_invite', 'accept_project_invitation', 'get_my_project_access']);
+/** Invite scopes (cycle 14, m69g): folder and presentation access, shared-with-me. accept_project_invitation goes through the same
+ * handler when it is composed, so one accept tool takes a project, folder or presentation link. */
+const ACCESS_TOOLS = new Set(['invite_to_folder', 'list_folder_access', 'invite_to_presentation', 'list_presentation_access', 'revoke_access_grant',
+  'revoke_scope_invitation', 'list_invite_scopes', 'list_shared_presentations', 'open_shared_presentation']);
 /** Project folders and group folders (cycle 11, m42). Always advertised; a composition without the folder service answers FEATURE_NOT_IMPLEMENTED. */
 const FOLDER_TOOLS = new Set(['list_project_folders', 'update_project_folder', 'list_project_groups', 'create_project_group', 'update_project_group',
   // Cycle 14 (m68): the Studio 'test' label.
@@ -107,7 +112,7 @@ export const JOURNEY_TOOLS = new Set(['find_project', 'project_status', 'find_pe
   'cast_slot', 'set_notes',
   // Project lifecycle (cycle 14, m68).
   'archive_project', 'label_project']);
-const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || JOURNEY_TOOLS.has(tool.name) || HOME_TOOLS.has(tool.name) || USER_PROFILE_TOOLS.has(tool.name) || PREFERENCE_TOOLS.has(tool.name) || TEAM_TOOLS.has(tool.name) || COPY_TOOLS.has(tool.name) || MEMBER_TOOLS.has(tool.name) || FOLDER_TOOLS.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
+const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || JOURNEY_TOOLS.has(tool.name) || HOME_TOOLS.has(tool.name) || USER_PROFILE_TOOLS.has(tool.name) || PREFERENCE_TOOLS.has(tool.name) || TEAM_TOOLS.has(tool.name) || COPY_TOOLS.has(tool.name) || MEMBER_TOOLS.has(tool.name) || ACCESS_TOOLS.has(tool.name) || FOLDER_TOOLS.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
 const ajv = new Ajv2020({ allErrors: true, strict: false }); addFormats(ajv);
 // Compiled on first use: compiling every input schema at import slowed each cold start.
 const checks = new Map<string, ValidateFunction>();
@@ -120,7 +125,7 @@ function inputCheck(name: string): ValidateFunction | undefined {
   }
   return check;
 }
-export interface McpServices { studio: Awaited<ReturnType<typeof createCentralStudio>>; specs: SpecsOperations; jobs: JobOperations; candidates: CandidatesOperations; casting?: CastingOperations; review?: ReviewOperations; presentation?: PresentationOperations; sharing?: ReviewLinkOperations; settings?: SettingsOperations; scenes?: ScenesOperations; appearance?: AppearanceOperations; profile?: ProfileOperations; home?: HomeOperations; onboarding?: OnboardingOperations; userProfile?: UserProfileOperations; preferences?: DisplayPreferencesOperations; promptMemory?: PromptMemoryOperations; copies?: CopyOperations; members?: MemberOperations; folders?: ProjectFolderOperations; teams?: ProjectTeamOperations }
+export interface McpServices { studio: Awaited<ReturnType<typeof createCentralStudio>>; specs: SpecsOperations; jobs: JobOperations; candidates: CandidatesOperations; casting?: CastingOperations; review?: ReviewOperations; presentation?: PresentationOperations; sharing?: ReviewLinkOperations; settings?: SettingsOperations; scenes?: ScenesOperations; appearance?: AppearanceOperations; profile?: ProfileOperations; home?: HomeOperations; onboarding?: OnboardingOperations; userProfile?: UserProfileOperations; preferences?: DisplayPreferencesOperations; promptMemory?: PromptMemoryOperations; copies?: CopyOperations; members?: MemberOperations; access?: AccessHandlers; folders?: ProjectFolderOperations; teams?: ProjectTeamOperations }
 export interface McpToolCompleted { operation: string; result: Record<string, unknown> }
 export interface McpToolFailed { operation: string; request_id: string; code: string; status: number | null; retryable: boolean; trace_id?: string | null }
 export interface McpAuthority { allowedCapabilities?: readonly string[];
@@ -259,6 +264,10 @@ async function operationResponse(name: string, supplied: unknown, actor: Actor, 
     else if (isCopiesRoute(s) || COPY_TOOLS.has(name)) {
       if (!services.copies) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Copies are not available in this server composition.', 503);
       response = await handleCopiesRequest(request, s, actor, services.copies, context);
+    }
+    else if (ACCESS_TOOLS.has(name) || (name === 'accept_project_invitation' && services.access) || (isAccessScopeRoute(s) && !isMembersRoute(s))) {
+      if (!services.access) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Folder and presentation access are not available in this server composition.', 503);
+      response = await handleAccessScopeRequest(request, s, actor, services.access, context);
     }
     else if (isMembersRoute(s) || MEMBER_TOOLS.has(name)) {
       if (!services.members) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Project members are not available in this server composition.', 503);

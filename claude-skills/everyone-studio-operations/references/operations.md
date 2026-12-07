@@ -198,13 +198,22 @@ How to read a row:
 
 | Operation | Call with | Needs | Flags | Required | What it does |
 |---|---|---|---|---|---|
-| `accept_project_invitation` | run_operation | projects.read | — | `idempotency_key`, `body.token` | Accept a project invitation. |
+| `accept_project_invitation` | run_operation | signed-in | — | `idempotency_key`, `body.token` | Accept an invitation. |
 | `get_my_project_access` | read_operation | projects.read | — | `project_id` | Read your own access to a project. |
+| `invite_to_folder` | run_operation | projects.read AND workspaces.write | — | `group_id`, `idempotency_key`, `body.email`, `body.role`, `body.access_expires_at` | Invite someone to a folder. |
+| `invite_to_presentation` | run_operation | projects.read AND workspaces.write | async | `series_id`, `idempotency_key`, `body.email`, `body.role`, `body.access_expires_at` | Share one presentation with someone. |
 | `invite_to_project` | run_operation | projects.read AND workspaces.write | — | `project_id`, `idempotency_key`, `body.email`, `body.role`, `body.access_expires_at` | Invite someone to a project. |
+| `list_folder_access` | read_operation | projects.read | — | `group_id` | List who has access to a folder. |
+| `list_invite_scopes` | read_operation | projects.read | — | `project_id` | What you can invite someone to. |
+| `list_presentation_access` | read_operation | projects.read | — | `series_id` | List who a presentation is shared with. |
 | `list_project_members` | read_operation | projects.read | — | `project_id` | List project members. |
+| `list_shared_presentations` | read_operation | signed-in | — | — | List presentations shared with you. |
+| `open_shared_presentation` | run_operation | signed-in | — | `series_id` | Open a presentation shared with you. |
 | `resend_project_invite` | run_operation | projects.read AND workspaces.write | — | `invitation_id`, `idempotency_key`, `body.row_version` | Get a new invite link. |
+| `revoke_access_grant` | run_operation | projects.read AND workspaces.write | destructive | `grant_id`, `idempotency_key`, `body.row_version` | Remove folder or presentation access. |
 | `revoke_project_invitation` | run_operation | projects.read AND workspaces.write | destructive | `invitation_id`, `idempotency_key`, `body.row_version` | Withdraw an invitation. |
 | `revoke_project_member` | run_operation | projects.read AND workspaces.write | destructive | `project_id`, `principal_id`, `idempotency_key`, `body.row_version` | Remove a member. |
+| `revoke_scope_invitation` | run_operation | projects.read AND workspaces.write | destructive | `invitation_id`, `idempotency_key`, `body.row_version` | Withdraw a folder or presentation invitation. |
 | `update_project_member` | run_operation | projects.read AND workspaces.write | — | `project_id`, `principal_id`, `idempotency_key`, `body.row_version` | Change a member's role or access end. |
 
 ## Jobs (long-running work)

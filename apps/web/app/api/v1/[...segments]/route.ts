@@ -51,7 +51,8 @@ import { getPromptMemoryService } from '../../../../lib/prompt-memory';
 import { handleCopiesRequest, isCopiesRoute } from '../../../../lib/copies-http';
 import { getCopiesService } from '../../../../lib/copies';
 import { handleInvitationLookup, handleMembersRequest, isInvitationLookupRoute, isMembersRoute } from '../../../../lib/members-http';
-import { getInvitationLookup, getMembersService } from '../../../../lib/members';
+import { callerHasNoCapability, getAccessHandlers, getInvitationLookup, getMembersService } from '../../../../lib/members';
+import { concealRefusal, handleAccessScopeRequest, isAccessScopeRoute } from '../../../../lib/access-http';
 import { handleProjectFoldersRequest, isProjectFoldersRoute } from '../../../../lib/project-folders-http';
 import { getProjectFoldersService } from '../../../../lib/project-folders';
 
@@ -83,7 +84,7 @@ function foundationListQuery(url: URL): ListOptions {
   return result;
 }
 
-async function handle(request: Request, context: Context) {
+async function dispatch(request: Request, context: Context) {
   const requestId = randomUUID();
   let guestOperation: GuestOperationClass | null = null;
   try {
@@ -109,6 +110,8 @@ async function handle(request: Request, context: Context) {
     if (isProjectTeamsRoute(s)) return await handleProjectTeamsRequest(request, s, actor, await getProjectTeamsService(), mutation);
     if (isPromptMemoryRoute(s)) return await handlePromptMemoryRequest(request, s, actor, await getPromptMemoryService(), mutation);
     if (isCopiesRoute(s)) return await handleCopiesRequest(request, s, actor, await getCopiesService(), mutation);
+    // Folder and presentation scopes, and the one accept route for every invitation (m69g), before the project members routes.
+    if (isAccessScopeRoute(s)) return await handleAccessScopeRequest(request, s, actor, await getAccessHandlers(), mutation);
     if (isMembersRoute(s)) return await handleMembersRequest(request, s, actor, await getMembersService(), mutation);
     if (isProjectFoldersRoute(s)) return await handleProjectFoldersRequest(request, s, actor, await getProjectFoldersService(), mutation);
     if (isSettingsRoute(s)) return handleSettingsRequest(request, s, actor, await getSettingsService(), mutation);
@@ -186,5 +189,17 @@ async function handle(request: Request, context: Context) {
     if (e instanceof DomainError && e.status === 429) response.headers.set('Retry-After', '60');
     return response;
   }
+}
+/** A signed-in person with no capability at all (someone a single presentation was shared with) gets "not found" for
+ * every refusal, exactly as for an id that does not exist, so a refusal never confirms what exists (m69g). */
+async function handle(request: Request, context: Context) {
+  const response = await dispatch(request, context);
+  if (response.status !== 403) return response;
+  const { segments: s } = await context.params;
+  if (isGuestReviewRoute(s) || isInvitationLookupRoute(s)) return response;
+  const body = await response.clone().json().catch(() => null) as { request_id?: string; error?: { code?: string; message?: string } } | null;
+  const refused = new DomainError(body?.error?.code ?? 'ACCESS_DENIED', body?.error?.message ?? 'Access denied.', 403);
+  const outcome = await concealRefusal(refused, callerHasNoCapability);
+  return outcome === refused ? response : failure(outcome, body?.request_id);
 }
 export { handle as GET, handle as POST, handle as PATCH, handle as PUT, handle as DELETE };

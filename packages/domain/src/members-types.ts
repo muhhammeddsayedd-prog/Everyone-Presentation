@@ -40,7 +40,10 @@ export interface ProjectMember {
   role: MemberRole;
   expires_at: string | null;
   status: 'active' | 'expired';
-  source: 'domain' | 'invitation' | 'legacy' | 'creator';
+  /** folder = access that flows down from a folder grant (m69g); it is changed on the folder, not here. */
+  source: 'domain' | 'invitation' | 'legacy' | 'creator' | 'folder';
+  /** The folder a folder-sourced membership comes from. */
+  via_folder?: { id: string; name: string } | null;
   invited_by: PersonRef | null;
   last_active_at: string | null;
   row_version: number;

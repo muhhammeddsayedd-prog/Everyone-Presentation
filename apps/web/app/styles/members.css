@@ -45,6 +45,15 @@
   .invite-choice:has(input:checked) { border-color: var(--color-accent, #00cd6d); background: color-mix(in srgb, var(--color-accent, #00cd6d) 8%, transparent); }
   .invite-choice span { display: grid; gap: 2px; }
   .invite-choice input { margin-top: 3px; accent-color: var(--color-accent, #00cd6d); }
+  /* Invite scopes (cycle 14, m69g): folder, workspace or one presentation. */
+  .invite-scope { display: grid; gap: 6px; }
+  .invite-scope strong { display: inline-flex; align-items: center; gap: 6px; }
+  .invite-view-only { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 10px; border-radius: 12px; background: var(--bi-paper, transparent); }
+  .members-panel.scope-access:not(.paper-surface), .members-beyond .members-panel { margin-top: 8px; padding: 0; border: 0; background: transparent; }
+  .members-beyond { display: grid; gap: 8px; }
+  .members-scope { border: 1px solid var(--color-border); border-radius: 12px; padding: 8px 12px; }
+  .members-scope summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: var(--weight-medium); }
+  .shared-presentations { display: grid; gap: 12px; margin: 0 0 18px; padding: 20px 24px; border: 1px solid var(--bi-paper-line); border-radius: var(--ui-radius-24, 24px); }
   .invite-segments { display: flex; flex-wrap: wrap; gap: 6px; }
   .invite-segment { position: relative; }
   .invite-segment input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }

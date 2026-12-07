@@ -16374,9 +16374,9 @@ paths:
   /invitations/accept:
     post:
       operationId: accept_project_invitation
-      summary: Accept a project invitation
-      description: Accepts with the token from the invite link. The signed-in account's confirmed email must be the invited address; each link
-        works once.
+      summary: Accept an invitation
+      description: Accepts a project, folder or presentation invitation with the token from the invite link. The signed-in account's confirmed
+        email must be the invited address; each link works once. The result names the project (project_id) or the folder/presentation (scope).
       tags:
       - members
       responses:
@@ -16391,7 +16391,7 @@ paths:
                   request_id:
                     type: string
                   data:
-                    $ref: '#/components/schemas/InvitationAccepted'
+                    $ref: '#/components/schemas/InvitationAcceptedAny'
                   warnings:
                     type: array
                     items:
@@ -16447,7 +16447,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-      x-capability: projects.read
+      x-capability: signed-in
       x-mcp-exposed: true
       x-shared-service-operation: accept_project_invitation
       security:
@@ -20575,6 +20575,808 @@ paths:
               $ref: '#/components/schemas/LabelProjectInput'
       description: 'Mark a project as a test (trial or rehearsal) run, or take the label off with on: false. find_project with label: test lists
         them, for example to archive old test runs. Needs edit access to the project.'
+  /folders/{group_id}/invitations:
+    post:
+      operationId: invite_to_folder
+      summary: Invite someone to a folder
+      description: 'Gives one email address access to every workspace in a group folder (now and later) and their presentations, with a role and
+        an access end. Returns the invitation and its single-use invite_url, shown once: copy it to the invitee (the app sends no email). Folder
+        managers only.'
+      tags:
+      - members
+      responses:
+        '201':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ScopeInvitationLink'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read AND workspaces.write
+      x-mcp-exposed: true
+      x-shared-service-operation: invite_to_folder
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteCreate'
+  /folders/{group_id}/access:
+    get:
+      operationId: list_folder_access
+      summary: List who has access to a folder
+      description: People with access on the folder and pending folder invitations; each says whether you may remove it.
+      tags:
+      - members
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ScopeAccess'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read
+      x-mcp-exposed: true
+      x-shared-service-operation: list_folder_access
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+  /presentation-series/{series_id}/invitations:
+    post:
+      operationId: invite_to_presentation
+      summary: Share one presentation with someone
+      description: 'Lets one email address view and comment on this client-facing presentation only: no workspace, library, jobs or settings.
+        Role must be viewer. Returns the invitation and its single-use invite_url, shown once.'
+      tags:
+      - members
+      responses:
+        '201':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ScopeInvitationLink'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read AND workspaces.write
+      x-mcp-exposed: true
+      x-shared-service-operation: invite_to_presentation
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteCreate'
+  /presentation-series/{series_id}/access:
+    get:
+      operationId: list_presentation_access
+      summary: List who a presentation is shared with
+      description: People this presentation is shared with one by one, and pending invitations.
+      tags:
+      - members
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ScopeAccess'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read
+      x-mcp-exposed: true
+      x-shared-service-operation: list_presentation_access
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+  /access-grants/{grant_id}/revoke:
+    post:
+      operationId: revoke_access_grant
+      summary: Remove folder or presentation access
+      description: Removes one person's folder or presentation access at once (their open review sessions end too). The inviter or a manager.
+        Send the row_version.
+      tags:
+      - members
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ScopeAccess'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read AND workspaces.write
+      x-mcp-exposed: true
+      x-shared-service-operation: revoke_access_grant
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: grant_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberVersionInput'
+  /scope-invitations/{invitation_id}/revoke:
+    post:
+      operationId: revoke_scope_invitation
+      summary: Withdraw a folder or presentation invitation
+      description: The inviter or a manager withdraws a pending invitation; its link stops working. Send the row_version.
+      tags:
+      - members
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ScopeInvitation'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read AND workspaces.write
+      x-mcp-exposed: true
+      x-shared-service-operation: revoke_scope_invitation
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: invitation_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberVersionInput'
+  /projects/{project_id}/invite-scopes:
+    get:
+      operationId: list_invite_scopes
+      summary: What you can invite someone to
+      description: 'From a project: its folder, this workspace, or one client-facing presentation, each with whether you may invite to it.'
+      tags:
+      - members
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/InviteScopes'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read
+      x-mcp-exposed: true
+      x-shared-service-operation: list_invite_scopes
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+  /shared-presentations:
+    get:
+      operationId: list_shared_presentations
+      summary: List presentations shared with you
+      description: Presentations shared with you one by one (not through a project or folder).
+      tags:
+      - members
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/SharedPresentations'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: signed-in
+      x-mcp-exposed: true
+      x-shared-service-operation: list_shared_presentations
+      security:
+      - InternalBearer: []
+      parameters: []
+  /shared-presentations/{series_id}/open:
+    post:
+      operationId: open_shared_presentation
+      summary: Open a presentation shared with you
+      description: Starts a review session on that one presentation. Send the returned access_token as X-Review-Session to the review API to view
+        it and give feedback.
+      tags:
+      - members
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/SharedPresentationSession'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: signed-in
+      x-mcp-exposed: true
+      x-shared-service-operation: open_shared_presentation
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: series_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
 components:
   securitySchemes:
     InternalBearer:
@@ -29708,6 +30510,8 @@ components:
           - invitation
           - legacy
           - creator
+          - folder
+          description: folder = access that flows down from a folder; change it on the folder (m69g).
         invited_by:
           anyOf:
           - $ref: '#/components/schemas/MemberPerson'
@@ -29728,6 +30532,20 @@ components:
           type: boolean
         can_revoke:
           type: boolean
+        via_folder:
+          anyOf:
+          - type: object
+            additionalProperties: false
+            properties:
+              id:
+                $ref: '#/components/schemas/Id'
+              name:
+                type: string
+            required:
+            - id
+            - name
+          - type: 'null'
+          description: The folder a folder-sourced membership comes from.
       required:
       - principal_id
       - name
@@ -32031,4 +32849,359 @@ components:
           type: boolean
           default: true
           description: false takes the label off.
+    ScopeRef:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+          - folder
+          - presentation
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+      required:
+      - type
+      - id
+      - name
+      description: folder = a group folder and every workspace in it; presentation = one client-facing presentation only.
+    ScopeInvitation:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        scope:
+          $ref: '#/components/schemas/ScopeRef'
+        email:
+          type: string
+          maxLength: 254
+        label:
+          type: string
+          enum:
+          - team
+          - guest
+          description: team = an address at the organisation domain; guest = anyone else.
+        role:
+          type: string
+          enum:
+          - viewer
+          - editor
+          - manager
+        access_expires_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          description: When the invitee's access will end; null = never.
+        invite_expires_at:
+          type: string
+          format: date-time
+          description: When this link stops working (14 days after creation).
+        status:
+          type: string
+          enum:
+          - pending
+          - accepted
+          - revoked
+          - expired
+        message:
+          anyOf:
+          - type: string
+            maxLength: 1000
+          - type: 'null'
+        invited_by:
+          $ref: '#/components/schemas/MemberPerson'
+        created_at:
+          type: string
+          format: date-time
+        accepted_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        row_version:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - scope
+      - email
+      - label
+      - role
+      - access_expires_at
+      - invite_expires_at
+      - status
+      - message
+      - invited_by
+      - created_at
+      - accepted_at
+      - row_version
+      description: A single-use folder or presentation invitation. Only the digest of its link token is stored.
+    ScopeInvitationLink:
+      type: object
+      additionalProperties: false
+      properties:
+        invitation:
+          $ref: '#/components/schemas/ScopeInvitation'
+        invite_url:
+          type: string
+          format: uri
+          description: The invite link, shown once. Copy it to the invitee; the app sends no email.
+      required:
+      - invitation
+      - invite_url
+      description: The invitation and its copy-once link.
+    ScopePerson:
+      type: object
+      additionalProperties: false
+      properties:
+        grant_id:
+          $ref: '#/components/schemas/Id'
+        principal_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        email:
+          anyOf:
+          - type: string
+          - type: 'null'
+        kind:
+          type: string
+          enum:
+          - internal
+          - external
+        role:
+          type: string
+          enum:
+          - viewer
+          - editor
+          - manager
+        expires_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        status:
+          type: string
+          enum:
+          - active
+          - expired
+        invited_by:
+          anyOf:
+          - $ref: '#/components/schemas/MemberPerson'
+          - type: 'null'
+        row_version:
+          type: integer
+          minimum: 1
+        is_self:
+          type: boolean
+        can_revoke:
+          type: boolean
+      required:
+      - grant_id
+      - principal_id
+      - name
+      - email
+      - kind
+      - role
+      - expires_at
+      - status
+      - invited_by
+      - row_version
+      - is_self
+      - can_revoke
+      description: Someone with access on this folder or presentation; remove it with revoke_access_grant.
+    ScopeAccess:
+      type: object
+      additionalProperties: false
+      properties:
+        scope:
+          $ref: '#/components/schemas/ScopeRef'
+        can_manage:
+          type: boolean
+        people:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScopePerson'
+        invitations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScopeInvitation'
+      required:
+      - scope
+      - can_manage
+      - people
+      - invitations
+      description: Who has access on a folder or presentation, and pending invitations.
+    ScopeInvitationAccepted:
+      type: object
+      additionalProperties: false
+      properties:
+        scope:
+          $ref: '#/components/schemas/ScopeRef'
+        grant_id:
+          $ref: '#/components/schemas/Id'
+        role:
+          type: string
+          enum:
+          - viewer
+          - editor
+          - manager
+        expires_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        kind:
+          type: string
+          enum:
+          - internal
+          - external
+        invitation_id:
+          $ref: '#/components/schemas/Id'
+      required:
+      - scope
+      - grant_id
+      - role
+      - expires_at
+      - kind
+      - invitation_id
+      description: The folder or presentation access the invitation granted.
+    InviteScopes:
+      type: object
+      additionalProperties: false
+      properties:
+        folder:
+          anyOf:
+          - type: object
+            additionalProperties: false
+            properties:
+              id:
+                $ref: '#/components/schemas/Id'
+              name:
+                type: string
+              can_invite:
+                type: boolean
+            required:
+            - id
+            - name
+            - can_invite
+          - type: 'null'
+          description: The group folder the project is filed in, if any.
+        workspace:
+          type: object
+          additionalProperties: false
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+            name:
+              type: string
+            can_invite:
+              type: boolean
+          required:
+          - id
+          - name
+          - can_invite
+        presentations:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              id:
+                $ref: '#/components/schemas/Id'
+              title:
+                type: string
+              can_invite:
+                type: boolean
+            required:
+            - id
+            - title
+            - can_invite
+          description: Client-facing presentations that can be shared with one person.
+      required:
+      - folder
+      - workspace
+      - presentations
+      description: 'What the invite form offers: the folder, this workspace, or one presentation.'
+    SharedPresentations:
+      type: object
+      additionalProperties: false
+      properties:
+        presentations:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              id:
+                $ref: '#/components/schemas/Id'
+              title:
+                type: string
+              expires_at:
+                anyOf:
+                - type: string
+                  format: date-time
+                - type: 'null'
+              inviter_name:
+                anyOf:
+                - type: string
+                - type: 'null'
+              has_version:
+                type: boolean
+                description: false until a ready version exists to view.
+            required:
+            - id
+            - title
+            - expires_at
+            - inviter_name
+            - has_version
+      required:
+      - presentations
+      description: Presentations shared with you one by one.
+    SharedPresentationSession:
+      type: object
+      additionalProperties: false
+      properties:
+        access_token:
+          type: string
+          description: Send as X-Review-Session to the review API. Browsers get it as an HttpOnly cookie instead.
+        expires_at:
+          type: string
+          format: date-time
+        series_id:
+          $ref: '#/components/schemas/Id'
+        version_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        download_enabled:
+          type: boolean
+        display_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+        guest_session_id:
+          $ref: '#/components/schemas/Id'
+        feedback_visibility:
+          type: string
+          enum:
+          - private
+          - shared
+      required:
+      - expires_at
+      - series_id
+      - version_id
+      - download_enabled
+      - display_name
+      - guest_session_id
+      description: 'A review session on one shared presentation: view it and give feedback.'
+    InvitationAcceptedAny:
+      anyOf:
+      - $ref: '#/components/schemas/InvitationAccepted'
+      - $ref: '#/components/schemas/ScopeInvitationAccepted'
+      description: A project membership (project_id) or folder/presentation access (scope).
 x-contract-status: implementation specification; verify with generated routes and contract tests

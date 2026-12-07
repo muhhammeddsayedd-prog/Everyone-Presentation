@@ -1099,7 +1099,7 @@
           "operation": "accept_project_invitation",
           "domain_symbol": "acceptInvitation",
           "domain_source": "packages/central/src/members.ts",
-          "http_source": "apps/web/lib/members-http.ts"
+          "http_source": "apps/web/lib/access-http.ts"
         }
       ]
     },
@@ -1421,6 +1421,71 @@
           "domain_symbol": "labelProject",
           "domain_source": "apps/web/lib/journey/lifecycle.ts",
           "http_source": "apps/web/lib/journey-http.ts"
+        }
+      ]
+    },
+    {
+      "id": "access-scopes",
+      "label": "Invite scopes: invite to a folder, a workspace or one presentation; list and remove access; presentations shared with me",
+      "ui_sources": [
+        "apps/web/components/members/InviteForm.tsx",
+        "apps/web/components/members/ScopeAccess.tsx",
+        "apps/web/components/members/SharedPresentations.tsx"
+      ],
+      "operations": [
+        {
+          "operation": "invite_to_folder",
+          "domain_symbol": "inviteToScope",
+          "domain_source": "packages/central/src/members.ts",
+          "http_source": "apps/web/lib/access-http.ts"
+        },
+        {
+          "operation": "list_folder_access",
+          "domain_symbol": "listScopeAccess",
+          "domain_source": "packages/central/src/members.ts",
+          "http_source": "apps/web/lib/access-http.ts"
+        },
+        {
+          "operation": "invite_to_presentation",
+          "domain_symbol": "inviteToScope",
+          "domain_source": "packages/central/src/members.ts",
+          "http_source": "apps/web/lib/access-http.ts"
+        },
+        {
+          "operation": "list_presentation_access",
+          "domain_symbol": "listScopeAccess",
+          "domain_source": "packages/central/src/members.ts",
+          "http_source": "apps/web/lib/access-http.ts"
+        },
+        {
+          "operation": "revoke_access_grant",
+          "domain_symbol": "revokeAccessGrant",
+          "domain_source": "packages/central/src/members.ts",
+          "http_source": "apps/web/lib/access-http.ts"
+        },
+        {
+          "operation": "revoke_scope_invitation",
+          "domain_symbol": "revokeScopeInvitation",
+          "domain_source": "packages/central/src/members.ts",
+          "http_source": "apps/web/lib/access-http.ts"
+        },
+        {
+          "operation": "list_invite_scopes",
+          "domain_symbol": "listInviteScopes",
+          "domain_source": "packages/central/src/members.ts",
+          "http_source": "apps/web/lib/access-http.ts"
+        },
+        {
+          "operation": "list_shared_presentations",
+          "domain_symbol": "listSharedPresentations",
+          "domain_source": "packages/central/src/members.ts",
+          "http_source": "apps/web/lib/access-http.ts"
+        },
+        {
+          "operation": "open_shared_presentation",
+          "domain_symbol": "openSharedPresentation",
+          "domain_source": "packages/central/src/members.ts",
+          "http_source": "apps/web/lib/access-http.ts"
         }
       ]
     }

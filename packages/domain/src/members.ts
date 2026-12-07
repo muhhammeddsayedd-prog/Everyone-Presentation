@@ -113,14 +113,15 @@ const kind = choice('internal', 'external');
 const invitationFields = { id, project_id: id, email: text, label: choice('team', 'guest'), role, access_expires_at: nullable(date), invite_expires_at: date,
   status: choice('pending', 'accepted', 'revoked', 'expired'), message: nullable(text), invited_by: person, created_at: date, accepted_at: nullable(date), row_version: version };
 export function invitationDto(value: unknown): ProjectInvitation { return structuredClone(shape(value, invitationFields)) as unknown as ProjectInvitation; }
+const folderRef: Check = value => value === null || plain(value) && Object.keys(value).length === 2 && id(value.id) && text(value.name);
 const memberFields = { principal_id: id, name: text, email: nullable(text), kind, role, expires_at: nullable(date), status: choice('active', 'expired'),
-  source: choice('domain', 'invitation', 'legacy', 'creator'), invited_by: nullable(person), last_active_at: nullable(date), row_version: version,
-  is_self: bool, can_change_role: bool, can_change_expiry: bool, can_revoke: bool };
+  source: choice('domain', 'invitation', 'legacy', 'creator', 'folder'), invited_by: nullable(person), last_active_at: nullable(date), row_version: version,
+  is_self: bool, can_change_role: bool, can_change_expiry: bool, can_revoke: bool, via_folder: folderRef };
 export function projectMembersDto(value: unknown, projectId?: string): ProjectMembers {
   const row = shape(value, { project_id: id, can_manage: bool, members: Array.isArray, invitations: Array.isArray });
   if (projectId !== undefined && row.project_id !== projectId) bad();
   return { project_id: row.project_id as string, can_manage: row.can_manage as boolean,
-    members: (row.members as unknown[]).map(item => structuredClone(shape(item, memberFields)) as unknown as ProjectMember),
+    members: (row.members as unknown[]).map(item => structuredClone(shape(item, memberFields, ['via_folder'])) as unknown as ProjectMember),
     invitations: (row.invitations as unknown[]).map(invitationDto) };
 }
 export function invitationPreviewDto(value: unknown): InvitationPreview {
