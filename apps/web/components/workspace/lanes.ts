@@ -22,7 +22,7 @@ export const LANE_HINT: Record<Lane, string> = {
 /** Where a person lands when added in a lane, so they show in that lane straight away. */
 export const laneAddsPicked = (lane: Lane) => lane !== 'shortlist';
 /** Final decides Main/Backup itself (Main when the slot has none, else Backup); the other lanes add as Option. */
-export const laneDefaultPosition = (_lane: Lane): 'option' => 'option';
+export const laneDefaultPosition = (): 'option' => 'option';
 
 /** The lane's series: an active series of that output, preferring an external audience (shareable) and the current
  * template. Null until the lane is first generated, shared or given a cover note. */

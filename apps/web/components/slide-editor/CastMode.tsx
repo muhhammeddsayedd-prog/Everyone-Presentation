@@ -69,7 +69,7 @@ export function useCastDrop(context: CastingContext, fit: FitState): RailDrop {
     onDrop: (page: StagePage, payload: string) => {
       const data = JSON.parse(payload) as { assignmentId?: string; poolId?: string; name?: string }; const target = slotOf(page);
       if (data.poolId) { const to = target && slots.get(target); if (!to) return; const poolId = data.poolId; const name = data.name ?? 'This person'; const role = roles.find(item => item.id === to.role_id);
-        void confirmFit(confirm, fitView(fits, candidateOf(poolId), role), name, role).then(override => { if (override !== null) void commands.run(addPerson(context, to.role_id, to.id, poolId, laneDefaultPosition(context.output), name, to.label, override)); }); return; }
+        void confirmFit(confirm, fitView(fits, candidateOf(poolId), role), name, role).then(override => { if (override !== null) void commands.run(addPerson(context, to.role_id, to.id, poolId, laneDefaultPosition(), name, to.label, override)); }); return; }
       const row = data.assignmentId ? assignments.get(data.assignmentId) : undefined;
       const from = row && slots.get(row.slot_id); const to = target && slots.get(target);
       if (!row || !from || !to || from.id === to.id) return;
@@ -147,7 +147,7 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
   const candidateOf = (poolId: string | undefined) => source.pool.find(item => item.id === poolId)?.candidate_id ?? '';
   const dropPerson = (event: DragEvent) => { const payload = event.dataTransfer.getData(DRAG_TYPE); if (!payload) return; const data = JSON.parse(payload) as { poolId?: string; name?: string };
     if (data.poolId) { event.preventDefault(); const poolId = data.poolId; const label = data.name ?? 'This person';
-      void confirmFit(confirm, fitView(fit.fits, candidateOf(poolId), role), label, role).then(override => { if (override !== null) void commands.run(addPerson(context, slot!.role_id, slot!.id, poolId, laneDefaultPosition(context.output), label, slot!.label, override)); }); } };
+      void confirmFit(confirm, fitView(fit.fits, candidateOf(poolId), role), label, role).then(override => { if (override !== null) void commands.run(addPerson(context, slot!.role_id, slot!.id, poolId, laneDefaultPosition(), label, slot!.label, override)); }); } };
   const chosenRow = chosen ? row(chosen) : null; const chosenTools = chosen && chosenRow ? tools?.(chosen, chosenRow) ?? [] : [];
   const openTool = chosenTools.find(item => item.key === tool) ?? null;
   const poolOf = (assignmentId: string | null) => { const item = assignmentId ? source.assignments.find(entry => entry.id === assignmentId) : null; return item ? source.pool.find(entry => entry.id === item.workspace_candidate_id) ?? null : null; };
@@ -255,7 +255,7 @@ function PeoplePicker({ context, roleId, slotId, slotLabel, pages, onDone, onPeo
   const draft = useWorkspaceDraft()!; const commands = useCommands(); const confirm = useConfirm(); const fit = useFit(); const source = draft.source!;
   const lane = context.output;
   // In Final, Option means "let the slot decide": Main when it has none, else Backup.
-  const [tab, setTab] = useState<'project' | 'library'>('project'); const [position, setPos] = useState<Position>(laneDefaultPosition(lane)); const [query, setQuery] = useState('');
+  const [tab, setTab] = useState<'project' | 'library'>('project'); const [position, setPos] = useState<Position>(laneDefaultPosition()); const [query, setQuery] = useState('');
   // Item 11: who is already in this presentation, and on which slides; someone on this slide cannot be added again.
   const presence = useMemo(() => presenceByPerson(source.assignments, slotPageNumbers(pages, slotOf as (page: never) => string | null)), [source.assignments, pages]);
   const [showAll, setShowAll] = useState(false); const [searchOpen, setSearchOpen] = useState(false);
@@ -424,7 +424,7 @@ export function PeopleTray({ page, pages = [], goTo, context, onPeople, collapse
   const people = showAll ? [...shown, ...hidden] : shown;
   async function addHere(poolId: string, name: string, view: FitView) {
     if (!slot) return; const override = await confirmFit(confirm, view, name, role); if (override === null) return;
-    void commands.run(addPerson(context, slot.role_id, slot.id, poolId, laneDefaultPosition(context.output), name, slot.label, override));
+    void commands.run(addPerson(context, slot.role_id, slot.id, poolId, laneDefaultPosition(), name, slot.label, override));
   }
   // Each slot once, in print order, with the page it starts on.
   const seenSlots = new Set<string>();
@@ -433,7 +433,7 @@ export function PeopleTray({ page, pages = [], goTo, context, onPeople, collapse
   async function addTo(poolId: string, name: string, target: (typeof slotPages)[number]) {
     const override = await confirmFit(confirm, fitView(fit.fits, source.pool.find(item => item.id === poolId)?.candidate_id ?? '', target.role), name, target.role); if (override === null) return;
     setChoosing(null); goTo?.(target.key);
-    void commands.run(addPerson(context, target.slot.role_id, target.slot.id, poolId, laneDefaultPosition(context.output), name, target.slot.label, override));
+    void commands.run(addPerson(context, target.slot.role_id, target.slot.id, poolId, laneDefaultPosition(), name, target.slot.label, override));
   }
   const unplaced = source.pool.filter(item => !placed.has(item.id)).length;
   // The tray is the right-hand panel, mirroring the slide strip: collapsed it is a slim column with the toggle and the count.
