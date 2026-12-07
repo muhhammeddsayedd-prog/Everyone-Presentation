@@ -4,27 +4,30 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { createPortal } from 'react-dom';
 import { Icon } from '../Icon';
 import { useFocusTrap } from '../ui/Overlay';
+import { EDGE, insideView, placeTourCard, type Box } from './tour-placement';
 import { TOURS } from './tours';
 import { useOnboarding } from './useOnboarding';
 
 /* The running tutorial, rendered once by the shell. A soft spotlight rings the landmark and a card sits beside it.
    The page stays visible but inert behind a scrim; Escape or Skip ends the tutorial without marking it done,
-   Done marks it complete. The card follows its landmark on scroll and resize; a missing landmark centres the card. */
+   Done marks it complete. The card follows its landmark on scroll and resize and always stays whole inside the window
+   (see tour-placement.ts); a missing landmark centres the card. */
 
-type Box = { top: number; left: number; width: number; height: number };
 const PAD = 8;
-const CARD = 340;
 
-function find(selector?: string): HTMLElement | null {
+/** The first match the user can see. With `anywhere`, one scrolled out of view counts too (so it can be scrolled to);
+ * hidden copies (measuring layers, invisible states) never count. */
+function find(selector?: string, anywhere = false): HTMLElement | null {
   if (!selector) return null;
   const nodes = [...document.querySelectorAll<HTMLElement>(selector)];
-  // Only a landmark the user can see: hidden copies (measuring layers, invisible states) are skipped.
   return nodes.find(node => {
     const rect = node.getBoundingClientRect();
     const visible = typeof node.checkVisibility === 'function' ? node.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : true;
-    return visible && rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight;
+    return visible && rect.width > 0 && rect.height > 0 && (anywhere || rect.bottom > 0 && rect.top < window.innerHeight);
   }) ?? null;
 }
+
+const rectBox = (rect: DOMRect): Box => ({ top: rect.top, left: rect.left, width: rect.width, height: rect.height });
 
 export function TourLayer() {
   const { activeTour, endTour } = useOnboarding();
@@ -43,38 +46,41 @@ function TourRun({ id, onEnd }: { id: NonNullable<ReturnType<typeof useOnboardin
   const last = index === tour.steps.length - 1;
   const skip = useCallback(() => onEnd(false), [onEnd]);
   useFocusTrap(card, skip, primary);
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const [view, setView] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
   // Follow the landmark every frame while the step is open: the page may still be laying out (fonts, the
-  // workspace header filling in), scrolling or resizing. State only changes when the box really moves.
+  // workspace header filling in), scrolling or resizing. The card's own size is measured too, never assumed, so
+  // placement can keep the whole card on screen. State only changes when something really moves.
   useLayoutEffect(() => {
     let frame = 0;
-    const first = find(step.target);
-    if (first) first.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // A landmark scrolled out of view (inside the page or a scrolling panel) is brought into view first.
+    const first = find(step.target, true);
+    if (first && !insideView(rectBox(first.getBoundingClientRect()), { width: window.innerWidth, height: window.innerHeight }, PAD)) first.scrollIntoView({ block: 'center', inline: 'nearest' });
+    const same = (a: number, b: number) => Math.abs(a - b) < .5;
     const measure = () => {
       const node = find(step.target);
       const rect = node?.getBoundingClientRect();
-      setBox(previous => !rect ? null : previous && Math.abs(previous.top - rect.top) < .5 && Math.abs(previous.left - rect.left) < .5 && Math.abs(previous.width - rect.width) < .5 && Math.abs(previous.height - rect.height) < .5 ? previous
-        : { top: rect.top, left: rect.left, width: rect.width, height: rect.height });
+      setBox(previous => !rect ? null : previous && same(previous.top, rect.top) && same(previous.left, rect.left) && same(previous.width, rect.width) && same(previous.height, rect.height) ? previous
+        : rectBox(rect));
+      const own = card.current;
+      if (own) setSize(previous => previous && same(previous.width, own.offsetWidth) && same(previous.height, own.offsetHeight) ? previous : { width: own.offsetWidth, height: own.offsetHeight });
+      setView(previous => previous.width === window.innerWidth && previous.height === window.innerHeight ? previous : { width: window.innerWidth, height: window.innerHeight });
       frame = requestAnimationFrame(measure);
     };
     measure();
     return () => cancelAnimationFrame(frame);
   }, [step.target]);
   useEffect(() => { primary.current?.focus(); }, [index]);
-  const viewport = { width: window.innerWidth, height: window.innerHeight };
-  const narrow = viewport.width < 640;
-  let style: CSSProperties;
-  if (!box || narrow) style = narrow ? { left: 12, right: 12, bottom: 12 } : { left: '50%', top: '50%', transform: 'translate(-50%, -50%)' };
-  else {
-    const below = box.top + box.height + PAD + 12;
-    const roomBelow = viewport.height - below > 220;
-    const left = Math.min(Math.max(12, box.left + box.width / 2 - CARD / 2), viewport.width - CARD - 12);
-    style = roomBelow ? { top: below, left } : { bottom: viewport.height - box.top + PAD + 12, left };
-  }
   const spot = box ? { top: box.top - PAD, left: box.left - PAD, width: box.width + PAD * 2, height: box.height + PAD * 2 } : null;
+  // The first layout effect measures the card before the browser paints, so the placeholder corner is never seen.
+  const place = size ? placeTourCard(spot, size, view) : null;
+  const sheet = place?.side === 'sheet-top' || place?.side === 'sheet-bottom';
+  const style: CSSProperties = !place ? { left: EDGE, top: EDGE }
+    : sheet ? { left: EDGE, right: EDGE, top: place.top, width: 'auto' } : { left: place.left, top: place.top };
   return createPortal(<div className="tour-layer">
     {spot ? <div className="tour-spot" style={spot} aria-hidden="true" /> : <div className="tour-scrim" aria-hidden="true" />}
     <div className="tour-block" aria-hidden="true" onPointerDown={event => event.preventDefault()} />
-    <div ref={card} className="tour-card" style={style} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={bodyId} tabIndex={-1} data-centred={!box || undefined}>
+    <div ref={card} className="tour-card" style={style} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={bodyId} tabIndex={-1} data-centred={!box || undefined} data-side={place?.side}>
       <div className="tour-card-head">
         <span className="tour-kicker">{tour.title} · {index + 1} of {tour.steps.length}</span>
         <button type="button" className="icon-button icon-button-small" aria-label="Skip the tutorial" onClick={skip}><Icon name="close" /></button>
