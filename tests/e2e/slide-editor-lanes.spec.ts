@@ -2,13 +2,14 @@ import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { id, NAMES, P, studio, W } from './slide-editor-model';
 
-// Owner decision 2026-12-02: no steps. One workspace with three presentations — Shortlist (everyone cast),
-// Selection (picked from it) and Final (picked Main and Backup) — and every action on the slides or in the slide bar
-// (owner 2026-12-04: no header band; the lanes are centred in the bar, beside Project settings and Share).
-// Synthetic in-memory model: Actor One is Main and picked; Actor Two is Option and not picked.
+// Owner decisions 2026-12-02 / 2026-12-07 (m69d): no steps. One workspace with three presentations — Selection
+// (everyone cast, stored id shortlist), Shortlist (starred from it, stored id selection) and Final (pushed on from the
+// Shortlist, each Main or Backup) — and every action on the slides or in the slide bar. The URL keeps the stored ids,
+// so old links open the same people. Synthetic in-memory model: Actor One is in Final as Main; Actor Two is in the
+// Selection only.
 test.use({ actionTimeout: 10000 });
 const lane = (name: string) => `/projects/${P}/casting/${W}/${name}`;
-const card = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}, (Main|Option|Backup)\\. Open actions$`) });
+const card = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}(, (Main|Backup))?\\. Open actions$`) });
 async function openSlot(page: Page, slot: RegExp) { await page.getByRole('navigation', { name: 'Slides' }).getByRole('button', { name: slot }).first().click(); }
 const tabs = (page: Page) => page.getByRole('navigation', { name: 'Presentations' });
 const bar = (page: Page) => page.getByRole('toolbar', { name: 'Project and sharing' });
@@ -16,11 +17,11 @@ async function shareMenu(page: Page, title: string) { await bar(page).getByRole(
 
 test('no step bar and no band: three presentations in the slide bar, everything else in two menus', async ({ page }) => {
   const model = await studio(page); await page.goto(lane('shortlist'));
-  await expect(page.getByRole('region', { name: /Cast Shortlist · slides/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: /Cast Selection · slides/ })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Casting workspace steps' })).toHaveCount(0);
-  await expect(tabs(page).getByRole('link')).toHaveText(['Shortlist, 2 people', 'Selection, 1 person', 'Final, 1 person']);
-  await expect(tabs(page).getByRole('link', { name: /Shortlist/ })).toHaveAttribute('aria-current', 'page');
-  const share = await shareMenu(page, 'Cast Shortlist');
+  await expect(tabs(page).getByRole('link')).toHaveText(['Selection, 2 people', 'Shortlist, 1 person', 'Final, 1 person']);
+  await expect(tabs(page).getByRole('link', { name: /^Selection/ })).toHaveAttribute('aria-current', 'page');
+  const share = await shareMenu(page, 'Cast Selection');
   await expect(share.getByRole('button', { name: /^Generate/ })).toHaveCount(0);
   await expect(share.getByRole('button', { name: /^Download/ })).toBeEnabled();
   await expect(share.getByRole('button', { name: /^Review link/ })).toBeVisible();
@@ -36,54 +37,64 @@ test('no step bar and no band: three presentations in the slide bar, everything 
   expect(model.errors).toEqual([]);
 });
 
-test('each lane shows its own people: Shortlist everyone, Selection the picked, Final the picked Main and Backup', async ({ page }) => {
+test('each lane shows its own people: Selection everyone, Shortlist the starred, Final the pushed on; Main/Backup only in Final', async ({ page }) => {
   const model = await studio(page);
   await page.goto(lane('shortlist')); await openSlot(page, /Father/);
   await expect(card(page, NAMES[0])).toBeVisible(); await expect(card(page, NAMES[1])).toBeVisible();
-  await tabs(page).getByRole('link', { name: /Selection/ }).click();
+  // Outside Final nobody is labelled Main or Backup.
+  await expect(card(page, NAMES[0])).toHaveAccessibleName(`${NAMES[0]}. Open actions`);
+  await tabs(page).getByRole('link', { name: /^Shortlist/ }).click();
   await expect(page).toHaveURL(new RegExp(`/casting/${W}/selection$`));
-  await expect(page.getByRole('region', { name: /Cast Selection · slides/ })).toBeVisible(); await openSlot(page, /Father/);
+  await expect(page.getByRole('region', { name: /Cast Shortlist · slides/ })).toBeVisible(); await openSlot(page, /Father/);
   await expect(card(page, NAMES[0])).toBeVisible(); await expect(card(page, NAMES[1])).toHaveCount(0);
   await tabs(page).getByRole('link', { name: /Final/ }).click(); await openSlot(page, /Father/);
   await expect(page.getByRole('region', { name: /Final Cast · slides/ })).toBeVisible();
-  await expect(card(page, NAMES[0])).toBeVisible(); await expect(card(page, NAMES[1])).toHaveCount(0);
+  await expect(card(page, NAMES[0])).toHaveAccessibleName(`${NAMES[0]}, Main. Open actions`); await expect(card(page, NAMES[1])).toHaveCount(0);
   // The chosen lane is remembered for the next visit (a per-user preference).
   await expect.poll(() => model.activeOutput()).toBe('final');
   expect(model.errors).toEqual([]);
 });
 
-test('Shortlist picks for the Selection; Selection takes people out; Final takes Backup out to Option — each with Undo', async ({ page }) => {
+test('the star moves a person one lane up: Selection → Shortlist → Final (Backup, as the slot has a Main); Final takes them out — each with Undo', async ({ page }) => {
   const model = await studio(page); await page.goto(lane('shortlist')); await openSlot(page, /Father/);
   await card(page, NAMES[1]).click();
-  await page.getByRole('toolbar', { name: `Actions for ${NAMES[1]}, Father` }).getByRole('button', { name: 'Pick for the Selection' }).click();
-  await expect(tabs(page).getByRole('link', { name: /Selection/ })).toHaveText('Selection, 2 people');
-  expect(model.live().find(row => row.id === id(51))?.shortlist_included).toBe(true);
+  const inSelection = page.getByRole('toolbar', { name: `Actions for ${NAMES[1]}, Father` });
+  await expect(inSelection.getByRole('button', { name: 'Main', exact: true })).toHaveCount(0);
+  await inSelection.getByRole('button', { name: 'Add to Shortlist' }).click();
+  await expect(tabs(page).getByRole('link', { name: /^Shortlist/ })).toHaveText('Shortlist, 2 people');
+  expect(model.live().find(row => row.id === id(51))).toMatchObject({ shortlist_included: true, final_included: false });
 
-  await tabs(page).getByRole('link', { name: /Selection/ }).click(); await expect(page).toHaveURL(/\/selection$/); await openSlot(page, /Father/);
-  await expect(card(page, NAMES[1])).toBeVisible();
+  await tabs(page).getByRole('link', { name: /^Shortlist/ }).click(); await expect(page).toHaveURL(/\/selection$/); await openSlot(page, /Father/);
   await card(page, NAMES[1]).click();
-  const toolbar = page.getByRole('toolbar', { name: `Actions for ${NAMES[1]}, Father` });
-  await toolbar.getByRole('button', { name: 'Backup', exact: true }).click();
+  await page.getByRole('toolbar', { name: `Actions for ${NAMES[1]}, Father` }).getByRole('button', { name: 'Push to Final' }).click();
   await expect(tabs(page).getByRole('link', { name: /Final/ })).toHaveText('Final, 2 people');
+  expect(model.live().find(row => row.id === id(51))).toMatchObject({ final_included: true, position: 'backup' });
+  expect(model.live().find(row => row.id === id(50))).toMatchObject({ final_included: true, position: 'main' });
 
   await tabs(page).getByRole('link', { name: /Final/ }).click(); await expect(page).toHaveURL(/\/final$/); await openSlot(page, /Father/);
   await expect(card(page, NAMES[1])).toHaveAccessibleName(`${NAMES[1]}, Backup. Open actions`);
   await card(page, NAMES[1]).click();
   const final = page.getByRole('toolbar', { name: `Actions for ${NAMES[1]}, Father` });
   await expect(final.getByRole('button', { name: 'Option', exact: true })).toHaveCount(0);
-  await final.getByRole('button', { name: /Remove from Final/ }).click();
+  // Several Mains: making Actor Two Main keeps Actor One Main.
+  await final.getByRole('button', { name: 'Main', exact: true }).click();
+  await expect(card(page, NAMES[1])).toHaveAccessibleName(`${NAMES[1]}, Main. Open actions`);
+  expect(model.live().filter(row => row.position === 'main').map(row => row.id).sort()).toEqual([id(50), id(51)].sort());
+  await card(page, NAMES[1]).click();
+  await page.getByRole('toolbar', { name: `Actions for ${NAMES[1]}, Father` }).getByRole('button', { name: /Remove from Final/ }).click();
   await expect(card(page, NAMES[1])).toHaveCount(0);
-  expect(model.live().find(row => row.id === id(51))).toMatchObject({ position: 'option', shortlist_included: true });
+  expect(model.live().find(row => row.id === id(51))).toMatchObject({ final_included: false, shortlist_included: true });
   await page.keyboard.press('Control+z');
   await expect(card(page, NAMES[1])).toBeVisible();
   expect(model.errors).toEqual([]);
 });
-
-test('adding in the Selection picks the person; the picker offers people already on the slot’s Shortlist', async ({ page }) => {
+test('adding on the Shortlist picks the person; the picker offers people already on the slide and marks them “On this slide”', async ({ page }) => {
   const model = await studio(page); await page.goto(lane('selection')); await openSlot(page, /Father/);
   await page.getByRole('button', { name: 'Add person to Father' }).click();
   const picker = page.getByRole('dialog', { name: 'Add person to Father' });
-  const waiting = picker.getByRole('region', { name: 'On the Shortlist for this slot' });
+  // Item 11: someone already on this slide cannot be added again.
+  await expect(picker.getByRole('button', { name: new RegExp(`${NAMES[0]}.*On this slide`) })).toBeDisabled();
+  const waiting = picker.getByRole('region', { name: 'Already on this slide in another lane' });
   await waiting.getByRole('button', { name: new RegExp(NAMES[1]) }).click();
   await expect(card(page, NAMES[1])).toBeVisible();
   expect(model.writes.filter(write => write.method === 'POST' && write.path.endsWith('/assignments'))).toHaveLength(0);
@@ -98,18 +109,18 @@ test('adding in the Selection picks the person; the picker offers people already
 
 test('Share opens the link popup for this presentation; a lane without sharing yet offers to start, no Generate needed', async ({ page }) => {
   const model = await studio(page, { series: true }); await page.goto(lane('shortlist'));
-  await (await shareMenu(page, 'Cast Shortlist')).getByRole('button', { name: /^Review link/ }).click();
-  const share = page.getByRole('dialog', { name: 'Share the Cast Shortlist' });
+  await (await shareMenu(page, 'Cast Selection')).getByRole('button', { name: /^Review link/ }).click();
+  const share = page.getByRole('dialog', { name: 'Share the Cast Selection' });
   await expect(share.getByRole('heading', { name: 'Ready to share' })).toBeVisible();
   await expect(share.getByRole('button', { name: 'Start sharing' })).toBeEnabled();
   await share.getByRole('button', { name: 'Done' }).click();
-  await tabs(page).getByRole('link', { name: /Selection/ }).click();
-  const menu = await shareMenu(page, 'Cast Selection');
+  await tabs(page).getByRole('link', { name: /^Shortlist/ }).click();
+  const menu = await shareMenu(page, 'Cast Shortlist');
   // Download is always offered (PDF, PowerPoint or Keynote of the lane as it is now).
   await expect(menu.getByRole('button', { name: /^Download/ })).toBeEnabled();
   await menu.getByRole('button', { name: /^Review link/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Share the Cast Selection' }).getByText(/review link/i).first()).toBeVisible();
-  await page.getByRole('dialog', { name: 'Share the Cast Selection' }).getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('dialog', { name: 'Share the Cast Shortlist' }).getByText(/review link/i).first()).toBeVisible();
+  await page.getByRole('dialog', { name: 'Share the Cast Shortlist' }).getByRole('button', { name: 'Done' }).click();
   expect(model.errors).toEqual([]);
 });
 
@@ -123,7 +134,7 @@ test('guest feedback shows on the cards of the shared presentation, and comments
   await thread.getByRole('textbox', { name: 'Message' }).fill('Checking availability.'); await thread.getByRole('button', { name: 'Add note' }).click();
   await expect.poll(() => model.comments.length).toBe(2);
   // Hiding feedback takes the badges off the cards.
-  const menu = await shareMenu(page, 'Cast Selection');
+  const menu = await shareMenu(page, 'Cast Shortlist');
   await menu.getByRole('switch', { name: /Guest feedback on the slides/ }).uncheck();
   await expect(page.getByLabel(`Guest feedback on ${NAMES[0]}`)).toHaveCount(0);
   expect(model.errors).toEqual([]);
@@ -148,7 +159,7 @@ test('former step addresses open the last presentation; roles, captions and note
   await expect(page).toHaveURL(new RegExp(`/casting/${W}/final$`));
   await page.goto(`/projects/${P}/casting/${W}/presentations?series_id=${id(60)}`);
   await expect(page).toHaveURL(new RegExp(`/casting/${W}/final$`));
-  await tabs(page).getByRole('link', { name: /Shortlist/ }).click(); await openSlot(page, /Father/);
+  await tabs(page).getByRole('link', { name: /^Selection/ }).click(); await openSlot(page, /Father/);
   await page.getByRole('button', { name: 'Role: Father. Edit' }).click();
   await expect(page.getByRole('dialog', { name: 'Role Father' })).toBeVisible();
   await page.keyboard.press('Escape');

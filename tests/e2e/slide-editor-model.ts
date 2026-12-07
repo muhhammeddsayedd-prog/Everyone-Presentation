@@ -10,7 +10,7 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const requirements = () => ({ age_range: null, gender_requirement: null, appearance_performance: null, languages: [], accents: [], skills: [], scene_references: [], shoot_dates: [], location: null, availability_requirements: null, other_instructions: null });
 const facts = (n: number) => ({ name: NAMES[n], casting_id: `EPS-${n + 1}`, age_or_range: String(30 + n), stated_gender: null, height_measurements: `${170 + n} cm`, languages: ['Arabic'], accents: [], skills_experience: null, city: 'Cairo', previous_projects_roles: null, classification: null });
 
-interface Row { id: string; workspace_id: string; slot_id: string; workspace_candidate_id: string; position: 'main' | 'option' | 'backup'; shortlist_included: boolean; presentation_notes: string | null; internal_notes: string | null; slide_wording: Record<string, string>; sort_order: number; row_version: number; archived: boolean }
+interface Row { id: string; workspace_id: string; slot_id: string; workspace_candidate_id: string; position: 'main' | 'option' | 'backup'; shortlist_included: boolean; final_included: boolean; presentation_notes: string | null; internal_notes: string | null; slide_wording: Record<string, string>; sort_order: number; row_version: number; archived: boolean }
 export interface Options { failPatchOnce?: boolean; /** Brief document uploads are allowed (upload purpose "specs"). */ briefUpload?: boolean; readOnly?: boolean; series?: boolean; /** Both cover logos selected. */ logos?: boolean; /** The central client has a saved logo (ready) to offer. */ clientLogo?: boolean; /** Delay before logo/frame picture bytes arrive. */ mediaDelayMs?: number; /** Logo uploads are allowed; the byte transfer takes this long (ms). */ uploadDelayMs?: number; /** m38: role id -> cast filters. */ castFilters?: Record<string, Record<string, unknown>>; /** The user's last lane. */ activeOutput?: string;
   /** Frame & picture: the first person has a pinned frame with a found face, a video with frames and an archive photo. 'fail' makes frame extraction fail. */ pictures?: boolean | 'fail';
   /** Slide management (copies): Kids gets a second slot (Kid 2) and a third role Mother is added, so the deck has four cast slides. */ slides?: boolean }
@@ -47,8 +47,8 @@ export async function studio(page: Page, options: Options = {}) {
     slot_ids: copy.slot_ids.filter(activeSlot), row_version: copy.row_version, created_at: stamp, updated_at: stamp })) });
   const takeSlots = (ids: string[], except?: string) => { for (const copy of copies) if (!copy.archived && copy.id !== except) { copy.slot_ids = copy.slot_ids.filter(slotId => !ids.includes(slotId)); if (!copy.slot_ids.length) copy.archived = true; } };
   const rows: Row[] = [
-    { id: id(50), workspace_id: W, slot_id: S1, workspace_candidate_id: POOL[0], position: 'main', shortlist_included: true, presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: 0, row_version: 1, archived: false },
-    { id: id(51), workspace_id: W, slot_id: S1, workspace_candidate_id: POOL[1], position: 'option', shortlist_included: false, presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: 1, row_version: 1, archived: false }];
+    { id: id(50), workspace_id: W, slot_id: S1, workspace_candidate_id: POOL[0], position: 'main', shortlist_included: true, final_included: true, presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: 0, row_version: 1, archived: false },
+    { id: id(51), workspace_id: W, slot_id: S1, workspace_candidate_id: POOL[1], position: 'option', shortlist_included: false, final_included: false, presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: 1, row_version: 1, archived: false }];
   const writes: { method: string; path: string; body: Record<string, unknown>; key: string | null }[] = []; const errors: string[] = [];
   // Project pictures (m16): the first person has a pinned video frame when options.pictures is set.
   const PIC = { frame: id(80), frame2: id(81), media: id(85), video: id(86), photo: id(87), photoAsset: id(88), photoThumb: id(89), job: id(90) };
@@ -67,8 +67,8 @@ export async function studio(page: Page, options: Options = {}) {
   const comments: Record<string, unknown>[] = [{ id: id(70), series_id: SERIES, version_id: VERSION, version_slide_id: VS1, guest_session_id: id(71), author_display_name: 'Rana', company: 'Synthetic Client', visibility: 'external', body: 'Love the energy.', parent_comment_id: null, resolved: false, row_version: 1, created_at: stamp, updated_at: stamp }];
   // Each lane's series: the Selection one exists when options.series is set (with ready v3); the others are created on use.
   const created: Record<string, { id: string; output: string; note: string | null; row: number }> = {};
-  const laneSeries = (item: { id: string; output: string; note: string | null; row: number }) => ({ ...series(), id: item.id, output_type: item.output, title: item.output === 'final' ? 'Final Cast' : item.output === 'shortlist' ? 'Cast Shortlist' : 'Cast Selection', latest_ready_version_id: null, latest_ready_version_no: null, cover_note: item.note, row_version: item.row });
-  const series = () => ({ id: SERIES, workspace_id: W, title: 'Cast Selection', output_type: 'selection', audience_preset_id: id(64), audience_snapshot: { id: id(64), key: 'client', label: 'Client', scope: 'external', archived: false, settings: {}, row_version: 1 },
+  const laneSeries = (item: { id: string; output: string; note: string | null; row: number }) => ({ ...series(), id: item.id, output_type: item.output, title: item.output === 'final' ? 'Final Cast' : item.output === 'shortlist' ? 'Cast Selection' : 'Cast Shortlist', latest_ready_version_id: null, latest_ready_version_no: null, cover_note: item.note, row_version: item.row });
+  const series = () => ({ id: SERIES, workspace_id: W, title: 'Cast Shortlist', output_type: 'selection', audience_preset_id: id(64), audience_snapshot: { id: id(64), key: 'client', label: 'Client', scope: 'external', archived: false, settings: {}, row_version: 1 },
     template_key: 'everyone-casting', template_version: '1.4.5', template_content_sha256: 'x', font_key: 'x', latest_ready_version_id: VERSION, latest_ready_version_no: 3, archived: false, cover_note: coverNote, row_version: seriesRow });
   await page.route('**/api/**', async route => {
     const request = route.request(); const url = new URL(request.url()); const path = url.pathname; const method = request.method();
@@ -188,15 +188,23 @@ export async function studio(page: Page, options: Options = {}) {
       if (input.expected_slot_row_version !== slot.row_version) return fail(409, 'STALE_RESOURCE_VERSION');
       const role = roles.find(item => item.id === slot.role_id)!; const person = POOL.indexOf(String(input.workspace_candidate_id));
       if (Object.keys(role.cast_filters).length && person >= 0 && !modelFit(candidateFacts[person], role.cast_filters).fits && input.override_requirements !== true) return fail(409, 'ROLE_REQUIREMENTS_NOT_MET');
-      const existing = live().find(row => row.slot_id === slot.id && row.workspace_candidate_id === input.workspace_candidate_id); if (existing) return ok(existing);
-      const row: Row = { id: id(next++), workspace_id: W, slot_id: slot.id, workspace_candidate_id: String(input.workspace_candidate_id), position: 'option', shortlist_included: Boolean(input.shortlist_included), presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: live().filter(item => item.slot_id === slot.id).length, row_version: 1, archived: false };
+      // m69d: a person is on a slide once.
+      const existing = live().find(row => row.slot_id === slot.id && row.workspace_candidate_id === input.workspace_candidate_id); if (existing) return fail(409, 'ALREADY_ON_SLIDE');
+      const row: Row = { id: id(next++), workspace_id: W, slot_id: slot.id, workspace_candidate_id: String(input.workspace_candidate_id), position: 'option', shortlist_included: Boolean(input.shortlist_included), final_included: false, presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: live().filter(item => item.slot_id === slot.id).length, row_version: 1, archived: false };
       rows.push(row); bump(slot.id); return ok(row);
     }
     if (method === 'PATCH' && path.startsWith('/api/v1/assignments/')) {
       const row = rows.find(item => path.endsWith(item.id))!; const input = body();
       if (failPatch) { failPatch = false; return fail(503, 'DEPENDENCY_UNAVAILABLE'); }
       if (input.row_version !== row.row_version) return fail(409, 'STALE_RESOURCE_VERSION');
-      if (input.position) row.position = input.position as Row['position']; if (typeof input.shortlist_included === 'boolean') row.shortlist_included = input.shortlist_included;
+      // m69d (as eps_update_assignment): Final implies picked, unpicking leaves Final, Main/Backup only in Final; entering
+      // Final keeps a remembered Main/Backup, else Main when the slot has none, else Backup.
+      let final = typeof input.final_included === 'boolean' ? input.final_included : row.final_included; let picked = typeof input.shortlist_included === 'boolean' ? input.shortlist_included : row.shortlist_included;
+      if (input.shortlist_included === false) final = false; if (final) picked = true;
+      if (input.position && input.position !== row.position && !final) return fail(409, 'FINAL_REQUIRED');
+      let place = (input.position as Row['position'] | undefined) ?? row.position;
+      if (final && !row.final_included && !input.position && row.position === 'option') place = live().some(item => item.id !== row.id && item.slot_id === row.slot_id && item.final_included && item.position === 'main') ? 'backup' : 'main';
+      row.position = place; row.shortlist_included = picked; row.final_included = final;
       if (input.slide_wording) row.slide_wording = Object.fromEntries(Object.entries(input.slide_wording as Record<string, string | null>).filter(([, value]) => value !== null)) as Record<string, string>;
       row.row_version++; bump(row.slot_id); return ok(row);
     }
@@ -205,8 +213,10 @@ export async function studio(page: Page, options: Options = {}) {
       const slotId = path.split('/')[4]; const slot = slots.find(item => item.id === slotId)!; const input = body();
       if (input.expected_slot_row_version !== slot.row_version) return fail(409, 'STALE_RESOURCE_VERSION');
       const before = Object.fromEntries(live().filter(row => row.slot_id === slotId).map(row => [row.id, row.position]));
-      for (const row of live().filter(item => item.slot_id === slotId && item.position === 'main')) { row.position = 'backup'; row.row_version++; }
-      const chosen = live().find(row => row.id === input.assignment_id); if (chosen) { chosen.position = 'main'; chosen.row_version++; }
+      // m69d: any number of Mains; a null Main turns every Main into a Backup; only people in Final.
+      const chosen = live().find(row => row.id === input.assignment_id);
+      if (chosen && !chosen.final_included) return fail(409, 'FINAL_REQUIRED');
+      if (chosen) { chosen.position = 'main'; chosen.row_version++; } else for (const row of live().filter(item => item.slot_id === slotId && item.position === 'main')) { row.position = 'backup'; row.row_version++; }
       bump(slotId); undoMain = { slot: slotId, before };
       return ok({ slot, affected_assignments: live().filter(row => row.slot_id === slotId), undo: { undo_event_id: id(900), slot_id: slotId, expected_slot_row_version: slot.row_version } });
     }
