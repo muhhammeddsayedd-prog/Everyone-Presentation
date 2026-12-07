@@ -31,7 +31,7 @@ function search(url: URL, candidates: boolean): CandidateSearch {
     else if (candidates && key === 'include_unknown' && ['true','false'].includes(value)) result.include_unknown = value === 'true';
     else if (candidates && key === 'review_status' && ['reviewed','unreviewed'].includes(value)) result.review_status = value;
     else if (candidates && key === 'facet_include_unknown' && ['true','false'].includes(value)) result.facet_include_unknown = value === 'true';
-    else if (candidates && (key === 'fits_any_role' || key === 'show_all') && ['true','false'].includes(value)) result[key] = value === 'true';
+    else if (candidates && (key === 'fits_any_role' || key === 'show_all' || key === 'exact_age_only' || key === 'age_reliability') && ['true','false'].includes(value)) result[key] = value === 'true';
     else invalid(key);
   }
   return result as CandidateSearch;

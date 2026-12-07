@@ -53,12 +53,13 @@ function cropOk(value: unknown): boolean {
 /** Library search row: the profile plus card fields. */
 function libraryDto(value: unknown): LibraryCandidate {
   const extras = ['name_ar', 'talent_type', 'tape_count', 'portrait_photo', 'portrait_frame_asset_id', 'processing', 'membership'];
-  const fitKeys = ['role_fit', 'fitting_role_ids'];
+  const fitKeys = ['role_fit', 'fitting_role_ids', 'age_kind', 'age_span', 'possible_minor'];
   const row = exact(value, ['id', 'facts', 'review_status', 'reviewed_at', 'reviewed_by', 'search_match', 'possible_duplicate', 'merged_into_candidate_id', 'archived', 'row_version', 'created_at', 'updated_at', ...extras], fitKeys);
   const base = candidateDto(Object.fromEntries(Object.entries(row).filter(([key]) => !extras.includes(key) && !fitKeys.includes(key))));
   const fit: Pick<LibraryCandidate, 'role_fit' | 'fitting_role_ids'> = {};
   if (Object.hasOwn(row, 'role_fit')) fit.role_fit = response(() => parseRoleFit(row.role_fit));
   if (Object.hasOwn(row, 'fitting_role_ids')) { if (!Array.isArray(row.fitting_role_ids) || !row.fitting_role_ids.every(isId)) failed(); fit.fitting_role_ids = [...row.fitting_role_ids as string[]]; }
+  Object.assign(fit, ageReliability(row));
   if (!isNullableText(row.name_ar) || !(row.talent_type === null || ['talent', 'real_family', 'group'].includes(row.talent_type as string))
     || typeof row.tape_count !== 'number' || !Number.isSafeInteger(row.tape_count) || row.tape_count < 0
     || !(row.portrait_frame_asset_id === null || isId(row.portrait_frame_asset_id)) || typeof row.processing !== 'boolean') failed();
@@ -66,6 +67,17 @@ function libraryDto(value: unknown): LibraryCandidate {
   if (row.membership !== null) { const member = exact(row.membership, ['workspace_candidate_id', 'state']); if (!isId(member.workspace_candidate_id) || member.state !== 'in_project') failed(); }
   return { ...base, name_ar: row.name_ar, talent_type: row.talent_type, tape_count: row.tape_count, portrait_photo: structuredClone(row.portrait_photo),
     portrait_frame_asset_id: row.portrait_frame_asset_id, processing: row.processing, membership: structuredClone(row.membership), ...fit } as LibraryCandidate;
+}
+const AGE_KINDS = ['exact', 'range', 'playing_age', 'unknown'];
+const ageYears = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 130;
+/** m67: the three age keys arrive together or not at all; unknown has no span. */
+function ageReliability(row: Record<string, unknown>): Pick<LibraryCandidate, 'age_kind' | 'age_span' | 'possible_minor'> {
+  const present = ['age_kind', 'age_span', 'possible_minor'].filter(key => Object.hasOwn(row, key)).length;
+  if (present === 0) return {};
+  const span = row.age_span;
+  if (present !== 3 || !AGE_KINDS.includes(row.age_kind as string) || typeof row.possible_minor !== 'boolean'
+    || (row.age_kind === 'unknown' ? span !== null : !(Array.isArray(span) && span.length === 2 && ageYears(span[0]) && ageYears(span[1]) && span[0] <= span[1]))) failed();
+  return { age_kind: row.age_kind as LibraryCandidate['age_kind'], age_span: span === null ? null : [...span as [number, number]], possible_minor: row.possible_minor as boolean };
 }
 function frameDto(value: unknown, source: string): CandidateFrame {
   const row = exact(value, ['asset_id', 'source_asset_id', 'timestamp_ms', 'width', 'height', 'quality_flags']);
@@ -213,6 +225,8 @@ export async function createCentralCandidates(client: SupabaseClient) {
         const result: { data: LibraryCandidate[]; page: Page; role_filter?: RoleFilterSummary } = pageDto(value, input.limit ?? 25, libraryDto, filtering ? ['role_filter'] : []);
         if (result.data.some(row => row.archived || row.merged_into_candidate_id !== null)) failed();
         if (input.role_id && result.data.some(row => !row.role_fit) || input.fits_any_role && result.data.some(row => !row.fitting_role_ids)) failed();
+        if ((input.age_reliability || input.exact_age_only) && result.data.some(row => !row.age_kind)) failed();
+        if (input.exact_age_only && result.data.some(row => row.age_kind !== 'exact')) failed();
         if (filtering) {
           const item = exact((value as Record<string, unknown>).role_filter, ['hidden_count', 'show_all']);
           if (!(item.hidden_count === null || typeof item.hidden_count === 'number' && Number.isSafeInteger(item.hidden_count) && item.hidden_count >= 0) || typeof item.show_all !== 'boolean') failed();
