@@ -80,8 +80,10 @@ test('the star moves a person one lane up: Selection → Shortlist → Final (Ba
   await final.getByRole('button', { name: 'Main', exact: true }).click();
   await expect(card(page, NAMES[1])).toHaveAccessibleName(`${NAMES[1]}, Main. Open actions`);
   expect(model.live().filter(row => row.position === 'main').map(row => row.id).sort()).toEqual([id(50), id(51)].sort());
-  await card(page, NAMES[1]).click();
-  await page.getByRole('toolbar', { name: `Actions for ${NAMES[1]}, Father` }).getByRole('button', { name: /Remove from Final/ }).click();
+  // The actions stay open after Main; open them again only if they closed.
+  const again = page.getByRole('toolbar', { name: `Actions for ${NAMES[1]}, Father` });
+  if (!await again.isVisible()) await card(page, NAMES[1]).click();
+  await again.getByRole('button', { name: /Remove from Final/ }).click();
   await expect(card(page, NAMES[1])).toHaveCount(0);
   expect(model.live().find(row => row.id === id(51))).toMatchObject({ final_included: false, shortlist_included: true });
   await page.keyboard.press('Control+z');

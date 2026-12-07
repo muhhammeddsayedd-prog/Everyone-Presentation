@@ -40,6 +40,7 @@ Merge first in wave 1 (packages E, G, I, K, M, N read these rules). Not pushed, 
   **both live Final snapshots byte-identical before/after**, 42 other live series same people and order, titles
   swapped (15 + 16), several Mains, no demotion, set/clear Main + undo, FINAL_REQUIRED, ALREADY_ON_SLIDE, lane counts.
   Script: `tests/db/cycle14/m69d-casting-model-dryrun.sql`. Backfill readback: 81 active Final rows.
+- e2e `slide-editor-lanes.spec.ts` 8/8 (EPS_E2E_PORT=3143). Other e2e specs that name lanes were not rerun.
 - `npm run test:unit` 885/886 (the failure is the existing `presentation-start.css` colour baseline; file untouched),
   `test:central` 232/232, `test:contracts` pass, `tsc` clean except the existing `cast-profile-inline-video.spec.ts(114)`.
 
