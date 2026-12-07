@@ -1,0 +1,71 @@
+{
+ "action": "deploy",
+ "after": [
+  {
+   "created": 1796681023874,
+   "id": "dpl_7LSQzsV3kAPkVwAQZuuTWjbtzkGP",
+   "meta_run": "1de80b09-544c-469d-b39b-88fc753fa22d",
+   "state": "READY"
+  },
+  {
+   "created": 1796574395532,
+   "id": "dpl_AUA3AhRGXs9CAHcRMsry9h5CHCR9",
+   "meta_run": "344ab6bc-7368-4c54-af65-2ba213a5666c",
+   "state": "READY"
+  },
+  {
+   "created": 1796525313158,
+   "id": "dpl_66GNhnHVB5iEDi2BKjXL4HW1QwJk",
+   "meta_run": "fab84224-382a-4387-bbc6-e2ff660e6056",
+   "state": "READY"
+  },
+  {
+   "created": 1796400499347,
+   "id": "dpl_9WMANHpLd1VTphYGMRdZT21FbAuD",
+   "meta_run": "cd5962fa-48ce-45ce-beb5-f1ae7549f6b8",
+   "state": "READY"
+  },
+  {
+   "created": 1796297651176,
+   "id": "dpl_nSBQnzvPQbNEdzAJKqqyS7ehwcjS",
+   "meta_run": "b0cb4f64-2098-447c-bbcd-185fb3f5c010",
+   "state": "READY"
+  }
+ ],
+ "before": [
+  {
+   "created": 1796574395532,
+   "id": "dpl_AUA3AhRGXs9CAHcRMsry9h5CHCR9",
+   "meta_run": "344ab6bc-7368-4c54-af65-2ba213a5666c",
+   "state": "READY"
+  },
+  {
+   "created": 1796525313158,
+   "id": "dpl_66GNhnHVB5iEDi2BKjXL4HW1QwJk",
+   "meta_run": "fab84224-382a-4387-bbc6-e2ff660e6056",
+   "state": "READY"
+  },
+  {
+   "created": 1796400499347,
+   "id": "dpl_9WMANHpLd1VTphYGMRdZT21FbAuD",
+   "meta_run": "cd5962fa-48ce-45ce-beb5-f1ae7549f6b8",
+   "state": "READY"
+  },
+  {
+   "created": 1796297651176,
+   "id": "dpl_nSBQnzvPQbNEdzAJKqqyS7ehwcjS",
+   "meta_run": "b0cb4f64-2098-447c-bbcd-185fb3f5c010",
+   "state": "READY"
+  },
+  {
+   "created": 1795944718792,
+   "id": "dpl_J1j8rNZbegc6hggjyQ6mbaABRCx5",
+   "meta_run": "1edd7aee-7e07-4ecd-ae6d-af47eaa4498a",
+   "state": "READY"
+  }
+ ],
+ "recorded_at": "2026-12-07T22:03:45.433003+00:00",
+ "result": "submitted",
+ "schema_version": "eps-m08-worker-rollout.v1",
+ "url": "https://everyone-presentation-worker-pilot-77msh8224.vercel.app"
+}

@@ -72,7 +72,20 @@ Smoke: `/` 307, `/mcp` 401 with each host's own protected-resource URL, page `da
   slide delete, responsive) were not run here: no signed-in session in this harness.
 - Worker release: see below.
 
-## Worker release: built and pushed, NOT rolled out
+## Worker release: RELEASED 2026-12-07 22:13Z (after the owner cancelled the dead job)
+- Owner chose "mark the job cancelled directly in the database": the app's `eps_cancel_job` refuses failed exports
+  (m06 rule, INVALID_TRANSITION via the Studio connector), so `Mostafa Database/migration/04-import/cancel-dead-export-8890a013.mjs`
+  stamped `cancel_requested_at` on that one row only (status stays `failed`, row_version 2 → 3, no status triggers;
+  checked exact state under row lock; presentation_retry 1 → 0), committed 22:01:48Z.
+- Rollout with every check on (no wrapper): state 22:02:15Z → pause 22:02:41Z (passed) → env 22:03:21Z → deploy →
+  new daemon **dpl_7LSQzsV3kAPkVwAQZuuTWjbtzkGP** (run 1de80b09, image daemon@0a6dbdf0, 1 instance alive in dub1) →
+  pin 22:12:47Z (frame + portrait native_image_id = sha256:29251cba…) → resume 22:13:06Z (passed).
+  Rollback: previous worker dpl_AUA3AhRG (native e23f7951).
+- Studio default template set to **1.4.6** through `update_settings` (row_version 17 → 18).
+- Read-back (`postcheck-c14-worker.mjs`): configs enabled, both pins on 29251cba, no queued/running jobs, no job
+  touched since the new daemon started, so no real job has gone through it yet. Watch the first render/export.
+
+### Earlier: built and pushed, not rolled out
 - Build run `1de80b09-544c-469d-b39b-88fc753fa22d` from 1a37f54e (source `e352a558…`, 317 files). Both images rebuilt
   (template 1.4.6 changes the native graph): native `sha256:29251cba…` (tag native:c14-1de80b09), daemon
   `sha256:0a6dbdf0…` (tag daemon:c14-1de80b09); VCR digests read back equal (regctl 0.11.7).
