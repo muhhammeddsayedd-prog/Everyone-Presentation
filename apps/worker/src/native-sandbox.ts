@@ -117,7 +117,7 @@ async function boundedRead(stream: NodeJS.ReadableStream | null, maximum: number
  * no snapshots/drives/ports, no supplied script, no retries after unknown work.
  * Cleanup has an independent deadline; unconfirmed ownership/absence stops the
  * hosted polling process. Injected client is an offline test seam only. */
-export async function executeNativeSandbox(task: NativeTask, input: Uint8Array, manifest: NativeManifest, options: { client?: NativeSandboxClient; signal?: AbortSignal; timeoutMs?: number } = {}): Promise<string> {
+export async function executeNativeSandbox(task: NativeTask, input: Uint8Array, manifest: NativeManifest, options: { client?: NativeSandboxClient; signal?: AbortSignal; timeoutMs?: number; now?: () => number } = {}): Promise<string> {
   manifest = parseNativeManifest(manifest); const limits = Object.hasOwn(NATIVE_TASKS, task) ? NATIVE_TASKS[task] : undefined;
   if (!limits || !(input instanceof Uint8Array) || !input.length || input.length > limits.input) fail('NATIVE_INPUT_INVALID');
   if (options.signal?.aborted) fail('NATIVE_ABORTED'); if (poisoned && !options.client) fail('NATIVE_CLEANUP_UNCONFIRMED');
@@ -127,6 +127,8 @@ export async function executeNativeSandbox(task: NativeTask, input: Uint8Array, 
   const run = randomUUID(); const name = `eps-native-${run}`; const tags = { owner: 'eps-native', run, source: manifest.source_sha256 };
   const signal = options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(deadline + 60_000)]) : AbortSignal.timeout(deadline + 60_000);
   let client: NativeSandboxClient | undefined; let attempted = false; let handle: NativeSandboxHandle | undefined; let sessionId: string | undefined;
+  // A task that used its whole time budget is reported as NATIVE_TIMEOUT (temporary), not as an unknown failure.
+  const now = options.now ?? Date.now; let taskStarted: number | undefined; const timedOut = () => taskStarted !== undefined && now() - taskStarted >= deadline - 1000;
   const owned = (value: NativeSandboxHandle, activeSession = false) => {
     if (value.name !== name || value.tags?.owner !== tags.owner || value.tags?.run !== run || value.tags?.source !== tags.source
       || Object.keys(value.tags).length !== 3 || value.image !== manifest.image || value.region !== manifest.region || value.persistent !== false
@@ -144,15 +146,16 @@ export async function executeNativeSandbox(task: NativeTask, input: Uint8Array, 
     const bootstrap = await handle.runCommand({ cmd: '/usr/local/bin/node', args: ['/opt/eps/apps/worker/src/native-sandbox-launch.mjs', 'init'], cwd: '/opt/eps', env: {}, sudo: true, signal, timeoutMs: 30_000 });
     if (bootstrap.exitCode !== 0) fail('NATIVE_ISOLATION_UNAVAILABLE');
     await handle.writeFiles([{ path: '/eps-work/input.json', content: Uint8Array.from(input), mode: 0o600 }], { signal });
+    taskStarted = now();
     const command = await handle.runCommand({ cmd: '/usr/local/bin/node', args: ['/opt/eps/apps/worker/src/native-sandbox-launch.mjs', task], cwd: '/opt/eps', env: {}, sudo: true, signal, timeoutMs: deadline });
-    if (command.exitCode !== 0) fail('NATIVE_EXECUTION_UNCONFIRMED');
+    if (command.exitCode !== 0) fail(timedOut() ? 'NATIVE_TIMEOUT' : 'NATIVE_EXECUTION_UNCONFIRMED');
     const receiptBytes = await boundedRead(await handle.readFile({ path: '/eps-work/receipt.json' }, { signal }), 4096);
     let receipt: unknown; try { receipt = JSON.parse(receiptBytes.toString('utf8')); } catch { fail('NATIVE_OUTPUT_INVALID'); }
     if (!record(receipt) || Object.keys(receipt).sort().join(',') !== 'bytes,protocol,sha256' || receipt.protocol !== NATIVE_PROTOCOL || !digest(receipt.sha256)
       || !Number.isSafeInteger(receipt.bytes) || Number(receipt.bytes) < 1 || Number(receipt.bytes) > limits.output) fail('NATIVE_OUTPUT_INVALID');
     const output = await boundedRead(await handle.readFile({ path: '/eps-work/output.json' }, { signal }), Number(receipt.bytes));
     if (output.length !== receipt.bytes || hash(output) !== receipt.sha256) fail('NATIVE_OUTPUT_INVALID'); return output.toString('utf8');
-  } catch (error) { if (error instanceof NativeSandboxError) throw error; return fail(options.signal?.aborted ? 'NATIVE_ABORTED' : 'NATIVE_EXECUTION_UNCONFIRMED'); }
+  } catch (error) { if (error instanceof NativeSandboxError) throw error; return fail(options.signal?.aborted ? 'NATIVE_ABORTED' : timedOut() ? 'NATIVE_TIMEOUT' : 'NATIVE_EXECUTION_UNCONFIRMED'); }
   finally {
     try {
       if (attempted && client) {

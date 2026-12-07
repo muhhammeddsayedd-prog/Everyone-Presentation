@@ -79,3 +79,13 @@ test('input bounds and pre-aborted operation reject before VM creation', async (
   await assert.rejects(executeNativeSandbox('document', Buffer.from('{}'), parseNativeManifest(manifest), { client: f.client, signal: controller.signal }), /NATIVE_ABORTED/);
   assert.equal(f.calls.length, 0);
 });
+test('a task that used its whole time budget is NATIVE_TIMEOUT (temporary); a quick failure stays NATIVE_EXECUTION_UNCONFIRMED', async () => {
+  let clock = 0; const now = () => clock;
+  const slow = fixture(); const run = slow.handle.runCommand;
+  slow.handle.runCommand = async (value: Parameters<typeof run>[0]) => { const out = await run(value); if (value.args[1] !== 'init') { clock += 30_000; return { exitCode: 1 }; } return out; };
+  await assert.rejects(executeNativeSandbox('document', Buffer.from('{}'), parseNativeManifest(manifest), { client: slow.client, now }), /NATIVE_TIMEOUT/);
+  assert(slow.calls.some(call => call.type === 'delete'), 'the VM is still removed');
+  const quick = fixture(); const quickRun = quick.handle.runCommand;
+  quick.handle.runCommand = async (value: Parameters<typeof quickRun>[0]) => { const out = await quickRun(value); return value.args[1] !== 'init' ? { exitCode: 1 } : out; };
+  await assert.rejects(executeNativeSandbox('document', Buffer.from('{}'), parseNativeManifest(manifest), { client: quick.client, now }), /NATIVE_EXECUTION_UNCONFIRMED/);
+});

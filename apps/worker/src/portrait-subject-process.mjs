@@ -40,8 +40,12 @@ try {
   });
   const model = await readFile(fileURLToPath(new URL(`../models/${SUBJECT_DETECTOR.model}`, import.meta.url)));
   if (model.length !== SUBJECT_DETECTOR.model_bytes || createHash('sha256').update(model).digest('hex') !== SUBJECT_DETECTOR.model_sha256) fail('SUBJECT_MODEL_INVALID');
-  const ort = createRequire(import.meta.url)('onnxruntime-node');
-  const session = await ort.InferenceSession.create(model, { intraOpNumThreads: 1, interOpNumThreads: 1, executionMode: 'sequential' });
+  // The ONNX runtime is a native addon; if it cannot load or build a session the detector cannot start at all.
+  let ort; let session;
+  try {
+    ort = createRequire(import.meta.url)('onnxruntime-node');
+    session = await ort.InferenceSession.create(model, { intraOpNumThreads: 1, interOpNumThreads: 1, executionMode: 'sequential' });
+  } catch { fail('SUBJECT_DETECTOR_UNAVAILABLE'); }
   root = await realpath(tmpdir()); directory = await mkdtemp(path.join(root, 'eps-subject-')); let counter = 0;
   const staged = async bytes => { const file = path.join(directory, `image-${counter++}.jpg`); await writeFile(file, bytes, { flag: 'wx', mode: 0o600 }); return file; };
   const media = await detectSubjects(images, {
@@ -61,7 +65,9 @@ try {
   });
   process.stdout.write(JSON.stringify({ ok: true, result: { detector_version: SUBJECT_DETECTOR.version, model_sha256: SUBJECT_DETECTOR.model_sha256, media } }));
 } catch (error) {
-  const code = typeof error?.code === 'string' && /^SUBJECT_[A-Z_]{1,60}$/u.test(error.code) ? error.code : 'SUBJECT_PROCESS_FAILED';
+  // Codes only (never paths, bytes or library diagnostics). portrait-subject.ts throws its codes as the message.
+  const named = [error?.code, error?.message].find(value => typeof value === 'string' && /^SUBJECT_[A-Z_]{1,60}$/u.test(value));
+  const code = named ?? 'SUBJECT_PROCESS_FAILED';
   process.stdout.write(JSON.stringify({ ok: false, code })); process.exitCode = 1;
 } finally {
   if (directory) { const owned = await realpath(directory).catch(() => null); if (owned && path.dirname(owned) === root && path.basename(owned).startsWith('eps-subject-')) await rm(owned, { recursive: true, force: true }); }

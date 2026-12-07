@@ -8,7 +8,9 @@ import { test } from 'node:test';
 import type { JobEvent } from '@eps/jobs';
 import { appearanceAccessFromGrant } from '../../packages/central/src/appearance-runtime-assets.ts';
 import type { AppearanceFilesPort } from '../../apps/worker/src/appearance-stage-executor.ts';
-import { executeFramingStage, parseNativeSubjects, type FramingMedia } from '../../apps/worker/src/portrait-framing-stage-executor.ts';
+import { executeFramingStage, framingFailure, FRAMING_RETRYABLE_CODES, parseNativeSubjects, type FramingMedia } from '../../apps/worker/src/portrait-framing-stage-executor.ts';
+import { NativeSandboxError } from '../../apps/worker/src/native-sandbox.ts';
+import { VideoPreparationError } from '../../apps/worker/src/video-types.ts';
 import { validateSpecsWorkOrder } from '../../apps/worker/src/n8n-orchestrator.ts';
 import { SUBJECT_DETECTOR, bgrToTensor, chooseSubject, decodeYuNet, detectSubjects, jpegOrientation, orientationFilter, suppress, LETTERBOX_FILTER, type HeadOutputs } from '../../apps/worker/src/portrait-subject.ts';
 import { autoFraming } from '../../packages/templates/versions/1.4.3/framing.ts';
@@ -117,13 +119,68 @@ test('reads the frozen pictures through scoped grants, detects natively and post
 
 test('a worker on another detector image refuses to answer; bad bytes and bad native results fail honestly', async () => {
   const other = harness({ image: 'sha256:' + '8'.repeat(64) }); await other.run();
-  assert.equal(other.detected.length, 0); assert.equal(other.events[0].event_type, 'failed'); assert.equal(other.events[0].error?.code, 'PROCESSING_FAILED');
+  assert.equal(other.detected.length, 0); assert.equal(other.events[0].event_type, 'failed');
+  assert.deepEqual(other.events[0].error && { code: other.events[0].error.code, retryable: other.events[0].error.retryable, reason_code: other.events[0].error.details.reason_code },
+    { code: 'DETECTOR_IMAGE_MISMATCH', retryable: false, reason_code: 'NATIVE_IMAGE_MISMATCH' });
+  assert.match(String(other.events[0].error?.details.reason), /different face-detector release/u);
   const tampered = harness({ tamper: true }); await tampered.run();
   assert.equal(tampered.detected.length, 0); assert.deepEqual(tampered.events[0].error && { code: tampered.events[0].error.code, retryable: tampered.events[0].error.retryable }, { code: 'DEPENDENCY_UNAVAILABLE', retryable: true });
   const unreadable = harness({ native: { ok: false, code: 'SUBJECT_IMAGE_UNREADABLE' } }); await unreadable.run();
   assert.equal(unreadable.events[0].error?.code, 'SOURCE_UNREADABLE'); assert.equal(unreadable.events[0].error?.retryable, false);
   const wrong = harness({ native: { ok: true, result: { detector_version: 'portrait-subject.v1', model_sha256: SUBJECT_DETECTOR.model_sha256, media: [found('m2', frame), found('m1', photo)] } } }); await wrong.run();
-  assert.equal(wrong.events[0].error?.code, 'PROCESSING_FAILED', 'results must follow the frozen order');
+  assert.equal(wrong.events[0].error?.code, 'RESULT_INVALID', 'results must follow the frozen order');
+});
+
+test('every native, sandbox and detector failure has its own job code, a readable reason and an honest retry flag', async () => {
+  const cases: [unknown, string, boolean][] = [
+    [new NativeSandboxError('NATIVE_BUSY'), 'DETECTOR_BUSY', true],
+    [new NativeSandboxError('NATIVE_TIMEOUT'), 'DETECTOR_TIMEOUT', true],
+    [new NativeSandboxError('NATIVE_EXECUTION_UNCONFIRMED'), 'DETECTOR_RUN_FAILED', false],
+    [new NativeSandboxError('NATIVE_ISOLATION_UNAVAILABLE'), 'DETECTOR_ISOLATION_FAILED', false],
+    [new NativeSandboxError('NATIVE_OUTPUT_INVALID'), 'DETECTOR_OUTPUT_INVALID', false],
+    [new NativeSandboxError('NATIVE_CONFIGURATION_INVALID'), 'DETECTOR_CONFIGURATION_INVALID', false],
+    [new NativeSandboxError('NATIVE_CLEANUP_UNCONFIRMED'), 'DETECTOR_CLEANUP_UNCONFIRMED', false],
+    [new NativeSandboxError('NATIVE_INPUT_INVALID'), 'DETECTOR_INPUT_INVALID', false],
+    [new VideoPreparationError('VIDEO_PREPARATION_BUSY', 'busy', true), 'DETECTOR_BUSY', true],
+    [new VideoPreparationError('VIDEO_PROCESS_TIMEOUT'), 'DETECTOR_TIMEOUT', true],
+    [new VideoPreparationError('VIDEO_CONTAINER_UNAVAILABLE'), 'DEPENDENCY_UNAVAILABLE', true],
+    [new VideoPreparationError('VIDEO_CONTAINER_CONFIGURATION_INVALID'), 'DETECTOR_IMAGE_MISMATCH', false],
+    [new Error('private provider diagnostic /tmp/x'), 'PROCESSING_FAILED', false],
+  ];
+  for (const [error, code, retryable] of cases) {
+    const out = framingFailure(error);
+    assert.equal(out.code, code, String((error as Error).message)); assert.equal(out.retryable, retryable, code);
+    assert.equal(typeof out.details.reason, 'string'); assert.ok(String(out.details.reason).length > 20, code);
+    assert.match(String(out.details.reason_code), /^[A-Z][A-Z0-9_]{1,63}$/u); assert.ok(out.message.endsWith('Existing framing was kept.'));
+    assert.ok(!JSON.stringify(out).includes('/tmp/x'), 'no diagnostics leak');
+  }
+  assert.equal(framingFailure(new NativeSandboxError('NATIVE_BUSY')).details.reason_code, 'NATIVE_BUSY');
+  // Codes the detector process reports inside the sandbox reach the job.
+  for (const [native, code, retryable] of [['SUBJECT_IMAGE_UNREADABLE', 'SOURCE_UNREADABLE', false], ['SUBJECT_MODEL_INVALID', 'DETECTOR_MODEL_INVALID', false],
+    ['SUBJECT_DETECTOR_UNAVAILABLE', 'DETECTOR_UNAVAILABLE', false], ['SUBJECT_LIMIT_EXCEEDED', 'DETECTOR_INPUT_INVALID', false], ['SUBJECT_IMAGE_SIZE_INVALID', 'SOURCE_UNREADABLE', false],
+    ['SUBJECT_PROCESS_FAILED', 'DETECTOR_RUN_FAILED', false]] as const) {
+    const h = harness({ native: { ok: false, code: native } }); await h.run();
+    assert.deepEqual(h.events[0].error && { code: h.events[0].error.code, retryable: h.events[0].error.retryable, reason_code: h.events[0].error.details.reason_code }, { code, retryable, reason_code: native });
+  }
+  // A thrown sandbox error during detection is published as a failed event, not swallowed.
+  const busy = harness(); const run = executeFramingStage(lease(), { async getInput() { return stageInput(); }, async recordEvent(event: JobEvent) { busy.events.push(event); return { event_id: event.event_id, applied: true, duplicate: false, stale: false, job_status: 'queued' as const }; } },
+    { files: { async getAssetAccess(input) { return appearanceAccessFromGrant({ asset_id: input.asset_id, bucket: 'eps-candidate-photos', object_key: `archive/${input.asset_id}.jpg`, permission: 'read', grant_token: 'g'.repeat(43), expires_at: new Date(Date.now() + 30_000).toISOString(), mime_type: 'image/jpeg', size_bytes: 6, sha256: sha(bytes[input.asset_id]) }, input, 'sb_publishable_synthetic'); } },
+      imageId, fetch: (async (url: string) => new Response(new Uint8Array(bytes[url.match(/([a-f0-9-]{36})\.jpg$/u)![1]]), { headers: { 'Content-Type': 'image/jpeg' } })) as typeof fetch,
+      detect: async () => { throw new NativeSandboxError('NATIVE_BUSY'); }, heartbeatMs: 10_000 });
+  await run; assert.deepEqual(busy.events.map(event => [event.event_type, event.error?.code, event.error?.retryable]), [['failed', 'DETECTOR_BUSY', true]]);
+});
+
+test('m63 retries exactly the temporary codes the worker marks retryable, admits every worker code and pins the bodies it replaces', async () => {
+  const sql = await readFile(new URL('../../supabase/migrations/20261207100000_m63_framing_errors.sql', import.meta.url), 'utf8');
+  assert.ok(sql.includes("'d4750d71821216a5d3faaf8d996a14ef'") && sql.includes("'da69aefea4d8360d71079a1da15b7280'"), 'md5 pins of the live m29 bodies');
+  const retry = sql.match(/failed_code in\(([^)]*)\)\);/u)![1].match(/'([A-Z_]+)'/gu)!.map(value => value.slice(1, -1)).sort();
+  assert.deepEqual(retry, [...FRAMING_RETRYABLE_CODES].sort());
+  const admitted = new Set(sql.match(/failed_code:=case when p_event#>>'\{error,code\}' in\(([^)]*)\)/u)![1].match(/'([A-Z_]+)'/gu)!.map(value => value.slice(1, -1)));
+  const all = ['DEPENDENCY_UNAVAILABLE', 'DETECTOR_BUSY', 'DETECTOR_TIMEOUT', 'DETECTOR_IMAGE_MISMATCH', 'DETECTOR_MODEL_INVALID', 'DETECTOR_UNAVAILABLE', 'DETECTOR_ISOLATION_FAILED',
+    'DETECTOR_OUTPUT_INVALID', 'DETECTOR_CONFIGURATION_INVALID', 'DETECTOR_CLEANUP_UNCONFIRMED', 'DETECTOR_INPUT_INVALID', 'DETECTOR_RUN_FAILED', 'SOURCE_UNREADABLE', 'RESULT_INVALID'];
+  for (const code of all) { assert.ok(admitted.has(code), code); assert.ok(sql.includes(`when '${code}' then '`), `server reason for ${code}`); }
+  assert.ok(sql.includes('create trigger framing_follow_native_pin after update of native_image_id on eps.frame_extraction_config'), 'the portrait pin follows the frame pin');
+  assert.ok(sql.includes("if current_user<>'postgres'then raise exception'M63_TARGET_REQUIRED'"));
 });
 
 test('native results are checked shape by shape against the frozen media', () => {
