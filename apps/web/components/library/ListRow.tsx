@@ -10,6 +10,7 @@ import { useSheets, useSheetState } from '../slide-editor/sheets/WorkspaceSheets
 import { sheetKey } from '../slide-editor/sheets/sheet-store';
 import { CardVideo } from './CardVideo';
 import { ProfileToggle } from './ProfileToggle';
+import { CastSearchBadge, MatchedText, MatchReason, useCastSearchMatch } from '../cast-search/CastSearch';
 import type { ListDensity } from './cast-view-prefs';
 
 /** Facts shown as label/value pairs in the Large (4) and Showcase (5) rows. Missing ones read "Not provided". */
@@ -34,6 +35,7 @@ export function ListRow({ candidate, density }: { candidate: LibraryCandidate; d
   const open = () => sheets.open(request);
   const facts = candidate.facts; const name = facts.name ?? 'Name not provided';
   const lines = cardLines(facts); const castingId = cardCastingId(facts.casting_id);
+  const person = { name: facts.name, name_ar: candidate.name_ar, casting_id: facts.casting_id }; const match = useCastSearchMatch(person);
   const reviewed = candidate.review_status === 'reviewed';
   const detailLine = [facts.classification?.trim(), facts.height_measurements?.trim()].filter(Boolean).join(' · ');
   const big = density >= 4;
@@ -53,12 +55,13 @@ export function ListRow({ candidate, density }: { candidate: LibraryCandidate; d
         {big && candidate.talent_type && <motion.span key="type" {...appear} className="cast-card-type small muted">{TALENT_TYPE[candidate.talent_type] ?? candidate.talent_type}</motion.span>}
       </AnimatePresence>
       <motion.h3 layout={position} transition={settle} dir="auto" className="lr-name">
-        <button type="button" className="cast-card-name" aria-label={`Open profile: ${name}`} onClick={event => { event.stopPropagation(); open(); }}>{name}</button>
+        <button type="button" className="cast-card-name" aria-label={`Open profile: ${name}`} onClick={event => { event.stopPropagation(); open(); }}><MatchedText text={name} field="name" match={match} /></button>
         {reviewed && !big && <span className="reviewed-mark" title="Reviewed facts"><Icon name="check" /></span>}
         {density === 1 && lines.primary && <span className="lr-inline small muted" dir="auto">{lines.primary}</span>}
       </motion.h3>
+      {match && match.tier >= 3 && <MatchReason match={match} person={person} />}<CastSearchBadge candidateId={candidate.id} />
       <AnimatePresence initial={false} mode="popLayout">
-        {density >= 3 && candidate.name_ar && <motion.p key="ar" {...appear} className="cast-card-name-ar" dir="rtl" lang="ar">{candidate.name_ar}</motion.p>}
+        {density >= 3 && candidate.name_ar && <motion.p key="ar" {...appear} className="cast-card-name-ar" dir="rtl" lang="ar"><MatchedText text={candidate.name_ar} field="name_ar" match={match} /></motion.p>}
         {(density === 2 || density === 3) && (lines.primary || (density === 3 && castingId)) && <motion.p key="primary" {...appear} className="small muted cast-card-facts" dir="auto">{[lines.primary, density === 3 ? castingId : null].filter(Boolean).join(' · ')}</motion.p>}
         {/* Languages show as chips here, so the second line leaves them out. */}
         {density === 3 && detailLine && <motion.p key="secondary" {...appear} className="small cast-card-facts" dir="auto">{detailLine}</motion.p>}

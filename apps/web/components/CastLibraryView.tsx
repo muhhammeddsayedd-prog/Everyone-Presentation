@@ -23,6 +23,8 @@ import { CardVideo } from './library/CardVideo';
 import { ProfileToggle } from './library/ProfileToggle';
 import { CastSizeMenu } from './library/CastSizeMenu';
 import { ListRow } from './library/ListRow';
+import { cachedRead } from '../lib/cast-search-cache';
+import { CAST_SEARCH_DELAY_MS, CastSearchBadge, CastSearchTerm, castSearchCache, MatchedText, MatchReason, useCastSearchMatch } from './cast-search/CastSearch';
 import { useGridColumns, useListDensity } from './library/useCastViewPrefs';
 
 type Props = { actor: Actor; onDirtyChange: (dirty: boolean) => void; workspaceId?: string; onAdded?: (candidate: WorkspaceCandidateAdded) => void;
@@ -78,14 +80,19 @@ function CastLibraryContent({ actor, onDirtyChange, workspaceId, onAdded, member
   // m38: inside a project the Library lists people who fit at least one open role (by its requirements); the
   // producer can show everyone, and adding someone who fits no role asks first.
   const confirm = useConfirm(); const [fitOnly, setFitOnly] = useState(true);
-  // Live search: the box and the typed fact filters search ~250 ms after typing stops; clearing either, choosing a
-  // radio/toggle or removing a chip applies at once. The previous results stay visible until the new ones arrive.
-  const { term } = useLiveSearch(query);
+  // Live search: the box searches ~120 ms after typing stops (package F: best matches first, Arabic or English, by sound
+  // or near spelling), typed fact filters ~250 ms; clearing either, choosing a radio/toggle or removing a chip applies
+  // at once. The previous results stay visible until the new ones arrive; recent first pages answer from a short cache.
+  const { term } = useLiveSearch(query, CAST_SEARCH_DELAY_MS);
   const typedFilters = useSettledValue(filters, (next, settled) => liveFilterDelay(next, settled, TYPED_FILTERS));
   const settledFilters = useMemo(() => liveFilterValues(typedFilters, TYPED_FILTERS), [typedFilters]);
   const filterQuery = new URLSearchParams(Object.entries({...extraParams,...settledFilters,q:term,...(workspaceId ? { workspace_id: workspaceId, fits_any_role: 'true', ...(fitOnly ? {} : { show_all: 'true' }) } : {})}).filter(([,value]) => value !== '')).toString();
-  const search = useLiveResults<LibraryCandidate>(filterQuery, (cursor, signal) => api<LibraryCandidate[]>(`/api/v1/candidates?${filterQuery}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, { signal }));
-  const { items, next, loading, initial, reload } = search;
+  const search = useLiveResults<LibraryCandidate>(filterQuery, (cursor, signal) => {
+    const url = `/api/v1/candidates?${filterQuery}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+    return cursor ? api<LibraryCandidate[]>(url, { signal }) : cachedRead(castSearchCache, url, () => api<LibraryCandidate[]>(url, { signal })) as ReturnType<typeof api<LibraryCandidate[]>>;
+  });
+  const { items, next, loading, initial } = search; const reloadResults = search.reload;
+  const reload = useCallback(() => { castSearchCache.clear(); reloadResults(); }, [reloadResults]);
   const error = manualError || search.error;
   const reloadRef = useRef(reload); useEffect(() => { reloadRef.current = reload; });
   useEffect(() => { if (refreshToken) reloadRef.current(); }, [refreshToken]);
@@ -109,7 +116,7 @@ function CastLibraryContent({ actor, onDirtyChange, workspaceId, onAdded, member
       const result = await api<WorkspaceCandidateAdded>(`/api/v1/workspaces/${workspaceId}/candidates`, { method: 'POST', headers: { 'Idempotency-Key': key }, body: JSON.stringify({ candidate_id: candidate.id, ...(override ? { override_requirements: true } : {}) }) });
       addKeys.current.delete(candidate.id);
       setAdds(current => ({ ...current, [candidate.id]: { status: 'added', already: result.data.already_member } }));
-      onAdded?.(result.data); afterwards?.();
+      castSearchCache.clear(); onAdded?.(result.data); afterwards?.();
     } catch (reason) {
       // An earlier add with this key was later removed from the project: refresh membership and allow a fresh add.
       if (reason instanceof ApiError && reason.status === 409 && reason.code === 'ROLE_REQUIREMENTS_NOT_MET' && !override) {
@@ -174,7 +181,7 @@ function CastLibraryContent({ actor, onDirtyChange, workspaceId, onAdded, member
       <p id={`${facetsId}-unknown`} className="small muted">Unknown facts never exclude someone silently.</p></div>
     {renderFacets?.({ params: extraParams, setParam, search: facetSearch })}
   </div>;
-  const results = <div className="stack-lg facet-results">
+  const results = <CastSearchTerm term={term}><div className="stack-lg facet-results">
     <div className="cast-toolbar"><SearchField id="cast-search" label="Search cast" value={query} maxLength={500} onValueChange={setQuery} busy={loading} placeholder="Name, casting ID or supplied facts" />
       {filterToggle}{addManually}
       {!embedded && <CastSizeMenu layout={layout} columns={columns} onColumns={setColumns} density={density} onDensity={setDensity} />}
@@ -194,7 +201,7 @@ function CastLibraryContent({ actor, onDirtyChange, workspaceId, onAdded, member
         : layout === 'list' ? <ListRow candidate={candidate} density={density} /> : <PageCard candidate={candidate} layout={layout} />}</motion.li>)}</AnimatePresence></motion.ul>
         <AnimatePresence>{openCandidate && <CastDetailCard key="detail" candidate={openCandidate} />}</AnimatePresence></div>}
     {next && <div className="load-more"><button className="button" disabled={search.loadingMore} onClick={() => void search.loadMore()}>{search.loadingMore ? 'Loading…' : 'Load more'}</button></div>}
-  </div>;
+  </div></CastSearchTerm>;
   if (workspaceId) return <section className="cast-library cast-library-embedded">
     {error && <ErrorNotice message={error} retry={() => { setManualError(''); reload(); }} />}
     <label className="check-line cast-fit-only"><input type="checkbox" checked={fitOnly} onChange={event => setFitOnly(event.target.checked)} />Only people who fit an open role
@@ -219,6 +226,7 @@ function ProjectCard({ candidate, layout, canAdd, state, removing, member, onOpe
   onOpen: () => void; onAdd: () => void; onRemove: (member: string) => void }) {
   const name = candidate.facts.name ?? 'Name not provided'; const label = candidate.facts.name ?? 'this person';
   const age = cardAge(candidate.facts.age_or_range);
+  const person = searchPerson(candidate); const match = useCastSearchMatch(person);
   const toggle = !canAdd ? null : state?.status === 'adding' || removing
     ? <span className="cast-toggle is-busy" role="status" aria-label={removing ? `Removing ${label}…` : `Adding ${label}…`}><Icon name="clock" /></span>
     : member ? <button type="button" className="cast-toggle is-member" aria-label={`Remove ${label} from project`} title="In this project · click to remove" onClick={() => onRemove(member)}>
@@ -228,8 +236,9 @@ function ProjectCard({ candidate, layout, canAdd, state, removing, member, onOpe
   return <>
     {layout === 'grid' && toggle && <span className="notched-corner">{toggle}</span>}
     <button type="button" className="cast-card-portrait cast-card-open" tabIndex={-1} aria-hidden="true" onClick={onOpen}><CandidatePortrait candidateId={candidate.id} name={candidate.facts.name} hint={'portrait_photo' in candidate ? { photo: candidate.portrait_photo, frameAssetId: candidate.portrait_frame_asset_id } : undefined} /></button>
-    <div className="cast-result-details"><h3 dir="auto"><button type="button" className="cast-card-name" aria-label={`Open profile: ${name}`} onClick={onOpen}>{name}</button></h3>
+    <div className="cast-result-details"><h3 dir="auto"><button type="button" className="cast-card-name" aria-label={`Open profile: ${name}`} onClick={onOpen}><MatchedText text={name} field="name" match={match} /></button></h3>
       <p className={`small cast-card-age${age ? '' : ' muted'}`} dir="auto">{age ?? 'Age not provided'}</p>
+      <MatchReason match={match} person={person} /><CastSearchBadge candidateId={candidate.id} />
       {state?.status === 'error' && <p className="small text-warn" role="alert">Not added: {state.error}</p>}</div>
     {layout === 'list' && toggle && <div className="cast-card-actions">{toggle}</div>}
   </>;
@@ -247,6 +256,7 @@ function PageCard({ candidate, layout }: { candidate: LibraryCandidate; layout: 
   const open = () => sheets.open(request);
   const toggle = <ProfileToggle name={candidate.facts.name ?? 'this person'} on={on} onToggle={() => on ? sheets.close([sheetKey(request)]) : sheets.dock(request)} />;
   const lines = cardLines(candidate.facts); const castingId = cardCastingId(candidate.facts.casting_id);
+  const person = searchPerson(candidate); const match = useCastSearchMatch(person);
   return <>
     {layout === 'grid' && <span className="notched-corner">{toggle}</span>}
     <div className="cast-card-portrait">
@@ -258,8 +268,9 @@ function PageCard({ candidate, layout }: { candidate: LibraryCandidate; layout: 
     {/* The whole text area opens the profile; the name is the keyboard and screen-reader way in. */}
     <div className="cast-result-details cast-card-open-area" onClick={open}>
       {candidate.talent_type && <span className="cast-card-type small muted">{TALENT_TYPE[candidate.talent_type] ?? candidate.talent_type}</span>}
-      <h3 dir="auto"><button type="button" className="cast-card-name" aria-label={`Open profile: ${name}`} onClick={event => { event.stopPropagation(); open(); }}>{name}</button>{candidate.review_status === 'reviewed' && <span className="reviewed-mark" title="Reviewed facts"><Icon name="check" /></span>}</h3>
-      {candidate.name_ar && <p className="cast-card-name-ar" dir="rtl" lang="ar">{candidate.name_ar}</p>}
+      <h3 dir="auto"><button type="button" className="cast-card-name" aria-label={`Open profile: ${name}`} onClick={event => { event.stopPropagation(); open(); }}><MatchedText text={name} field="name" match={match} /></button>{candidate.review_status === 'reviewed' && <span className="reviewed-mark" title="Reviewed facts"><Icon name="check" /></span>}</h3>
+      {candidate.name_ar && <p className="cast-card-name-ar" dir="rtl" lang="ar"><MatchedText text={candidate.name_ar} field="name_ar" match={match} /></p>}
+      {match && match.tier >= 3 && <MatchReason match={match} person={person} />}<CastSearchBadge candidateId={candidate.id} />
       {(lines.primary || castingId) && <p className="small muted cast-card-facts" dir="auto">{[lines.primary, castingId].filter(Boolean).join(' · ')}</p>}
       {lines.secondary && <p className="small cast-card-facts" dir="auto">{lines.secondary}</p>}
       <span className="sr-only">{candidate.review_status === 'reviewed' ? 'Reviewed' : 'Unreviewed'}</span>
@@ -291,4 +302,9 @@ function CastDetailCard({ candidate }: { candidate: LibraryCandidate }) {
       </div>
     </div>
   </motion.section>;
+}
+
+/** The fields the smart search matches on (package F), for the highlight. */
+function searchPerson(candidate: LibraryCandidate) {
+  return { name: candidate.facts.name, name_ar: candidate.name_ar, casting_id: candidate.facts.casting_id };
 }

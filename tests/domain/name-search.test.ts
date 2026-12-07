@@ -79,3 +79,10 @@ test('explainNameMatch highlights the matched part in the original spelling', ()
   assert.deepEqual(slice('eps-1'), ['Contains', 'casting_id', ['EPS-1']]);
   assert.equal(explainNameMatch('Omar', person), null);
 });
+
+test('the SQL parity test embeds exactly this fixture', () => {
+  const sql = readFileSync(new URL('../db/wp-f/smart-search.sql', import.meta.url), 'utf8');
+  const embedded = /\$fixture\$([\s\S]*?)\$fixture\$/u.exec(sql)?.[1];
+  assert.ok(embedded, 'fixture block missing');
+  assert.deepEqual(JSON.parse(embedded), cases);
+});
