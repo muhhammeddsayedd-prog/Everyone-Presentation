@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "63fd9219f390e0c2716eb5f52f7f538c03e92dd543e45476e3733a006b3d673b",
+  "x-source-sha256": "8f6ce15c582363e256f1eb8cbab0bb8d32ef3bfb2a61b646d8a8428e9ee36deb",
   "$defs": {
     "Id": {
       "type": "string",
@@ -653,6 +653,16 @@
         "row_version": {
           "$ref": "#/$defs/RowVersion",
           "description": "Current Spec.row_version, not the workspace version. Omission is accepted only for a locked pristine initial Spec; other source submissions require its current version."
+        },
+        "apply_mode": {
+          "type": "string",
+          "enum": [
+            "replace",
+            "add",
+            "replace_all"
+          ],
+          "default": "replace",
+          "description": "What reading this breakdown does to roles already in the workspace. replace (default): only an untouched earlier import is replaced; edited roles or cast people refuse the reading. add: every role and person stays and the new roles follow them. replace_all: everyone is taken off their roles (archived, still in the project), then every role is archived and replaced. Nothing is deleted."
         }
       },
       "required": [],

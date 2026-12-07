@@ -53,7 +53,7 @@ export function parseRoleRequirements(value: unknown): RoleRequirements {
     availability_requirements: nullableText(item.availability_requirements), other_instructions: nullableText(item.other_instructions) };
 }
 export function parseSpecSubmit(value: unknown): SpecSubmit {
-  const item = object(value, ['source_asset_id', 'source_text', 'row_version']);
+  const item = object(value, ['source_asset_id', 'source_text', 'row_version', 'apply_mode']);
   if (Object.hasOwn(item, 'source_asset_id') === Object.hasOwn(item, 'source_text')) invalid();
   const result: SpecSubmit = Object.hasOwn(item, 'source_asset_id')
     ? { source_asset_id: id(item.source_asset_id) } : { source_text: text(item.source_text) };
@@ -65,6 +65,11 @@ export function parseSpecSubmit(value: unknown): SpecSubmit {
     if (point >= 0xd800 && point <= 0xdfff || point < 32 && ![9, 10, 13].includes(point)) invalid();
   }
   if (Object.hasOwn(item, 'row_version')) result.row_version = integer(item.row_version, 1);
+  if (Object.hasOwn(item, 'apply_mode')) {
+    const mode = item.apply_mode;
+    if (mode !== 'replace' && mode !== 'add' && mode !== 'replace_all') return invalid();
+    result.apply_mode = mode;
+  }
   return result;
 }
 export function parseRoleCreate(value: unknown): RoleCreate {

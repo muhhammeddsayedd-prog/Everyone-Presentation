@@ -72,6 +72,17 @@ test('zero or omitted headcount is invalid; unknown count stays null with a prov
   assert.equal(parseSpecSubmit({ source_text: source }).source_text, source);
 });
 
+test('a breakdown can be read to add roles or to replace them with the cast removed (m69b)', () => {
+  const asset = '96800000-0000-4000-8000-000000000001';
+  assert.deepEqual(parseSpecSubmit({ source_asset_id: asset, row_version: 4 }), { source_asset_id: asset, row_version: 4 });
+  for (const apply_mode of ['replace', 'add', 'replace_all'] as const) {
+    assert.deepEqual(parseSpecSubmit({ source_asset_id: asset, row_version: 4, apply_mode }), { source_asset_id: asset, row_version: 4, apply_mode });
+  }
+  for (const apply_mode of ['merge', '', null, 1, 'ADD']) {
+    assert.throws(() => parseSpecSubmit({ source_asset_id: asset, row_version: 4, apply_mode }), code('VALIDATION_FAILED'));
+  }
+});
+
 test('no extracted roles leaves pending requirements; unknown names never become invented cast facts', () => {
   const empty = createEmptySpecsDraft({ id: 'spec-1', workspace_id: 'workspace-1', draft_revision: 0 });
   const result = extraction(); result.roles = [];

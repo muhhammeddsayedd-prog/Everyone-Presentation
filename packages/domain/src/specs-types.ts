@@ -106,7 +106,10 @@ export interface Spec {
   row_version: number;
   processing_job_id: string | null;
 }
-export interface SpecSubmit { source_asset_id?: string; source_text?: string; row_version?: number }
+/** What reading a breakdown does to roles already in the workspace (m69b): 'replace' (default) only an untouched machine
+ * import; 'add' keeps everything and appends; 'replace_all' takes everyone off their roles (archived) and replaces them. */
+export type SpecApplyMode = 'replace' | 'add' | 'replace_all';
+export interface SpecSubmit { source_asset_id?: string; source_text?: string; row_version?: number; apply_mode?: SpecApplyMode }
 export interface SpecPatch { row_version: number; normalized_instructions?: string | null; clarifications?: SpecsClarification[] }
 export interface RoleCreate { name: string; headcount: number | null; category?: string | null; requirements: RoleRequirements }
 export interface Role {

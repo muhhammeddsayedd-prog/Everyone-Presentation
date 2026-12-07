@@ -94,25 +94,34 @@ test('upload asks before reading; Not now leaves a Not processed chip; Process r
   expect(model.errors).toEqual([]);
 });
 
-test('edited roles or cast people block a replacing read and say why', async ({ page }) => {
-  const model = await mock(page, [{ row_version: 1 }, { row_version: 1 }], 2);
+test('with people cast, Add keeps them by default and Replace says who is taken off before sending replace_all (m69b)', async ({ page }) => {
+  const model = await mock(page, [{ row_version: 1 }, { row_version: 3 }], 2);
   await page.goto(`/projects/${projectId}/start?step=breakdown`);
   await drop(page);
   const question = page.getByRole('dialog', { name: 'Process this breakdown?' });
-  await expect(question.getByText(/^People are already cast in these roles/u)).toBeVisible();
-  await expect(question.getByRole('button', { name: /Replace the roles/u })).toBeDisabled();
-  await question.getByRole('button', { name: 'Not now', exact: true }).click();
-  expect(model.submits).toEqual([]);
+  const choices = question.getByRole('group', { name: 'This project already has 2 roles and 2 people cast.' });
+  await expect(choices.getByRole('radio', { name: /Add as new roles/u })).toBeChecked();
+  await expect(question.getByRole('button', { name: 'Add the roles' })).toBeEnabled();
+  await choices.getByRole('radio', { name: /Replace the roles/u }).check();
+  await expect(choices.getByText(/^Takes 2 people off their roles, then replaces the 2 roles/u)).toBeVisible();
+  const replace = question.getByRole('button', { name: 'Replace roles and cast' });
+  await expect(replace).toHaveClass(/button-danger/u);
+  const audit = await new AxeBuilder({ page }).include('.modal').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(audit.violations).toEqual([]);
+  await replace.click();
+  await expect.poll(() => model.submits.length).toBe(1);
+  expect(model.submits).toEqual([{ source_asset_id: assetId, row_version: 3, apply_mode: 'replace_all' }]);
   expect(model.errors).toEqual([]);
 });
 
-test('untouched earlier roles are replaced only after saying so', async ({ page }) => {
+test('earlier roles with no one cast: Add as new roles sends add; an empty project sends no apply_mode', async ({ page }) => {
   const model = await mock(page, [{ row_version: 1 }, { row_version: 1 }]);
   await page.goto(`/projects/${projectId}/start?step=breakdown`);
   await drop(page);
   const question = page.getByRole('dialog', { name: 'Process this breakdown?' });
-  await expect(question.getByText(/^This project has 2 roles from an earlier breakdown/u)).toBeVisible();
-  await question.getByRole('button', { name: /Replace the roles/u }).click();
+  await expect(question.getByRole('group', { name: 'This project already has 2 roles.' })).toBeVisible();
+  await question.getByRole('button', { name: 'Add the roles' }).click();
   await expect.poll(() => model.submits.length).toBe(1);
+  expect(model.submits).toEqual([{ source_asset_id: assetId, row_version: 3, apply_mode: 'add' }]);
   expect(model.errors).toEqual([]);
 });
