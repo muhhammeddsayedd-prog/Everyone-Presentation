@@ -36,14 +36,16 @@ You act **as the signed-in person**, with exactly their permissions and never mo
 | bring in a breakdown, tape, logo or file from a link | `everyone-studio-files` |
 | anything the default tools don't cover | `everyone-studio-operations` |
 
-## Lanes: Shortlist ⊇ Selection ⊇ Final
+## Lanes: Selection ⊇ Shortlist ⊇ Final
 
-- **Shortlist** is everyone cast on the project, meaning every active casting choice.
-- **Selection** is the people *picked* from the Shortlist. The field is called `shortlist_included` for historical reasons; it means "picked".
-- **Final** is the picked **Main and Backup** of each slot. Its printed title is "Final Cast".
-- Each slot has at most one **Main**, plus any number of **Backups** and **Options**. New choices start as Option. Setting a new Main moves the old Main to Backup.
+- **Selection** (lane id `pool`) is everyone cast on the project, meaning every active casting choice.
+- **Shortlist** (lane id `picked`) is the people starred from the Selection. The field is `shortlist_included`; it means "picked".
+- **Final** (lane id `final`) is the people pushed on from the Shortlist (`final_included`). Each person in Final is **Main** or **Backup**; a slide can have several Mains, and nobody is moved to Backup automatically.
+- Main and Backup exist only in Final. Elsewhere everyone is shown and printed as an Option.
+- The star in the app moves a person one lane up: Selection → Shortlist → Final.
+- A person is on a slide at most once, and can be on many slides.
 
-The printed titles are "Cast Shortlist", "Cast Selection" and "Final Cast". Use the person's words back to them.
+Lane titles are "Cast Selection", "Cast Shortlist" and "Final Cast". Saved versions keep the titles they printed (before 2026-12-07 the lanes were named the other way round: an old "Cast Shortlist" PDF is today's Selection). The older lane ids `shortlist` (everyone) and `selection` (picked) still work with that old meaning; use `pool`, `picked` and `final`. Use the person's words back to them.
 
 ## Calling tools correctly
 

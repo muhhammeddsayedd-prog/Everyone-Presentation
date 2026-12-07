@@ -18,7 +18,7 @@ Follow the core rules of the `everyone-studio` skill:
      - If `workspace` is null, the presentation hasn't started: go to step 2 with `body.project_id`.
      - If roles already exist, don't start again: go to step 4.
    - **No match:** confirm the exact project name (and client, if known) with the person before creating anything. A new project goes into the shared central records.
-2. Ask which lane to open on if it matters. The default is Cast Shortlist; the in-app default is Cast Selection.
+2. Ask which lane to open on if it matters. The default is Cast Selection; the in-app default is Cast Shortlist.
 
 ## 2. Get the breakdown text
 

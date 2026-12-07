@@ -1,6 +1,6 @@
 ---
 name: everyone-studio-casting
-description: Find, compare, add and place cast in Everyone Presentation Studio. Use when the person asks to suggest or search people for a role, compare faces, look at someone's profile or tapes, add a person by hand, put people on the Shortlist, Selection or Final, make someone Main or Backup, remove a casting choice, check who fits a role, handle possible duplicates, or confirm facts as Reviewed. Covers find_people, contact_sheet, view_person, cast_people, add_person and the related operations.
+description: Find, compare, add and place cast in Everyone Presentation Studio. Use when the person asks to suggest or search people for a role, compare faces, look at someone's profile or tapes, add a person by hand, put people on the Selection, Shortlist or Final, make someone Main or Backup, remove a casting choice, check who fits a role, handle possible duplicates, or confirm facts as Reviewed. Covers find_people, contact_sheet, view_person, cast_people, add_person and the related operations.
 ---
 
 # Find and place cast
@@ -37,28 +37,29 @@ Send one batch of up to 30 moves:
 
 ```
 cast_people { workspace_id, body: { moves: [
-  { candidate_id, slot_id, lane: "selection", position: "main" },
-  { candidate_id, role_id, lane: "shortlist" },
+  { candidate_id, slot_id, lane: "final", position: "main" },
+  { candidate_id, slot_id, lane: "picked" },
+  { candidate_id, role_id, lane: "pool" },
   { remove: true, assignment_id }
 ] }, idempotency_key: "cast-<project>-<role>-<time>" }
 ```
 
 How it behaves:
-- **Lanes are nested.**
-  - `lane: "shortlist"` keeps someone on the Shortlist only, which *unpicks* them from Selection and Final.
-  - `selection` picks them.
-  - `final` picks them as Main or Backup (Backup by default; Option is refused).
-  - Leaving `lane` out keeps the current pick.
-- **Main:**
-  - One per slot. Setting a new Main moves the old Main to Backup.
-  - Asking for Backup or Option for the current Main clears the Main first.
-  - Before replacing someone else's Main, tell the person who will move.
+- **Lanes are nested: Selection ⊇ Shortlist ⊇ Final.** Use the lane ids:
+  - `pool` keeps someone in the Selection only (everyone cast), which takes them off the Shortlist and out of Final.
+  - `picked` puts them on the Shortlist (and out of Final if they were there).
+  - `final` puts them in Final. With no position they become Main if the slot has no Main yet, otherwise Backup. Option is refused.
+  - Leaving `lane` out keeps their lanes. The older ids `shortlist` (= pool) and `selection` (= picked) still work with that old meaning; don't use them in new calls.
+- **Main and Backup exist only in Final.** Giving `position: "main"` or `"backup"` puts the person in Final.
+  - A slide can have several Mains. Making someone Main never moves anyone else to Backup.
+  - Outside Final nobody is shown or printed as Main or Backup.
+- **Once per slide:** a person is on a slide at most once, but can be on many slides. A move for someone already on that slide updates their lanes; the result says `already_on_slide: true`.
 - **Slots:** with only `role_id`, the person goes to their existing slot, else a slot without a Main (for main), else an empty slot. Use `slot_id` when it matters, for example "Waiter 2".
 - **Doesn't fit:** that move returns `needs_confirmation`; the others still apply. Tell the person which requirement isn't met (the message names it). Only after a yes, resend that move with `override_requirements: true` and a new key.
 - **Removing** a casting choice (`remove: true, assignment_id`) takes that person out of the slot. Ask first. Get `assignment_id` from `contact_sheet { workspace_id, lane }` or `review_digest`.
 - The result has one entry per move, plus the new lane counts. Confirm what changed in one or two lines.
 
-To check the result visually, use `contact_sheet { workspace_id, lane: "selection" }`, or pass `role_id` for one role.
+To check the result visually, use `contact_sheet { workspace_id, lane: "picked" }`, or pass `role_id` for one role.
 
 ## Add someone who isn't in the library
 
@@ -82,5 +83,5 @@ For "does everyone fit?": for each role, compare the cast people's returned fact
 
 ## Undo
 
-- A replaced Main can be restored with `run_operation undo_slot_main` (see `find_operations name=undo_slot_main`).
+- A Main change can be undone with `run_operation undo_slot_main` (see `find_operations name=undo_slot_main`).
 - Removed or archived casting can be brought back with `read_operation get_casting_retirement` and `run_operation undo_casting_retirement`.

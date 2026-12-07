@@ -11,7 +11,7 @@ Follow the core rules of the `everyone-studio` skill:
 - show wording changes before saving;
 - one new `idempotency_key` per intent.
 
-The template prints one slide per slot (Main, Backups and Options side by side), and only the fields that are provided. Text is never clipped: too-long text blocks the export until it is fixed.
+The template prints one slide per slot (in Final: Mains and Backups side by side; in the other lanes everyone as an Option), and only the fields that are provided. Text is never clipped: too-long text blocks the export until it is fixed.
 
 ## Choose a person's picture
 
@@ -59,7 +59,7 @@ Role and slot notes are set with `adjust_roles` `update` (`presentation_note`), 
 
 1. Use `project_status`:
    - open slots (`counts.open_slots`, and `slots[].open`);
-   - slots with no Main (`main_assignment_id: null`);
+   - Final slots with no Main (`main_assignment_ids: []`);
    - unreviewed people (`counts.unreviewed_people`);
    - roles with open questions.
 2. Use `contact_sheet { workspace_id, lane }` to see who has no picture (grey tiles).

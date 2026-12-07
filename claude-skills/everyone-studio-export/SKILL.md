@@ -1,6 +1,6 @@
 ---
 name: everyone-studio-export
-description: Download an Everyone Presentation Studio cast presentation as PDF, PowerPoint or Keynote, and check what the client will see in it. Use when the person asks to export, download, generate, render or "get the PDF/deck" of the Shortlist, Selection or Final, to compare saved versions, or to check an exported file slide by slide. Covers export, check_export, wait_for_job and versions.
+description: Download an Everyone Presentation Studio cast presentation as PDF, PowerPoint or Keynote, and check what the client will see in it. Use when the person asks to export, download, generate, render or "get the PDF/deck" of the Selection, Shortlist or Final, to compare saved versions, or to check an exported file slide by slide. Covers export, check_export, wait_for_job and versions.
 ---
 
 # Export and check a presentation
@@ -10,10 +10,10 @@ Follow the core rules of the `everyone-studio` skill. Exporting is internal: it 
 ## Export a lane
 
 ```
-export { workspace_id, body: { lane: "selection" | "shortlist" | "final", format: "pdf" | "pptx" | "keynote" }, idempotency_key: "export-<project>-<lane>-<format>-<time>" }
+export { workspace_id, body: { lane: "pool" | "picked" | "final", format: "pdf" | "pptx" | "keynote" }, idempotency_key: "export-<project>-<lane>-<format>-<time>" }
 ```
 
-- The lane defaults to Selection and the format to PDF. Ask which one if the person didn't say and it isn't obvious.
+- The lane defaults to Shortlist and the format to PDF. Ask which one if the person didn't say and it isn't obvious.
 - It measures the slides, renders them, and saves an **immutable version**. Exporting again with no changes reuses the saved file.
 
 Statuses:
@@ -23,7 +23,7 @@ Statuses:
 
 For both PDF and PowerPoint, call `export` twice, one format each, with different keys.
 
-**Final Cast** holds the picked Main and Backup of every slot. Before exporting it, tell the person which slots have no Main (from `project_status`); don't fill them.
+**Final Cast** holds the people pushed to Final, each as Main or Backup; a slide can have several Mains. Before exporting it, tell the person which slots have no Main (from `project_status`, `main_assignment_ids: []`); don't fill them.
 
 ## Check what the client will see
 

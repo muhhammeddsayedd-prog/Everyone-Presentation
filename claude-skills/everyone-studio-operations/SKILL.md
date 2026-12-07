@@ -52,7 +52,7 @@ Some operations change shared records, reach real people, cost money, or cannot 
 |---|---|
 | Slot IDs and labels for a role | `project_status` (roles[].slots), or `read_operation list_slots { role_id }` |
 | Rename a slot or add its slide note | `run_operation update_slot` |
-| Set or clear a Main directly | `run_operation set_slot_main { slot_id, body: { assignment_id \| null, expected_slot_row_version, replacement_behavior: "move_previous_to_backup" } }`; undo with `undo_slot_main` |
+| Make a person in Final a Main (others stay Main), or turn every Main of a slot into a Backup | `run_operation set_slot_main { slot_id, body: { assignment_id \| null, expected_slot_row_version, replacement_behavior: "keep_other_mains" } }`; undo with `undo_slot_main` |
 | Deck-only wording for a person | `run_operation update_assignment { assignment_id, body: { row_version, slide_wording } }` |
 | Copies (title slides) | `list_copies`, `create_copy`, `update_copy`, `set_copy_slots`, `ungroup_copy` |
 | Project availability / internal note for a person | `run_operation update_workspace_candidate { workspace_candidate_id, body: { row_version, availability?, internal_notes? } }` |

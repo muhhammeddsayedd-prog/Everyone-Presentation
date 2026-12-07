@@ -9,7 +9,7 @@ Follow the core rules of the `everyone-studio` skill. Everything here reaches pe
 
 ## Make a live client link
 
-1. Confirm the lane (usually Cast Selection), who the link is for (use it as the `label`), and the expiry. The default is 30 days; 1–180 is allowed. "Never expires" only after the person explicitly asks for it.
+1. Confirm the lane (usually Cast Shortlist), who the link is for (use it as the `label`), and the expiry. The default is 30 days; 1–180 is allowed. "Never expires" only after the person explicitly asks for it.
 2. Run a quick readiness check if it wasn't just done (`everyone-studio-slides`). Clients see the lane **live**, so unfinished work shows.
 3. Create the link:
    ```
@@ -35,7 +35,7 @@ Use `review_digest { workspace_id, lane?, since? }`:
 Summarise by role: who the client liked or disliked, availability, and open comments with the author. Quote short comments exactly; don't reinterpret them.
 
 **Feedback never changes the casting by itself.** To act on it:
-1. propose the changes ("make X Main for Mother, drop Y from the Selection");
+1. propose the changes ("make X Main for Mother, drop Y from the Shortlist");
 2. wait for the person's OK;
 3. apply them with `cast_people` (`everyone-studio-casting`).
 

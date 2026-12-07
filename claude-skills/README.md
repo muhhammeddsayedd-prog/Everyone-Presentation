@@ -6,7 +6,7 @@ These skills teach Claude to use the Studio's connector well: the right order of
 |---|---|
 | `everyone-studio` | **Core, always install.** Rules (never invent facts, ask before outward-facing changes), vocabulary, lanes, IDs, idempotency keys, jobs and errors. References: every default tool, errors, glossary. |
 | `everyone-studio-start` | New presentation, reading the breakdown, confirming and changing roles. |
-| `everyone-studio-casting` | Finding, comparing, adding and placing cast; Main/Backup; duplicates; Reviewed. |
+| `everyone-studio-casting` | Finding, comparing, adding and placing cast; lanes (Selection → Shortlist → Final); Main/Backup in Final; duplicates; Reviewed. |
 | `everyone-studio-slides` | Pictures and frames, hide/show/order, copies, slide wording, readiness check. |
 | `everyone-studio-export` | PDF / PowerPoint / Keynote export and checking what the client will see. |
 | `everyone-studio-sharing` | Live client links, feedback digest, replies, project invitations. |

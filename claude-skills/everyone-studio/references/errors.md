@@ -25,7 +25,8 @@ Tell the person the `message` in plain words. Mention `request_id` only if they 
 |---|---|
 | `STALE_RESOURCE_VERSION` | Someone changed it. Read again, check the change still makes sense, and resend with the new `row_version` (from `details`) and the **same key** only if the intent is identical. |
 | `ROLE_REQUIREMENTS_NOT_MET` | The person doesn't fit the role's cast filters. The message names the requirements. Ask; cast anyway only with `override_requirements: true` after a yes. |
-| `MAIN_OPERATION_REQUIRED` | A Main can only be changed through the slot's Main step. `cast_people` handles it; with atomic operations, use `set_slot_main`. |
+| `FINAL_REQUIRED` | Main and Backup are set only in Final. Push the person to Final first (`cast_people` with `lane: "final"`, or `update_assignment` with `final_included: true`). |
+| `ALREADY_ON_SLIDE` | That person is already on this slide. A person is on a slide once; place them on another slide, or change their lane with `cast_people`. |
 | `INVALID_TRANSITION`, `ASSIGNMENT_STATE_INVALID`, `PRESENTATION_STATE_INVALID`, `REVIEW_STATE_INVALID` | The thing is in a state that doesn't allow this. Re-read it and explain. |
 | `IMMUTABLE_VERSION`, `RETAINED_VERSION_ASSET` | Saved versions never change. Change the presentation and export again. |
 | `SERIES_SCOPE_EXISTS` | Use the existing series for that lane and audience. |

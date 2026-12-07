@@ -27,12 +27,13 @@
 ## Casting
 
 - **Casting choice / assignment:** a person in a slot (`assignment_id`). It starts as **Option**.
-- **Main / Backup / Option:** at most one Main per slot, plus any number of Backups and Options. A new Main moves the old one to Backup, and Undo exists.
-- **Lanes:** Shortlist ⊇ Selection ⊇ Final.
-  - **Shortlist** is every choice.
-  - **Selection** is the picked ones (`shortlist_included = true`).
-  - **Final** is the picked Main and Backup.
-  - Printed titles: "Cast Shortlist", "Cast Selection", "Final Cast".
+- **Main / Backup:** only in Final. Any number of Mains and Backups per slot; a new Main moves nobody, and Undo exists. Outside Final everyone is an Option.
+- **Lanes:** Selection ⊇ Shortlist ⊇ Final (lane ids `pool`, `picked`, `final`).
+  - **Selection** is every choice.
+  - **Shortlist** is the picked ones (`shortlist_included = true`).
+  - **Final** is the ones pushed on from the Shortlist (`final_included = true`), each Main or Backup.
+  - Titles: "Cast Selection", "Cast Shortlist", "Final Cast". Saved versions keep what they printed; before 2026-12-07 the first two names were the other way round.
+- **Once per slide:** a person is on a slide at most once (`ALREADY_ON_SLIDE`), and can be on many slides.
 - **Doesn't fit:** the person fails the role's cast filters. Casting them needs an explicit override.
 
 ## Slides and files

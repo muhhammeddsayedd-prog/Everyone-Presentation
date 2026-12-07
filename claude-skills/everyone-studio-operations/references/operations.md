@@ -1,6 +1,6 @@
 # Studio operations (every atomic operation)
 
-Generated from `contracts/mcp-tool-catalog.json` and `contracts/openapi.yaml` by `tools/build_claude_skills_reference.py`. 154 operations. Do not edit by hand.
+Generated from `contracts/mcp-tool-catalog.json` and `contracts/openapi.yaml` by `tools/build_claude_skills_reference.py`. 157 operations. Do not edit by hand.
 
 How to read a row:
 
@@ -29,6 +29,7 @@ How to read a row:
 | `list_project_teams` | read_operation | projects.read | — | `project_ids` | List project teams. |
 | `list_projects` | read_operation | projects.read | — | — | List authorized existing central projects |
 | `set_my_profile_photo` | run_operation | projects.read | — | `idempotency_key`, `body.row_version`, `body.image_base64` | Set the user's own profile photo. |
+| `set_project_label` | run_operation | projects.write | — | `project_id`, `idempotency_key`, `body.label`, `body.on` | Set a project label. |
 | `update_my_preferences` | run_operation | projects.read | — | `idempotency_key`, `body.row_version`, `body.theme` | Set the user's own display preferences. |
 | `update_my_profile` | run_operation | projects.read | — | `idempotency_key`, `body.row_version` | Update the user's own profile. |
 | `update_onboarding` | run_operation | projects.read | — | `idempotency_key`, `body.row_version` | Record the user's guide progress. |
@@ -44,7 +45,8 @@ How to read a row:
 | `add_workspace_candidate` | run_operation | workspaces.write AND cast.read | — | `workspace_id`, `idempotency_key`, `body.candidate_id` | Reuse a library person in the project (idempotent per person; already_member when already added) and pin default media Role requirements (m38): the person must fit at least one open role (or the role of slot_id); otherwise ROLE_REQUIREMENTS_NOT_MET (409) unle… |
 | `apply_media_repairs` | run_operation | workspaces.write AND cast.read | — | `workspace_id`, `idempotency_key`, `body.items` | Apply suggested presentation media to listed legacy rows |
 | `archive_audience_preset` | run_operation | settings.manage | destructive | `preset_id`, `idempotency_key`, `body.row_version` | Archive preset for future selection while preserving series snapshots |
-| `create_assignment` | run_operation | workspaces.write | — | `workspace_id`, `idempotency_key`, `body.slot_id`, `body.workspace_candidate_id`, `body.expected_slot_row_version` | Assign candidate to slot as Option, optionally explicitly Shortlisted Role requirements (m38): a person who does not fit the slot's role cast filters is refused with ROLE_REQUIREMENTS_NOT_MET (409) naming the requirements; set override_requirements only after… |
+| `cast_slot_bulk` | run_operation | workspaces.write AND cast.read | destructive | `workspace_id`, `idempotency_key` | A whole slot in one transaction: up to 50 people with position, lane, order and notes. |
+| `create_assignment` | run_operation | workspaces.write | — | `workspace_id`, `idempotency_key`, `body.slot_id`, `body.workspace_candidate_id`, `body.expected_slot_row_version` | Assign candidate to slot as Option (Selection lane), optionally picked for the Shortlist. |
 | `create_audience_preset` | run_operation | settings.manage | — | `idempotency_key`, `body.label`, `body.scope`, `body.settings` | Create audience preset |
 | `create_project` | run_operation | projects.read AND projects.write | — | `idempotency_key`, `body.name`, `body.presentation_type` | Create a real central project and initial presentation intent |
 | `create_role` | run_operation | workspaces.write | — | `workspace_id`, `idempotency_key`, `body.name`, `body.headcount`, `body.requirements` | Create role and individual slots |
@@ -60,6 +62,7 @@ How to read a row:
 | `list_workspace_candidates` | read_operation | workspaces.read | — | `workspace_id` | List project pool including unassigned candidates |
 | `list_workspaces` | read_operation | workspaces.read | — | — | List accessible casting workspaces |
 | `reorder_workspace` | run_operation | workspaces.write | — | `workspace_id`, `idempotency_key`, `body.row_version` | Apply role, slot and assignment ordering transactionally |
+| `set_assignment_notes_bulk` | run_operation | workspaces.write | — | `workspace_id`, `idempotency_key`, `body.notes` | Presentation and internal notes for up to 200 casting choices of one presentation, in one transaction: all are saved or none is. |
 | `submit_specs` | run_operation | workspaces.write | — | `workspace_id`, `idempotency_key` | Submit initial specs source for extraction |
 | `suggest_media_repairs` | read_operation | workspaces.read AND cast.read | — | `workspace_id` | Suggest presentation media for legacy project rows |
 | `update_audience_preset` | run_operation | settings.manage | — | `preset_id`, `body.row_version` | Update preset for future series; old series scope frozen |
@@ -82,7 +85,7 @@ How to read a row:
 | `reject_scene_proposals` | run_operation | workspaces.write | — | `workspace_id`, `idempotency_key`, `body.row_version` | Rejects proposals (confirmed rows are not affected; use archive_scene or unlink_scene_occurrence for those). |
 | `reorder_scenes` | run_operation | workspaces.write | — | `workspace_id`, `idempotency_key`, `body.row_version`, `body.scene_ids` | Supply exactly the full active scene set in its new order with the workspace row_version; returns the new workspace row_version. |
 | `resize_role_slots` | run_operation | workspaces.write | — | `role_id`, `idempotency_key`, `body.row_version`, `body.desired_count` | Resize slot count with explicit retirement choices |
-| `set_slot_main` | run_operation | workspaces.write | — | `slot_id`, `idempotency_key`, `body.assignment_id`, `body.expected_slot_row_version`, `body.replacement_behavior` | Atomically set or clear the one Main in a slot |
+| `set_slot_main` | run_operation | workspaces.write | — | `slot_id`, `idempotency_key`, `body.assignment_id`, `body.expected_slot_row_version`, `body.replacement_behavior` | Make a person in Final a Main (other Mains stay), or turn every Main of the slot into a Backup |
 | `suggest_candidate_filters` | read_operation | workspaces.read AND cast.read | — | `role_id` | Suggest editable source-backed library filters for a role |
 | `undo_slot_main` | run_operation | workspaces.write | — | `slot_id`, `idempotency_key`, `body.undo_event_id`, `body.slot_id`, `body.expected_slot_row_version`, `body.restore_assignment_positions` | Undo prior Main change if affected slot is unchanged |
 | `unlink_scene_occurrence` | run_operation | workspaces.write | destructive | `occurrence_id`, `idempotency_key`, `body.row_version` | Removes the occurrence and returns the parent scene; the role, its slots and assignments are unchanged. |
@@ -133,7 +136,7 @@ How to read a row:
 |---|---|---|---|---|---|
 | `remove_assignment` | run_operation | workspaces.write | destructive | `assignment_id`, `idempotency_key`, `body.row_version` | Remove active slot assignment while retaining version history |
 | `remove_workspace_candidate` | run_operation | workspaces.write | destructive | `workspace_candidate_id`, `idempotency_key`, `body.row_version` | Remove candidate from project pool and active assignments |
-| `update_assignment` | run_operation | workspaces.write | — | `assignment_id`, `idempotency_key`, `body.row_version` | Edit Option/Backup, explicit Shortlist and slide wording |
+| `update_assignment` | run_operation | workspaces.write | — | `assignment_id`, `idempotency_key`, `body.row_version` | Edit picked (Shortlist), Final, Main/Backup (only in Final) and slide wording |
 | `update_workspace_candidate` | run_operation | workspaces.write | — | `workspace_candidate_id`, `idempotency_key`, `body.row_version` | Edit project availability, selected media and internal notes |
 
 ## Slides, copies, checks and wording
