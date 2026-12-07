@@ -54,7 +54,8 @@ export async function projectStatus(ctx: JourneyContext, input: { project_id: st
   const base = { project: { id: project.id, name: project.name, client: project.client_name ?? 'Not provided', presentation_type: project.presentation_type ?? 'casting', can_edit: project.can_edit } };
   const workspaceId = project.casting_workspace_id;
   if (!workspaceId) {
-    return { summary: `"${project.name}" has no presentation yet.`, ...base, workspace: null, roles: [], counts: null, lanes: [], active_jobs: [], jobs: null, failed_last_24h: null, live_links_readable: null,
+    return { summary: `"${project.name}" has no presentation yet.`, ...base, workspace: null, roles: [], counts: null, lanes: [], active_jobs: [], ...(({ groups, failed_last_24h }) => ({ jobs: groups, failed_last_24h }))(jobReport({ queued: [], running: [], waiting: [], failed: [] }, Date.now())),
+      recent_exports: [], live_links_readable: null,
       next_actions: [{ tool: 'start_presentation', arguments: { body: { project_id: project.id } },
         why: 'Start the presentation for this project (send a new idempotency_key; add brief_text to read the breakdown into roles).' }] satisfies NextAction[] };
   }

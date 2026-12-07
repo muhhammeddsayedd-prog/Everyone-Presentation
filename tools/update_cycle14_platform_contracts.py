@@ -76,6 +76,7 @@ STATUS_PROPS = {
              'running, stalled (running with no word from the worker for 5 minutes) and waiting_for_input. Each job has job_id, kind, state, stage, progress, note.'},
     'failed_last_24h': {'type': 'object', 'description': 'Jobs that failed in the last 24 hours: total, by_kind (count and reasons with counts) and latest (up to 5, '
                         'with reason, message and can_retry). complete is false when more than 500 failed jobs exist.'},
+    'recent_exports': {'type': 'array', 'items': {'type': 'object'}, 'description': 'Recent export attempts of the presentation (empty without a presentation).'},
 }
 STATUS_DESCRIPTION_TAIL = (' Jobs are reported by state (queued, retrying after an error, running, stalled, waiting for input) and failed jobs of the '
                            'last 24 hours are grouped by kind and reason.')

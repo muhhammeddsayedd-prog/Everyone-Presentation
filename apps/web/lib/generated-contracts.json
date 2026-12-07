@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "aa7b8bfbd442e30e8f3d1e7258b84463879dec19449c0e5f72ad4814479b0541",
+  "x-source-sha256": "63fd9219f390e0c2716eb5f52f7f538c03e92dd543e45476e3733a006b3d673b",
   "$defs": {
     "Id": {
       "type": "string",
@@ -15754,6 +15754,13 @@
         "failed_last_24h": {
           "type": "object",
           "description": "Jobs that failed in the last 24 hours: total, by_kind (count and reasons with counts) and latest (up to 5, with reason, message and can_retry). complete is false when more than 500 failed jobs exist."
+        },
+        "recent_exports": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Recent export attempts of the presentation (empty without a presentation)."
         }
       },
       "required": [

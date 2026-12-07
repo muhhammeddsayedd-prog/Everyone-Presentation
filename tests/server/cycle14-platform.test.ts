@@ -273,3 +273,13 @@ test('folder list options and the folder item carry labels (absent before m68 me
   assert.deepEqual(projectFolderItemDto(folder({ labels: ['test'] }), projectDto).labels, ['test']);
   assert.throws(() => projectFolderItemDto(folder({ labels: ['demo'] }), projectDto), /published contract/u);
 });
+
+test('project_status on a project with no presentation passes the strict MCP output check (same job shapes, no exports)', async () => {
+  const { checkMcpSuccess } = await import('../../apps/web/lib/mcp-output-validation.ts');
+  const { ctx } = fake({ get_project: () => ({ id: 'p1', name: 'New', client_name: null, casting_workspace_id: null, can_edit: true }) });
+  const status = await projectStatus(ctx, { project_id: 'p1' });
+  assert.deepEqual(status.jobs, { queued: [], retrying: [], running: [], stalled: [], waiting_for_input: [] });
+  assert.deepEqual(status.failed_last_24h, { total: 0, complete: true, by_kind: [], latest: [] });
+  assert.deepEqual(status.recent_exports, []);
+  assert.doesNotThrow(() => checkMcpSuccess('project_status', { request_id: 'r1', data: status }, 'strict'));
+});
