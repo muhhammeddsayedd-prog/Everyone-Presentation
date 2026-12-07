@@ -1,4 +1,4 @@
-import type { FolderColor, FolderView, ProjectFolderItem, ProjectFolderPatch, ProjectGroup, ProjectGroupCreate, ProjectGroupPatch } from '@eps/domain';
+import type { FolderColor, FolderView, ProjectFolderItem, ProjectFolderPatch, ProjectGroup, ProjectGroupCreate, ProjectGroupPatch, ProjectLabelChange } from '@eps/domain';
 import { api, ApiError, mutation, type Envelope, type Project } from '../api';
 
 /* The Projects page's folder reads and writes (m42: GET /project-folders, PATCH /projects/{id}/folder,
@@ -23,7 +23,7 @@ export function isFolderUnavailable(reason: unknown): boolean {
 export function fallbackFolder(project: Project): FolderItem {
   return { ...project, presentation_type: project.presentation_type as FolderItem['presentation_type'],
     folder: { color_key: null, pinned: false, pinned_at: null, archived: false, archived_at: null, group_id: null, sort_key: null, row_version: 0 },
-    workspace_updated_at: null, presentations: [], presentation_count: 0, matched_presentation_ids: [] };
+    workspace_updated_at: null, presentations: [], presentation_count: 0, matched_presentation_ids: [], labels: [] };
 }
 
 export interface FolderQuery { q?: string; view?: FolderView; groupId?: string | null; scope?: 'group' | 'all'; cursor?: string | null; limit?: number }
@@ -51,6 +51,11 @@ export async function listFoldersFallback(query: FolderQuery, signal?: AbortSign
 export async function updateFolder(projectId: string, patch: ProjectFolderPatch): Promise<FolderItem> {
   return (await api<FolderItem>(`/api/v1/projects/${encodeURIComponent(projectId)}/folder`, mutation('PATCH', patch))).data;
 }
+/** m68: add or take off the Studio 'test' label. */
+export async function setProjectLabel(projectId: string, change: ProjectLabelChange): Promise<FolderItem> {
+  return (await api<FolderItem>(`/api/v1/projects/${encodeURIComponent(projectId)}/labels`, mutation('POST', change))).data;
+}
+export const isTestProject = (item: Pick<FolderItem, 'labels'>) => (item.labels ?? []).includes('test');
 export async function listGroups(view: FolderView = 'active', signal?: AbortSignal): Promise<ProjectGroup[]> {
   return (await api<ProjectGroup[]>(`/api/v1/project-groups${view === 'archived' ? '?view=archived' : ''}`, { signal })).data;
 }

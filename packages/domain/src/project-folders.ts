@@ -32,7 +32,14 @@ export interface ProjectFolderItem extends Project {
   presentation_count: number;
   /** Series whose title matches the search (empty without a search). */
   matched_presentation_ids: string[];
+  /** m68: Studio labels of the project (only 'test' today). Empty before m68 is live. */
+  labels: ProjectLabel[];
 }
+/** m68: Studio project labels. 'test' marks a trial or rehearsal project; it never changes the central project. */
+export const PROJECT_LABELS = ['test'] as const;
+export type ProjectLabel = typeof PROJECT_LABELS[number];
+export const isProjectLabel = (value: unknown): value is ProjectLabel => PROJECT_LABELS.includes(value as ProjectLabel);
+export interface ProjectLabelChange { label: ProjectLabel; on: boolean }
 export interface ProjectGroup {
   id: string; name: string; color_key: FolderColor; sort_key: number | null;
   archived: boolean; archived_at: string | null; row_version: number; updated_at: string;
@@ -47,6 +54,10 @@ export interface ProjectFolderListOptions extends Pick<ListOptions, 'q' | 'curso
   group_id?: string | null;
   /** 'all' searches every place (top level and every group). */
   scope?: 'group' | 'all';
+  /** m68: only projects with this label. */
+  label?: ProjectLabel;
+  /** m68: that one project's folder, archived or not (view, scope and group are ignored). */
+  project_id?: string;
 }
 export interface ProjectFolderPatch {
   row_version: number;
@@ -66,6 +77,8 @@ export interface ProjectFolderOperations {
   listProjectGroups(actor: Actor, view?: FolderView): Promise<{ data: ProjectGroup[]; page: Page }>;
   createProjectGroup(actor: Actor, input: ProjectGroupCreate, context?: MutationContext): Promise<ProjectGroup>;
   updateProjectGroup(actor: Actor, groupId: string, input: ProjectGroupPatch, context?: MutationContext): Promise<ProjectGroup>;
+  /** m68: add or take off a Studio label ('test'). Optional: compositions before m68 answer FEATURE_NOT_IMPLEMENTED. */
+  setProjectLabel?(actor: Actor, projectId: string, input: ProjectLabelChange, context?: MutationContext): Promise<ProjectFolderItem>;
 }
 
 function invalid(message = 'Folder changes do not match the operation contract.'): never { throw new DomainError('INVALID_REQUEST', message, 400); }
@@ -104,6 +117,14 @@ export function parseProjectFolderPatch(value: unknown, projectId?: string): Pro
   return { ...patch, ...place(value, projectId) };
 }
 
+export function parseProjectLabelChange(value: unknown): ProjectLabelChange {
+  if (!plain(value)) invalid();
+  keysOnly(value, ['label', 'on']);
+  if (!isProjectLabel(value.label)) invalid('The only project label is test.');
+  if (typeof value.on !== 'boolean') invalid('Say on: true to add the label or false to take it off.');
+  return { label: value.label, on: value.on };
+}
+
 export function parseProjectGroupCreate(value: unknown): ProjectGroupCreate {
   if (!plain(value)) invalid();
   keysOnly(value, ['name', 'color_key']);
@@ -126,7 +147,7 @@ export function parseProjectGroupPatch(value: unknown, groupId?: string): Projec
 
 /** Query string of GET /project-folders. Unknown parameters are refused. */
 export function parseProjectFolderQuery(params: URLSearchParams): ProjectFolderListOptions {
-  const allowed = ['q', 'view', 'group_id', 'scope', 'cursor', 'limit'];
+  const allowed = ['q', 'view', 'group_id', 'scope', 'cursor', 'limit', 'label', 'project_id'];
   for (const key of params.keys()) if (!allowed.includes(key) || params.getAll(key).length > 1) invalid('Unexpected or repeated query parameter.');
   const options: ProjectFolderListOptions = {};
   const q = params.get('q'); if (q !== null) { if (q.length > 500) invalid('Invalid search.'); options.q = q; }
@@ -135,6 +156,8 @@ export function parseProjectFolderQuery(params: URLSearchParams): ProjectFolderL
   const group = params.get('group_id'); if (group !== null && group !== '') { if (!isId(group)) invalid('The group identifier is invalid.'); options.group_id = group; }
   const cursor = params.get('cursor'); if (cursor !== null && cursor !== '') { if (!/^[1-9][0-9]{0,5}$/u.test(cursor)) invalid('Invalid cursor.'); options.cursor = cursor; }
   const limit = params.get('limit'); if (limit !== null) { if (!/^[1-9][0-9]{0,2}$/u.test(limit) || Number(limit) > 100) invalid('Invalid page size.'); options.limit = Number(limit); }
+  const label = params.get('label'); if (label !== null && label !== '') { if (!isProjectLabel(label)) invalid('The only project label is test.'); options.label = label; }
+  const project = params.get('project_id'); if (project !== null && project !== '') { if (!isId(project)) invalid('The project identifier is invalid.'); options.project_id = project; }
   return options;
 }
 export function parseFolderView(params: URLSearchParams): FolderView {
@@ -178,13 +201,15 @@ export function folderPresentationDto(value: unknown): FolderPresentation {
 /** `project` validates the canonical project part (central passes its strict projectDto). */
 export function projectFolderItemDto(value: unknown, project: (value: unknown) => Project): ProjectFolderItem {
   if (!plain(value)) bad();
-  const { folder, workspace_updated_at, presentations, presentation_count, matched_presentation_ids, ...rest } = value as Record<string, unknown>;
+  const { folder, workspace_updated_at, presentations, presentation_count, matched_presentation_ids, labels, ...rest } = value as Record<string, unknown>;
+  // m68 adds labels; before it is live the key is absent (no labels).
+  if (labels !== undefined && (!Array.isArray(labels) || labels.length > PROJECT_LABELS.length || !labels.every(isProjectLabel))) bad();
   for (const key of ['folder', 'workspace_updated_at', 'presentations', 'presentation_count', 'matched_presentation_ids']) if (!Object.hasOwn(value, key)) bad();
   if (!Array.isArray(presentations) || presentations.length > FOLDER_PAPER_LIMIT || !Array.isArray(matched_presentation_ids)) bad();
   const papers = (presentations as unknown[]).map(folderPresentationDto);
   const total = count(presentation_count); if (total < papers.length) bad();
   return { ...project(rest), folder: projectFolderStateDto(folder), workspace_updated_at: maybeStamp(workspace_updated_at), presentations: papers,
-    presentation_count: total, matched_presentation_ids: (matched_presentation_ids as unknown[]).map(idOut) };
+    presentation_count: total, matched_presentation_ids: (matched_presentation_ids as unknown[]).map(idOut), labels: [...((labels as ProjectLabel[] | undefined) ?? [])] };
 }
 export function projectGroupDto(value: unknown): ProjectGroup {
   const row = exact(value, ['id', 'name', 'color_key', 'sort_key', 'archived', 'archived_at', 'row_version', 'updated_at', 'project_count', 'projects']);

@@ -30,7 +30,7 @@ import { useConfirm } from './ui/Confirm';
 import { useToast } from './ui/Toast';
 import { useStoredChoice } from './ui/useStoredChoice';
 import { ViewSizeMenu } from './ui/ViewSizeMenu';
-import { createGroup, isFolderUnavailable, listFolders, listFoldersFallback, listGroups, updateFolder, updateGroup, type FolderItem, type ProjectGroup } from './projects/folder-api';
+import { createGroup, isFolderUnavailable, isTestProject, listFolders, listFoldersFallback, listGroups, setProjectLabel, updateFolder, updateGroup, type FolderItem, type ProjectGroup } from './projects/folder-api';
 import { EditProjectDialog, GroupNameDialog, MoveDialog } from './projects/FolderDialogs';
 import { FolderCard, FolderRow, GroupFolderView } from './projects/FolderViews';
 import { FolderColorPop } from './projects/FolderActions';
@@ -166,6 +166,18 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
     }
     refresh();
     toast(failed ? { message: `${message} ${failed} could not be saved; reload and try again.`, tone: 'error' } : { message });
+  }
+  // m68: the Studio 'test' label (a trial run). One toggle for the chosen projects; nothing else about them changes.
+  async function labelItems(items: FolderItem[]) {
+    const on = !items.every(isTestProject); let failed = 0;
+    for (const item of items) {
+      if (isTestProject(item) === on) continue;
+      try { const saved = await setProjectLabel(item.id, { label: 'test', on }); setLocal(current => new Map(current).set(saved.id, saved)); }
+      catch (reason) { failed += 1; if (items.length === 1) { toast({ message: errorMessage(reason), tone: 'error' }); return; } }
+    }
+    const what = items.length === 1 ? items[0].name : `${items.length} projects`;
+    toast(failed ? { message: `${failed} could not be labelled; reload and try again.`, tone: 'error' }
+      : { message: on ? `${what} marked as test.` : `${what} no longer marked as test.`, action: { label: 'Undo', onSelect: () => void labelItems(items.map(item => ({ ...item, labels: on ? ['test'] : [] }))) } });
   }
   async function archiveItems(items: FolderItem[]) {
     const restoring = items.every(item => item.folder.archived);
@@ -328,7 +340,8 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
       actions.push(
         { key: 'earlier', icon: 'chevron-left', label: 'Move earlier', onSelect: () => moveBy(item, -1), disabled: editWhy || (item.folder.archived || index <= 0 ? 'Already first' : false) },
         { key: 'later', icon: 'chevron-right', label: 'Move later', onSelect: () => moveBy(item, 1), disabled: editWhy || (item.folder.archived || index < 0 || index === ordered.length - 1 ? 'Already last' : false) },
-        { key: 'archive', icon: 'archive', label: item.folder.archived ? 'Restore to Projects' : 'Archive…', danger: !item.folder.archived, onSelect: () => void archiveItems(items), disabled: editWhy, split: true },
+        { key: 'test', icon: 'flask', label: isTestProject(item) ? 'Not a test' : 'Mark as test', pressed: isTestProject(item), onSelect: () => void labelItems(items), disabled: editWhy, split: true },
+        { key: 'archive', icon: 'archive', label: item.folder.archived ? 'Restore to Projects' : 'Archive…', danger: !item.folder.archived, onSelect: () => void archiveItems(items), disabled: editWhy },
       );
       return { title: item.name, actions };
     }
@@ -345,7 +358,8 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
         { key: 'color', icon: 'image', label: 'Folder colour', onSelect: color(null), disabled: editWhy, split: true },
         { key: 'pin', icon: 'pin', label: allPinned ? 'Unpin all' : 'Pin all to the top', pressed: allPinned, disabled: editWhy,
           onSelect: () => void bulk(active, item => item.folder.pinned === !allPinned ? null : { pinned: !allPinned }, allPinned ? `${active.length} folders unpinned.` : `${active.length} folders pinned.`) },
-        { key: 'archive', icon: 'archive', label: items.every(item => item.folder.archived) ? 'Restore all' : 'Archive all…', danger: !items.every(item => item.folder.archived), onSelect: () => void archiveItems(items), disabled: editWhy, split: true },
+        { key: 'test', icon: 'flask', label: items.every(isTestProject) ? 'Not tests' : 'Mark all as test', pressed: items.every(isTestProject), onSelect: () => void labelItems(items), disabled: editWhy, split: true },
+        { key: 'archive', icon: 'archive', label: items.every(item => item.folder.archived) ? 'Restore all' : 'Archive all…', danger: !items.every(item => item.folder.archived), onSelect: () => void archiveItems(items), disabled: editWhy },
       );
     }
     if (picked.length === 1 && !items.length) {

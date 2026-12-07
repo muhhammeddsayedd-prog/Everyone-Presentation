@@ -252,8 +252,9 @@ export function createStudio(options: StudioOptions) {
         const changesClient = input.client_name !== undefined || input.client_logo_asset_id !== undefined;
         const client = state.central.clients.find(item => item.id === found.client_id);
         if (changesClient) {
-          if (!client) invalid('This project has no canonical client to edit.');
-          compareVersion(input.expected_client_row_version as number, client.row_version);
+          // m68: the same codes as central eps_update_project.
+          if (!client) throw new DomainError('CLIENT_NOT_LINKED', 'Nothing was changed: this project has no client record linked, so its client name and client logo cannot be set here.', 409);
+          if (input.expected_client_row_version !== client.row_version) throw new DomainError('STALE_CLIENT_VERSION', 'Nothing was changed: the client record changed since you read it.', 409, { current_row_version: client.row_version });
           if (input.client_logo_asset_id !== undefined && input.client_logo_asset_id !== null) permittedLogo(state, actor, input.client_logo_asset_id);
           if (input.client_name !== undefined) client.name = text(input.client_name, 'client_name');
           if (input.client_logo_asset_id !== undefined) client.logo_asset_id = input.client_logo_asset_id;

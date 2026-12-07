@@ -1,17 +1,18 @@
-import { DomainError, parseFolderView, parseProjectFolderPatch, parseProjectFolderQuery, parseProjectGroupCreate, parseProjectGroupPatch,
+import { DomainError, parseFolderView, parseProjectFolderPatch, parseProjectFolderQuery, parseProjectGroupCreate, parseProjectGroupPatch, parseProjectLabelChange,
   type Actor, type MutationContext, type ProjectFolderOperations } from '@eps/domain';
 import { failure, json, readJson, NO_STORE } from './http';
 
 /* Project folders and group folders (m42) under /api/v1. The same handler serves the signed-in HTTP route and MCP.
-     GET   /project-folders                list_project_folders   ?q&view&group_id&scope&cursor&limit
+     GET   /project-folders                list_project_folders   ?q&view&group_id&scope&cursor&limit&label&project_id
      PATCH /projects/{project_id}/folder   update_project_folder  colour, pin, archive, group, reorder
+     POST  /projects/{project_id}/labels   set_project_label      m68: add or take off the 'test' label
      GET   /project-groups                 list_project_groups    ?view
      POST  /project-groups                 create_project_group (201)
      PATCH /project-groups/{group_id}      update_project_group   rename, colour, archive, reorder */
 export function isProjectFoldersRoute(s: string[]): boolean {
   return s.length === 1 && (s[0] === 'project-folders' || s[0] === 'project-groups')
     || s.length === 2 && s[0] === 'project-groups'
-    || s.length === 3 && s[0] === 'projects' && s[2] === 'folder';
+    || s.length === 3 && s[0] === 'projects' && (s[2] === 'folder' || s[2] === 'labels');
 }
 
 export async function handleProjectFoldersRequest(request: Request, s: string[], actor: Actor, folders: ProjectFolderOperations, context: MutationContext & { requestId: string }) {
@@ -24,6 +25,12 @@ export async function handleProjectFoldersRequest(request: Request, s: string[],
       if (method !== 'GET') throw new DomainError('METHOD_NOT_ALLOWED', 'Use GET to list project folders.', 405);
       const page = await folders.listProjectFolders(actor, parseProjectFolderQuery(params));
       return Response.json({ request_id: context.requestId, ...page }, { headers: NO_STORE });
+    }
+    if (s[0] === 'projects' && s[2] === 'labels') {
+      noQuery();
+      if (method !== 'POST') throw new DomainError('METHOD_NOT_ALLOWED', 'Use POST to change a project label.', 405);
+      if (!folders.setProjectLabel) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Project labels are not available yet. Projects are unchanged.', 503);
+      return json(await folders.setProjectLabel(actor, s[1], parseProjectLabelChange(await readJson(request)), context), context.requestId);
     }
     if (s[0] === 'projects') {
       noQuery();

@@ -34,6 +34,13 @@ export function mcpErrorText(value: unknown, mutation = false): string {
   if (typeof source.database_code === 'string' && /^(?:[0-9A-Z]{5}|PGRST[0-9]{3})$/u.test(source.database_code)) details.database_code = source.database_code;
   if (typeof source.rpc === 'string' && /^eps_[a-z0-9_]{1,80}$/u.test(source.rpc)) details.rpc = source.rpc;
   if (typeof source.error_name === 'string' && /^[A-Za-z]{1,40}$/u.test(source.error_name)) details.error_name = source.error_name;
+  // Cycle 14: what to tell the person, who can do it (names and project roles only) and where to upload a file.
+  if (typeof source.say === 'string' && source.say.length <= 600) details.say = source.say;
+  if (Array.isArray(source.can_do) && source.can_do.length <= 3) {
+    const people = source.can_do.map(record).filter(item => typeof item.name === 'string' && item.name.length <= 80 && (item.role === 'manager' || item.role === 'editor'));
+    if (people.length === source.can_do.length) details.can_do = people.map(item => ({ name: item.name, role: item.role }));
+  }
+  if (typeof source.upload_page === 'string' && source.upload_page.length <= 500 && /^(?:https?:\/\/[^\s"<>]+)?\/projects\/[A-Za-z0-9_/-]+$/u.test(source.upload_page)) details.upload_page = source.upload_page;
   const code = typeof error.code === 'string' && /^[A-Z][A-Z0-9_]{0,99}$/u.test(error.code) ? error.code : 'DEPENDENCY_UNAVAILABLE';
   let message = typeof error.message === 'string' && error.message.length <= 2000 ? error.message : 'The operation could not be completed. Contact the workspace administrator.';
   if (mutation && ['OPERATION_RESPONSE_INVALID', 'CENTRAL_RESPONSE_INVALID', 'DEPENDENCY_UNAVAILABLE'].includes(code)) {

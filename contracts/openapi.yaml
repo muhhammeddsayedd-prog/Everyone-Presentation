@@ -16663,6 +16663,21 @@ paths:
           minimum: 1
           maximum: 100
           default: 25
+      - name: label
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - test
+          description: A Studio project label. test marks a trial or rehearsal project.
+        description: 'm68: only projects with this label.'
+      - name: project_id
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Id'
+        description: 'm68: that one project''s folder, archived or not (view, scope and group_id are ignored).'
   /projects/{project_id}/folder:
     patch:
       operationId: update_project_folder
@@ -17904,8 +17919,25 @@ paths:
           minimum: 1
           maximum: 25
           default: 10
-      description: Find projects by name or client (newest first). Use first when the person names a project; then call project_status with its
-        project_id.
+      - name: archived
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+        description: true lists archived projects (to restore one with archive_project) instead of active ones.
+      - name: label
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - test
+          description: A Studio project label. test marks a trial or rehearsal project.
+        description: Only projects with this label (test).
+      description: 'Find projects by name or client. Archived projects (archived on the Projects page or with archive_project) are left out unless
+        archived: true; label: test lists only projects labelled test. Use first when the person names a project; then call project_status with
+        its project_id. Each project says whether it is archived and its labels.'
   /projects/{project_id}/status:
     get:
       operationId: project_status
@@ -17994,7 +18026,8 @@ paths:
       description: 'Where a project stands in one read: roles with their slots (slot_id, label, open, Main) and open questions from the brief,
         people per lane (Shortlist ⊇ Selection ⊇ Final), live client links with feedback counts, and running jobs, plus suggested next steps.
         Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable false means you may
-        not manage links, not that there are none.'
+        not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled, waiting for
+        input) and failed jobs of the last 24 hours are grouped by kind and reason.'
   /workspaces/{workspace_id}/people:
     get:
       operationId: find_people
@@ -19828,6 +19861,289 @@ paths:
               $ref: '#/components/schemas/DisplayPreferencesPatch'
       description: 'Set the acting user''s own colour theme to dark or light. Own preferences only; send the row_version you read (0 before the
         first save). Display only: it changes nothing anyone can see or do.'
+  /projects/{project_id}/labels:
+    post:
+      operationId: set_project_label
+      summary: Set a project label
+      tags:
+      - projects
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ProjectFolderItem'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.write
+      x-mcp-exposed: true
+      x-shared-service-operation: setProjectLabel
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectLabelChange'
+      description: 'Add (on: true) or take off (on: false) a Studio project label; the only label is test. Studio display only: the central project
+        is not changed. Needs write access to the project. Returns the project folder with its labels.'
+  /projects/{project_id}/archive:
+    post:
+      operationId: archive_project
+      summary: Archive a project
+      tags:
+      - journey
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/JourneyWriteResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.write
+      x-mcp-exposed: true
+      x-shared-service-operation: archiveProject
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArchiveProjectInput'
+      description: 'Archive a project: it leaves the Projects page and find_project for everyone, with its casting and presentations kept (the
+        shared central project is never deleted or changed). restore: true brings it back. Needs edit access to the project; when refused, the
+        error says who can do it.'
+  /projects/{project_id}/label-changes:
+    post:
+      operationId: label_project
+      summary: Label a project as test
+      tags:
+      - journey
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/JourneyWriteResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.write
+      x-mcp-exposed: true
+      x-shared-service-operation: labelProject
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LabelProjectInput'
+      description: 'Mark a project as a test (trial or rehearsal) run, or take the label off with on: false. find_project with label: test lists
+        them, for example to archive old test runs. Needs edit access to the project.'
 components:
   securitySchemes:
     InternalBearer:
@@ -22839,8 +23155,8 @@ components:
       additionalProperties: false
       properties:
         last_attempt_error:
-          description: 'Cycle 13 (m60): the error of the previous attempt of a job that retried or failed (codes only); null when none was kept. Absent
-            for earlier clients.'
+          description: 'Cycle 13 (m60): the error of the previous attempt of a job that retried or failed (codes only); null when none was kept.
+            Absent for earlier clients.'
           anyOf:
           - type: object
             additionalProperties: false
@@ -29345,6 +29661,15 @@ components:
           items:
             $ref: '#/components/schemas/Id'
           description: Series whose title matches q (empty without a search).
+        labels:
+          type: array
+          maxItems: 1
+          items:
+            type: string
+            enum:
+            - test
+            description: A Studio project label. test marks a trial or rehearsal project.
+          description: Studio labels of the project (m68). Never changes the central project.
       required:
       - id
       - name
@@ -29360,6 +29685,7 @@ components:
       - presentations
       - presentation_count
       - matched_presentation_ids
+      - labels
       description: 'A project as a folder: the canonical project plus its team-wide folder display and its saved presentations.'
     ProjectGroup:
       type: object
@@ -30148,6 +30474,15 @@ components:
           type: array
           items:
             type: object
+        jobs:
+          type: object
+          description: 'Work in progress by state: queued, retrying (queued again after an error; note says "retrying after <reason>"), running,
+            stalled (running with no word from the worker for 5 minutes) and waiting_for_input. Each job has job_id, kind, state, stage, progress,
+            note.'
+        failed_last_24h:
+          type: object
+          description: 'Jobs that failed in the last 24 hours: total, by_kind (count and reasons with counts) and latest (up to 5, with reason,
+            message and can_retry). complete is false when more than 500 failed jobs exist.'
       required:
       - summary
       - next_actions
@@ -30846,4 +31181,42 @@ components:
       - row_version
       - theme
       description: Set the acting user's own colour theme.
+    ProjectLabelChange:
+      type: object
+      additionalProperties: false
+      properties:
+        label:
+          type: string
+          enum:
+          - test
+          description: A Studio project label. test marks a trial or rehearsal project.
+        'on':
+          type: boolean
+          description: true adds the label, false takes it off.
+      required:
+      - label
+      - 'on'
+      description: Add or take off a Studio project label.
+    ArchiveProjectInput:
+      type: object
+      additionalProperties: false
+      properties:
+        restore:
+          type: boolean
+          default: false
+          description: true brings an archived project back to Projects.
+    LabelProjectInput:
+      type: object
+      additionalProperties: false
+      properties:
+        label:
+          type: string
+          enum:
+          - test
+          description: A Studio project label. test marks a trial or rehearsal project.
+          default: test
+        'on':
+          type: boolean
+          default: true
+          description: false takes the label off.
 x-contract-status: implementation specification; verify with generated routes and contract tests

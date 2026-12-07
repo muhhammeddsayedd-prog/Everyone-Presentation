@@ -2,11 +2,13 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { applyProjectFolderPatch, compareFolders, DomainError, EMPTY_FOLDER, folderSearchTerm, parseProjectFolderPatch, parseProjectGroupCreate,
-  parseProjectGroupPatch, reorderedKeys, type Actor, type FolderView, type MutationContext, type Project, type ProjectFolderItem,
-  type ProjectFolderOperations, type ProjectFolderState, type ProjectGroup } from '@eps/domain';
+  parseProjectGroupPatch, parseProjectLabelChange, reorderedKeys, type Actor, type FolderView, type MutationContext, type Project, type ProjectFolderItem,
+  type ProjectFolderOperations, type ProjectFolderState, type ProjectGroup, type ProjectLabel } from '@eps/domain';
 
 type StoredGroup = Omit<ProjectGroup, 'project_count' | 'projects'>;
-type FixtureFile = { folders: Record<string, ProjectFolderState>; groups: Record<string, StoredGroup>; replies: Record<string, { input: string; reply: unknown }> };
+type FixtureFile = { folders: Record<string, ProjectFolderState>; groups: Record<string, StoredGroup>; replies: Record<string, { input: string; reply: unknown }>;
+  /** m68: Studio labels per project. */
+  labels?: Record<string, ProjectLabel[]> };
 const REPLY_LIMIT = 200;
 const key = (context?: MutationContext) => {
   const value = context?.idempotencyKey;
@@ -23,8 +25,8 @@ export function createFixtureProjectFolders(dataDir: string, source: FolderFixtu
   const file = path.join(dataDir, 'project-folders.json');
   let queue: Promise<unknown> = Promise.resolve();
   async function load(): Promise<FixtureFile> {
-    try { const value = JSON.parse(await readFile(file, 'utf8')) as FixtureFile; return { folders: value.folders ?? {}, groups: value.groups ?? {}, replies: value.replies ?? {} }; }
-    catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { folders: {}, groups: {}, replies: {} }; throw error; }
+    try { const value = JSON.parse(await readFile(file, 'utf8')) as FixtureFile; return { folders: value.folders ?? {}, groups: value.groups ?? {}, replies: value.replies ?? {}, labels: value.labels ?? {} }; }
+    catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { folders: {}, groups: {}, replies: {}, labels: {} }; throw error; }
   }
   async function save(value: FixtureFile) {
     const keys = Object.keys(value.replies); for (const old of keys.slice(0, Math.max(0, keys.length - REPLY_LIMIT))) delete value.replies[old];
@@ -47,7 +49,8 @@ export function createFixtureProjectFolders(dataDir: string, source: FolderFixtu
   const effectiveGroup = (state: FixtureFile, folder: ProjectFolderState) => folder.group_id && state.groups[folder.group_id] && !state.groups[folder.group_id].archived ? folder.group_id : null;
   const item = (state: FixtureFile, project: Project): ProjectFolderItem => {
     const folder = state.folders[project.id] ?? EMPTY_FOLDER;
-    return { ...project, folder: { ...folder, group_id: effectiveGroup(state, folder) }, workspace_updated_at: null, presentations: [], presentation_count: 0, matched_presentation_ids: [] };
+    return { ...project, folder: { ...folder, group_id: effectiveGroup(state, folder) }, workspace_updated_at: null, presentations: [], presentation_count: 0, matched_presentation_ids: [],
+      labels: [...(state.labels?.[project.id] ?? [])] };
   };
   const groupDto = (state: FixtureFile, all: ProjectFolderItem[], group: StoredGroup): ProjectGroup => {
     const inside = all.filter(project => !project.folder.archived && project.folder.group_id === group.id).sort(compareFolders);
@@ -58,8 +61,9 @@ export function createFixtureProjectFolders(dataDir: string, source: FolderFixtu
       const state = await load(); const term = folderSearchTerm(options.q ?? ''); const view = options.view ?? 'active';
       if (options.group_id && (!state.groups[options.group_id] || state.groups[options.group_id].archived)) throw new DomainError('RESOURCE_NOT_FOUND', 'Group not found.', 404);
       const rows = (await projects(actor)).map(project => item(state, project))
-        .filter(row => row.folder.archived === (view === 'archived'))
-        .filter(row => options.scope === 'all' || view === 'archived' || row.folder.group_id === (options.group_id ?? null))
+        .filter(row => options.project_id ? row.id === options.project_id : row.folder.archived === (view === 'archived')
+          && (options.scope === 'all' || view === 'archived' || row.folder.group_id === (options.group_id ?? null)))
+        .filter(row => !options.label || row.labels.includes(options.label))
         .filter(row => !term || `${row.name} ${row.client_name ?? ''}`.toLocaleLowerCase().includes(term))
         .sort(compareFolders);
       const skip = Number(options.cursor ?? 0); const limit = options.limit ?? 25;
@@ -123,6 +127,18 @@ export function createFixtureProjectFolders(dataDir: string, source: FolderFixtu
           for (const [id, sortKey] of reorderedKeys(active.map(row => row.id), groupId, anchor, Boolean(patch.after_id))) state.groups[id] = { ...state.groups[id], sort_key: sortKey };
         }
         return groupDto(state, (await projects(actor)).map(project => item(state, project)), state.groups[groupId]);
+      });
+    },
+    async setProjectLabel(actor, projectId, input, context) {
+      await writer(actor);
+      const change = parseProjectLabelChange(input);
+      return replayed(actor, 'label', { projectId, change }, context, async state => {
+        const project = (await projects(actor)).find(row => row.id === projectId);
+        if (!project?.can_edit) throw new DomainError('RESOURCE_NOT_FOUND', 'Editable project not found.', 404);
+        const labels = new Set(state.labels?.[projectId] ?? []);
+        if (change.on) labels.add(change.label); else labels.delete(change.label);
+        state.labels = { ...(state.labels ?? {}), [projectId]: [...labels].sort() };
+        return item(state, project);
       });
     },
   };

@@ -36,6 +36,13 @@ const KNOWN: Record<string, { status: number; message: string }> = {
   REVIEW_TOO_LARGE: { status: 422, message: 'This presentation is too large to check in one review. Hide or split slides, then try again.' },
   ENRICHMENT_UNAVAILABLE: { status: 503, message: 'Appearance reading is not set up on this Studio. Ask a Studio administrator.' },
   REVIEW_PROCESSING_UNAVAILABLE: { status: 503, message: 'Presentation review processing is not enabled on this Studio. Ask a Studio administrator.' },
+  // m68: update_project says what is missing instead of a generic permission refusal.
+  CLIENT_NOT_LINKED: { status: 409, message: 'Nothing was changed: this project has no client record linked, so its client name and client logo cannot be set here. '
+    + 'For the logo on the slides, use bring_in_file with kind logo (it sets the logo of this presentation). To link a client, ask a producer to link it to the project in the central projects records.' },
+  CLIENT_WRITE_NOT_GRANTED: { status: 403, message: 'Nothing was changed: your account cannot edit the record of this client (name and logo). '
+    + 'Ask a producer who manages this client to change it, or to give you client edit access. The presentation logo can still be set with bring_in_file kind logo.' },
+  STALE_CLIENT_VERSION: { status: 409, message: 'Nothing was changed: the client record changed since you read it. Read the project again (get_project) and send its client_row_version as expected_client_row_version.' },
+  CLIENT_LOGO_NOT_READY: { status: 422, message: 'Nothing was changed: that file is not a finished client logo upload. Bring the logo in first with bring_in_file kind logo (from a shared link, or the Studio upload page it returns), then use the asset it gives.' },
 };
 function record(value: unknown): Record<string, unknown> | null { return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null; }
 

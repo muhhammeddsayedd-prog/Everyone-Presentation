@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "b377e9550d0136daa4a000de25738228318ed911e7e671115a7702a5ee7ab72b",
+  "x-source-sha256": "76d7c983b9459369d963db4a6f7ea3c4f8078a50be6b13f95a862ceae13cbc19",
   "$defs": {
     "Id": {
       "type": "string",
@@ -14443,6 +14443,18 @@
             "$ref": "#/$defs/Id"
           },
           "description": "Series whose title matches q (empty without a search)."
+        },
+        "labels": {
+          "type": "array",
+          "maxItems": 1,
+          "items": {
+            "type": "string",
+            "enum": [
+              "test"
+            ],
+            "description": "A Studio project label. test marks a trial or rehearsal project."
+          },
+          "description": "Studio labels of the project (m68). Never changes the central project."
         }
       },
       "required": [
@@ -14459,7 +14471,8 @@
         "workspace_updated_at",
         "presentations",
         "presentation_count",
-        "matched_presentation_ids"
+        "matched_presentation_ids",
+        "labels"
       ],
       "description": "A project as a folder: the canonical project plus its team-wide folder display and its saved presentations."
     },
@@ -15701,6 +15714,14 @@
           "items": {
             "type": "object"
           }
+        },
+        "jobs": {
+          "type": "object",
+          "description": "Work in progress by state: queued, retrying (queued again after an error; note says \"retrying after <reason>\"), running, stalled (running with no word from the worker for 5 minutes) and waiting_for_input. Each job has job_id, kind, state, stage, progress, note."
+        },
+        "failed_last_24h": {
+          "type": "object",
+          "description": "Jobs that failed in the last 24 hours: total, by_kind (count and reasons with counts) and latest (up to 5, with reason, message and can_retry). complete is false when more than 500 failed jobs exist."
         }
       },
       "required": [
@@ -16771,6 +16792,58 @@
         "theme"
       ],
       "description": "Set the acting user's own colour theme."
+    },
+    "ProjectLabelChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "enum": [
+            "test"
+          ],
+          "description": "A Studio project label. test marks a trial or rehearsal project."
+        },
+        "on": {
+          "type": "boolean",
+          "description": "true adds the label, false takes it off."
+        }
+      },
+      "required": [
+        "label",
+        "on"
+      ],
+      "description": "Add or take off a Studio project label."
+    },
+    "ArchiveProjectInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "restore": {
+          "type": "boolean",
+          "default": false,
+          "description": "true brings an archived project back to Projects."
+        }
+      }
+    },
+    "LabelProjectInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "enum": [
+            "test"
+          ],
+          "description": "A Studio project label. test marks a trial or rehearsal project.",
+          "default": "test"
+        },
+        "on": {
+          "type": "boolean",
+          "default": true,
+          "description": "false takes the label off."
+        }
+      }
     }
   }
 }

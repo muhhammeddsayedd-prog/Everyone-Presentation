@@ -39691,6 +39691,17 @@
             "minimum": 1,
             "maximum": 100,
             "default": 25
+          },
+          "label": {
+            "type": "string",
+            "enum": [
+              "test"
+            ],
+            "description": "m68: only projects with this label."
+          },
+          "project_id": {
+            "$ref": "#/$defs/Id",
+            "description": "m68: that one project's folder, archived or not (view, scope and group_id are ignored)."
           }
         },
         "required": [],
@@ -39941,6 +39952,18 @@
                   "$ref": "#/$defs/Id"
                 },
                 "description": "Series whose title matches q (empty without a search)."
+              },
+              "labels": {
+                "type": "array",
+                "maxItems": 1,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "test"
+                  ],
+                  "description": "A Studio project label. test marks a trial or rehearsal project."
+                },
+                "description": "Studio labels of the project (m68). Never changes the central project."
               }
             },
             "required": [
@@ -39957,7 +39980,8 @@
               "workspace_updated_at",
               "presentations",
               "presentation_count",
-              "matched_presentation_ids"
+              "matched_presentation_ids",
+              "labels"
             ],
             "description": "A project as a folder: the canonical project plus its team-wide folder display and its saved presentations."
           },
@@ -40405,6 +40429,18 @@
                   "$ref": "#/$defs/Id"
                 },
                 "description": "Series whose title matches q (empty without a search)."
+              },
+              "labels": {
+                "type": "array",
+                "maxItems": 1,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "test"
+                  ],
+                  "description": "A Studio project label. test marks a trial or rehearsal project."
+                },
+                "description": "Studio labels of the project (m68). Never changes the central project."
               }
             },
             "required": [
@@ -40421,7 +40457,8 @@
               "workspace_updated_at",
               "presentations",
               "presentation_count",
-              "matched_presentation_ids"
+              "matched_presentation_ids",
+              "labels"
             ],
             "description": "A project as a folder: the canonical project plus its team-wide folder display and its saved presentations."
           },
@@ -47060,7 +47097,7 @@
       "name": "find_project",
       "title": "Find a project",
       "toolset": "journey",
-      "description": "Find projects by name or client (newest first). Use first when the person names a project; then call project_status with its project_id.",
+      "description": "Find projects by name or client. Archived projects (archived on the Projects page or with archive_project) are left out unless archived: true; label: test lists only projects labelled test. Use first when the person names a project; then call project_status with its project_id. Each project says whether it is archived and its labels.",
       "operationId": "find_project",
       "http": {
         "method": "GET",
@@ -47081,6 +47118,18 @@
             "minimum": 1,
             "maximum": 25,
             "default": 10
+          },
+          "archived": {
+            "type": "boolean",
+            "default": false,
+            "description": "true lists archived projects (to restore one with archive_project) instead of active ones."
+          },
+          "label": {
+            "type": "string",
+            "enum": [
+              "test"
+            ],
+            "description": "Only projects with this label (test)."
           }
         },
         "required": [],
@@ -47202,7 +47251,7 @@
       "name": "project_status",
       "title": "Project status",
       "toolset": "journey",
-      "description": "Where a project stands in one read: roles with their slots (slot_id, label, open, Main) and open questions from the brief, people per lane (Shortlist ⊇ Selection ⊇ Final), live client links with feedback counts, and running jobs, plus suggested next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable false means you may not manage links, not that there are none.",
+      "description": "Where a project stands in one read: roles with their slots (slot_id, label, open, Main) and open questions from the brief, people per lane (Shortlist ⊇ Selection ⊇ Final), live client links with feedback counts, and running jobs, plus suggested next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable false means you may not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled, waiting for input) and failed jobs of the last 24 hours are grouped by kind and reason.",
       "operationId": "project_status",
       "http": {
         "method": "GET",
@@ -47332,6 +47381,14 @@
                 "items": {
                   "type": "object"
                 }
+              },
+              "jobs": {
+                "type": "object",
+                "description": "Work in progress by state: queued, retrying (queued again after an error; note says \"retrying after <reason>\"), running, stalled (running with no word from the worker for 5 minutes) and waiting_for_input. Each job has job_id, kind, state, stage, progress, note."
+              },
+              "failed_last_24h": {
+                "type": "object",
+                "description": "Jobs that failed in the last 24 hours: total, by_kind (count and reasons with counts) and latest (up to 5, with reason, message and can_retry). complete is false when more than 500 failed jobs exist."
               }
             },
             "required": [
@@ -51152,6 +51209,768 @@
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_project_label",
+      "description": "Set a project label. Add (on: true) or take off (on: false) a Studio project label; the only label is test. Studio display only: the central project is not changed. Needs write access to the project. Returns the project folder with its labels.",
+      "operationId": "set_project_label",
+      "http": {
+        "method": "POST",
+        "path": "/projects/{project_id}/labels"
+      },
+      "capability": "projects.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "body": {
+            "$ref": "#/$defs/ProjectLabelChange"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "Reuse it to retry the same change safely."
+          }
+        },
+        "required": [
+          "project_id",
+          "body",
+          "idempotency_key"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "ProjectLabelChange": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "enum": [
+                  "test"
+                ],
+                "description": "A Studio project label. test marks a trial or rehearsal project."
+              },
+              "on": {
+                "type": "boolean",
+                "description": "true adds the label, false takes it off."
+              }
+            },
+            "required": [
+              "label",
+              "on"
+            ],
+            "description": "Add or take off a Studio project label."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/ProjectFolderItem"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "FolderColor": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "green",
+              "mint",
+              "sky",
+              "violet",
+              "rose",
+              "amber",
+              "ink"
+            ],
+            "description": "Folder palette key."
+          },
+          "FolderPresentation": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "title": {
+                "type": "string"
+              },
+              "output_type": {
+                "type": "string",
+                "enum": [
+                  "selection",
+                  "shortlist",
+                  "final"
+                ]
+              },
+              "latest_ready_version_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "latest_ready_version_no": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "output_type",
+              "latest_ready_version_id",
+              "latest_ready_version_no",
+              "updated_at"
+            ],
+            "description": "A saved presentation series shown as a paper in the folder."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "NullableText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ProjectFolderItem": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              },
+              "client_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "client_name": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "client_logo_asset_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "$ref": "#/$defs/RowVersion"
+              },
+              "client_row_version": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/RowVersion"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "casting_workspace_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "can_edit": {
+                "type": "boolean"
+              },
+              "presentation_type": {
+                "type": "string",
+                "enum": [
+                  "casting",
+                  "wardrobe",
+                  "art_direction",
+                  "storyboard",
+                  "vehicles_animals",
+                  "fitting",
+                  "pre_ppm",
+                  "ppm",
+                  "production_documents"
+                ]
+              },
+              "folder": {
+                "$ref": "#/$defs/ProjectFolderState"
+              },
+              "workspace_updated_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When the casting workspace last changed (null without a workspace)."
+              },
+              "presentations": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "$ref": "#/$defs/FolderPresentation"
+                },
+                "description": "The papers: up to six saved presentation series of the casting workspace, search matches first, then newest."
+              },
+              "presentation_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "matched_presentation_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Id"
+                },
+                "description": "Series whose title matches q (empty without a search)."
+              },
+              "labels": {
+                "type": "array",
+                "maxItems": 1,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "test"
+                  ],
+                  "description": "A Studio project label. test marks a trial or rehearsal project."
+                },
+                "description": "Studio labels of the project (m68). Never changes the central project."
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "client_id",
+              "client_name",
+              "client_logo_asset_id",
+              "row_version",
+              "client_row_version",
+              "casting_workspace_id",
+              "can_edit",
+              "folder",
+              "workspace_updated_at",
+              "presentations",
+              "presentation_count",
+              "matched_presentation_ids",
+              "labels"
+            ],
+            "description": "A project as a folder: the canonical project plus its team-wide folder display and its saved presentations."
+          },
+          "ProjectFolderState": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "color_key": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/FolderColor"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "null = default look."
+              },
+              "pinned": {
+                "type": "boolean"
+              },
+              "pinned_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "archived": {
+                "type": "boolean",
+                "description": "Archived in Studio (restorable); the canonical project is unchanged."
+              },
+              "archived_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "group_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Group folder; null = top level."
+              },
+              "sort_key": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "0 before the first save; send it with the next folder change."
+              }
+            },
+            "required": [
+              "color_key",
+              "pinned",
+              "pinned_at",
+              "archived",
+              "archived_at",
+              "group_id",
+              "sort_key",
+              "row_version"
+            ],
+            "description": "Team-wide display of a project on the Projects page."
+          },
+          "RowVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optimistic version from the last read of the mutated resource; stale write returns 409."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "archive_project",
+      "title": "Archive a project",
+      "toolset": "journey",
+      "description": "Archive a project: it leaves the Projects page and find_project for everyone, with its casting and presentations kept (the shared central project is never deleted or changed). restore: true brings it back. Needs edit access to the project; when refused, the error says who can do it.",
+      "operationId": "archive_project",
+      "http": {
+        "method": "POST",
+        "path": "/projects/{project_id}/archive"
+      },
+      "capability": "projects.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "body": {
+            "$ref": "#/$defs/ArchiveProjectInput"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "Reuse it to retry the same change safely."
+          }
+        },
+        "required": [
+          "project_id",
+          "body",
+          "idempotency_key"
+        ],
+        "$defs": {
+          "ArchiveProjectInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "restore": {
+                "type": "boolean",
+                "default": false,
+                "description": "true brings an archived project back to Projects."
+              }
+            }
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/JourneyWriteResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "JourneyWriteResult": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "summary",
+              "next_actions"
+            ],
+            "properties": {
+              "summary": {
+                "type": "string"
+              },
+              "next_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NextAction"
+                }
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "description": "What changed, in words, plus ready-to-send next steps. status needs_confirmation means nothing destructive was applied yet."
+          },
+          "NextAction": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "arguments",
+              "why"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "object"
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "description": "A suggested next call. Arguments are ready to send; add text or keys the why mentions."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "label_project",
+      "title": "Label a project as test",
+      "toolset": "journey",
+      "description": "Mark a project as a test (trial or rehearsal) run, or take the label off with on: false. find_project with label: test lists them, for example to archive old test runs. Needs edit access to the project.",
+      "operationId": "label_project",
+      "http": {
+        "method": "POST",
+        "path": "/projects/{project_id}/label-changes"
+      },
+      "capability": "projects.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "body": {
+            "$ref": "#/$defs/LabelProjectInput"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "Reuse it to retry the same change safely."
+          }
+        },
+        "required": [
+          "project_id",
+          "body",
+          "idempotency_key"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "LabelProjectInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "enum": [
+                  "test"
+                ],
+                "description": "A Studio project label. test marks a trial or rehearsal project.",
+                "default": "test"
+              },
+              "on": {
+                "type": "boolean",
+                "default": true,
+                "description": "false takes the label off."
+              }
+            }
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/JourneyWriteResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "JourneyWriteResult": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "summary",
+              "next_actions"
+            ],
+            "properties": {
+              "summary": {
+                "type": "string"
+              },
+              "next_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NextAction"
+                }
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "description": "What changed, in words, plus ready-to-send next steps. status needs_confirmation means nothing destructive was applied yet."
+          },
+          "NextAction": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "arguments",
+              "why"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "object"
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "description": "A suggested next call. Arguments are ready to send; add text or keys the why mentions."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
         "openWorldHint": false
       }
     }

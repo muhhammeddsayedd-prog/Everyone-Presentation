@@ -11,7 +11,9 @@ import type { ProjectDensity } from './project-view-prefs';
 import { useProjectTeam } from './project-teams';
 
 export function folderStatus(item: FolderItem): string {
-  return plannedPresentation(item.presentation_type) ? 'Planned module' : item.casting_workspace_id ? 'Casting in progress' : 'Casting not started';
+  const status = plannedPresentation(item.presentation_type) ? 'Planned module' : item.casting_workspace_id ? 'Casting in progress' : 'Casting not started';
+  // m68: a test run says so first, so it is never mistaken for client work.
+  return (item.labels ?? []).includes('test') ? `Test · ${status}` : status;
 }
 export function folderColor(item: FolderItem, newest: boolean): FolderColor { return item.folder.color_key ?? (newest ? 'green' : 'neutral'); }
 export function paperCount(count: number) { return count ? `${count} ${count === 1 ? 'presentation' : 'presentations'}` : 'No presentations yet'; }
