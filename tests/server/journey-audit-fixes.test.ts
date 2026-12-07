@@ -47,36 +47,27 @@ function castingHandlers(state: { assignments: Record<string, unknown>[]; slots:
     list_assignments: () => state.assignments,
     list_workspace_candidates: () => [{ id: 'wc1', candidate_id: 'c1', row_version: 1 }, { id: 'wc2', candidate_id: 'c2', row_version: 1 }],
     list_slots: () => state.slots,
-    list_roles: () => [{ id: 'r1', archived: false }],
-    set_slot_main: input => {
-      const body = input.body as { assignment_id: string | null };
-      for (const row of state.assignments) if (row.slot_id === input.slot_id && row.position === 'main') row.position = 'backup';
-      if (body.assignment_id) { const row = state.assignments.find(item => item.id === body.assignment_id)!; row.position = 'main'; }
-      return {};
+    // Cycle 14: a slot is written by one bulk call; the Main rules (demote before promote, Option after clearing) are in m66.
+    cast_slot_bulk: input => {
+      const body = input.body as { slot_id: string; people: { candidate_id: string; position?: string }[] };
+      return { slot: { id: body.slot_id, role_id: 'r1', label: 'Slot', sort_order: 0, row_version: 2, archived: false }, changed: true,
+        people: body.people.map((person, index) => ({ index, candidate_id: person.candidate_id, workspace_candidate_id: `wc-${person.candidate_id}`, assignment_id: `a-${index}`, outcome: 'updated', added_to_presentation: false })),
+        removed_assignment_ids: [], demoted_assignment_ids: [], assignments: [] };
     },
-    update_assignment: input => { const row = state.assignments.find(item => item.id === input.assignment_id)!; Object.assign(row, input.body, { row_version: Number(row.row_version) + 1 }); return row; },
-    create_assignment: input => { const body = input.body as Record<string, unknown>;
-      state.assignments.push({ id: `a${state.assignments.length + 1}`, slot_id: body.slot_id, workspace_candidate_id: body.workspace_candidate_id, position: 'option', shortlist_included: body.shortlist_included, row_version: 1 }); return {}; },
     get_workspace_summary: () => ({ assignment_count: { shortlist: state.assignments.length, selection: 0, final: 0 } }),
   };
 }
 
-test('A3 cast_people demotes a Main through the slot Main operation (Backup directly, Option after clearing)', async () => {
+test('A3 cast_people sends a new position for the Main to the slot bulk operation (which demotes through the Main rule) in one call', async () => {
   const state = { slots: [{ id: 's1', role_id: 'r1', label: 'Mother 1', row_version: 7, archived: false }],
     assignments: [{ id: 'a1', slot_id: 's1', workspace_candidate_id: 'wc1', position: 'main', shortlist_included: true, row_version: 3 }] as Record<string, unknown>[] };
-  const toBackup = fake(castingHandlers(state));
-  const backup = await castPeople(toBackup.ctx, W, { moves: [{ candidate_id: 'c1', slot_id: 's1', role_id: 'r1', position: 'backup' }] }, KEY);
-  assert.equal(backup.results[0].status, 'placed');
-  assert.deepEqual(toBackup.find('set_slot_main')[0].input.body, { assignment_id: null, expected_slot_row_version: 7, replacement_behavior: 'move_previous_to_backup' });
-  assert.equal(toBackup.find('update_assignment').length, 0, 'clearing the Main already makes them Backup');
-  assert.equal(state.assignments[0].position, 'backup');
-
-  state.assignments[0].position = 'main';
-  const toOption = fake(castingHandlers(state));
-  await castPeople(toOption.ctx, W, { moves: [{ candidate_id: 'c1', slot_id: 's1', role_id: 'r1', position: 'option' }] }, 'audit-fixes-key-option-0001');
-  assert.deepEqual(toOption.names().filter(name => ['set_slot_main', 'update_assignment'].includes(name)), ['set_slot_main', 'update_assignment']);
-  assert.equal((toOption.find('update_assignment')[0].input.body as { position: string }).position, 'option');
-  assert.equal(state.assignments[0].position, 'option');
+  for (const position of ['backup', 'option']) {
+    const run = fake(castingHandlers(state));
+    const result = await castPeople(run.ctx, W, { moves: [{ candidate_id: 'c1', slot_id: 's1', role_id: 'r1', position }] }, `audit-fixes-key-${position}-0001`);
+    assert.equal(result.results[0].status, 'placed');
+    assert.deepEqual(run.find('cast_slot_bulk').map(row => row.input.body), [{ slot_id: 's1', people: [{ candidate_id: 'c1', position }] }]);
+    assert.deepEqual(run.names().filter(name => ['set_slot_main', 'update_assignment', 'create_assignment'].includes(name)), []);
+  }
 });
 
 test('A3 cast_people refuses Option in Final and fills an empty slot before stacking people on the first one', async () => {

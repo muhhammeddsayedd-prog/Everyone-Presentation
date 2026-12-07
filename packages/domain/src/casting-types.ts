@@ -1,6 +1,7 @@
 import type { Actor, MutationContext, Page, Workspace } from './types.ts';
 import type { Role, Slot, WorkingSlot } from './specs-types.ts';
 import type { ReorderWorkspace } from './role-order.ts';
+import type { AssignmentNotesBulk, AssignmentNotesBulkResult, CastSlotBulk, CastSlotBulkResult } from './casting-bulk.ts';
 
 export type AssignmentPosition = 'option' | 'main' | 'backup';
 export type CastingOutput = 'selection' | 'shortlist' | 'final';
@@ -63,6 +64,10 @@ export interface CastingAssignmentOperations {
   setSlotMain(actor: Actor, slotId: string, input: SetSlotMain, context: CastingMutationContext): Promise<SetSlotMainResult>;
   undoSlotMain(actor: Actor, slotId: string, input: MainUndo, context: CastingMutationContext): Promise<SetSlotMainResult>;
   removeAssignment(actor: Actor, assignmentId: string, input: AssignmentRemove, context: CastingMutationContext): Promise<AssignmentRemovalResult>;
+  /** m66: a whole slot (up to 50 people) in one transaction; optional so older compositions still type-check. */
+  castSlotBulk?(actor: Actor, workspaceId: string, input: CastSlotBulk, context: CastingMutationContext): Promise<CastSlotBulkResult>;
+  /** m66: presentation and internal notes for up to 200 casting choices in one transaction. */
+  setAssignmentNotesBulk?(actor: Actor, workspaceId: string, input: AssignmentNotesBulk, context: CastingMutationContext): Promise<AssignmentNotesBulkResult>;
 }
 export interface CastingOperations extends CastingAssignmentOperations {
   reorderWorkspace(actor: Actor, workspaceId: string, input: ReorderWorkspace, context: CastingMutationContext): Promise<Workspace>;

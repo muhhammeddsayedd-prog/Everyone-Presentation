@@ -18199,8 +18199,9 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AddPersonInput'
-      description: 'Add a person by hand: creates them with the given facts (never invent values), sets profile values, adds them to the presentation
-        and, with role_id or slot_id, places them. If they do not meet the role requirements it answers needs_confirmation.'
+      description: 'Add a person by hand: creates them with the given facts (never invent values), sets profile values and adds them to the presentation.
+        With role_id or slot_id they are also placed there (on the Shortlist) in the same step. If they do not meet the role requirements it answers
+        needs_confirmation.'
   /cast-people/{candidate_id}:
     get:
       operationId: view_person
@@ -18890,8 +18891,8 @@ paths:
       description: 'Place people in roles and lanes in one batch (Shortlist ⊇ Selection ⊇ Final). Each move puts a person in a role or, better,
         a slot (slot ids are in project_status) with a lane and a position: shortlist keeps them on the Shortlist only (it unpicks them from Selection
         and Final), selection picks them, final picks them as Main or Backup (Option is refused). Main replaces the slot''s Main, who becomes
-        Backup; Backup or Option for the current Main clears the Main first. remove: true with assignment_id takes a casting choice out (ask first).
-        Answers the new lane counts.'
+        Backup. remove: true with assignment_id takes a casting choice out (ask first). The moves are written slot by slot, one transaction per
+        slot; for a whole role or slot with notes, cast_slot is simpler. Answers the new lane counts.'
   /workspaces/{workspace_id}/picture:
     put:
       operationId: set_picture
@@ -19833,6 +19834,387 @@ paths:
               $ref: '#/components/schemas/DisplayPreferencesPatch'
       description: 'Set the acting user''s own colour theme to dark or light. Own preferences only; send the row_version you read (0 before the
         first save). Display only: it changes nothing anyone can see or do.'
+  /workspaces/{workspace_id}/assignment-batches:
+    post:
+      operationId: cast_slot_bulk
+      summary: Cast a whole slot
+      tags:
+      - workspaces
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CastSlotBulkResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.write AND cast.read
+      x-mcp-exposed: true
+      x-shared-service-operation: castSlotBulk
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CastSlotBulk'
+      description: 'A whole slot in one transaction: up to 50 people with position, lane, order and notes. People not yet in the presentation
+        are added. One Main per slot (a new Main moves the previous one to Backup), one casting choice per person per slot. replace=true or remove_assignment_ids
+        take casting choices out. Role requirements are checked for every new person first; those who do not fit are named and nothing changes.
+        The same Idempotency-Key and body returns the first result.'
+  /workspaces/{workspace_id}/assignment-notes:
+    post:
+      operationId: set_assignment_notes_bulk
+      summary: Set notes on many casting choices
+      tags:
+      - workspaces
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/AssignmentNotesBulkResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.write
+      x-mcp-exposed: true
+      x-shared-service-operation: setAssignmentNotesBulk
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignmentNotesBulk'
+      description: 'Presentation and internal notes for up to 200 casting choices of one presentation, in one transaction: all are saved or none
+        is.'
+  /workspaces/{workspace_id}/slot-casting:
+    post:
+      operationId: cast_slot
+      summary: Cast a whole slot
+      tags:
+      - journey
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/JourneyWriteResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.write AND cast.read
+      x-mcp-exposed: true
+      x-shared-service-operation: castSlot
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CastSlotBulk'
+      description: 'Fill or update a whole slot (or a role, whose slot is chosen for you) in ONE call: up to 50 people, each with position (main,
+        backup, option), lane (shortlist, selection, final), order and notes. People not yet in the presentation are added. It all applies or
+        nothing does, and repeating it with the same idempotency_key is safe. Prefer this over cast_people for more than a few people in one role.
+        replace: true takes out everyone in the slot you did not list (ask first). If some people do not fit the role requirements it changes
+        nothing and answers needs_confirmation naming them.'
+  /workspaces/{workspace_id}/notes:
+    post:
+      operationId: set_notes
+      summary: Set notes
+      tags:
+      - journey
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/JourneyWriteResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.write
+      x-mcp-exposed: true
+      x-shared-service-operation: setNotes
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignmentNotesBulk'
+      description: 'Notes for many people at once: up to 200 casting choices (assignment_id, from cast_slot, cast_people or project_status) with
+        presentation_notes (on the slide) and/or internal_notes (team only). null clears a note. All are saved in one go or none is.'
 components:
   securitySchemes:
     InternalBearer:
@@ -22844,8 +23226,8 @@ components:
       additionalProperties: false
       properties:
         last_attempt_error:
-          description: 'Cycle 13 (m60): the error of the previous attempt of a job that retried or failed (codes only); null when none was kept. Absent
-            for earlier clients.'
+          description: 'Cycle 13 (m60): the error of the previous attempt of a job that retried or failed (codes only); null when none was kept.
+            Absent for earlier clients.'
           anyOf:
           - type: object
             additionalProperties: false
@@ -30911,4 +31293,207 @@ components:
       - row_version
       - theme
       description: Set the acting user's own colour theme.
+    CastSlotPerson:
+      type: object
+      additionalProperties: false
+      properties:
+        candidate_id:
+          $ref: '#/components/schemas/Id'
+          description: The person in the library. Someone not yet in the presentation is added to it.
+        workspace_candidate_id:
+          $ref: '#/components/schemas/Id'
+          description: 'Instead of candidate_id: the person in this presentation.'
+        position:
+          type: string
+          enum:
+          - option
+          - main
+          - backup
+          description: At most one main per slot; a new Main moves the previous Main to Backup. Leave out to keep it (new people start as option,
+            or backup in Final).
+        lane:
+          type: string
+          enum:
+          - shortlist
+          - selection
+          - final
+          description: shortlist only, selection (picked) or final (picked as Main or Backup). Leave out to keep it (new people start on the Shortlist).
+        sort_order:
+          type: integer
+          minimum: 0
+          description: Order in the slot (0 first). Leave out to keep it; new people go last.
+        presentation_notes:
+          anyOf:
+          - type: string
+            maxLength: 65536
+          - type: 'null'
+          description: 'Note shown on the slide: trimmed; blank or null clears it. Leave out to keep it.'
+        internal_notes:
+          anyOf:
+          - type: string
+            maxLength: 65536
+          - type: 'null'
+          description: 'Private team note, never shown to the client: trimmed; blank or null clears it. Leave out to keep it.'
+        override_requirements:
+          type: boolean
+          description: 'Only after the person agreed: place them although they do not fit the role requirements.'
+        row_version:
+          type: integer
+          minimum: 1
+          description: 'Optional: their casting choice''s row_version you read; a newer one refuses with STALE_RESOURCE_VERSION.'
+      description: One person in a slot. Give candidate_id or workspace_candidate_id.
+    CastSlotBulk:
+      type: object
+      additionalProperties: false
+      properties:
+        slot_id:
+          $ref: '#/components/schemas/Id'
+          description: The slot (slot ids are in project_status).
+        role_id:
+          $ref: '#/components/schemas/Id'
+          description: 'Instead of slot_id: the role. Its slot is chosen: where these people already are, then a slot without a Main when a Main
+            is asked, then an empty slot, then the first slot.'
+        people:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/CastSlotPerson'
+          description: Up to 50 people, each listed once.
+        lane:
+          type: string
+          enum:
+          - shortlist
+          - selection
+          - final
+          description: Lane for every listed person who has no lane of their own.
+        replace:
+          type: boolean
+          default: false
+          description: 'true: take out every casting choice in this slot that is not listed (ask first). People stay in the library and the presentation.'
+        remove_assignment_ids:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/Id'
+          description: Casting choices in this slot to take out (ask first).
+        expected_slot_row_version:
+          type: integer
+          minimum: 1
+          description: 'Optional: the slot row_version you read; a newer one refuses with STALE_RESOURCE_VERSION.'
+      description: 'A whole slot in one transaction: it all applies or nothing does.'
+    CastSlotOutcome:
+      type: object
+      additionalProperties: false
+      properties:
+        index:
+          type: integer
+          minimum: 0
+        candidate_id:
+          $ref: '#/components/schemas/Id'
+        workspace_candidate_id:
+          $ref: '#/components/schemas/Id'
+        assignment_id:
+          $ref: '#/components/schemas/Id'
+        outcome:
+          type: string
+          enum:
+          - created
+          - updated
+          - unchanged
+        added_to_presentation:
+          type: boolean
+      required:
+      - index
+      - candidate_id
+      - workspace_candidate_id
+      - assignment_id
+      - outcome
+      - added_to_presentation
+    CastSlotBulkResult:
+      type: object
+      additionalProperties: false
+      properties:
+        slot:
+          $ref: '#/components/schemas/Slot'
+        changed:
+          type: boolean
+        people:
+          type: array
+          items:
+            $ref: '#/components/schemas/CastSlotOutcome'
+        removed_assignment_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+        demoted_assignment_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+        assignments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Assignment'
+          description: Every active casting choice in the slot now, in order.
+      required:
+      - slot
+      - changed
+      - people
+      - removed_assignment_ids
+      - demoted_assignment_ids
+      - assignments
+      description: 'The slot after the change: what happened to each listed person (by index), who was taken out or moved to Backup.'
+    AssignmentNote:
+      type: object
+      additionalProperties: false
+      properties:
+        assignment_id:
+          $ref: '#/components/schemas/Id'
+        row_version:
+          type: integer
+          minimum: 1
+          description: 'Optional: the row_version you read.'
+        presentation_notes:
+          anyOf:
+          - type: string
+            maxLength: 65536
+          - type: 'null'
+          description: 'Note shown on the slide: trimmed; blank or null clears it. Leave out to keep it.'
+        internal_notes:
+          anyOf:
+          - type: string
+            maxLength: 65536
+          - type: 'null'
+          description: 'Private team note, never shown to the client: trimmed; blank or null clears it. Leave out to keep it.'
+      required:
+      - assignment_id
+      description: 'Notes for one casting choice: give presentation_notes, internal_notes or both.'
+    AssignmentNotesBulk:
+      type: object
+      additionalProperties: false
+      properties:
+        notes:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/AssignmentNote'
+      required:
+      - notes
+    AssignmentNotesBulkResult:
+      type: object
+      additionalProperties: false
+      properties:
+        workspace_id:
+          $ref: '#/components/schemas/Id'
+        changed_count:
+          type: integer
+          minimum: 0
+        assignments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Assignment'
+      required:
+      - workspace_id
+      - changed_count
+      - assignments
 x-contract-status: implementation specification; verify with generated routes and contract tests

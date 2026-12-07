@@ -36,6 +36,12 @@ export const INPUT_OVERRIDES: Record<string, Record<string, unknown>> = {
   set_my_profile_photo: { body: { row_version: 1, image_base64: PNG_1X1 } },
   undo_slot_main: { body: { undo_event_id: OTHER_ID, slot_id: ID, expected_slot_row_version: 1, restore_assignment_positions: [{ assignment_id: OTHER_ID, position: 'main' }] } },
   update_comment: { body: { row_version: 1, body: 'Thanks, noted.' } },
+  // Bulk casting (cycle 14, m66). cast_people checks every move before its first read.
+  cast_people: { workspace_id: ID, body: { moves: [{ candidate_id: ID, slot_id: OTHER_ID, lane: 'selection' }] }, idempotency_key: 'k'.repeat(20) },
+  cast_slot_bulk: { body: { slot_id: OTHER_ID, people: [{ candidate_id: ID, position: 'main', presentation_notes: 'Note' }] } },
+  set_assignment_notes_bulk: { body: { notes: [{ assignment_id: OTHER_ID, presentation_notes: 'Note' }] } },
+  cast_slot: { workspace_id: ID, body: { slot_id: OTHER_ID, people: [{ candidate_id: ID, position: 'main' }] }, idempotency_key: 'k'.repeat(20) },
+  set_notes: { workspace_id: ID, body: { notes: [{ assignment_id: OTHER_ID, internal_notes: 'Team note' }] }, idempotency_key: 'k'.repeat(20) },
   update_assignment: { body: { row_version: 1, position: 'backup' } },
   create_upload_session: { body: { purpose: 'specs', workspace_id: ID, filename: 'brief.pdf', mime_type: 'application/pdf', size_bytes: 1000 } },
   resolve_duplicate: { body: { row_version: 1, action: 'keep_new' } },

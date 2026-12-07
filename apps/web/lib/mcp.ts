@@ -65,7 +65,9 @@ const IMPLEMENTED = new Set(['get_capabilities','list_projects','list_clients','
   'get_candidate_profile','update_candidate_profile','list_candidate_profile_fields',
   'list_workspace_candidates','add_workspace_candidate','update_workspace_candidate','remove_workspace_candidate',
   'list_workspace_uploads','suggest_media_repairs','apply_media_repairs','get_candidate_role_fits','get_cast_filter_options']);
-const CASTING_TOOLS = new Set(['list_assignments','create_assignment','update_assignment','set_slot_main','undo_slot_main','remove_assignment']);
+const CASTING_TOOLS = new Set(['list_assignments','create_assignment','update_assignment','set_slot_main','undo_slot_main','remove_assignment',
+  // Bulk casting (cycle 14, m66).
+  'cast_slot_bulk','set_assignment_notes_bulk']);
 const REVIEW_TOOLS = new Set(['list_presentation_series','create_presentation_series','get_presentation_series','update_presentation_series','get_workspace_review','create_ai_suggestion','get_ai_suggestion','request_workspace_review_fit','request_portrait_framing','get_casting_retirement','undo_casting_retirement']);
 // package_presentation stays an in-app HTTP route (Download dialog); MCP clients get the export operation instead.
 const PRESENTATION_TOOLS = new Set(['list_versions', 'generate_version', 'get_version', 'download_version_pdf', 'download_version_pptx', 'play_version_media']);
@@ -97,7 +99,9 @@ export const JOURNEY_TOOLS = new Set(['find_project', 'project_status', 'find_pe
   // Journey writes (phase 4).
   'start_presentation', 'adjust_roles', 'add_person', 'cast_people', 'set_picture', 'organise_slides', 'share_with_client', 'invite_people', 'reply_to_client',
   // Files and export (phase 5).
-  'export', 'check_export', 'bring_in_file']);
+  'export', 'check_export', 'bring_in_file',
+  // Bulk casting (cycle 14).
+  'cast_slot', 'set_notes']);
 const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || JOURNEY_TOOLS.has(tool.name) || HOME_TOOLS.has(tool.name) || USER_PROFILE_TOOLS.has(tool.name) || PREFERENCE_TOOLS.has(tool.name) || TEAM_TOOLS.has(tool.name) || COPY_TOOLS.has(tool.name) || MEMBER_TOOLS.has(tool.name) || FOLDER_TOOLS.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
 const ajv = new Ajv2020({ allErrors: true, strict: false }); addFormats(ajv);
 // Compiled on first use: compiling every input schema at import slowed each cold start.

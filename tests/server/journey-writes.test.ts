@@ -79,8 +79,14 @@ test('add_person fills unknown facts with nulls, asks before overriding role req
   let refuse = true;
   const handlers: Record<string, Handler> = {
     create_candidate: () => ({ id: 'c9', possible_duplicate: true, facts: { name: 'Omar' } }),
-    list_slots: () => [{ id: 'sl1', label: 'Son 1', archived: false }],
-    add_workspace_candidate: input => { if (refuse && !(input.body as { override_requirements?: boolean }).override_requirements) throw new DomainError('ROLE_REQUIREMENTS_NOT_MET', 'no', 409); return { id: 'p9' }; },
+    // Cycle 14: with a role the person is added and placed by one bulk casting call.
+    cast_slot_bulk: input => {
+      const body = input.body as { people: { override_requirements?: boolean }[] };
+      if (refuse && !body.people[0].override_requirements) throw new DomainError('ROLE_REQUIREMENTS_NOT_MET', 'no', 409, { people: [0] });
+      return { slot: { id: 'sl1', role_id: 'r2', label: 'Son 1', sort_order: 0, row_version: 2, archived: false }, changed: true,
+        people: [{ index: 0, candidate_id: 'c9', workspace_candidate_id: 'p9', assignment_id: 'a9', outcome: 'created', added_to_presentation: true }],
+        removed_assignment_ids: [], demoted_assignment_ids: [], assignments: [] };
+    },
   };
   const first = fake(handlers);
   const asked = await addPerson(first.ctx, W, { facts: { name: 'Omar', city: 'Giza' }, role_id: 'r2' }, KEY);
@@ -90,30 +96,29 @@ test('add_person fills unknown facts with nulls, asks before overriding role req
   const second = fake(handlers);
   const added = await addPerson(second.ctx, W, { facts: { name: 'Omar' }, role_id: 'r2', override_requirements: true }, KEY);
   assert.equal(added.status, 'added'); assert.equal((added.next_actions[0].arguments as Record<string, unknown>).name, 'list_duplicate_matches');
+  assert.equal(added.assignment_id, 'a9');
   refuse = false;
   await assert.rejects(addPerson(second.ctx, W, { facts: {} }, KEY), { code: 'VALIDATION_FAILED' });
 });
 
-test('cast_people adds a library person to the project, places them in the Selection as Main, and removes a choice', async () => {
+test('cast_people adds a library person to the project, places them in the Selection as Main, and removes a choice, in one slot call', async () => {
   const pool = [{ id: 'p1', candidate_id: 'c1', row_version: 1 }];
-  const assignments: { id: string; slot_id: string; workspace_candidate_id: string; position: string; shortlist_included: boolean; row_version: number }[] = [
-    { id: 'old', slot_id: 'sl1', workspace_candidate_id: 'p1', position: 'option', shortlist_included: false, row_version: 2 }];
+  const assignments = [{ id: 'old', slot_id: 'sl1', workspace_candidate_id: 'p1', position: 'option', shortlist_included: false, row_version: 2 }];
   const handlers: Record<string, Handler> = {
     list_assignments: () => assignments, list_workspace_candidates: () => pool,
-    add_workspace_candidate: input => { pool.push({ id: 'p2', candidate_id: (input.body as { candidate_id: string }).candidate_id, row_version: 1 }); return { id: 'p2' }; },
     list_slots: () => [{ id: 'sl1', role_id: 'r1', label: 'Son 1', row_version: 7, archived: false }],
-    create_assignment: input => { const b = input.body as { slot_id: string; workspace_candidate_id: string; shortlist_included: boolean };
-      assignments.push({ id: 'new', slot_id: b.slot_id, workspace_candidate_id: b.workspace_candidate_id, position: 'option', shortlist_included: b.shortlist_included, row_version: 1 }); return {}; },
-    set_slot_main: () => ({}), remove_assignment: () => ({}),
+    cast_slot_bulk: () => ({ slot: { id: 'sl1', role_id: 'r1', label: 'Son 1', sort_order: 0, row_version: 8, archived: false }, changed: true,
+      people: [{ index: 0, candidate_id: 'c2', workspace_candidate_id: 'p2', assignment_id: 'new', outcome: 'created', added_to_presentation: true }],
+      removed_assignment_ids: ['old'], demoted_assignment_ids: [],
+      assignments: [{ id: 'new', slot_id: 'sl1', workspace_candidate_id: 'p2', position: 'main', shortlist_included: true, row_version: 1 }] }),
     get_workspace_summary: () => ({ assignment_count: { shortlist: 2, selection: 1, final: 1 } }),
   };
   const { ctx, calls } = fake(handlers);
   const result = await castPeople(ctx, W, { moves: [{ candidate_id: 'c2', role_id: 'r1', lane: 'selection', position: 'main' }, { remove: true, assignment_id: 'old' }] }, KEY);
-  const create = calls.find(row => row.name === 'create_assignment')!.input.body as Record<string, unknown>;
-  assert.equal(create.shortlist_included, true); assert.equal(create.expected_slot_row_version, 7);
-  assert.deepEqual(calls.find(row => row.name === 'set_slot_main')!.input.body, { assignment_id: 'new', expected_slot_row_version: 7, replacement_behavior: 'move_previous_to_backup' });
-  assert.deepEqual(calls.find(row => row.name === 'remove_assignment')!.input.body, { row_version: 2 });
+  assert.deepEqual(calls.find(row => row.name === 'cast_slot_bulk')!.input.body, { slot_id: 'sl1', people: [{ candidate_id: 'c2', lane: 'selection', position: 'main' }], remove_assignment_ids: ['old'] });
+  assert.deepEqual(calls.map(row => row.name).sort(), ['cast_slot_bulk', 'get_workspace_summary', 'list_assignments', 'list_slots', 'list_workspace_candidates']);
   assert.deepEqual(result.results.map(row => row.status), ['placed', 'removed']);
+  assert.equal(result.results[0].lane, 'final'); assert.equal(result.results[0].position, 'main');
   await assert.rejects(castPeople(ctx, W, { moves: [{ candidate_id: 'c2' }] }, KEY), { code: 'VALIDATION_FAILED' });
 });
 
