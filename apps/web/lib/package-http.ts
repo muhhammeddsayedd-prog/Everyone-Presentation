@@ -19,6 +19,13 @@ export interface PackageStatus {
   download: { content_url: string; filename: string; download_url?: string; expires_at?: string } | null;
   /** Blocked: what on the slides stops a file (overflowing text, a missing picture or video). */
   blocking: { code: string; message: string; entity_id: string | null }[];
+  /** Milliseconds per step of this call (review_ms, fit_ms, generate_ms, version_ms, sign_ms), for the export attempt record. */
+  timings?: Record<string, number>;
+}
+export interface PackageOptions {
+  /** A version this export already started: read its state only (no new review or generation while it renders). */
+  followVersionId?: string;
+  now?: () => number;
 }
 const FORMATS: DownloadFormat[] = ['pdf', 'pptx', 'keynote'];
 function parse(value: unknown): { format: DownloadFormat } {
@@ -29,11 +36,21 @@ function parse(value: unknown): { format: DownloadFormat } {
 }
 const contentUrl = (versionId: string, format: DownloadFormat) => `/api/v1/versions/${encodeURIComponent(versionId)}/${format === 'pdf' ? 'pdf' : 'pptx'}/content${format === 'keynote' ? '?variant=keynote' : ''}`;
 
-export async function packagePresentation(actor: Actor, seriesId: string, value: unknown, deps: PackageDeps, metadata: MutationContext & { idempotencyKey: string }): Promise<PackageStatus> {
+export async function packagePresentation(actor: Actor, seriesId: string, value: unknown, deps: PackageDeps, metadata: MutationContext & { idempotencyKey: string },
+  options: PackageOptions = {}): Promise<PackageStatus> {
   const { format } = parse(value); const context = { ...parseCastingMutationContext(metadata), idempotencyKey: metadata.idempotencyKey };
-  const series = await deps.review.getPresentationSeries(actor, seriesId);
-  const review = await deps.review.getWorkspaceReview(actor, series.workspace_id, { series_id: series.id });
-  const base = { format, series_id: series.id, version_id: null, version_no: null, job_id: null, download: null, blocking: [] } satisfies Partial<PackageStatus>;
+  const now = options.now ?? Date.now; const timings: Record<string, number> = {};
+  const timed = async <T,>(name: string, work: () => Promise<T>): Promise<T> => {
+    const started = now(); try { return await work(); } finally { timings[name] = (timings[name] ?? 0) + Math.max(0, Math.round(now() - started)); }
+  };
+  if (options.followVersionId) {
+    // The render this export started is still the answer: read its state, nothing is reviewed or captured again.
+    const version = await timed('version_ms', () => deps.presentation.getVersion(actor, options.followVersionId!));
+    if (version.series_id === seriesId) return { ...await versionState(actor, seriesId, version, version.generation_job_id, format, deps, timed), timings };
+  }
+  const series = await timed('series_ms', () => deps.review.getPresentationSeries(actor, seriesId));
+  const review = await timed('review_ms', () => deps.review.getWorkspaceReview(actor, series.workspace_id, { series_id: series.id }));
+  const base = { format, series_id: series.id, version_id: null, version_no: null, job_id: null, download: null, blocking: [], timings } satisfies Partial<PackageStatus>;
   // Things that stop a file: text that overflows its box, a picture or video that is missing. Layout measuring is ours to run.
   const blocking = review.issues.filter(issue => issue.severity === 'blocking' && !['FIT_MEASUREMENT_REQUIRED', 'FIT_MEASUREMENT_FAILED', 'LAYOUT_OVERFLOW'].includes(issue.code))
     .map(issue => ({ code: issue.code, message: issue.message, entity_id: issue.entity_id }));
@@ -43,19 +60,27 @@ export async function packagePresentation(actor: Actor, seriesId: string, value:
   if (blocking.length) return { ...base, state: 'blocked', blocking };
   if (!fitCurrent) {
     // Unmeasured, measured for older content, or a measurement that failed: measure (again). A failed job reports itself.
-    const fit = await deps.review.requestWorkspaceReviewFit(actor, series.workspace_id, { series_id: series.id, expected_input_fingerprint: review.input_fingerprint }, { ...context, idempotencyKey: `${context.idempotencyKey.slice(0, 190)}:fit` });
+    const fit = await timed('fit_ms', () => deps.review.requestWorkspaceReviewFit(actor, series.workspace_id, { series_id: series.id, expected_input_fingerprint: review.input_fingerprint }, { ...context, idempotencyKey: `${context.idempotencyKey.slice(0, 190)}:fit` }));
     return { ...base, state: 'measuring', job_id: fit.job_id };
   }
-  const accepted = await deps.presentation.generateVersion(actor, series.id, { expected_workspace_row_version: await deps.workspaceRowVersion(actor, series.workspace_id),
-    expected_draft_revision: review.draft_revision, expected_input_fingerprint: review.input_fingerprint }, context);
-  const version = await deps.presentation.getVersion(actor, accepted.resource_id);
-  if (version.status === 'failed') return { ...base, state: 'failed', version_id: version.id, version_no: version.version_no, job_id: accepted.job_id,
+  const rowVersion = await timed('workspace_ms', () => deps.workspaceRowVersion(actor, series.workspace_id));
+  const accepted = await timed('generate_ms', () => deps.presentation.generateVersion(actor, series.id, { expected_workspace_row_version: rowVersion,
+    expected_draft_revision: review.draft_revision, expected_input_fingerprint: review.input_fingerprint }, context));
+  const version = await timed('version_ms', () => deps.presentation.getVersion(actor, accepted.resource_id));
+  return { ...await versionState(actor, series.id, version, accepted.job_id, format, deps, timed), timings };
+}
+type Timed = <T>(name: string, work: () => Promise<T>) => Promise<T>;
+type Version = Awaited<ReturnType<PresentationOperations['getVersion']>>;
+/** Ready, rendering or failed, from the version itself; a ready PDF also gets its short-lived direct link (the version
+ * already read is passed on, so it is not read a second time). */
+async function versionState(actor: Actor, seriesId: string, version: Version, jobId: string | null, format: DownloadFormat, deps: PackageDeps, timed: Timed): Promise<PackageStatus> {
+  const base = { format, series_id: seriesId, version_id: version.id, version_no: version.version_no, job_id: jobId, download: null, blocking: [] } satisfies Partial<PackageStatus>;
+  if (version.status === 'failed') return { ...base, state: 'failed',
     blocking: [{ code: version.failure_code ?? 'PRESENTATION_FAILED', entity_id: null, message: 'The presentation could not be rendered. Try again; if it fails again, check the warnings on the slides.' }] };
-  if (version.status !== 'ready') return { ...base, state: 'rendering', version_id: version.id, version_no: version.version_no, job_id: accepted.job_id };
+  if (version.status !== 'ready') return { ...base, state: 'rendering' };
   const filename = downloadFilename(version.render_context.cover.project_name, version.render_context.cover.output_type, version.created_at, format);
-  const direct = format === 'pdf' ? await deps.presentation.downloadVersionPdf(actor, version.id) : null;
-  return { ...base, state: 'ready', version_id: version.id, version_no: version.version_no, job_id: accepted.job_id,
-    download: { content_url: contentUrl(version.id, format), filename, ...(direct ? { download_url: direct.download_url, expires_at: direct.expires_at } : {}) } };
+  const direct = format === 'pdf' ? await timed('sign_ms', () => deps.presentation.downloadVersionPdf(actor, version.id, version)) : null;
+  return { ...base, state: 'ready', download: { content_url: contentUrl(version.id, format), filename, ...(direct ? { download_url: direct.download_url, expires_at: direct.expires_at } : {}) } };
 }
 export async function handlePackageRequest(request: Request, s: string[], actor: Actor, deps: PackageDeps, metadata: MutationContext & { requestId: string }): Promise<Response> {
   if (!isPackageRoute(s) || request.method !== 'POST' || new URL(request.url).search) throw new DomainError('RESOURCE_NOT_FOUND', 'This presentation operation is unavailable.', 404);

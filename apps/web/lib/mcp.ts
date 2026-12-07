@@ -15,7 +15,7 @@ import { handleCastingRequest, isCastingRoute } from './casting-http';
 import { handleReviewRequest, isReviewRoute } from './review-http';
 import type { CastingOperations } from '@eps/domain';
 import type { ReviewOperations } from '@eps/domain';
-import type { PresentationOperations } from '@eps/domain';
+import type { ExportAttemptStart, ExportAttemptUpdate, PresentationOperations } from '@eps/domain';
 import { handlePresentationRequest, isPresentationRoute } from './presentation-http';
 import { handleReviewLinkRequest, isReviewLinkRoute } from './guest-http';
 import type { ReviewLinkOperations } from '@eps/domain';
@@ -371,11 +371,19 @@ export function journeyContext(actor: Actor, services: McpServices, clientType: 
       media: async id => (await services.studio.getMediaContent(actor, id)).bytes,
     },
     // The Download dialog's own packaging step, with this actor's permission check before it runs.
-    packageLane: async (seriesId, format, idempotencyKey) => {
+    packageLane: async (seriesId, format, idempotencyKey, options) => {
       if (!mcpCapabilityAllowed('presentations.generate', await capabilities())) throw new DomainError('CAPABILITY_REQUIRED', 'Your current delegation and business account do not permit exports.', 403, { capability: 'presentations.generate' });
       return packagePresentation(actor, seriesId, { format }, { review: required(services.review, 'Presentation review'), presentation: required(services.presentation, 'Presentations'),
-        workspaceRowVersion: async (who, workspaceId) => (await services.studio.getWorkspace(who, workspaceId)).row_version }, { requestId: randomUUID(), clientType, idempotencyKey });
+        workspaceRowVersion: async (who, workspaceId) => (await services.studio.getWorkspace(who, workspaceId)).row_version }, { requestId: randomUUID(), clientType, idempotencyKey }, options);
     },
+    // m65: export attempt records, when this composition's presentations service keeps them.
+    exportAttempts: (() => {
+      const presentation = services.presentation;
+      if (!presentation?.startExportAttempt || !presentation.updateExportAttempt || !presentation.listExportAttempts) return undefined;
+      return { start: (seriesId: string, input: ExportAttemptStart) => presentation.startExportAttempt!(actor, seriesId, { ...input, client_type: clientType }),
+        update: (attemptId: string, input: ExportAttemptUpdate) => presentation.updateExportAttempt!(actor, attemptId, input),
+        list: (workspaceId: string, options?: { series_id?: string; limit?: number }) => presentation.listExportAttempts!(actor, workspaceId, options) };
+    })(),
     appOrigin: (() => { try { return new URL(readRuntimeConfig().baseUrl).origin; } catch { return undefined; } })(),
     files: (() => {
       // One import shares one time budget inside the route's 180 s: the download from the link, then the transfer to storage.

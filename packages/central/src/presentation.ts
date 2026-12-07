@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError, type Actor } from '@eps/domain';
 import { downloadFilename } from '../../domain/src/download-filename.ts';
-import type { PresentationOperations } from '../../domain/src/presentation-types.ts';
+import type { ExportAttempt, PresentationOperations, PresentationVersion } from '../../domain/src/presentation-types.ts';
 import { parseGenerateVersion, parseVersionListOptions } from '../../domain/src/presentation.ts';
 import { parseCastingMutationContext } from '../../domain/src/casting.ts';
 import { verifyCentralUser } from './client.ts';
@@ -10,6 +10,13 @@ import { reviewJobDto } from './review-dto.ts';
 import { presentationRecord, presentationResponseInvalid, presentationVersionDto } from './presentation-dto.ts';
 import { createPresentationStorage, presentationAssetRead } from './presentation-storage.ts';
 import { versionTranscript } from './presentation-transcript.ts';
+/** m65 export attempt rows; any other shape is a contract break. */
+export function exportAttemptDto(value: unknown): ExportAttempt {
+  const row = value as Record<string, unknown> | null;
+  if (!row || typeof row !== 'object' || typeof row.id !== 'string' || typeof row.series_id !== 'string' || typeof row.stage !== 'string' || typeof row.status !== 'string'
+    || typeof row.started_at !== 'string' || !row.stage_ms || typeof row.stage_ms !== 'object') return presentationResponseInvalid();
+  return row as unknown as ExportAttempt;
+}
 export interface CentralPresentationOptions { storageOrigin: string; now?: () => number; downloadTimeoutMs?: number }
 function identifier(value: unknown): string {
   if (typeof value !== 'string' || !value || value.length > 200 || /[\\/\p{C}?#%]/u.test(value)) throw new DomainError('INVALID_REQUEST', 'Provide a bounded presentation identifier.', 400);
@@ -67,8 +74,8 @@ export async function createCentralPresentations(client: SupabaseClient, options
     // Template 1.4.0 portraits may be archive photos; they are read as fixed-version images like frames.
     if (result.asset.id !== id || result.asset.purpose !== expected && !(purpose === 'frame' && result.asset.purpose === 'candidate_photo')) presentationResponseInvalid(); return result;
   }
-  async function pdfAsset(actor: Actor, versionId: string) {
-    const version = await getVersion(actor, versionId);
+  async function pdfAsset(actor: Actor, versionId: string, known?: PresentationVersion) {
+    const version = known && known.id === versionId ? known : await getVersion(actor, versionId);
     if (version.status !== 'ready' || !version.pdf_asset_id) throw new DomainError('VERSION_NOT_READY', 'This fixed version is not ready to download.', 409);
     return { version, source: await asset(actor, version.id, version.pdf_asset_id, 'pdf'), filename: downloadFilename(version.render_context.cover.project_name, version.render_context.cover.output_type, version.created_at, 'pdf') };
   }
@@ -90,8 +97,8 @@ export async function createCentralPresentations(client: SupabaseClient, options
       const response = await rpc(actor, 'eps_generate_version', { p_series_id: id, p_input: input, p_idempotency_key: trace.idempotencyKey }, trace);
       try { return reviewJobDto(response); } catch { return presentationResponseInvalid(); }
     },
-    async downloadVersionPdf(actor, versionId) {
-      const { version, source, filename } = await pdfAsset(actor, versionId); const access = await storage.sign(source, filename);
+    async downloadVersionPdf(actor, versionId, known) {
+      acting(actor); const { version, source, filename } = await pdfAsset(actor, versionId, known); const access = await storage.sign(source, filename);
       return { version_id: version.id, download_url: access.url, expires_at: access.expires_at, filename, size_bytes: source.asset.size_bytes };
     },
     async playVersionMedia(actor, versionId, assetId) {
@@ -100,8 +107,9 @@ export async function createCentralPresentations(client: SupabaseClient, options
       const source = await asset(actor, version.id, id, 'video'); const transcript = versionTranscript(source.transcript, version.id, id); const access = await storage.sign(source);
       return { asset_id: id, ...access, mime_type: source.asset.mime_type, source_version_id: version.id, transcript };
     },
-    async getVersionMediaContent(actor, versionId, assetId) {
-      const version = await getVersion(actor, versionId); const id = identifier(assetId);
+    async getVersionMediaContent(actor, versionId, assetId, known) {
+      // An export reads every image of one version: it passes the version it already read instead of reading it per image.
+      acting(actor); const version = known && known.id === versionId ? known : await getVersion(actor, versionId); const id = identifier(assetId);
       const portrait = (version.render_context.presentation?.slides ?? []).some(slide => slide.portrait?.asset_id === id);
       const purpose = portrait || version.slides.some(slide => slide.frame_asset_ids.includes(id)) ? 'frame' : version.slides.some(slide => slide.logo_asset_id === id) || version.render_context.cover.agency_logo_asset_id === id ? 'logo' : null;
       if (!purpose) {
@@ -112,6 +120,18 @@ export async function createCentralPresentations(client: SupabaseClient, options
     },
     async getVersionPdfContent(actor, versionId) {
       const { source, filename } = await pdfAsset(actor, versionId); return { ...await storage.read(source), filename };
+    },
+    async startExportAttempt(actor, seriesId, input) {
+      return exportAttemptDto(await rpc(actor, 'eps_start_export_attempt', { p_series_id: identifier(seriesId), p_input: input }));
+    },
+    async updateExportAttempt(actor, attemptId, input) {
+      const body = { ...input, ...(input.error_detail ? { error_detail: input.error_detail.slice(0, 1000) } : {}) };
+      return exportAttemptDto(await rpc(actor, 'eps_update_export_attempt', { p_attempt_id: identifier(attemptId), p_input: body }));
+    },
+    async listExportAttempts(actor, workspaceId, options = {}) {
+      const result = presentationRecord(await rpc(actor, 'eps_list_export_attempts', { p_workspace_id: identifier(workspaceId), p_options: options }), ['data']);
+      if (!Array.isArray(result.data)) presentationResponseInvalid();
+      return (result.data as unknown[]).map(exportAttemptDto);
     },
   };
 }

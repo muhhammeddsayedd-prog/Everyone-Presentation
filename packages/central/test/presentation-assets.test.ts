@@ -58,3 +58,13 @@ test('revoked scope, foreign signed destinations and changed bytes never fall ba
   const revoked = await fixture(); revoked.revoke(); await assert.rejects(revoked.api.playVersionMedia(actor, revoked.version.id, revoked.snapshot.slides[1].video_asset_id!), code('ACCESS_DENIED'));
   assert.equal(revoked.calls.some(call => call.path.includes('/storage/')), false);
 });
+test('m65: an image or PDF read of a version already read in this request does not read the version again', async () => {
+  const h = await fixture(); const frame = h.snapshot.slides[1].frames[0].asset_id;
+  const version = await h.api.getVersion(actor, h.version.id); const before = h.calls.filter(call => call.path.endsWith('/eps_get_version')).length;
+  assert.deepEqual(await h.api.getVersionMediaContent(actor, h.version.id, frame, version), { bytes: jpeg, mimeType: 'image/jpeg' });
+  const download = await h.api.downloadVersionPdf(actor, h.version.id, version); assert.equal(download.version_id, h.version.id);
+  assert.equal(h.calls.filter(call => call.path.endsWith('/eps_get_version')).length, before, 'no extra eps_get_version');
+  // A different version id never borrows the known one.
+  await h.api.getVersionMediaContent(actor, h.version.id, frame, { ...version, id: presentationId(99) });
+  assert.equal(h.calls.filter(call => call.path.endsWith('/eps_get_version')).length, before + 1);
+});
