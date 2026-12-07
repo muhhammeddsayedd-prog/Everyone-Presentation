@@ -1999,6 +1999,17 @@ paths:
         schema:
           type: boolean
           default: false
+      - name: exact_age_only
+        in: query
+        schema:
+          type: boolean
+        description: 'Only people whose age is exact: a date of birth, a stated age, or a supplied age that is one number. Most library ages are bands
+          such as "Age 25-34". Rows carry age_kind, age_span and possible_minor.'
+      - name: age_reliability
+        in: query
+        schema:
+          type: boolean
+        description: Rows carry age_kind, age_span and possible_minor (how reliable each age is).
       - *id002
       - *id003
       description: 'Newest added to the app first (creation time, then id). The cursor is opaque and versioned; a cursor from an older list or
@@ -18098,6 +18109,20 @@ paths:
         schema:
           type: boolean
         description: false includes people who do not fit.
+      - name: age_or_range
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description: Only people whose age matches, e.g. "30" or "25-35" (people whose stated band overlaps it match).
+      - name: exact_age_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Only people with an exact age (date of birth, stated age or one number). Most library ages are wide bands.
       - name: limit
         in: query
         required: false
@@ -18106,8 +18131,9 @@ paths:
           minimum: 1
           maximum: 25
           default: 12
-      description: 'Search the cast library for a presentation, optionally for one role: by default only people who fit the role''s filters, with
-        what is missing or unknown. Then compare faces with contact_sheet or open one with view_person.'
+      description: 'Search the cast library for a presentation, optionally for one role: by default only people who fit the role''s filters, with what
+        is missing or unknown. Each person shows how reliable their age is ("34 (exact)", "25–34 (range)") and is flagged possible_minor when they may
+        be under 18. Filter with age_or_range and exact_age_only. Then compare faces with contact_sheet or open one with view_person.'
     post:
       operationId: add_person
       summary: Add a person
@@ -25009,6 +25035,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Id'
+        age_kind:
+          type: string
+          enum:
+          - exact
+          - range
+          - playing_age
+          - unknown
+          description: 'm67, when asked: exact = date of birth, stated age or one supplied number; range = a supplied band; playing_age = only playing-age
+            options; unknown = no age.'
+        age_span:
+          anyOf:
+          - type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              type: integer
+              minimum: 0
+              maximum: 130
+          - type: 'null'
+          description: 'm67, when asked: [youngest, oldest] years today; null when unknown. 110 means "and older".'
+        possible_minor:
+          type: boolean
+          description: 'm67, when asked: the youngest age in age_span is under 18.'
       required:
       - id
       - facts

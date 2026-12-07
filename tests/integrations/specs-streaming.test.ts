@@ -104,3 +104,25 @@ test('terminal event and response status must match even when a mismatched objec
   assert.equal(calls,1);t.mock.restoreAll();
  }
 });
+test('cycle14: a streamed error event is classified by its provider code, so rejected requests are not retried',async t=>{
+ const cases:[Record<string,unknown>,string,boolean][]=[
+  [{code:'context_length_exceeded',message:'PRIVATE_SSE_ERROR'},'OPENAI_REQUEST_REJECTED',false],
+  [{error:{code:'invalid_prompt',message:'PRIVATE_SSE_ERROR'}},'OPENAI_REQUEST_REJECTED',false],
+  [{code:'invalid_something_new',message:'PRIVATE_SSE_ERROR'},'OPENAI_REQUEST_REJECTED',false],
+  [{code:'rate_limit_exceeded',message:'PRIVATE_SSE_ERROR'},'OPENAI_RATE_LIMITED',true],
+  [{code:'insufficient_quota',message:'PRIVATE_SSE_ERROR'},'OPENAI_QUOTA_EXCEEDED',false],
+  [{code:'invalid_api_key',message:'PRIVATE_SSE_ERROR'},'OPENAI_ACCESS_DENIED',false],
+  [{code:'server_error',message:'PRIVATE_SSE_ERROR'},'OPENAI_UNAVAILABLE',true],
+  [{code:'something_unknown',message:'PRIVATE_SSE_ERROR'},'OPENAI_UNAVAILABLE',true],
+  [{code:'PRIVATE CODE WITH SPACES',message:'PRIVATE_SSE_ERROR'},'OPENAI_UNAVAILABLE',true],
+ ];
+ for(const[body,expected,retryable]of cases){
+  let calls=0;t.mock.method(globalThis,'fetch',async()=>{calls++;return new Response(event('error',body),{headers:{'content-type':'text/event-stream','x-request-id':'req_classified'}});});
+  await assert.rejects(adapter.extractSpecs(input,bounded),error=>{assert(error instanceof IntegrationError);assert.equal(error.code,expected,JSON.stringify(body));
+   assert.equal(error.retryable,retryable);assert.equal(error.details.http_status,200);assert.equal(error.details.request_id,'req_classified');
+   assert(!JSON.stringify(error).includes('PRIVATE_'));return true;});
+  assert.equal(calls,1);t.mock.restoreAll();
+ }
+ assert.equal(adapter.streamErrorClass('context_length_exceeded')?.providerCode,'context_length_exceeded');
+ assert.equal(adapter.streamErrorClass(42),null);assert.equal(adapter.streamErrorClass('x'.repeat(80)),null);
+});

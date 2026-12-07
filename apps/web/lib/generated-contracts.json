@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "00e3ae59b126c2bb23a302db9bfc0712a5c8921e58e9638c48e2b5cd5706b196",
+  "x-source-sha256": "1846f48a4ed173d4df5734c5940ab1588a14768e8bd2d6e80d7444f842886cc4",
   "$defs": {
     "Id": {
       "type": "string",
@@ -7320,6 +7320,38 @@
           "items": {
             "$ref": "#/$defs/Id"
           }
+        },
+        "age_kind": {
+          "type": "string",
+          "enum": [
+            "exact",
+            "range",
+            "playing_age",
+            "unknown"
+          ],
+          "description": "m67, when asked: exact = date of birth, stated age or one supplied number; range = a supplied band; playing_age = only playing-age options; unknown = no age."
+        },
+        "age_span": {
+          "anyOf": [
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 130
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "m67, when asked: [youngest, oldest] years today; null when unknown. 110 means \"and older\"."
+        },
+        "possible_minor": {
+          "type": "boolean",
+          "description": "m67, when asked: the youngest age in age_span is under 18."
         }
       },
       "required": [

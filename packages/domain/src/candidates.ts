@@ -59,7 +59,7 @@ export function parseCandidateConfirmation(value: unknown): CandidateConfirmatio
   return { row_version: integer(item.row_version), ...(Object.hasOwn(item, 'confirmation_note') ? { confirmation_note: nullable(item.confirmation_note) } : {}) };
 }
 export function parseCandidateSearch(value: unknown): CandidateSearch {
-  const item = object(value, ['q', 'cursor', 'limit', 'include_unknown', 'review_status', 'workspace_id', 'facets', 'facet_include_unknown', 'role_id', 'fits_any_role', 'show_all', ...filters]);
+  const item = object(value, ['q', 'cursor', 'limit', 'include_unknown', 'review_status', 'workspace_id', 'facets', 'facet_include_unknown', 'role_id', 'fits_any_role', 'show_all', 'exact_age_only', 'age_reliability', ...filters]);
   const result: CandidateSearch = {};
   for (const key of ['q', 'cursor', ...filters] as const) if (Object.hasOwn(item, key)) result[key] = text(item[key], key === 'cursor' ? 4000 : 500);
   if (Object.hasOwn(item, 'workspace_id')) result.workspace_id = id(item.workspace_id);
@@ -71,6 +71,8 @@ export function parseCandidateSearch(value: unknown): CandidateSearch {
   if (Object.hasOwn(item, 'role_id')) result.role_id = id(item.role_id);
   if (Object.hasOwn(item, 'fits_any_role')) result.fits_any_role = boolean(item.fits_any_role);
   if (Object.hasOwn(item, 'show_all')) result.show_all = boolean(item.show_all);
+  if (Object.hasOwn(item, 'exact_age_only')) result.exact_age_only = boolean(item.exact_age_only);
+  if (Object.hasOwn(item, 'age_reliability')) result.age_reliability = boolean(item.age_reliability);
   if ((result.role_id || result.fits_any_role) && !result.workspace_id) invalid();
   return result;
 }

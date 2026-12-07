@@ -36,7 +36,13 @@ export interface CandidateSearch extends ListOptions {
   fits_any_role?: boolean;
   /** m38: keep people who do not fit (still labelled with role_fit / fitting_role_ids). */
   show_all?: boolean;
+  /** m67: only people whose age is exact (date of birth, a stated age, or one supplied number); rows carry the age keys. */
+  exact_age_only?: boolean;
+  /** m67: rows carry age_kind, age_span and possible_minor. */
+  age_reliability?: boolean;
 }
+/** m67: how a person's age is known. exact = date of birth, stated age or one number; range = a supplied band; playing_age = only playing-age options. */
+export type AgeKind = 'exact' | 'range' | 'playing_age' | 'unknown';
 export interface CandidateExtraction {
   schema_version: '1.0'; source_asset_id: string; facts: CandidateFacts; project_availability_statement: string | null;
   evidence: { field_path: string; source: SourceReference }[]; uncertainties: { field_path: string; reason: string }[];
@@ -94,6 +100,8 @@ export interface LibraryCandidate extends Candidate {
   role_fit?: import('./role-cast-filters.ts').RoleFit;
   /** m38: present when the search asked fits_any_role. */
   fitting_role_ids?: string[];
+  /** m67: present when the search asked age_reliability or exact_age_only. age_span is [min,max] years (null when unknown). */
+  age_kind?: AgeKind; age_span?: [number, number] | null; possible_minor?: boolean;
 }
 /** What a candidate scan's save step did, recorded by the server. null = unknown (older job) or not finished. */
 export type CandidateScanOutcome = 'created' | 'tape_added' | 'tape_rescanned';

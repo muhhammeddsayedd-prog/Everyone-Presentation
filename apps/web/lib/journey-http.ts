@@ -75,8 +75,9 @@ export async function handleJourneyRequest(request: Request, s: string[], contex
     if (s[0] === 'journey') { const q = query(url, ['q', 'limit']); return json(await findProject(context, { q: q.text('q'), limit: q.int('limit') }), requestId); }
     if (s[0] === 'projects') { query(url, []); return json(await projectStatus(context, { project_id: s[1] }), requestId); }
     if (s[0] === 'workspaces' && s[2] === 'people') {
-      const q = query(url, ['role_id', 'q', 'fits_role', 'limit']);
-      return json(await findPeople(context, { workspace_id: s[1], role_id: q.id('role_id'), q: q.text('q'), fits_role: q.bool('fits_role'), limit: q.int('limit') }), requestId);
+      const q = query(url, ['role_id', 'q', 'fits_role', 'age_or_range', 'exact_age_only', 'limit']);
+      return json(await findPeople(context, { workspace_id: s[1], role_id: q.id('role_id'), q: q.text('q'), fits_role: q.bool('fits_role'),
+        age_or_range: q.text('age_or_range', 100), exact_age_only: q.bool('exact_age_only'), limit: q.int('limit') }), requestId);
     }
     if (s[0] === 'workspaces') { const q = query(url, ['lane', 'since']); return json(await reviewDigest(context, { workspace_id: s[1], lane: q.text('lane'), since: q.text('since', 40) }), requestId); }
     if (s[0] === 'cast-people') { const q = query(url, ['workspace_id']); return json(await viewPerson(context, { candidate_id: s[1], workspace_id: q.id('workspace_id') }), requestId); }

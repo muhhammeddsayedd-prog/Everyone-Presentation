@@ -5,7 +5,9 @@ import { pictureFraming, readFraming, type FramingSource } from './picture';
 interface Facts { name: string | null; age_or_range: string | null; stated_gender: string | null; city: string | null; languages: string[];
   height_measurements?: string | null; skills_experience?: string | null; classification?: string | null }
 interface SearchRow { id: string; facts: Facts; tape_count?: number; portrait_photo?: { asset_id: string; thumb_asset_id: string } | null;
-  portrait_frame_asset_id?: string | null; membership?: unknown; role_fit?: { fits: boolean; failed: string[]; unknown: string[] } | null; review_status: string }
+  portrait_frame_asset_id?: string | null; membership?: unknown; role_fit?: { fits: boolean; failed: string[]; unknown: string[] } | null; review_status: string;
+  age_kind?: AgeKind; age_span?: [number, number] | null; possible_minor?: boolean }
+type AgeKind = 'exact' | 'range' | 'playing_age' | 'unknown';
 interface Candidate { id: string; facts: Facts; review_status: string; possible_duplicate: boolean; row_version: number }
 interface Photo { id: string; position: number; cover: boolean; asset_id: string; thumb_asset_id: string }
 interface Media { id: string; available_frames: { asset_id: string; timestamp_ms: number }[]; languages?: string[]; selected_frame_asset_ids?: string[] }
@@ -25,17 +27,39 @@ const framingFor = (ctx: JourneyContext, workspaceId: string | undefined, rows: 
 const facts = (value: Facts) => ({ name: personName(value), age: value.age_or_range ?? 'Not provided', gender: value.stated_gender ?? 'Not provided',
   city: value.city ?? 'Not provided', languages: value.languages ?? [] });
 
-/** Search the cast library for a workspace, optionally for one role (fit reasons included). */
-export async function findPeople(ctx: JourneyContext, input: { workspace_id: string; role_id?: string; q?: string; fits_role?: boolean; limit?: number }) {
+/** m67: an age in plain words, saying how reliable it is ("34 (exact)", "25–34 (range)"). Library bands are often wide. */
+export function ageInWords(row: Pick<SearchRow, 'age_kind' | 'age_span'>): string {
+  const span = row.age_span;
+  if (!row.age_kind || row.age_kind === 'unknown' || !span) return 'Not provided';
+  const years = span[0] === span[1] ? `${span[0]}` : span[1] >= 110 ? `${span[0]}+` : `${span[0]}–${span[1]}`;
+  return row.age_kind === 'exact' ? `${years} (exact)` : row.age_kind === 'range' ? `${years} (range)` : `${years} (playing age only)`;
+}
+
+/** m67: the search filters find_people passes on. */
+export function findPeopleQuery(input: { workspace_id: string; role_id?: string; q?: string; fits_role?: boolean; age_or_range?: string; exact_age_only?: boolean; limit?: number }) {
   const limit = Math.min(Math.max(input.limit ?? 12, 1), 25);
-  const query: Record<string, unknown> = { workspace_id: input.workspace_id, limit };
+  const query: Record<string, unknown> = { workspace_id: input.workspace_id, limit, age_reliability: true };
   if (input.q) query.q = input.q;
+  if (input.age_or_range !== undefined) {
+    const age = input.age_or_range.trim();
+    if (!age || age.length > 100) invalid('age_or_range is an age or a range such as "30" or "25-35".');
+    query.age_or_range = age;
+  }
+  if (input.exact_age_only === true) query.exact_age_only = true;
   if (input.role_id) { query.role_id = input.role_id; if (input.fits_role === false) query.show_all = true; }
+  return query;
+}
+
+/** Search the cast library for a workspace, optionally for one role (fit reasons included), with how reliable each age is. */
+export async function findPeople(ctx: JourneyContext, input: { workspace_id: string; role_id?: string; q?: string; fits_role?: boolean; age_or_range?: string; exact_age_only?: boolean; limit?: number }) {
+  const query = findPeopleQuery(input);
   const [rows, role] = await Promise.all([ctx.call<SearchRow[]>('search_candidates', query).then(result => result.data),
     input.role_id ? optional(listAll<Role>(ctx.call, 'list_roles', { workspace_id: input.workspace_id }).then(roles => roles.find(row => row.id === input.role_id) ?? null)) : Promise.resolve(null)]);
   // A role with no cast filters says nothing about who fits: report that instead of "fits" for everyone.
   const unfiltered = Boolean(role && !hasCastFilters(role.cast_filters));
-  const people = rows.map(row => ({ candidate_id: row.id, ...facts(row.facts), tapes: row.tape_count ?? 0, reviewed: row.review_status === 'reviewed',
+  const people = rows.map(row => ({ candidate_id: row.id, ...facts(row.facts), age: ageInWords(row), age_kind: row.age_kind ?? 'unknown',
+    ...(row.facts.age_or_range && row.age_kind !== 'exact' ? { age_as_given: row.facts.age_or_range } : {}),
+    ...(row.possible_minor ? { possible_minor: true } : {}), tapes: row.tape_count ?? 0, reviewed: row.review_status === 'reviewed',
     has_picture: Boolean(row.portrait_photo || row.portrait_frame_asset_id),
     ...(row.role_fit && !unfiltered ? { role_fit: { fits: row.role_fit.fits, missing: row.role_fit.failed, unknown: row.role_fit.unknown } } : {}),
     ...(row.role_fit && unfiltered ? { role_fit: 'no filters set' } : {}) }));
@@ -44,7 +68,10 @@ export async function findPeople(ctx: JourneyContext, input: { workspace_id: str
     why: 'This role has no cast filters, so everyone is listed. Suggest filters (playing age, gender), then set them with adjust_roles update cast_filters.' });
   if (people.length) next_actions.push({ tool: 'contact_sheet', arguments: { workspace_id: input.workspace_id, candidate_ids: people.slice(0, 16).map(row => row.candidate_id) }, why: 'Compare their faces in one picture.' });
   if (people[0]) next_actions.push({ tool: 'view_person', arguments: { candidate_id: people[0].candidate_id, workspace_id: input.workspace_id }, why: `Open ${people[0].name}'s full profile.` });
-  return { summary: `${people.length} ${people.length === 1 ? 'person' : 'people'} found${input.role_id ? ' for the role' : ''}${unfiltered ? ' (the role has no cast filters yet, so nobody was filtered out)' : ''}.`, people, next_actions };
+  const ranges = people.filter(row => row.age_kind !== 'exact').length; const minors = people.filter(row => 'possible_minor' in row).length;
+  const ages = people.length ? ` Ages: ${people.length - ranges} exact, ${ranges} only a range or unknown${input.exact_age_only ? '' : ' (add exact_age_only to see only exact ages)'}.` : '';
+  const minorNote = minors ? ` ${minors} ${minors === 1 ? 'is a possible minor' : 'are possible minors'} (their age may be under 18): check the age and guardian consent before casting.` : '';
+  return { summary: `${people.length} ${people.length === 1 ? 'person' : 'people'} found${input.role_id ? ' for the role' : ''}${input.exact_age_only ? ' with an exact age' : ''}${unfiltered ? ' (the role has no cast filters yet, so nobody was filtered out)' : ''}.${ages}${minorNote}`, people, next_actions };
 }
 
 /** True when a role's cast_filters hold at least one real constraint. */
