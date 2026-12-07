@@ -18,7 +18,7 @@ export function HelpMenu({ recent }: { recent: RecentWorkspace[] }) {
   const { status, value, openWelcome, startTour, update, openPrompts } = useOnboarding();
   const pathname = usePathname();
   const router = useRouter();
-  const done = (id: keyof typeof TOURS) => Boolean(value?.tours[id]);
+  const done = (id: keyof typeof TOURS) => Boolean(value?.tours?.[id]);
   const tours: MenuItem[] = TOUR_IDS.map(id => {
     const tour = TOURS[id];
     const here = tour.where === 'library' ? pathname === '/library/cast' : isWorkspace(pathname);
