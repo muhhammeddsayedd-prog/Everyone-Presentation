@@ -151,7 +151,10 @@ begin
    'public.eps_create_project(jsonb,text)'::regprocedure,'eps.org_members_join_project()'::regprocedure,
    'eps.org_sync_member(uuid,text,timestamp with time zone,boolean,timestamp with time zone,timestamp with time zone)'::regprocedure,
    -- Removing access is allowed for an ended membership too (the caller's own access is checked through eps.member_active).
-   'public.eps_revoke_project_member(uuid,uuid,jsonb,text)'::regprocedure);
+   'public.eps_revoke_project_member(uuid,uuid,jsonb,text)'::regprocedure,
+   -- m69g folder sync: these only list whom to re-sync; eps.access_sync_folder_member makes the decision with the expiry rule.
+   -- to_regprocedure keeps this test runnable before m69g; coalesce keeps a NULL out of NOT IN (which would empty the scan).
+   coalesce(to_regprocedure('eps.access_folder_moved()')::oid,0),coalesce(to_regprocedure('eps.access_sync_folder(uuid)')::oid,0));
  perform pg_temp.ok('scan_functions',bad='[]'::jsonb,bad);
  select coalesce(jsonb_agg(polrelid::regclass::text||'.'||polname),'[]')into bad from pg_policy
   where((polrelid='public.project_memberships'::regclass and polcmd in('r','*','w','d'))

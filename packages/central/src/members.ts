@@ -3,6 +3,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError, type Actor, type MutationContext } from '../../domain/src/types.ts';
 import { invitationAcceptedDto, invitationDto, invitationPreviewDto, isMemberId, myProjectAccessDto, parseInviteCreate, parseInviteToken, parseMemberPatch,
   parseMemberVersion, principalKindDto, projectMembersDto, type InvitationLookup, type MemberOperations } from '../../domain/src/members.ts';
+import { inviteScopesDto, parseGrantScopeType, parseScopeId, parseScopeInviteCreate, scopeAccessDto, scopeInvitationAcceptedDto, scopeInvitationDto,
+  scopeInvitationPreviewDto, sharedPresentationsDto, type AccessScopeOperations, type ScopeInvitationLookup } from '../../domain/src/access-scopes.ts';
+import { guestAccessDto } from '../../domain/src/guest.ts';
+import type { GuestAccess } from '../../domain/src/guest-types.ts';
+import { newReviewToken, reviewTokenDigest } from './review-credentials.ts';
 import type { PrincipalKind } from '../../domain/src/members-types.ts';
 import { verifyCentralUser } from './client.ts';
 import { centralRpcError } from './errors.ts';
@@ -24,6 +29,9 @@ const MEMBER_ERRORS = new Map<string, { status: number; message: string }>([
   ['MEMBER_SELF_CHANGE', { status: 403, message: 'Ask another project manager to change your own access.' }],
   ['MEMBER_EXPIRY_FORBIDDEN', { status: 403, message: 'Only the person who invited them or a project manager can change when access ends.' }],
   ['MEMBER_REVOKE_FORBIDDEN', { status: 403, message: 'Only the person who invited them or a project manager can remove access.' }],
+  // Invite scopes (m69g).
+  ['FOLDER_ACCESS_MANAGED', { status: 409, message: 'This person has access through a folder. Change or remove it on the folder.' }],
+  ['PRESENTATION_NOT_SHAREABLE', { status: 409, message: 'Only a client-facing presentation can be shared with one person. Invite them to the workspace instead.' }],
 ]);
 
 export function newInviteToken(): string { return randomBytes(32).toString('base64url'); }
@@ -130,4 +138,87 @@ export async function createCentralMembers(client: SupabaseClient, options: { ap
       return myProjectAccessDto(await call(client, 'eps_get_my_project_access', { p_project_id: projectId }), projectId);
     },
   };
+}
+
+/* Invite scopes (work package G, m69g, owner eps_access_owner): folder and presentation grants. A workspace scope is the
+   project invitation above. Unknown, foreign and malformed ids all answer "not found". */
+
+/** Folder or presentation invitation preview for the accept page; works with or without a signed-in session. */
+export function createCentralScopeInvitationLookup(client: SupabaseClient): ScopeInvitationLookup {
+  return {
+    async lookupScopeInvitation(token) { return scopeInvitationPreviewDto(await call(client, 'eps_get_scope_invitation', { p_token_digest: inviteTokenDigest(token) })); },
+  };
+}
+
+export async function createCentralAccessScopes(client: SupabaseClient, options: { applicationOrigin: string; newToken?: () => string }): Promise<AccessScopeOperations> {
+  const identity = await verifyCentralUser(client);
+  const token = options.newToken ?? newInviteToken;
+  function checkActor(actor: Actor) {
+    if (actor?.principal_id !== identity.principal_id) throw new DomainError('ACCESS_DENIED', 'The member actor does not match the verified session.', 403);
+  }
+  function key(context: MutationContext | undefined): string {
+    const value = context?.idempotencyKey;
+    if (typeof value !== 'string' || value.trim().length < 16 || value.length > 200) {
+      throw new DomainError('IDEMPOTENCY_KEY_REQUIRED', 'Provide a stable Idempotency-Key between 16 and 200 characters.', 400);
+    }
+    return value;
+  }
+  return {
+    async inviteToScope(actor, type, id, input, context) {
+      checkActor(actor); const scope = parseGrantScopeType(type); const resource = parseScopeId(id);
+      const body = parseScopeInviteCreate(scope, input); const idempotencyKey = key(context); const raw = token();
+      const invitation = scopeInvitationDto(await call(client, 'eps_invite_to_scope', { p_resource_type: scope, p_resource_id: resource,
+        p_input: { ...body, token_digest: inviteTokenDigest(raw) }, p_idempotency_key: idempotencyKey }, context));
+      if (invitation.scope.type !== scope || invitation.scope.id !== resource || invitation.email !== body.email) throw new DomainError('CENTRAL_RESPONSE_INVALID', 'The invitation did not match the request.', 503);
+      return { invitation, invite_url: inviteUrl(options.applicationOrigin, raw) };
+    },
+    async listScopeAccess(actor, type, id) {
+      checkActor(actor); const scope = parseGrantScopeType(type); const resource = parseScopeId(id);
+      return scopeAccessDto(await call(client, 'eps_list_scope_access', { p_resource_type: scope, p_resource_id: resource }), scope, resource);
+    },
+    async revokeAccessGrant(actor, grantId, input, context) {
+      checkActor(actor); const id = parseScopeId(grantId);
+      return scopeAccessDto(await call(client, 'eps_revoke_access_grant', { p_grant_id: id, p_input: parseMemberVersion(input), p_idempotency_key: key(context) }, context));
+    },
+    async revokeScopeInvitation(actor, invitationId, input, context) {
+      checkActor(actor); const id = parseScopeId(invitationId);
+      const invitation = scopeInvitationDto(await call(client, 'eps_revoke_scope_invitation', { p_invitation_id: id, p_input: parseMemberVersion(input), p_idempotency_key: key(context) }, context));
+      if (invitation.id !== id) throw new DomainError('CENTRAL_RESPONSE_INVALID', 'The invitation did not match the request.', 503);
+      return invitation;
+    },
+    async acceptScopeInvitation(actor, raw, context) {
+      checkActor(actor);
+      return scopeInvitationAcceptedDto(await call(client, 'eps_accept_scope_invitation', { p_token_digest: inviteTokenDigest(raw), p_idempotency_key: key(context) }, context));
+    },
+    async listInviteScopes(actor, projectId) {
+      checkActor(actor); const id = parseScopeId(projectId);
+      return inviteScopesDto(await call(client, 'eps_list_invite_scopes', { p_project_id: id }), id);
+    },
+    async listSharedPresentations(actor) {
+      checkActor(actor);
+      return sharedPresentationsDto(await call(client, 'eps_list_my_shared_presentations', {}));
+    },
+  };
+}
+
+/** Opens a review session on a presentation shared with the signed-in caller (m69g). The session token is generated
+ * here and returned once; central SQL stores only its digest and answers with that one presentation's guest access. */
+export async function openSharedPresentation(client: SupabaseClient, actor: Actor, seriesId: string): Promise<GuestAccess> {
+  const identity = await verifyCentralUser(client);
+  if (actor?.principal_id !== identity.principal_id) throw new DomainError('ACCESS_DENIED', 'The member actor does not match the verified session.', 403);
+  const id = parseScopeId(seriesId); const session = newReviewToken();
+  const access = guestAccessDto(await call(client, 'eps_open_shared_presentation', { p_series_id: id, p_session_digest: reviewTokenDigest(session) }), session);
+  if (access.series_id !== id) throw new DomainError('CENTRAL_RESPONSE_INVALID', 'The review session did not match the request.', 503);
+  return access;
+}
+
+/** Whether the caller holds no capability at all (a presentation-only guest, or nobody yet). Such callers get "not found"
+ * for every refusal, so a refusal never confirms that something exists. */
+export async function readHasNoCapability(client: SupabaseClient): Promise<boolean> {
+  try {
+    const { data, error } = await client.rpc('eps_get_capabilities');
+    if (error) return false;
+    const list = (data as { capabilities?: unknown } | null)?.capabilities;
+    return Array.isArray(list) && list.length === 0;
+  } catch { return false; }
 }

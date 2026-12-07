@@ -4,18 +4,22 @@
 |---|---|---|---|
 | `add_person` | changes | workspaces.write AND cast.read | `workspace_id`, `idempotency_key`, `body.facts` |
 | `adjust_roles` | changes | workspaces.write | `workspace_id`, `idempotency_key`, `body.changes` |
+| `archive_project` | changes | projects.write | `project_id`, `idempotency_key` |
 | `bring_in_file` | changes | workspaces.write | `workspace_id`, `idempotency_key`, `body.kind` |
 | `cast_people` | changes | workspaces.write AND cast.read | `workspace_id`, `idempotency_key`, `body.moves` |
+| `cast_slot` | changes | workspaces.write AND cast.read | `workspace_id`, `idempotency_key` |
 | `check_export` | reads | workspaces.read | — |
 | `contact_sheet` | reads | workspaces.read OR cast.read | — |
 | `export` | changes | presentations.generate | `workspace_id`, `idempotency_key` |
 | `find_people` | reads | cast.read | `workspace_id` |
 | `find_project` | reads | projects.read | — |
 | `invite_people` | changes | projects.read AND workspaces.write | `project_id`, `idempotency_key`, `body.emails`, `body.role` |
+| `label_project` | changes | projects.write | `project_id`, `idempotency_key` |
 | `organise_slides` | changes | workspaces.write | `workspace_id`, `idempotency_key` |
 | `project_status` | reads | projects.read | `project_id` |
 | `reply_to_client` | changes | workspaces.write | `series_id`, `idempotency_key`, `body.assignment_id` |
 | `review_digest` | reads | workspaces.read | `workspace_id` |
+| `set_notes` | changes | workspaces.write | `workspace_id`, `idempotency_key`, `body.notes` |
 | `set_picture` | changes | workspaces.write AND cast.read | `workspace_id`, `idempotency_key`, `body.candidate_id` |
 | `share_with_client` | changes | review_links.manage | `workspace_id`, `idempotency_key` |
 | `start_presentation` | changes | workspaces.write | `idempotency_key` |

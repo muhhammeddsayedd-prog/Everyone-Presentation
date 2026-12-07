@@ -17,7 +17,8 @@ export { createCentralDisplayPreferences } from './user-preferences.ts';
 export { createCentralProjectTeams } from './project-teams.ts';
 export { createCentralPromptMemory } from './prompt-memory.ts';
 export { createCentralCopies } from './copies.ts';
-export { createCentralMembers, createCentralInvitationLookup, readPrincipalKind, newInviteToken, inviteTokenDigest, inviteUrl } from './members.ts';
+export { createCentralMembers, createCentralInvitationLookup, readPrincipalKind, newInviteToken, inviteTokenDigest, inviteUrl,
+  createCentralAccessScopes, createCentralScopeInvitationLookup, openSharedPresentation, readHasNoCapability } from './members.ts';
 export { createCentralProjectFolders } from './project-folders.ts';
 export { createCentralPresentations } from './presentation.ts';
 export type { CentralPresentationOptions } from './presentation.ts';

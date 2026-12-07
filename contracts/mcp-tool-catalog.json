@@ -43228,8 +43228,10 @@
                   "domain",
                   "invitation",
                   "legacy",
-                  "creator"
-                ]
+                  "creator",
+                  "folder"
+                ],
+                "description": "folder = access that flows down from a folder; change it on the folder (m69g)."
               },
               "invited_by": {
                 "anyOf": [
@@ -43267,6 +43269,30 @@
               },
               "can_revoke": {
                 "type": "boolean"
+              },
+              "via_folder": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The folder a folder-sourced membership comes from."
               }
             },
             "required": [
@@ -43649,8 +43675,10 @@
                   "domain",
                   "invitation",
                   "legacy",
-                  "creator"
-                ]
+                  "creator",
+                  "folder"
+                ],
+                "description": "folder = access that flows down from a folder; change it on the folder (m69g)."
               },
               "invited_by": {
                 "anyOf": [
@@ -43688,6 +43716,30 @@
               },
               "can_revoke": {
                 "type": "boolean"
+              },
+              "via_folder": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The folder a folder-sourced membership comes from."
               }
             },
             "required": [
@@ -44049,8 +44101,10 @@
                   "domain",
                   "invitation",
                   "legacy",
-                  "creator"
-                ]
+                  "creator",
+                  "folder"
+                ],
+                "description": "folder = access that flows down from a folder; change it on the folder (m69g)."
               },
               "invited_by": {
                 "anyOf": [
@@ -44088,6 +44142,30 @@
               },
               "can_revoke": {
                 "type": "boolean"
+              },
+              "via_folder": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The folder a folder-sourced membership comes from."
               }
             },
             "required": [
@@ -44810,161 +44888,6 @@
               "row_version"
             ],
             "description": "A single-use project invitation. Only the digest of its link token is stored."
-          },
-          "Warning": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              },
-              "entity_id": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/Id"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            "required": [
-              "code",
-              "message",
-              "entity_id"
-            ]
-          }
-        }
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false,
-        "idempotentHint": false,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "accept_project_invitation",
-      "title": "Accept project invitation",
-      "description": "Accept a project invitation. Accepts with the token from the invite link. The signed-in account's confirmed email must be the invited address; each link works once.",
-      "operationId": "accept_project_invitation",
-      "http": {
-        "method": "POST",
-        "path": "/invitations/accept"
-      },
-      "capability": "projects.read",
-      "inputSchema": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "idempotency_key": {
-            "type": "string",
-            "minLength": 16,
-            "maxLength": 200
-          },
-          "body": {
-            "$ref": "#/$defs/InvitationAcceptInput"
-          }
-        },
-        "required": [
-          "idempotency_key",
-          "body"
-        ],
-        "$defs": {
-          "InvitationAcceptInput": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "token": {
-                "type": "string",
-                "pattern": "^[A-Za-z0-9_-]{43}$",
-                "description": "The token from the invite link."
-              }
-            },
-            "required": [
-              "token"
-            ],
-            "description": "Accept with the signed-in account whose confirmed email is the invited address."
-          }
-        }
-      },
-      "outputSchema": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "request_id": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/$defs/InvitationAccepted"
-          },
-          "warnings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/Warning"
-            }
-          }
-        },
-        "required": [
-          "request_id",
-          "data"
-        ],
-        "$defs": {
-          "Id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
-          },
-          "InvitationAccepted": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "project_id": {
-                "$ref": "#/$defs/Id"
-              },
-              "role": {
-                "type": "string",
-                "enum": [
-                  "viewer",
-                  "editor",
-                  "manager"
-                ]
-              },
-              "expires_at": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "format": "date-time"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "internal",
-                  "external"
-                ]
-              },
-              "invitation_id": {
-                "$ref": "#/$defs/Id"
-              }
-            },
-            "required": [
-              "project_id",
-              "role",
-              "expires_at",
-              "kind",
-              "invitation_id"
-            ],
-            "description": "The membership the invitation granted."
           },
           "Warning": {
             "type": "object",
@@ -47291,7 +47214,7 @@
       "name": "project_status",
       "title": "Project status",
       "toolset": "journey",
-      "description": "Where a project stands in one read: roles with their slots (slot_id, label, open, Main) and open questions from the brief, people per lane (Shortlist ⊇ Selection ⊇ Final), live client links with feedback counts, and running jobs, plus suggested next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable false means you may not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled, waiting for input) and failed jobs of the last 24 hours are grouped by kind and reason.",
+      "description": "Where a project stands in one read: roles with their slots (slot_id, label, open, Main) and open questions from the brief, people per lane (Shortlist \u2287 Selection \u2287 Final), live client links with feedback counts, and running jobs, plus suggested next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable false means you may not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled, waiting for input) and failed jobs of the last 24 hours are grouped by kind and reason.",
       "operationId": "project_status",
       "http": {
         "method": "GET",
@@ -47488,7 +47411,7 @@
       "name": "find_people",
       "title": "Find people for a role",
       "toolset": "journey",
-      "description": "Search the cast library for a presentation, optionally for one role: by default only people who fit the role's filters, with what is missing or unknown. Each person shows how reliable their age is (\"34 (exact)\", \"25–34 (range)\") and is flagged possible_minor when they may be under 18. Filter with age_or_range and exact_age_only. Then compare faces with contact_sheet or open one with view_person.",
+      "description": "Search the cast library for a presentation, optionally for one role: by default only people who fit the role's filters, with what is missing or unknown. Each person shows how reliable their age is (\"34 (exact)\", \"25\u201334 (range)\") and is flagged possible_minor when they may be under 18. Filter with age_or_range and exact_age_only. Then compare faces with contact_sheet or open one with view_person.",
       "operationId": "find_people",
       "http": {
         "method": "GET",
@@ -49280,7 +49203,7 @@
       "name": "cast_people",
       "title": "Cast people",
       "toolset": "journey",
-      "description": "Place people in roles and lanes in one batch (Shortlist ⊇ Selection ⊇ Final). Each move puts a person in a role or, better, a slot (slot ids are in project_status) with a lane and a position: shortlist keeps them on the Shortlist only (it unpicks them from Selection and Final), selection picks them, final picks them as Main or Backup (Option is refused). Main replaces the slot's Main, who becomes Backup. remove: true with assignment_id takes a casting choice out (ask first). The moves are written slot by slot, one transaction per slot; for a whole role or slot with notes, cast_slot is simpler. Answers the new lane counts.",
+      "description": "Place people in roles and lanes in one batch (Shortlist \u2287 Selection \u2287 Final). Each move puts a person in a role or, better, a slot (slot ids are in project_status) with a lane and a position: shortlist keeps them on the Shortlist only (it unpicks them from Selection and Final), selection picks them, final picks them as Main or Backup (Option is refused). Main replaces the slot's Main, who becomes Backup. remove: true with assignment_id takes a casting choice out (ask first). The moves are written slot by slot, one transaction per slot; for a whole role or slot with notes, cast_slot is simpler. Answers the new lane counts.",
       "operationId": "cast_people",
       "http": {
         "method": "POST",
@@ -53451,6 +53374,2750 @@
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "invite_to_folder",
+      "title": "Invite to folder",
+      "description": "Invite someone to a folder. Gives one email address access to every workspace in a group folder (now and later) and their presentations, with a role and an access end. Returns the invitation and its single-use invite_url, shown once: copy it to the invitee (the app sends no email). Folder managers only.",
+      "operationId": "invite_to_folder",
+      "http": {
+        "method": "POST",
+        "path": "/folders/{group_id}/invitations"
+      },
+      "capability": "projects.read AND workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "group_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          },
+          "body": {
+            "$ref": "#/$defs/InviteCreate"
+          }
+        },
+        "required": [
+          "group_id",
+          "idempotency_key",
+          "body"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "InviteCreate": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "email": {
+                "type": "string",
+                "maxLength": 254
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "access_expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Access end (future, within five years) or null for never."
+              },
+              "message": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional note shown on the accept page."
+              }
+            },
+            "required": [
+              "email",
+              "role",
+              "access_expires_at"
+            ],
+            "description": "Invite one email address. A pending invitation for the same address is replaced."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/ScopeInvitationLink"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "MemberPerson": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "description": "A person by id and display name."
+          },
+          "ScopeInvitation": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "scope": {
+                "$ref": "#/$defs/ScopeRef"
+              },
+              "email": {
+                "type": "string",
+                "maxLength": 254
+              },
+              "label": {
+                "type": "string",
+                "enum": [
+                  "team",
+                  "guest"
+                ],
+                "description": "team = an address at the organisation domain; guest = anyone else."
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "access_expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When the invitee's access will end; null = never."
+              },
+              "invite_expires_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When this link stops working (14 days after creation)."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "accepted",
+                  "revoked",
+                  "expired"
+                ]
+              },
+              "message": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "invited_by": {
+                "$ref": "#/$defs/MemberPerson"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "accepted_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "id",
+              "scope",
+              "email",
+              "label",
+              "role",
+              "access_expires_at",
+              "invite_expires_at",
+              "status",
+              "message",
+              "invited_by",
+              "created_at",
+              "accepted_at",
+              "row_version"
+            ],
+            "description": "A single-use folder or presentation invitation. Only the digest of its link token is stored."
+          },
+          "ScopeInvitationLink": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "invitation": {
+                "$ref": "#/$defs/ScopeInvitation"
+              },
+              "invite_url": {
+                "type": "string",
+                "format": "uri",
+                "description": "The invite link, shown once. Copy it to the invitee; the app sends no email."
+              }
+            },
+            "required": [
+              "invitation",
+              "invite_url"
+            ],
+            "description": "The invitation and its copy-once link."
+          },
+          "ScopeRef": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "folder",
+                  "presentation"
+                ]
+              },
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "name"
+            ],
+            "description": "folder = a group folder and every workspace in it; presentation = one client-facing presentation only."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_folder_access",
+      "title": "Folder access",
+      "description": "List who has access to a folder. People with access on the folder and pending folder invitations; each says whether you may remove it.",
+      "operationId": "list_folder_access",
+      "http": {
+        "method": "GET",
+        "path": "/folders/{group_id}/access"
+      },
+      "capability": "projects.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "group_id": {
+            "$ref": "#/$defs/Id"
+          }
+        },
+        "required": [
+          "group_id"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/ScopeAccess"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "MemberPerson": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "description": "A person by id and display name."
+          },
+          "ScopeAccess": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "scope": {
+                "$ref": "#/$defs/ScopeRef"
+              },
+              "can_manage": {
+                "type": "boolean"
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ScopePerson"
+                }
+              },
+              "invitations": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ScopeInvitation"
+                }
+              }
+            },
+            "required": [
+              "scope",
+              "can_manage",
+              "people",
+              "invitations"
+            ],
+            "description": "Who has access on a folder or presentation, and pending invitations."
+          },
+          "ScopeInvitation": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "scope": {
+                "$ref": "#/$defs/ScopeRef"
+              },
+              "email": {
+                "type": "string",
+                "maxLength": 254
+              },
+              "label": {
+                "type": "string",
+                "enum": [
+                  "team",
+                  "guest"
+                ],
+                "description": "team = an address at the organisation domain; guest = anyone else."
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "access_expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When the invitee's access will end; null = never."
+              },
+              "invite_expires_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When this link stops working (14 days after creation)."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "accepted",
+                  "revoked",
+                  "expired"
+                ]
+              },
+              "message": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "invited_by": {
+                "$ref": "#/$defs/MemberPerson"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "accepted_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "id",
+              "scope",
+              "email",
+              "label",
+              "role",
+              "access_expires_at",
+              "invite_expires_at",
+              "status",
+              "message",
+              "invited_by",
+              "created_at",
+              "accepted_at",
+              "row_version"
+            ],
+            "description": "A single-use folder or presentation invitation. Only the digest of its link token is stored."
+          },
+          "ScopePerson": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "grant_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "principal_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "internal",
+                  "external"
+                ]
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "expired"
+                ]
+              },
+              "invited_by": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/MemberPerson"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "is_self": {
+                "type": "boolean"
+              },
+              "can_revoke": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "grant_id",
+              "principal_id",
+              "name",
+              "email",
+              "kind",
+              "role",
+              "expires_at",
+              "status",
+              "invited_by",
+              "row_version",
+              "is_self",
+              "can_revoke"
+            ],
+            "description": "Someone with access on this folder or presentation; remove it with revoke_access_grant."
+          },
+          "ScopeRef": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "folder",
+                  "presentation"
+                ]
+              },
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "name"
+            ],
+            "description": "folder = a group folder and every workspace in it; presentation = one client-facing presentation only."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "invite_to_presentation",
+      "title": "Invite to presentation",
+      "description": "Share one presentation with someone. Lets one email address view and comment on this client-facing presentation only: no workspace, library, jobs or settings. Role must be viewer. Returns the invitation and its single-use invite_url, shown once.",
+      "operationId": "invite_to_presentation",
+      "http": {
+        "method": "POST",
+        "path": "/presentation-series/{series_id}/invitations"
+      },
+      "capability": "projects.read AND workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "series_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          },
+          "body": {
+            "$ref": "#/$defs/InviteCreate"
+          }
+        },
+        "required": [
+          "series_id",
+          "idempotency_key",
+          "body"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "InviteCreate": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "email": {
+                "type": "string",
+                "maxLength": 254
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "access_expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Access end (future, within five years) or null for never."
+              },
+              "message": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional note shown on the accept page."
+              }
+            },
+            "required": [
+              "email",
+              "role",
+              "access_expires_at"
+            ],
+            "description": "Invite one email address. A pending invitation for the same address is replaced."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/ScopeInvitationLink"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "MemberPerson": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "description": "A person by id and display name."
+          },
+          "ScopeInvitation": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "scope": {
+                "$ref": "#/$defs/ScopeRef"
+              },
+              "email": {
+                "type": "string",
+                "maxLength": 254
+              },
+              "label": {
+                "type": "string",
+                "enum": [
+                  "team",
+                  "guest"
+                ],
+                "description": "team = an address at the organisation domain; guest = anyone else."
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "access_expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When the invitee's access will end; null = never."
+              },
+              "invite_expires_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When this link stops working (14 days after creation)."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "accepted",
+                  "revoked",
+                  "expired"
+                ]
+              },
+              "message": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "invited_by": {
+                "$ref": "#/$defs/MemberPerson"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "accepted_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "id",
+              "scope",
+              "email",
+              "label",
+              "role",
+              "access_expires_at",
+              "invite_expires_at",
+              "status",
+              "message",
+              "invited_by",
+              "created_at",
+              "accepted_at",
+              "row_version"
+            ],
+            "description": "A single-use folder or presentation invitation. Only the digest of its link token is stored."
+          },
+          "ScopeInvitationLink": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "invitation": {
+                "$ref": "#/$defs/ScopeInvitation"
+              },
+              "invite_url": {
+                "type": "string",
+                "format": "uri",
+                "description": "The invite link, shown once. Copy it to the invitee; the app sends no email."
+              }
+            },
+            "required": [
+              "invitation",
+              "invite_url"
+            ],
+            "description": "The invitation and its copy-once link."
+          },
+          "ScopeRef": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "folder",
+                  "presentation"
+                ]
+              },
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "name"
+            ],
+            "description": "folder = a group folder and every workspace in it; presentation = one client-facing presentation only."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_presentation_access",
+      "title": "Presentation access",
+      "description": "List who a presentation is shared with. People this presentation is shared with one by one, and pending invitations.",
+      "operationId": "list_presentation_access",
+      "http": {
+        "method": "GET",
+        "path": "/presentation-series/{series_id}/access"
+      },
+      "capability": "projects.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "series_id": {
+            "$ref": "#/$defs/Id"
+          }
+        },
+        "required": [
+          "series_id"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/ScopeAccess"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "MemberPerson": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "description": "A person by id and display name."
+          },
+          "ScopeAccess": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "scope": {
+                "$ref": "#/$defs/ScopeRef"
+              },
+              "can_manage": {
+                "type": "boolean"
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ScopePerson"
+                }
+              },
+              "invitations": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ScopeInvitation"
+                }
+              }
+            },
+            "required": [
+              "scope",
+              "can_manage",
+              "people",
+              "invitations"
+            ],
+            "description": "Who has access on a folder or presentation, and pending invitations."
+          },
+          "ScopeInvitation": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "scope": {
+                "$ref": "#/$defs/ScopeRef"
+              },
+              "email": {
+                "type": "string",
+                "maxLength": 254
+              },
+              "label": {
+                "type": "string",
+                "enum": [
+                  "team",
+                  "guest"
+                ],
+                "description": "team = an address at the organisation domain; guest = anyone else."
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "access_expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When the invitee's access will end; null = never."
+              },
+              "invite_expires_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When this link stops working (14 days after creation)."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "accepted",
+                  "revoked",
+                  "expired"
+                ]
+              },
+              "message": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "invited_by": {
+                "$ref": "#/$defs/MemberPerson"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "accepted_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "id",
+              "scope",
+              "email",
+              "label",
+              "role",
+              "access_expires_at",
+              "invite_expires_at",
+              "status",
+              "message",
+              "invited_by",
+              "created_at",
+              "accepted_at",
+              "row_version"
+            ],
+            "description": "A single-use folder or presentation invitation. Only the digest of its link token is stored."
+          },
+          "ScopePerson": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "grant_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "principal_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "internal",
+                  "external"
+                ]
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "expired"
+                ]
+              },
+              "invited_by": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/MemberPerson"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "is_self": {
+                "type": "boolean"
+              },
+              "can_revoke": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "grant_id",
+              "principal_id",
+              "name",
+              "email",
+              "kind",
+              "role",
+              "expires_at",
+              "status",
+              "invited_by",
+              "row_version",
+              "is_self",
+              "can_revoke"
+            ],
+            "description": "Someone with access on this folder or presentation; remove it with revoke_access_grant."
+          },
+          "ScopeRef": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "folder",
+                  "presentation"
+                ]
+              },
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "name"
+            ],
+            "description": "folder = a group folder and every workspace in it; presentation = one client-facing presentation only."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "revoke_access_grant",
+      "title": "Remove folder or presentation access",
+      "description": "Remove folder or presentation access. Removes one person's folder or presentation access at once (their open review sessions end too). The inviter or a manager. Send the row_version.",
+      "operationId": "revoke_access_grant",
+      "http": {
+        "method": "POST",
+        "path": "/access-grants/{grant_id}/revoke"
+      },
+      "capability": "projects.read AND workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "grant_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          },
+          "body": {
+            "$ref": "#/$defs/MemberVersionInput"
+          }
+        },
+        "required": [
+          "grant_id",
+          "idempotency_key",
+          "body"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "MemberVersionInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "row_version": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "The row_version you read; a stale value returns 409 STALE_RESOURCE_VERSION."
+              }
+            },
+            "required": [
+              "row_version"
+            ],
+            "description": "The row_version you read."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/ScopeAccess"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "MemberPerson": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "description": "A person by id and display name."
+          },
+          "ScopeAccess": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "scope": {
+                "$ref": "#/$defs/ScopeRef"
+              },
+              "can_manage": {
+                "type": "boolean"
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ScopePerson"
+                }
+              },
+              "invitations": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ScopeInvitation"
+                }
+              }
+            },
+            "required": [
+              "scope",
+              "can_manage",
+              "people",
+              "invitations"
+            ],
+            "description": "Who has access on a folder or presentation, and pending invitations."
+          },
+          "ScopeInvitation": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "scope": {
+                "$ref": "#/$defs/ScopeRef"
+              },
+              "email": {
+                "type": "string",
+                "maxLength": 254
+              },
+              "label": {
+                "type": "string",
+                "enum": [
+                  "team",
+                  "guest"
+                ],
+                "description": "team = an address at the organisation domain; guest = anyone else."
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "access_expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When the invitee's access will end; null = never."
+              },
+              "invite_expires_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When this link stops working (14 days after creation)."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "accepted",
+                  "revoked",
+                  "expired"
+                ]
+              },
+              "message": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "invited_by": {
+                "$ref": "#/$defs/MemberPerson"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "accepted_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "id",
+              "scope",
+              "email",
+              "label",
+              "role",
+              "access_expires_at",
+              "invite_expires_at",
+              "status",
+              "message",
+              "invited_by",
+              "created_at",
+              "accepted_at",
+              "row_version"
+            ],
+            "description": "A single-use folder or presentation invitation. Only the digest of its link token is stored."
+          },
+          "ScopePerson": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "grant_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "principal_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "internal",
+                  "external"
+                ]
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "expired"
+                ]
+              },
+              "invited_by": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/MemberPerson"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "is_self": {
+                "type": "boolean"
+              },
+              "can_revoke": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "grant_id",
+              "principal_id",
+              "name",
+              "email",
+              "kind",
+              "role",
+              "expires_at",
+              "status",
+              "invited_by",
+              "row_version",
+              "is_self",
+              "can_revoke"
+            ],
+            "description": "Someone with access on this folder or presentation; remove it with revoke_access_grant."
+          },
+          "ScopeRef": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "folder",
+                  "presentation"
+                ]
+              },
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "name"
+            ],
+            "description": "folder = a group folder and every workspace in it; presentation = one client-facing presentation only."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "revoke_scope_invitation",
+      "title": "Withdraw folder or presentation invitation",
+      "description": "Withdraw a folder or presentation invitation. The inviter or a manager withdraws a pending invitation; its link stops working. Send the row_version.",
+      "operationId": "revoke_scope_invitation",
+      "http": {
+        "method": "POST",
+        "path": "/scope-invitations/{invitation_id}/revoke"
+      },
+      "capability": "projects.read AND workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "invitation_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          },
+          "body": {
+            "$ref": "#/$defs/MemberVersionInput"
+          }
+        },
+        "required": [
+          "invitation_id",
+          "idempotency_key",
+          "body"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "MemberVersionInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "row_version": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "The row_version you read; a stale value returns 409 STALE_RESOURCE_VERSION."
+              }
+            },
+            "required": [
+              "row_version"
+            ],
+            "description": "The row_version you read."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/ScopeInvitation"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "MemberPerson": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "description": "A person by id and display name."
+          },
+          "ScopeInvitation": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "scope": {
+                "$ref": "#/$defs/ScopeRef"
+              },
+              "email": {
+                "type": "string",
+                "maxLength": 254
+              },
+              "label": {
+                "type": "string",
+                "enum": [
+                  "team",
+                  "guest"
+                ],
+                "description": "team = an address at the organisation domain; guest = anyone else."
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "access_expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When the invitee's access will end; null = never."
+              },
+              "invite_expires_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When this link stops working (14 days after creation)."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "accepted",
+                  "revoked",
+                  "expired"
+                ]
+              },
+              "message": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "invited_by": {
+                "$ref": "#/$defs/MemberPerson"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "accepted_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "id",
+              "scope",
+              "email",
+              "label",
+              "role",
+              "access_expires_at",
+              "invite_expires_at",
+              "status",
+              "message",
+              "invited_by",
+              "created_at",
+              "accepted_at",
+              "row_version"
+            ],
+            "description": "A single-use folder or presentation invitation. Only the digest of its link token is stored."
+          },
+          "ScopeRef": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "folder",
+                  "presentation"
+                ]
+              },
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "name"
+            ],
+            "description": "folder = a group folder and every workspace in it; presentation = one client-facing presentation only."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_invite_scopes",
+      "title": "Invite scopes",
+      "description": "What you can invite someone to. From a project: its folder, this workspace, or one client-facing presentation, each with whether you may invite to it.",
+      "operationId": "list_invite_scopes",
+      "http": {
+        "method": "GET",
+        "path": "/projects/{project_id}/invite-scopes"
+      },
+      "capability": "projects.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "$ref": "#/$defs/Id"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/InviteScopes"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "InviteScopes": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "folder": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "can_invite": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "can_invite"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The group folder the project is filed in, if any."
+              },
+              "workspace": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/Id"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "can_invite": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "can_invite"
+                ]
+              },
+              "presentations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/Id"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "can_invite": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "can_invite"
+                  ]
+                },
+                "description": "Client-facing presentations that can be shared with one person."
+              }
+            },
+            "required": [
+              "folder",
+              "workspace",
+              "presentations"
+            ],
+            "description": "What the invite form offers: the folder, this workspace, or one presentation."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_shared_presentations",
+      "title": "Shared with me",
+      "description": "List presentations shared with you. Presentations shared with you one by one (not through a project or folder).",
+      "operationId": "list_shared_presentations",
+      "http": {
+        "method": "GET",
+        "path": "/shared-presentations"
+      },
+      "capability": "signed-in",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "$defs": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/SharedPresentations"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "SharedPresentations": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "presentations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/Id"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "inviter_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "has_version": {
+                      "type": "boolean",
+                      "description": "false until a ready version exists to view."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "expires_at",
+                    "inviter_name",
+                    "has_version"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "presentations"
+            ],
+            "description": "Presentations shared with you one by one."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "open_shared_presentation",
+      "title": "Open shared presentation",
+      "description": "Open a presentation shared with you. Starts a review session on that one presentation. Send the returned access_token as X-Review-Session to the review API to view it and give feedback.",
+      "operationId": "open_shared_presentation",
+      "http": {
+        "method": "POST",
+        "path": "/shared-presentations/{series_id}/open"
+      },
+      "capability": "signed-in",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "series_id": {
+            "$ref": "#/$defs/Id"
+          }
+        },
+        "required": [
+          "series_id"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/SharedPresentationSession"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "SharedPresentationSession": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "access_token": {
+                "type": "string",
+                "description": "Send as X-Review-Session to the review API. Browsers get it as an HttpOnly cookie instead."
+              },
+              "expires_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "series_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "version_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "download_enabled": {
+                "type": "boolean"
+              },
+              "display_name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "guest_session_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "feedback_visibility": {
+                "type": "string",
+                "enum": [
+                  "private",
+                  "shared"
+                ]
+              }
+            },
+            "required": [
+              "expires_at",
+              "series_id",
+              "version_id",
+              "download_enabled",
+              "display_name",
+              "guest_session_id"
+            ],
+            "description": "A review session on one shared presentation: view it and give feedback."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "accept_project_invitation",
+      "title": "Accept project invitation",
+      "description": "Accept an invitation. Accepts a project, folder or presentation invitation with the token from the invite link. The signed-in account's confirmed email must be the invited address; each link works once. The result names the project (project_id) or the folder/presentation (scope).",
+      "operationId": "accept_project_invitation",
+      "http": {
+        "method": "POST",
+        "path": "/invitations/accept"
+      },
+      "capability": "signed-in",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          },
+          "body": {
+            "$ref": "#/$defs/InvitationAcceptInput"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "body"
+        ],
+        "$defs": {
+          "InvitationAcceptInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "token": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$",
+                "description": "The token from the invite link."
+              }
+            },
+            "required": [
+              "token"
+            ],
+            "description": "Accept with the signed-in account whose confirmed email is the invited address."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/InvitationAcceptedAny"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "InvitationAccepted": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "project_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "internal",
+                  "external"
+                ]
+              },
+              "invitation_id": {
+                "$ref": "#/$defs/Id"
+              }
+            },
+            "required": [
+              "project_id",
+              "role",
+              "expires_at",
+              "kind",
+              "invitation_id"
+            ],
+            "description": "The membership the invitation granted."
+          },
+          "InvitationAcceptedAny": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/InvitationAccepted"
+              },
+              {
+                "$ref": "#/$defs/ScopeInvitationAccepted"
+              }
+            ],
+            "description": "A project membership (project_id) or folder/presentation access (scope)."
+          },
+          "ScopeInvitationAccepted": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "scope": {
+                "$ref": "#/$defs/ScopeRef"
+              },
+              "grant_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "internal",
+                  "external"
+                ]
+              },
+              "invitation_id": {
+                "$ref": "#/$defs/Id"
+              }
+            },
+            "required": [
+              "scope",
+              "grant_id",
+              "role",
+              "expires_at",
+              "kind",
+              "invitation_id"
+            ],
+            "description": "The folder or presentation access the invitation granted."
+          },
+          "ScopeRef": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "folder",
+                  "presentation"
+                ]
+              },
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "name"
+            ],
+            "description": "folder = a group folder and every workspace in it; presentation = one client-facing presentation only."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
         "openWorldHint": false
       }
     }

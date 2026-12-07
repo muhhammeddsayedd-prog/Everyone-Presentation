@@ -33,6 +33,9 @@ export const INPUT_OVERRIDES: Record<string, Record<string, unknown>> = {
   invite_people: { project_id: ID, body: { emails: ['person@example.com'], role: 'viewer', access_days: 30 }, idempotency_key: 'k'.repeat(20) },
   reply_to_client: { series_id: ID, body: { assignment_id: OTHER_ID, staff_pick: 'like' }, idempotency_key: 'k'.repeat(20) },
   invite_to_project: { body: { email: 'person@example.com', role: 'viewer', access_expires_at: null } },
+  // Invite scopes (cycle 14, m69g). A presentation invite is viewer only.
+  invite_to_folder: { body: { email: 'person@example.com', role: 'editor', access_expires_at: null } },
+  invite_to_presentation: { body: { email: 'person@example.com', role: 'viewer', access_expires_at: null } },
   set_my_profile_photo: { body: { row_version: 1, image_base64: PNG_1X1 } },
   undo_slot_main: { body: { undo_event_id: OTHER_ID, slot_id: ID, expected_slot_row_version: 1, restore_assignment_positions: [{ assignment_id: OTHER_ID, position: 'main' }] } },
   update_comment: { body: { row_version: 1, body: 'Thanks, noted.' } },
@@ -69,6 +72,9 @@ export async function probeAllTools(): Promise<ProbeRow[]> {
     return async () => { calls.push({ service: 'studio', method: String(property) }); throw new DomainError(PROBE_CODE, `Reached studio.${String(property)}.`, 418); };
   } });
   const services = Object.fromEntries([['studio', studio], ...SERVICE_NAMES.map(name => [name, recorder(name, calls)])]) as unknown as McpServices;
+  // Invite scopes (m69g): a bundle of handlers, not one service object.
+  const access = recorder('access', calls) as Record<string, never>;
+  services.access = { scopes: access as never, members: services.members!, openSharedPresentation: access.openSharedPresentation, origin: 'http://127.0.0.1:3000' };
   const server = createStudioMcpServer(actor, services);
   const client = new Client({ name: 'eps-route-probe', version: '1.0.0' });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();

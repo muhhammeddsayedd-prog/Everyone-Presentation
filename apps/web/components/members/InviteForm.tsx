@@ -1,15 +1,27 @@
 'use client';
 
-import { useId, useState, type FormEvent } from 'react';
-import type { InvitationLink, MemberRole } from '../../../../packages/domain/src/members-types';
+import { useEffect, useId, useState, type FormEvent } from 'react';
+import type { MemberRole } from '../../../../packages/domain/src/members-types';
+import type { GrantScopeType, InviteScopes } from '../../../../packages/domain/src/access-scopes';
 import { api, ApiError, errorMessage, mutation } from '../api';
 import { Icon } from '../Icon';
 import { DURATIONS, ROLE_HINT, ROLE_LABEL, accessEnd, copyText, formatDay, looksLikeEmail, splitEmails, type Duration } from './member-format';
 
-type Result = { email: string; link?: InvitationLink; error?: string };
+/** A project, folder or presentation invite link: the fields the copy row shows. */
+type AnyLink = { invitation: { label: 'team' | 'guest'; role: MemberRole; access_expires_at: string | null }; invite_url: string };
+type Result = { email: string; link?: AnyLink; error?: string };
+/** Where the invitation gives access (m69g): the project's folder, this workspace, or one presentation (view and comment only). */
+export type InviteTarget = { type: 'workspace'; id: string; name?: string } | { type: GrantScopeType; id: string; name: string };
+const encode = encodeURIComponent;
+function endpoint(target: InviteTarget) {
+  return target.type === 'workspace' ? `/api/v1/projects/${encode(target.id)}/invitations`
+    : target.type === 'folder' ? `/api/v1/folders/${encode(target.id)}/invitations` : `/api/v1/presentation-series/${encode(target.id)}/invitations`;
+}
+const SCOPE_HINT = { folder: 'Every workspace in this folder, now and later, and their presentations.', workspace: 'This project and its casting workspace.',
+  presentation: 'View and comment on this presentation only. No workspace, library or settings.' } as const;
 
 /** One copy-once invite link: visible now, gone once the form closes (only its digest is stored). */
-export function InviteLinkRow({ email, link, onCopied }: { email: string; link: InvitationLink; onCopied?: () => void }) {
+export function InviteLinkRow({ email, link, onCopied }: { email: string; link: AnyLink; onCopied?: () => void }) {
   const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle');
   return <li className="invite-link-row" data-invite-email={email}>
     <div className="invite-link-who"><strong>{email}</strong>
@@ -26,8 +38,21 @@ export function InviteLinkRow({ email, link, onCopied }: { email: string; link: 
 
 /** Invite people to a project by email: role, how long access lasts and an optional note. The app sends no email; each
  * invitee gets a single-use link to copy (shown once, valid 14 days). */
-export function InviteForm({ projectId, onInvited, onClose }: { projectId: string; onInvited?: () => void; onClose?: () => void }) {
+/** From a project the form offers its folder, the workspace or one presentation; `scope` fixes the target instead (a folder's own dialog). */
+export function InviteForm({ projectId, scope, onInvited, onClose }: { projectId?: string; scope?: InviteTarget; onInvited?: () => void; onClose?: () => void }) {
   const ids = useId();
+  const [options, setOptions] = useState<InviteScopes | null>(null);
+  const [target, setTarget] = useState<InviteTarget>(scope ?? { type: 'workspace', id: projectId ?? '' });
+  useEffect(() => {
+    if (scope || !projectId) return;
+    let current = true;
+    // Before m69g (or when the scopes cannot be read) the form invites to the workspace only, as before.
+    api<InviteScopes>(`/api/v1/projects/${encode(projectId)}/invite-scopes`).then(result => { if (current) setOptions(result.data); }).catch(() => undefined);
+    return () => { current = false; };
+  }, [projectId, scope]);
+  const presentations = options?.presentations.filter(item => item.can_invite) ?? [];
+  const folder = options?.folder?.can_invite ? options.folder : null;
+  const viewOnly = target.type === 'presentation';
   const [emails, setEmails] = useState('');
   const [role, setRole] = useState<MemberRole>('editor');
   const [duration, setDuration] = useState<Duration>('30');
@@ -50,8 +75,8 @@ export function InviteForm({ projectId, onInvited, onClose }: { projectId: strin
     const next: Result[] = [];
     for (const email of list) {
       try {
-        const body = { email, role, access_expires_at: end, ...(message.trim() ? { message: message.trim() } : {}) };
-        next.push({ email, link: (await api<InvitationLink>(`/api/v1/projects/${encodeURIComponent(projectId)}/invitations`, mutation('POST', body))).data });
+        const body = { email, role: viewOnly ? 'viewer' : role, access_expires_at: end, ...(message.trim() ? { message: message.trim() } : {}) };
+        next.push({ email, link: (await api<AnyLink>(endpoint(target), mutation('POST', body))).data });
       } catch (reason) {
         next.push({ email, error: reason instanceof ApiError && reason.code === 'ALREADY_MEMBER' ? 'Already has access. Change their role or end date in Members.' : errorMessage(reason) });
       }
@@ -68,18 +93,33 @@ export function InviteForm({ projectId, onInvited, onClose }: { projectId: strin
         : <li key={item.email} className="invite-link-row invite-link-failed" role="alert"><strong>{item.email}</strong><span className="small">{item.error}</span></li>)}</ul>
     </section>}
     <form className="invite-form" onSubmit={submit} aria-labelledby={`${ids}-title`} noValidate>
-      <h3 id={`${ids}-title`}>Invite people</h3>
+      <h3 id={`${ids}-title`}>{scope && scope.type !== 'workspace' ? <>Invite people to <span dir="auto">{scope.name}</span></> : 'Invite people'}</h3>
+      {!scope && (folder || presentations.length > 0) && <fieldset className="field invite-scope"><legend>Give access to</legend>
+        {folder && <label className="invite-choice"><input type="radio" name={`${ids}-scope`} checked={target.type === 'folder'} disabled={busy}
+          onChange={() => setTarget({ type: 'folder', id: folder.id, name: folder.name })} />
+          <span><strong><Icon name="layers" />Folder <span dir="auto">{folder.name}</span></strong><small className="muted">{SCOPE_HINT.folder}</small></span></label>}
+        {options?.workspace.can_invite !== false && <label className="invite-choice"><input type="radio" name={`${ids}-scope`} checked={target.type === 'workspace'} disabled={busy}
+          onChange={() => setTarget({ type: 'workspace', id: projectId ?? '' })} />
+          <span><strong><Icon name="projects" />This workspace</strong><small className="muted">{SCOPE_HINT.workspace}</small></span></label>}
+        {presentations.length > 0 && <label className="invite-choice"><input type="radio" name={`${ids}-scope`} checked={target.type === 'presentation'} disabled={busy}
+          onChange={() => setTarget({ type: 'presentation', id: presentations[0].id, name: presentations[0].title })} />
+          <span><strong><Icon name="slides" />One presentation</strong><small className="muted">{SCOPE_HINT.presentation}</small></span></label>}
+        {target.type === 'presentation' && presentations.length > 1 && <label className="field"><span>Presentation</span>
+          <select value={target.id} disabled={busy} onChange={event => { const item = presentations.find(row => row.id === event.target.value); if (item) setTarget({ type: 'presentation', id: item.id, name: item.title }); }}>
+            {presentations.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>}
+      </fieldset>}
       <label className="field"><span>Email addresses</span>
         <textarea value={emails} onChange={event => setEmails(event.target.value)} rows={2} placeholder="name@example.com, another@example.com" disabled={busy}
           aria-describedby={`${ids}-emails-hint`} aria-invalid={invalid.length > 0 || undefined} autoComplete="off" spellCheck={false} />
         <small id={`${ids}-emails-hint`} className="muted">Separate several addresses with commas or new lines. everyone.film addresses join as Team, others as Guests.</small>
       </label>
       {list.length > 0 && <ul className="invite-chips" aria-label="Addresses to invite">{list.map(item => <li key={item} className={`chip${looksLikeEmail(item) ? '' : ' chip-error'}`}>{item}</li>)}</ul>}
-      <fieldset className="field invite-roles"><legend>Role</legend>
+      {viewOnly ? <p className="small muted invite-view-only"><Icon name="eye" />They can view this presentation and leave comments. To let them edit, invite them to the workspace.</p>
+      : <fieldset className="field invite-roles"><legend>Role</legend>
         {(['viewer', 'editor', 'manager'] as const).map(value => <label key={value} className="invite-choice">
           <input type="radio" name={`${ids}-role`} value={value} checked={role === value} onChange={() => setRole(value)} disabled={busy} />
           <span><strong>{ROLE_LABEL[value]}</strong><small className="muted">{ROLE_HINT[value]}</small></span></label>)}
-      </fieldset>
+      </fieldset>}
       <fieldset className="field invite-duration"><legend>Access ends</legend>
         <div className="invite-segments">{DURATIONS.map(item => <label key={item.value} className="invite-segment">
           <input type="radio" name={`${ids}-duration`} value={item.value} checked={duration === item.value} onChange={() => setDuration(item.value)} disabled={busy} />

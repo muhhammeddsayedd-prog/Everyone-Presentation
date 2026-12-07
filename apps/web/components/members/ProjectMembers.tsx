@@ -1,13 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import type { InvitationLink, MemberRole, ProjectInvitation, ProjectMember, ProjectMembers as Members } from '../../../../packages/domain/src/members-types';
 import { api, ApiError, errorMessage, mutation } from '../api';
 import { Loading } from '../Feedback';
 import { Icon } from '../Icon';
 import { useConfirm } from '../ui/Confirm';
 import { useToast } from '../ui/Toast';
+import type { InviteScopes } from '../../../../packages/domain/src/access-scopes';
 import { InviteForm, InviteLinkRow } from './InviteForm';
+import { ScopeAccess } from './ScopeAccess';
 import { DURATIONS, ROLE_LABEL, accessEnd, formatDay, formatWhen, type Duration } from './member-format';
 
 const encode = encodeURIComponent;
@@ -95,7 +97,32 @@ export function ProjectMembers({ projectId, compact = false, startInviting = fal
             <button type="button" className="icon-button icon-button-small" aria-label={`Withdraw the invitation to ${invitation.email}`} disabled={busy === invitation.id} onClick={() => void revokeInvitation(invitation)}><Icon name="close" /></button>
           </div></li>)}
       </ul></>}
+    {data.can_manage && <BeyondWorkspace projectId={projectId} />}
   </section>;
+}
+
+/** Access granted above or beside this workspace (m69g): its folder, and presentations shared one by one. Each list
+ * loads when opened. Absent before m69g or when nothing can be managed here. */
+function BeyondWorkspace({ projectId }: { projectId: string }) {
+  const [scopes, setScopes] = useState<InviteScopes | null>(null);
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    let current = true;
+    api<InviteScopes>(`/api/v1/projects/${encode(projectId)}/invite-scopes`).then(result => { if (current) setScopes(result.data); }).catch(() => undefined);
+    return () => { current = false; };
+  }, [projectId]);
+  if (!scopes) return null;
+  const folder = scopes.folder?.can_invite ? scopes.folder : null;
+  const presentations = scopes.presentations.filter(item => item.can_invite);
+  if (!folder && !presentations.length) return null;
+  const toggle = (key: string) => (event: SyntheticEvent<HTMLDetailsElement>) => { const isOpen = event.currentTarget.open; setOpen(value => ({ ...value, [key]: isOpen })); };
+  return <div className="members-beyond">
+    <h3 className="members-subtitle">Access beyond this workspace</h3>
+    {folder && <details className="members-scope" onToggle={toggle(`f:${folder.id}`)}><summary><Icon name="layers" />Folder <span dir="auto">{folder.name}</span></summary>
+      {open[`f:${folder.id}`] && <ScopeAccess type="folder" id={folder.id} name={folder.name} bare />}</details>}
+    {presentations.map(item => <details key={item.id} className="members-scope" onToggle={toggle(`p:${item.id}`)}><summary><Icon name="slides" /><span dir="auto">{item.title}</span></summary>
+      {open[`p:${item.id}`] && <ScopeAccess type="presentation" id={item.id} name={item.title} bare />}</details>)}
+  </div>;
 }
 
 function MemberRow({ member, busy, onRole, onExpiry, onRevoke }: { member: ProjectMember; busy: boolean; onRole: (role: MemberRole) => void; onExpiry: (value: string | null) => void; onRevoke: () => void }) {
@@ -116,7 +143,7 @@ function MemberRow({ member, busy, onRole, onExpiry, onRevoke }: { member: Proje
         <span className={`badge ${member.kind === 'internal' ? 'badge-ok' : 'badge-outline'}`}>{member.kind === 'internal' ? 'Team' : 'Guest'}</span>
         {member.status === 'expired' && <span className="badge badge-pending">Access ended</span>}</div>
       <p className="small muted">{[member.email, member.status === 'expired' ? `Ended ${formatDay(member.expires_at)}` : member.expires_at ? `Until ${formatDay(member.expires_at)}` : 'Never ends',
-        member.invited_by ? `Invited by ${member.invited_by.name}` : null, member.email !== null && !member.is_self ? `Last active: ${formatWhen(member.last_active_at)}` : null].filter(Boolean).join(' · ')}</p>
+        member.source === 'folder' && member.via_folder ? `Through folder ${member.via_folder.name}` : null, member.invited_by ? `Invited by ${member.invited_by.name}` : null, member.email !== null && !member.is_self ? `Last active: ${formatWhen(member.last_active_at)}` : null].filter(Boolean).join(' · ')}</p>
       {editingEnd && <div className="member-end-editor" role="group" aria-label={`When access ends for ${member.name}`}>
         <div className="invite-segments">{DURATIONS.map(item => <label key={item.value} className="invite-segment">
           <input type="radio" name={`${ids}-end`} value={item.value} checked={duration === item.value} onChange={() => setDuration(item.value)} /><span>{item.value === 'never' ? item.label : item.value === 'custom' ? item.label : `${item.label} from today`}</span></label>)}</div>

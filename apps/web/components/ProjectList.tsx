@@ -22,6 +22,8 @@ import { glide } from './motion/presets';
 import { NewProject } from './NewProject';
 import { ShareDrawer } from './ShareDrawer';
 import { ProjectMembers } from './members/ProjectMembers';
+import { ScopeAccess } from './members/ScopeAccess';
+import { SharedPresentations } from './members/SharedPresentations';
 import { Modal } from './ui/Overlay';
 import { plannedPresentation, presentationTypeLabel } from './project-presentation';
 import { parseProjectCreateIntent, projectCreateIntentSnapshot, subscribeProjectCreateIntent } from '../lib/project-create-intent';
@@ -41,7 +43,7 @@ import { PROJECT_COLUMN_CHOICES, PROJECT_COLUMNS_KEY, PROJECT_DENSITIES, PROJECT
 
 type Filter = 'all' | 'started' | 'not_started';
 const filters: { value: Filter; label: string; icon: IconName }[] = [{ value: 'all', label: 'All', icon: 'projects' }, { value: 'started', label: 'Casting in progress', icon: 'board' }, { value: 'not_started', label: 'Not started', icon: 'clock' }];
-type Dialog = { kind: 'edit'; item: FolderItem } | { kind: 'move'; items: FolderItem[] } | { kind: 'group-selected'; items: FolderItem[] } | { kind: 'new-group' } | { kind: 'rename-group'; group: ProjectGroup } | { kind: 'share'; seriesId: string } | { kind: 'members'; item: FolderItem };
+type Dialog = { kind: 'edit'; item: FolderItem } | { kind: 'move'; items: FolderItem[] } | { kind: 'group-selected'; items: FolderItem[] } | { kind: 'new-group' } | { kind: 'rename-group'; group: ProjectGroup } | { kind: 'share'; seriesId: string } | { kind: 'members'; item: FolderItem } | { kind: 'folder-access'; group: ProjectGroup };
 
 export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyChange: (dirty: boolean) => void }) {
   const central = useRuntimeMode() === 'supabase';
@@ -367,6 +369,8 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
       actions.push(
         { key: 'open-group', icon: 'arrow', label: 'Open group', onSelect: () => router.push(`/projects?group=${encodeURIComponent(group.id)}`), disabled: group.archived ? 'Restore it first' : false },
         { key: 'rename', icon: 'edit', label: 'Rename group…', onSelect: () => setDialog({ kind: 'rename-group', group }), disabled: writeWhy || (group.archived ? 'Restore it first' : false) },
+        // m69g: access on the folder flows down to every workspace in it; central SQL decides who may invite.
+        { key: 'invite-folder', icon: 'user-plus', label: 'Invite people…', onSelect: () => setDialog({ kind: 'folder-access', group }), disabled: group.archived ? 'Restore it first' : false },
         { key: 'color', icon: 'image', label: 'Group colour', onSelect: color(null), disabled: writeWhy || (group.archived ? 'Restore it first' : false), split: true },
         { key: 'earlier', icon: 'chevron-left', label: 'Move earlier', onSelect: () => { const n = shownGroups[index - 1]; if (n) void saveGroup(group, { before_id: n.id }, `${group.name} moved.`); }, disabled: writeWhy || (index <= 0 || group.archived ? 'Already first' : false) },
         { key: 'later', icon: 'chevron-right', label: 'Move later', onSelect: () => { const n = shownGroups[index + 1]; if (n) void saveGroup(group, { after_id: n.id }, `${group.name} moved.`); }, disabled: writeWhy || (index === shownGroups.length - 1 || group.archived ? 'Already last' : false) },
@@ -413,6 +417,7 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
         {plannedCount > 0 && <div><dt>Planned</dt><dd><KpiNumber value={plannedCount} /></dd></div>}
       </dl>}
     </header>
+    <SharedPresentations />
     <div className={`quick-actions${lastWorkspace ? ' has-resume' : ''}`}>
       {lastWorkspace && <Link className="quick-action resume-hero" href={lastWorkspace.href}>
         <span className="resume-hero-label"><strong>Resume last workspace</strong></span>
@@ -482,6 +487,10 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
     {dialog?.kind === 'members' && <Modal title={`People in ${dialog.item.name}`} description="Invite team members or guests to build this project with you. Only you or a project manager can change how long their access lasts." onClose={() => setDialog(null)}
       footer={<button type="button" className="button button-primary" onClick={() => setDialog(null)}>Done</button>}>
       <ProjectMembers projectId={dialog.item.id} startInviting />
+    </Modal>}
+    {dialog?.kind === 'folder-access' && <Modal title={`People in ${dialog.group.name}`} description="Invite people to every workspace in this folder, now and later. Remove access here at any time." onClose={() => setDialog(null)}
+      footer={<button type="button" className="button button-primary" onClick={() => setDialog(null)}>Done</button>}>
+      <ScopeAccess type="folder" id={dialog.group.id} name={dialog.group.name} inviting bare />
     </Modal>}
   </PageFrame>;
 }
