@@ -1,5 +1,6 @@
 import { contactSheet as drawSheet, fitImage, type EncodedImage } from './images';
 import { invalid, isLane, listAll, listUnpaged, mapLimit, optional, personName, type JourneyContext, type Lane, type NextAction } from './context';
+import { pictureFraming, readFraming, type FramingSource } from './picture';
 
 interface Facts { name: string | null; age_or_range: string | null; stated_gender: string | null; city: string | null; languages: string[];
   height_measurements?: string | null; skills_experience?: string | null; classification?: string | null }
@@ -13,7 +14,13 @@ interface PoolRow { id: string; candidate_id: string; portrait_asset_id: string 
 interface Assignment { id: string; slot_id: string; workspace_candidate_id: string; position: string; shortlist_included: boolean }
 interface Role { id: string; name: string; archived: boolean; cast_filters?: Record<string, unknown> | null }
 interface Slot { id: string; label: string; archived: boolean }
-interface Picture { kind: 'photo' | 'frame'; asset_id: string; focal?: { x: number; y: number } }
+/** `crop` is the framing the slide uses ({focal_x, focal_y, zoom}); `framing` says where it comes from. Both only for the
+ * picture chosen in a presentation. */
+interface Picture { kind: 'photo' | 'frame'; asset_id: string; crop?: { focal_x: number; focal_y: number; zoom: number } | null; framing?: FramingSource; framing_note?: string }
+type Framing = Awaited<ReturnType<typeof readFraming>>;
+/** Reads the face geometry only when a pinned picture without its own crop needs it. */
+const framingFor = (ctx: JourneyContext, workspaceId: string | undefined, rows: (PoolRow | undefined)[]): Promise<Framing> =>
+  workspaceId && rows.some(row => row?.portrait_asset_id && !row.portrait_crop && row.media_selection_state === 'pinned') ? readFraming(ctx, workspaceId) : Promise.resolve(null);
 
 const facts = (value: Facts) => ({ name: personName(value), age: value.age_or_range ?? 'Not provided', gender: value.stated_gender ?? 'Not provided',
   city: value.city ?? 'Not provided', languages: value.languages ?? [] });
@@ -48,9 +55,11 @@ export function hasCastFilters(filters: Record<string, unknown> | null | undefin
     : value === true);
 }
 
-async function pictureOf(ctx: JourneyContext, candidateId: string, pool?: PoolRow): Promise<Picture | null> {
-  if (pool?.portrait_asset_id && pool.portrait_source) return { kind: pool.portrait_source, asset_id: pool.portrait_asset_id,
-    ...(pool.portrait_crop ? { focal: { x: pool.portrait_crop.focal_x, y: pool.portrait_crop.focal_y } } : {}) };
+async function pictureOf(ctx: JourneyContext, candidateId: string, pool?: PoolRow, framing: Framing = null): Promise<Picture | null> {
+  if (pool?.portrait_asset_id && pool.portrait_source && pool.media_selection_state !== 'intentionally_empty') {
+    const framed = pictureFraming(pool, framing);
+    return { kind: pool.portrait_source, asset_id: pool.portrait_asset_id, crop: framed.crop, framing: framed.framing, framing_note: framed.framing_note };
+  }
   const photos = await optional(listUnpaged<Photo>(ctx.call, 'list_candidate_photos', { candidate_id: candidateId }, 20));
   const photo = photos?.find(row => row.cover) ?? photos?.[0];
   if (photo) return { kind: 'photo', asset_id: photo.thumb_asset_id || photo.asset_id };
@@ -74,7 +83,7 @@ export async function viewPerson(ctx: JourneyContext, input: { candidate_id: str
     input.workspace_id ? optional(listAll<PoolRow>(ctx.call, 'list_workspace_candidates', { workspace_id: input.workspace_id }, 1000)) : Promise.resolve(null),
   ]);
   const poolRow = pool?.find(row => row.candidate_id === input.candidate_id);
-  const picture = await pictureOf(ctx, input.candidate_id, poolRow);
+  const picture = await pictureOf(ctx, input.candidate_id, poolRow, await framingFor(ctx, input.workspace_id, [poolRow]));
   const bytes = await bytesOf(ctx, picture);
   const image: EncodedImage | null = bytes ? await fitImage(bytes).catch(() => null) : null;
   // Only provided values; each with where it came from (staff, video, slate, appearance, archive).
@@ -88,7 +97,8 @@ export async function viewPerson(ctx: JourneyContext, input: { candidate_id: str
     person: { candidate_id: candidate.id, ...facts(candidate.facts), height: candidate.facts.height_measurements ?? 'Not provided', skills: candidate.facts.skills_experience ?? 'Not provided',
       classification: candidate.facts.classification ?? 'Not provided', reviewed: candidate.review_status === 'reviewed', possible_duplicate: candidate.possible_duplicate, row_version: candidate.row_version },
     profile: profileFields,
-    in_project: poolRow ? { workspace_candidate_id: poolRow.id, picture_chosen: poolRow.media_selection_state === 'pinned' } : null,
+    in_project: poolRow ? { workspace_candidate_id: poolRow.id, picture_chosen: poolRow.media_selection_state === 'pinned',
+      ...(poolRow.media_selection_state === 'pinned' ? {} : { framing: 'not_chosen' as const, framing_note: 'No picture is chosen for this presentation yet; the picture shown is from the library. Choose one with set_picture.' }) } : null,
     picture: picture ? { ...picture } : null,
     photos: (photos ?? []).map(row => ({ photo_id: row.id, asset_id: row.asset_id, cover: row.cover })),
     tapes: (media ?? []).map(row => ({ candidate_media_id: row.id, frames: row.available_frames.length, languages: row.languages ?? [] })),
@@ -115,10 +125,11 @@ export async function contactSheet(ctx: JourneyContext, input: { workspace_id?: 
   } else if (input.candidate_ids?.length) {
     if (input.candidate_ids.length > 16) invalid('A contact sheet holds up to 16 people.');
     const pool = input.workspace_id ? await optional(listAll<PoolRow>(ctx.call, 'list_workspace_candidates', { workspace_id: input.workspace_id }, 1000)) : null;
+    const framing = await framingFor(ctx, input.workspace_id, input.candidate_ids.map(id => pool?.find(row => row.candidate_id === id)));
     entries = await mapLimit(input.candidate_ids, 4, async id => {
       const candidate = (await ctx.call<Candidate>('get_candidate', { candidate_id: id })).data;
       return { title: personName(candidate.facts), detail: { candidate_id: id, age: candidate.facts.age_or_range ?? 'Not provided' },
-        picture: await pictureOf(ctx, id, pool?.find(row => row.candidate_id === id)) };
+        picture: await pictureOf(ctx, id, pool?.find(row => row.candidate_id === id), framing) };
     });
     total = entries.length; title = 'People';
   } else {
@@ -133,20 +144,21 @@ export async function contactSheet(ctx: JourneyContext, input: { workspace_id?: 
     for (const role of chosenRoles) for (const slot of await listAll<Slot>(ctx.call, 'list_slots', { role_id: role.id })) if (!slot.archived) slots.set(slot.id, { slot, role });
     const rows = assignments.filter(row => slots.has(row.slot_id));
     total = rows.length;
+    const framing = await framingFor(ctx, input.workspace_id, rows.slice(0, 16).map(row => pool.find(item => item.id === row.workspace_candidate_id)));
     entries = await mapLimit(rows.slice(0, 16), 4, async row => {
       const poolRow = pool.find(item => item.id === row.workspace_candidate_id);
       const candidate = poolRow ? (await ctx.call<Candidate>('get_candidate', { candidate_id: poolRow.candidate_id })).data : null;
       const place = slots.get(row.slot_id)!;
       return { title: candidate ? personName(candidate.facts) : 'Not provided', detail: { candidate_id: poolRow?.candidate_id ?? null, assignment_id: row.id,
         role: place.role.name, role_id: place.role.id, slot: place.slot.label, slot_id: place.slot.id, position: row.position, in_selection: row.shortlist_included },
-        picture: poolRow ? await pictureOf(ctx, poolRow.candidate_id, poolRow) : null };
+        picture: poolRow ? await pictureOf(ctx, poolRow.candidate_id, poolRow, framing) : null };
     });
     title = `${lane[0].toUpperCase()}${lane.slice(1)}${input.role_id ? `: ${chosenRoles[0].name}` : ''}`;
   }
   if (!entries.length) return { summary: `${title}: nobody to show.`, title, legend: [], shown: 0, total, image: null, next_actions: [] as NextAction[] };
   const numbered: Entry[] = entries.map((entry, index) => ({ ...entry, label: index + 1 }));
   const bytes = await mapLimit(numbered, 4, entry => bytesOf(ctx, entry.picture));
-  const image = await drawSheet(numbered.map((entry, index) => ({ label: entry.label, bytes: bytes[index], focal: entry.picture?.focal })));
+  const image = await drawSheet(numbered.map((entry, index) => ({ label: entry.label, bytes: bytes[index], crop: entry.picture?.crop ?? null })));
   const legend: Record<string, unknown>[] = numbered.map((entry, index) => ({ number: entry.label, title: entry.title, has_picture: Boolean(bytes[index]), ...entry.detail }));
   const next_actions: NextAction[] = legend.filter(row => typeof row.candidate_id === 'string').slice(0, 1)
     .map(row => ({ tool: 'view_person', arguments: { candidate_id: row.candidate_id as string, ...(input.workspace_id ? { workspace_id: input.workspace_id } : {}) }, why: `Open ${row.title}'s profile.` }));

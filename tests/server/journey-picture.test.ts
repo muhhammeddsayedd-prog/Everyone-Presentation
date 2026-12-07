@@ -1,0 +1,132 @@
+// Cycle 14 (picture): set_picture zoom and head_to_chest, view_person framing. Synthetic data only.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import sharp from 'sharp';
+import type { JourneyContext, OperationCall } from '../../apps/web/lib/journey/context.ts';
+import { setPicture as setPictureFromCasting } from '../../apps/web/lib/journey/writes-casting.ts';
+import { pictureFraming, setPicture } from '../../apps/web/lib/journey/picture.ts';
+import { contactSheet, viewPerson } from '../../apps/web/lib/journey/people.ts';
+import { cropFromSubject, FRAMING_PRESETS } from '../../packages/domain/src/framing-presets.ts';
+import { validateOperationInput } from '../../apps/web/lib/mcp.ts';
+import { assertOperationInput } from './journey-contract.ts';
+
+const KEY = 'journey-key-0123456789'; const W = 'workspace-1';
+type Handler = (input: Record<string, unknown>) => unknown;
+function fake(handlers: Record<string, Handler>, images?: JourneyContext['images']) {
+  const calls: { name: string; input: Record<string, unknown> }[] = [];
+  const call: OperationCall = async (name, input = {}) => {
+    calls.push({ name, input });
+    assertOperationInput(name, input);
+    const handler = handlers[name];
+    if (!handler) throw new Error(`unexpected operation ${name}`);
+    const value = handler(input) as { data?: unknown };
+    return (value && typeof value === 'object' && 'data' in value ? value : { data: value, page: { next_cursor: null } }) as never;
+  };
+  const ctx: JourneyContext = { call, images: images ?? { photo: async () => new Uint8Array(), media: async () => new Uint8Array() } };
+  return { ctx, calls };
+}
+const pinned = (crop: unknown = null) => ({ id: 'wc1', candidate_id: 'c1', row_version: 4, portrait_asset_id: 'asset-1', portrait_source: 'frame', portrait_crop: crop, media_selection_state: 'pinned' });
+const FACE = [470, 200, 60, 80] as [number, number, number, number]; const EYES = [[485, 230], [515, 230]] as [[number, number], [number, number]];
+const framing = (status: 'found' | 'none' | 'pending', enabled = true, asset = 'asset-1') => ({ enabled, detector_version: 'portrait-subject.v1', portraits: 1, framed: status === 'found' ? 1 : 0,
+  no_face: status === 'none' ? 1 : 0, pending: status === 'pending' ? 1 : 0, queued_jobs: 0,
+  subjects: [{ asset_id: asset, status, width: 1280, height: 720, face: status === 'found' ? FACE : null, eyes: status === 'found' ? EYES : null }] });
+const updates = (calls: { name: string; input: Record<string, unknown> }[]) => calls.filter(row => row.name === 'update_workspace_candidate').map(row => row.input.body as Record<string, unknown>);
+
+test('set_picture is still exported from writes-casting (the HTTP route and older imports keep working)', () => {
+  assert.equal(setPictureFromCasting, setPicture);
+});
+
+test('set_picture zooms the current picture with a crop alone', async () => {
+  const { ctx, calls } = fake({ list_workspace_candidates: () => [pinned()], update_workspace_candidate: () => ({ ...pinned(), row_version: 5 }) });
+  const result = await setPicture(ctx, W, { candidate_id: 'c1', crop: { focal_x: 0.5, focal_y: 0.3, zoom: 2.5 } }, KEY);
+  assert.equal(result.status, 'pinned');
+  assert.deepEqual(updates(calls), [{ row_version: 4, portrait_asset_id: 'asset-1', portrait_source: 'frame', media_selection_state: 'pinned', portrait_crop: { focal_x: 0.5, focal_y: 0.3, zoom: 2.5 } }]);
+  assert.match(result.summary, /zoom 2\.5/u);
+  // 'auto' goes back to automatic framing.
+  const auto = fake({ list_workspace_candidates: () => [pinned({ focal_x: 0.5, focal_y: 0.3, zoom: 2.5 })], update_workspace_candidate: () => pinned() });
+  await setPicture(auto.ctx, W, { candidate_id: 'c1', crop: 'auto' }, KEY);
+  assert.equal(updates(auto.calls)[0].portrait_crop, null);
+});
+
+test('set_picture refuses crops it cannot draw, with words that say what is allowed', async () => {
+  const { ctx } = fake({ list_workspace_candidates: () => [pinned()], update_workspace_candidate: () => pinned() });
+  for (const crop of [{ focal_x: 0.5, focal_y: 0.5, zoom: 5 }, { focal_x: 1.2, focal_y: 0.5 }, { focal_x: 0.5, focal_y: 0.5, x: 3 }, 'tight', null, [1, 2]])
+    await assert.rejects(setPicture(ctx, W, { candidate_id: 'c1', crop }, KEY), (error: { code: string; message: string }) => error.code === 'VALIDATION_FAILED' && /crop/u.test(error.message));
+  const nothing = fake({ list_workspace_candidates: () => [{ ...pinned(), portrait_asset_id: null, portrait_source: null, media_selection_state: 'unset' }] });
+  await assert.rejects(setPicture(nothing.ctx, W, { candidate_id: 'c1', crop: { focal_x: 0.5, focal_y: 0.5, zoom: 2 } }, KEY), /no picture chosen/u);
+  await assert.rejects(setPicture(ctx, W, { candidate_id: 'c1' }, KEY), /Choose a picture/u);
+});
+
+test('set_picture head_to_chest stores the crop computed from the detected face', async () => {
+  const { ctx, calls } = fake({ list_workspace_candidates: () => [pinned()], request_portrait_framing: () => framing('found'), update_workspace_candidate: () => pinned() });
+  const result = await setPicture(ctx, W, { candidate_id: 'c1', crop: 'head_to_chest' }, KEY);
+  const expected = cropFromSubject(FRAMING_PRESETS.head_to_chest, FACE, EYES, 1280, 720);
+  assert.equal(result.status, 'pinned'); assert.ok(expected.zoom > 2);
+  assert.deepEqual(updates(calls), [{ row_version: 4, portrait_asset_id: 'asset-1', portrait_source: 'frame', media_selection_state: 'pinned', portrait_crop: expected }]);
+  assert.deepEqual(result.picture, { kind: 'frame', asset_id: 'asset-1', crop: expected, framing: 'manual', preset: 'head_to_chest', limits: [] });
+  assert.match(result.summary, /head to chest/u);
+});
+
+test('set_picture head_to_chest with a new picture pins it first, then crops with the new row version', async () => {
+  let version = 4;
+  const { ctx, calls } = fake({ list_workspace_candidates: () => [pinned()], list_candidate_photos: () => [{ id: 'ph1', position: 1, cover: true, asset_id: 'photo-asset', thumb_asset_id: 't1' }],
+    request_portrait_framing: () => framing('found', true, 'photo-asset'), update_workspace_candidate: () => ({ ...pinned(), row_version: ++version }) });
+  const result = await setPicture(ctx, W, { candidate_id: 'c1', photo_id: 'ph1', crop: 'head_to_chest' }, KEY);
+  assert.equal(result.status, 'pinned');
+  const [first, second] = updates(calls);
+  assert.deepEqual(first, { row_version: 4, portrait_asset_id: 'photo-asset', portrait_source: 'photo', media_selection_state: 'pinned', portrait_crop: null });
+  assert.equal(second.row_version, 5); assert.deepEqual(second.portrait_crop, cropFromSubject(FRAMING_PRESETS.head_to_chest, FACE, EYES, 1280, 720));
+  const keys = calls.filter(row => row.name === 'update_workspace_candidate').map(row => row.input.idempotency_key);
+  assert.notEqual(keys[0], keys[1]);
+});
+
+test('set_picture head_to_chest without a detected face says framing is pending (or no face) and suggests a manual crop', async () => {
+  for (const [status, enabled, expected, words] of [['pending', true, 'framing_pending', /has not finished/u], ['pending', false, 'framing_pending', /switched off/u], ['none', true, 'no_face', /no face was found/u]] as const) {
+    const { ctx, calls } = fake({ list_workspace_candidates: () => [pinned()], request_portrait_framing: () => framing(status, enabled), update_workspace_candidate: () => pinned() });
+    const result = await setPicture(ctx, W, { candidate_id: 'c1', crop: 'head_to_chest' }, KEY);
+    assert.equal(result.status, expected); assert.match(result.summary, words); assert.match(result.summary, /manual crop/u);
+    assert.equal(updates(calls).length, 0, 'nothing is written when the picture is unchanged');
+    assert.equal(result.next_actions[0].tool, 'set_picture');
+  }
+  // When framing cannot be read at all, it says so rather than guessing.
+  const unreadable = fake({ list_workspace_candidates: () => [pinned()], update_workspace_candidate: () => pinned() });
+  const result = await setPicture(unreadable.ctx, W, { candidate_id: 'c1', crop: 'head_to_chest' }, KEY);
+  assert.equal(result.status, 'framing_pending'); assert.match(result.summary, /could not be read/u);
+});
+
+test('view_person reports the picture zoom and where the framing comes from', async () => {
+  const handlers: Record<string, Handler> = {
+    get_candidate: () => ({ id: 'c1', facts: { name: 'Synthetic', age_or_range: null, stated_gender: null, city: null, languages: [] }, review_status: 'unreviewed', possible_duplicate: false, row_version: 1 }),
+    get_candidate_profile: () => ({ fields: [] }), list_candidate_photos: () => [], get_candidate_media: () => [],
+  };
+  const manual = await viewPerson(fake({ ...handlers, list_workspace_candidates: () => [pinned({ focal_x: 0.2, focal_y: 0.3, zoom: 2 })] }).ctx, { candidate_id: 'c1', workspace_id: W });
+  assert.deepEqual(manual.picture, { kind: 'frame', asset_id: 'asset-1', crop: { focal_x: 0.2, focal_y: 0.3, zoom: 2 }, framing: 'manual', framing_note: manual.picture!.framing_note });
+  const auto = await viewPerson(fake({ ...handlers, list_workspace_candidates: () => [pinned()], request_portrait_framing: () => framing('found') }).ctx, { candidate_id: 'c1', workspace_id: W });
+  assert.equal(auto.picture!.framing, 'auto'); assert.deepEqual(auto.picture!.crop, cropFromSubject(FRAMING_PRESETS.head_and_shoulders, FACE, EYES, 1280, 720));
+  const pending = await viewPerson(fake({ ...handlers, list_workspace_candidates: () => [pinned()], request_portrait_framing: () => framing('pending') }).ctx, { candidate_id: 'c1', workspace_id: W });
+  assert.equal(pending.picture!.framing, 'pending'); assert.deepEqual(pending.picture!.crop, { focal_x: 0.5, focal_y: 0.4, zoom: 1 });
+  const noFace = await viewPerson(fake({ ...handlers, list_workspace_candidates: () => [pinned()], request_portrait_framing: () => framing('none') }).ctx, { candidate_id: 'c1', workspace_id: W });
+  assert.equal(noFace.picture!.framing, 'no_face');
+  // A viewer who may not request framing still gets the picture, with the framing marked unknown.
+  const viewer = await viewPerson(fake({ ...handlers, list_workspace_candidates: () => [pinned()] }).ctx, { candidate_id: 'c1', workspace_id: W });
+  assert.equal(viewer.picture!.framing, 'unknown');
+  assert.deepEqual(pictureFraming(null, null).framing, 'not_chosen');
+});
+
+test('contact_sheet asks for framing once and draws each pinned picture with the slide crop', async () => {
+  const red = await sharp({ create: { width: 1280, height: 720, channels: 3, background: '#aa3300' } }).jpeg().toBuffer();
+  const { ctx, calls } = fake({
+    list_workspace_candidates: () => [pinned(), { ...pinned({ focal_x: 0, focal_y: 0, zoom: 3 }), id: 'wc2', candidate_id: 'c2', portrait_asset_id: 'asset-2' }],
+    request_portrait_framing: () => framing('found'),
+    get_candidate: input => ({ id: input.candidate_id, facts: { name: `Person ${input.candidate_id}`, age_or_range: null, stated_gender: null, city: null, languages: [] }, review_status: 'unreviewed', possible_duplicate: false, row_version: 1 }),
+  }, { photo: async () => red, media: async () => red });
+  const sheet = await contactSheet(ctx, { workspace_id: W, candidate_ids: ['c1', 'c2'] });
+  assert.equal(calls.filter(row => row.name === 'request_portrait_framing').length, 1);
+  assert.ok(sheet.image && sheet.image.height > sheet.image.width / 2, 'tiles are slide-shaped portraits');
+});
+
+test('the set_picture contract accepts head_to_chest and a zoom, and refuses a zoom above 4', () => {
+  const ok = (crop: unknown) => validateOperationInput('set_picture', { workspace_id: W, idempotency_key: KEY, body: { candidate_id: 'c1', crop } }).ok;
+  assert.ok(ok('head_to_chest')); assert.ok(ok('auto')); assert.ok(ok({ focal_x: 0.5, focal_y: 0.3, zoom: 2 }));
+  assert.equal(ok({ focal_x: 0.5, focal_y: 0.3, zoom: 5 }), false); assert.equal(ok('tight'), false); assert.equal(ok({ focal_x: 0.5, focal_y: 0.3, rect: 1 }), false);
+});

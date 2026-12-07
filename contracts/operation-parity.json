@@ -1275,7 +1275,7 @@
         {
           "operation": "set_picture",
           "domain_symbol": "setPicture",
-          "domain_source": "apps/web/lib/journey/writes-casting.ts",
+          "domain_source": "apps/web/lib/journey/picture.ts",
           "http_source": "apps/web/lib/journey-http.ts"
         },
         {

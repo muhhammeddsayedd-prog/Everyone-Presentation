@@ -47544,7 +47544,7 @@
       "name": "view_person",
       "title": "View a person",
       "toolset": "journey",
-      "description": "One person's facts, profile values (with their source), tapes, photos and frames, and their current picture as an image you can look at. Give workspace_id to use the picture chosen for that presentation.",
+      "description": "One person's facts, profile values (with their source), tapes, photos and frames, and their current picture as an image you can look at. Give workspace_id to use the picture chosen for that presentation; then picture.crop is the framing the slide draws ({focal_x, focal_y, zoom}) and picture.framing says where it comes from: manual (a chosen crop), auto (from the detected face), pending (face detection not finished), no_face, not_chosen or unknown.",
       "operationId": "view_person",
       "http": {
         "method": "GET",
@@ -47701,12 +47701,61 @@
               "picture": {
                 "anyOf": [
                   {
-                    "type": "object"
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "photo",
+                          "frame"
+                        ]
+                      },
+                      "asset_id": {
+                        "type": "string"
+                      },
+                      "crop": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "focal_x": {
+                                "type": "number"
+                              },
+                              "focal_y": {
+                                "type": "number"
+                              },
+                              "zoom": {
+                                "type": "number"
+                              }
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The framing the slide draws: focal point (0-1) and zoom (1 = whole picture fits, up to 4). Null when no picture is chosen or framing is unknown."
+                      },
+                      "framing": {
+                        "type": "string",
+                        "enum": [
+                          "manual",
+                          "auto",
+                          "pending",
+                          "no_face",
+                          "not_chosen",
+                          "unknown"
+                        ]
+                      },
+                      "framing_note": {
+                        "type": "string"
+                      }
+                    }
                   },
                   {
                     "type": "null"
                   }
-                ]
+                ],
+                "description": "The picture shown. With workspace_id and a chosen picture, crop and framing say how the slide frames it."
               },
               "photos": {
                 "type": "array",
@@ -47786,7 +47835,7 @@
       "name": "contact_sheet",
       "title": "Contact sheet",
       "toolset": "journey",
-      "description": "One labelled grid image (up to 16 numbered pictures) to compare faces, with a legend. Choose one: lane (and optionally role_id) for the people cast in a presentation (legend rows carry candidate_id, assignment_id, role_id and slot_id), candidate_ids for several people, or candidate_id for all of one person's photos and frames (legend rows carry what set_picture needs).",
+      "description": "One labelled grid image (up to 16 numbered pictures) to compare faces, with a legend. Choose one: lane (and optionally role_id) for the people cast in a presentation (legend rows carry candidate_id, assignment_id, role_id and slot_id), candidate_ids for several people, or candidate_id for all of one person's photos and frames (legend rows carry what set_picture needs). Pictures chosen for a presentation are drawn with the same crop and zoom as the slides.",
       "operationId": "contact_sheet",
       "http": {
         "method": "GET",
@@ -49328,7 +49377,7 @@
       "name": "set_picture",
       "title": "Set a picture",
       "toolset": "journey",
-      "description": "Choose a person's picture in this presentation: a photo (photo_id), a frame (frame_asset_id) or a moment in a tape (candidate_media_id + timestamp_ms, extracted first), with optional framing. Look at the options with contact_sheet candidate_id first.",
+      "description": "Choose a person's picture in this presentation and/or how it is framed: a photo (photo_id), a frame (frame_asset_id) or a moment in a tape (candidate_media_id + timestamp_ms, extracted first), with optional crop. Send only candidate_id + crop to zoom or reframe the picture already chosen. crop 'head_to_chest' uses the detected face; view_person shows the current crop and where it comes from. Look at the options with contact_sheet candidate_id first.",
       "operationId": "set_picture",
       "http": {
         "method": "PUT",
@@ -49385,18 +49434,44 @@
                 "minimum": 0
               },
               "crop": {
+                "description": "How the picture is framed in its portrait frame. 'auto' (default): framed automatically from the detected face (head and shoulders). 'head_to_chest': computed now from this picture's detected face, showing head to chest (if the face is not detected yet the result says so; then use a manual crop). Or a manual crop {focal_x, focal_y, zoom}: zoom 1 = the whole picture fits the frame (as much as the frame's shape allows), 2 = twice as close, up to 4; focal_x/focal_y (0-1) choose which part is shown, like CSS object-position: 0 = left/top edge, 0.5 = centre, 1 = right/bottom edge. Example: {focal_x: 0.5, focal_y: 0.25, zoom: 1.8} is a closer crop centred left-right and high on the picture. The same crop is drawn by the slide editor, the PDF and PowerPoint. Send crop without a picture to reframe the picture already chosen.",
                 "anyOf": [
                   {
                     "type": "string",
                     "enum": [
-                      "auto"
+                      "auto",
+                      "head_to_chest"
                     ]
                   },
                   {
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "focal_x",
+                      "focal_y"
+                    ],
+                    "properties": {
+                      "focal_x": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "Which part is shown left to right: 0 = left edge, 0.5 = centre, 1 = right edge."
+                      },
+                      "focal_y": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "Which part is shown top to bottom: 0 = top edge, 0.5 = centre, 1 = bottom edge."
+                      },
+                      "zoom": {
+                        "type": "number",
+                        "minimum": 1,
+                        "maximum": 4,
+                        "description": "1 = the whole picture fits the frame (default); 2 = twice as close, centred on the focal point; up to 4."
+                      }
+                    }
                   }
-                ],
-                "description": "'auto' or {focal_x, focal_y, zoom}."
+                ]
               }
             },
             "required": [

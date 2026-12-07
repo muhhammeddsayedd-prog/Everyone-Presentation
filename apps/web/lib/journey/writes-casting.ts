@@ -99,51 +99,8 @@ export async function castPeople(ctx: JourneyContext, workspaceId: string, body:
     results, lanes: summary.assignment_count, next_actions };
 }
 
-interface Photo { id: string; asset_id: string }
-interface Media { id: string; source_asset_id: string; available_frames: { asset_id: string; timestamp_ms: number }[] }
-interface Job { status: string; error: { message: string } | null }
-
-/** Choose a person's picture for this presentation: a photo, a frame, or a moment in a tape (the frame is extracted first). */
-export async function setPicture(ctx: JourneyContext, workspaceId: string, body: Record<string, unknown>, idempotencyKey?: string) {
-  const key = requireKey(idempotencyKey);
-  if (typeof body.candidate_id !== 'string') invalid('candidate_id is required.');
-  const pool = await listAll<PoolRow>(ctx.call, 'list_workspace_candidates', { workspace_id: workspaceId }, 2000);
-  const person = pool.find(row => row.candidate_id === body.candidate_id) ?? invalid('That person is not in this presentation; add them first.');
-  const choices = ['photo_id', 'frame_asset_id', 'timestamp_ms'].filter(field => body[field] !== undefined);
-  if (choices.length !== 1) invalid('Choose one: photo_id, frame_asset_id, or candidate_media_id with timestamp_ms.');
-  let asset: { id: string; source: 'photo' | 'frame' };
-  if (typeof body.photo_id === 'string') {
-    const photo = (await listUnpaged<Photo>(ctx.call, 'list_candidate_photos', { candidate_id: body.candidate_id })).find(row => row.id === body.photo_id) ?? invalid('That photo is not one of this person\'s photos.');
-    asset = { id: photo.asset_id, source: 'photo' };
-  } else if (typeof body.frame_asset_id === 'string') asset = { id: body.frame_asset_id, source: 'frame' };
-  else {
-    const at = Number(body.timestamp_ms);
-    if (!Number.isInteger(at) || at < 0 || typeof body.candidate_media_id !== 'string') invalid('A moment in a tape needs candidate_media_id and a whole timestamp_ms.');
-    const tapes = async () => (await listAll<Media>(ctx.call, 'get_candidate_media', { candidate_id: body.candidate_id })).find(row => row.id === body.candidate_media_id) ?? invalid('That tape is not one of this person\'s tapes.');
-    const near = (tape: Media) => tape.available_frames.find(frame => Math.abs(frame.timestamp_ms - at) <= 40);
-    let tape = await tapes(); let frame = near(tape);
-    if (!frame) {
-      const job = (await ctx.call<{ job_id: string }>('extract_candidate_frames', { candidate_media_id: tape.id, idempotency_key: stepKey(key, 'extract', tape.id, at), body: { source_asset_id: tape.source_asset_id, timestamps_ms: [at] } })).data;
-      const sleep = ctx.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms))); const now = ctx.now ?? Date.now; const deadline = now() + 40_000;
-      let state = (await ctx.call<Job>('get_job', { job_id: job.job_id })).data;
-      const ended = (status: string) => ['succeeded', 'failed', 'cancelled', 'waiting_for_input'].includes(status);
-      while (!ended(state.status) && now() < deadline) { await sleep(2000); state = (await ctx.call<Job>('get_job', { job_id: job.job_id })).data; }
-      if (state.status !== 'succeeded') {
-        const stopped = ended(state.status);
-        return { summary: stopped ? `The frame could not be extracted (${state.status.replace(/_/g, ' ')}): ${state.error?.message ?? 'no detail given'}.` : 'The frame is still being extracted.', status: stopped ? 'failed' : 'pending',
-          job_id: job.job_id, picture: null, next_actions: stopped ? [] : [{ tool: 'wait_for_job', arguments: { job_id: job.job_id }, why: 'Wait for the frame, then call set_picture again with the same arguments and the same idempotency_key.' }] satisfies NextAction[] };
-      }
-      tape = await tapes(); frame = near(tape) ?? invalid('The extracted frame could not be found at that moment.');
-    }
-    asset = { id: frame.asset_id, source: 'frame' };
-  }
-  const crop = body.crop === undefined || body.crop === 'auto' ? null : object(body.crop, 'crop');
-  await ctx.call('update_workspace_candidate', { workspace_candidate_id: person.id, idempotency_key: stepKey(key, 'pin', asset.id),
-    body: { row_version: person.row_version, portrait_asset_id: asset.id, portrait_source: asset.source, media_selection_state: 'pinned', portrait_crop: crop } });
-  return { summary: `The ${asset.source} is now this person's picture in the presentation${crop ? ' with the given framing' : ''}.`, status: 'pinned', job_id: null,
-    picture: { kind: asset.source, asset_id: asset.id, crop },
-    next_actions: [{ tool: 'view_person', arguments: { candidate_id: body.candidate_id, workspace_id: workspaceId }, why: 'Look at the chosen picture.' }] satisfies NextAction[] };
-}
+// set_picture lives in ./picture (cycle 14: crop presets and zoom); re-exported so existing imports keep working.
+export { setPicture } from './picture';
 
 /** Hide or show slides and reorder the roles. */
 export async function organiseSlides(ctx: JourneyContext, workspaceId: string, body: Record<string, unknown>, idempotencyKey?: string) {

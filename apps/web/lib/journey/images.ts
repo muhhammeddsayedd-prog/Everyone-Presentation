@@ -1,4 +1,5 @@
 import sharp, { type OverlayOptions, type Sharp } from 'sharp';
+import { cropRectOf, PORTRAIT_SLOT_ASPECT } from '@eps/domain';
 
 /** Image results stay well inside a connector's ~150k-character tool result budget once base64-encoded. */
 export const IMAGE_MAX_BYTES = 90 * 1024;
@@ -47,28 +48,32 @@ function badge(label: number, size: number): Buffer {
   return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${size}"><rect width="${width}" height="${size}" rx="${Math.round(size / 4)}" fill="#000" fill-opacity="0.78"/>${digits}</svg>`);
 }
 
-/** focal: the person's chosen focus point (0..1), when one is stored; otherwise the tile is cropped around the centre, like the slide default. */
-export interface SheetTile { label: number; bytes: Uint8Array | null; focal?: { x: number; y: number } }
+/** crop: the framing the slide uses for this person (their own crop, or the automatic one from the detected face); without
+ * one the tile uses the slide's default focus. */
+export interface SheetTile { label: number; bytes: Uint8Array | null; crop?: SheetCrop | null }
+export interface SheetCrop { focal_x: number; focal_y: number; zoom?: number }
 
-/** Cover-crops a picture to w×h around a focus point (0..1 of width/height). Archive photos are landscape with the person in
- * the middle; sharp's 'attention' strategy chased bright backdrop instead and left people off-frame (EPS-06). */
-export async function coverCrop(bytes: Uint8Array, w: number, h: number, focal: { x: number; y: number } = { x: 0.5, y: 0.4 }): Promise<Buffer> {
-  const source = sharp(bytes, { failOn: 'error' }).rotate();
-  const { width = 0, height = 0, orientation } = await source.metadata();
-  const [iw, ih] = orientation && orientation >= 5 ? [height, width] : [width, height];
+/** Crops a picture to w×h exactly as the slides do (templates framing.ts cropRect: the cover crop of the tile's shape,
+ * divided by zoom, placed like object-position), so a contact sheet shows the same framing as the editor, PDF and
+ * PowerPoint. `{x, y}` is the older focus-point form (zoom 1). Archive photos are landscape with the person in the middle;
+ * sharp's 'attention' strategy chased bright backdrop instead and left people off-frame (EPS-06), so it is never used. */
+export async function coverCrop(bytes: Uint8Array, w: number, h: number, crop: SheetCrop | { x: number; y: number } | null = null): Promise<Buffer> {
+  // Orient first, so the crop is measured on the picture as people see it.
+  const oriented = await sharp(bytes, { failOn: 'error' }).rotate().toBuffer({ resolveWithObject: true });
+  const iw = oriented.info.width; const ih = oriented.info.height;
   if (!iw || !ih) throw new Error('Unreadable picture.');
-  const scale = Math.max(w / iw, h / ih); const sw = Math.max(w, Math.round(iw * scale)); const sh = Math.max(h, Math.round(ih * scale));
-  const clamp = (value: number) => Math.min(1, Math.max(0, Number.isFinite(value) ? value : 0.5));
-  const left = Math.round(Math.min(sw - w, Math.max(0, clamp(focal.x) * sw - w / 2)));
-  const top = Math.round(Math.min(sh - h, Math.max(0, clamp(focal.y) * sh - h / 2)));
-  return source.resize(sw, sh, { fit: 'fill' }).extract({ left, top, width: w, height: h }).toBuffer();
+  const stored = crop && 'focal_x' in crop ? crop : crop ? { focal_x: crop.x, focal_y: crop.y, zoom: 1 } : null;
+  const rect = cropRectOf([iw, ih], w / h, stored);
+  const left = Math.min(iw - 1, Math.max(0, Math.round(rect.x))); const top = Math.min(ih - 1, Math.max(0, Math.round(rect.y)));
+  const width = Math.max(1, Math.min(iw - left, Math.round(rect.w))); const height = Math.max(1, Math.min(ih - top, Math.round(rect.h)));
+  return sharp(oriented.data).extract({ left, top, width, height }).resize(w, h, { fit: 'fill' }).toBuffer();
 }
-/** A labelled grid of portraits (4:5 tiles, numbered top-left). Missing pictures are grey tiles with their number. */
+/** A labelled grid of portraits (tiles shaped like the slides' portrait frames, 464×499, numbered top-left). Missing pictures are grey tiles with their number. */
 export async function contactSheet(tiles: SheetTile[], width = 1200, maxBytes = IMAGE_MAX_BYTES): Promise<EncodedImage> {
   if (!tiles.length || tiles.length > 16) throw new Error('A contact sheet holds 1 to 16 pictures.');
   const columns = tiles.length <= 2 ? tiles.length : tiles.length <= 6 ? 3 : 4;
   const rows = Math.ceil(tiles.length / columns);
-  const gap = 8; const tileW = Math.floor((width - gap * (columns + 1)) / columns); const tileH = Math.round(tileW * 1.25);
+  const gap = 8; const tileW = Math.floor((width - gap * (columns + 1)) / columns); const tileH = Math.round(tileW / PORTRAIT_SLOT_ASPECT);
   const height = rows * tileH + gap * (rows + 1);
   const badgeSize = Math.max(36, Math.round(tileW * 0.22));
   const layers: OverlayOptions[] = [];
@@ -76,7 +81,7 @@ export async function contactSheet(tiles: SheetTile[], width = 1200, maxBytes = 
     const left = gap + (index % columns) * (tileW + gap); const top = gap + Math.floor(index / columns) * (tileH + gap);
     let picture: Buffer;
     try {
-      picture = tile.bytes ? await coverCrop(tile.bytes, tileW, tileH, tile.focal)
+      picture = tile.bytes ? await coverCrop(tile.bytes, tileW, tileH, tile.crop ?? null)
         : await sharp({ create: { width: tileW, height: tileH, channels: 3, background: '#3a3a3a' } }).png().toBuffer();
     } catch { picture = await sharp({ create: { width: tileW, height: tileH, channels: 3, background: '#3a3a3a' } }).png().toBuffer(); }
     layers[index * 2] = { input: picture, left, top };

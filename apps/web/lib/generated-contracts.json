@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "b377e9550d0136daa4a000de25738228318ed911e7e671115a7702a5ee7ab72b",
+  "x-source-sha256": "570b02b31cbce23c3201198ed9170fbcdca9165211ba0ed3a9ec0a3e1e4c5c7c",
   "$defs": {
     "Id": {
       "type": "string",
@@ -15780,12 +15780,61 @@
         "picture": {
           "anyOf": [
             {
-              "type": "object"
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "photo",
+                    "frame"
+                  ]
+                },
+                "asset_id": {
+                  "type": "string"
+                },
+                "crop": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "focal_x": {
+                          "type": "number"
+                        },
+                        "focal_y": {
+                          "type": "number"
+                        },
+                        "zoom": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The framing the slide draws: focal point (0-1) and zoom (1 = whole picture fits, up to 4). Null when no picture is chosen or framing is unknown."
+                },
+                "framing": {
+                  "type": "string",
+                  "enum": [
+                    "manual",
+                    "auto",
+                    "pending",
+                    "no_face",
+                    "not_chosen",
+                    "unknown"
+                  ]
+                },
+                "framing_note": {
+                  "type": "string"
+                }
+              }
             },
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The picture shown. With workspace_id and a chosen picture, crop and framing say how the slide frames it."
         },
         "photos": {
           "type": "array",
@@ -16391,18 +16440,44 @@
           "minimum": 0
         },
         "crop": {
+          "description": "How the picture is framed in its portrait frame. 'auto' (default): framed automatically from the detected face (head and shoulders). 'head_to_chest': computed now from this picture's detected face, showing head to chest (if the face is not detected yet the result says so; then use a manual crop). Or a manual crop {focal_x, focal_y, zoom}: zoom 1 = the whole picture fits the frame (as much as the frame's shape allows), 2 = twice as close, up to 4; focal_x/focal_y (0-1) choose which part is shown, like CSS object-position: 0 = left/top edge, 0.5 = centre, 1 = right/bottom edge. Example: {focal_x: 0.5, focal_y: 0.25, zoom: 1.8} is a closer crop centred left-right and high on the picture. The same crop is drawn by the slide editor, the PDF and PowerPoint. Send crop without a picture to reframe the picture already chosen.",
           "anyOf": [
             {
               "type": "string",
               "enum": [
-                "auto"
+                "auto",
+                "head_to_chest"
               ]
             },
             {
-              "type": "object"
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "focal_x",
+                "focal_y"
+              ],
+              "properties": {
+                "focal_x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "Which part is shown left to right: 0 = left edge, 0.5 = centre, 1 = right edge."
+                },
+                "focal_y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "Which part is shown top to bottom: 0 = top edge, 0.5 = centre, 1 = bottom edge."
+                },
+                "zoom": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 4,
+                  "description": "1 = the whole picture fits the frame (default); 2 = twice as close, centred on the focal point; up to 4."
+                }
+              }
             }
-          ],
-          "description": "'auto' or {focal_x, focal_y, zoom}."
+          ]
         }
       },
       "required": [
