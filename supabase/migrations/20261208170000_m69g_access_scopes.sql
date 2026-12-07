@@ -48,7 +48,16 @@ end$m69g_target$;
 -- 0. Response contract for this package's new keys ------------------------------------------------------------------------
 create function eps.access_scopes_client()returns boolean language sql stable parallel safe set search_path=''as $$
  select coalesce((nullif(current_setting('request.headers',true),'')::jsonb)->>'x-eps-contract','')>='2026-12-cycle14'$$;
+-- New functions are executable by PUBLIC by default, and PUBLIC includes the worker's login role (m50: an extra
+-- function makes the worker refuse to start). Only the callers of eps.project_members_dto, its one user, get it.
+revoke all on function eps.access_scopes_client()from public;
 grant execute on function eps.access_scopes_client()to eps_member_owner;
+do $m69g_client_grants$declare grantee record;begin
+ for grantee in select distinct pg_get_userbyid(a.grantee)as name from pg_proc p,aclexplode(p.proacl)a
+  where p.oid='eps.project_members_dto(uuid)'::regprocedure and a.privilege_type='EXECUTE'and a.grantee<>0 and a.grantee<>'postgres'::regrole loop
+  execute format('grant execute on function eps.access_scopes_client() to %I',grantee.name);
+ end loop;
+end$m69g_client_grants$;
 
 -- 1. The access owner role --------------------------------------------------------------------------------------------------
 create role eps_access_owner nologin noinherit nosuperuser nocreatedb nocreaterole nobypassrls;
