@@ -24,8 +24,12 @@ test('AI wording apply requires one nonempty override and a complete canonical r
   assert.throws(() => updateAssignment({} as CastingDraft, authority, 'assignment', patch), code('FEATURE_NOT_IMPLEMENTED'));
 });
 function assignment(id: string, slot_id = 'slot-one', workspace_candidate_id = 'pool-one', position: Assignment['position'] = 'option'): Assignment {
-  return { id, workspace_id: 'workspace', slot_id, workspace_candidate_id, position, shortlist_included: false,
+  return { id, workspace_id: 'workspace', slot_id, workspace_candidate_id, position, shortlist_included: false, final_included: false,
     presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: 0, row_version: 1, archived: false };
+}
+/** A person in Final (m69d): final_included implies picked; Final holds Main and Backup only. */
+function final(id: string, slot_id = 'slot-one', workspace_candidate_id = 'pool-one', position: 'main' | 'backup' = 'backup'): Assignment {
+  return { ...assignment(id, slot_id, workspace_candidate_id, position), shortlist_included: true, final_included: true };
 }
 function draft(): CastingDraft {
   const requirements = { age_range: null, gender_requirement: null, appearance_performance: null, languages: [], accents: [],
@@ -38,19 +42,21 @@ function draft(): CastingDraft {
   workspace_candidates: ['one', 'two', 'three'].map(value => ({ id: `pool-${value}`, workspace_id: 'workspace', candidate_id: `candidate-${value}`, archived: false })), assignments: [] };
 }
 
-test('new assignments start Option; direct Selection is also Shortlist; existing choices are reused unchanged', () => {
+test('new assignments start Option; a picked one is on the Shortlist lane; adding the same person to the slide again is refused', () => {
   const before = draft(); const one = createAssignment(before, authority, 'workspace', { slot_id: 'slot-one', workspace_candidate_id: 'pool-one', expected_slot_row_version: 1, shortlist_included: true }, 'assignment-one');
   assert.equal(one.result.position, 'option'); assert.equal(one.result.shortlist_included, true);
   assert.equal(one.draft.slots[0].row_version, 2); assert.equal(one.draft.workspace.draft_revision, 2); assert.equal(before.assignments.length, 0);
   assert.equal(assignmentsForOutput(one.draft, authority, 'shortlist').length, 1); assert.equal(assignmentsForOutput(one.draft, authority, 'selection').length, 1);
-  const reuse = createAssignment(one.draft, authority, 'workspace', { slot_id: 'slot-one', workspace_candidate_id: 'pool-one', expected_slot_row_version: 2, shortlist_included: false, presentation_notes: 'do not replace' }, 'unused-id');
-  assert.equal(reuse.changed, false); assert.deepEqual(reuse.result, one.result); assert.equal(reuse.draft.assignments.length, 1);
+  // Item 11: a person is on a slide once (on any number of slides).
+  assert.throws(() => createAssignment(one.draft, authority, 'workspace', { slot_id: 'slot-one', workspace_candidate_id: 'pool-one', expected_slot_row_version: 2, shortlist_included: false, presentation_notes: 'do not replace' }, 'unused-id'), code('ALREADY_ON_SLIDE'));
+  const other = createAssignment(one.draft, authority, 'workspace', { slot_id: 'slot-two', workspace_candidate_id: 'pool-one', expected_slot_row_version: 1 }, 'assignment-two');
+  assert.equal(other.draft.assignments.filter(row => row.workspace_candidate_id === 'pool-one').length, 2);
 });
 
 test('one person has independent per-role notes, position and shortlist; removing one keeps the other and pool', () => {
   const before = draft(); before.assignments = [assignment('a'), assignment('b', 'slot-two')];
-  const edit = updateAssignment(before, authority, 'a', { row_version: 1, position: 'backup', shortlist_included: true, presentation_notes: 'Only Father', internal_notes: 'Private', slide_wording: { skills_experience: 'Short truthful wording' } });
-  assert.equal(edit.result.position, 'backup'); assert.equal(edit.draft.assignments[1].presentation_notes, null);
+  const edit = updateAssignment(before, authority, 'a', { row_version: 1, final_included: true, position: 'backup', presentation_notes: 'Only Father', internal_notes: 'Private', slide_wording: { skills_experience: 'Short truthful wording' } });
+  assert.equal(edit.result.position, 'backup'); assert.equal(edit.result.shortlist_included, true); assert.equal(edit.draft.assignments[1].presentation_notes, null);
   assert.deepEqual(edit.draft.workspace_candidates, before.workspace_candidates);
   const removed = removeAssignment(edit.draft, authority, 'a', { row_version: 2, reason: 'One role only' });
   assert.deepEqual(removed.result, { success: true, affected_ids: ['a'] }); assert.equal(removed.draft.assignments[0].archived, true);
@@ -58,45 +64,64 @@ test('one person has independent per-role notes, position and shortlist; removin
   assert.deepEqual(removed.draft.workspace_candidates, before.workspace_candidates);
 });
 
-test('Main replacement/clear are atomic plans with an exact inverse and do not change shortlist or sort', () => {
-  const before = draft(); before.assignments = [assignment('a', 'slot-one', 'pool-one', 'main'), { ...assignment('b', 'slot-one', 'pool-two'), sort_order: 4, shortlist_included: true }];
-  const main = setSlotMain(before, authority, 'slot-one', { assignment_id: 'b', expected_slot_row_version: 1, replacement_behavior: 'move_previous_to_backup' }, 'event-one');
-  assert.deepEqual(main.result.affected_assignments.map(value => [value.id, value.position, value.row_version]), [['a', 'backup', 2], ['b', 'main', 2]]);
-  assert.equal(main.result.affected_assignments[1].sort_order, 4); assert.equal(main.result.affected_assignments[1].shortlist_included, true);
-  assert.equal(before.assignments[0].position, 'main'); assert.equal(main.draft.workspace.draft_revision, 2);
+test('several Mains: a new Main moves nobody, clearing turns every Main into a Backup, each with an exact inverse', () => {
+  const before = draft(); before.assignments = [final('a', 'slot-one', 'pool-one', 'main'), { ...final('b', 'slot-one', 'pool-two'), sort_order: 4 }];
+  const main = setSlotMain(before, authority, 'slot-one', { assignment_id: 'b', expected_slot_row_version: 1, replacement_behavior: 'keep_other_mains' }, 'event-one');
+  assert.deepEqual(main.result.affected_assignments.map(value => [value.id, value.position, value.row_version]), [['b', 'main', 2]]);
+  assert.equal(main.draft.assignments.filter(value => value.position === 'main').length, 2);
+  assert.equal(main.result.affected_assignments[0].sort_order, 4); assert.equal(main.result.affected_assignments[0].final_included, true);
+  assert.equal(before.assignments[1].position, 'backup'); assert.equal(main.draft.workspace.draft_revision, 2);
   assert.deepEqual(Object.keys(main.result.slot).sort(), ['archived', 'id', 'label', 'role_id', 'row_version', 'sort_order']);
-  assert.deepEqual(main.result.undo?.restore_assignment_positions, [{ assignment_id: 'a', position: 'main' }, { assignment_id: 'b', position: 'option' }]);
+  assert.deepEqual(main.result.undo?.restore_assignment_positions, [{ assignment_id: 'b', position: 'backup' }]);
   const clear = setSlotMain(main.draft, authority, 'slot-one', { assignment_id: null, expected_slot_row_version: 2, replacement_behavior: 'move_previous_to_backup' }, 'event-clear');
-  assert.equal(clear.draft.assignments.filter(value => value.position === 'main').length, 0); assert.equal(clear.result.affected_assignments[0].position, 'backup');
-  assert.equal(assignmentsForOutput(clear.draft, authority, 'shortlist').length, 2);
+  assert.equal(clear.draft.assignments.filter(value => value.position === 'main').length, 0);
+  assert.deepEqual(clear.result.affected_assignments.map(value => [value.id, value.position]), [['a', 'backup'], ['b', 'backup']]);
+  assert.equal(assignmentsForOutput(clear.draft, authority, 'final').length, 2);
 });
-
-test('current Main cannot be demoted by patch; its notes/shortlist can change; position-only no-op stays unchanged', () => {
-  const before = draft(); before.assignments = [assignment('a', 'slot-one', 'pool-one', 'main')];
-  assert.throws(() => updateAssignment(before, authority, 'a', { row_version: 1, position: 'backup' }), code('MAIN_OPERATION_REQUIRED'));
-  const edited = updateAssignment(before, authority, 'a', { row_version: 1, presentation_notes: 'Specific note', shortlist_included: true });
+test('Main and Backup are set only in Final: a patch switches them there, outside Final it is refused; a Main that is already Main is a no-op', () => {
+  const before = draft(); before.assignments = [final('a', 'slot-one', 'pool-one', 'main'), assignment('b', 'slot-one', 'pool-two')];
+  const demoted = updateAssignment(before, authority, 'a', { row_version: 1, position: 'backup' });
+  assert.equal(demoted.result.position, 'backup'); assert.equal(demoted.draft.slots[0].row_version, 2);
+  assert.throws(() => updateAssignment(before, authority, 'b', { row_version: 1, position: 'main' }), code('FINAL_REQUIRED'));
+  assert.throws(() => setSlotMain(before, authority, 'slot-one', { assignment_id: 'b', expected_slot_row_version: 1, replacement_behavior: 'keep_other_mains' }, 'e'), code('FINAL_REQUIRED'));
+  assert.throws(() => updateAssignment(before, authority, 'a', { row_version: 1, position: 'option' }), code('VALIDATION_FAILED'));
+  const edited = updateAssignment(before, authority, 'a', { row_version: 1, presentation_notes: 'Specific note' });
   assert.equal(edited.result.position, 'main'); assert.equal(edited.draft.slots[0].row_version, 1);
   const same = setSlotMain(edited.draft, authority, 'slot-one', { assignment_id: 'a', expected_slot_row_version: 1, replacement_behavior: 'move_previous_to_backup' }, 'unused-event');
   assert.equal(same.changed, false); assert.equal(same.result.undo, null); assert.deepEqual(same.result.affected_assignments, []);
 });
 
+test('the star path: entering Final keeps a remembered Main/Backup, else Main when the slot has none, else Backup; leaving the Shortlist leaves Final', () => {
+  const before = draft(); before.assignments = [{ ...assignment('a'), shortlist_included: true }, { ...assignment('b', 'slot-one', 'pool-two'), shortlist_included: true },
+    { ...assignment('c', 'slot-one', 'pool-three', 'backup'), shortlist_included: true }];
+  const first = updateAssignment(before, authority, 'a', { row_version: 1, final_included: true });
+  assert.equal(first.result.position, 'main'); assert.equal(first.result.final_included, true);
+  const second = updateAssignment(first.draft, authority, 'b', { row_version: 1, final_included: true });
+  assert.equal(second.result.position, 'backup');
+  const kept = updateAssignment(second.draft, authority, 'c', { row_version: 1, final_included: true });
+  assert.equal(kept.result.position, 'backup');
+  const out = updateAssignment(kept.draft, authority, 'a', { row_version: 2, shortlist_included: false });
+  assert.equal(out.result.final_included, false); assert.equal(out.result.shortlist_included, false); assert.equal(out.result.position, 'main');
+  assert.deepEqual(assignmentsForOutput(out.draft, authority, 'final').map(row => row.id), ['b', 'c']);
+  assert.throws(() => parseAssignmentPatch({ row_version: 1, final_included: true, shortlist_included: false }), code('VALIDATION_FAILED'));
+});
 test('Undo requires server-recorded inverse, slot revision and affected assignment revisions; unrelated notes survive', () => {
-  const before = draft(); before.assignments = [assignment('a', 'slot-one', 'pool-one', 'main'), assignment('b', 'slot-one', 'pool-two'), assignment('c', 'slot-one', 'pool-three')];
+  const before = draft(); before.assignments = [final('a', 'slot-one', 'pool-one', 'main'), final('b', 'slot-one', 'pool-two'), assignment('c', 'slot-one', 'pool-three')];
   const main = setSlotMain(before, authority, 'slot-one', { assignment_id: 'b', expected_slot_row_version: 1, replacement_behavior: 'move_previous_to_backup' }, 'event-one');
   assert(main.result.undo && main.undo_record);
   const changed = updateAssignment(main.draft, authority, 'c', { row_version: 1, internal_notes: 'Keep this independent note' });
   const undo = undoSlotMain(changed.draft, authority, 'slot-one', main.result.undo, main.undo_record);
-  assert.deepEqual(undo.result.affected_assignments.map(value => [value.id, value.position, value.row_version]), [['a', 'main', 3], ['b', 'option', 3]]);
+  assert.deepEqual(undo.result.affected_assignments.map(value => [value.id, value.position, value.row_version]), [['b', 'backup', 3]]);
   assert.equal(undo.draft.assignments[2].internal_notes, 'Keep this independent note'); assert.equal(undo.consume_undo_event_id, 'event-one'); assert.equal(undo.result.undo, null);
-  const affected = updateAssignment(main.draft, authority, 'a', { row_version: 2, presentation_notes: 'Newer note' });
+  const affected = updateAssignment(main.draft, authority, 'b', { row_version: 2, presentation_notes: 'Newer note' });
   assert.throws(() => undoSlotMain(affected.draft, authority, 'slot-one', main.result.undo, main.undo_record!), code('STALE_RESOURCE_VERSION'));
-  assert.throws(() => undoSlotMain(main.draft, authority, 'slot-one', { ...main.result.undo!, restore_assignment_positions: [{ assignment_id: 'a', position: 'option' }] }, main.undo_record!), code('MAIN_UNDO_INVALID'));
+  assert.throws(() => undoSlotMain(main.draft, authority, 'slot-one', { ...main.result.undo!, restore_assignment_positions: [{ assignment_id: 'b', position: 'option' }] }, main.undo_record!), code('MAIN_UNDO_INVALID'));
   assert.throws(() => undoSlotMain(main.draft, authority, 'slot-two', main.result.undo, main.undo_record!), code('MAIN_UNDO_INVALID'));
   assert.throws(() => undoSlotMain(main.draft, authority, 'slot-one', main.result.undo, { ...main.undo_record!, consumed: true }), code('MAIN_UNDO_ALREADY_USED'));
 });
 
 test('stale slot versions cannot displace a winning Main plan; this is not SQL concurrency proof', () => {
-  const before = draft(); before.assignments = [assignment('a'), assignment('b', 'slot-one', 'pool-two')];
+  const before = draft(); before.assignments = [final('a'), final('b', 'slot-one', 'pool-two')];
   const main = setSlotMain(before, authority, 'slot-one', { assignment_id: 'a', expected_slot_row_version: 1, replacement_behavior: 'move_previous_to_backup' }, 'event-one');
   assert.throws(() => setSlotMain(main.draft, authority, 'slot-one', { assignment_id: 'b', expected_slot_row_version: 1, replacement_behavior: 'move_previous_to_backup' }, 'event-two'), code('STALE_RESOURCE_VERSION'));
   assert.equal(main.draft.assignments.filter(value => value.position === 'main').length, 1);
@@ -109,10 +134,10 @@ test('wording null removes only the explicit override and never edits another as
   assert.deepEqual(before.assignments[0].slide_wording, { city: 'Alexandria', skills_experience: 'Existing full-safe display' });
 });
 
-test('strict boundaries reject Selection flags, Main patch, unrecognized wording and malformed revisions', () => {
+test('strict boundaries reject unknown lane flags and positions, unrecognized wording and malformed revisions', () => {
   for (const value of [{ slot_id: 'slot-one', workspace_candidate_id: 'pool-one', expected_slot_row_version: 1, selection_included: true },
     { slot_id: 'slot-one', workspace_candidate_id: 'pool-one', expected_slot_row_version: 0 }]) assert.throws(() => parseAssignmentCreate(value), code('VALIDATION_FAILED'));
-  for (const value of [{ row_version: 1, position: 'main' }, { row_version: 1, slide_wording: { contact: 'private' } }, { row_version: 1, internal_notes: 'bad\u0000text' }, { row_version: Number.MAX_SAFE_INTEGER + 1 }]) assert.throws(() => parseAssignmentPatch(value), code('VALIDATION_FAILED'));
+  for (const value of [{ row_version: 1, position: 'lead' }, { row_version: 1, final_included: 'yes' }, { row_version: 1, slide_wording: { contact: 'private' } }, { row_version: 1, internal_notes: 'bad\u0000text' }, { row_version: Number.MAX_SAFE_INTEGER + 1 }]) assert.throws(() => parseAssignmentPatch(value), code('VALIDATION_FAILED'));
   assert.throws(() => parseMainUndo({ undo_event_id: 'e', slot_id: 'slot-one', expected_slot_row_version: 2, restore_assignment_positions: [{ assignment_id: 'a', position: 'main' }, { assignment_id: 'a', position: 'backup' }] }), code('VALIDATION_FAILED'));
   assert.throws(() => parseCastingMutationContext({ idempotencyKey: '', clientType: 'mcp' }), code('VALIDATION_FAILED'));
   assert.throws(() => parseCastingMutationContext({ idempotencyKey: 'key\nX-Injected: value' }), code('VALIDATION_FAILED'));
@@ -162,20 +187,22 @@ test('empty/no-op saves do not create revisions and a contributor needs no reusa
 });
 
 test('valid Undo remains available to another permitted actor; revoked authority and unrelated event are denied', () => {
-  const before = draft(); before.assignments = [assignment('a')];
+  const before = draft(); before.assignments = [final('a')];
   const main = setSlotMain(before, authority, 'slot-one', { assignment_id: 'a', expected_slot_row_version: 1, replacement_behavior: 'move_previous_to_backup' }, 'event');
   assert(main.result.undo && main.undo_record);
   const other = { ...authority, principal_id: 'authorized-mcp' };
-  assert.equal(undoSlotMain(main.draft, other, 'slot-one', main.result.undo, main.undo_record).result.affected_assignments[0].position, 'option');
+  assert.equal(undoSlotMain(main.draft, other, 'slot-one', main.result.undo, main.undo_record).result.affected_assignments[0].position, 'backup');
   assert.throws(() => undoSlotMain(main.draft, { ...other, can_write: false }, 'slot-one', main.result.undo, main.undo_record!), code('RESOURCE_NOT_FOUND'));
   assert.throws(() => undoSlotMain(main.draft, other, 'slot-one', main.result.undo, { ...main.undo_record!, workspace_id: 'foreign' }), code('MAIN_UNDO_INVALID'));
 });
 
-test('corrupt duplicate assignment or two-Main projections fail closed rather than emitting duplicate candidate pages', () => {
+test('corrupt duplicate assignment or Final-without-pick projections fail closed; several Mains are valid', () => {
   const before = draft(); before.assignments = [assignment('a'), assignment('duplicate')];
   assert.throws(() => assignmentsForOutput(before, authority, 'shortlist'), code('ASSIGNMENT_STATE_INVALID'));
-  before.assignments = [assignment('a', 'slot-one', 'pool-one', 'main'), assignment('b', 'slot-one', 'pool-two', 'main')];
+  before.assignments = [{ ...final('a', 'slot-one', 'pool-one', 'main'), shortlist_included: false }];
   assert.throws(() => assignmentsForOutput(before, authority, 'shortlist'), code('ASSIGNMENT_STATE_INVALID'));
+  before.assignments = [final('a', 'slot-one', 'pool-one', 'main'), final('b', 'slot-one', 'pool-two', 'main')];
+  assert.equal(assignmentsForOutput(before, authority, 'final').length, 2);
 });
 
 test('full reorder parser preserves optional scope intent and rejects key aliases rather than silently overwriting a scope', () => {

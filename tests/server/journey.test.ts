@@ -43,14 +43,14 @@ test('project_status: one read of roles, open questions, lanes, live links, feed
   });
   const status = await projectStatus(ctx, { project_id: P });
   assert.equal(status.roles.find(row => row.name === 'Mother')?.open_questions, 2);
-  const selection = status.lanes.find(row => row.lane === 'selection')!;
+  const selection = status.lanes.find(row => row.lane === 'picked')!;
   assert.equal(selection.series_id, 's1'); assert.equal(selection.live_links.length, 1);
   assert.deepEqual(selection.feedback, { likes: 2, dislikes: 1, comments: 3, unresolved: 1 });
-  assert.equal(status.lanes.find(row => row.lane === 'shortlist')!.series_id, null);
+  assert.equal(status.lanes.find(row => row.lane === 'pool')!.series_id, null);
   assert.deepEqual(status.active_jobs.map(job => job.progress), ['1/4']);
   const tools = status.next_actions.map(action => action.tool);
   for (const tool of ['wait_for_job', 'find_people', 'review_digest', 'contact_sheet']) assert.ok(tools.includes(tool), tool);
-  assert.match(status.summary, /Shortlist 6, Selection 2, Final 1/u);
+  assert.match(status.summary, /Selection 6, Shortlist 2, Final 1/u);
 });
 
 test('project_status without a workspace says so and points at starting one; missing optional reads do not fail it', async () => {
@@ -74,8 +74,8 @@ test('find_people reports role fit and suggests a contact sheet of the results',
 test('contact_sheet for a lane numbers the cast people, prefers the pinned picture, and returns one image', async () => {
   const seen: string[] = [];
   const { ctx } = fake({
-    list_assignments: () => [{ id: 'a1', slot_id: 'sl1', workspace_candidate_id: 'p1', position: 'main', shortlist_included: true },
-      { id: 'a2', slot_id: 'sl2', workspace_candidate_id: 'p2', position: 'option', shortlist_included: false }],
+    list_assignments: () => [{ id: 'a1', slot_id: 'sl1', workspace_candidate_id: 'p1', position: 'main', shortlist_included: true, final_included: true },
+      { id: 'a2', slot_id: 'sl2', workspace_candidate_id: 'p2', position: 'option', shortlist_included: false, final_included: false }],
     list_workspace_candidates: () => [{ id: 'p1', candidate_id: 'c1', portrait_asset_id: 'frame-9', portrait_source: 'frame', media_selection_state: 'pinned' },
       { id: 'p2', candidate_id: 'c2', portrait_asset_id: null, portrait_source: null, media_selection_state: 'unset' }],
     list_roles: () => [role('r1', 'Mother'), role('r2', 'Son')],
@@ -85,7 +85,7 @@ test('contact_sheet for a lane numbers the cast people, prefers the pinned pictu
   }, { media: async id => { seen.push(`media:${id}`); return sharp({ create: { width: 200, height: 250, channels: 3, background: '#aa3300' } }).jpeg().toBuffer(); },
     photo: async id => { seen.push(`photo:${id}`); return sharp({ create: { width: 200, height: 250, channels: 3, background: '#0033aa' } }).jpeg().toBuffer(); } });
   const sheet = await contactSheet(ctx, { workspace_id: W, lane: 'shortlist' });
-  assert.deepEqual(sheet.legend.map(row => [row.number, row.title, row.role, row.position]), [[1, 'Mona', 'Mother', 'main'], [2, 'Omar', 'Son', 'option']]);
+  assert.deepEqual(sheet.legend.map(row => [row.number, row.title, row.role, row.position]), [[1, 'Mona', 'Mother', 'main'], [2, 'Omar', 'Son', null]]);
   assert.deepEqual(seen.sort(), ['media:frame-9', 'photo:thumb-1']);
   assert.ok(sheet.image && sheet.image.base64.length > 100);
   await assert.rejects(contactSheet(ctx, { workspace_id: W, lane: 'shortlist', candidate_id: 'c1' }), { code: 'VALIDATION_FAILED' });

@@ -25,9 +25,9 @@ function source(): DraftSource {
       { id: 'p2', workspace_id: 'w', candidate_id: 'c2', selected_candidate_media_id: null, selected_frame_asset_ids: [], availability: null, fresh_material_required: false, media_confirmed: false, internal_notes: null, portrait_asset_id: null, portrait_source: null, portrait_crop: null, media_selection_state: 'unset', row_version: 1 },
       { id: 'p3', workspace_id: 'w', candidate_id: 'c3', selected_candidate_media_id: null, selected_frame_asset_ids: [], availability: null, fresh_material_required: false, media_confirmed: false, internal_notes: null, portrait_asset_id: null, portrait_source: null, portrait_crop: null, media_selection_state: 'unset', row_version: 1 }],
     assignments: [
-      { id: 'a2', workspace_id: 'w', slot_id: 'father-1', workspace_candidate_id: 'p2', position: 'option', shortlist_included: false, presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: 1, row_version: 1, archived: false },
-      { id: 'a1', workspace_id: 'w', slot_id: 'father-1', workspace_candidate_id: 'p1', position: 'main', shortlist_included: true, presentation_notes: 'Strong chemistry', internal_notes: 'Agency prefers him', slide_wording: { skills_experience: 'Short wording' }, sort_order: 0, row_version: 1, archived: false },
-      { id: 'a3', workspace_id: 'w', slot_id: 'kid-1', workspace_candidate_id: 'p3', position: 'option', shortlist_included: false, presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: 0, row_version: 1, archived: false }],
+      { id: 'a2', workspace_id: 'w', slot_id: 'father-1', workspace_candidate_id: 'p2', position: 'option', shortlist_included: false, final_included: false, presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: 1, row_version: 1, archived: false },
+      { id: 'a1', workspace_id: 'w', slot_id: 'father-1', workspace_candidate_id: 'p1', position: 'main', shortlist_included: true, final_included: true, presentation_notes: 'Strong chemistry', internal_notes: 'Agency prefers him', slide_wording: { skills_experience: 'Short wording' }, sort_order: 0, row_version: 1, archived: false },
+      { id: 'a3', workspace_id: 'w', slot_id: 'kid-1', workspace_candidate_id: 'p3', position: 'option', shortlist_included: false, final_included: false, presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: 0, row_version: 1, archived: false }],
     candidates: { c1: candidate('c1', 'Synthetic Actor', ' Cairo '), c2: candidate('c2', null, null), c3: candidate('c3', 'Synthetic Kid', 'Giza') },
     media: { c1: [{ id: 'm1', candidate_id: 'c1', source_asset_id: 'video-1', preview_asset_id: null, transcript_asset_id: null, original_transcript: null, languages: [], available_frames: [frame('f1'), frame('f2'), frame('f3')], selected_frame_asset_ids: [], processing_issues: [], row_version: 1 }] },
   };
@@ -73,8 +73,11 @@ test('frames outside the chosen introduction are left out (as generation would) 
   assert.deepEqual(review.slides[0].frames.map(frame => frame.asset_id), ['f1']); assert.deepEqual(notes, ['frames']);
   const orphan = source(); orphan.assignments.push({ ...orphan.assignments[0], id: 'a9', workspace_candidate_id: 'missing' });
   assert.throws(() => buildDraftReview(orphan, {}, context));
-  const twoMains = source(); twoMains.assignments[0] = { ...twoMains.assignments[0], position: 'main' };
-  assert.throws(() => buildDraftReview(twoMains, {}, context));
+  // m69d: a slide may have several Mains; the same person twice on one slide is still inconsistent.
+  const twoMains = source(); twoMains.assignments[0] = { ...twoMains.assignments[0], position: 'main', shortlist_included: true, final_included: true };
+  assert.doesNotThrow(() => buildDraftReview(twoMains, {}, context));
+  const twice = source(); twice.assignments[0] = { ...twice.assignments[0], workspace_candidate_id: 'p1' };
+  assert.throws(() => buildDraftReview(twice, {}, context));
   const hidden = source(); delete hidden.candidates.c3;
   assert.throws(() => buildDraftReview(hidden, {}, context), /DRAFT_PROFILE_UNAVAILABLE/);
   assert.throws(() => buildDraftReview(source(), {}, { ...context, templateVersion: '9.9.9' }), /TEMPLATE_VERSION_UNAVAILABLE/);

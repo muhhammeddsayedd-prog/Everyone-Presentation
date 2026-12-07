@@ -109,7 +109,7 @@ test('A8 project_status lists slots, leaves out expired links, counts feedback f
     get_workspace_summary: () => ({ roles_needing_clarification: 0, project_candidate_count: 2, unreviewed_candidate_count: 0, open_slot_count: 1, assignment_count: { shortlist: 1, selection: 1, final: 0 } }),
     list_roles: () => [{ id: 'r1', name: 'Mother', headcount: 1, clarifications: [], archived: false }, { id: 'r2', name: 'Son', headcount: 1, clarifications: [], archived: false }],
     list_slots: input => input.role_id === 'r1' ? [{ id: 's1', label: 'Mother 1', archived: false }] : [{ id: 's2', label: 'Son 1', archived: false }],
-    list_assignments: () => [{ id: 'a1', slot_id: 's1', position: 'main' }],
+    list_assignments: () => [{ id: 'a1', slot_id: 's1', position: 'main', final_included: true }],
     list_presentation_series: () => [{ id: 'ser1', output_type: 'selection', archived: false, audience_snapshot: { scope: 'external' } }, { id: 'ser2', output_type: 'selection', archived: false, audience_snapshot: { scope: 'external' } }],
     list_review_links: () => [
       { id: 'l1', series_id: 'ser1', label: 'Acme', expires_at: '2026-12-20T00:00:00Z', revoked_at: null },
@@ -119,10 +119,10 @@ test('A8 project_status lists slots, leaves out expired links, counts feedback f
     list_person_feedback: input => ({ people: [{ likes: input.series_id === 'ser1' ? 2 : 1, dislikes: 0, comment_count: 1, unresolved_count: 1 }] }),
   }, { now: () => now });
   const status = await projectStatus(run.ctx, { project_id: 'p1' });
-  const selection = status.lanes.find(lane => lane.lane === 'selection')!;
+  const selection = status.lanes.find(lane => lane.lane === 'picked')!;
   assert.deepEqual(selection.live_links.map(link => link.id), ['l1', 'l2']);
   assert.deepEqual(selection.feedback, { likes: 3, dislikes: 0, comments: 2, unresolved: 2 });
-  assert.deepEqual(status.roles[0].slots, [{ slot_id: 's1', label: 'Mother 1', people: 1, main_assignment_id: 'a1', open: false }]);
+  assert.deepEqual(status.roles[0].slots, [{ slot_id: 's1', label: 'Mother 1', people: 1, main_assignment_ids: ['a1'], open: false }]);
   assert.equal(status.live_links_readable, true);
   const find = status.next_actions.find(action => action.tool === 'find_people')!;
   assert.equal(find.arguments.role_id, 'r2', 'points at the role whose slot is open');
@@ -145,7 +145,7 @@ test('A9/A10 review_digest suggests reply_to_client and says since limits commen
   assert.equal(digest.next_actions[0].tool, 'reply_to_client');
   assert.deepEqual(digest.next_actions[0].arguments, { series_id: 'ser1', body: { assignment_id: 'a1', reply_to: 'cm1' } });
   assert.equal(digest.since_applies_to, 'comments');
-  assert.deepEqual(digest.lane_series, [{ lane: 'selection', series_id: 'ser1' }]);
+  assert.deepEqual(digest.lane_series, [{ lane: 'picked', series_id: 'ser1' }]);
   assert.match(digest.summary, /Only comments are limited/);
 });
 

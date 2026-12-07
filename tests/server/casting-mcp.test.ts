@@ -10,7 +10,7 @@ import { syntheticMcpStudio } from '../fixtures/mcp-capabilities.ts';
 const actor = { principal_id: 'synthetic-casting-actor' };
 const castingNames = ['list_assignments', 'create_assignment', 'update_assignment', 'set_slot_main', 'undo_slot_main', 'remove_assignment'];
 const assignment = (patch: Partial<Assignment> = {}): Assignment => ({ id: 'assignment', workspace_id: 'workspace', slot_id: 'slot',
-  workspace_candidate_id: 'participation', position: 'option', shortlist_included: false, presentation_notes: null,
+  workspace_candidate_id: 'participation', position: 'option', shortlist_included: false, final_included: false, presentation_notes: null,
   internal_notes: null, slide_wording: {}, sort_order: 0, row_version: 1, archived: false, ...patch });
 const workspace: Workspace = { id: 'workspace', project_id: 'project', module: 'casting', title: 'Synthetic project', logo_asset_id: null, agency_logo_asset_id: null,
   logo_placement: 'cover', active_output: 'selection', row_version: 4, draft_revision: 3, has_unpublished_changes: true,
@@ -73,7 +73,7 @@ test('official MCP client advertises composed casting and validates all seven sh
       }
     }
     assert.equal(calls.length, 8); assert.ok(calls.every(row => row[0] !== 'legacyReorderWorkspace'));
-    for (const extra of [{ principal_id: 'forged' }, { body: { row_version: 1, position: 'main' } }, { body: { row_version: 1, ai_suggestion_id: 'suggestion' } }]) {
+    for (const extra of [{ principal_id: 'forged' }, { body: { row_version: 1, position: 'lead' } }, { body: { row_version: 1, ai_suggestion_id: 'suggestion' } }]) {
       assert.equal((await invokeMcpTool('update_assignment', { assignment_id: 'assignment', body: { row_version: 1 }, idempotency_key: key, ...extra }, actor, services)).isError, true);
     }
     assert.equal(calls.length, 8);

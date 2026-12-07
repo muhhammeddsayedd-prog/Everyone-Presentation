@@ -72,7 +72,7 @@ test('a database timeout during packaging still leaves a failed attempt with the
   const row = store.rows.get('a1')!;
   assert.equal(row.status, 'failed'); assert.equal(row.stage, 'reviewing'); assert.equal(row.error?.code, 'DEPENDENCY_UNAVAILABLE'); assert.match(row.error?.detail ?? '', /database_code=57014/u);
   const words = await recentExportAttempts(ctx, W);
-  assert.match(words[0].summary, /^shortlist PDF failed after 2 s at reviewing: DEPENDENCY_UNAVAILABLE/u);
+  assert.match(words[0].summary, /^Selection PDF failed after 2 s at reviewing: DEPENDENCY_UNAVAILABLE/u);
 });
 
 test('blocked and failed exports are recorded with their reason; a recording outage never stops the export', async () => {
@@ -106,7 +106,7 @@ test('check_export says what the last try ran into when a lane was never exporte
   const ctx = context(async () => { throw new DomainError('DEPENDENCY_UNAVAILABLE', 'timed out', 503, { database_code: '57014' }); }, store);
   await assert.rejects(exportPresentation(ctx, W, { lane: 'shortlist' }, KEY));
   await assert.rejects(checkExport(ctx, { workspace_id: W, lane: 'shortlist' }), (error: DomainError) => {
-    assert.equal(error.code, 'VALIDATION_FAILED'); assert.match(error.message, /has not been exported yet\. Last try: shortlist PDF failed/u); return true;
+    assert.equal(error.code, 'VALIDATION_FAILED'); assert.match(error.message, /has not been exported yet\. Last try: Selection PDF failed/u); return true;
   });
 });
 

@@ -13,7 +13,7 @@ const assignmentId = '60000000-0000-4000-8000-000000000001', event = '70000000-0
 const trace = { idempotencyKey: 'stable-casting-operation', requestId: 'casting-request-1', clientType: 'mcp' as const };
 const code = (value: string) => (error: unknown) => error instanceof DomainError && error.code === value;
 const assignment = (patch: Partial<Assignment> = {}): Assignment => ({ id: assignmentId, workspace_id: workspace, slot_id: slot,
-  workspace_candidate_id: pool, position: 'option', shortlist_included: false, presentation_notes: null, internal_notes: null,
+  workspace_candidate_id: pool, position: 'option', shortlist_included: false, final_included: false, presentation_notes: null, internal_notes: null,
   slide_wording: {}, sort_order: 0, row_version: 1, archived: false, ...patch });
 const slotDto = { id: slot, role_id: role, label: 'Synthetic slot', sort_order: 0, row_version: 2, archived: false };
 const inverse: MainUndo = { undo_event_id: event, slot_id: slot, expected_slot_row_version: 2, restore_assignment_positions: [{ assignment_id: assignmentId, position: 'option' }] };
@@ -79,7 +79,7 @@ test('list forwards scoped output/cursor/limit and refuses foreign, duplicate, u
 test('foreign actor, malformed body, missing key and parent substitution never dispatch a mutation', async () => {
   const h = await fixture();
   await assert.rejects(h.api.updateAssignment({ principal_id: 'other' }, assignmentId, { row_version: 1 }, trace), code('ACCESS_DENIED'));
-  await assert.rejects(h.api.updateAssignment(actor, assignmentId, { row_version: 1, position: 'main' } as never, trace), code('VALIDATION_FAILED'));
+  await assert.rejects(h.api.updateAssignment(actor, assignmentId, { row_version: 1, position: 'lead' } as never, trace), code('VALIDATION_FAILED'));
   await assert.rejects(h.api.updateAssignment(actor, assignmentId, { row_version: 1 }, undefined as never), code('IDEMPOTENCY_KEY_REQUIRED')); assert.equal(h.calls.length, 0);
   await assert.rejects(h.api.updateAssignment(actor, assignmentId, { row_version: 1, slide_wording: Object.fromEntries(slideWordingFields.map(field => [field, 'x'.repeat(8000)])) }, trace), code('VALIDATION_FAILED')); assert.equal(h.calls.length, 0);
   h.parent({ workspace_id: 'foreign', slot_id: slot, role_id: role, workspace_candidate_id: null });

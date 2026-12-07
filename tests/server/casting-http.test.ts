@@ -32,7 +32,7 @@ test('Main and Undo use separate operations, validate the path and preserve serv
  await handleCastingRequest(req(undo.join('/'),'POST',inverse),undo,actor,service,ctx);
  assert.deepEqual(calls,[['setSlotMain',actor,'s',body,ctx],['undoSlotMain',actor,'s',inverse,ctx]]);
  await assert.rejects(handleCastingRequest(req(undo.join('/'),'POST',{...inverse,slot_id:'foreign'}),undo,actor,service,ctx),DomainError);
- await assert.rejects(handleCastingRequest(req('assignments/a','PATCH',{row_version:2,position:'main'}),['assignments','a'],actor,service,ctx),DomainError);assert.equal(calls.length,2);
+ await assert.rejects(handleCastingRequest(req('assignments/a','PATCH',{row_version:2,position:'lead'}),['assignments','a'],actor,service,ctx),DomainError);assert.equal(calls.length,2);
 });
 test('assignment mutation methods and query authority are rejected before persistence',async()=>{
  const{service,calls}=stub();

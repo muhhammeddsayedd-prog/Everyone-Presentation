@@ -41,7 +41,9 @@ function slotBulk(options: { unfit?: (person: Person) => boolean } = {}): Handle
         outcome: 'created', added_to_presentation: !person.workspace_candidate_id })),
       removed_assignment_ids: body.remove_assignment_ids ?? [], demoted_assignment_ids: [],
       assignments: body.people.map((person, index) => ({ id: `a-${slot}-${index}`, workspace_id: W, slot_id: slot, workspace_candidate_id: pool(person), position: person.position ?? 'option',
-        shortlist_included: person.lane !== undefined && person.lane !== 'shortlist', presentation_notes: person.presentation_notes ?? null, internal_notes: null, slide_wording: {}, sort_order: index, row_version: 1, archived: false })) };
+        // m69d: Main/Backup or lane final put the person in Final (which implies picked).
+        shortlist_included: person.lane !== undefined && person.lane !== 'shortlist' || person.position === 'main' || person.position === 'backup',
+        final_included: person.lane === 'final' || person.position === 'main' || person.position === 'backup', presentation_notes: person.presentation_notes ?? null, internal_notes: null, slide_wording: {}, sort_order: index, row_version: 1, archived: false })) };
   };
 }
 const summary = () => ({ assignment_count: { shortlist: 10, selection: 6, final: 3 } });
@@ -54,8 +56,8 @@ test('cast_slot places a whole role of 10 people with notes in ONE bulk call (pl
   assert.deepEqual(first.calls.map(row => row.name), ['cast_slot_bulk', 'get_workspace_summary']);
   assert.deepEqual((first.calls[0].input.body as { people: unknown[] }).people, people, 'the people go through unchanged');
   assert.equal(result.status, 'applied'); assert.equal(result.people.length, 10);
-  assert.equal(result.people[0].position, 'main'); assert.equal(result.people[0].lane, 'final'); assert.equal(result.people[9].lane, 'shortlist');
-  assert.match(result.summary, /10 placed/u); assert.match(result.summary, /Shortlist 10, Selection 6, Final 3/u);
+  assert.equal(result.people[0].position, 'main'); assert.equal(result.people[0].lane, 'final'); assert.equal(result.people[9].lane, 'pool'); assert.equal(result.people[9].position, null);
+  assert.match(result.summary, /10 placed/u); assert.match(result.summary, /Selection 10, Shortlist 6, Final 3/u); assert.deepEqual(result.lanes, { pool: 10, picked: 6, final: 3 });
   const retry = fake({ cast_slot_bulk: slotBulk(), get_workspace_summary: summary });
   await castSlot(retry.ctx, W, { role_id: 'r1', people }, KEY);
   assert.equal(retry.calls[0].input.idempotency_key, first.calls[0].input.idempotency_key, 'a retry replays the same transaction');
@@ -82,7 +84,7 @@ test('cast_people reads the presentation once and writes one bulk call per slot 
   const moves = [
     ...Array.from({ length: 10 }, (_, i) => ({ candidate_id: `m${i}`, slot_id: 's1', lane: 'selection' })),
     { candidate_id: 'm0', slot_id: 's1', position: 'main' }, // same person again: merged, not sent twice
-    { candidate_id: 'm1', slot_id: 's1', position: 'main' }, // a later Main in the same batch: m0 becomes Backup
+    { candidate_id: 'm1', slot_id: 's1', position: 'main' }, // a later Main in the same batch: m0 stays Main (m69d: several Mains)
     { candidate_id: 'k1', role_id: 'r2' }, { candidate_id: 'k2', role_id: 'r2' }, // fill the empty slots of the role, one each
     { remove: true, assignment_id: 'old' },
   ];
@@ -93,7 +95,7 @@ test('cast_people reads the presentation once and writes one bulk call per slot 
   for (const forbidden of ['create_assignment', 'update_assignment', 'set_slot_main', 'remove_assignment', 'add_workspace_candidate']) assert.equal(run.count(forbidden), 0, forbidden);
   const s1 = run.find('cast_slot_bulk').find(row => (row.input.body as { slot_id: string }).slot_id === 's1')!.input.body as { people: Person[]; remove_assignment_ids: string[] };
   assert.equal(s1.people.length, 10); assert.deepEqual(s1.remove_assignment_ids, ['old']);
-  assert.deepEqual(s1.people.filter(person => person.position).map(person => [person.candidate_id, person.position]), [['m0', 'backup'], ['m1', 'main']]);
+  assert.deepEqual(s1.people.filter(person => person.position).map(person => [person.candidate_id, person.position]), [['m0', 'main'], ['m1', 'main']]);
   assert.deepEqual(run.find('cast_slot_bulk').slice(1).map(row => [(row.input.body as { slot_id: string }).slot_id, (row.input.body as { people: Person[] }).people[0].candidate_id]), [['s3', 'k1'], ['s4', 'k2']]);
   assert.equal(new Set(run.find('cast_slot_bulk').map(row => row.input.idempotency_key)).size, 3, 'each slot has its own derived key');
   assert.deepEqual(result.results.map(row => row.status), [...Array(14).fill('placed'), 'removed']);
@@ -153,7 +155,10 @@ test('add_person with a slot or role really places the person (one bulk call), a
 });
 
 test('the bulk parsers refuse two Mains, more than 50 people and repeated notes before any database call', () => {
-  assert.throws(() => parseCastSlotBulk({ slot_id: 's', people: [{ candidate_id: 'a', position: 'main' }, { candidate_id: 'b', position: 'main' }] }), /people\[0\] and people\[1\] are both main/u);
+  // m69d: several Mains are allowed; Main/Backup in the everyone lane are refused (they put a person in Final).
+  assert.doesNotThrow(() => parseCastSlotBulk({ slot_id: 's', people: [{ candidate_id: 'a', position: 'main' }, { candidate_id: 'b', position: 'main' }] }));
+  assert.throws(() => parseCastSlotBulk({ slot_id: 's', people: [{ candidate_id: 'a', position: 'main', lane: 'pool' }] }), /Main and Backup are only in Final/u);
+  assert.equal(parseCastSlotBulk({ slot_id: 's', lane: 'picked', people: [{ candidate_id: 'a' }] }).lane, 'selection');
   assert.throws(() => parseCastSlotBulk({ slot_id: 's', people: Array.from({ length: 51 }, (_, i) => ({ candidate_id: `c${i}` })) }), /at most 50/u);
   assert.throws(() => parseCastSlotBulk({ people: [{ candidate_id: 'a' }] }), /slot_id or role_id/u);
   assert.throws(() => parseCastSlotBulk({ slot_id: 's', people: [{ candidate_id: 'a', workspace_candidate_id: 'b' }] }), /exactly one/u);

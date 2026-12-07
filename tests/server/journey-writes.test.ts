@@ -110,7 +110,7 @@ test('cast_people adds a library person to the project, places them in the Selec
     cast_slot_bulk: () => ({ slot: { id: 'sl1', role_id: 'r1', label: 'Son 1', sort_order: 0, row_version: 8, archived: false }, changed: true,
       people: [{ index: 0, candidate_id: 'c2', workspace_candidate_id: 'p2', assignment_id: 'new', outcome: 'created', added_to_presentation: true }],
       removed_assignment_ids: ['old'], demoted_assignment_ids: [],
-      assignments: [{ id: 'new', slot_id: 'sl1', workspace_candidate_id: 'p2', position: 'main', shortlist_included: true, row_version: 1 }] }),
+      assignments: [{ id: 'new', slot_id: 'sl1', workspace_candidate_id: 'p2', position: 'main', shortlist_included: true, final_included: true, row_version: 1 }] }),
     get_workspace_summary: () => ({ assignment_count: { shortlist: 2, selection: 1, final: 1 } }),
   };
   const { ctx, calls } = fake(handlers);
