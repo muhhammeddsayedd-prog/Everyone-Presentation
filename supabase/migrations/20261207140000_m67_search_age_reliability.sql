@@ -7,8 +7,11 @@
 --     included), all read from the same eps.role_age_span rule role fit uses;
 --   * accepts exact_age_only: only people with a date of birth, a stated age, or a supplied age that is one number.
 -- Rows are unchanged for callers that do not ask, so web releases already serving (strict row parsers) keep working.
--- Speed: the reliability is computed for the returned page only; the exact filter is one pass over
--- eps.candidate_fit_values with plain jsonb tests (eps.search_age_exact; no role_age_span call per person).
+-- Odd spans (a date of birth in the future, a band aged past 130, min above max) are never passed on as numbers: an
+-- impossible span is reported as unknown and an oldest age above 130 is capped at 130, so one bad profile cannot make
+-- a search page invalid.
+-- Speed: the reliability is computed for the returned page only; the exact filter first narrows
+-- eps.candidate_fit_values with plain jsonb tests (eps.search_age_exact), then checks only those rows' span.
 -- Additive: two helpers; the search body is replaced in place (pinned by md5); owner and grants kept and re-checked.
 -- Applies after m62 (history 106).
 set local search_path='';set local lock_timeout='5s';set local statement_timeout='120s';
@@ -21,21 +24,23 @@ do $m67_target$begin
  then raise exception'M67_TARGET_CHANGED';end if;
 end$m67_target$;
 
--- 1. Helpers. "Exact" = date of birth, a stated age, or a supplied age text that is a single number (the order
--- eps.role_age_span reads them in, so the filter and the reported kind always agree).
+-- 1. Helpers. -- "Exact" = date of birth, a stated age, or a supplied age text that is a single number (the order
+-- eps.role_age_span reads them in). The search filter also requires a valid span, so it and the reported kind agree.
 create function eps.search_age_exact(p_values jsonb)returns boolean language sql immutable parallel safe set search_path=''as $$
  select coalesce(jsonb_typeof(p_values->'dob')='string' or jsonb_typeof(p_values->'age_years')='number'
   or jsonb_typeof(p_values->'age_min')='number' and p_values->'age_min'=p_values->'age_max',false)$$;
-create function eps.search_age_reliability(p_values jsonb)returns jsonb language plpgsql stable set search_path=''as $$
-declare vals jsonb:=coalesce(p_values,'{}'::jsonb);span numeric[];kind text;begin
+create function eps.search_age_reliability(p_values jsonb)returns jsonb language plpgsql stable cost 1000 set search_path=''as $$
+declare vals jsonb:=coalesce(p_values,'{}'::jsonb);span numeric[];lo numeric;hi numeric;kind text;begin
  span:=eps.role_age_span(vals);
- kind:=case when span is null or span[1] is null then'unknown'
+ lo:=floor(span[1]);hi:=least(floor(coalesce(span[2],span[1])),130);
+ -- A future date of birth (negative age), a youngest age above 130 or a youngest above the oldest is not an age.
+ kind:=case when lo is null or lo<0 or lo>130 or hi<lo then'unknown'
   when eps.search_age_exact(vals)then'exact'
   when jsonb_typeof(vals->'age_min')='number'then'range'
   else'playing_age'end;
  return jsonb_build_object('age_kind',kind,
-  'age_span',case when kind='unknown'then'null'::jsonb else jsonb_build_array(floor(span[1])::integer,floor(coalesce(span[2],span[1]))::integer)end,
-  'possible_minor',kind<>'unknown'and span[1]<18);
+  'age_span',case when kind='unknown'then'null'::jsonb else jsonb_build_array(lo::integer,hi::integer)end,
+  'possible_minor',kind<>'unknown'and lo<18);
 end$$;
 -- Exactly the grants of eps.role_age_span (the owner roles), never PUBLIC.
 revoke all on function eps.search_age_exact(jsonb),eps.search_age_reliability(jsonb)from public,anon,authenticated,service_role;
@@ -96,7 +101,7 @@ declare key text; maximum integer; cursor_at timestamptz; cursor_id uuid; finger
    and (cursor_id is null or (candidate.created_at,candidate.id)<(cursor_at,cursor_id))
    and candidate.id in(select eps.cast_library_matches(base))
    and (not narrowing or show_all or candidate.id in(select unnest(fit_ids)))
-   and (not exact_only or candidate.id in(select v.candidate_id from eps.candidate_fit_values v where eps.search_age_exact(v.vals)))
+   and (not exact_only or candidate.id in(select v.candidate_id from eps.candidate_fit_values v where eps.search_age_exact(v.vals) and eps.search_age_reliability(v.vals)->>'age_kind'='exact'))
   order by candidate.created_at desc,candidate.id desc limit maximum+1),
  active as (select eps.candidate_scans_active(array(select page.id from page)) ids)
  select array_agg(eps.cast_library_dto(page.id,eps.cast_search_match((select c.facts from eps.candidates c where c.id=page.id),base),ws,page.id=any(active.ids))
@@ -110,7 +115,7 @@ declare key text; maximum integer; cursor_at timestamptz; cursor_id uuid; finger
    if narrowing then
     select count(*) into hidden from eps.candidates candidate where candidate.archived_at is null and candidate.merged_into_candidate_id is null
      and candidate.id in(select eps.cast_library_matches(base)) and candidate.id not in(select unnest(fit_ids))
-     and (not exact_only or candidate.id in(select v.candidate_id from eps.candidate_fit_values v where eps.search_age_exact(v.vals)));
+     and (not exact_only or candidate.id in(select v.candidate_id from eps.candidate_fit_values v where eps.search_age_exact(v.vals) and eps.search_age_reliability(v.vals)->>'age_kind'='exact'));
    else hidden:=0;
    end if;
   end if;
@@ -121,7 +126,7 @@ declare key text; maximum integer; cursor_at timestamptz; cursor_id uuid; finger
 end $$;
 
 do $m67_check$declare acl_before text:='{eps_cast_owner=X/eps_cast_owner,authenticated=X/eps_cast_owner}';begin
- if(select md5(replace(prosrc,chr(13),''))from pg_proc where oid='public.eps_search_candidates(jsonb)'::regprocedure)<>'3068a4e11e8a21f358c78bd0b0594e0e'then raise exception'M67_BODY';end if;
+ if(select md5(replace(prosrc,chr(13),''))from pg_proc where oid='public.eps_search_candidates(jsonb)'::regprocedure)<>'50b14e89322d49510b2a817efa9afb58'then raise exception'M67_BODY';end if;
  if(select pg_get_userbyid(proowner)from pg_proc where oid='public.eps_search_candidates(jsonb)'::regprocedure)<>'eps_cast_owner'
  or(select proacl::text from pg_proc where oid='public.eps_search_candidates(jsonb)'::regprocedure)<>acl_before
  or not(select prosecdef from pg_proc where oid='public.eps_search_candidates(jsonb)'::regprocedure)then raise exception'M67_SEARCH_OWNER_OR_ACL';end if;
@@ -139,8 +144,17 @@ do $m67_check$declare acl_before text:='{eps_cast_owner=X/eps_cast_owner,authent
  or eps.search_age_reliability('{"playing_age":["teen_13_17","age_18_24"]}')<>'{"age_kind":"playing_age","age_span":[13,24],"possible_minor":true}'::jsonb
  or eps.search_age_reliability('{}')<>'{"age_kind":"unknown","age_span":null,"possible_minor":false}'::jsonb
  or eps.search_age_reliability(null)->>'age_kind'<>'unknown'
+ -- Odd spans: future date of birth, negative or too-old stated ages, min above max -> unknown; past 130 -> capped.
+ or eps.search_age_reliability(jsonb_build_object('dob',to_char(current_date+400,'YYYY-MM-DD')))<>'{"age_kind":"unknown","age_span":null,"possible_minor":false}'::jsonb
+ or eps.search_age_reliability('{"age_years":-3}')->>'age_kind'<>'unknown'
+ or eps.search_age_reliability('{"age_years":200}')->>'age_kind'<>'unknown'
+ or eps.search_age_reliability('{"age_min":40,"age_max":30}')->>'age_kind'<>'unknown'
+ or eps.search_age_reliability('{"age_min":100,"age_max":140}')<>'{"age_kind":"range","age_span":[100,130],"possible_minor":false}'::jsonb
  then raise exception'M67_AGE_KINDS';end if;
- -- Every exact row is reported exact, and only those.
- if exists(select 1 from eps.candidate_fit_values v where eps.search_age_exact(v.vals)<>(eps.search_age_reliability(v.vals)->>'age_kind'='exact'))
- then raise exception'M67_EXACT_DISAGREES';end if;
+ -- Every live row gets a span the search contract accepts (0-130, youngest <= oldest) or none.
+ if exists(select 1 from eps.candidate_fit_values v cross join lateral(select eps.search_age_reliability(v.vals)r)x
+   where x.r->>'age_kind'<>'unknown'and not((x.r->'age_span'->>0)::integer between 0 and 130 and(x.r->'age_span'->>1)::integer between 0 and 130
+    and(x.r->'age_span'->>0)::integer<=(x.r->'age_span'->>1)::integer)
+   or x.r->>'age_kind'='unknown'and x.r->'age_span'<>'null'::jsonb)
+ then raise exception'M67_SPAN_OUT_OF_RANGE';end if;
 end$m67_check$;

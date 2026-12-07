@@ -70,14 +70,16 @@ function libraryDto(value: unknown): LibraryCandidate {
 }
 const AGE_KINDS = ['exact', 'range', 'playing_age', 'unknown'];
 const ageYears = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 130;
-/** m67: the three age keys arrive together or not at all; unknown has no span. */
+/** m67: the three age keys arrive together or not at all. A row whose span is not a real age (outside 0-130, youngest
+ * above oldest, missing) is reported as unknown instead of failing the whole page; only a broken shape fails. */
 function ageReliability(row: Record<string, unknown>): Pick<LibraryCandidate, 'age_kind' | 'age_span' | 'possible_minor'> {
   const present = ['age_kind', 'age_span', 'possible_minor'].filter(key => Object.hasOwn(row, key)).length;
   if (present === 0) return {};
+  if (present !== 3 || !AGE_KINDS.includes(row.age_kind as string) || typeof row.possible_minor !== 'boolean') failed();
   const span = row.age_span;
-  if (present !== 3 || !AGE_KINDS.includes(row.age_kind as string) || typeof row.possible_minor !== 'boolean'
-    || (row.age_kind === 'unknown' ? span !== null : !(Array.isArray(span) && span.length === 2 && ageYears(span[0]) && ageYears(span[1]) && span[0] <= span[1]))) failed();
-  return { age_kind: row.age_kind as LibraryCandidate['age_kind'], age_span: span === null ? null : [...span as [number, number]], possible_minor: row.possible_minor as boolean };
+  const valid = Array.isArray(span) && span.length === 2 && ageYears(span[0]) && ageYears(span[1]) && span[0] <= span[1];
+  if (row.age_kind === 'unknown' || !valid) return { age_kind: 'unknown', age_span: null, possible_minor: false };
+  return { age_kind: row.age_kind as LibraryCandidate['age_kind'], age_span: [span[0], span[1]] as [number, number], possible_minor: row.possible_minor as boolean };
 }
 function frameDto(value: unknown, source: string): CandidateFrame {
   const row = exact(value, ['asset_id', 'source_asset_id', 'timestamp_ms', 'width', 'height', 'quality_flags']);
@@ -226,7 +228,6 @@ export async function createCentralCandidates(client: SupabaseClient) {
         if (result.data.some(row => row.archived || row.merged_into_candidate_id !== null)) failed();
         if (input.role_id && result.data.some(row => !row.role_fit) || input.fits_any_role && result.data.some(row => !row.fitting_role_ids)) failed();
         if ((input.age_reliability || input.exact_age_only) && result.data.some(row => !row.age_kind)) failed();
-        if (input.exact_age_only && result.data.some(row => row.age_kind !== 'exact')) failed();
         if (filtering) {
           const item = exact((value as Record<string, unknown>).role_filter, ['hidden_count', 'show_all']);
           if (!(item.hidden_count === null || typeof item.hidden_count === 'number' && Number.isSafeInteger(item.hidden_count) && item.hidden_count >= 0) || typeof item.show_all !== 'boolean') failed();

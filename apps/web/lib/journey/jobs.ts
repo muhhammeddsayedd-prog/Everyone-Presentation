@@ -4,7 +4,9 @@ interface Job { id: string; workspace_id: string; kind: string; status: string; 
   resource_id: string | null; error: { code: string; message: string; retryable: boolean; details?: Record<string, unknown> } | null; row_version: number; can_retry?: boolean;
   last_attempt_error?: { code: string; reason_code?: string; attempt: number; at: string } | null;
   candidate_result?: { candidate_id: string; candidate_outcome?: string; membership_outcome?: string; workspace_candidate_id?: string | null } | null;
-  frame_extraction?: unknown }
+  frame_extraction?: unknown;
+  /** Claims per stage, when the job record carries them (stage name -> count). */
+  stage_attempts?: Record<string, number> | null }
 interface Role { name: string; archived: boolean; clarifications: { resolved?: boolean }[] }
 const TERMINAL = new Set(['succeeded', 'failed', 'cancelled', 'waiting_for_input']);
 const LABEL: Record<string, string> = { specs_extract: 'Reading the brief', candidate_scan: 'Processing the tape', frame_extract: 'Extracting frames', ai_suggestion: 'Writing a suggestion',
@@ -20,12 +22,17 @@ const STAGES: Record<string, readonly string[]> = {
   presentation_export: ['render_export'], candidate_appearance: ['analyze_appearance'], portrait_framing: ['detect_subjects'],
 };
 
-/** Real retries so far: stage claims beyond one per stage reached. A queued next stage has not been claimed yet. */
-export function jobRetries(job: Pick<Job, 'kind' | 'stage' | 'attempt' | 'status'>): { retries: number; step: { number: number; of: number } | null } {
+/** Real retries so far. With per-stage claim counts (stage_attempts): every claim of a stage after its first.
+ * Without them: stage claims beyond one per stage reached. A queued stage without an error has not been claimed yet
+ * (the previous stage just finished); a queued stage with an error was claimed and is waiting for its retry. */
+export function jobRetries(job: Pick<Job, 'kind' | 'stage' | 'attempt' | 'status'> & Partial<Pick<Job, 'error' | 'stage_attempts'>>): { retries: number; step: { number: number; of: number } | null } {
   const order = STAGES[job.kind]; const index = order && job.stage ? order.indexOf(job.stage) : -1;
-  if (index < 0) return { retries: Math.max(0, job.attempt - 1), step: null };
-  const claimedStages = job.status === 'queued' && job.attempt <= index ? index : index + 1;
-  return { retries: Math.max(0, job.attempt - claimedStages), step: { number: index + 1, of: order.length } };
+  const step = index < 0 ? null : { number: index + 1, of: order.length };
+  const counts = job.stage_attempts && typeof job.stage_attempts === 'object' && !Array.isArray(job.stage_attempts) ? Object.values(job.stage_attempts) : null;
+  if (counts && counts.every(n => Number.isSafeInteger(n) && n >= 0)) return { retries: counts.reduce((sum, n) => sum + Math.max(0, n - 1), 0), step };
+  if (index < 0) return { retries: Math.max(0, job.attempt - 1), step };
+  const claimedStages = job.status === 'queued' && !job.error ? index : index + 1;
+  return { retries: Math.max(0, job.attempt - claimedStages), step };
 }
 
 /** The one way to follow long-running work: waits up to `wait_seconds` (max 45), then explains the outcome and what to do next. */
