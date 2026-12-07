@@ -1,7 +1,9 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { nameKeys, nameMatchTier, nameQuery, type CandidateFacts, type LibraryCandidate, type WorkspaceCandidateAdded } from '@eps/domain';
+import type { CandidateFacts, LibraryCandidate, WorkspaceCandidateAdded } from '@eps/domain';
+// The name-search module directly: the @eps/domain index also exports server storage (node:fs), which a client bundle cannot load.
+import { nameKeys, nameMatchTier, nameQuery } from '../../../../packages/domain/src/name-search';
 import type { Envelope } from '../api';
 import { cachedRead } from '../../lib/cast-search-cache';
 import { CAST_SEARCH_DELAY_MS, CastSearchBadge, CastSearchTerm, castSearchCache, MatchedText, MatchReason, useCastSearchMatch } from '../cast-search/CastSearch';

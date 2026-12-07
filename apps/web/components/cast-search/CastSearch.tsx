@@ -4,7 +4,8 @@
  * add-cast picker). The ranking itself is the database's (public.eps_search_candidates); this file shows why a row
  * matched with the same rules (@eps/domain name-search) and gives other packages one place to add to each result. */
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { explainNameMatch, type NameMatchExplanation } from '@eps/domain';
+// The name-search module directly: the @eps/domain index also exports server storage (node:fs), which a client bundle cannot load.
+import { explainNameMatch, type NameMatchExplanation } from '../../../../packages/domain/src/name-search';
 import type { Envelope } from '../api';
 import { createSearchCache } from '../../lib/cast-search-cache';
 
