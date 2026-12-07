@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildTargets, nextCellPlan, type PersonTarget, type RawHit } from '../../apps/web/components/slide-editor/hit-map.ts';
+import { buildTargets, gridGeometryOf, nextCellPlan, type PersonTarget, type RawHit } from '../../apps/web/components/slide-editor/hit-map.ts';
 import { GRID_PAGE_CAPACITY, slotGrid } from '../../packages/templates/versions/1.4.4/layouts.ts';
+import { GRID_PAGE_CAPACITY as FIXED_CAPACITY, slotGrid as fixedGrid } from '../../packages/templates/versions/1.4.6/layouts.ts';
 import { referenceReview } from '../fixtures/reference-review.ts';
 
 // Synthetic page measurements (stage pixels) for a slot slide with two people; synthetic review only.
@@ -77,4 +78,17 @@ test('Add person plan: a full page (18) or a non-grid template has no reflow pre
   const full = nextCellPlan(drawn(18), STAGE)!; assert.equal(full.ghost, null); assert.equal(full.full, true);
   const older = nextCellPlan(drawn(2), STAGE, false)!; assert.equal(older.ghost, null); assert.equal(older.full, false);
   assert.equal(nextCellPlan([], STAGE), null);
+});
+
+test('1.4.6 (work package E): the "+" previews the fixed-gap grid, twelve a page, a second row from the fifth person', () => {
+  assert.equal(gridGeometryOf('1.4.6'), '1.4.6'); assert.equal(gridGeometryOf('1.4.5'), '1.4.4'); assert.equal(gridGeometryOf('1.4.3'), false);
+  const drawnFixed = (count: number): PersonTarget[] => fixedGrid(count).cells.map((cell, n) => {
+    const [x, y, w, h] = cell.portrait.map(value => value * K);
+    return { source: n + 1, slide: review.slides[0], card: { x, y, w, h }, photo: { x, y, w, h }, name: null, details: null, label: null };
+  });
+  for (let count = 1; count < FIXED_CAPACITY; count += 1) {
+    const plan = nextCellPlan(drawnFixed(count), STAGE, '1.4.6')!; const [x, y, w, h] = fixedGrid(count + 1).cells[count].portrait.map(value => value * K);
+    assert.deepEqual(plan.ghost, { x, y, w, h }, `ghost for ${count}`); assert.equal(plan.newRow, count === 4, `new row (${count})`);
+  }
+  const full = nextCellPlan(drawnFixed(12), STAGE, '1.4.6')!; assert.equal(full.ghost, null); assert.equal(full.full, true);
 });

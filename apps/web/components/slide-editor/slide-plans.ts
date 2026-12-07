@@ -1,3 +1,4 @@
+import type { Assignment } from '../../../../packages/domain/src/casting-types.ts';
 import type { Role, Slot } from '../../../../packages/domain/src/specs-types.ts';
 import type { StagePage } from '../workspace/stage-pages.ts';
 
@@ -53,4 +54,32 @@ export function planDelete(roles: readonly Role[], slots: readonly Slot[], slotI
   const all = slots.filter(row => row.role_id === role.id && !row.archived);
   if (chosen.length >= all.length) return { kind: 'role', role };
   return { kind: 'slots', role, slotIds: chosen.map(row => row.id).sort(), remaining: all.length - chosen.length };
+}
+
+/** What deleting chosen slides (one slide, several, or a copy's slides; any roles) does, role by role (work package E,
+ * item 20). Each role is one saved removal on the server (the slots, or the whole role), which the server records so it
+ * can be undone (also after a reload). A role whose every slide is chosen is `emptied`: with `removeEmptyRoles` the
+ * role is deleted with its slides, otherwise the role keeps its first slide (a role always has at least one). */
+export type DeletionStep = { kind: 'slots'; role: Role; retire: string[]; remaining: number; roleSlots: Slot[] } | { kind: 'role'; role: Role; retire: string[] };
+export interface SlideDeletion { steps: DeletionStep[]; slides: number; choices: number; people: number; emptied: Role[]; kept: number }
+export function planSlideDeletion(roles: readonly Role[], slots: readonly Slot[], assignments: readonly Pick<Assignment, 'slot_id' | 'workspace_candidate_id' | 'archived'>[],
+  slotIds: readonly string[], removeEmptyRoles: boolean): SlideDeletion | { kind: 'none'; reason: string } {
+  const chosen = slots.filter(row => slotIds.includes(row.id) && !row.archived);
+  if (!chosen.length) return { kind: 'none', reason: 'Choose cast slides to delete. The cover and the closing page always print.' };
+  const order = roles.filter(role => !role.archived).sort((a, b) => a.sort_order - b.sort_order);
+  if (chosen.some(slot => !order.some(role => role.id === slot.role_id))) return { kind: 'none', reason: 'This role is no longer in the workspace.' };
+  const steps: DeletionStep[] = []; const emptied: Role[] = []; let kept = 0;
+  for (const role of order) {
+    const mine = chosen.filter(slot => slot.role_id === role.id); if (!mine.length) continue;
+    const all = slots.filter(row => row.role_id === role.id && !row.archived).sort((a, b) => a.sort_order - b.sort_order || a.id.localeCompare(b.id));
+    const ids = mine.map(slot => slot.id);
+    if (ids.length < all.length) { steps.push({ kind: 'slots', role, retire: [...ids].sort(), remaining: all.length - ids.length, roleSlots: all }); continue; }
+    emptied.push(role);
+    if (removeEmptyRoles) { steps.push({ kind: 'role', role, retire: all.map(slot => slot.id) }); continue; }
+    kept += 1; const retire = all.slice(1).map(slot => slot.id).sort();
+    if (retire.length) steps.push({ kind: 'slots', role, retire, remaining: 1, roleSlots: all });
+  }
+  const retired = new Set(steps.flatMap(step => step.retire));
+  const active = assignments.filter(row => !row.archived && retired.has(row.slot_id));
+  return { steps, slides: retired.size, choices: active.length, people: new Set(active.map(row => row.workspace_candidate_id)).size, emptied, kept };
 }

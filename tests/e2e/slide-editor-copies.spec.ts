@@ -111,8 +111,8 @@ test('move and delete from the action bar reuse the order and slot retirement en
   await expect.poll(() => model.writes.find(item => item.method === 'PUT' && item.path === `/api/v1/workspaces/${W}/order`)?.body.role_ids).toEqual([R2, R1, R3]);
 
   await thumb(page, /Kid 2/).click({ button: 'right' });
-  await page.getByRole('button', { name: 'Delete slide' }).click();
-  await page.getByRole('button', { name: 'Delete the slide' }).click();
+  await page.getByRole('button', { name: 'Delete slide…' }).click();
+  await page.getByRole('alertdialog', { name: 'Delete this slide?' }).getByRole('button', { name: 'Delete slide' }).click();
   await expect.poll(() => model.writes.find(item => item.path === `/api/v1/roles/${R2}/slots/resize`)?.body).toMatchObject({ desired_count: 1, retire_slot_ids: [S4] });
   await expect(thumb(page, /Kid 2/)).toHaveCount(0);
   // Keyboard: Shift+F10 on the strip opens the bar for the focused slide.

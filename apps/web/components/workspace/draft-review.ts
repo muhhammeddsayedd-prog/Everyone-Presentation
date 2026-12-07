@@ -16,6 +16,7 @@ import agencyRegistry from '../../../../packages/templates/versions/1.4.2/regist
 import framedRegistry from '../../../../packages/templates/versions/1.4.3/registry.json';
 import gridRegistry from '../../../../packages/templates/versions/1.4.4/registry.json';
 import copiesRegistry from '../../../../packages/templates/versions/1.4.5/registry.json';
+import fixedGridRegistry from '../../../../packages/templates/versions/1.4.6/registry.json';
 import { drawsAgencyLogo } from './template-names.ts';
 
 /** Saved workspace records the live preview is projected from. Every value comes from the API; nothing is invented. */
@@ -75,7 +76,7 @@ export const draftKey = {
   copySubtitle: (copyId: string) => `copy:${copyId}:subtitle`,
 };
 /** Template versions that print copies (Copy title slides). */
-export const printsCopies = (version: string) => version === '1.4.5';
+export const printsCopies = (version: string) => version === '1.4.5' || version === '1.4.6';
 /** The copies a 1.4.5 snapshot captures (m41), with unsaved title edits: active copies with at least one active slot,
  * ordered by id, slot ids sorted. */
 export function draftCopies(source: Pick<DraftSource, 'copies' | 'slots'>, overlay: DraftOverlay = {}): PresentationCopyContext[] {
@@ -86,7 +87,7 @@ export function draftCopies(source: Pick<DraftSource, 'copies' | 'slots'>, overl
 }
 export interface DraftMaterial { mediaId: string | null; frames: string[] }
 
-export const TEMPLATE_REGISTRY: Record<string, TemplateIdentity> = Object.fromEntries([legacyRegistry, completeRegistry, editorialRegistry, slotRegistry, referenceRegistry, captionedRegistry, agencyRegistry, framedRegistry, gridRegistry, copiesRegistry]
+export const TEMPLATE_REGISTRY: Record<string, TemplateIdentity> = Object.fromEntries([legacyRegistry, completeRegistry, editorialRegistry, slotRegistry, referenceRegistry, captionedRegistry, agencyRegistry, framedRegistry, gridRegistry, copiesRegistry, fixedGridRegistry]
   .map(row => [row.version, { key: row.key, version: row.version, content_sha256: row.content_sha256, font_key: row.font_key }]));
 export const supportedTemplate = (version: string) => Object.hasOwn(TEMPLATE_REGISTRY, version);
 
@@ -172,7 +173,7 @@ export function buildDraftReview(source: DraftSource, overlay: DraftOverlay, con
     slide.fields = fields;
   }
   const output = context.output;
-  const presentation = template.version === '1.4.0' || template.version === '1.4.1' || template.version === '1.4.2' || template.version === '1.4.3' || template.version === '1.4.4' || template.version === '1.4.5' ? { presentation: draftPresentation(source, context, slides, template.version === '1.4.3' || template.version === '1.4.4' || template.version === '1.4.5', overlay, printsCopies(template.version)) } : {};
+  const presentation = template.version === '1.4.0' || template.version === '1.4.1' || template.version === '1.4.2' || template.version === '1.4.3' || template.version === '1.4.4' || template.version === '1.4.5' || template.version === '1.4.6' ? { presentation: draftPresentation(source, context, slides, template.version === '1.4.3' || template.version === '1.4.4' || template.version === '1.4.5' || template.version === '1.4.6', overlay, printsCopies(template.version)) } : {};
   return { notes: [...new Set(notes)], review: { ...presentation, output_type: output, template, slides, candidate_slide_count: slides.filter(slide => slide.kind === 'candidate').length, pending_slide_count: slides.filter(slide => slide.kind === 'pending').length,
     cover: { project_name: textOr(overlay, draftKey.projectName, source.project.name) ?? source.project.name, client_name: textOr(overlay, draftKey.clientName, source.project.client_name), title: context.title, output_type: output,
       logo_asset_id: source.workspace.logo_asset_id, logo_placement: (has(overlay, draftKey.logoPlacement) ? overlay[draftKey.logoPlacement] : source.workspace.logo_placement) as 'cover' | 'every_slide',

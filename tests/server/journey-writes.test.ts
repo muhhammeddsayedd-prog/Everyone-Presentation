@@ -184,3 +184,36 @@ test('one path serves a read (GET) and a change (POST); changes need a key and a
   assert.equal((await handleJourneyRequest(new Request('http://x/api/v1/workspaces/w/people', { method: 'DELETE' }), ['workspaces', 'w', 'people'], ctx, 'r', KEY)).status, 405);
   await organiseSlides(fake({ get_workspace: () => ({ row_version: 2 }), set_slides_hidden: () => ({}) }).ctx, W, { hide_slot_ids: ['s1'] }, KEY);
 });
+
+test('organise_slides deletes slides like the editor: preview, ask about a role left empty, apply with the token, then restore', async () => {
+  const roles = [{ id: 'r1', name: 'Father', sort_order: 0, archived: false, row_version: 3, headcount: 1 }, { id: 'r2', name: 'Kids', sort_order: 1, archived: false, row_version: 5, headcount: 3 }];
+  const slots: Record<string, unknown[]> = { r1: [{ id: 'f', role_id: 'r1', sort_order: 0, archived: false }], r2: ['k1', 'k2', 'k3'].map((id, n) => ({ id, role_id: 'r2', sort_order: n, archived: false })) };
+  const handlers: Record<string, Handler> = {
+    list_roles: () => roles, list_slots: input => slots[input.role_id as string],
+    list_assignments: () => [{ id: 'a1', slot_id: 'f', workspace_candidate_id: 'p1' }, { id: 'a2', slot_id: 'k1', workspace_candidate_id: 'p2' }, { id: 'a3', slot_id: 'k3', workspace_candidate_id: 'p3' }],
+    archive_role: () => ({}), resize_role_slots: () => ({}),
+    get_casting_retirement: input => ({ undo_event_id: `e-${String(input.resource_id)}`, expected_workspace_row_version: 9, can_undo: true, unavailable_reason: null }), undo_casting_retirement: () => ({}),
+  };
+  // Father loses its last slide: ask first, no token yet, nothing written.
+  const asking = fake(handlers);
+  const ask = await organiseSlides(asking.ctx, W, { delete_slot_ids: ['f', 'k1'] }, KEY) as Record<string, unknown>;
+  assert.equal(ask.status, 'needs_confirmation'); assert.equal(ask.confirm_token, null);
+  assert.deepEqual((ask.preview as Record<string, unknown>).roles_left_without_slides, ['Father']);
+  assert.ok(!asking.names().some(name => name === 'archive_role' || name === 'resize_role_slots'));
+  // The answer gives a token for exactly this removal; a wrong token applies nothing.
+  const body = { delete_slot_ids: ['f', 'k1'], delete_empty_roles: true };
+  const preview = await organiseSlides(fake(handlers).ctx, W, body, KEY) as Record<string, unknown>;
+  assert.equal((preview.preview as Record<string, unknown>).casting_choices, 2); assert.match(String(preview.confirm_token), /^confirm-/u);
+  const wrong = fake(handlers); assert.equal((await organiseSlides(wrong.ctx, W, { ...body, confirm_token: 'confirm-x' }, KEY) as Record<string, unknown>).status, 'needs_confirmation');
+  const applying = fake(handlers);
+  const applied = await organiseSlides(applying.ctx, W, { ...body, confirm_token: preview.confirm_token }, KEY) as Record<string, unknown>;
+  assert.equal(applied.status, 'applied'); assert.deepEqual(applied.deleted_role_ids, ['r1', 'r2']);
+  const writes = applying.calls.filter(row => row.name === 'archive_role' || row.name === 'resize_role_slots');
+  assert.deepEqual(writes.map(row => [row.name, row.input.role_id]), [['archive_role', 'r1'], ['resize_role_slots', 'r2']]);
+  assert.deepEqual((writes[1].input.body as Record<string, unknown>), { row_version: 5, desired_count: 2, retire_slot_ids: ['k1'] });
+  assert.equal(new Set(keys(writes)).size, 2);
+  // Undo: newest removal first, each from its recorded restoration choice.
+  const restoring = fake(handlers);
+  await organiseSlides(restoring.ctx, W, { restore_role_ids: ['r1', 'r2'] }, 'journey-key-restore-0123');
+  assert.deepEqual(restoring.calls.filter(row => row.name === 'undo_casting_retirement').map(row => row.input.event_id), ['e-r2', 'e-r1']);
+});

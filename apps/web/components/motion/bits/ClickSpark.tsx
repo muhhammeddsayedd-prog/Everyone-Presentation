@@ -262,7 +262,7 @@ const ClickSpark = forwardRef<ClickSparkHandle, ClickSparkProps>(
             ctx.fill();
             ctx.fillStyle = spark.color;
             ctx.beginPath();
-            ctx.arc(hx, hy, width * 0.5 * spreadWidth, 0, Math.PI * 2);
+            ctx.arc(hx, hy, Math.max(0, width * 0.5 * spreadWidth), 0, Math.PI * 2);
             ctx.fill();
           };
           if (spark.glow > 0) paint(3.2, fade * 0.16 * spark.glow);
@@ -276,12 +276,12 @@ const ClickSpark = forwardRef<ClickSparkHandle, ClickSparkProps>(
           if (spark.glow > 0) {
             ctx.globalAlpha = fade * 0.18 * spark.glow;
             ctx.beginPath();
-            ctx.arc(x, y, radius * 2.6, 0, Math.PI * 2);
+            ctx.arc(x, y, Math.max(0, radius * 2.6), 0, Math.PI * 2);
             ctx.fill();
           }
           ctx.globalAlpha = fade;
           ctx.beginPath();
-          ctx.arc(x, y, radius, 0, Math.PI * 2);
+          ctx.arc(x, y, Math.max(0, radius), 0, Math.PI * 2);
           ctx.fill();
           return true;
         }
@@ -294,7 +294,7 @@ const ClickSpark = forwardRef<ClickSparkHandle, ClickSparkProps>(
         if (spark.glow > 0) {
           ctx.globalAlpha = fade * 0.2 * spark.glow;
           ctx.beginPath();
-          ctx.arc(x, y, radius * 1.1, 0, Math.PI * 2);
+          ctx.arc(x, y, Math.max(0, radius * 1.1), 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.globalAlpha = fade;
@@ -313,7 +313,7 @@ const ClickSpark = forwardRef<ClickSparkHandle, ClickSparkProps>(
         ctx.strokeStyle = burst.sparks[0]?.color ?? s.colors[0];
         ctx.lineWidth = Math.max(0.5, s.width * (1 - p) * 0.9);
         ctx.beginPath();
-        ctx.arc(burst.x, burst.y, radius, 0, Math.PI * 2);
+        ctx.arc(burst.x, burst.y, Math.max(0, radius), 0, Math.PI * 2);
         ctx.stroke();
         return true;
       };

@@ -37,6 +37,16 @@ Use `organise_slides { workspace_id, body: { hide_slot_ids?, show_slot_ids?, rol
 - Hidden slides stay in the editor but leave **every** download and client link, in all lanes.
 - `role_order` lists every role ID in the new order. Afterwards, list the roles in their new order.
 
+## Delete slides
+
+Deleting is destructive, so always ask first. Use `organise_slides { workspace_id, body: { delete_slot_ids, delete_empty_roles?, confirm_token? }, idempotency_key }`.
+
+- The first call only previews. It answers `needs_confirmation` with how many slides and casting choices go. People stay in the cast library.
+- If a role would lose its last slide, there is no `confirm_token` yet. Ask whether to delete the role too (`delete_empty_roles: true`) or keep it with its first slide (`false`), then call again.
+- After the person agrees, send the same body with the `confirm_token` and the same `idempotency_key`.
+- To delete a copy with its slides, pass all of its `slot_ids`. To keep the slides, ungroup the copy instead.
+- To undo, send `restore_role_ids` with the `deleted_role_ids` from the result, using a new `idempotency_key`.
+
 ## Copies (title slides that group slots)
 
 There are no default tools for copies; use the operations through the escape hatch (`everyone-studio-operations`):
