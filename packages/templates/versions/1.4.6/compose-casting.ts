@@ -228,11 +228,13 @@ function applyCopies(review: DeckReview, drafts: Draft[]): Draft[] {
 /** Deterministic Everyone Film casting deck (1.4.5 = 1.4.4 with Copy title pages, see applyCopies; 1.4.4 = 1.4.3 with one grid page per slot holding everyone on it, see
  * slotPages; 1.4.3 = 1.4.2 with every portrait framed to the same face size and eye line; 1.4.2 = 1.4.1 plus an optional agency logo lower left on the cover): the 1.4.0 Floward cast shortlist layout from captured review
  * data only: cover → (scene divider → cast pages)… → THANK YOU!. Cast pages show portraits with, under each person,
- * only their name and age (whichever were provided; other facts stay in the app): "Cast Shortlist." /
- * "Cast Selection." / "Final Cast.", a "Scene | Setting | Role." path and an optional note. Captions never change the pages.
+ * only their name and age (whichever were provided; other facts stay in the app): "Cast Selection." /
+ * "Cast Shortlist." / "Final Cast.", a "Scene | Setting | Role." path and an optional note. Captions never change the pages.
  * `copy` on a page (1.4.5) names the copy a Copy title page or body page belongs to. */
 export function composeCastingDeck(review: DeckReview, options: CastingDeckOptions = {}): Deck {
-  const heading = review.output_type === 'shortlist' ? 'Cast Shortlist.' : review.output_type === 'final' ? 'Final Cast.' : 'Cast Selection.';
+  // 1.4.6 (m69d casting model): the stored lane ids are unchanged, their names moved. shortlist = everyone = "Cast Selection.",
+  // selection = the picked people = "Cast Shortlist.", final = "Final Cast.".
+  const heading = review.output_type === 'shortlist' ? 'Cast Selection.' : review.output_type === 'final' ? 'Final Cast.' : 'Cast Shortlist.';
   const logo = review.cover.logo_asset_id; const agency = review.cover.agency_logo_asset_id ?? null;
   const title = sentence(`${review.cover.project_name} | ${heading.slice(0, -1)}${options.versionNumber ? ` - V${options.versionNumber}` : ''}`);
   const pages: Omit<DeckPage, 'index' | 'number'>[] = [];

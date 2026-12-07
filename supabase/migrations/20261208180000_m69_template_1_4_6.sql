@@ -38,7 +38,7 @@ end$m69_target$;
 
 -- 1. Template 1.4.6 registration ------------------------------------------------------------------------------------
 insert into eps.presentation_templates(key,version,content_sha256,font_key,font_hashes,registered)
- select key,'1.4.6','@@CONTENT_SHA256@@',font_key,font_hashes,true
+ select key,'1.4.6','2267b8f85bb8ca2d749641b3b132b0cb5abf7051d9258935ae63419737955e73',font_key,font_hashes,true
  from eps.presentation_templates where key='everyone-casting'and version='1.4.5';
 
 -- 2. Page counts ------------------------------------------------------------------------------------------------------
@@ -121,7 +121,7 @@ do $m69_readback$begin
    and(coalesce(pg_get_expr(polqual,polrelid),'')||coalesce(pg_get_expr(polwithcheck,polrelid),''))not like'%''1.4.6''%')
  or not exists(select 1 from eps.presentation_templates where key='everyone-casting'and version='1.4.5'and registered and content_sha256='c503ecc95927748f42c6fb7b278f1dd093eb39db6eb76b2e5b70201a1069b7d0')
  or not exists(select 1 from eps.presentation_templates a join eps.presentation_templates b on b.key=a.key and b.version='1.4.5'
-   where a.key='everyone-casting'and a.version='1.4.6'and a.registered and a.content_sha256='@@CONTENT_SHA256@@'and a.font_hashes=b.font_hashes and a.font_key=b.font_key)
+   where a.key='everyone-casting'and a.version='1.4.6'and a.registered and a.content_sha256='2267b8f85bb8ca2d749641b3b132b0cb5abf7051d9258935ae63419737955e73'and a.font_hashes=b.font_hashes and a.font_key=b.font_key)
  or(select template_version from eps.app_settings where singleton)='1.4.6'
  or has_function_privilege('public','eps.editorial_deck_counts_1_4_6(jsonb)','EXECUTE')
  or has_function_privilege('public','eps.editorial146_role(jsonb,boolean)','EXECUTE')
