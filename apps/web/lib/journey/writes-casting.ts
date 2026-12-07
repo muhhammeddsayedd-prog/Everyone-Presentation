@@ -8,7 +8,7 @@ interface Assignment { id: string; slot_id: string; workspace_candidate_id: stri
 interface Summary { assignment_count: { shortlist: number; selection: number; final: number | null } }
 type Position = Assignment['position'];
 interface Placement { index: number; candidate_id?: string; workspace_candidate_id?: string; slot_id?: string; role_id?: string; lane?: Lane; position?: Position; override?: boolean }
-interface SlotGroup { slot_id: string; people: { key: string; entry: Record<string, unknown>; moves: number[] }[]; removes: { assignment_id: string; move: number }[] }
+interface SlotGroup { slot_id: string; role_id?: string; people: { key: string; entry: Record<string, unknown>; moves: number[] }[]; removes: { assignment_id: string; move: number }[] }
 
 /**
  * Casting moves, the server-side form of the slide editor's place/move/bring-into-lane steps:
@@ -31,7 +31,8 @@ export async function castPeople(ctx: JourneyContext, workspaceId: string, body:
     if (typeof move.slot_id !== 'string' && typeof move.role_id !== 'string') invalid(`moves[${index}] needs role_id or slot_id.`);
     return { index, lane, position, override: move.override_requirements === true,
       ...(typeof move.workspace_candidate_id === 'string' ? { workspace_candidate_id: move.workspace_candidate_id } : { candidate_id: move.candidate_id as string }),
-      ...(typeof move.slot_id === 'string' ? { slot_id: move.slot_id } : { role_id: move.role_id as string }) };
+      // Both given: the role travels with the slot, and the bulk call refuses a slot of another role.
+      ...(typeof move.slot_id === 'string' ? { slot_id: move.slot_id } : {}), ...(typeof move.role_id === 'string' ? { role_id: move.role_id } : {}) };
   });
   const roleIds = [...new Set(plans.flatMap(plan => 'role_id' in plan && plan.role_id && !plan.slot_id ? [plan.role_id] : []))];
   await ctx.require?.(['list_assignments', 'list_workspace_candidates', ...(roleIds.length ? ['list_slots'] : []), 'cast_slot_bulk', 'get_workspace_summary']);
@@ -68,6 +69,10 @@ export async function castPeople(ctx: JourneyContext, workspaceId: string, body:
     if (here) here.position = plan.position ?? here.position; else placed.push({ slot_id: slotId, person, position: plan.position ?? (plan.lane === 'final' ? 'backup' : 'option') });
     // One entry per person per slot: later moves for the same person add to (and override) the earlier ones.
     const target = group(slotId);
+    if (plan.slot_id && plan.role_id) {
+      if (target.role_id && target.role_id !== plan.role_id) invalid(`moves[${plan.index}]: slot ${plan.slot_id} was given with two different role_id values in this batch. Send the slot's own role, or leave role_id out.`);
+      target.role_id = plan.role_id;
+    }
     let entry = target.people.find(item => item.key === person);
     if (!entry) target.people.push(entry = { key: person, entry: plan.workspace_candidate_id ? { workspace_candidate_id: plan.workspace_candidate_id } : { candidate_id: plan.candidate_id }, moves: [] });
     if (plan.lane) entry.entry.lane = plan.lane;
@@ -82,7 +87,7 @@ export async function castPeople(ctx: JourneyContext, workspaceId: string, body:
   const results: Record<string, unknown>[] = [];
   const confirm = (moveIndexes: number[], reason: string) => { for (const move of moveIndexes) results.push({ move, status: 'needs_confirmation', reason }); };
   for (const target of groups.values()) {
-    const send = async (people: SlotGroup['people'], step: (string | number)[]) => castSlotOnce(ctx, workspaceId, { slot_id: target.slot_id, people: people.map(item => item.entry),
+    const send = async (people: SlotGroup['people'], step: (string | number)[]) => castSlotOnce(ctx, workspaceId, { slot_id: target.slot_id, ...(target.role_id ? { role_id: target.role_id } : {}), people: people.map(item => item.entry),
       ...(target.removes.length ? { remove_assignment_ids: target.removes.map(item => item.assignment_id) } : {}) }, stepKey(key, 'slot', target.slot_id, ...step));
     let people = target.people;
     let outcome = await send(people, []);

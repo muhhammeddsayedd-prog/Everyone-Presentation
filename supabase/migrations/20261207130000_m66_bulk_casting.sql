@@ -82,10 +82,12 @@ end$$;
 create function eps.casting_bulk_dto(p eps.assignments)returns jsonb language sql immutable security invoker set search_path=''as $$
  select jsonb_build_object('id',p.id,'workspace_id',p.workspace_id,'slot_id',p.slot_id,'workspace_candidate_id',p.workspace_candidate_id,'position',p.position,'shortlist_included',p.shortlist_included,'presentation_notes',p.presentation_notes,'internal_notes',p.internal_notes,'slide_wording',p.slide_wording,'sort_order',p.sort_order,'row_version',p.row_version,'archived',p.archived_at is not null)
 $$;
--- One change record per 100 rows (the m04 row budget), with the same audit headers as casting_record_change.
+-- Change records of at most 100 rows each (the m04 row budget) and about 3.5 MB of before+after rows each, so a batch
+-- with long notes never reaches the 4 MB payload check; the same audit headers as casting_record_change.
 create function eps.casting_record_bulk(p_workspace uuid,p_operation text,p_resource uuid,p_before jsonb,p_after jsonb,p_details jsonb)returns void
 language plpgsql volatile security invoker set search_path=''as $$
-declare headers jsonb:='{}';request_id text;client_type text;audit_id uuid;event_id uuid;n integer:=0;total integer;parts integer;begin
+declare headers jsonb:='{}';request_id text;client_type text;audit_id uuid;event_id uuid;i integer;total integer;rows_in integer:=0;bytes bigint:=0;row_bytes bigint;
+ starts integer[]:=array[0];part integer;first_row integer;last_row integer;begin
  if p_operation not in('cast_slot','set_notes')or jsonb_typeof(p_before)is distinct from'array'or jsonb_typeof(p_after)is distinct from'array'
   or jsonb_typeof(p_details)is distinct from'object'then perform eps.fail('ASSIGNMENT_STATE_INVALID','Invalid private change payload.',409);end if;
  if not eps.casting_scope(p_workspace,true)then perform eps.fail('RESOURCE_NOT_FOUND','Writable workspace not found.',404);end if;
@@ -93,15 +95,21 @@ declare headers jsonb:='{}';request_id text;client_type text;audit_id uuid;event
  if jsonb_typeof(headers)is distinct from'object'then headers:='{}';end if;
  request_id:=headers->>'x-eps-request-id';if request_id is not null and request_id!~'^[A-Za-z0-9._:-]{1,128}$'then request_id:=null;end if;
  client_type:=headers->>'x-eps-client-type';if client_type is null or client_type not in('browser','api','mcp')then client_type:='api';end if;
- total:=greatest(jsonb_array_length(p_before),jsonb_array_length(p_after),1);parts:=(total+99)/100;
- while n<total loop
+ total:=greatest(jsonb_array_length(p_before),jsonb_array_length(p_after),1);
+ -- Chunk boundaries first, so every record can say which part of how many it is.
+ for i in 0..total-1 loop
+  row_bytes:=coalesce(octet_length((p_before->i)::text),0)+coalesce(octet_length((p_after->i)::text),0);
+  if rows_in>0 and(rows_in>=100 or bytes+row_bytes>3500000)then starts:=starts||i;rows_in:=0;bytes:=0;end if;
+  rows_in:=rows_in+1;bytes:=bytes+row_bytes;
+ end loop;
+ for part in 1..cardinality(starts)loop
+  first_row:=starts[part];last_row:=coalesce(starts[part+1],total);
   audit_id:=gen_random_uuid();event_id:=gen_random_uuid();
   insert into eps.audit_events(id,principal_id,action,resource_id,request_id,client_type)values(audit_id,auth.uid(),'casting.'||p_operation,p_resource,request_id,client_type);
   insert into eps.assignment_change_events(id,audit_event_id,workspace_id,operation,payload)values(event_id,audit_id,p_workspace,p_operation,jsonb_build_object('schema_version','1.0',
-   'before',(select coalesce(jsonb_agg(v order by o),'[]'::jsonb)from jsonb_array_elements(p_before)with ordinality x(v,o)where o>n and o<=n+100),
-   'after',(select coalesce(jsonb_agg(v order by o),'[]'::jsonb)from jsonb_array_elements(p_after)with ordinality x(v,o)where o>n and o<=n+100),
-   'details',p_details||jsonb_build_object('part',n/100+1,'parts',parts)));
-  n:=n+100;
+   'before',(select coalesce(jsonb_agg(v order by o),'[]'::jsonb)from jsonb_array_elements(p_before)with ordinality x(v,o)where o>first_row and o<=last_row),
+   'after',(select coalesce(jsonb_agg(v order by o),'[]'::jsonb)from jsonb_array_elements(p_after)with ordinality x(v,o)where o>first_row and o<=last_row),
+   'details',p_details||jsonb_build_object('part',part,'parts',cardinality(starts))));
  end loop;
 end$$;
 

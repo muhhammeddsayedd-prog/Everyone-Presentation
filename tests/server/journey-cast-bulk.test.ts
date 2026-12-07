@@ -111,6 +111,17 @@ test('cast_people applies the people who fit and asks about the rest of that slo
   assert.match(String(result.results[1].reason), /override_requirements/u);
 });
 
+test('cast_people sends the role with a given slot (the database refuses a slot of another role) and refuses one slot given with two roles', async () => {
+  const handlers = { list_assignments: () => [], list_workspace_candidates: () => [], cast_slot_bulk: slotBulk(), get_workspace_summary: summary };
+  const run = fake(handlers);
+  await castPeople(run.ctx, W, { moves: [{ candidate_id: 'x1', slot_id: 's1', role_id: 'r1' }, { candidate_id: 'x2', slot_id: 's1' }] }, KEY);
+  assert.deepEqual(run.find('cast_slot_bulk').map(row => row.input.body), [{ slot_id: 's1', role_id: 'r1', people: [{ candidate_id: 'x1' }, { candidate_id: 'x2' }] }]);
+  const mixed = fake(handlers);
+  await assert.rejects(castPeople(mixed.ctx, W, { moves: [{ candidate_id: 'x1', slot_id: 's1', role_id: 'r1' }, { candidate_id: 'x2', slot_id: 's1', role_id: 'r2' }] }, KEY),
+    (error: DomainError) => error.code === 'VALIDATION_FAILED' && /two different role_id/u.test(error.message));
+  assert.equal(mixed.count('cast_slot_bulk'), 0, 'nothing is written');
+});
+
 test('set_notes saves many notes in one call', async () => {
   const notes = Array.from({ length: 40 }, (_, i) => ({ assignment_id: `a${i}`, presentation_notes: `Note ${i}`, internal_notes: null }));
   const run = fake({ set_assignment_notes_bulk: input => ({ workspace_id: W, changed_count: 38,

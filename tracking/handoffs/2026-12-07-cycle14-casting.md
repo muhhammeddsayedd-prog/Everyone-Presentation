@@ -96,3 +96,15 @@ Workspace `78bebc20-…` (empty test project), actor `0a79a703-…`; library ids
    another body → key reused refusal; two `position: main` → refused with nothing changed; `set_notes` on 20
    assignment ids → one call; `add_person` with `slot_id` → `assignment_id` set and the person visible in that slot;
    `cast_people` with 30 moves over 3 slots → 3 `cast_slot_bulk` calls in the server log.
+
+## Review fixes (branch `cycle14/review-casting` from 2c75c40f)
+1. `cast_people`: a move with both `slot_id` and `role_id` now sends `role_id` with the slot; `eps_cast_slot_bulk`
+   refuses a slot of another role ("That slot belongs to another role.", dry run V1). One slot given with two different
+   role ids in the same batch is refused in TypeScript before any write.
+2. `eps.casting_record_bulk` (m66, new function, so no pin changes) now splits change records at 100 rows OR about
+   3.5 MB of before+after rows, computing the boundaries first so each record still carries part/parts. m66 file md5
+   is now `99a4d3f9e64390787d741b83de7af4dc`; the target pins and self-checks are unchanged.
+- Dry runs (rolled back): V3 set_notes clearing 50 people with 2 x 64 KB notes each (6.5 MB before rows): 2 records,
+  3.40 MB + 3.14 MB, 4.45 s. V4 replace=true over the same 50: 4 records of 3.39/3.39/3.39/2.87 MB, 1.55 s. No 23514.
+  The earlier T1–T11 and U1–U8 all pass again (T1 661 ms, U1 2.76 s).
+- Tests: journey-cast-bulk (10/10 with the new slot+role test), journey-audit-fixes, journey-writes, mcp-every-tool: 36 pass, 0 fail.

@@ -65,7 +65,7 @@ test('A3 cast_people sends a new position for the Main to the slot bulk operatio
     const run = fake(castingHandlers(state));
     const result = await castPeople(run.ctx, W, { moves: [{ candidate_id: 'c1', slot_id: 's1', role_id: 'r1', position }] }, `audit-fixes-key-${position}-0001`);
     assert.equal(result.results[0].status, 'placed');
-    assert.deepEqual(run.find('cast_slot_bulk').map(row => row.input.body), [{ slot_id: 's1', people: [{ candidate_id: 'c1', position }] }]);
+    assert.deepEqual(run.find('cast_slot_bulk').map(row => row.input.body), [{ slot_id: 's1', role_id: 'r1', people: [{ candidate_id: 'c1', position }] }]);
     assert.deepEqual(run.names().filter(name => ['set_slot_main', 'update_assignment', 'create_assignment'].includes(name)), []);
   }
 });
