@@ -11,7 +11,9 @@ native image, resume. Each action writes evidence to tracking/evidence/m08/worke
   python worker_rollout.py env                  PATCH the three seal hashes (value-only)
   python worker_rollout.py deploy               vercel deploy --prebuilt --prod (no wait)
   python worker_rollout.py ready                daemon inspect: new deployment ready, old absent
-  python worker_rollout.py pin                  frame_extraction_config.native_image_id only
+  python worker_rollout.py pin                  frame_extraction_config + portrait_framing_config native_image_id
+                                                (cycle 14: the portrait pin was left behind on 2026-12-06 and every
+                                                portrait_framing job failed; m63 also makes it follow automatically)
 
 Inputs: .local/editorial-release/worker/plan.json (run, digests, hashes, output dir),
 written by the local build steps. No secret is read, printed or stored.
@@ -55,6 +57,7 @@ STATE = ("select jsonb_build_object('history',(select count(*)from supabase_migr
          + f",'generic_retry',(select count(*)from eps.jobs where id<>'{PROTECTED_JOB}'and {ORDINARY_RETRY})"
          + f",'presentation_retry',(select count(*)from eps.jobs where id<>'{PROTECTED_JOB}'and {PRESENTATION_RETRY})"
          + ",'pending_outbox',(select count(*)from eps.outbox_events where status='pending'),'leased_outbox',(select count(*)from eps.outbox_events where status='leased')),"
+         + "'portrait_framing',(select jsonb_build_object('enabled',enabled,'native_image_id',native_image_id)from eps.portrait_framing_config),"
          + "'versions',(select encode(sha256(convert_to(coalesce(string_agg(id::text||':'||snapshot_sha256||':'||status,','order by id),''),'UTF8')),'hex')from eps.presentation_versions))")
 
 
@@ -169,8 +172,12 @@ def main(argv):
         before = db_state(); need(before['config']['frame_extraction_config']['enabled'] is False, 'PAUSE_REQUIRED')
         digest = plan['native_digest']; need(re.fullmatch('sha256:[a-f0-9]{64}', digest) is not None)
         marker = str(uuid.uuid4())
-        sql(f"begin;set local search_path='';set local lock_timeout='5s';\ndo $p$declare n integer;begin update eps.frame_extraction_config set native_image_id='{digest}';get diagnostics n=row_count;if n<>1 then raise exception'ONE_CONFIG_REQUIRED';end if;end$p$;\ncommit;\nselect '{marker}' as marker;\n", 'pin')
-        after = db_state(); need(after['config']['frame_extraction_config']['native_image_id'] == digest, 'PIN_POSTCONDITION_FAILED')
+        sql(f"begin;set local search_path='';set local lock_timeout='5s';\ndo $p$declare n integer;begin update eps.frame_extraction_config set native_image_id='{digest}';get diagnostics n=row_count;if n<>1 then raise exception'ONE_CONFIG_REQUIRED';end if;"
+            f"update eps.portrait_framing_config set native_image_id='{digest}' where id;get diagnostics n=row_count;if n<>1 then raise exception'ONE_PORTRAIT_CONFIG_REQUIRED';end if;end$p$;\ncommit;\nselect '{marker}' as marker;\n", 'pin')
+        # Every native task runs on the one worker image: portrait framing freezes its pin into each job and the worker
+        # refuses jobs frozen for another image, so both pins move together.
+        after = db_state()
+        need(after['config']['frame_extraction_config']['native_image_id'] == digest and after['portrait_framing']['native_image_id'] == digest, 'PIN_POSTCONDITION_FAILED')
         record('pin', {'result': 'passed', 'before': before, 'after': after, 'digest': digest})
     else:
         raise SystemExit('usage: worker_rollout.py state|pause|env|deploy|ready|pin|resume')
