@@ -13,9 +13,11 @@
 --  1. replaces eps.review_snapshot_data with one set-based statement whose output is identical (proved on live with a
 --     rolled-back old/new comparison over 14 series, byte-for-byte equal JSON);
 --  2. (eps.profile_slide_facts is left as it is: computing the effective profile once measured no faster on live);
---  3. moves the m46 reuse check in eps_generate_version before the source locks and the review capture: when the
---     workspace row and draft are the ones the caller reviewed and a version of exactly that content (same fingerprint,
---     template and renderer) is ready or still rendering, it is returned at once; the late check stays as before;
+--  3. adds an opt-in early m46 reuse check in eps_generate_version, before the source locks and the review capture:
+--     only a caller that has just reviewed (reuse_checked_review=true: the export packaging step) gets a ready or
+--     rendering version of exactly its reviewed content back at once, when the workspace row and draft still match.
+--     Facts, review status and media availability do not bump the draft, so every other caller keeps the full
+--     locks + review + INPUT_CHANGED path; the late m46 check stays as before;
 --  4. adds an index for that lookup (series_id, input_fingerprint);
 --  5. adds eps.export_attempts and three RPCs: each export call records its attempt in its own short call before
 --     packaging and updates it after (stage, per-stage milliseconds, error code and detail, version, job), so a
@@ -177,28 +179,43 @@ begin
  return jsonb_build_object('workspace_id',p_workspace,'series_id',series.id,'input_fingerprint',fingerprint,'draft_revision',workspace.draft_revision,'output_type',series.output_type,'candidate_slide_count',candidate_count,'pending_slide_count',pending_count,'issues',issues,'can_generate',not exists(select 1 from jsonb_array_elements(issues)v where v->>'severity'='blocking'),'unreviewed_candidate_ids',to_jsonb(unreviewed),'template',eps.review_template_dto(series),'cover',cover,'slides',slides)||case when presentation is null then'{}'::jsonb else jsonb_build_object('presentation',presentation)end;
 end$function$;
 
--- 3. Generation: reuse captured content before locking sources and capturing the review again.
-do $m65_generate$declare source text;needle text;patch text;found_count integer;begin
+-- 3. Generation: reuse captured content before locking sources and capturing the review again — opt-in only.
+-- Library facts, review status, media/frame availability and logo status do not bump the draft revision, so only a
+-- caller that has just computed the review itself (the Download/export packaging step) may ask for the early path by
+-- sending reuse_checked_review=true. Every other caller (generate_version over HTTP or MCP) keeps the full source
+-- locks + review + INPUT_CHANGED path exactly as before.
+do $m65_generate$declare source text;item record;found_count integer;begin
  source:=replace(pg_get_functiondef('public.eps_generate_version(uuid,jsonb,text)'::regprocedure),chr(13),'');
- needle:=' perform eps.presentation_lock_sources(series.workspace_id,series.template_key,series.template_version);';
- patch:=' -- m65: reuse captured content early: the caller reviewed exactly this workspace row and draft, and a version of that
- -- content (same fingerprint, template and renderer) is ready or still rendering. No source locks or review capture needed.
- select * into workspace from eps.workspaces where id=series.workspace_id;
- if workspace.row_version=expected_workspace and workspace.draft_revision=expected_draft then
-  select v.* into existing from eps.presentation_versions v where v.series_id=series.id and v.kind=''rendered''and v.status in(''queued'',''rendering'',''ready'')
-   and v.input_fingerprint=p_input->>''expected_input_fingerprint''and v.snapshot#>>''{template,version}''=series.template_version and v.snapshot#>>''{template,content_sha256}''=series.template_content_sha256
-   and v.snapshot#>>''{render_configuration,renderer_version}''=configuration.renderer_version
-   and(v.status=''ready''or exists(select 1 from eps.jobs j where j.id=v.generation_job_id and j.status in(''queued'',''running'',''waiting_for_input'')
-    and coalesce(j.heartbeat_at,j.updated_at)>clock_timestamp()-interval''15minutes''))
-   order by v.version_number desc limit 1;
-  if existing.id is not null then
-   return eps.presentation_remember(p_idempotency_key,payload,jsonb_build_object(''job_id'',existing.generation_job_id,''resource_id'',existing.id,''status'',''queued'',''poll_url'',''/api/v1/jobs/''||existing.generation_job_id::text),existing.id);
+ for item in select * from(values
+  -- The new optional input key (boolean; anything else is refused like other invalid input).
+  ($n$ perform eps.review_body(p_input,array['expected_workspace_row_version','expected_draft_revision','expected_input_fingerprint','generation_note'],array['expected_workspace_row_version','expected_draft_revision','expected_input_fingerprint']);$n$,
+   $p$ perform eps.review_body(p_input,array['expected_workspace_row_version','expected_draft_revision','expected_input_fingerprint','generation_note','reuse_checked_review'],array['expected_workspace_row_version','expected_draft_revision','expected_input_fingerprint']);
+ if p_input?'reuse_checked_review'and jsonb_typeof(p_input->'reuse_checked_review')is distinct from'boolean'then perform eps.fail('VALIDATION_FAILED','reuse_checked_review is true or false.',400);end if;$p$),
+  ($n$ perform eps.presentation_lock_sources(series.workspace_id,series.template_key,series.template_version);$n$,
+   $p$ -- m65: reuse captured content early, only when the caller has just reviewed (reuse_checked_review=true), the workspace row
+ -- and draft are the ones it reviewed, and a version of exactly that content (same fingerprint, template and renderer) is
+ -- ready or still rendering. No source locks or review capture needed.
+ if p_input->'reuse_checked_review'='true'::jsonb then
+  select * into workspace from eps.workspaces where id=series.workspace_id;
+  if workspace.row_version=expected_workspace and workspace.draft_revision=expected_draft then
+   select v.* into existing from eps.presentation_versions v where v.series_id=series.id and v.kind='rendered'and v.status in('queued','rendering','ready')
+    and v.input_fingerprint=p_input->>'expected_input_fingerprint'and v.snapshot#>>'{template,version}'=series.template_version and v.snapshot#>>'{template,content_sha256}'=series.template_content_sha256
+    and v.snapshot#>>'{render_configuration,renderer_version}'=configuration.renderer_version
+    and(v.status='ready'or exists(select 1 from eps.jobs j where j.id=v.generation_job_id and j.status in('queued','running','waiting_for_input')
+     and coalesce(j.heartbeat_at,j.updated_at)>clock_timestamp()-interval'15minutes'))
+    order by v.version_number desc limit 1;
+   if existing.id is not null then
+    return eps.presentation_remember(p_idempotency_key,payload,jsonb_build_object('job_id',existing.generation_job_id,'resource_id',existing.id,'status','queued','poll_url','/api/v1/jobs/'||existing.generation_job_id::text),existing.id);
+   end if;
   end if;
  end if;
-'||needle;
- found_count:=(length(source)-length(replace(source,needle,'')))/length(needle);
- if found_count<>1 then raise exception'M65_ANCHOR_REQUIRED:generate (%)',found_count;end if;
- execute replace(source,needle,patch);
+ perform eps.presentation_lock_sources(series.workspace_id,series.template_key,series.template_version);$p$)
+ )v(needle,patch)loop
+  found_count:=(length(source)-length(replace(source,item.needle,'')))/length(item.needle);
+  if found_count<>1 then raise exception'M65_ANCHOR_REQUIRED:generate % (%)',left(item.needle,50),found_count;end if;
+  source:=replace(source,item.needle,item.patch);
+ end loop;
+ execute source;
 end$m65_generate$;
 
 -- 4. The reuse lookup by content.
@@ -208,6 +225,8 @@ do $m65_check_replaced$begin
  if(select count(*)from pg_proc p join pg_temp.m65_acl a on a.oid=p.oid and a.proowner=p.proowner and a.acl=p.proacl::text)<>2 then raise exception'M65_ACL_CHANGED';end if;
  if position('m65: one set-based pass' in(select prosrc from pg_proc where oid='eps.review_snapshot_data(uuid,uuid,text)'::regprocedure))=0
   or position('m65: reuse captured content early' in(select prosrc from pg_proc where oid='public.eps_generate_version(uuid,jsonb,text)'::regprocedure))=0
+  or position($c$if p_input->'reuse_checked_review'='true'::jsonb then$c$ in(select prosrc from pg_proc where oid='public.eps_generate_version(uuid,jsonb,text)'::regprocedure))=0
+  or position($c$'generation_note','reuse_checked_review']$c$ in(select prosrc from pg_proc where oid='public.eps_generate_version(uuid,jsonb,text)'::regprocedure))=0
   or position('m46: reuse captured content' in(select prosrc from pg_proc where oid='public.eps_generate_version(uuid,jsonb,text)'::regprocedure))=0
  then raise exception'M65_NOT_APPLIED';end if;
 end$m65_check_replaced$;
@@ -290,9 +309,9 @@ create function public.eps_start_export_attempt(p_series_id uuid,p_input jsonb)r
 declare series eps.presentation_series;item eps.export_attempts;begin
  perform eps.require_capability('workspaces.read');
  if jsonb_typeof(p_input)is distinct from'object'or exists(select 1 from jsonb_object_keys(p_input)k where k<>all(array['format','request_id','client_type']))
-  or not(p_input->>'format'=any(array['pdf','pptx','keynote']))
+  or not coalesce(p_input->>'format'=any(array['pdf','pptx','keynote']),false)
   or p_input?'request_id'and(jsonb_typeof(p_input->'request_id')<>'string'or char_length(p_input->>'request_id')not between 1 and 200)
-  or p_input?'client_type'and not(p_input->>'client_type'=any(array['mcp','api','browser']))
+  or p_input?'client_type'and not coalesce(p_input->>'client_type'=any(array['mcp','api','browser']),false)
  then perform eps.fail('VALIDATION_FAILED','An export attempt needs a format (pdf, pptx or keynote).',400);end if;
  select * into series from eps.presentation_series where id=p_series_id;
  if not found or not eps.presentation_scope(series.workspace_id)then perform eps.fail('RESOURCE_NOT_FOUND','Presentation not found.',404);end if;
@@ -307,8 +326,8 @@ create function public.eps_update_export_attempt(p_attempt_id uuid,p_input jsonb
 declare item eps.export_attempts;begin
  perform eps.require_capability('workspaces.read');
  if jsonb_typeof(p_input)is distinct from'object'or exists(select 1 from jsonb_object_keys(p_input)k where k<>all(array['stage','status','stage_ms','error_code','error_detail','version_id','job_id']))
-  or p_input?'stage'and not(p_input->>'stage'=any(array['started','reviewing','measuring','generating','rendering','downloading','finished']))
-  or p_input?'status'and not(p_input->>'status'=any(array['running','ready','blocked','failed','pending']))
+  or p_input?'stage'and not coalesce(p_input->>'stage'=any(array['started','reviewing','measuring','generating','rendering','downloading','finished']),false)
+  or p_input?'status'and not coalesce(p_input->>'status'=any(array['running','ready','blocked','failed','pending']),false)
   or p_input?'stage_ms'and(jsonb_typeof(p_input->'stage_ms')<>'object'or octet_length((p_input->'stage_ms')::text)>2048
    or exists(select 1 from jsonb_each(p_input->'stage_ms')e where e.key!~'^[a-z_]{1,40}$'or jsonb_typeof(e.value)<>'number'))
   or p_input?'error_code'and p_input->'error_code'<>'null'::jsonb and(p_input->>'error_code')!~'^[A-Z0-9_]{1,64}$'

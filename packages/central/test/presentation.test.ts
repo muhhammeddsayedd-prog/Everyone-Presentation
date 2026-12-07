@@ -36,6 +36,18 @@ test('version facade preserves exact three generation guards, actor identity and
   assert.equal(h.calls.length, before);
 });
 
+test('m65: only the export packaging step asks for the early reuse; the public input cannot', async () => {
+  const h = await fixture(); const version = presentationVersionFixture();
+  const input = { expected_workspace_row_version: 3, expected_draft_revision: 2, expected_input_fingerprint: 'a'.repeat(64) };
+  h.set({ job_id: presentationId(50), resource_id: version.id, poll_url: `/api/v1/jobs/${presentationId(50)}`, status: 'queued' });
+  await h.api.generateVersion(actor, version.series_id, input, trace);
+  assert.equal((h.calls.at(-1)?.args as { p_input: Record<string, unknown> }).p_input.reuse_checked_review, undefined, 'a plain generate takes the full review path');
+  await h.api.generateVersion(actor, version.series_id, input, trace, { reuseCheckedReview: true });
+  assert.equal((h.calls.at(-1)?.args as { p_input: Record<string, unknown> }).p_input.reuse_checked_review, true);
+  const before = h.calls.length;
+  await assert.rejects(h.api.generateVersion(actor, version.series_id, { ...input, reuse_checked_review: true } as typeof input, trace));
+  assert.equal(h.calls.length, before, 'the flag in caller input is refused before any database call');
+});
 test('version response and cursor scope fail closed without leaking raw database errors', async () => {
   const h = await fixture(); const version = presentationVersionFixture();
   h.set({ data: [version], page: { next_cursor: 'opaque' } });

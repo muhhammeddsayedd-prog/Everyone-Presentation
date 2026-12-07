@@ -15,7 +15,10 @@ function deps(options: { fit: Fit; issues?: { code: string; severity: string; me
   const review = { async getPresentationSeries() { return { id: series, workspace_id: workspace }; },
     async getWorkspaceReview() { return { input_fingerprint: 'f'.repeat(64), draft_revision: 7, issues: options.issues ?? [], fit: { measured_at: null, error_code: null, ...options.fit } }; },
     async requestWorkspaceReviewFit(_a: unknown, _w: unknown, input: { expected_input_fingerprint: string }, context: { idempotencyKey: string }) { calls.push(`fit:${input.expected_input_fingerprint.slice(0, 4)}:${context.idempotencyKey.endsWith(':fit')}`); return { job_id: 'fit-job' }; } } as unknown as ReviewOperations;
-  const presentation = { async generateVersion(_a: unknown, id: string, input: Record<string, unknown>) { calls.push(`generate:${id}:${input.expected_workspace_row_version}:${input.expected_draft_revision}`); return { job_id: 'render-job', resource_id: version }; },
+  const presentation = { async generateVersion(_a: unknown, id: string, input: Record<string, unknown>, _c: unknown, options?: { reuseCheckedReview?: boolean }) {
+    // m65: the packaging step has just reviewed, so it always asks for the early reuse.
+    assert.equal(options?.reuseCheckedReview, true);
+    calls.push(`generate:${id}:${input.expected_workspace_row_version}:${input.expected_draft_revision}`); return { job_id: 'render-job', resource_id: version }; },
     async getVersion() { return { id: version, version_no: 3, status: options.status ?? 'ready', failure_code: null, created_at: '2026-12-05T10:00:00Z', render_context: { cover: { project_name: 'Summer Campaign', output_type: 'selection' } } }; },
     async downloadVersionPdf() { calls.push('signed'); return { download_url: 'https://storage.example/x', expires_at: '2026-12-05T10:01:30Z' }; } } as unknown as PresentationOperations;
   return { calls, deps: { review, presentation, workspaceRowVersion: async () => 12 } };

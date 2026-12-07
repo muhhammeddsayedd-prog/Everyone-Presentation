@@ -90,8 +90,10 @@ export async function createCentralPresentations(client: SupabaseClient, options
       if (new Set(data.map(row => row.id)).size !== data.length || data.some(row => row.series_id !== id)) presentationResponseInvalid();
       return { data, page: { next_cursor: page.next_cursor as string | null } };
     },
-    async generateVersion(actor, seriesId, value, metadata) {
-      acting(actor); const id = identifier(seriesId); const input = parseGenerateVersion(value);
+    async generateVersion(actor, seriesId, value, metadata, options) {
+      // The public input never carries reuse_checked_review (parseGenerateVersion refuses it); only a caller that has just
+      // reviewed adds it through options (m65 opt-in early reuse).
+      acting(actor); const id = identifier(seriesId); const input = { ...parseGenerateVersion(value), ...(options?.reuseCheckedReview === true ? { reuse_checked_review: true } : {}) };
       if (typeof metadata?.idempotencyKey !== 'string' || metadata.idempotencyKey.length < 16 || metadata.idempotencyKey.length > 200) throw new DomainError('IDEMPOTENCY_KEY_REQUIRED', 'Provide a stable Idempotency-Key between 16 and 200 characters.', 400);
       const trace = parseCastingMutationContext(metadata);
       const response = await rpc(actor, 'eps_generate_version', { p_series_id: id, p_input: input, p_idempotency_key: trace.idempotencyKey }, trace);
