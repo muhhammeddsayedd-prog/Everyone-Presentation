@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "63fd9219f390e0c2716eb5f52f7f538c03e92dd543e45476e3733a006b3d673b",
+  "x-source-sha256": "795a0a2f835cb5a7c4302be9e9b74fea55db83eeac40146b7292fd1ad560ec0b",
   "$defs": {
     "Id": {
       "type": "string",
@@ -2357,7 +2357,11 @@
           "$ref": "#/$defs/Position"
         },
         "shortlist_included": {
-          "description": "Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup assignments.",
+          "description": "Picked: in the Shortlist lane (historical column name). Every active assignment is in the Selection lane; Final holds final_included assignments.",
+          "type": "boolean"
+        },
+        "final_included": {
+          "description": "In the Final lane (m69d). Implies shortlist_included. Main/Backup are shown and set only in Final, and a slot may have any number of Mains. Entering Final keeps a remembered Main/Backup, else Main when the slot has none, else Backup.",
           "type": "boolean"
         },
         "presentation_notes": {
@@ -2387,6 +2391,7 @@
         "workspace_candidate_id",
         "position",
         "shortlist_included",
+        "final_included",
         "presentation_notes",
         "internal_notes",
         "slide_wording",
@@ -2409,7 +2414,7 @@
           "$ref": "#/$defs/Id"
         },
         "shortlist_included": {
-          "description": "Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup assignments.",
+          "description": "Picked: in the Shortlist lane (historical column name). Every active assignment is in the Selection lane; Final holds final_included assignments.",
           "type": "boolean",
           "default": false
         },
@@ -2438,11 +2443,17 @@
           "type": "string",
           "enum": [
             "option",
+            "main",
             "backup"
-          ]
+          ],
+          "description": "Main and Backup are set only in Final (FINAL_REQUIRED otherwise); any number of Mains per slot."
         },
         "shortlist_included": {
-          "description": "Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup assignments.",
+          "description": "Picked: in the Shortlist lane (historical column name). Every active assignment is in the Selection lane; Final holds final_included assignments.",
+          "type": "boolean"
+        },
+        "final_included": {
+          "description": "In the Final lane (m69d). Implies shortlist_included. Main/Backup are shown and set only in Final, and a slot may have any number of Mains. Entering Final keeps a remembered Main/Backup, else Main when the slot has none, else Backup.",
           "type": "boolean"
         },
         "presentation_notes": {
@@ -2604,7 +2615,11 @@
         },
         "replacement_behavior": {
           "type": "string",
-          "const": "move_previous_to_backup"
+          "enum": [
+            "move_previous_to_backup",
+            "keep_other_mains"
+          ],
+          "description": "Historical name: since m69d nobody is moved to Backup and other Mains stay. Either value works."
         }
       },
       "required": [
@@ -6483,7 +6498,7 @@
               "maximum": 9007199254740991
             },
             "final": {
-              "description": "Picked Main and Backup assignments (Final lane). Null when the database predates the lanes migration (m39).",
+              "description": "final_included assignments (Final lane, m69d). Null when the database predates the lanes migration (m39).",
               "anyOf": [
                 {
                   "type": "integer",
@@ -7867,7 +7882,7 @@
         "row_version",
         "proposal_stale"
       ],
-      "description": "A canonical role (character) appearing in a scene. Every occurrence of one role shares its slots, Main/Option/Backup and shortlist."
+      "description": "A canonical role (character) appearing in a scene. Every occurrence of one role shares its slots, lanes and Main/Backup."
     },
     "Scene": {
       "type": "object",
@@ -16125,10 +16140,13 @@
         "lane": {
           "type": "string",
           "enum": [
+            "pool",
+            "picked",
+            "final",
             "shortlist",
-            "selection",
-            "final"
-          ]
+            "selection"
+          ],
+          "description": "Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work with their old meaning: shortlist = everyone (pool), selection = picked."
         },
         "brief_text": {
           "type": "string",
@@ -16437,10 +16455,13 @@
         "lane": {
           "type": "string",
           "enum": [
+            "pool",
+            "picked",
+            "final",
             "shortlist",
-            "selection",
-            "final"
-          ]
+            "selection"
+          ],
+          "description": "Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work with their old meaning: shortlist = everyone (pool), selection = picked."
         },
         "position": {
           "type": "string",
@@ -16592,10 +16613,13 @@
         "lane": {
           "type": "string",
           "enum": [
+            "pool",
+            "picked",
+            "final",
             "shortlist",
-            "selection",
-            "final"
-          ]
+            "selection"
+          ],
+          "description": "Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work with their old meaning: shortlist = everyone (pool), selection = picked."
         },
         "link_id": {
           "$ref": "#/$defs/Id"
@@ -16732,10 +16756,13 @@
         "lane": {
           "type": "string",
           "enum": [
+            "pool",
+            "picked",
+            "final",
             "shortlist",
-            "selection",
-            "final"
-          ]
+            "selection"
+          ],
+          "description": "Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work with their old meaning: shortlist = everyone (pool), selection = picked."
         },
         "format": {
           "type": "string",
@@ -17010,16 +17037,18 @@
             "main",
             "backup"
           ],
-          "description": "At most one main per slot; a new Main moves the previous Main to Backup. Leave out to keep it (new people start as option, or backup in Final)."
+          "description": "main or backup puts the person in Final (any number of Mains; nobody is moved to Backup). Leave out to keep it (new people start as option; entering Final they become Main when the slot has none, else Backup)."
         },
         "lane": {
           "type": "string",
           "enum": [
+            "pool",
+            "picked",
+            "final",
             "shortlist",
-            "selection",
-            "final"
+            "selection"
           ],
-          "description": "shortlist only, selection (picked) or final (picked as Main or Backup). Leave out to keep it (new people start on the Shortlist)."
+          "description": "pool (the Selection lane only), picked (the Shortlist) or final (Main or Backup). Leave out to keep it (new people start in the Selection lane). Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work with their old meaning: shortlist = everyone (pool), selection = picked."
         },
         "sort_order": {
           "type": "integer",
@@ -17085,11 +17114,13 @@
         "lane": {
           "type": "string",
           "enum": [
+            "pool",
+            "picked",
+            "final",
             "shortlist",
-            "selection",
-            "final"
+            "selection"
           ],
-          "description": "Lane for every listed person who has no lane of their own."
+          "description": "Lane for every listed person who has no lane of their own. Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work with their old meaning: shortlist = everyone (pool), selection = picked."
         },
         "replace": {
           "type": "boolean",

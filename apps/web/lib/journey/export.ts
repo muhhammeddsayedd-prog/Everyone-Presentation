@@ -1,7 +1,7 @@
 import { DomainError, type ExportAttempt, type ExportAttemptStage, type ExportAttemptUpdate, type PresentationSeries } from '@eps/domain';
 import { laneSeries } from '../../components/workspace/lanes';
 import { contactSheet as drawSheet } from './images';
-import { invalid, isLane, listAll, mapLimit, optional, type ExportFormat, type JourneyContext, type Lane, type NextAction } from './context';
+import { invalid, isLane, LANE_NAME, laneId, listAll, mapLimit, optional, parseLane, type ExportFormat, type JourneyContext, type Lane, type NextAction } from './context';
 import { requireKey, stepKey } from './writes-common';
 
 const FORMATS: ExportFormat[] = ['pdf', 'pptx', 'keynote'];
@@ -59,7 +59,7 @@ function failure(error: unknown): { code: string; detail: string } {
 export async function exportPresentation(ctx: JourneyContext, workspaceId: string, body: Record<string, unknown>, idempotencyKey?: string) {
   const key = requireKey(idempotencyKey);
   if (!ctx.packageLane) invalid('Exports are not available in this server composition.');
-  const lane: Lane = body.lane === undefined ? 'selection' : isLane(body.lane) ? body.lane : invalid('lane is shortlist, selection or final.');
+  const lane: Lane = body.lane === undefined ? 'selection' : parseLane(body.lane);
   const format = (body.format ?? 'pdf') as ExportFormat;
   if (!FORMATS.includes(format)) invalid('format is pdf, pptx or keynote.');
   const series = await seriesFor(ctx, workspaceId, lane, key);
@@ -75,7 +75,7 @@ export async function exportPresentation(ctx: JourneyContext, workspaceId: strin
     const reason = failure(error);
     await recorder.update({ status: 'failed', error_code: reason.code, error_detail: reason.detail });
     if (error instanceof DomainError && (error.details as Record<string, unknown> | undefined)?.database_code === '57014') {
-      throw new DomainError('DEPENDENCY_UNAVAILABLE', `The ${lane} export took too long in the database and was stopped; nothing was saved. This attempt is recorded (check_export shows it). Wait a minute, then call export again with the same arguments.`,
+      throw new DomainError('DEPENDENCY_UNAVAILABLE', `The ${LANE_NAME[lane]} export took too long in the database and was stopped; nothing was saved. This attempt is recorded (check_export shows it). Wait a minute, then call export again with the same arguments.`,
         503, { reason_code: 'DATABASE_BUSY', database_code: '57014', attempt_id: recorder.id }, true);
     }
     throw error;
@@ -96,15 +96,15 @@ async function packageRounds(ctx: JourneyContext, workspaceId: string, series: P
     recorder.add(status.timings);
     if (status.state === 'ready' && status.version_id) {
       const url = downloadLink(ctx.appOrigin, status.version_id, format);
-      return { summary: `The ${lane} ${LABEL[format]} is ready${status.version_no ? ` (version ${status.version_no})` : ''}. Give the person this link: ${url}`,
-        status: 'ready', stage: 'finished' as const, error_code: null, format, lane, series_id: series.id, version_id: status.version_id, version_no: status.version_no, filename: status.download?.filename ?? null,
+      return { summary: `The ${LANE_NAME[lane]} ${LABEL[format]} is ready${status.version_no ? ` (version ${status.version_no})` : ''}. Give the person this link: ${url}`,
+        status: 'ready', stage: 'finished' as const, error_code: null, format, lane: laneId(lane), series_id: series.id, version_id: status.version_id, version_no: status.version_no, filename: status.download?.filename ?? null,
         download_url: url, link_note: 'Opens the file for anyone signed in to Studio who may see this presentation.', blocking: [], job_id: null,
         next_actions: [{ tool: 'check_export', arguments: { version_id: status.version_id }, why: 'Check what the client will see in this file.' }] satisfies NextAction[] };
     }
     if (status.state === 'blocked' || status.state === 'failed') {
-      return { summary: `The ${lane} cannot be exported yet: ${status.blocking.map(row => row.message).join(' ') || 'rendering failed'}.`, status: status.state,
+      return { summary: `The ${LANE_NAME[lane]} cannot be exported yet: ${status.blocking.map(row => row.message).join(' ') || 'rendering failed'}.`, status: status.state,
         stage: (status.state === 'failed' ? 'rendering' : 'reviewing') as ExportAttemptStage, error_code: status.blocking[0]?.code ?? (status.state === 'failed' ? 'PRESENTATION_FAILED' : 'EXPORT_BLOCKED'),
-        format, lane, series_id: series.id, version_id: status.version_id, version_no: status.version_no, download_url: null, blocking: status.blocking, job_id: status.job_id,
+        format, lane: laneId(lane), series_id: series.id, version_id: status.version_id, version_no: status.version_no, download_url: null, blocking: status.blocking, job_id: status.job_id,
         next_actions: [] as NextAction[] };
     }
     // measuring or rendering: follow the job, then package again (a finished fit or render is reused).
@@ -119,10 +119,10 @@ async function packageRounds(ctx: JourneyContext, workspaceId: string, series: P
     recorder.add({ [status.state === 'measuring' ? 'wait_measure_ms' : 'wait_render_ms']: now() - waitStarted });
     if (job.status === 'failed' || job.status === 'cancelled' || job.status === 'waiting_for_input') {
       return { summary: `Export stopped: ${job.error?.message ?? `the ${status.state === 'measuring' ? 'layout check' : 'render'} ${job.status}`}.`, status: 'failed', stage, error_code: job.error?.code ?? `JOB_${job.status.toUpperCase()}`,
-        format, lane, series_id: series.id, version_id: status.version_id, version_no: status.version_no, download_url: null, blocking: [], job_id: status.job_id, next_actions: [] as NextAction[] };
+        format, lane: laneId(lane), series_id: series.id, version_id: status.version_id, version_no: status.version_no, download_url: null, blocking: [], job_id: status.job_id, next_actions: [] as NextAction[] };
     }
     if (now() >= deadline) {
-      return { summary: `The ${lane} ${LABEL[format]} is still being ${status.state === 'measuring' ? 'measured' : 'rendered'}.`, status: 'pending', stage, error_code: null, format, lane, series_id: series.id,
+      return { summary: `The ${LANE_NAME[lane]} ${LABEL[format]} is still being ${status.state === 'measuring' ? 'measured' : 'rendered'}.`, status: 'pending', stage, error_code: null, format, lane: laneId(lane), series_id: series.id,
         version_id: status.version_id, version_no: status.version_no, download_url: null, blocking: [], job_id: status.job_id,
         next_actions: [{ tool: 'wait_for_job', arguments: { job_id: status.job_id }, why: 'Wait for it, then call export again with the same arguments and idempotency_key.' }] satisfies NextAction[] };
     }
@@ -137,12 +137,12 @@ async function packageRounds(ctx: JourneyContext, workspaceId: string, series: P
 export async function recentExportAttempts(ctx: JourneyContext, workspaceId: string, options: { series_id?: string; limit?: number } = {}) {
   if (!ctx.exportAttempts) return [];
   const rows = await ctx.exportAttempts.list(workspaceId, { limit: options.limit ?? 5, ...(options.series_id ? { series_id: options.series_id } : {}) }).catch(() => [] as ExportAttempt[]);
-  return rows.map(row => ({ id: row.id, lane: row.lane, format: row.format, status: row.status, stage: row.stage, started_at: row.started_at, duration_ms: row.duration_ms,
+  return rows.map(row => ({ id: row.id, lane: isLane(row.lane) ? laneId(row.lane) : row.lane, format: row.format, status: row.status, stage: row.stage, started_at: row.started_at, duration_ms: row.duration_ms,
     stage_ms: row.stage_ms, error: row.error, version_id: row.version_id, job_id: row.job_id, summary: attemptWords(row) }));
 }
 function attemptWords(row: ExportAttempt): string {
   const when = row.duration_ms === null ? '' : ` after ${Math.max(1, Math.round(row.duration_ms / 1000))} s`;
-  const what = `${row.lane} ${row.format.toUpperCase()}`;
+  const what = `${isLane(row.lane) ? LANE_NAME[row.lane] : row.lane} ${row.format.toUpperCase()}`;
   switch (row.status) {
     case 'ready': return `${what} exported${when}.`;
     case 'pending': return `${what} was still rendering when the call ended${when}.`;
@@ -164,12 +164,12 @@ export async function checkExport(ctx: JourneyContext, input: { version_id?: str
   let series: PresentationSeries | null = null;
   if (!versionId) {
     if (!input.workspace_id) invalid('Give version_id, or workspace_id with a lane.');
-    const lane: Lane = input.lane === undefined ? 'selection' : isLane(input.lane) ? input.lane : invalid('lane is shortlist, selection or final.');
+    const lane: Lane = input.lane === undefined ? 'selection' : parseLane(input.lane);
     series = laneSeries(await listAll<PresentationSeries>(ctx.call, 'list_presentation_series', { workspace_id: input.workspace_id }), lane);
     if (!series?.latest_ready_version_id) {
       // Not exported yet: say what the last tries ran into, when there were any.
       const tried = series ? await recentExportAttempts(ctx, input.workspace_id, { series_id: series.id, limit: 1 }) : [];
-      invalid(`The ${lane} has not been exported yet.${tried[0] ? ` Last try: ${tried[0].summary}` : ''} Use export first.`);
+      invalid(`The ${LANE_NAME[lane]} has not been exported yet.${tried[0] ? ` Last try: ${tried[0].summary}` : ''} Use export first.`);
     }
     versionId = series.latest_ready_version_id;
   }
@@ -206,6 +206,6 @@ export async function checkExport(ctx: JourneyContext, input: { version_id?: str
   if (lastProblem && attempts[0]?.id === lastProblem.id) notes.push(`Latest export try: ${lastProblem.summary}`);
   return { summary: notes.join(' '), version: { id: version.id, version_no: version.version_no, status: version.status, created_at: version.created_at, template_version: version.template_version },
     up_to_date: upToDate, slides, missing_pictures: missingPictures, current_issues: blocking.map(issue => ({ code: issue.code, message: issue.message })), legend, image, attempts,
-    next_actions: (upToDate === false ? [{ tool: 'export', arguments: { workspace_id: workspaceId, body: { lane: versionLane, format: 'pdf' } },
+    next_actions: (upToDate === false ? [{ tool: 'export', arguments: { workspace_id: workspaceId, body: { lane: laneId(versionLane), format: 'pdf' } },
       why: 'Export the current presentation (send a new idempotency_key).' }] : []) satisfies NextAction[] };
 }

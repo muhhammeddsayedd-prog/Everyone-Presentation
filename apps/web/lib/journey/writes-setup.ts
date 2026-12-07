@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { invalid, listAll, mapLimit, personName, type JourneyContext, type NextAction } from './context';
+import { invalid, listAll, mapLimit, parseLane, personName, type JourneyContext, type NextAction } from './context';
 import { failedWith, object, requireKey, stepKey } from './writes-common';
 import { castSlotOnce } from './cast-bulk';
 
@@ -9,7 +9,7 @@ interface Specs { id: string; row_version: number; processing_job_id: string | n
 interface Clarification { field_path: string; reason: string; source: unknown; resolved: boolean }
 interface Role { id: string; name: string; headcount: number | null; row_version: number; archived: boolean; clarifications: Clarification[]; requirements?: Record<string, unknown> | null }
 interface Slot { id: string; label: string; archived: boolean }
-interface Assignment { id: string; slot_id: string; workspace_candidate_id: string; position: string; shortlist_included: boolean }
+interface Assignment { id: string; slot_id: string; workspace_candidate_id: string; position: string; shortlist_included: boolean; final_included: boolean }
 interface PoolRow { id: string; candidate_id: string }
 
 const EMPTY_REQUIREMENTS = { age_range: null, gender_requirement: null, appearance_performance: null, languages: [], accents: [], skills: [],
@@ -42,8 +42,8 @@ export function roleRequirements(value: unknown, path: string, base: Record<stri
 /** Start (or continue) a presentation: the project, its workspace and, with brief text, the reading of the brief. */
 export async function startPresentation(ctx: JourneyContext, input: Record<string, unknown>, idempotencyKey?: string) {
   const key = requireKey(idempotencyKey);
-  const lane = input.lane ?? 'shortlist';
-  if (!['shortlist', 'selection', 'final'].includes(lane as string)) invalid('lane is shortlist, selection or final.');
+  // The lane the editor opens on: pool (everyone, the Selection lane, the default), picked (the Shortlist) or final.
+  const lane = input.lane === undefined ? 'shortlist' : parseLane(input.lane);
   const briefText = typeof input.brief_text === 'string' ? input.brief_text.trim() : undefined;
   if (briefText !== undefined && (briefText.length < 1 || Buffer.byteLength(briefText) > 60_000)) invalid('brief_text must be 1 character to 60 KB. Paste the breakdown text, not the file.');
   await ctx.require?.([typeof input.project_id === 'string' ? 'get_project' : 'create_project', 'create_workspace', ...(briefText ? ['get_specs', 'submit_specs'] : [])]);
@@ -97,7 +97,7 @@ export async function adjustRoles(ctx: JourneyContext, workspaceId: string, body
     const people = await mapLimit(affected.flatMap(row => row.assignments), 4, async row => {
       const candidate = pool.find(item => item.id === row.workspace_candidate_id);
       const name = candidate ? personName((await ctx.call<{ facts: { name: string | null } }>('get_candidate', { candidate_id: candidate.candidate_id })).data.facts) : 'Not provided';
-      return { assignment_id: row.id, name, position: row.position, in_selection: row.shortlist_included };
+      return { assignment_id: row.id, name, position: row.final_included ? row.position : null, in_shortlist: row.shortlist_included, in_final: row.final_included };
     });
     const preview = { removes: affected.map(row => ({ role: row.role, slots: row.slots, people: people.filter(person => row.assignments.some(a => a.id === person.assignment_id)) })) };
     const expected = token({ workspaceId, changes, affected: affected.map(row => [row.role_id, row.row_version, row.retire_slot_ids, row.assignments.map(a => a.id)]) });
@@ -193,6 +193,6 @@ export async function addPerson(ctx: JourneyContext, workspaceId: string, body: 
   }
   const next_actions: NextAction[] = [{ tool: 'view_person', arguments: { candidate_id: candidate.id, workspace_id: workspaceId }, why: 'Check the new person.' }];
   if (candidate.possible_duplicate) next_actions.unshift({ tool: 'read_operation', arguments: { name: 'list_duplicate_matches', arguments: { candidate_id: candidate.id } }, why: 'They may already be in the library.' });
-  return { summary: `${facts.name} was added to the presentation${placedIn ? ` and placed in ${placedIn.slot} (Shortlist)` : ''}.`, status: 'added', candidate_id: candidate.id, workspace_candidate_id: added.id,
+  return { summary: `${facts.name} was added to the presentation${placedIn ? ` and placed in ${placedIn.slot} (Selection lane)` : ''}.`, status: 'added', candidate_id: candidate.id, workspace_candidate_id: added.id,
     assignment_id: placedIn?.assignment_id ?? null, possible_duplicate: candidate.possible_duplicate, next_actions };
 }

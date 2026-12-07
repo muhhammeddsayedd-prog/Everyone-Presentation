@@ -1,6 +1,6 @@
 import type { PresentationSeries } from '@eps/domain';
 import { laneSeries } from '../../components/workspace/lanes';
-import { invalid, isLane, listAll, type JourneyContext, type Lane, type NextAction } from './context';
+import { invalid, LANE_NAME, laneId, listAll, parseLane, type JourneyContext, type Lane, type NextAction } from './context';
 import { failedWith, requireKey, stepKey } from './writes-common';
 
 interface Link { id: string; series_id: string; label: string | null; expires_at: string | null; revoked_at: string | null; row_version: number; held?: boolean }
@@ -29,7 +29,7 @@ export async function shareWithClient(ctx: JourneyContext, workspaceId: string, 
   const key = requireKey(idempotencyKey);
   const action = body.action ?? 'create';
   if (action === 'create') {
-    const lane: Lane = isLane(body.lane) ? body.lane : invalid('lane is shortlist, selection or final.');
+    const lane: Lane = parseLane(body.lane);
     const never = body.never_expires === true;
     const days = body.expires_in_days === undefined ? 30 : Number(body.expires_in_days);
     if (!never && (!Number.isInteger(days) || days < 1 || days > 180)) invalid('expires_in_days is 1 to 180 (or never_expires: true).');
@@ -39,9 +39,9 @@ export async function shareWithClient(ctx: JourneyContext, workspaceId: string, 
     const created = (await ctx.call<{ link: Link; url: string }>('create_review_link', { idempotency_key: stepKey(key, 'link', series.id), body: { series_id: series.id,
       ...(typeof body.label === 'string' ? { label: body.label } : {}), expires_at: never ? null : new Date(Date.now() + days * DAY).toISOString(), ...(never ? { confirm_never: true } : {}),
       download_enabled: body.downloads === true, feedback_visibility: body.feedback_visibility === 'shared' ? 'shared' : 'private' } })).data;
-    return { summary: `Live ${lane} link ready${never ? ', never expires' : `, expires in ${days} days`}. Send it to the client.`, url: created.url,
+    return { summary: `Live ${LANE_NAME[lane]} link ready${never ? ', never expires' : `, expires in ${days} days`}. Send it to the client.`, url: created.url,
       link: { id: created.link.id, series_id: series.id, label: created.link.label, expires_at: created.link.expires_at },
-      next_actions: [{ tool: 'review_digest', arguments: { workspace_id: workspaceId, lane }, why: 'Read the client\'s likes, comments and availability later.' }] satisfies NextAction[] };
+      next_actions: [{ tool: 'review_digest', arguments: { workspace_id: workspaceId, lane: laneId(lane) }, why: 'Read the client\'s likes, comments and availability later.' }] satisfies NextAction[] };
   }
   if (!['hold', 'release', 'rotate', 'revoke'].includes(action as string)) invalid('action is create, hold, release, rotate or revoke.');
   if (typeof body.link_id !== 'string') invalid('link_id is required for this action.');

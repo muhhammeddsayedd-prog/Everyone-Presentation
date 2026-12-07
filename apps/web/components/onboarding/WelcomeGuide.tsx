@@ -20,7 +20,7 @@ const FLOW: { icon: IconName; label: string; text: string }[] = [
 
 function StepWelcome({ name }: { name: string }) {
   return <div className="wg-visual wg-visual-welcome" aria-hidden="true">
-    <div className="wg-cover"><img src="/brand/everyone-wordmark-black.png" alt="" /><strong>{name}&rsquo;s first presentation.</strong><span>Casting · Selection</span></div>
+    <div className="wg-cover"><img src="/brand/everyone-wordmark-black.png" alt="" /><strong>{name}&rsquo;s first presentation.</strong><span>Casting · Shortlist</span></div>
     <div className="wg-cover wg-cover-back" /><div className="wg-cover wg-cover-back wg-cover-back-2" />
   </div>;
 }
@@ -33,8 +33,8 @@ function StepFlow() {
 
 function StepLanes() {
   return <div className="wg-lanes" aria-hidden="true">
-    <div className="wg-lane wg-lane-shortlist"><span>Shortlist</span>
-      <div className="wg-lane wg-lane-selection"><span>Selection</span>
+    <div className="wg-lane wg-lane-shortlist"><span>Selection</span>
+      <div className="wg-lane wg-lane-selection"><span>Shortlist</span>
         <div className="wg-lane wg-lane-final"><span>Final</span></div>
       </div>
     </div>
@@ -51,7 +51,7 @@ export function WelcomeGuide({ name, onClose }: { name: string; onClose: (comple
   const steps = [
     { kicker: 'Welcome', title: `Welcome to Presentation Studio, ${name}.`, body: 'Turn casting material into clear presentations your clients can review. Here is how it works, in under a minute.', visual: <StepWelcome name={name} /> },
     { kicker: 'How it works', title: 'From a brief to a shared presentation', body: 'Every presentation follows the same five steps. Missing facts and open slots are fine: the Studio shows them as Not provided and Pending, never invented.', visual: <StepFlow /> },
-    { kicker: 'One cast, three presentations', title: 'Shortlist, Selection and Final', body: 'Place people once. The Shortlist shows everyone placed, the Selection the people you picked, and the Final only the picked Main and Backup.', visual: <StepLanes /> },
+    { kicker: 'One cast, three presentations', title: 'Selection, Shortlist and Final', body: 'Place people once. The Selection shows everyone placed. Star someone to add them to the Shortlist, and star them again to push them to Final, where each person is Main or Backup.', visual: <StepLanes /> },
     { kicker: 'Working with Claude', title: 'Claude can do it with you', body: 'Everything here is also available to Claude through the Studio connector, acting as you with your permissions and never more. Ready prompts are under ? › Claude prompts.', visual: <StepClaude /> },
   ];
   const [index, setIndex] = useState(0);

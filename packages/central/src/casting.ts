@@ -28,10 +28,10 @@ function exact(value: unknown, fields: readonly string[]): Record<string, unknow
 }
 function checked<T>(parse: () => T): T { try { return parse(); } catch { return failed(); } }
 function assignmentDto(value: unknown): Assignment {
-  const row = exact(value, ['id', 'workspace_id', 'slot_id', 'workspace_candidate_id', 'position', 'shortlist_included', 'presentation_notes', 'internal_notes', 'slide_wording', 'sort_order', 'row_version', 'archived']);
+  const row = exact(value, ['id', 'workspace_id', 'slot_id', 'workspace_candidate_id', 'position', 'shortlist_included', 'final_included', 'presentation_notes', 'internal_notes', 'slide_wording', 'sort_order', 'row_version', 'archived']);
   if (![row.id, row.workspace_id, row.slot_id, row.workspace_candidate_id].every(isId) || !version(row.row_version) || !ordinal(row.sort_order)
     || row.position !== 'option' && row.position !== 'main' && row.position !== 'backup'
-    || typeof row.shortlist_included !== 'boolean' || typeof row.archived !== 'boolean'
+    || typeof row.shortlist_included !== 'boolean' || typeof row.final_included !== 'boolean' || row.final_included && !row.shortlist_included || typeof row.archived !== 'boolean'
     || !(row.presentation_notes === null || text(row.presentation_notes)) || !(row.internal_notes === null || text(row.internal_notes))) failed();
   const wording = checked(() => parseSlideWording(row.slide_wording));
   return structuredClone({ ...row, slide_wording: wording }) as unknown as Assignment;
@@ -50,10 +50,10 @@ function contextDto(value: unknown, kind: 'assignment' | 'slot', resourceId: str
 }
 function mainDto(value: unknown, parent: CastingContext): SetSlotMainResult {
   const row = exact(value, ['slot', 'affected_assignments', 'undo']); const slot = slotDto(row.slot);
-  if (slot.id !== parent.slot_id || slot.role_id !== parent.role_id || slot.archived || !Array.isArray(row.affected_assignments) || row.affected_assignments.length > 2) failed();
+  if (slot.id !== parent.slot_id || slot.role_id !== parent.role_id || slot.archived || !Array.isArray(row.affected_assignments) || row.affected_assignments.length > 500) failed();
   const affected = row.affected_assignments.map(assignmentDto);
   if (new Set(affected.map(item => item.id)).size !== affected.length || affected.some(item => item.workspace_id !== parent.workspace_id || item.slot_id !== parent.slot_id || item.archived)
-    || affected.filter(item => item.position === 'main').length > 1) failed();
+    ) failed();
   const undo = row.undo === null ? null : checked(() => parseMainUndo(row.undo));
   if (undo && (undo.slot_id !== slot.id || undo.expected_slot_row_version !== slot.row_version || undo.restore_assignment_positions.length !== affected.length
     || undo.restore_assignment_positions.some(item => !affected.some(changed => changed.id === item.assignment_id)))) failed();
@@ -86,8 +86,7 @@ function list(value: unknown, maximum: number): unknown[] { if (!Array.isArray(v
 function castSlotDto(value: unknown, workspaceId: string): CastSlotBulkResult {
   const row = exact(value, ['slot', 'changed', 'people', 'removed_assignment_ids', 'demoted_assignment_ids', 'assignments']);
   const slot = slotDto(row.slot); const assignments = list(row.assignments, 10000).map(assignmentDto);
-  if (typeof row.changed !== 'boolean' || assignments.some(item => item.workspace_id !== workspaceId || item.slot_id !== slot.id || item.archived)
-    || assignments.filter(item => item.position === 'main').length > 1) failed();
+  if (typeof row.changed !== 'boolean' || assignments.some(item => item.workspace_id !== workspaceId || item.slot_id !== slot.id || item.archived)) failed();
   const people = list(row.people, 50).map(item => {
     const person = exact(item, ['index', 'candidate_id', 'workspace_candidate_id', 'assignment_id', 'outcome', 'added_to_presentation']);
     if (!ordinal(person.index) || ![person.candidate_id, person.workspace_candidate_id, person.assignment_id].every(isId) || !['created', 'updated', 'unchanged'].includes(person.outcome as string)
@@ -161,8 +160,7 @@ export async function createCentralCasting(client: SupabaseClient): Promise<Cast
         || page.next_cursor !== null && row.data.length !== limit) failed();
       const data = row.data.map(assignmentDto);
       if (new Set(data.map(item => item.id)).size !== data.length || data.some(item => item.workspace_id !== workspaceId || item.archived || input.output_type !== undefined && !inCastingOutput(input.output_type, item))
-        || new Set(data.map(item => JSON.stringify([item.slot_id, item.workspace_candidate_id]))).size !== data.length
-        || new Set(data.filter(item => item.position === 'main').map(item => item.slot_id)).size !== data.filter(item => item.position === 'main').length) failed();
+        || new Set(data.map(item => JSON.stringify([item.slot_id, item.workspace_candidate_id]))).size !== data.length) failed();
       return { data, page: { next_cursor: page.next_cursor as string | null } };
     },
     async createAssignment(actor, workspaceId, supplied, metadata) {
@@ -182,8 +180,9 @@ export async function createCentralCasting(client: SupabaseClient): Promise<Cast
       const row = mainDto(await rpc(actor, 'eps_set_slot_main', { p_slot_id: slotId, p_input: input, p_idempotency_key: context.idempotencyKey }, context), scope);
       if (!row.affected_assignments.length) { if (row.undo !== null || row.slot.row_version !== input.expected_slot_row_version) failed(); }
       else if (!row.undo || row.slot.row_version !== input.expected_slot_row_version + 1
-        || input.assignment_id === null && (row.affected_assignments.length !== 1 || row.affected_assignments.some(item => item.position !== 'backup'))
-        || input.assignment_id !== null && (!row.affected_assignments.some(item => item.id === input.assignment_id && item.position === 'main') || row.affected_assignments.some(item => item.id !== input.assignment_id && item.position !== 'backup'))) failed();
+        // m69d: a cleared Main turns every Main into a Backup; a new Main changes only that person.
+        || input.assignment_id === null && row.affected_assignments.some(item => item.position !== 'backup')
+        || input.assignment_id !== null && (row.affected_assignments.length !== 1 || row.affected_assignments[0].id !== input.assignment_id || row.affected_assignments[0].position !== 'main')) failed();
       return row;
     },
     async undoSlotMain(actor, slotId, supplied, metadata) {

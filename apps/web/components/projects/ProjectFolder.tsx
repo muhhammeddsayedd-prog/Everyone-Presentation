@@ -16,7 +16,7 @@ import { FolderTeam } from './FolderTeam';
  * Reduced motion: no tilt, pulse or bobbing; states change at once and highlights stay as outlines.
  * The project's team (owner 2026-12-06) sits in a column on the right edge of the flap: see FolderTeam. */
 
-export const LANE_LABEL: Record<FolderPresentation['output_type'], string> = { shortlist: 'Shortlist', selection: 'Selection', final: 'Final' };
+export const LANE_LABEL: Record<FolderPresentation['output_type'], string> = { shortlist: 'Selection', selection: 'Shortlist', final: 'Final' };
 const SHOWN = 3;
 
 export type FolderPaper = { id: string; title: string; label: string; meta: string; href: string | null; action?: string };

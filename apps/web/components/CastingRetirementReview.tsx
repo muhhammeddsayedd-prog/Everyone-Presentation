@@ -46,7 +46,7 @@ export function CastingRetirementReview<T>({ workspaceId, scope, scopeLabel, con
     } finally { pending.current = false; if (alive.current) setSaving(false); }
   }
   const busy = saving || uncertain;
-  return <Modal inline wide title="Review affected casting choices" description={`Confirmation archives ${scopeLabel} from Selection and Shortlist, including their Main, Backup or Option choices and assignment notes.`} onClose={onCancel} busy={busy}>
+  return <Modal inline wide title="Review affected casting choices" description={`Confirmation archives ${scopeLabel} from the Selection, Shortlist and Final, including their Main or Backup choices and assignment notes.`} onClose={onCancel} busy={busy}>
     <section className="retirement-review" aria-label="Review casting removal" aria-busy={loading || saving}>
       <p className="small soft">The list below shows current choices. Confirmation applies to all active choices in this scope, including choices added after this preview.</p>
       <p className="small soft">Shared profiles, introductions and saved presentation versions remain. Archived assignment notes and history are retained.</p>

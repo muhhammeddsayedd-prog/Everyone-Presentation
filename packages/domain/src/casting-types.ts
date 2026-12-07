@@ -4,18 +4,38 @@ import type { ReorderWorkspace } from './role-order.ts';
 import type { AssignmentNotesBulk, AssignmentNotesBulkResult, CastSlotBulk, CastSlotBulkResult } from './casting-bulk.ts';
 
 export type AssignmentPosition = 'option' | 'main' | 'backup';
+/**
+ * Stored lane (series output) ids. They are storage keys only and never shown: since m69d (owner decision 2026-12-07)
+ * the lanes read Selection → Shortlist → Final, so the stored id 'shortlist' is the Selection lane (everyone cast) and
+ * 'selection' is the Shortlist lane (the picked people). The ids are not swapped, so saved series, guest links and
+ * old scripts keep pointing at the same people. Talk to people and Claude with the neutral ids below.
+ */
 export type CastingOutput = 'selection' | 'shortlist' | 'final';
-/** Lanes, widest first: Shortlist holds every active assignment, Selection the picked ones, Final the picked Main and Backup. */
+/** Lanes, widest first: everyone cast (stored 'shortlist'), the picked (stored 'selection'), Final. */
 export const CASTING_OUTPUTS = ['shortlist', 'selection', 'final'] as const satisfies readonly CastingOutput[];
 export function isCastingOutput(value: unknown): value is CastingOutput { return value === 'shortlist' || value === 'selection' || value === 'final'; }
+/** Neutral lane ids for the connector, URLs and prompts: pool = everyone (Selection), picked = Shortlist, final = Final. */
+export type NeutralLane = 'pool' | 'picked' | 'final';
+export const NEUTRAL_LANES = ['pool', 'picked', 'final'] as const satisfies readonly NeutralLane[];
+export const LANE_TO_OUTPUT: Record<NeutralLane, CastingOutput> = { pool: 'shortlist', picked: 'selection', final: 'final' };
+export const OUTPUT_TO_LANE: Record<CastingOutput, NeutralLane> = { shortlist: 'pool', selection: 'picked', final: 'final' };
+/** A lane from a request: the neutral ids, or the stored ids with their old meaning (shortlist = everyone, selection = picked). */
+export function laneOutput(value: unknown): CastingOutput | null {
+  if (value === 'pool' || value === 'picked') return LANE_TO_OUTPUT[value];
+  return isCastingOutput(value) ? value : null;
+}
 /**
- * Lane membership (owner decision 2026-12-02, m39). The stored column is still named
- * `shortlist_included`; since m39 it means "picked for the Selection".
+ * Lane membership. `shortlist_included` means picked (m39); `final_included` (m69d) means in Final and implies picked.
+ * Main/Backup only count in Final; a slot may have any number of Mains.
  */
-export function inCastingOutput(output: CastingOutput, row: { shortlist_included: boolean; position: AssignmentPosition }): boolean {
+export function inCastingOutput(output: CastingOutput, row: { shortlist_included: boolean; final_included: boolean }): boolean {
   if (output === 'shortlist') return true;
   if (output === 'selection') return row.shortlist_included;
-  return row.shortlist_included && (row.position === 'main' || row.position === 'backup');
+  return row.final_included;
+}
+/** The narrowest lane a casting choice is in. */
+export function outputOf(row: { shortlist_included: boolean; final_included: boolean }): CastingOutput {
+  return row.final_included ? 'final' : row.shortlist_included ? 'selection' : 'shortlist';
 }
 /** Serialized UTF-8 mutation budget; not a headcount or stored-field maximum. */
 export const castingRequestMaximumBytes = 65536;
@@ -27,7 +47,7 @@ export type SlideWording = Partial<Record<SlideWordingField, string | null>>;
 
 export interface Assignment {
   id: string; workspace_id: string; slot_id: string; workspace_candidate_id: string;
-  position: AssignmentPosition; shortlist_included: boolean; presentation_notes: string | null;
+  position: AssignmentPosition; shortlist_included: boolean; final_included: boolean; presentation_notes: string | null;
   internal_notes: string | null; slide_wording: SlideWording; sort_order: number; row_version: number; archived: boolean;
 }
 export interface AssignmentCreate {
@@ -37,13 +57,17 @@ export interface AssignmentCreate {
   override_requirements?: boolean;
 }
 export interface AssignmentPatch {
-  row_version: number; position?: 'option' | 'backup'; shortlist_included?: boolean;
+  row_version: number; position?: AssignmentPosition; shortlist_included?: boolean;
+  /** m69d: in Final (implies shortlist_included). Entering Final keeps a remembered Main/Backup, else Main when the slot has none. */
+  final_included?: boolean;
   presentation_notes?: string | null; internal_notes?: string | null; slide_wording?: SlideWording;
   /** All three bind an explicit AI apply inside the canonical assignment transaction. */
   ai_suggestion_id?: string; expected_series_id?: string; expected_input_fingerprint?: string;
 }
+/** m69d: makes a person in Final a Main; other Mains stay (any number per slot). Null makes every Main a Backup.
+ * `move_previous_to_backup` is the historical name and no longer moves anyone. */
 export interface SetSlotMain {
-  assignment_id: string | null; expected_slot_row_version: number; replacement_behavior: 'move_previous_to_backup';
+  assignment_id: string | null; expected_slot_row_version: number; replacement_behavior: 'move_previous_to_backup' | 'keep_other_mains';
 }
 export interface MainUndo {
   undo_event_id: string; slot_id: string; expected_slot_row_version: number;

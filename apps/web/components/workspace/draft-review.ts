@@ -135,7 +135,7 @@ function draftFraming(subject: PortraitSubjectState | undefined, crop: { zoom?: 
 }
 
 /** Projects the working draft exactly as the server review does (role, slot and assignment order; Pending pages;
- * Selection = every active assignment, Shortlist = explicitly included ones), then applies unsaved panel edits.
+ * Selection lane = every active assignment, Shortlist lane = the picked ones, Final = final_included), then applies unsaved panel edits.
  * Throws when relationships are inconsistent — the caller keeps the last good preview and says it is paused. */
 export function buildDraftReview(source: DraftSource, overlay: DraftOverlay, context: DraftContext): DraftResult {
   const template = TEMPLATE_REGISTRY[context.templateVersion]; if (!template) throw new Error('TEMPLATE_VERSION_UNAVAILABLE');

@@ -17,7 +17,7 @@ export interface PersonRef { key: string; slide: number; name: string; video_ass
 /** A person's image on a page, in canvas pixels (left, top, width, height). */
 export interface Hotspot extends PersonRef { box: Box }
 
-export const laneTitle = (output: ExternalPresentationVersion['output_type']) => output === 'selection' ? 'Cast Selection' : output === 'final' ? 'Final Cast' : 'Cast Shortlist';
+export const laneTitle = (output: ExternalPresentationVersion['output_type']) => output === 'selection' ? 'Cast Shortlist' : output === 'final' ? 'Final Cast' : 'Cast Selection';
 
 const provided = (value: string | null | undefined) => value && value.trim() && value.trim() !== 'Not provided' ? value.trim() : null;
 /** The person shown by captured slide `n` (0 is the cover), when that slide is a candidate with a key. */

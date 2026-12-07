@@ -53,7 +53,7 @@ export function SlideEditor({ modeLabel, heading, layer, railFooter, badge, drop
   badge?: (page: StagePage) => string | undefined; drop?: RailDrop;
   /** How editing works, shown at the top of the shortcuts dialog. */
   hint?: ReactNode;
-  /** Centred in the slide bar (the workspace: Shortlist · Selection · Final). */
+  /** Centred in the slide bar (the workspace: Selection · Shortlist · Final). */
   center?: ReactNode;
   /** At the end of the slide bar, after Slide / All pages (the workspace: Project settings and Share). */
   tools?: ReactNode;

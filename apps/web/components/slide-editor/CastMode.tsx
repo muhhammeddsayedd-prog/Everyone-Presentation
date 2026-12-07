@@ -10,7 +10,8 @@ import { useConfirm } from '../ui/Confirm';
 import type { StagePage } from '../workspace/stage-pages';
 import { useWorkspaceDraft } from '../workspace/WorkspaceDraftProvider';
 import { laneDefaultPosition } from '../workspace/lanes';
-import { addPerson, bringIntoLane, movePerson, removePerson, reorderSlot, setPosition, setShortlist, type CastingContext } from './casting-ops';
+import { addPerson, bringIntoLane, hasStar, movePerson, removePerson, reorderSlot, setFinal, setPosition, setShortlist, star, starLabel, starred, type CastingContext } from './casting-ops';
+import { presenceByPerson, presenceLabel, slotPageNumbers, type Presence } from './presence';
 import { useCommands, type Command } from './commands';
 import { fitView, partitionByFit, poolPicture, rolesFitKey, usePoolProfiles, useRoleFits, type FitMap, type FitView } from './cast-people';
 import { hasRoleCastFilters, parseRoleFit, roleFilterSummary, roleFitReason } from '../../../../packages/domain/src/role-cast-filters';
@@ -24,14 +25,14 @@ import { useWorkspaceSheets } from './sheets/WorkspaceSheets';
 import { DRAG_TYPE, type LayerContext, type RailDrop } from './SlideEditor';
 
 type Position = 'main' | 'option' | 'backup';
-export const CAST_SHORTCUTS = [{ keys: 'Enter', does: 'Open the selected person’s actions' }, { keys: 'M  ·  O  ·  B', does: 'Make the selected person Main, Option or Backup' },
-  { keys: 'S', does: 'Pick / unpick for the Selection' }, { keys: 'Alt ←  ·  Alt →', does: 'Move the person earlier / later on the slide' }, { keys: 'Delete', does: 'Take the person out of this presentation (asks first on the Shortlist)' }, { keys: 'Esc', does: 'Close the actions' }];
+export const CAST_SHORTCUTS = [{ keys: 'Enter', does: 'Open the selected person’s actions' }, { keys: 'M  ·  B', does: 'In Final: make the selected person Main or Backup' },
+  { keys: 'S', does: 'Star: one lane up (Selection → Shortlist → Final), again to take back' }, { keys: 'Alt ←  ·  Alt →', does: 'Move the person earlier / later on the slide' }, { keys: 'Delete', does: 'Take the person out of this presentation (asks first on the Shortlist)' }, { keys: 'Esc', does: 'Close the actions' }];
 const WORD: Record<Position, string> = { main: 'Main', option: 'Option', backup: 'Backup' };
 const encode = encodeURIComponent;
 const box = (rect: Rect): CSSProperties => ({ left: rect.x, top: rect.y, width: rect.w, height: rect.h });
 export const slotOf = (page: StagePage) => page.kind === 'detail' || page.kind === 'pending' ? (page.slides ?? [page.slide]).find(slide => slide?.slot_id)?.slot_id ?? null : null;
-/** The positions a lane offers: Final holds only Main and Backup. */
-const lanePositions = (lane: CastingContext['output']): Position[] => lane === 'final' ? ['main', 'backup'] : ['main', 'option', 'backup'];
+/** The positions a lane offers (m69d): Main and Backup exist only in Final; the other lanes show no positions. */
+const lanePositions = (lane: CastingContext['output']): ('main' | 'backup')[] => lane === 'final' ? ['main', 'backup'] : [];
 
 /** An extra action on a person's card toolbar (a picture, facts review, guest comments…), shown in a popover at the card. */
 export interface CardTool { key: string; icon: IconName; label: string; render: (close: () => void) => ReactNode }
@@ -82,7 +83,7 @@ export function useCastDrop(context: CastingContext, fit: FitState): RailDrop {
 }
 
 /** The people on a slot slide as cards with their actions, plus an edit-only "+" card. Which actions a card offers
- * follows the lane: the Shortlist picks people for the Selection; Selection and Final take people out of themselves. */
+ * follows the lane: the star moves people one lane up (Selection → Shortlist → Final); Shortlist and Final take people out of themselves. */
 export function CastLayer({ layer, context, onProfile, onPeople, tools }: { layer: LayerContext; context: CastingContext; onProfile: (candidateId: string) => void; onPeople: () => void; tools?: (target: PersonTarget, assignment: Assignment) => CardTool[] }) {
   const draft = useWorkspaceDraft()!; const commands = useCommands(); const confirm = useConfirm(); const fit = useFit();
   const source = draft.source!; const { page, targets, stage } = layer;
@@ -117,9 +118,9 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
     if (event.key === 'Escape') { setSelected(null); return; }
     const assignment = row(target);
     if (assignment && !event.altKey && !event.ctrlKey && !event.metaKey && commands.canWrite && !commands.busy) {
-      const key = event.key.toLowerCase(); const wanted = key === 'm' ? 'main' : key === 'o' ? 'option' : key === 'b' ? 'backup' : null;
+      const key = event.key.toLowerCase(); const wanted = context.output !== 'final' ? null : key === 'm' ? 'main' : key === 'b' ? 'backup' : null;
       if (wanted) { event.preventDefault(); setSelected(id); if (assignment.position !== wanted) void commands.run(setPosition(context, slot!.role_id, assignment, wanted, name(target))); return; }
-      if (key === 's') { event.preventDefault(); void commands.run(setShortlist(context, assignment, !assignment.shortlist_included, name(target))); return; }
+      if (key === 's') { const step = star(context, assignment, name(target)); if (step) { event.preventDefault(); void commands.run(step); } return; }
       if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); void takeOut(assignment, target); return; }
     }
     if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
@@ -129,12 +130,16 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
     }
   }
   const editable = commands.canWrite;
-  // Taking someone out follows the lane: Final sets them to Option (they stay in the Selection), Selection unpicks them
-  // (they stay on the Shortlist), and the Shortlist removes them from the slot (asks first). Every step can be undone.
+  // Taking someone out follows the lane: Final takes them out of Final (they stay on the Shortlist), the Shortlist
+  // takes them off it (they stay in the Selection; from Final too, asks first), and the Selection removes them from the
+  // slot (asks first). Every step can be undone.
   async function takeOut(assignment: Assignment, target: PersonTarget) {
-    if (context.output === 'final') { setSelected(null); void commands.run(setPosition(context, slot!.role_id, assignment, 'option', name(target))); return; }
-    if (context.output === 'selection') { setSelected(null); void commands.run(setShortlist(context, assignment, false, name(target))); return; }
-    if (await confirm({ title: `Remove ${name(target)} from ${slot!.label}?`, description: 'They leave the Shortlist, the Selection and Final for this slot. They stay in the project and the Cast Library. You can undo this.', confirmLabel: 'Remove from slot', danger: true })) { setSelected(null); void commands.run(removePerson(context, slot!.role_id, assignment, name(target), slot!.label)); }
+    if (context.output === 'final') { setSelected(null); void commands.run(setFinal(context, assignment, false, name(target))); return; }
+    if (context.output === 'selection') {
+      if (assignment.final_included && !await confirm({ title: `Remove ${name(target)} from the Shortlist?`, description: 'They are in Final too, so they leave Final as well. They stay in the Selection. You can undo this.', confirmLabel: 'Remove from Shortlist and Final' })) return;
+      setSelected(null); void commands.run(setShortlist(context, assignment, false, name(target))); return;
+    }
+    if (await confirm({ title: `Remove ${name(target)} from ${slot!.label}?`, description: 'They leave the Selection, the Shortlist and Final for this slot. They stay in the project and the Cast Library. You can undo this.', confirmLabel: 'Remove from slot', danger: true })) { setSelected(null); void commands.run(removePerson(context, slot!.role_id, assignment, name(target), slot!.label)); }
   }
   // Project people dragged from the tray land on this slot as Option.
   const acceptPerson = (event: DragEvent) => { if (event.dataTransfer.types.includes(DRAG_TYPE)) event.preventDefault(); };
@@ -166,7 +171,7 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
   return <>
     {editable && <div className="se-drop-zone" aria-hidden="true" onDragOver={acceptPerson} onDrop={dropPerson} />}
     {people.map(target => {
-      const id = target.slide.assignment_id; const assignment = row(target); const label = `${name(target)}${target.slide.position ? `, ${WORD[target.slide.position]}` : ''}`;
+      const id = target.slide.assignment_id; const assignment = row(target); const label = `${name(target)}${context.output === 'final' && target.slide.position ? `, ${WORD[target.slide.position]}` : ''}`;
       return <button key={target.source} type="button" className="se-hit se-card" style={box(target.card)} aria-label={`${label}. Open actions`} aria-pressed={selected === id}
         data-drop={dragOver === id || undefined} draggable={editable && Boolean(assignment)}
         onClick={() => { setSelected(selected === id ? null : id); setPicking(false); setMoving(null); setTool(null); setFraming(null); }} onKeyDown={event => keys(event, target)}
@@ -187,7 +192,7 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
       {openTool.render(() => setTool(null))}
     </Popover>}
     {picking && anchor && <Popover anchor={anchor} bounds={stage} label={`Add person to ${slot.label}`} onClose={() => setPicking(false)} width={420} className="se-popover-fill">
-      <PeoplePicker context={context} roleId={slot.role_id} slotId={slot.id} slotLabel={slot.label} onDone={adding => { if (adding) setAwaiting(people.length); setPicking(false); }} onPeople={onPeople} />
+      <PeoplePicker context={context} roleId={slot.role_id} slotId={slot.id} slotLabel={slot.label} pages={layer.deck.pages} onDone={adding => { if (adding) setAwaiting(people.length); setPicking(false); }} onPeople={onPeople} />
     </Popover>}
     {chosen && framable && framedPicture && chosen.photo && <FrameMode key={`${framable.id}:${framedPicture.asset_id}`} photo={chosen.photo} stage={stage} pool={framable} picture={framedPicture} name={name(chosen)}
       onDone={() => setFraming(null)} onReplace={() => requestReplace(framing!, true)} />}
@@ -205,19 +210,19 @@ function CardToolbar({ target, stage, assignment, name, slotLabel, roleId, conte
 }) {
   const commands = useCommands(); const lane = context.output;
   if (!assignment) return null;
-  const positions = lanePositions(lane); const width = 52 * positions.length + 42 * (5 + tools.length + (lane === 'shortlist' ? 1 : 0));
+  const positions = lanePositions(lane); const width = 52 * positions.length + 42 * (5 + tools.length + (hasStar(lane) ? 1 : 0));
   const top = target.card.y - 52 >= -40 ? target.card.y - 52 : target.card.y + target.card.h + 8;
   const left = Math.max(0, Math.min(target.card.x + target.card.w / 2 - width / 2, stage.width - width));
-  const busy = commands.busy || !commands.canWrite; const picked = assignment.shortlist_included;
+  const busy = commands.busy || !commands.canWrite; const on = starred(lane, assignment); const starTip = starLabel(lane, assignment);
   const run = (command: Command) => { void commands.run(command); };
-  const remove = lane === 'final' ? 'Remove from Final (stays in the Selection as Option)' : lane === 'selection' ? 'Remove from the Selection (stays on the Shortlist)' : `Remove from ${slotLabel}`;
+  const remove = lane === 'final' ? 'Remove from Final (stays on the Shortlist)' : lane === 'selection' ? `Remove from the Shortlist (stays in the Selection${assignment.final_included ? '; leaves Final too' : ''})` : `Remove from ${slotLabel}`;
   return <div className="se-toolbar" role="toolbar" aria-label={`Actions for ${name}, ${slotLabel}`} style={{ top, left }}>
-    <div className="se-toolbar-group" role="group" aria-label="Position">{positions.map(position =>
+    {positions.length > 0 && <><div className="se-toolbar-group" role="group" aria-label="Main or Backup">{positions.map(position =>
       <button key={position} type="button" className="se-tool" aria-pressed={assignment.position === position} disabled={busy}
         onClick={() => { if (assignment.position !== position) run(setPosition(context, roleId, assignment, position, name)); }}>{WORD[position]}</button>)}</div>
-    <span className="se-toolbar-sep" aria-hidden="true" />
-    {lane === 'shortlist' && <button type="button" className="se-tool se-tool-icon" aria-pressed={picked} aria-label={picked ? 'In the Selection · unpick' : 'Pick for the Selection'} title={picked ? 'In the Selection · click to unpick' : 'Pick for the Selection'} disabled={busy}
-      onClick={() => run(setShortlist(context, assignment, !picked, name))}><Icon name={picked ? 'star-filled' : 'star'} /></button>}
+    <span className="se-toolbar-sep" aria-hidden="true" /></>}
+    {hasStar(lane) && <button type="button" className="se-tool se-tool-icon" aria-pressed={on} aria-label={starTip} title={starTip} disabled={busy}
+      onClick={() => { const step = star(context, assignment, name); if (step) run(step); }}><Icon name={on ? 'star-filled' : 'star'} /></button>}
     <button type="button" className="se-tool se-tool-icon" aria-label="Frame & picture" title="Frame & picture: move, zoom or replace the picture" disabled={busy} onClick={onFrame}><Icon name="crop" /></button>
     {tools.map(item => <button key={item.key} type="button" className="se-tool se-tool-icon" aria-pressed={openTool === item.key} aria-label={item.label} title={item.label} onClick={() => onTool(item.key)}>
       <Icon name={item.icon} /></button>)}
@@ -246,19 +251,22 @@ function MovePicker({ deck, assignment, name, fromLabel, fromRole, context, onDo
 
 /** The people picker of the "+" card: people already in the project, or anyone in the Cast Library (added to the project
  * as they are placed). Uploads and project details open the People sheet. */
-function PeoplePicker({ context, roleId, slotId, slotLabel, onDone, onPeople }: { context: CastingContext; roleId: string; slotId: string; slotLabel: string; onDone: (adding?: boolean) => void; onPeople: () => void }) {
+function PeoplePicker({ context, roleId, slotId, slotLabel, pages, onDone, onPeople }: { context: CastingContext; roleId: string; slotId: string; slotLabel: string; pages: readonly StagePage[]; onDone: (adding?: boolean) => void; onPeople: () => void }) {
   const draft = useWorkspaceDraft()!; const commands = useCommands(); const confirm = useConfirm(); const fit = useFit(); const source = draft.source!;
   const lane = context.output;
+  // In Final, Option means "let the slot decide": Main when it has none, else Backup.
   const [tab, setTab] = useState<'project' | 'library'>('project'); const [position, setPos] = useState<Position>(laneDefaultPosition(lane)); const [query, setQuery] = useState('');
+  // Item 11: who is already in this presentation, and on which slides; someone on this slide cannot be added again.
+  const presence = useMemo(() => presenceByPerson(source.assignments, slotPageNumbers(pages, slotOf as (page: never) => string | null)), [source.assignments, pages]);
   const [showAll, setShowAll] = useState(false); const [searchOpen, setSearchOpen] = useState(false);
   const role = fit.roles.find(item => item.id === roleId) ?? null; const filtered = Boolean(role && hasRoleCastFilters(role.cast_filters));
-  const onSlot = new Set(source.assignments.filter(row => row.slot_id === slotId).map(row => row.workspace_candidate_id));
+  const onSlot = new Set(source.assignments.filter(row => row.slot_id === slotId && !row.archived).map(row => row.workspace_candidate_id));
   const profiles = usePoolProfiles(source.pool, source.candidates);
-  // Selection and Final: people already on this slot's Shortlist (or in the Selection as Option) are brought in, not added twice.
+  // Shortlist and Final: people already on this slot in a wider lane are brought in (starred up), not added twice.
   const waiting = lane === 'shortlist' ? [] : source.assignments.filter(row => row.slot_id === slotId && !row.archived && !inCastingOutput(lane, row));
   const poolName = (poolId: string) => { const pool = source.pool.find(item => item.id === poolId); return (pool && profiles[pool.candidate_id]?.facts.name) || 'This person'; };
   const term = query.trim().toLowerCase();
-  const matching = source.pool.filter(item => !onSlot.has(item.id)).map(item => ({ item, profile: profiles[item.candidate_id] ?? null, view: fitView(fit.fits, item.candidate_id, role) }))
+  const matching = source.pool.map(item => ({ item, profile: profiles[item.candidate_id] ?? null, view: fitView(fit.fits, item.candidate_id, role) }))
     .filter(({ profile }) => !term || (profile?.facts.name ?? '').toLowerCase().includes(term) || (profile?.facts.casting_id ?? '').toLowerCase().includes(term))
     .sort((a, b) => (a.profile?.facts.name ?? '').localeCompare(b.profile?.facts.name ?? ''));
   // m38: only people who fit the role's requirements are listed unless the producer asks to see everyone.
@@ -288,26 +296,30 @@ function PeoplePicker({ context, roleId, slotId, slotLabel, onDone, onPeople }: 
     {searchOpen && <label className="se-search se-picker-search"><Icon name="search" /><span className="sr-only">Search people</span>
       <input value={query} onChange={event => setQuery(event.target.value)} placeholder={tab === 'project' ? 'Filter by name or casting ID' : 'Search the Cast Library'} autoFocus
         onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); closeSearch(false); } else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeSearch(false); } }} /></label>}
-    <div className="se-picker-as"><span className="small muted">Add as</span>
-      <div className="segmented" role="group" aria-label="Position">{lanePositions(lane).map(value => <button key={value} type="button" aria-pressed={position === value} onClick={() => setPos(value)}>{WORD[value]}</button>)}</div></div>
+    <div className="se-picker-as"><span className="small muted">{lane === 'final' ? 'Add to Final as' : 'Adds to'}</span>
+      {lane === 'final' ? <div className="segmented" role="group" aria-label="Main or Backup"><button type="button" aria-pressed={position === 'option'} title="Main when this slide has no Main yet, otherwise Backup" onClick={() => setPos('option')}>Auto</button>{lanePositions(lane).map(value => <button key={value} type="button" aria-pressed={position === value} onClick={() => setPos(value)}>{WORD[value]}</button>)}</div>
+        : <span className="small">{lane === 'selection' ? 'the Shortlist' : 'the Selection'}</span>}</div>
     <div className="se-picker-scroll">
-    {waiting.length > 0 && <section className="se-picker-waiting" aria-label={lane === 'final' ? 'In the Selection for this slot' : 'On the Shortlist for this slot'}>
-      <p className="se-band-label">{lane === 'final' ? 'In the Selection for this slot' : 'On the Shortlist for this slot'}</p>
+    {waiting.length > 0 && <section className="se-picker-waiting" aria-label="Already on this slide in another lane">
+      <p className="se-band-label">{lane === 'final' ? 'On this slide, not yet in Final' : 'On this slide, not yet on the Shortlist'}</p>
       <ul className="se-list se-people">{waiting.map(row => { const pool = source.pool.find(item => item.id === row.workspace_candidate_id); const picture = pool ? poolPicture(pool) : null; const label = poolName(row.workspace_candidate_id);
-        return <li key={row.id}><button type="button" className="se-list-item" disabled={commands.busy || !commands.canWrite} onClick={() => { onDone(true); void commands.run(bringIntoLane(context, roleId, row, lane === 'final' ? (position === 'main' ? 'main' : 'backup') : null, label)); }}>
+        return <li key={row.id}><button type="button" className="se-list-item" disabled={commands.busy || !commands.canWrite} onClick={() => { onDone(true); void commands.run(bringIntoLane(context, roleId, row, lane === 'final' && position !== 'option' ? position : null, label, lane === 'final' ? 'final' : 'selection')); }}>
           <span className="se-avatar">{picture ? <img src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : pool ? <CandidatePortrait candidateId={pool.candidate_id} name={label} /> : null}</span>
-          <span className="se-person"><b>{label}</b><span className="small muted">{row.shortlist_included ? `In the Selection as ${WORD[row.position]}` : `On the Shortlist as ${WORD[row.position]}`}</span></span>
-          <span className="se-add">{lane === 'final' ? `Make ${position === 'main' ? 'Main' : 'Backup'}` : 'Pick'}</span></button></li>; })}</ul>
+          <span className="se-person"><b>{label}</b><span className="small muted">{row.shortlist_included ? 'On the Shortlist' : 'In the Selection'}</span></span>
+          <span className="se-add">{lane === 'final' ? 'Push to Final' : 'Add to Shortlist'}</span></button></li>; })}</ul>
     </section>}
     {tab === 'project' ? <>{checking && <p className="small muted" role="status">Checking who fits…</p>}
-      <ul className="se-list se-people">{(checking ? [] : pool).map(({ item, profile, view }) => { const picture = poolPicture(item); return <li key={item.id}>
-      <button type="button" className="se-list-item" data-nofit={view.fits === false || undefined} disabled={commands.busy} onClick={() => void add(item.id, profile?.facts.name ?? 'This person', view)}>
+      <ul className="se-list se-people">{(checking ? [] : pool).map(({ item, profile, view }) => { const picture = poolPicture(item); const here = onSlot.has(item.id); const where = presenceLabel(presence.get(item.id), slotId); return <li key={item.id}>
+      <button type="button" className="se-list-item" data-nofit={view.fits === false || undefined} data-here={here || undefined} disabled={commands.busy || here} aria-disabled={here || undefined}
+        title={here ? `${profile?.facts.name ?? 'This person'} is already on this slide. A person is on a slide once; add them to another slide instead.` : undefined}
+        onClick={() => { if (!here) void add(item.id, profile?.facts.name ?? 'This person', view); }}>
         <span className="se-avatar">{picture ? <img src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : <CandidatePortrait candidateId={item.candidate_id} name={profile?.facts.name ?? null} />}</span>
-        <span className="se-person"><b>{profile?.facts.name ?? 'Loading…'}</b><span className="small muted">{view.fits === false ? view.reason : personDetails(profile?.facts) || ' '}</span></span>
-        <FitBadge view={view} /><span className="se-add">Add</span></button></li>; })}
+        <span className="se-person"><b>{profile?.facts.name ?? 'Loading…'}</b><span className="small muted">{view.fits === false ? view.reason : personDetails(profile?.facts) || ' '}</span>
+          {where && <span className="se-presence" data-here={here || undefined}>{where}</span>}</span>
+        <FitBadge view={view} /><span className="se-add">{here ? 'Added' : 'Add'}</span></button></li>; })}
       {!checking && !pool.length && <li className="small muted se-picker-empty">{hidden.length ? `Nobody in the project fits ${role?.name ?? 'this role'} yet. Search the Cast Library, or show everyone.` : source.pool.length ? 'Everyone in the project is already on this slide, or no name matches.' : 'Nobody is in the project yet. Search the Cast Library or upload.'}</li>}</ul>
       {filtered && hidden.length > 0 && <HiddenToggle hidden={hidden.length} showAll={showAll} onToggle={() => setShowAll(!showAll)} />}</>
-      : <LibraryResults query={query} context={context} role={role} slotId={slotId} slotLabel={slotLabel} position={position} onDone={onDone} />}
+      : <LibraryResults query={query} context={context} role={role} slotId={slotId} slotLabel={slotLabel} position={position} presence={presence} onDone={onDone} />}
     </div>
   </div>;
 }
@@ -329,7 +341,7 @@ function personDetails(facts: CandidateFacts | null | undefined) {
 }
 
 const LIBRARY_PAGE = 40;
-function LibraryResults({ query, context, role, slotId, slotLabel, position, onDone }: { query: string; context: CastingContext; role: Role | null; slotId: string; slotLabel: string; position: Position; onDone: (adding?: boolean) => void }) {
+function LibraryResults({ query, context, role, slotId, slotLabel, position, presence, onDone }: { query: string; context: CastingContext; role: Role | null; slotId: string; slotLabel: string; position: Position; presence: ReadonlyMap<string, Presence>; onDone: (adding?: boolean) => void }) {
   const commands = useCommands(); const confirm = useConfirm(); const [items, setItems] = useState<LibraryCandidate[]>([]); const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle'); const [error, setError] = useState('');
   const [showAll, setShowAll] = useState(false); const [hidden, setHidden] = useState<number | null>(null);
   // The whole Cast Library is reachable: pages of 40 follow the server cursor as the list scrolls (or "Show more").
@@ -378,11 +390,14 @@ function LibraryResults({ query, context, role, slotId, slotLabel, position, onD
   }
   if (state === 'error') return <p className="small text-warn" role="alert">{error}</p>;
   return <><ul className="se-list se-people" aria-busy={state === 'loading'}>{items.map(candidate => { const fit = candidate.role_fit; const view: FitView = filtered && fit ? { fits: fit.fits, reason: fit.fits ? '' : roleFitReason(fit) } : { fits: null, reason: '' };
+    const poolId = candidate.membership?.workspace_candidate_id; const entry = poolId ? presence.get(poolId) : undefined; const here = Boolean(entry?.slotIds.has(slotId)); const where = presenceLabel(entry, slotId);
     return <li key={candidate.id}>
-    <button type="button" className="se-list-item" data-nofit={view.fits === false || undefined} disabled={commands.busy} onClick={() => void place(candidate)}>
+    <button type="button" className="se-list-item" data-nofit={view.fits === false || undefined} data-here={here || undefined} disabled={commands.busy || here} aria-disabled={here || undefined}
+      title={here ? `${candidate.facts.name ?? 'This person'} is already on this slide. A person is on a slide once; add them to another slide instead.` : undefined} onClick={() => { if (!here) void place(candidate); }}>
       <span className="se-avatar"><CandidatePortrait candidateId={candidate.id} name={candidate.facts.name} hint={{ photo: candidate.portrait_photo, frameAssetId: candidate.portrait_frame_asset_id }} /></span>
-      <span className="se-person"><b>{candidate.facts.name ?? 'Unnamed person'}</b><span className="small muted">{view.fits === false ? view.reason : [personDetails(candidate.facts), candidate.membership ? 'In project' : ''].filter(Boolean).join(' · ') || ' '}</span></span>
-      <FitBadge view={view} /><span className="se-add">Add</span></button></li>; })}
+      <span className="se-person"><b>{candidate.facts.name ?? 'Unnamed person'}</b><span className="small muted">{view.fits === false ? view.reason : [personDetails(candidate.facts), candidate.membership && !where ? 'In project' : ''].filter(Boolean).join(' · ') || ' '}</span>
+        {where && <span className="se-presence" data-here={here || undefined}>{where}</span>}</span>
+      <FitBadge view={view} /><span className="se-add">{here ? 'Added' : 'Add'}</span></button></li>; })}
     {state === 'idle' && !items.length && <li className="small muted">{filtered && !showAll ? `No one in the Cast Library fits ${role?.name ?? 'this role'}${query.trim() ? ' with that name' : ''}.` : 'No one matches. Try another name or casting ID.'}</li>}
     {state === 'idle' && cursor && <li ref={sentinel} className="se-library-more">
       <button type="button" className="button button-small button-quiet" disabled={more === 'loading'} onClick={loadMore}>{more === 'loading' ? 'Loading more…' : more === 'error' ? 'Couldn’t load more · Try again' : 'Show more'}</button></li>}</ul>

@@ -1,13 +1,13 @@
 import { recentExportAttempts } from './export';
 import { laneSeries } from '../../components/workspace/lanes';
 import { DomainError, type PresentationSeries } from '@eps/domain';
-import { invalid, LANES, listAll, mapLimit, optional, type JourneyContext, type Lane, type NextAction } from './context';
+import { invalid, isLane, laneId, laneLine, LANES, listAll, mapLimit, optional, type JourneyContext, type Lane, type LaneCounts, type NextAction } from './context';
 
 interface Project { id: string; name: string; client_id: string | null; client_name: string | null; casting_workspace_id: string | null; presentation_type?: string; can_edit: boolean }
 interface FolderProject extends Project { folder?: { archived: boolean }; labels?: string[] }
 interface Workspace { id: string; title: string; active_output: string; row_version: number; draft_revision: number; has_unpublished_changes: boolean }
 interface Summary { roles_needing_clarification: number; project_candidate_count: number; unreviewed_candidate_count: number | null; open_slot_count: number;
-  assignment_count: { shortlist: number; selection: number; final: number | null } }
+  assignment_count: LaneCounts }
 interface Role { id: string; name: string; headcount: number | null; clarifications: { resolved?: boolean }[]; archived: boolean }
 interface Link { id: string; series_id: string; label: string | null; expires_at: string | null; never_expires?: boolean; revoked_at: string | null; held?: boolean; feedback_visibility?: string }
 interface JobError { code?: string; message?: string; details?: { reason_code?: string } }
@@ -16,7 +16,7 @@ interface Job { id: string; kind: string; status: string; stage: string | null; 
   /** Not in the Job contract today; used when a later contract adds it (else updated_at stands in, see STALL_AFTER_MS). */
   lease_expires_at?: string | null; can_retry?: boolean }
 interface Slot { id: string; label: string; archived: boolean }
-interface Assignment { id: string; slot_id: string; position: string }
+interface Assignment { id: string; slot_id: string; position: string; final_included: boolean }
 interface PersonFeedback { likes: number; dislikes: number; comment_count: number; unresolved_count: number }
 
 /** Search projects (and their clients) by text. Archived projects (the Projects page archive) are left out unless
@@ -82,7 +82,8 @@ export async function projectStatus(ctx: JourneyContext, input: { project_id: st
   const activeRoles = liveRoles.map((role, index) => {
     const slots = slotsByRole[index]?.filter(slot => !slot.archived).map(slot => {
       const here = (assignments ?? []).filter(row => row.slot_id === slot.id);
-      return { slot_id: slot.id, label: slot.label, people: here.length, main_assignment_id: here.find(row => row.position === 'main')?.id ?? null, open: here.length === 0 };
+      return { slot_id: slot.id, label: slot.label, people: here.length, // m69d: Mains exist only in Final, and a slot may have several.
+      main_assignment_ids: here.filter(row => row.final_included && row.position === 'main').map(row => row.id), open: here.length === 0 };
     }) ?? null;
     return { id: role.id, name: role.name, headcount: role.headcount, open_questions: role.clarifications.filter(item => item.resolved !== true).length, slots };
   });
@@ -100,7 +101,7 @@ export async function projectStatus(ctx: JourneyContext, input: { project_id: st
       feedback = people.reduce((sum, row) => ({ likes: sum.likes + row.likes, dislikes: sum.dislikes + row.dislikes,
         comments: sum.comments + row.comment_count, unresolved: sum.unresolved + row.unresolved_count }), feedback ?? { likes: 0, dislikes: 0, comments: 0, unresolved: 0 });
     }
-    return { lane, people: lane === 'final' ? summary.assignment_count.final : summary.assignment_count[lane], series_id: chosen?.id ?? null,
+    return { lane: laneId(lane), people: lane === 'final' ? summary.assignment_count.final : summary.assignment_count[lane], series_id: chosen?.id ?? null,
       live_links: laneLinks.map(link => ({ id: link.id, series_id: link.series_id, label: link.label, expires_at: link.never_expires ? null : link.expires_at, never_expires: Boolean(link.never_expires), held: Boolean(link.held) })),
       feedback };
   }));
@@ -118,15 +119,15 @@ export async function projectStatus(ctx: JourneyContext, input: { project_id: st
     const lane = lanes.find(row => row.feedback && (row.feedback.comments || row.feedback.likes || row.feedback.dislikes))!;
     next_actions.push({ tool: 'review_digest', arguments: { workspace_id: workspaceId, lane: lane.lane }, why: 'Read the client feedback on the live link.' });
   }
-  if (summary.assignment_count.shortlist > 0) next_actions.push({ tool: 'contact_sheet', arguments: { workspace_id: workspaceId, lane: 'shortlist' }, why: 'See everyone cast so far in one picture.' });
+  if (summary.assignment_count.shortlist > 0) next_actions.push({ tool: 'contact_sheet', arguments: { workspace_id: workspaceId, lane: 'pool' }, why: 'See everyone cast so far in one picture.' });
   const lines = [`"${project.name}" (${base.project.client}): ${activeRoles.length} role${activeRoles.length === 1 ? '' : 's'}, ${summary.open_slot_count} open slot${summary.open_slot_count === 1 ? '' : 's'}.`,
-    `Shortlist ${summary.assignment_count.shortlist}, Selection ${summary.assignment_count.selection}, Final ${summary.assignment_count.final ?? 0}.`];
+    laneLine(summary.assignment_count)];
   if (questions.length) lines.push(`${questions.length} role${questions.length === 1 ? '' : 's'} with open questions.`);
   if (work.line) lines.push(work.line);
   const lastExport = exportAttempts[0];
   if (lastExport && ['failed', 'abandoned', 'blocked'].includes(lastExport.status)) lines.push(`Last export: ${lastExport.summary}`);
   return { summary: lines.join(' '), ...base,
-    workspace: { id: workspace.id, title: workspace.title, active_lane: workspace.active_output, row_version: workspace.row_version, draft_revision: workspace.draft_revision,
+    workspace: { id: workspace.id, title: workspace.title, active_lane: isLane(workspace.active_output) ? laneId(workspace.active_output) : workspace.active_output, row_version: workspace.row_version, draft_revision: workspace.draft_revision,
       has_unpublished_changes: workspace.has_unpublished_changes },
     roles: activeRoles,
     counts: { people_in_project: summary.project_candidate_count, unreviewed_people: summary.unreviewed_candidate_count, open_slots: summary.open_slot_count,

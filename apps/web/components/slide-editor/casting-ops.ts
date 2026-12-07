@@ -30,21 +30,22 @@ export async function freshAssignment(workspaceId: string, id: string): Promise<
 }
 async function freshWorkspace(workspaceId: string) { return (await api<Workspace>(`/api/v1/workspaces/${encode(workspaceId)}`)).data; }
 
-/** Puts an existing assignment into `position` (Main through the slot's Main choice, Option/Backup by patch). */
-async function place(send: Send, context: CastingContext, roleId: string, assignment: Assignment, position: Position, key: string) {
+/** Main or Backup for a person in Final (m69d: only Final has them, any number of Mains, nobody is moved to Backup).
+ * Main goes through the slot's Main operation (it returns an undo); Backup is a plain patch. */
+async function place(send: Send, _context: CastingContext, roleId: string, assignment: Assignment, position: Position, key: string) {
   if (position === 'main') {
+    if (assignment.position === 'main') return null;
     const slot = await freshSlot(roleId, assignment.slot_id);
-    return (await send<SetMainResult>(`${key}:main`, `/api/v1/slots/${encode(slot.id)}/main`, 'PUT', { assignment_id: assignment.id, expected_slot_row_version: slot.row_version, replacement_behavior: 'move_previous_to_backup' })).undo;
+    return (await send<SetMainResult>(`${key}:main`, `/api/v1/slots/${encode(slot.id)}/main`, 'PUT', { assignment_id: assignment.id, expected_slot_row_version: slot.row_version, replacement_behavior: 'keep_other_mains' })).undo;
   }
-  let current = assignment;
-  if (current.position === 'main') {
-    // Clearing the Main first; the person then becomes Option or Backup by patch.
-    const slot = await freshSlot(roleId, assignment.slot_id);
-    await send<SetMainResult>(`${key}:clear`, `/api/v1/slots/${encode(slot.id)}/main`, 'PUT', { assignment_id: null, expected_slot_row_version: slot.row_version, replacement_behavior: 'move_previous_to_backup' });
-    current = (await freshAssignment(context.workspaceId, assignment.id)) ?? current;
-  }
-  if (current.position !== position) await send<Assignment>(`${key}:position`, `/api/v1/assignments/${encode(current.id)}`, 'PATCH', { row_version: current.row_version, position });
+  if (assignment.position !== position) await send<Assignment>(`${key}:position`, `/api/v1/assignments/${encode(assignment.id)}`, 'PATCH', { row_version: assignment.row_version, position });
   return null;
+}
+/** Puts a person in Final (or takes them out). Entering Final keeps a remembered Main/Backup, else Main when the slot has
+ * none, else Backup; a position given here wins. Final implies the Shortlist. */
+async function patchFinal(send: Send, context: CastingContext, id: string, included: boolean, key: string, position?: 'main' | 'backup') {
+  const row = await freshAssignment(context.workspaceId, id); if (!row) throw new Error('This person is no longer on the slide.');
+  return send<Assignment>(key, `/api/v1/assignments/${encode(row.id)}`, 'PATCH', { row_version: row.row_version, final_included: included, ...(included && position ? { position } : {}) });
 }
 
 async function create(send: Send, context: CastingContext, roleId: string, slotId: string, poolId: string, key: string, shortlist: boolean, override = false) {
@@ -56,7 +57,7 @@ async function removeById(send: Send, context: CastingContext, id: string, key: 
   const row = await freshAssignment(context.workspaceId, id); if (!row) return;
   await send(`${key}:remove`, `/api/v1/assignments/${encode(id)}/remove`, 'POST', { row_version: row.row_version });
 }
-/** Recreates a removed assignment as it was: same slot, position, Shortlist choice, notes and slide wording. */
+/** Recreates a removed assignment as it was: same slot, lanes, Main/Backup, notes and slide wording. */
 async function restore(send: Send, context: CastingContext, roleId: string, was: Assignment, key: string) {
   // Undo puts back exactly what was there before, so it does not re-check the role requirements.
   const row = await create(send, context, roleId, was.slot_id, was.workspace_candidate_id, key, was.shortlist_included, true);
@@ -66,15 +67,16 @@ async function restore(send: Send, context: CastingContext, roleId: string, was:
   if (was.slide_wording && Object.keys(was.slide_wording).length) extras.slide_wording = was.slide_wording;
   let current = row;
   if (Object.keys(extras).length) current = await send<Assignment>(`${key}:extras`, `/api/v1/assignments/${encode(row.id)}`, 'PATCH', { row_version: row.row_version, ...extras });
-  if (was.position !== 'option') await place(send, context, roleId, current, was.position, key);
+  if (was.final_included) current = await patchFinal(send, context, current.id, true, `${key}:final`, was.position === 'option' ? undefined : was.position);
   return current;
 }
 
 export function addPerson(context: CastingContext, roleId: string, slotId: string, poolId: string, position: Position, name: string, slotLabel: string, override = false): Command {
   return { label: `Add ${name}`, done: `${name} added to ${slotLabel} as ${position === 'main' ? 'Main' : position === 'option' ? 'Option' : 'Backup'}${override ? ' (does not fit the requirements)' : ''}.`, run: async send => {
-    // Added in Selection or Final, the person is picked straight away so they show in that lane.
+    // Added in the Shortlist or Final, the person is picked straight away so they show in that lane; in Final they get
+    // the chosen Main/Backup (Option there means: let the slot decide).
     const row = await create(send, context, roleId, slotId, poolId, 'add', laneAddsPicked(context.output), override);
-    if (position !== 'option') await place(send, context, roleId, row, position, 'add');
+    if (context.output === 'final') await patchFinal(send, context, row.id, true, 'add:final', position === 'option' ? undefined : position);
     return { label: `Remove ${name} again`, run: async inner => { await removeById(inner, context, row.id, 'undo-add'); } };
   } };
 }
@@ -86,9 +88,10 @@ export function removePerson(context: CastingContext, roleId: string, was: Assig
   } };
 }
 
-export function setPosition(context: CastingContext, roleId: string, was: Assignment, position: Position, name: string): Command {
-  const word = position === 'main' ? 'Main' : position === 'option' ? 'Option' : 'Backup';
-  return { label: `Make ${name} ${word}`, done: position === 'main' ? `${name} is now Main. Any previous Main moved to Backup.` : `${name} is now ${word}.`, run: async send => {
+/** Main or Backup, in Final only. A slot may have several Mains; making someone Main never moves anyone else. */
+export function setPosition(context: CastingContext, roleId: string, was: Assignment, position: 'main' | 'backup', name: string): Command {
+  const word = position === 'main' ? 'Main' : 'Backup';
+  return { label: `Make ${name} ${word}`, done: `${name} is now ${word}.`, run: async send => {
     const row = (await freshAssignment(context.workspaceId, was.id)) ?? was;
     const undo = await place(send, context, roleId, row, position, 'position');
     if (undo) return { label: 'Undo Main change', run: async inner => { await inner(`undo-main:${undo.undo_event_id}`, `/api/v1/slots/${encode(undo.slot_id)}/main/undo`, 'POST', undo); } };
@@ -101,21 +104,62 @@ export function setShortlist(context: CastingContext, was: Assignment, included:
     const row = await freshAssignment(context.workspaceId, was.id); if (!row) throw new Error('This person is no longer on the slide.');
     await send(key, `/api/v1/assignments/${encode(row.id)}`, 'PATCH', { row_version: row.row_version, shortlist_included: value });
   };
-  // `shortlist_included` is the historical name of the Selection pick (m39).
-  return { label: included ? `Pick ${name} for the Selection` : `Remove ${name} from the Selection`, done: included ? `${name} is in the Selection.` : `${name} is out of the Selection. They stay on the Shortlist.`,
-    run: async send => { await toggle(included, 'shortlist')(send); return { run: toggle(!included, 'undo-shortlist') }; } };
+  // `shortlist_included` is the historical name of the pick: the Shortlist lane since m69d. Leaving the Shortlist
+  // also leaves Final (the server does it); the undo puts Final back too.
+  const final = was.final_included && !included;
+  return { label: included ? `Add ${name} to the Shortlist` : `Remove ${name} from the Shortlist`,
+    done: included ? `${name} is on the Shortlist.` : `${name} is off the Shortlist${final ? ' and out of Final' : ''}. They stay in the Selection.`,
+    run: async send => {
+      await toggle(included, 'shortlist')(send);
+      return { run: async inner => { await toggle(!included, 'undo-shortlist')(inner); if (final) await patchFinal(inner, context, was.id, true, 'undo-final', was.position === 'option' ? undefined : was.position); } };
+    } };
 }
 
-/** Selection or Final: brings someone already on the slot into the lane — picks them for the Selection and, for Final,
- * makes them Main or Backup. One step to undo. */
-export function bringIntoLane(context: CastingContext, roleId: string, was: Assignment, position: 'main' | 'backup' | null, name: string): Command {
+/** Puts a person in Final or takes them out (they stay on the Shortlist). */
+export function setFinal(context: CastingContext, was: Assignment, included: boolean, name: string, position?: 'main' | 'backup'): Command {
+  return { label: included ? `Push ${name} to Final` : `Remove ${name} from Final`, done: included ? `${name} is in Final.` : `${name} is out of Final. They stay on the Shortlist.`,
+    run: async send => {
+      await patchFinal(send, context, was.id, included, included ? 'final' : 'unfinal', position);
+      return { run: async inner => { await patchFinal(inner, context, was.id, !included, 'undo-final', !included && was.position !== 'option' ? was.position : undefined); } };
+    } };
+}
+
+/** The star moves a person one lane up from the lane being viewed (owner 2026-12-07): in the Selection lane it adds
+ * them to the Shortlist, in the Shortlist lane it pushes them to Final. A filled star takes them back down. Final has no star. */
+type StarRow = Pick<Assignment, 'shortlist_included' | 'final_included'>;
+export const hasStar = (lane: CastingContext['output']) => lane !== 'final';
+export function starred(lane: CastingContext['output'], row: StarRow): boolean { return lane === 'shortlist' ? row.shortlist_included : row.final_included; }
+export function starLabel(lane: CastingContext['output'], row: StarRow): string {
+  if (lane === 'shortlist') return row.shortlist_included ? 'On the Shortlist · click to remove' : 'Add to Shortlist';
+  return row.final_included ? 'In Final · click to remove' : 'Push to Final';
+}
+export function star(context: CastingContext, was: Assignment, name: string): Command | null {
+  if (context.output === 'final') return null;
+  return context.output === 'shortlist' ? setShortlist(context, was, !was.shortlist_included, name) : setFinal(context, was, !was.final_included, name);
+}
+/** The star on several selected people: everyone not yet starred moves one lane up, in one step to undo. */
+export function starMany(context: CastingContext, rows: readonly { assignment: Assignment; name: string }[]): Command | null {
+  if (context.output === 'final') return null;
+  const steps = rows.filter(row => !starred(context.output, row.assignment)).map(row => star(context, row.assignment, row.name)).filter((step): step is Command => !!step);
+  if (!steps.length) return null;
+  const where = context.output === 'shortlist' ? 'the Shortlist' : 'Final';
+  return { label: `${context.output === 'shortlist' ? 'Add' : 'Push'} ${steps.length} ${steps.length === 1 ? 'person' : 'people'} to ${where}`, done: `${steps.length} moved to ${where}.`, run: async send => {
+    const undos: Undo[] = [];
+    for (const step of steps) { const undo = await step.run(send); if (undo) undos.push(undo); }
+    return { run: async inner => { for (const undo of undos.reverse()) await undo.run(inner); } };
+  } };
+}
+
+/** Shortlist or Final: brings someone already on the slot into the lane — picks them for the Shortlist and, for Final,
+ * pushes them to Final (with a Main/Backup when given). One step to undo. */
+export function bringIntoLane(context: CastingContext, _roleId: string, was: Assignment, position: 'main' | 'backup' | null, name: string, lane: 'selection' | 'final' = position ? 'final' : 'selection'): Command {
   const pick = !was.shortlist_included ? setShortlist(context, was, true, name) : null;
-  const place = position && was.position !== position ? setPosition(context, roleId, was, position, name) : null;
-  return { label: position ? `Add ${name} to Final` : `Pick ${name} for the Selection`, done: position ? `${name} is in Final as ${position === 'main' ? 'Main' : 'Backup'}.` : `${name} is in the Selection.`,
+  const final = lane === 'final' && !was.final_included ? setFinal(context, was, true, name, position ?? undefined) : null;
+  return { label: lane === 'final' ? `Push ${name} to Final` : `Add ${name} to the Shortlist`, done: lane === 'final' ? `${name} is in Final.` : `${name} is on the Shortlist.`,
     run: async send => {
       const undos: Undo[] = [];
       if (pick) { const undo = await pick.run(send); if (undo) undos.push(undo); }
-      if (place) { const undo = await place.run(send); if (undo) undos.push(undo); }
+      if (final) { const undo = await final.run(send); if (undo) undos.push(undo); }
       return { run: async inner => { for (const undo of undos.reverse()) await undo.run(inner); } };
     } };
 }
@@ -129,13 +173,12 @@ export function reorderSlot(context: CastingContext, slotId: string, before: str
   return { label: 'Order on the slide', done: 'Order saved.', run: async send => { await write(after, 'order')(send); return { run: write(before, 'undo-order') }; } };
 }
 
-/** Moves a person to another slot: added there first (same Shortlist choice, as Option unless the target has no Main
- * and they were Main), then removed here. If the second step fails, both states are reported and Retry finishes it. */
+/** Moves a person to another slot: added there first (same lanes and Main/Backup), then removed here. If the second step fails, both states are reported and Retry finishes it. */
 export function movePerson(context: CastingContext, from: { roleId: string; assignment: Assignment; slotLabel: string }, to: { roleId: string; slotId: string; slotLabel: string; keepHere?: boolean; override?: boolean }, name: string): Command {
   const copy = Boolean(to.keepHere);
   return { label: copy ? `Also add ${name} to ${to.slotLabel}` : `Move ${name} to ${to.slotLabel}`, done: copy ? `${name} is also on ${to.slotLabel}.` : `${name} moved to ${to.slotLabel}.`, run: async send => {
     const added = await create(send, context, to.roleId, to.slotId, from.assignment.workspace_candidate_id, 'move', from.assignment.shortlist_included, Boolean(to.override));
-    if (from.assignment.position === 'backup') await place(send, context, to.roleId, added, 'backup', 'move');
+    if (from.assignment.final_included) await patchFinal(send, context, added.id, true, 'move:final', from.assignment.position === 'option' ? undefined : from.assignment.position);
     if (!copy) {
       try { await removeById(send, context, from.assignment.id, 'move'); }
       catch (reason) { throw new Error(`${name} was added to ${to.slotLabel} but is still on ${from.slotLabel}. Retry to finish the move. ${reason instanceof Error ? reason.message : ''}`.trim(), { cause: reason }); }

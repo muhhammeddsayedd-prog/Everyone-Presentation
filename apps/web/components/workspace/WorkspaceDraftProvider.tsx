@@ -80,7 +80,7 @@ interface Props {
   project: { name: string; client_name: string | null }; workspace: Workspace; children: ReactNode;
   /** Set to this draft's refresh, so saves made outside the panel (header, project, branding) re-read the draft. */
   refreshRef?: MutableRefObject<(() => void) | null>;
-  /** The lane shown (Shortlist, Selection or Final); defaults to the user's last lane. */
+  /** The lane shown (Selection, Shortlist or Final); defaults to the user's last lane. */
   output?: CastingOutput;
 }
 /** Loads the saved records a working draft is projected from and keeps unsaved panel edits beside them.

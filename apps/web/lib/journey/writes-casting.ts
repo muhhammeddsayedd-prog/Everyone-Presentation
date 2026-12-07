@@ -1,18 +1,19 @@
-import { invalid, isLane, listAll, listUnpaged, type JourneyContext, type Lane, type NextAction } from './context';
+import { invalid, laneCounts, laneLine, listAll, listUnpaged, parseLane, type JourneyContext, type Lane, type LaneCounts, type NextAction } from './context';
 import { object, requireKey, stepKey } from './writes-common';
 import { castSlotOnce, laneOf } from './cast-bulk';
 
 interface PoolRow { id: string; candidate_id: string; row_version: number }
 interface Slot { id: string; role_id: string; label: string; row_version: number; archived: boolean }
-interface Assignment { id: string; slot_id: string; workspace_candidate_id: string; position: 'main' | 'backup' | 'option'; shortlist_included: boolean; row_version: number }
-interface Summary { assignment_count: { shortlist: number; selection: number; final: number | null } }
+interface Assignment { id: string; slot_id: string; workspace_candidate_id: string; position: 'main' | 'backup' | 'option'; shortlist_included: boolean; final_included: boolean; row_version: number }
+interface Summary { assignment_count: LaneCounts }
 type Position = Assignment['position'];
 interface Placement { index: number; candidate_id?: string; workspace_candidate_id?: string; slot_id?: string; role_id?: string; lane?: Lane; position?: Position; override?: boolean }
 interface SlotGroup { slot_id: string; role_id?: string; people: { key: string; entry: Record<string, unknown>; moves: number[] }[]; removes: { assignment_id: string; move: number }[] }
 
 /**
  * Casting moves, the server-side form of the slide editor's place/move/bring-into-lane steps:
- * put a person in a role or slot, in a lane (Shortlist ⊇ Selection ⊇ Final), as Main, Backup or Option, or take them out.
+ * put a person in a role or slot, in a lane (pool = Selection ⊇ picked = Shortlist ⊇ final), as Main or Backup (only in Final), or take them out.
+ * A slot may have any number of Mains (m69d); nobody is moved to Backup.
  * Since cycle 14 the batch reads the presentation once, groups the moves by slot and writes each slot with one
  * cast_slot_bulk call (one transaction per slot) instead of 6-12 single operations per move.
  */
@@ -23,10 +24,11 @@ export async function castPeople(ctx: JourneyContext, workspaceId: string, body:
   // Every move is checked before anything is read or written.
   const plans = moves.map((move, index): Placement | { index: number; remove: string } => {
     if (move.remove === true) return { index, remove: typeof move.assignment_id === 'string' ? move.assignment_id : invalid(`moves[${index}]: remove needs assignment_id.`) };
-    const lane: Lane | undefined = move.lane === undefined ? undefined : isLane(move.lane) ? move.lane : invalid(`moves[${index}].lane is shortlist, selection or final.`);
+    const lane: Lane | undefined = move.lane === undefined ? undefined : parseLane(move.lane, `moves[${index}].lane`);
     const position = move.position === undefined ? undefined : ['main', 'backup', 'option'].includes(move.position as string) ? move.position as Position : invalid(`moves[${index}].position is main, backup or option.`);
-    // Final holds only the picked Main and Backup of each slot: an Option there would silently stay out of Final.
-    if (lane === 'final' && position === 'option') invalid(`moves[${index}]: Final holds only Main and Backup. Use lane selection for an Option, or position main or backup.`);
+    // Final holds only Main and Backup; Main and Backup exist only in Final (m69d).
+    if (lane === 'final' && position === 'option') invalid(`moves[${index}]: Final holds only Main and Backup. Use lane picked to keep them on the Shortlist, or position main or backup.`);
+    if (lane === 'shortlist' && (position === 'main' || position === 'backup')) invalid(`moves[${index}]: Main and Backup are only in Final. Use lane final.`);
     if (typeof move.workspace_candidate_id !== 'string' && typeof move.candidate_id !== 'string') invalid(`moves[${index}] needs candidate_id or workspace_candidate_id.`);
     if (typeof move.slot_id !== 'string' && typeof move.role_id !== 'string') invalid(`moves[${index}] needs role_id or slot_id.`);
     return { index, lane, position, override: move.override_requirements === true,
@@ -43,7 +45,8 @@ export async function castPeople(ctx: JourneyContext, workspaceId: string, body:
     Promise.all(roleIds.map(async roleId => [roleId, (await listAll<Slot>(ctx.call, 'list_slots', { role_id: roleId })).filter(row => !row.archived)] as const))]);
   const slotsOf = new Map(roleSlots);
   const poolOf = new Map(pool.map(row => [row.candidate_id, row.id]));
-  const placed = assignments.map(row => ({ slot_id: row.slot_id, person: row.workspace_candidate_id, position: row.position }));
+  // Only Mains in Final count (m69d: a kept Main outside Final is hidden).
+  const placed = assignments.map(row => ({ slot_id: row.slot_id, person: row.workspace_candidate_id, position: row.final_included ? row.position : 'option' }));
   const groups = new Map<string, SlotGroup>();
   const group = (slotId: string) => { let found = groups.get(slotId); if (!found) groups.set(slotId, found = { slot_id: slotId, people: [], removes: [] }); return found; };
   for (const plan of plans) {
@@ -63,8 +66,7 @@ export async function castPeople(ctx: JourneyContext, workspaceId: string, body:
         ?? (plan.position === 'main' ? slots.find(withoutMain) : slots.find(empty) ?? slots.find(withoutMain)) ?? slots[0];
       slotId = chosen?.id ?? invalid(`moves[${plan.index}]: no active slot found; raise the role's headcount with adjust_roles first.`);
     }
-    // Keep the local picture current, so later moves choose as if the earlier ones were already applied.
-    if (plan.position === 'main') for (const item of placed) if (item.slot_id === slotId && item.position === 'main' && item.person !== person) item.position = 'backup';
+    // Keep the local picture current, so later moves choose as if the earlier ones were already applied (several Mains may share a slot).
     const here = placed.find(item => item.slot_id === slotId && item.person === person);
     if (here) here.position = plan.position ?? here.position; else placed.push({ slot_id: slotId, person, position: plan.position ?? (plan.lane === 'final' ? 'backup' : 'option') });
     // One entry per person per slot: later moves for the same person add to (and override) the earlier ones.
@@ -76,11 +78,7 @@ export async function castPeople(ctx: JourneyContext, workspaceId: string, body:
     let entry = target.people.find(item => item.key === person);
     if (!entry) target.people.push(entry = { key: person, entry: plan.workspace_candidate_id ? { workspace_candidate_id: plan.workspace_candidate_id } : { candidate_id: plan.candidate_id }, moves: [] });
     if (plan.lane) entry.entry.lane = plan.lane;
-    if (plan.position) {
-      // A new Main replaces an earlier Main of this batch in the same slot, who becomes Backup (as the slot's Main rule does).
-      if (plan.position === 'main') for (const other of target.people) if (other !== entry && other.entry.position === 'main') other.entry.position = 'backup';
-      entry.entry.position = plan.position;
-    }
+    if (plan.position) entry.entry.position = plan.position;
     if (plan.override) entry.entry.override_requirements = true;
     entry.moves.push(plan.index);
   }
@@ -106,16 +104,16 @@ export async function castPeople(ctx: JourneyContext, workspaceId: string, body:
       const row = result.people.find(entry => entry.index === index);
       const assignment = result.assignments.find(entry => entry.id === row?.assignment_id);
       for (const move of item.moves) results.push({ move, status: 'placed', assignment_id: row?.assignment_id ?? null, slot_id: result.slot.id, slot: result.slot.label,
-        lane: assignment ? laneOf(assignment) : null, position: assignment?.position ?? null });
+        already_on_slide: row ? row.outcome !== 'created' : null, lane: assignment ? laneOf(assignment) : null, position: assignment?.final_included ? assignment.position : null });
     }
     for (const removal of target.removes) results.push({ move: removal.move, status: 'removed', assignment_id: removal.assignment_id });
   }
   results.sort((a, b) => (a.move as number) - (b.move as number));
   const summary = (await ctx.call<Summary>('get_workspace_summary', { workspace_id: workspaceId })).data;
   const done = results.filter(row => row.status !== 'needs_confirmation').length;
-  const next_actions: NextAction[] = [{ tool: 'contact_sheet', arguments: { workspace_id: workspaceId, lane: 'selection' }, why: 'See the Selection now.' }];
-  return { summary: `${done} of ${moves.length} move${moves.length === 1 ? '' : 's'} applied in ${groups.size} slot${groups.size === 1 ? '' : 's'}. Shortlist ${summary.assignment_count.shortlist}, Selection ${summary.assignment_count.selection}, Final ${summary.assignment_count.final ?? 0}.`,
-    results, lanes: summary.assignment_count, next_actions };
+  const next_actions: NextAction[] = [{ tool: 'contact_sheet', arguments: { workspace_id: workspaceId, lane: 'picked' }, why: 'See the Shortlist now.' }];
+  return { summary: `${done} of ${moves.length} move${moves.length === 1 ? '' : 's'} applied in ${groups.size} slot${groups.size === 1 ? '' : 's'}. ${laneLine(summary.assignment_count)}`,
+    results, lanes: laneCounts(summary.assignment_count), next_actions };
 }
 
 // set_picture lives in ./picture (cycle 14: crop presets and zoom); re-exported so existing imports keep working.

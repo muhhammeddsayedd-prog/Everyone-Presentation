@@ -3847,7 +3847,8 @@ paths:
   /workspaces/{workspace_id}/assignments:
     get:
       operationId: list_assignments
-      summary: List active assignments; Selection is all of these
+      summary: List active assignments of one lane (output_type shortlist = everyone, the Selection lane; selection = picked, the Shortlist lane;
+        final = Final)
       tags:
       - workspaces
       responses:
@@ -3947,7 +3948,8 @@ paths:
       - *id003
     post:
       operationId: create_assignment
-      summary: Assign candidate to slot as Option, optionally explicitly Shortlisted
+      summary: Assign candidate to slot as Option (Selection lane), optionally picked for the Shortlist. A person already on this slide answers
+        ALREADY_ON_SLIDE (409)
       tags:
       - workspaces
       responses:
@@ -4039,7 +4041,7 @@ paths:
   /assignments/{assignment_id}:
     patch:
       operationId: update_assignment
-      summary: Edit Option/Backup, explicit Shortlist and slide wording
+      summary: Edit picked (Shortlist), Final, Main/Backup (only in Final) and slide wording
       tags:
       - assignments
       responses:
@@ -4131,7 +4133,7 @@ paths:
   /slots/{slot_id}/main:
     put:
       operationId: set_slot_main
-      summary: Atomically set or clear the one Main in a slot
+      summary: Make a person in Final a Main (other Mains stay), or turn every Main of the slot into a Backup
       tags:
       - slots
       responses:
@@ -11052,11 +11054,11 @@ paths:
           format: uuid
           pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
       description: Read one consistent current workspace snapshot. Requires workspaces.read and current canonical project access. Counts all active
-        roles, participation and assignments without cursor truncation. Unknown headcount or unresolved role markers count once per role. Selection
-        includes every active Option/Main/Backup assignment; Shortlist is explicit. Open slots have no Selection assignment, including provisional
-        slots. Global library archival retains project participation. Unreviewed uses the Reviewed facts/source fingerprint and is null without
-        cast.read. Ready entries retain every audience series, sorted by series_id; invalid pointers or more than 1000 Ready series fail explicitly.
-        review_issue_count is always null. No mutation or provider call.
+        roles, participation and assignments without cursor truncation. Unknown headcount or unresolved role markers count once per role. The
+        Selection lane holds every active assignment; the Shortlist lane is the picked ones and Final the final_included ones. Open slots have
+        no assignment, including provisional slots. Global library archival retains project participation. Unreviewed uses the Reviewed facts/source
+        fingerprint and is null without cast.read. Ready entries retain every audience series, sorted by series_id; invalid pointers or more than
+        1000 Ready series fail explicitly. review_issue_count is always null. No mutation or provider call.
   /versions/{version_id}/feedback/summary:
     get:
       operationId: get_feedback_summary
@@ -11945,8 +11947,8 @@ paths:
       operationId: list_scenes
       summary: List active scenes with their role occurrences, in order
       description: Active scenes ordered by sort_order; each includes its role occurrences. Pages use the last scene id as cursor. A role is the
-        canonical character; all occurrences of a role share its slots, Main/Option/Backup and shortlist. To cast a separate person (for example
-        a younger Father), create a new role with create_role. Every scene change marks the draft as having unpublished changes.
+        canonical character; all occurrences of a role share its slots, lanes and Main/Backup. To cast a separate person (for example a younger
+        Father), create a new role with create_role. Every scene change marks the draft as having unpublished changes.
       tags:
       - scenes
       responses:
@@ -12048,8 +12050,8 @@ paths:
       operationId: create_scene
       summary: Create a confirmed scene at the end of the scene order
       description: Creates a confirmed scene appended last. Link roles to it with link_scene_occurrence. A role is the canonical character; all
-        occurrences of a role share its slots, Main/Option/Backup and shortlist. To cast a separate person (for example a younger Father), create
-        a new role with create_role. Every scene change marks the draft as having unpublished changes.
+        occurrences of a role share its slots, lanes and Main/Backup. To cast a separate person (for example a younger Father), create a new role
+        with create_role. Every scene change marks the draft as having unpublished changes.
       tags:
       - scenes
       responses:
@@ -12143,8 +12145,8 @@ paths:
       operationId: update_scene
       summary: Correct scene number, title, sequence, setting, notes or requirements
       description: Revision-fenced partial update of the scene record; source_refs and status are read-only here. A role is the canonical character;
-        all occurrences of a role share its slots, Main/Option/Backup and shortlist. To cast a separate person (for example a younger Father),
-        create a new role with create_role. Every scene change marks the draft as having unpublished changes.
+        all occurrences of a role share its slots, lanes and Main/Backup. To cast a separate person (for example a younger Father), create a new
+        role with create_role. Every scene change marks the draft as having unpublished changes.
       tags:
       - scenes
       responses:
@@ -12238,8 +12240,8 @@ paths:
       operationId: reorder_scenes
       summary: Reorder all active scenes
       description: Supply exactly the full active scene set in its new order with the workspace row_version; returns the new workspace row_version.
-        A role is the canonical character; all occurrences of a role share its slots, Main/Option/Backup and shortlist. To cast a separate person
-        (for example a younger Father), create a new role with create_role. Every scene change marks the draft as having unpublished changes.
+        A role is the canonical character; all occurrences of a role share its slots, lanes and Main/Backup. To cast a separate person (for example
+        a younger Father), create a new role with create_role. Every scene change marks the draft as having unpublished changes.
       tags:
       - scenes
       responses:
@@ -12333,9 +12335,9 @@ paths:
       operationId: archive_scene
       summary: Archive a scene and its occurrences
       description: Archives the scene and its occurrences only. Archiving a scene never touches roles, slots, assignments or candidates; affected_ids
-        lists the scene and archived occurrence ids. A role is the canonical character; all occurrences of a role share its slots, Main/Option/Backup
-        and shortlist. To cast a separate person (for example a younger Father), create a new role with create_role. Every scene change marks
-        the draft as having unpublished changes.
+        lists the scene and archived occurrence ids. A role is the canonical character; all occurrences of a role share its slots, lanes and Main/Backup.
+        To cast a separate person (for example a younger Father), create a new role with create_role. Every scene change marks the draft as having
+        unpublished changes.
       tags:
       - scenes
       responses:
@@ -12430,8 +12432,8 @@ paths:
       summary: Link an existing role to a scene
       description: Links a role to the scene explicitly by role_id (never by name); returns the parent scene. slot_ids [] or omitted = every slot
         of the role. Re-linking a role whose link was removed reactivates it. A role is the canonical character; all occurrences of a role share
-        its slots, Main/Option/Backup and shortlist. To cast a separate person (for example a younger Father), create a new role with create_role.
-        Every scene change marks the draft as having unpublished changes.
+        its slots, lanes and Main/Backup. To cast a separate person (for example a younger Father), create a new role with create_role. Every
+        scene change marks the draft as having unpublished changes.
       tags:
       - scenes
       responses:
@@ -12525,8 +12527,8 @@ paths:
       operationId: update_scene_occurrence
       summary: Change which slots, title, setting or deck placement a scene occurrence shows
       description: Revision-fenced update of one occurrence; returns the parent scene. Casting decisions stay on the role and its slots. A role
-        is the canonical character; all occurrences of a role share its slots, Main/Option/Backup and shortlist. To cast a separate person (for
-        example a younger Father), create a new role with create_role. Every scene change marks the draft as having unpublished changes.
+        is the canonical character; all occurrences of a role share its slots, lanes and Main/Backup. To cast a separate person (for example a
+        younger Father), create a new role with create_role. Every scene change marks the draft as having unpublished changes.
       tags:
       - scenes
       responses:
@@ -12620,8 +12622,8 @@ paths:
       operationId: unlink_scene_occurrence
       summary: Remove a role from a scene
       description: Removes the occurrence and returns the parent scene; the role, its slots and assignments are unchanged. A role is the canonical
-        character; all occurrences of a role share its slots, Main/Option/Backup and shortlist. To cast a separate person (for example a younger
-        Father), create a new role with create_role. Every scene change marks the draft as having unpublished changes.
+        character; all occurrences of a role share its slots, lanes and Main/Backup. To cast a separate person (for example a younger Father),
+        create a new role with create_role. Every scene change marks the draft as having unpublished changes.
       tags:
       - scenes
       responses:
@@ -12715,8 +12717,8 @@ paths:
       operationId: list_role_occurrences
       summary: List the scenes a role appears in
       description: Every active occurrence of the role in active scene order (at most 500, one page). A role is the canonical character; all occurrences
-        of a role share its slots, Main/Option/Backup and shortlist. To cast a separate person (for example a younger Father), create a new role
-        with create_role. Every scene change marks the draft as having unpublished changes.
+        of a role share its slots, lanes and Main/Backup. To cast a separate person (for example a younger Father), create a new role with create_role.
+        Every scene change marks the draft as having unpublished changes.
       tags:
       - scenes
       responses:
@@ -12811,8 +12813,8 @@ paths:
       description: Scenes and occurrences proposed by specs extraction stay proposed until confirmed or rejected. Omit scene_ids and occurrence_ids
         to confirm every active proposal in the workspace; supply the workspace row_version. A proposed occurrence whose role changed since the
         import (proposal_stale) is never confirmed over that edit; it is returned in skipped_occurrence_ids. A role is the canonical character;
-        all occurrences of a role share its slots, Main/Option/Backup and shortlist. To cast a separate person (for example a younger Father),
-        create a new role with create_role. Every scene change marks the draft as having unpublished changes.
+        all occurrences of a role share its slots, lanes and Main/Backup. To cast a separate person (for example a younger Father), create a new
+        role with create_role. Every scene change marks the draft as having unpublished changes.
       tags:
       - scenes
       responses:
@@ -12909,8 +12911,8 @@ paths:
         also rejects its proposed links; a proposed scene holding a confirmed link is not rejected and is returned in skipped_scene_ids. Rejected
         proposals are kept as reviewed history and a later import does not propose the same scene, or the same role in that scene, again. Omit
         both lists to reject every active proposal; supply the workspace row_version. A role is the canonical character; all occurrences of a
-        role share its slots, Main/Option/Backup and shortlist. To cast a separate person (for example a younger Father), create a new role with
-        create_role. Every scene change marks the draft as having unpublished changes.
+        role share its slots, lanes and Main/Backup. To cast a separate person (for example a younger Father), create a new role with create_role.
+        Every scene change marks the draft as having unpublished changes.
       tags:
       - scenes
       responses:
@@ -13774,7 +13776,7 @@ paths:
       security:
       - InternalBearer: []
       description: What needs the acting user now (failed or waiting jobs, roles needing clarification, people not reviewed, open slots, guest
-        links expiring within 7 days, unresolved guest comments), the pulse counts, the most recently changed workspaces with their Shortlist/Selection/Final
+        links expiring within 7 days, unresolved guest comments), the pulse counts, the most recently changed workspaces with their Selection/Shortlist/Final
         sizes, running processing and active guest links. Composed from the user's existing scoped reads; a source the user cannot read is unavailable
         and its counts are null, never zero.
   /me/onboarding:
@@ -13951,7 +13953,7 @@ paths:
       operationId: list_copies
       summary: List the presentation copies
       description: 'The workspace''s copies: named groups of slot slides that the deck (template 1.4.5+) prints after a Copy title slide. Copies
-        are shared by the Shortlist, Selection and Final lanes; a slot is in at most one copy. Also returns the workspace row_version every copy
+        are shared by the Selection, Shortlist and Final lanes; a slot is in at most one copy. Also returns the workspace row_version every copy
         write needs.'
       tags:
       - copies
@@ -17063,7 +17065,7 @@ paths:
       operationId: set_slides_hidden
       summary: Hide or show slides
       description: Hides (hidden=true) or shows (hidden=false) slides, given as their slot ids. A hidden slide stays in the workspace and the
-        editor, but every review and generated PDF/PPTX leaves it out, in the Shortlist, Selection and Final lanes alike; saved versions keep
+        editor, but every review and generated PDF/PPTX leaves it out, in the Selection, Shortlist and Final lanes alike; saved versions keep
         what they captured. Send the workspace row_version; the draft gets unpublished changes.
       tags:
       - slides
@@ -18034,11 +18036,11 @@ paths:
         required: true
         schema:
           $ref: '#/components/schemas/Id'
-      description: 'Where a project stands in one read: roles with their slots (slot_id, label, open, Main) and open questions from the brief,
-        people per lane (Shortlist ⊇ Selection ⊇ Final), live client links with feedback counts, and running jobs, plus suggested next steps.
-        Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable false means you may
-        not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled, waiting for
-        input) and failed jobs of the last 24 hours are grouped by kind and reason.'
+      description: 'Where a project stands in one read: roles with their slots (slot_id, label, open, Mains) and open questions from the brief,
+        people per lane (Selection ⊇ Shortlist ⊇ Final; counts keyed pool, picked, final), live client links with feedback counts, and running
+        jobs, plus suggested next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable
+        false means you may not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled,
+        waiting for input) and failed jobs of the last 24 hours are grouped by kind and reason.'
   /workspaces/{workspace_id}/people:
     get:
       operationId: find_people
@@ -18259,8 +18261,8 @@ paths:
             schema:
               $ref: '#/components/schemas/AddPersonInput'
       description: 'Add a person by hand: creates them with the given facts (never invent values), sets profile values and adds them to the presentation.
-        With role_id or slot_id they are also placed there (on the Shortlist) in the same step. If they do not meet the role requirements it answers
-        needs_confirmation.'
+        With role_id or slot_id they are also placed there (in the Selection lane) in the same step. If they do not meet the role requirements
+        it answers needs_confirmation.'
   /cast-people/{candidate_id}:
     get:
       operationId: view_person
@@ -18446,9 +18448,13 @@ paths:
         schema:
           type: string
           enum:
+          - pool
+          - picked
+          - final
           - shortlist
           - selection
-          - final
+          description: 'Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work
+            with their old meaning: shortlist = everyone (pool), selection = picked.'
       - name: role_id
         in: query
         required: false
@@ -18563,9 +18569,13 @@ paths:
         schema:
           type: string
           enum:
+          - pool
+          - picked
+          - final
           - shortlist
           - selection
-          - final
+          description: 'Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work
+            with their old meaning: shortlist = everyone (pool), selection = picked.'
       - name: since
         in: query
         required: false
@@ -18947,11 +18957,13 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CastPeopleInput'
-      description: 'Place people in roles and lanes in one batch (Shortlist ⊇ Selection ⊇ Final). Each move puts a person in a role or, better,
-        a slot (slot ids are in project_status) with a lane and a position: shortlist keeps them on the Shortlist only (it unpicks them from Selection
-        and Final), selection picks them, final picks them as Main or Backup (Option is refused). Main replaces the slot''s Main, who becomes
-        Backup. remove: true with assignment_id takes a casting choice out (ask first). The moves are written slot by slot, one transaction per
-        slot; for a whole role or slot with notes, cast_slot is simpler. Answers the new lane counts.'
+      description: 'Place people in roles and lanes in one batch (Selection ⊇ Shortlist ⊇ Final). Each move puts a person in a role or, better,
+        a slot (slot ids are in project_status) with a lane and a position: pool keeps them in the Selection lane only (it takes them out of the
+        Shortlist and Final), picked puts them on the Shortlist, final puts them in Final as Main or Backup (Option is refused; with no position
+        they become Main when the slot has none, else Backup). A slot may have several Mains; nobody is moved to Backup. A person is on a slide
+        once: someone already on that slide is reported, the rest are still placed. remove: true with assignment_id takes a casting choice out
+        (ask first). The moves are written slot by slot, one transaction per slot; for a whole role or slot with notes, cast_slot is simpler.
+        Answers the new lane counts.'
   /workspaces/{workspace_id}/picture:
     put:
       operationId: set_picture
@@ -19518,10 +19530,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ExportInput'
-      description: Download a lane at any time as PDF, PowerPoint or Keynote (lane defaults to selection, format to pdf). Measures and renders
-        when needed, reuses what is already rendered, and answers a download link to give the person (it opens only for people signed in to Studio
-        who may see the project; for a client use share_with_client). If it says pending, wait_for_job, then call export again with the same arguments
-        and key. Every call is recorded (attempt_id); check_export lists recent attempts and why one stopped.
+      description: Download a lane at any time as PDF, PowerPoint or Keynote (lane defaults to picked, the Shortlist; format to pdf). Measures
+        and renders when needed, reuses what is already rendered, and answers a download link to give the person (it opens only for people signed
+        in to Studio who may see the project; for a client use share_with_client). If it says pending, wait_for_job, then call export again with
+        the same arguments and key. Every call is recorded (attempt_id); check_export lists recent attempts and why one stopped.
   /export-checks:
     get:
       operationId: check_export
@@ -19618,9 +19630,13 @@ paths:
         schema:
           type: string
           enum:
+          - pool
+          - picked
+          - final
           - shortlist
           - selection
-          - final
+          description: 'Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work
+            with their old meaning: shortlist = everyone (pool), selection = picked.'
       - name: pictures
         in: query
         required: false
@@ -19988,9 +20004,9 @@ paths:
             schema:
               $ref: '#/components/schemas/CastSlotBulk'
       description: 'A whole slot in one transaction: up to 50 people with position, lane, order and notes. People not yet in the presentation
-        are added. One Main per slot (a new Main moves the previous one to Backup), one casting choice per person per slot. replace=true or remove_assignment_ids
-        take casting choices out. Role requirements are checked for every new person first; those who do not fit are named and nothing changes.
-        The same Idempotency-Key and body returns the first result.'
+        are added. Any number of Mains per slot (nobody is moved to Backup); Main/Backup put a person in Final. One casting choice per person
+        per slot. replace=true or remove_assignment_ids take casting choices out. Role requirements are checked for every new person first; those
+        who do not fit are named and nothing changes. The same Idempotency-Key and body returns the first result.'
   /workspaces/{workspace_id}/assignment-notes:
     post:
       operationId: set_assignment_notes_bulk
@@ -20178,10 +20194,10 @@ paths:
             schema:
               $ref: '#/components/schemas/CastSlotBulk'
       description: 'Fill or update a whole slot (or a role, whose slot is chosen for you) in ONE call: up to 50 people, each with position (main,
-        backup, option), lane (shortlist, selection, final), order and notes. People not yet in the presentation are added. It all applies or
-        nothing does, and repeating it with the same idempotency_key is safe. Prefer this over cast_people for more than a few people in one role.
-        replace: true takes out everyone in the slot you did not list (ask first). If some people do not fit the role requirements it changes
-        nothing and answers needs_confirmation naming them.'
+        backup, option; main and backup put the person in Final), lane (pool = Selection, picked = Shortlist, final), order and notes. People
+        not yet in the presentation are added. It all applies or nothing does, and repeating it with the same idempotency_key is safe. Prefer
+        this over cast_people for more than a few people in one role. replace: true takes out everyone in the slot you did not list (ask first).
+        If some people do not fit the role requirements it changes nothing and answers needs_confirmation naming them.'
   /workspaces/{workspace_id}/notes:
     post:
       operationId: set_notes
@@ -22125,8 +22141,12 @@ components:
         position:
           $ref: '#/components/schemas/Position'
         shortlist_included:
-          description: Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup
-            assignments.
+          description: 'Picked: in the Shortlist lane (historical column name). Every active assignment is in the Selection lane; Final holds
+            final_included assignments.'
+          type: boolean
+        final_included:
+          description: In the Final lane (m69d). Implies shortlist_included. Main/Backup are shown and set only in Final, and a slot may have
+            any number of Mains. Entering Final keeps a remembered Main/Backup, else Main when the slot has none, else Backup.
           type: boolean
         presentation_notes:
           $ref: '#/components/schemas/NullableText'
@@ -22148,6 +22168,7 @@ components:
       - workspace_candidate_id
       - position
       - shortlist_included
+      - final_included
       - presentation_notes
       - internal_notes
       - slide_wording
@@ -22165,8 +22186,8 @@ components:
         workspace_candidate_id:
           $ref: '#/components/schemas/Id'
         shortlist_included:
-          description: Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup
-            assignments.
+          description: 'Picked: in the Shortlist lane (historical column name). Every active assignment is in the Selection lane; Final holds
+            final_included assignments.'
           type: boolean
           default: false
         presentation_notes:
@@ -22189,10 +22210,16 @@ components:
           type: string
           enum:
           - option
+          - main
           - backup
+          description: Main and Backup are set only in Final (FINAL_REQUIRED otherwise); any number of Mains per slot.
         shortlist_included:
-          description: Picked for the Selection lane (historical name). Shortlist holds every active assignment; Final holds picked Main and Backup
-            assignments.
+          description: 'Picked: in the Shortlist lane (historical column name). Every active assignment is in the Selection lane; Final holds
+            final_included assignments.'
+          type: boolean
+        final_included:
+          description: In the Final lane (m69d). Implies shortlist_included. Main/Backup are shown and set only in Final, and a slot may have
+            any number of Mains. Entering Final keeps a remembered Main/Backup, else Main when the slot has none, else Backup.
           type: boolean
         presentation_notes:
           $ref: '#/components/schemas/NullableText'
@@ -22295,7 +22322,10 @@ components:
           $ref: '#/components/schemas/RowVersion'
         replacement_behavior:
           type: string
-          const: move_previous_to_backup
+          enum:
+          - move_previous_to_backup
+          - keep_other_mains
+          description: 'Historical name: since m69d nobody is moved to Backup and other Mains stay. Either value works.'
       required:
       - assignment_id
       - expected_slot_row_version
@@ -24797,7 +24827,7 @@ components:
             selection: *id039
             shortlist: *id039
             final:
-              description: Picked Main and Backup assignments (Final lane). Null when the database predates the lanes migration (m39).
+              description: final_included assignments (Final lane, m69d). Null when the database predates the lanes migration (m39).
               anyOf:
               - *id039
               - type: 'null'
@@ -25678,7 +25708,7 @@ components:
       - sort_order
       - row_version
       - proposal_stale
-      description: A canonical role (character) appearing in a scene. Every occurrence of one role shares its slots, Main/Option/Backup and shortlist.
+      description: A canonical role (character) appearing in a scene. Every occurrence of one role shares its slots, lanes and Main/Backup.
     Scene:
       type: object
       additionalProperties: false
@@ -31164,9 +31194,13 @@ components:
         lane:
           type: string
           enum:
+          - pool
+          - picked
+          - final
           - shortlist
           - selection
-          - final
+          description: 'Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work
+            with their old meaning: shortlist = everyone (pool), selection = picked.'
         brief_text:
           type: string
           minLength: 1
@@ -31351,9 +31385,13 @@ components:
         lane:
           type: string
           enum:
+          - pool
+          - picked
+          - final
           - shortlist
           - selection
-          - final
+          description: 'Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work
+            with their old meaning: shortlist = everyone (pool), selection = picked.'
         position:
           type: string
           enum:
@@ -31468,9 +31506,13 @@ components:
         lane:
           type: string
           enum:
+          - pool
+          - picked
+          - final
           - shortlist
           - selection
-          - final
+          description: 'Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work
+            with their old meaning: shortlist = everyone (pool), selection = picked.'
         link_id:
           $ref: '#/components/schemas/Id'
         label:
@@ -31567,9 +31609,13 @@ components:
         lane:
           type: string
           enum:
+          - pool
+          - picked
+          - final
           - shortlist
           - selection
-          - final
+          description: 'Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work
+            with their old meaning: shortlist = everyone (pool), selection = picked.'
         format:
           type: string
           enum:
@@ -31748,15 +31794,19 @@ components:
           - option
           - main
           - backup
-          description: At most one main per slot; a new Main moves the previous Main to Backup. Leave out to keep it (new people start as option,
-            or backup in Final).
+          description: main or backup puts the person in Final (any number of Mains; nobody is moved to Backup). Leave out to keep it (new people
+            start as option; entering Final they become Main when the slot has none, else Backup).
         lane:
           type: string
           enum:
+          - pool
+          - picked
+          - final
           - shortlist
           - selection
-          - final
-          description: shortlist only, selection (picked) or final (picked as Main or Backup). Leave out to keep it (new people start on the Shortlist).
+          description: 'pool (the Selection lane only), picked (the Shortlist) or final (Main or Backup). Leave out to keep it (new people start
+            in the Selection lane). Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids
+            still work with their old meaning: shortlist = everyone (pool), selection = picked.'
         sort_order:
           type: integer
           minimum: 0
@@ -31801,10 +31851,13 @@ components:
         lane:
           type: string
           enum:
+          - pool
+          - picked
+          - final
           - shortlist
           - selection
-          - final
-          description: Lane for every listed person who has no lane of their own.
+          description: 'Lane for every listed person who has no lane of their own. Lane: pool = everyone cast (the Selection lane), picked = the
+            Shortlist lane, final = Final. The older ids still work with their old meaning: shortlist = everyone (pool), selection = picked.'
         replace:
           type: boolean
           default: false

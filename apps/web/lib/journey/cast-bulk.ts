@@ -1,5 +1,5 @@
 import { DomainError } from '@eps/domain';
-import { invalid, type JourneyContext, type NextAction } from './context';
+import { invalid, laneCounts, laneLine, type JourneyContext, type LaneCounts, type NextAction } from './context';
 import { object, requireKey, stepKey } from './writes-common';
 
 /**
@@ -9,12 +9,12 @@ import { object, requireKey, stepKey } from './writes-common';
  */
 
 export interface SlotPerson { index: number; candidate_id: string; workspace_candidate_id: string; assignment_id: string; outcome: 'created' | 'updated' | 'unchanged'; added_to_presentation: boolean }
-interface BulkAssignment { id: string; slot_id: string; workspace_candidate_id: string; position: 'main' | 'backup' | 'option'; shortlist_included: boolean; presentation_notes: string | null; internal_notes: string | null; row_version: number }
+interface BulkAssignment { id: string; slot_id: string; workspace_candidate_id: string; position: 'main' | 'backup' | 'option'; shortlist_included: boolean; final_included: boolean; presentation_notes: string | null; internal_notes: string | null; row_version: number }
 export interface SlotResult { slot: { id: string; role_id: string; label: string; row_version: number }; changed: boolean; people: SlotPerson[]; removed_assignment_ids: string[]; demoted_assignment_ids: string[]; assignments: BulkAssignment[] }
-interface Summary { assignment_count: { shortlist: number; selection: number; final: number | null } }
+interface Summary { assignment_count: LaneCounts }
 
-/** The lane a casting choice is in (m39: Shortlist ⊇ Selection ⊇ Final). */
-export const laneOf = (row: { shortlist_included: boolean; position: string }) => !row.shortlist_included ? 'shortlist' : row.position === 'option' ? 'selection' : 'final';
+/** The narrowest lane a casting choice is in, as Claude names it (m69d: pool = Selection ⊇ picked = Shortlist ⊇ final). */
+export const laneOf = (row: { shortlist_included: boolean; final_included: boolean }) => row.final_included ? 'final' : row.shortlist_included ? 'picked' : 'pool';
 
 /** One slot through the bulk operation; a requirements refusal comes back as the indexes of the people who do not fit. */
 export async function castSlotOnce(ctx: JourneyContext, workspaceId: string, body: Record<string, unknown>, key: string):
@@ -28,7 +28,7 @@ export async function castSlotOnce(ctx: JourneyContext, workspaceId: string, bod
   }
 }
 
-const lanesLine = (summary: Summary) => `Shortlist ${summary.assignment_count.shortlist}, Selection ${summary.assignment_count.selection}, Final ${summary.assignment_count.final ?? 0}.`;
+const lanesLine = (summary: Summary) => laneLine(summary.assignment_count);
 
 /** cast_slot: a whole slot (or the role's best slot) with up to 50 people, notes included, in one call. */
 export async function castSlot(ctx: JourneyContext, workspaceId: string, body: Record<string, unknown>, idempotencyKey?: string) {
@@ -48,12 +48,13 @@ export async function castSlot(ctx: JourneyContext, workspaceId: string, body: R
   const summary = (await ctx.call<Summary>('get_workspace_summary', { workspace_id: workspaceId })).data;
   const by = (kind: SlotPerson['outcome']) => result.people.filter(row => row.outcome === kind).length;
   const parts = [by('created') && `${by('created')} placed`, by('updated') && `${by('updated')} updated`, by('unchanged') && `${by('unchanged')} already as asked`,
-    result.removed_assignment_ids.length && `${result.removed_assignment_ids.length} taken out`, result.demoted_assignment_ids.length && `the previous Main moved to Backup`].filter(Boolean);
+    result.removed_assignment_ids.length && `${result.removed_assignment_ids.length} taken out`].filter(Boolean);
   const placed = result.people.map(row => { const a = result.assignments.find(item => item.id === row.assignment_id);
-    return { ...row, position: a?.position ?? null, lane: a ? laneOf(a) : null }; });
+    // Main/Backup only mean something in Final (m69d); a person is on a slide once, so a listed person already there is updated.
+    return { ...row, already_on_slide: row.outcome !== 'created', position: a?.final_included ? a.position : null, lane: a ? laneOf(a) : null }; });
   return { summary: `${result.slot.label}: ${parts.length ? parts.join(', ') : 'nothing to change'}. ${lanesLine(summary)}`, status: 'applied',
     slot: { id: result.slot.id, role_id: result.slot.role_id, label: result.slot.label }, people: placed, removed_assignment_ids: result.removed_assignment_ids,
-    demoted_assignment_ids: result.demoted_assignment_ids, lanes: summary.assignment_count,
+    lanes: laneCounts(summary.assignment_count),
     next_actions: [{ tool: 'contact_sheet', arguments: { workspace_id: workspaceId, role_id: result.slot.role_id }, why: 'See this role now.' }] satisfies NextAction[] };
 }
 

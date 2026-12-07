@@ -43,10 +43,12 @@ export function parseAssignmentCreate(value: unknown): AssignmentCreate {
 }
 export function parseAssignmentPatch(value: unknown): AssignmentPatch {
   const guards = ['ai_suggestion_id', 'expected_series_id', 'expected_input_fingerprint'] as const;
-  const input = object(value, ['row_version', 'position', 'shortlist_included', 'presentation_notes', 'internal_notes', 'slide_wording', ...guards], ['row_version']);
+  const input = object(value, ['row_version', 'position', 'shortlist_included', 'final_included', 'presentation_notes', 'internal_notes', 'slide_wording', ...guards], ['row_version']);
   const result: AssignmentPatch = { row_version: revision(input.row_version) };
-  if (Object.hasOwn(input, 'position')) { if (input.position !== 'option' && input.position !== 'backup') invalid(); result.position = input.position; }
+  if (Object.hasOwn(input, 'position')) result.position = position(input.position);
   if (Object.hasOwn(input, 'shortlist_included')) result.shortlist_included = boolean(input.shortlist_included);
+  if (Object.hasOwn(input, 'final_included')) result.final_included = boolean(input.final_included);
+  if (result.final_included === true && result.shortlist_included === false) invalid();
   for (const key of ['presentation_notes', 'internal_notes'] as const) if (Object.hasOwn(input, key)) result[key] = nullable(input[key]);
   if (Object.hasOwn(input, 'slide_wording')) result.slide_wording = parseSlideWording(input.slide_wording);
   if (guards.some(key => Object.hasOwn(input, key))) {
@@ -59,12 +61,12 @@ export function parseAssignmentPatch(value: unknown): AssignmentPatch {
 }
 export function parseSetSlotMain(value: unknown): SetSlotMain {
   const input = object(value, ['assignment_id', 'expected_slot_row_version', 'replacement_behavior'], ['assignment_id', 'expected_slot_row_version', 'replacement_behavior']);
-  if (input.replacement_behavior !== 'move_previous_to_backup') invalid();
-  return boundedRequest({ assignment_id: input.assignment_id === null ? null : id(input.assignment_id), expected_slot_row_version: revision(input.expected_slot_row_version), replacement_behavior: 'move_previous_to_backup' });
+  if (input.replacement_behavior !== 'move_previous_to_backup' && input.replacement_behavior !== 'keep_other_mains') invalid();
+  return boundedRequest({ assignment_id: input.assignment_id === null ? null : id(input.assignment_id), expected_slot_row_version: revision(input.expected_slot_row_version), replacement_behavior: input.replacement_behavior });
 }
 export function parseMainUndo(value: unknown): MainUndo {
   const input = object(value, ['undo_event_id', 'slot_id', 'expected_slot_row_version', 'restore_assignment_positions'], ['undo_event_id', 'slot_id', 'expected_slot_row_version', 'restore_assignment_positions']);
-  if (!Array.isArray(input.restore_assignment_positions) || input.restore_assignment_positions.length < 1 || input.restore_assignment_positions.length > 2) invalid();
+  if (!Array.isArray(input.restore_assignment_positions) || input.restore_assignment_positions.length < 1 || input.restore_assignment_positions.length > 500) invalid();
   const restore = input.restore_assignment_positions.map(value => { const item = object(value, ['assignment_id', 'position'], ['assignment_id', 'position']); return { assignment_id: id(item.assignment_id), position: position(item.position) }; });
   if (new Set(restore.map(item => item.assignment_id)).size !== restore.length) invalid();
   return boundedRequest({ undo_event_id: id(input.undo_event_id), slot_id: id(input.slot_id), expected_slot_row_version: revision(input.expected_slot_row_version), restore_assignment_positions: restore });
@@ -111,15 +113,17 @@ function assertState(draft: CastingDraft) {
     || draft.roles.some(row => row.workspace_id !== workspace.id)
     || draft.slots.some(row => row.workspace_id !== workspace.id || !draft.roles.some(role => role.id === row.role_id))
     || draft.workspace_candidates.some(row => row.workspace_id !== workspace.id)) stateInvalid();
-  const seen = new Set<string>(); const mains = new Set<string>();
+  const seen = new Set<string>();
   for (const row of draft.assignments) {
     const slot = draft.slots.find(item => item.id === row.slot_id); const pool = draft.workspace_candidates.find(item => item.id === row.workspace_candidate_id);
     if (row.workspace_id !== workspace.id || !slot || !pool || !Number.isSafeInteger(row.row_version) || row.row_version < 1
-      || !Number.isSafeInteger(row.sort_order) || row.sort_order < 0 || !['option', 'main', 'backup'].includes(row.position)) stateInvalid();
+      || !Number.isSafeInteger(row.sort_order) || row.sort_order < 0 || !['option', 'main', 'backup'].includes(row.position)
+      || row.final_included && (!row.shortlist_included || row.position === 'option')) stateInvalid();
     if (!row.archived) {
       if (slot.archived || pool.archived || draft.roles.find(role => role.id === slot.role_id)!.archived) stateInvalid();
-      const key = JSON.stringify([row.slot_id, row.workspace_candidate_id]); if (seen.has(key) || row.position === 'main' && mains.has(row.slot_id)) stateInvalid();
-      seen.add(key); if (row.position === 'main') mains.add(row.slot_id);
+      // Once per slide; m69d: any number of Mains per slot.
+      const key = JSON.stringify([row.slot_id, row.workspace_candidate_id]); if (seen.has(key)) stateInvalid();
+      seen.add(key);
     }
   }
 }
@@ -152,11 +156,11 @@ export function createAssignment(before: CastingDraft, authority: CastingAuthori
   const slot = slotFor(draft, input.slot_id); compare(input.expected_slot_row_version, slot.row_version);
   if (!draft.workspace_candidates.some(row => row.id === input.workspace_candidate_id && !row.archived)) missing();
   const existing = draft.assignments.find(row => !row.archived && row.slot_id === slot.id && row.workspace_candidate_id === input.workspace_candidate_id);
-  if (existing) return transition(before, draft, existing, false);
+  if (existing) throw new DomainError('ALREADY_ON_SLIDE', 'This person is already on this slide.', 409);
   const allocatedId = id(assignmentId); if (draft.assignments.some(row => row.id === allocatedId)) stateInvalid();
   const orders = draft.assignments.filter(row => !row.archived && row.slot_id === slot.id).map(row => row.sort_order);
   const item: Assignment = { id: allocatedId, workspace_id: draft.workspace.id, slot_id: slot.id, workspace_candidate_id: input.workspace_candidate_id,
-    position: 'option', shortlist_included: input.shortlist_included ?? false, presentation_notes: input.presentation_notes ?? null,
+    position: 'option', shortlist_included: input.shortlist_included ?? false, final_included: false, presentation_notes: input.presentation_notes ?? null,
     internal_notes: null, slide_wording: {}, sort_order: orders.length ? next(orders.reduce((maximum, order) => Math.max(maximum, order), 0)) : 0, row_version: 1, archived: false };
   draft.assignments.push(item); slot.row_version = next(slot.row_version); return transition(before, draft, item, true);
 }
@@ -164,25 +168,38 @@ export function updateAssignment(before: CastingDraft, authority: CastingAuthori
   const input = parseAssignmentPatch(value);
   if (input.ai_suggestion_id !== undefined) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Guarded AI apply requires canonical proposal and source validation.', 503);
   const draft = authorized(before, authority, true); const item = activeAssignment(draft, id(assignmentId)); compare(input.row_version, item.row_version);
-  if (input.position !== undefined && item.position === 'main') throw new DomainError('MAIN_OPERATION_REQUIRED', 'Use the slot Main operation to clear or replace its Main.', 409);
   const previous = structuredClone(item);
-  for (const key of ['position', 'shortlist_included', 'presentation_notes', 'internal_notes'] as const) if (Object.hasOwn(input, key)) Object.assign(item, { [key]: input[key] });
+  // m69d: Final implies picked; unpicking leaves Final. Main/Backup are set only in Final; entering Final keeps a
+  // remembered Main/Backup, else Main when the slot has none, else Backup.
+  let final = input.final_included ?? item.final_included; let picked = input.shortlist_included ?? item.shortlist_included;
+  if (input.shortlist_included === false) final = false; if (final) picked = true;
+  if (input.position !== undefined && input.position !== item.position && !final)
+    throw new DomainError('FINAL_REQUIRED', 'Main and Backup are set in Final. Push this person to Final first.', 409);
+  let place = input.position ?? item.position;
+  if (final && !item.final_included && input.position === undefined && item.position === 'option')
+    place = draft.assignments.some(row => row.id !== item.id && !row.archived && row.slot_id === item.slot_id && row.final_included && row.position === 'main') ? 'backup' : 'main';
+  if (final && place === 'option') invalid();
+  Object.assign(item, { position: place, shortlist_included: picked, final_included: final });
+  for (const key of ['presentation_notes', 'internal_notes'] as const) if (Object.hasOwn(input, key)) Object.assign(item, { [key]: input[key] });
   for (const key of slideWordingFields) if (input.slide_wording && Object.hasOwn(input.slide_wording, key)) {
     const wording = input.slide_wording[key]; if (wording === null) delete item.slide_wording[key]; else item.slide_wording[key] = wording;
   }
-  const changed = item.position !== previous.position || item.shortlist_included !== previous.shortlist_included || item.presentation_notes !== previous.presentation_notes
+  const changed = item.position !== previous.position || item.shortlist_included !== previous.shortlist_included || item.final_included !== previous.final_included || item.presentation_notes !== previous.presentation_notes
     || item.internal_notes !== previous.internal_notes || slideWordingFields.some(key => item.slide_wording[key] !== previous.slide_wording[key]);
-  if (changed) { item.row_version = next(item.row_version); if (item.position !== previous.position) { const slot = slotFor(draft, item.slot_id); slot.row_version = next(slot.row_version); } }
+  if (changed) { item.row_version = next(item.row_version); if (item.position !== previous.position || item.final_included !== previous.final_included) { const slot = slotFor(draft, item.slot_id); slot.row_version = next(slot.row_version); } }
   return transition(before, draft, item, changed);
 }
 export function setSlotMain(before: CastingDraft, authority: CastingAuthority, slotId: string, value: unknown, eventId: string): CastingTransition<SetSlotMainResult> {
   const input = parseSetSlotMain(value); const draft = authorized(before, authority, true); const slot = slotFor(draft, id(slotId)); compare(input.expected_slot_row_version, slot.row_version);
-  const old = draft.assignments.find(row => row.slot_id === slot.id && !row.archived && row.position === 'main');
+  // m69d: any number of Mains; nobody is moved to Backup. A null Main makes every Main of the slot a Backup.
   const target = input.assignment_id === null ? null : activeAssignment(draft, input.assignment_id); if (target && target.slot_id !== slot.id) missing();
-  if ((old?.id ?? null) === (target?.id ?? null)) return transition(before, draft, { slot: slotDto(slot), affected_assignments: [], undo: null }, false);
-  const auditId = id(eventId); const changed = [old, target].filter((item): item is Assignment => !!item).sort((a, b) => a.id.localeCompare(b.id));
-  const changes = changed.map(item => ({ assignment_id: item.id, previous_position: item.position, resulting_position: item === target ? 'main' as const : 'backup' as const, resulting_row_version: next(item.row_version) }));
-  if (old) old.position = 'backup'; if (target) target.position = 'main'; for (const item of changed) item.row_version = next(item.row_version);
+  if (target && !target.final_included) throw new DomainError('FINAL_REQUIRED', 'Main and Backup are set in Final. Push this person to Final first.', 409);
+  const changed = (target ? [target].filter(row => row.position !== 'main') : draft.assignments.filter(row => row.slot_id === slot.id && !row.archived && row.position === 'main'))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  if (!changed.length) return transition(before, draft, { slot: slotDto(slot), affected_assignments: [], undo: null }, false);
+  const auditId = id(eventId); const resulting = target ? 'main' as const : 'backup' as const;
+  const changes = changed.map(item => ({ assignment_id: item.id, previous_position: item.position, resulting_position: resulting, resulting_row_version: next(item.row_version) }));
+  for (const item of changed) { item.position = resulting; item.row_version = next(item.row_version); }
   slot.row_version = next(slot.row_version);
   const record: MainUndoRecord = { event_id: auditId, workspace_id: draft.workspace.id, slot_id: slot.id, resulting_slot_row_version: slot.row_version, consumed: false, changes };
   const undo: MainUndo = { undo_event_id: auditId, slot_id: slot.id, expected_slot_row_version: slot.row_version, restore_assignment_positions: changes.map(row => ({ assignment_id: row.assignment_id, position: row.previous_position })) };
@@ -192,7 +209,7 @@ export function undoSlotMain(before: CastingDraft, authority: CastingAuthority, 
   const input = parseMainUndo(value); const draft = authorized(before, authority, true);
   const wrong = (): never => { throw new DomainError('MAIN_UNDO_INVALID', 'This inverse does not match the recorded slot Main change.', 409); };
   if (input.slot_id !== slotId || record.workspace_id !== draft.workspace.id || record.slot_id !== slotId || record.event_id !== input.undo_event_id
-    || record.changes.length < 1 || record.changes.length > 2 || new Set(record.changes.map(row => row.assignment_id)).size !== record.changes.length) wrong();
+    || record.changes.length < 1 || record.changes.length > 500 || new Set(record.changes.map(row => row.assignment_id)).size !== record.changes.length) wrong();
   if (record.consumed) throw new DomainError('MAIN_UNDO_ALREADY_USED', 'This slot Main change was already undone.', 409);
   const slot = slotFor(draft, id(slotId)); compare(input.expected_slot_row_version, slot.row_version); compare(record.resulting_slot_row_version, slot.row_version);
   if (input.restore_assignment_positions.length !== record.changes.length || record.changes.some(row => !input.restore_assignment_positions.some(item => item.assignment_id === row.assignment_id && item.position === row.previous_position))) wrong();

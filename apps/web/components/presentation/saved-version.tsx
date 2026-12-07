@@ -57,7 +57,8 @@ export function isSupported(version: PresentationVersion) {
     || isEditorial(version);
 }
 export const statusLabel = (version: PresentationVersion) => version.status === 'ready' ? 'Ready' : version.status === 'failed' ? 'Generation failed' : version.status === 'rendering' ? 'Rendering' : 'Queued';
-export const outputLabel = (version: PresentationVersion) => laneTitle(version.render_context.cover.output_type);
+/** A saved version keeps the title it printed (m69d renamed the lanes; old versions still read as they were captured). */
+export const outputLabel = (version: PresentationVersion) => version.render_context.cover.title?.trim() || laneTitle(version.render_context.cover.output_type);
 export function slideLabel(slide: VersionSlide, index: number) { return `Slide ${index + 1}: ${slide.kind === 'cover' ? 'Cover' : `${slide.role_label ?? 'Requirements pending'} / ${slide.slot_label ?? 'Pending'}`}`; }
 /** Visible list text is the slide's place (its accessible name); who is on it is the description. */
 export function slidePlace(slide: VersionSlide) { return slide.kind === 'cover' ? 'Cover' : `${slide.role_label ?? 'Requirements pending'} / ${slide.slot_label ?? 'Pending'}`; }

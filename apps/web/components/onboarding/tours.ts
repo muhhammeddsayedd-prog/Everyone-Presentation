@@ -11,7 +11,7 @@ export const TOURS: Record<TourId, Tour> = {
   workspace: { id: 'workspace', title: 'The casting workspace', summary: 'Where a presentation is built, one slide per slot.', where: 'workspace', steps: [
     { title: 'This is your presentation', body: 'A casting workspace is the presentation itself. You work right on the slides; there are no separate forms to fill in.' },
     { target: '[aria-label="Project settings"]', title: 'Project settings', body: 'People & uploads, Brief & sources, and Project & logos open from here: upload videos, read the brief and its roles, and set the logos.' },
-    { target: '.lane-tabs', title: 'Shortlist · Selection · Final', body: 'One cast, three presentations. Shortlist holds everyone placed; Selection is who you picked; Final is the picked Main and Backup.' },
+    { target: '.lane-tabs', title: 'Selection · Shortlist · Final', body: 'One cast, three presentations. Selection holds everyone placed; the star adds people to the Shortlist, and again pushes them to Final, where each is Main or Backup.' },
     { target: '.se-canvas', title: 'Edit on the slide', body: 'Click a person to change their picture or position. + adds people to the slot. Drag a card to move it.' },
     { target: '.se-rail', title: 'Every slide, in print order', body: 'The cover, then one slide per slot. Open slots show as Pending; that is fine. + Role adds a role from the brief.' },
     { target: '.se-bar-tools [aria-label^="Share the"]', title: 'Download and share', body: 'Share holds Download (PDF, PowerPoint or Keynote), the live guest link and guest feedback. A dot means the slides changed since the last download.' },
@@ -22,7 +22,7 @@ export const TOURS: Record<TourId, Tour> = {
     { target: '.se-side', title: 'People in this project', body: 'Everyone added to the project waits here. Drag a person onto the slide to place them.' },
   ] },
   presentation: { id: 'presentation', title: 'Downloading', summary: 'PDF, PowerPoint and Keynote, any time.', where: 'workspace', steps: [
-    { target: '.lane-tabs', title: 'Pick the presentation', body: 'Download each presentation on its own: Shortlist, Selection or Final. The numbers show how many people each one holds.' },
+    { target: '.lane-tabs', title: 'Pick the presentation', body: 'Download each presentation on its own: Selection, Shortlist or Final. The numbers show how many people each one holds.' },
     { target: '.se-bar-tools [aria-label^="Share the"]', title: 'Download', body: 'Download is in Share: choose PDF, PowerPoint or Keynote. The slides are checked first; missing facts show as Not provided, never invented. Text that does not fit is named so you can shorten it.' },
     { target: '.se-bar-tools [aria-label^="Share the"]', title: 'Every download is kept', body: 'Each download keeps a copy that never changes. Downloading again without changes gives the same file.' },
   ] },

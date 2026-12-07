@@ -1,5 +1,5 @@
 import { contactSheet as drawSheet, fitImage, type EncodedImage } from './images';
-import { invalid, isLane, listAll, listUnpaged, mapLimit, optional, personName, type JourneyContext, type Lane, type NextAction } from './context';
+import { invalid, LANE_NAME, listAll, parseLane, listUnpaged, mapLimit, optional, personName, type JourneyContext, type Lane, type NextAction } from './context';
 import { pictureFraming, readFraming, type FramingSource } from './picture';
 
 interface Facts { name: string | null; age_or_range: string | null; stated_gender: string | null; city: string | null; languages: string[];
@@ -13,7 +13,7 @@ interface Photo { id: string; position: number; cover: boolean; asset_id: string
 interface Media { id: string; available_frames: { asset_id: string; timestamp_ms: number }[]; languages?: string[]; selected_frame_asset_ids?: string[] }
 interface PoolRow { id: string; candidate_id: string; portrait_asset_id: string | null; portrait_source: 'frame' | 'photo' | null; media_selection_state: string;
   portrait_crop?: { focal_x: number; focal_y: number; zoom?: number } | null }
-interface Assignment { id: string; slot_id: string; workspace_candidate_id: string; position: string; shortlist_included: boolean }
+interface Assignment { id: string; slot_id: string; workspace_candidate_id: string; position: string; shortlist_included: boolean; final_included: boolean }
 interface Role { id: string; name: string; archived: boolean; cast_filters?: Record<string, unknown> | null }
 interface Slot { id: string; label: string; archived: boolean }
 /** `crop` is the framing the slide uses ({focal_x, focal_y, zoom}); `framing` says where it comes from. Both only for the
@@ -161,7 +161,7 @@ export async function contactSheet(ctx: JourneyContext, input: { workspace_id?: 
     total = entries.length; title = 'People';
   } else {
     if (!input.workspace_id) invalid('A lane or role needs its workspace_id.');
-    const lane: Lane = input.lane === undefined ? 'shortlist' : isLane(input.lane) ? input.lane : invalid('lane is shortlist, selection or final.');
+    const lane: Lane = input.lane === undefined ? 'shortlist' : parseLane(input.lane);
     const [assignments, pool, roles] = await Promise.all([listAll<Assignment>(ctx.call, 'list_assignments', { workspace_id: input.workspace_id, output_type: lane }, 1000),
       listAll<PoolRow>(ctx.call, 'list_workspace_candidates', { workspace_id: input.workspace_id }, 1000),
       listAll<Role>(ctx.call, 'list_roles', { workspace_id: input.workspace_id })]);
@@ -177,10 +177,10 @@ export async function contactSheet(ctx: JourneyContext, input: { workspace_id?: 
       const candidate = poolRow ? (await ctx.call<Candidate>('get_candidate', { candidate_id: poolRow.candidate_id })).data : null;
       const place = slots.get(row.slot_id)!;
       return { title: candidate ? personName(candidate.facts) : 'Not provided', detail: { candidate_id: poolRow?.candidate_id ?? null, assignment_id: row.id,
-        role: place.role.name, role_id: place.role.id, slot: place.slot.label, slot_id: place.slot.id, position: row.position, in_selection: row.shortlist_included },
+        role: place.role.name, role_id: place.role.id, slot: place.slot.label, slot_id: place.slot.id, position: row.final_included ? row.position : null, in_shortlist: row.shortlist_included, in_final: row.final_included },
         picture: poolRow ? await pictureOf(ctx, poolRow.candidate_id, poolRow, framing) : null };
     });
-    title = `${lane[0].toUpperCase()}${lane.slice(1)}${input.role_id ? `: ${chosenRoles[0].name}` : ''}`;
+    title = `${LANE_NAME[lane]}${input.role_id ? `: ${chosenRoles[0].name}` : ''}`;
   }
   if (!entries.length) return { summary: `${title}: nobody to show.`, title, legend: [], shown: 0, total, image: null, next_actions: [] as NextAction[] };
   const numbered: Entry[] = entries.map((entry, index) => ({ ...entry, label: index + 1 }));

@@ -1,10 +1,10 @@
 import { DomainError } from './types.ts';
 import type { Slot } from './specs-types.ts';
-import type { Assignment, AssignmentPosition, CastingOutput } from './casting-types.ts';
+import { laneOutput, type Assignment, type AssignmentPosition, type CastingOutput } from './casting-types.ts';
 
 /**
  * Bulk casting (cycle 14, m66): a whole slot, or notes for many casting choices, in one transaction.
- * The database is authoritative for every rule (one Main per slot, one active choice per person per slot, role
+ * The database is authoritative for every rule (Main/Backup only in Final, one active choice per person per slot, role
  * requirements, revisions, idempotency); these parsers only bound and normalise the request shape.
  */
 export const CAST_SLOT_MAX_PEOPLE = 50;
@@ -47,7 +47,6 @@ function note(value: unknown, path: string): string | null {
 }
 function revision(value: unknown, path: string): number { if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) invalid(`${path} must be a whole number from 1.`); return value; }
 function bounded<T>(value: T): T { if (new TextEncoder().encode(JSON.stringify(value)).byteLength > castingBulkMaximumBytes) invalid('The request is larger than 1 MB.'); return value; }
-const LANES = ['shortlist', 'selection', 'final'];
 const PERSON_FIELDS = ['candidate_id', 'workspace_candidate_id', 'position', 'lane', 'sort_order', 'presentation_notes', 'internal_notes', 'override_requirements', 'row_version'] as const;
 
 export function parseCastSlotBulk(value: unknown): CastSlotBulk {
@@ -58,7 +57,8 @@ export function parseCastSlotBulk(value: unknown): CastSlotBulk {
   if (!result.slot_id && !result.role_id) invalid('Give slot_id or role_id.');
   if (input.expected_slot_row_version !== undefined) result.expected_slot_row_version = revision(input.expected_slot_row_version, 'expected_slot_row_version');
   if (input.replace !== undefined) { if (typeof input.replace !== 'boolean') invalid('replace must be true or false.'); result.replace = input.replace; }
-  if (input.lane !== undefined) { if (!LANES.includes(input.lane as string)) invalid('lane is shortlist, selection or final.'); result.lane = input.lane as CastingOutput; }
+  // Neutral lane ids (pool = everyone/Selection, picked = Shortlist, final); the stored ids keep their old meaning.
+  if (input.lane !== undefined) { const lane = laneOutput(input.lane); if (!lane) invalid('lane is pool (Selection), picked (Shortlist) or final.'); result.lane = lane; }
   const people = input.people ?? [];
   if (!Array.isArray(people) || people.length > CAST_SLOT_MAX_PEOPLE) invalid(`people must be a list of at most ${CAST_SLOT_MAX_PEOPLE} people.`);
   result.people = people.map((entry, index) => {
@@ -66,7 +66,7 @@ export function parseCastSlotBulk(value: unknown): CastSlotBulk {
     if ((row.candidate_id === undefined) === (row.workspace_candidate_id === undefined)) invalid(`${path} needs exactly one of candidate_id or workspace_candidate_id.`);
     const person: CastSlotPerson = row.candidate_id !== undefined ? { candidate_id: id(row.candidate_id, `${path}.candidate_id`) } : { workspace_candidate_id: id(row.workspace_candidate_id, `${path}.workspace_candidate_id`) };
     if (row.position !== undefined) { if (!['option', 'main', 'backup'].includes(row.position as string)) invalid(`${path}.position is option, main or backup.`); person.position = row.position as AssignmentPosition; }
-    if (row.lane !== undefined) { if (!LANES.includes(row.lane as string)) invalid(`${path}.lane is shortlist, selection or final.`); person.lane = row.lane as CastingOutput; }
+    if (row.lane !== undefined) { const lane = laneOutput(row.lane); if (!lane) invalid(`${path}.lane is pool, picked or final.`); person.lane = lane; }
     if (row.sort_order !== undefined) { if (typeof row.sort_order !== 'number' || !Number.isSafeInteger(row.sort_order) || row.sort_order < 0) invalid(`${path}.sort_order must be a whole number from 0.`); person.sort_order = row.sort_order; }
     for (const key of ['presentation_notes', 'internal_notes'] as const) if (Object.hasOwn(row, key)) person[key] = note(row[key], `${path}.${key}`);
     if (row.override_requirements !== undefined) { if (typeof row.override_requirements !== 'boolean') invalid(`${path}.override_requirements must be true or false.`); person.override_requirements = row.override_requirements; }
@@ -78,8 +78,9 @@ export function parseCastSlotBulk(value: unknown): CastSlotBulk {
     result.remove_assignment_ids = input.remove_assignment_ids.map((item, index) => id(item, `remove_assignment_ids[${index}]`));
   }
   if (!result.people.length && !result.remove_assignment_ids?.length && result.replace !== true) invalid('Send at least one person (or remove_assignment_ids, or replace=true to empty the slot).');
-  const mains = result.people.flatMap((person, index) => person.position === 'main' ? [index] : []);
-  if (mains.length > 1) invalid(`A slot has at most one Main: people[${mains[0]}] and people[${mains[1]}] are both main. Make one of them backup or option.`);
+  // m69d: any number of Mains per slot; Main/Backup put the person in Final, so the everyone lane cannot hold them.
+  const lost = result.people.findIndex(person => (person.lane ?? result.lane) === 'shortlist' && (person.position === 'main' || person.position === 'backup'));
+  if (lost >= 0) invalid(`people[${lost}]: Main and Backup are only in Final. Use lane final.`);
   return bounded(result);
 }
 

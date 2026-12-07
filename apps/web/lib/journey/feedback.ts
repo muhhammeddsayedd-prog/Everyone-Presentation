@@ -1,5 +1,5 @@
 import type { PresentationSeries } from '@eps/domain';
-import { invalid, isLane, LANES, listAll, mapLimit, personName, type JourneyContext, type Lane, type NextAction } from './context';
+import { invalid, isLane, laneId, LANES, listAll, parseLane, mapLimit, personName, type JourneyContext, type Lane, type NextAction } from './context';
 
 interface Comment { id: string; assignment_id: string; parent_comment_id: string | null; author_display_name: string; company: string | null; from_team: boolean;
   visibility: string; link_label: string | null; body: string; resolved: boolean; created_at: string; from_earlier_snapshot: boolean }
@@ -10,7 +10,7 @@ interface PoolRow { id: string; candidate_id: string }
 
 /** Client feedback on a lane's live links in one read: per person likes, dislikes, comments, availability and staff picks. */
 export async function reviewDigest(ctx: JourneyContext, input: { workspace_id: string; lane?: string; since?: string }) {
-  const lanes: Lane[] = input.lane === undefined ? [...LANES] : isLane(input.lane) ? [input.lane] : invalid('lane is shortlist, selection or final.');
+  const lanes: Lane[] = input.lane === undefined ? [...LANES] : [parseLane(input.lane)];
   const since = input.since ? Date.parse(input.since) : null;
   if (input.since && !Number.isFinite(since)) invalid('since must be a date-time.');
   const series = (await listAll<PresentationSeries>(ctx.call, 'list_presentation_series', { workspace_id: input.workspace_id }))
@@ -42,7 +42,7 @@ export async function reviewDigest(ctx: JourneyContext, input: { workspace_id: s
       if (!value) { const candidate = candidateOf.get(assignmentId) ?? null;
         value = { assignment_id: assignmentId, candidate_id: candidate, name: candidate ? names.get(candidate) ?? 'Not provided' : 'No longer cast', lanes: new Set(), likes: 0, dislikes: 0,
           unresolved: 0, availability: [], staff_picks: [], comments: [] }; byPerson.set(assignmentId, value); }
-      value.lanes.add(lane); return value;
+      value.lanes.add(isLane(lane) ? laneId(lane) : lane); return value;
     };
     for (const row of page.people) {
       const value = entry(row.assignment_id); value.likes += row.likes; value.dislikes += row.dislikes; value.unresolved += row.unresolved_count;
@@ -69,6 +69,6 @@ export async function reviewDigest(ctx: JourneyContext, input: { workspace_id: s
   return { summary: series.length ? `${people.length} ${people.length === 1 ? 'person has' : 'people have'} feedback: ${totals.likes} likes, ${totals.dislikes} dislikes, ${totals.comments} comments (${totals.unresolved} unresolved).`
       + (since === null ? '' : ' Only comments are limited to the given date-time; likes, dislikes, availability and picks are totals.')
       : 'No presentation has been shared for this lane yet.',
-    lanes, series_ids: series.map(row => row.id), lane_series: series.map(row => ({ lane: row.output_type, series_id: row.id })),
+    lanes: lanes.map(laneId), series_ids: series.map(row => row.id), lane_series: series.map(row => ({ lane: isLane(row.output_type) ? laneId(row.output_type) : row.output_type, series_id: row.id })),
     since_applies_to: since === null ? null : 'comments', totals, people: people.slice(0, 60), more_people: Math.max(0, people.length - 60), next_actions };
 }

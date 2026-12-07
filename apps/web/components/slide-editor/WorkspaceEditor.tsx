@@ -47,7 +47,7 @@ interface Props {
 }
 
 /** The presentation workspace (owner decisions 2026-12-02 and 2026-12-04): no steps and no header band. Only the
- * breadcrumb sits above the editor. The slide bar holds the three presentations (Shortlist, Selection, Final) in its
+ * breadcrumb sits above the editor. The slide bar holds the three presentations (Selection, Shortlist, Final) in its
  * centre and two menus at its end: Project settings (people and uploads, brief and sources, project and logos) and
  * Share (version, Generate, Download, review link, guest feedback). Everything else is done on the slides. */
 export function WorkspaceEditor(props: Props) {
@@ -121,7 +121,7 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
 
   // The header band is gone (owner 2026-12-04): only the breadcrumb stays above the editor.
   const top = <FramePortal slot="top">{header}</FramePortal>;
-  // Shortlist · Selection · Final, centred in the slide bar.
+  // Selection · Shortlist · Final, centred in the slide bar.
   const lanes = <nav className="segmented lane-tabs se-lanes" aria-label="Presentations"><SegmentIndicator />
     {LANES.map(item => <Link key={item} href={`${base}/${item}`} className="lane-tab" aria-current={item === lane ? 'page' : undefined} title={LANE_HINT[item]} onClick={event => {
       // Same page, another presentation: switch at once (Next.js keeps usePathname in step with pushState).
@@ -231,7 +231,7 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
 }
 
 /** People per lane, from the saved assignments the slides are drawn from (active slots and roles only). */
-function laneCounts(assignments: readonly { archived: boolean; shortlist_included: boolean; position: 'main' | 'option' | 'backup' }[]): Record<Lane, number> | null {
+function laneCounts(assignments: readonly { archived: boolean; shortlist_included: boolean; final_included: boolean }[]): Record<Lane, number> | null {
   if (!assignments) return null;
   const active = assignments.filter(row => !row.archived);
   return { shortlist: active.length, selection: active.filter(row => inCastingOutput('selection', row)).length, final: active.filter(row => inCastingOutput('final', row)).length };

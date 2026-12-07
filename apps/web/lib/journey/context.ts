@@ -1,4 +1,4 @@
-import { DomainError, type ExportAttempt, type ExportAttemptStart, type ExportAttemptUpdate } from '@eps/domain';
+import { DomainError, laneOutput, OUTPUT_TO_LANE, type ExportAttempt, type ExportAttemptStart, type ExportAttemptUpdate } from '@eps/domain';
 
 /**
  * Journey operations compose the existing operations only, through the same dispatcher the MCP server and the
@@ -80,7 +80,20 @@ export async function optional<T>(work: Promise<T>): Promise<T | null> {
 }
 
 export function invalid(message: string): never { throw new DomainError('VALIDATION_FAILED', message, 400); }
+/** Stored lane ids (series output_type), widest first. They never reach people or Claude: see laneId / LANE_NAME. */
 export const LANES = ['shortlist', 'selection', 'final'] as const;
 export type Lane = (typeof LANES)[number];
 export const isLane = (value: unknown): value is Lane => typeof value === 'string' && (LANES as readonly string[]).includes(value);
+/** A lane from Claude: pool (everyone, the Selection lane), picked (the Shortlist) or final; the stored ids keep their old meaning. */
+export function parseLane(value: unknown, path = 'lane'): Lane {
+  return laneOutput(value) ?? invalid(`${path} is pool (everyone, the Selection lane), picked (the Shortlist) or final.`);
+}
+/** The neutral id Claude sees for a stored lane. */
+export const laneId = (lane: Lane) => OUTPUT_TO_LANE[lane];
+/** What people call each lane since m69d (owner decision 2026-12-07): Selection → Shortlist → Final. */
+export const LANE_NAME: Record<Lane, string> = { shortlist: 'Selection', selection: 'Shortlist', final: 'Final' };
+export type LaneCounts = { shortlist: number; selection: number; final: number | null };
+/** Lane counts keyed by neutral id, plus one line in words. */
+export const laneCounts = (count: LaneCounts) => ({ pool: count.shortlist, picked: count.selection, final: count.final ?? 0 });
+export const laneLine = (count: LaneCounts) => `Selection ${count.shortlist}, Shortlist ${count.selection}, Final ${count.final ?? 0}.`;
 export const personName = (facts: { name?: string | null } | null | undefined) => facts?.name?.trim() || 'Not provided';

@@ -123,7 +123,7 @@ function Pulse({ overview }: { overview: HomeOverview | null }) {
 function LaneBar({ lanes }: { lanes: NonNullable<HomeWorkspace['lanes']> }) {
   const total = Math.max(lanes.shortlist, 1);
   const parts: { key: string; label: string; value: number | null }[] = [
-    { key: 'shortlist', label: 'Shortlist', value: lanes.shortlist }, { key: 'selection', label: 'Selection', value: lanes.selection }, { key: 'final', label: 'Final', value: lanes.final }];
+    { key: 'shortlist', label: 'Selection', value: lanes.shortlist }, { key: 'selection', label: 'Shortlist', value: lanes.selection }, { key: 'final', label: 'Final', value: lanes.final }];
   return <div className="home-lanes">
     <div className="home-lane-track" aria-hidden="true">{parts.map(part => <span key={part.key} data-lane={part.key} style={{ width: `${part.value === null ? 0 : Math.round((part.value / total) * 100)}%` }} />)}</div>
     <dl>{parts.map(part => <div key={part.key} data-lane={part.key}><dt>{part.label}</dt><dd>{part.value ?? '—'}</dd></div>)}</dl>
