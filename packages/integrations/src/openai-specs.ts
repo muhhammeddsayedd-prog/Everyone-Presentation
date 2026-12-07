@@ -111,6 +111,28 @@ function validateInput(input: SpecsExtractionInput): string {
   return source;
 }
 
+const STREAM_REJECTED = new Set(['context_length_exceeded', 'invalid_prompt', 'invalid_request_error', 'invalid_value', 'invalid_type',
+  'invalid_json_schema', 'invalid_image', 'invalid_file', 'string_above_max_length', 'empty_array', 'unsupported_parameter',
+  'unsupported_value', 'model_not_found', 'content_policy_violation', 'content_filter', 'response_too_large']);
+const STREAM_QUOTA = new Set(['insufficient_quota', 'billing_hard_limit_reached', 'billing_not_active']);
+const STREAM_ACCESS = new Set(['invalid_api_key', 'unauthorized', 'permission_denied', 'model_access_denied']);
+const STREAM_RATE = new Set(['rate_limit_exceeded', 'rate_limit', 'tokens_exceeded', 'requests_exceeded']);
+const STREAM_UNAVAILABLE = new Set(['server_error', 'internal_error', 'service_unavailable', 'overloaded', 'server_is_overloaded', 'timeout']);
+
+/** Classifies the provider code of a streamed `error` event. Unknown codes stay unclassified (temporary unavailability). */
+export function streamErrorClass(value: unknown): { code: string; message: string; retryable: boolean; providerCode: string } | null {
+  if (typeof value !== 'string' || !/^[a-z][a-z0-9_.-]{0,63}$/u.test(value)) return null;
+  const providerCode = value;
+  if (STREAM_QUOTA.has(value)) return { code: 'OPENAI_QUOTA_EXCEEDED', message: 'The configured OpenAI account quota needs attention.', retryable: false, providerCode };
+  if (STREAM_ACCESS.has(value)) return { code: 'OPENAI_ACCESS_DENIED', message: 'OpenAI credentials or model access need attention.', retryable: false, providerCode };
+  if (STREAM_RATE.has(value)) return { code: 'OPENAI_RATE_LIMITED', message: 'OpenAI rate limit reached; the job can retry.', retryable: true, providerCode };
+  if (STREAM_REJECTED.has(value) || value.startsWith('invalid_')) {
+    return { code: 'OPENAI_REQUEST_REJECTED', message: 'OpenAI rejected the configured extraction request.', retryable: false, providerCode };
+  }
+  if (STREAM_UNAVAILABLE.has(value)) return { code: 'OPENAI_UNAVAILABLE', message: 'OpenAI extraction is temporarily unavailable.', retryable: true, providerCode };
+  return null;
+}
+
 function providerError(error: unknown, signal?: AbortSignal, deadlineExpired = false): IntegrationError {
   if (signal?.aborted) return new IntegrationError('PROCESSING_CANCELLED', 'The extraction attempt was cancelled.');
   if (error instanceof IntegrationError) return error;
@@ -141,6 +163,10 @@ function providerError(error: unknown, signal?: AbortSignal, deadlineExpired = f
   if (status !== null && status >= 400 && status < 500 && status !== 408 && status !== 409) {
     return new IntegrationError('OPENAI_REQUEST_REJECTED', 'OpenAI rejected the configured extraction request.', false, diagnostic);
   }
+  // A streamed `error` event arrives after HTTP 200, so the SDK raises APIError without a status. Its provider code
+  // still says what happened: a rejected request must not be retried three times as if OpenAI were down.
+  const streamed = status === null ? streamErrorClass(details?.code ?? details?.type) : null;
+  if (streamed) return new IntegrationError(streamed.code, streamed.message, streamed.retryable, { ...diagnostic, provider_code: streamed.providerCode });
   return new IntegrationError('OPENAI_UNAVAILABLE', 'OpenAI extraction is temporarily unavailable.', true,
     diagnostic);
 }
