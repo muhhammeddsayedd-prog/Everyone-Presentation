@@ -1,6 +1,6 @@
 import type { PortraitCrop, PortraitSource, WorkspaceCandidate } from '../../../../packages/domain/src/candidate-types';
 import { listAll } from './casting-ops';
-import type { Command, Send } from './commands';
+import type { Command, Send, Undo } from './commands';
 
 /** Writes to one person's presentation picture in this project (PATCH /workspace-candidates/:id, the same call as the
  * candidate sheet and MCP update_workspace_candidate). Each write re-reads the row version first; each can be undone. */
@@ -30,4 +30,11 @@ export function pinPicture(pool: WorkspaceCandidate, assetId: string, source: Po
     // Nothing was pinned before: undo returns to the slide's default (the first chosen frame, unpinned).
     return { run: write({ portrait_asset_id: null, portrait_source: null, portrait_crop: null }, 'undo-picture') };
   } };
+}
+
+/** Undo for one framing session on the slide (autosaved while it was open): back to the crop it opened with, or, when the
+ * session pinned the picture it framed, back to the slide's default (nothing pinned), as `pinPicture` does. */
+export function framingUndo(pool: WorkspaceCandidate, pinnedAtOpen: boolean): Undo {
+  const write = writer(pool);
+  return { run: async send => { await (pinnedAtOpen ? write({ portrait_crop: pool.portrait_crop ?? null }, 'undo-frame') : write({ portrait_asset_id: null, portrait_source: null, portrait_crop: null }, 'undo-picture'))(send); } };
 }

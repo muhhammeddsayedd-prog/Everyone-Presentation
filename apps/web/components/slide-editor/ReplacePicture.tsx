@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { CandidateMedia, PortraitSource, WorkspaceCandidate } from '../../../../packages/domain/src/candidate-types';
 import { api, ApiError, errorMessage, mutation } from '../api';
 import { readCandidateMedia } from '../candidate-pages';
@@ -16,7 +16,6 @@ interface Photo { id: string; position: number; cover: boolean; asset_id: string
 interface Playback { url: string; expires_at: string }
 interface Job { id: string; status: string; error?: { code?: string; message?: string } | null; frame_extraction?: { extracted_count: number; unavailable_timestamps_ms: number[]; warnings: string[] } | null }
 const encode = encodeURIComponent;
-const ACTIVE = ['queued', 'running', 'waiting_for_input'];
 const wait = (ms: number, signal: AbortSignal) => new Promise<void>((done, fail) => { const timer = setTimeout(done, ms); signal.addEventListener('abort', () => { clearTimeout(timer); fail(signal.reason); }, { once: true }); });
 
 /** Replace a person's picture for this project, from the slide (owner 2026-12-03): a frame or archive photo already on
@@ -52,21 +51,64 @@ export function ReplacePicture({ pool, name, onClose, onPinned, place }: { pool:
   </SideSheet>;
 }
 
+interface Choice { key: string; asset: string; source: PortraitSource; thumb: string; full: string; title: string; label: string }
+/** Package C (item 22a): the profile's pictures in a bigger grid (two or more columns in the sheet, three to four in the
+ * expanded view). A click previews a picture large; double-click, Enter or "Use this picture" chooses it. Each one says
+ * where it comes from (archive photo, or which introduction and the moment in it). */
 function ProfilePictures({ pool, media, photos, busy, onPick }: { pool: WorkspaceCandidate; media: CandidateMedia[] | null; photos: Photo[] | null; busy: boolean; onPick: (asset: string, source: PortraitSource) => void }) {
+  const [preview, setPreview] = useState<string | null>(null); const [expanded, setExpanded] = useState(false);
   if (!media || !photos) return <p className="small muted" role="status">Loading the profile’s pictures…</p>;
-  const frames = media.flatMap((item, n) => item.available_frames.map(frame => ({ asset: frame.asset_id, label: `${media.length > 1 ? `Introduction ${n + 1} · ` : ''}${clock(frame.timestamp_ms)}` })));
-  const chosen = (asset: string, source: PortraitSource) => pool.portrait_asset_id === asset && pool.portrait_source === source;
-  if (!frames.length && !photos.length) return <p className="small muted">This profile has no frames or archive photos yet. Take a frame from the video, or upload under People &amp; uploads.</p>;
-  return <>
-    {photos.length > 0 && <section aria-label="Archive photos"><p className="se-band-label">Archive photos</p>
-      <ul className="se-frames se-frames-wide">{photos.map(photo => <li key={photo.id}><button type="button" className="se-frame" aria-pressed={chosen(photo.asset_id, 'photo')} disabled={busy}
-        aria-label={`${chosen(photo.asset_id, 'photo') ? 'Current picture: ' : 'Use '}archive photo ${photo.position}${photo.cover ? ' (cover)' : ''}`} onClick={() => onPick(photo.asset_id, 'photo')}>
-        <img src={pictureUrl(photo.thumb_asset_id, 'photo')} alt="" loading="lazy" /></button><span className="se-frame-label">Photo {photo.position}{photo.cover ? ' · cover' : ''}</span></li>)}</ul></section>}
-    {frames.length > 0 && <section aria-label="Video frames"><p className="se-band-label">Video frames</p>
-      <ul className="se-frames se-frames-wide">{frames.map(frame => <li key={frame.asset}><button type="button" className="se-frame" aria-pressed={chosen(frame.asset, 'frame')} disabled={busy}
-        aria-label={`${chosen(frame.asset, 'frame') ? 'Current picture: ' : 'Use '}frame at ${frame.label}`} onClick={() => onPick(frame.asset, 'frame')}>
-        <img src={pictureUrl(frame.asset, 'frame')} alt="" loading="lazy" /></button><span className="se-frame-label">{frame.label}</span></li>)}</ul></section>}
+  const photoChoices: Choice[] = photos.map(photo => ({ key: `photo:${photo.id}`, asset: photo.asset_id, source: 'photo', thumb: pictureUrl(photo.thumb_asset_id, 'photo'), full: pictureUrl(photo.asset_id, 'photo'),
+    title: `archive photo ${photo.position}${photo.cover ? ' (cover)' : ''}`, label: `Photo ${photo.position}${photo.cover ? ' · cover' : ''}` }));
+  const frameChoices: Choice[] = media.flatMap((item, n) => item.available_frames.map(frame => {
+    const label = `${media.length > 1 ? `Introduction ${n + 1} · ` : 'Introduction · '}${clock(frame.timestamp_ms)}`;
+    return { key: `frame:${frame.asset_id}`, asset: frame.asset_id, source: 'frame' as const, thumb: pictureUrl(frame.asset_id, 'frame'), full: pictureUrl(frame.asset_id, 'frame'), title: `frame at ${label}`, label };
+  }));
+  const all = [...photoChoices, ...frameChoices];
+  if (!all.length) return <p className="small muted">This profile has no frames or archive photos yet. Take a frame from the video, or upload under People &amp; uploads.</p>;
+  const chosen = (choice: Choice) => pool.portrait_asset_id === choice.asset && pool.portrait_source === choice.source;
+  const shown = all.find(choice => choice.key === preview) ?? null;
+  const grid = (wide: boolean) => <>
+    {shown && <figure className="se-pick-preview">
+      <img src={shown.full} alt={`Preview: ${shown.title}`} />
+      <figcaption><span>{shown.label}{chosen(shown) ? ' · current picture' : ''}</span>
+        <button type="button" className="button button-small button-primary" disabled={busy || chosen(shown)} onClick={() => onPick(shown.asset, shown.source)}><Icon name="check" />Use this picture</button></figcaption>
+    </figure>}
+    {photoChoices.length > 0 && band('Archive photos', photoChoices, wide)}
+    {frameChoices.length > 0 && band('Video frames', frameChoices, wide)}
   </>;
+  function band(label: string, choices: Choice[], wide: boolean) {
+    return <section aria-label={label}><p className="se-band-label">{label}</p>
+      <ul className={`se-frames se-frames-pick${wide ? ' is-wide' : ''}`}>{choices.map(choice => <li key={choice.key}>
+        <button type="button" className="se-frame" aria-pressed={chosen(choice)} data-previewed={preview === choice.key ? '' : undefined} disabled={busy}
+          aria-label={`${chosen(choice) ? 'Current picture: ' : ''}${choice.title}. Press Enter to use it`}
+          onClick={() => setPreview(choice.key)} onDoubleClick={() => onPick(choice.asset, choice.source)}
+          onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); onPick(choice.asset, choice.source); } }}>
+          <img src={choice.thumb} alt="" loading="lazy" decoding="async" /></button>
+        <span className="se-frame-label">{choice.label}</span></li>)}</ul></section>;
+  }
+  return <>
+    <div className="se-pick-head">
+      <p className="small muted">Click a picture to see it larger; double-click or press Enter to use it.</p>
+      <button type="button" className="button button-small button-quiet" onClick={() => setExpanded(true)}><Icon name="columns" />Bigger view</button>
+    </div>
+    {!expanded && grid(false)}
+    {expanded && <PickerDialog onClose={() => setExpanded(false)}>{grid(true)}</PickerDialog>}
+  </>;
+}
+
+/** The expanded picture picker: a dialog at about 80% of the screen. Escape or the close button returns to the sheet. */
+function PickerDialog({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null); const titleId = useId();
+  useEffect(() => { const before = document.activeElement as HTMLElement | null; box.current?.focus(); return () => before?.focus?.(); }, []);
+  return <div className="se-pick-backdrop" onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+    <div ref={box} className="se-pick-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
+      onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose(); } }}>
+      <header className="se-pick-dialog-head"><h2 id={titleId}>Choose a picture</h2>
+        <button type="button" className="button button-small button-quiet" aria-label="Close the bigger view" onClick={onClose}><Icon name="close" /></button></header>
+      <div className="se-pick-dialog-body">{children}</div>
+    </div>
+  </div>;
 }
 
 /** Pick the exact second in the person's video; the worker takes that real frame (frame_extract), then it is pinned. */
@@ -138,13 +180,15 @@ function VideoFrame({ pool, media, busy, onTaken }: { pool: WorkspaceCandidate; 
 }
 
 /** Takes one real frame at `at` ms (frame_extract on the worker), waits for it (at most three minutes) and finds it on
- * the profile. Throws with a message for people when it cannot; nothing is pinned here. */
+ * the profile. Throws with a message for people when it cannot; nothing is pinned here.
+ * Package C (item 22b, 2026-12-07): a job that stops for input (`waiting_for_input`, e.g. INPUT_CHANGED because another
+ * frame of the same video finished just before it started) is final, not still running: it used to be polled for three
+ * minutes and then reported as slow, which read as "Cut frame from video is turned off". It is now asked for once more
+ * with a fresh request, since the video itself did not change, only its list of frames. */
 async function takeFrame(candidateId: string, intro: CandidateMedia, at: number, init: RequestInit, signal: AbortSignal, onJob: (id: string) => void, forget: () => void): Promise<string> {
-  const accepted = (await api<{ job_id: string; status: string }>(`/api/v1/candidate-media/${encode(intro.id)}/frames/extract`, { ...init, signal })).data;
-  onJob(accepted.job_id); let job: Job = { id: accepted.job_id, status: accepted.status }; const started = Date.now();
-  while (ACTIVE.includes(job.status)) {
-    if (Date.now() - started > 180_000) throw new Error('The frame is taking longer than expected. Check the job under Processing; the current picture is kept.');
-    await wait(2000, signal); job = (await api<Job>(`/api/v1/jobs/${encode(job.id)}`, { signal })).data;
+  let job = await runFrameJob(intro, init, signal, onJob);
+  if (job.status !== 'succeeded' && job.error?.code === 'INPUT_CHANGED') {
+    forget(); job = await runFrameJob(intro, mutation('POST', { source_asset_id: intro.source_asset_id, timestamps_ms: [at] }), signal, onJob);
   }
   if (job.status !== 'succeeded') { forget(); throw new Error(`The frame could not be taken${job.error?.message ? `: ${job.error.message}` : '.'} The current picture is kept.`); }
   if (!job.frame_extraction) job = (await api<Job>(`/api/v1/jobs/${encode(job.id)}`, { signal })).data;
@@ -154,3 +198,16 @@ async function takeFrame(candidateId: string, intro: CandidateMedia, at: number,
   if (!frame) throw new Error(`The frame at ${clock(at)} was taken but is not on the profile yet. Open From profile in a moment; the current picture is kept.`);
   return frame.asset_id;
 }
+
+/** One frame_extract request, followed until it ends: succeeded, failed, cancelled, or stopped for input. */
+async function runFrameJob(intro: CandidateMedia, init: RequestInit, signal: AbortSignal, onJob: (id: string) => void): Promise<Job> {
+  const accepted = (await api<{ job_id: string; status: string }>(`/api/v1/candidate-media/${encode(intro.id)}/frames/extract`, { ...init, signal })).data;
+  onJob(accepted.job_id); let job: Job = { id: accepted.job_id, status: accepted.status }; const started = Date.now();
+  while (running(job)) {
+    if (Date.now() - started > 180_000) throw new Error('The frame is taking longer than expected. Check the job under Processing; the current picture is kept.');
+    await wait(job.status === 'queued' && Date.now() - started < 4000 ? 700 : 1500, signal); job = (await api<Job>(`/api/v1/jobs/${encode(job.id)}`, { signal })).data;
+  }
+  return job;
+}
+/** Still going: queued or running, or waiting for input without an error yet. */
+const running = (job: Job) => job.status === 'queued' || job.status === 'running' || job.status === 'waiting_for_input' && !job.error;
