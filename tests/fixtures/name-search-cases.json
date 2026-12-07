@@ -1,0 +1,1824 @@
+{
+ "$comment": "Package F: shared cases for packages/domain/src/name-search.ts and the eps.name_search_* SQL functions. Synthetic names only.",
+ "normalise": [
+  [
+   "Mohamed",
+   "mohamed"
+  ],
+  [
+   "Muhammad",
+   "muhammad"
+  ],
+  [
+   "Mohammed",
+   "mohammed"
+  ],
+  [
+   "Mo7amed",
+   "mo7amed"
+  ],
+  [
+   "محمد",
+   "محمد"
+  ],
+  [
+   "مُحَمَّد",
+   "محمد"
+  ],
+  [
+   "MOHAMED  SALAH",
+   "mohamed salah"
+  ],
+  [
+   "Youssef",
+   "youssef"
+  ],
+  [
+   "Yusuf",
+   "yusuf"
+  ],
+  [
+   "يوسف",
+   "يوسف"
+  ],
+  [
+   "Ahmed",
+   "ahmed"
+  ],
+  [
+   "أحمد",
+   "احمد"
+  ],
+  [
+   "Ahmad",
+   "ahmad"
+  ],
+  [
+   "Abdel-Rahman",
+   "abdel rahman"
+  ],
+  [
+   "Abd El Rahman",
+   "abd el rahman"
+  ],
+  [
+   "عبد الرحمن",
+   "عبد الرحمن"
+  ],
+  [
+   "عبدالرحمن",
+   "عبدالرحمن"
+  ],
+  [
+   "Abdullah",
+   "abdullah"
+  ],
+  [
+   "عبدالله",
+   "عبدالله"
+  ],
+  [
+   "Khaled",
+   "khaled"
+  ],
+  [
+   "خالد",
+   "خالد"
+  ],
+  [
+   "Fatma",
+   "fatma"
+  ],
+  [
+   "فاطمة",
+   "فاطمه"
+  ],
+  [
+   "Ibrahim",
+   "ibrahim"
+  ],
+  [
+   "إبراهيم",
+   "ابراهيم"
+  ],
+  [
+   "Wael",
+   "wael"
+  ],
+  [
+   "وائل",
+   "وايل"
+  ],
+  [
+   "Amr",
+   "amr"
+  ],
+  [
+   "عمرو",
+   "عمرو"
+  ],
+  [
+   "José Núñez",
+   "jose nunez"
+  ],
+  [
+   "٣٤٥ ۶۷",
+   "345 67"
+  ],
+  [
+   "Elsayed",
+   "elsayed"
+  ],
+  [
+   "السيد",
+   "السيد"
+  ],
+  [
+   "Mahmoud",
+   "mahmoud"
+  ],
+  [
+   "محمود",
+   "محمود"
+  ],
+  [
+   "Mostafa",
+   "mostafa"
+  ],
+  [
+   "مصطفى",
+   "مصطفي"
+  ],
+  [
+   "Ja’far",
+   "jafar"
+  ],
+  [
+   "جعفر",
+   "جعفر"
+  ],
+  [
+   "Sherif",
+   "sherif"
+  ],
+  [
+   "شريف",
+   "شريف"
+  ],
+  [
+   "Tarek",
+   "tarek"
+  ],
+  [
+   "طارق",
+   "طارق"
+  ],
+  [
+   "Ghada",
+   "ghada"
+  ],
+  [
+   "غادة",
+   "غاده"
+  ],
+  [
+   "Gamal",
+   "gamal"
+  ],
+  [
+   "جمال",
+   "جمال"
+  ],
+  [
+   "Hossam",
+   "hossam"
+  ],
+  [
+   "حسام",
+   "حسام"
+  ],
+  [
+   "Maryam",
+   "maryam"
+  ],
+  [
+   "مريم",
+   "مريم"
+  ],
+  [
+   "Ziyad",
+   "ziyad"
+  ],
+  [
+   "زياد",
+   "زياد"
+  ],
+  [
+   "O'Brien",
+   "obrien"
+  ],
+  [
+   "ـسـارة",
+   "ساره"
+  ],
+  [
+   "Sara",
+   "sara"
+  ],
+  [
+   "سارة",
+   "ساره"
+  ],
+  [
+   "Nour El-Din",
+   "nour el din"
+  ],
+  [
+   "نور الدين",
+   "نور الدين"
+  ],
+  [
+   "Ayman",
+   "ayman"
+  ],
+  [
+   "أيمن",
+   "ايمن"
+  ],
+  [
+   "Taha",
+   "taha"
+  ],
+  [
+   "طه",
+   "طه"
+  ],
+  [
+   "Ali",
+   "ali"
+  ],
+  [
+   "علي",
+   "علي"
+  ],
+  [
+   "ﻣﺤﻤﺪ",
+   "محمد"
+  ],
+  [
+   "Abdalla",
+   "abdalla"
+  ],
+  [
+   "عبد الله",
+   "عبد الله"
+  ],
+  [
+   "Abd Allah",
+   "abd allah"
+  ],
+  [
+   "Layla",
+   "layla"
+  ],
+  [
+   "ليلى",
+   "ليلي"
+  ],
+  [
+   "Mamdouh",
+   "mamdouh"
+  ],
+  [
+   "ممدوح",
+   "ممدوح"
+  ]
+ ],
+ "tokens": [
+  [
+   "Mohamed",
+   [
+    "mohamed"
+   ]
+  ],
+  [
+   "Muhammad",
+   [
+    "muhammad"
+   ]
+  ],
+  [
+   "Mohammed",
+   [
+    "mohammed"
+   ]
+  ],
+  [
+   "Mo7amed",
+   [
+    "mo7amed"
+   ]
+  ],
+  [
+   "محمد",
+   [
+    "محمد"
+   ]
+  ],
+  [
+   "مُحَمَّد",
+   [
+    "محمد"
+   ]
+  ],
+  [
+   "MOHAMED  SALAH",
+   [
+    "mohamed",
+    "salah"
+   ]
+  ],
+  [
+   "Youssef",
+   [
+    "youssef"
+   ]
+  ],
+  [
+   "Yusuf",
+   [
+    "yusuf"
+   ]
+  ],
+  [
+   "يوسف",
+   [
+    "يوسف"
+   ]
+  ],
+  [
+   "Ahmed",
+   [
+    "ahmed"
+   ]
+  ],
+  [
+   "أحمد",
+   [
+    "احمد"
+   ]
+  ],
+  [
+   "Ahmad",
+   [
+    "ahmad"
+   ]
+  ],
+  [
+   "Abdel-Rahman",
+   [
+    "abd",
+    "rahman"
+   ]
+  ],
+  [
+   "Abd El Rahman",
+   [
+    "abd",
+    "rahman"
+   ]
+  ],
+  [
+   "عبد الرحمن",
+   [
+    "عبد",
+    "الرحمن"
+   ]
+  ],
+  [
+   "عبدالرحمن",
+   [
+    "عبد",
+    "رحمن"
+   ]
+  ],
+  [
+   "Abdullah",
+   [
+    "abdullah"
+   ]
+  ],
+  [
+   "عبدالله",
+   [
+    "عبدالله"
+   ]
+  ],
+  [
+   "Khaled",
+   [
+    "khaled"
+   ]
+  ],
+  [
+   "خالد",
+   [
+    "خالد"
+   ]
+  ],
+  [
+   "Fatma",
+   [
+    "fatma"
+   ]
+  ],
+  [
+   "فاطمة",
+   [
+    "فاطمه"
+   ]
+  ],
+  [
+   "Ibrahim",
+   [
+    "ibrahim"
+   ]
+  ],
+  [
+   "إبراهيم",
+   [
+    "ابراهيم"
+   ]
+  ],
+  [
+   "Wael",
+   [
+    "wael"
+   ]
+  ],
+  [
+   "وائل",
+   [
+    "وايل"
+   ]
+  ],
+  [
+   "Amr",
+   [
+    "amr"
+   ]
+  ],
+  [
+   "عمرو",
+   [
+    "عمرو"
+   ]
+  ],
+  [
+   "José Núñez",
+   [
+    "jose",
+    "nunez"
+   ]
+  ],
+  [
+   "٣٤٥ ۶۷",
+   [
+    "345",
+    "67"
+   ]
+  ],
+  [
+   "Elsayed",
+   [
+    "elsayed"
+   ]
+  ],
+  [
+   "السيد",
+   [
+    "السيد"
+   ]
+  ],
+  [
+   "Mahmoud",
+   [
+    "mahmoud"
+   ]
+  ],
+  [
+   "محمود",
+   [
+    "محمود"
+   ]
+  ],
+  [
+   "Mostafa",
+   [
+    "mostafa"
+   ]
+  ],
+  [
+   "مصطفى",
+   [
+    "مصطفي"
+   ]
+  ],
+  [
+   "Ja’far",
+   [
+    "jafar"
+   ]
+  ],
+  [
+   "جعفر",
+   [
+    "جعفر"
+   ]
+  ],
+  [
+   "Sherif",
+   [
+    "sherif"
+   ]
+  ],
+  [
+   "شريف",
+   [
+    "شريف"
+   ]
+  ],
+  [
+   "Tarek",
+   [
+    "tarek"
+   ]
+  ],
+  [
+   "طارق",
+   [
+    "طارق"
+   ]
+  ],
+  [
+   "Ghada",
+   [
+    "ghada"
+   ]
+  ],
+  [
+   "غادة",
+   [
+    "غاده"
+   ]
+  ],
+  [
+   "Gamal",
+   [
+    "gamal"
+   ]
+  ],
+  [
+   "جمال",
+   [
+    "جمال"
+   ]
+  ],
+  [
+   "Hossam",
+   [
+    "hossam"
+   ]
+  ],
+  [
+   "حسام",
+   [
+    "حسام"
+   ]
+  ],
+  [
+   "Maryam",
+   [
+    "maryam"
+   ]
+  ],
+  [
+   "مريم",
+   [
+    "مريم"
+   ]
+  ],
+  [
+   "Ziyad",
+   [
+    "ziyad"
+   ]
+  ],
+  [
+   "زياد",
+   [
+    "زياد"
+   ]
+  ],
+  [
+   "O'Brien",
+   [
+    "obrien"
+   ]
+  ],
+  [
+   "ـسـارة",
+   [
+    "ساره"
+   ]
+  ],
+  [
+   "Sara",
+   [
+    "sara"
+   ]
+  ],
+  [
+   "سارة",
+   [
+    "ساره"
+   ]
+  ],
+  [
+   "Nour El-Din",
+   [
+    "nour",
+    "din"
+   ]
+  ],
+  [
+   "نور الدين",
+   [
+    "نور",
+    "الدين"
+   ]
+  ],
+  [
+   "Ayman",
+   [
+    "ayman"
+   ]
+  ],
+  [
+   "أيمن",
+   [
+    "ايمن"
+   ]
+  ],
+  [
+   "Taha",
+   [
+    "taha"
+   ]
+  ],
+  [
+   "طه",
+   [
+    "طه"
+   ]
+  ],
+  [
+   "Ali",
+   [
+    "ali"
+   ]
+  ],
+  [
+   "علي",
+   [
+    "علي"
+   ]
+  ],
+  [
+   "ﻣﺤﻤﺪ",
+   [
+    "محمد"
+   ]
+  ],
+  [
+   "Abdalla",
+   [
+    "abdalla"
+   ]
+  ],
+  [
+   "عبد الله",
+   [
+    "عبدالله"
+   ]
+  ],
+  [
+   "Abd Allah",
+   [
+    "abdallah"
+   ]
+  ],
+  [
+   "Layla",
+   [
+    "layla"
+   ]
+  ],
+  [
+   "ليلى",
+   [
+    "ليلي"
+   ]
+  ],
+  [
+   "Mamdouh",
+   [
+    "mamdouh"
+   ]
+  ],
+  [
+   "ممدوح",
+   [
+    "ممدوح"
+   ]
+  ]
+ ],
+ "skeletons": [
+  [
+   "Mohamed",
+   [
+    "mhmd"
+   ]
+  ],
+  [
+   "Muhammad",
+   [
+    "mhmd"
+   ]
+  ],
+  [
+   "Mohammed",
+   [
+    "mhmd"
+   ]
+  ],
+  [
+   "Mo7amed",
+   [
+    "mhmd"
+   ]
+  ],
+  [
+   "محمد",
+   [
+    "mhmd"
+   ]
+  ],
+  [
+   "مُحَمَّد",
+   [
+    "mhmd"
+   ]
+  ],
+  [
+   "MOHAMED  SALAH",
+   [
+    "mhmd",
+    "sl"
+   ]
+  ],
+  [
+   "Youssef",
+   [
+    "ysf"
+   ]
+  ],
+  [
+   "Yusuf",
+   [
+    "ysf"
+   ]
+  ],
+  [
+   "يوسف",
+   [
+    "ysf"
+   ]
+  ],
+  [
+   "Ahmed",
+   [
+    "hmd"
+   ]
+  ],
+  [
+   "أحمد",
+   [
+    "hmd"
+   ]
+  ],
+  [
+   "Ahmad",
+   [
+    "hmd"
+   ]
+  ],
+  [
+   "Abdel-Rahman",
+   [
+    "bd",
+    "rhmn"
+   ]
+  ],
+  [
+   "Abd El Rahman",
+   [
+    "bd",
+    "rhmn"
+   ]
+  ],
+  [
+   "عبد الرحمن",
+   [
+    "bd",
+    "rhmn"
+   ]
+  ],
+  [
+   "عبدالرحمن",
+   [
+    "bd",
+    "rhmn"
+   ]
+  ],
+  [
+   "Abdullah",
+   [
+    "bdl"
+   ]
+  ],
+  [
+   "عبدالله",
+   [
+    "bdl"
+   ]
+  ],
+  [
+   "Khaled",
+   [
+    "xld"
+   ]
+  ],
+  [
+   "خالد",
+   [
+    "xld"
+   ]
+  ],
+  [
+   "Fatma",
+   [
+    "ftm"
+   ]
+  ],
+  [
+   "فاطمة",
+   [
+    "ftm"
+   ]
+  ],
+  [
+   "Ibrahim",
+   [
+    "brhm"
+   ]
+  ],
+  [
+   "إبراهيم",
+   [
+    "brhm"
+   ]
+  ],
+  [
+   "Wael",
+   [
+    "wl"
+   ]
+  ],
+  [
+   "وائل",
+   [
+    "wl"
+   ]
+  ],
+  [
+   "Amr",
+   [
+    "mr"
+   ]
+  ],
+  [
+   "عمرو",
+   [
+    "mr"
+   ]
+  ],
+  [
+   "José Núñez",
+   [
+    "js",
+    "nnz"
+   ]
+  ],
+  [
+   "٣٤٥ ۶۷",
+   [
+    "",
+    ""
+   ]
+  ],
+  [
+   "Elsayed",
+   [
+    "sd"
+   ]
+  ],
+  [
+   "السيد",
+   [
+    "sd"
+   ]
+  ],
+  [
+   "Mahmoud",
+   [
+    "mhmd"
+   ]
+  ],
+  [
+   "محمود",
+   [
+    "mhmd"
+   ]
+  ],
+  [
+   "Mostafa",
+   [
+    "mstf"
+   ]
+  ],
+  [
+   "مصطفى",
+   [
+    "mstf"
+   ]
+  ],
+  [
+   "Ja’far",
+   [
+    "jfr"
+   ]
+  ],
+  [
+   "جعفر",
+   [
+    "jfr"
+   ]
+  ],
+  [
+   "Sherif",
+   [
+    "srf"
+   ]
+  ],
+  [
+   "شريف",
+   [
+    "srf"
+   ]
+  ],
+  [
+   "Tarek",
+   [
+    "trk"
+   ]
+  ],
+  [
+   "طارق",
+   [
+    "trk"
+   ]
+  ],
+  [
+   "Ghada",
+   [
+    "gd"
+   ]
+  ],
+  [
+   "غادة",
+   [
+    "gd"
+   ]
+  ],
+  [
+   "Gamal",
+   [
+    "jml"
+   ]
+  ],
+  [
+   "جمال",
+   [
+    "jml"
+   ]
+  ],
+  [
+   "Hossam",
+   [
+    "hsm"
+   ]
+  ],
+  [
+   "حسام",
+   [
+    "hsm"
+   ]
+  ],
+  [
+   "Maryam",
+   [
+    "mrm"
+   ]
+  ],
+  [
+   "مريم",
+   [
+    "mrm"
+   ]
+  ],
+  [
+   "Ziyad",
+   [
+    "zd"
+   ]
+  ],
+  [
+   "زياد",
+   [
+    "zd"
+   ]
+  ],
+  [
+   "O'Brien",
+   [
+    "brn"
+   ]
+  ],
+  [
+   "ـسـارة",
+   [
+    "sr"
+   ]
+  ],
+  [
+   "Sara",
+   [
+    "sr"
+   ]
+  ],
+  [
+   "سارة",
+   [
+    "sr"
+   ]
+  ],
+  [
+   "Nour El-Din",
+   [
+    "nr",
+    "dn"
+   ]
+  ],
+  [
+   "نور الدين",
+   [
+    "nr",
+    "dn"
+   ]
+  ],
+  [
+   "Ayman",
+   [
+    "mn"
+   ]
+  ],
+  [
+   "أيمن",
+   [
+    "mn"
+   ]
+  ],
+  [
+   "Taha",
+   [
+    "t"
+   ]
+  ],
+  [
+   "طه",
+   [
+    "t"
+   ]
+  ],
+  [
+   "Ali",
+   [
+    "l"
+   ]
+  ],
+  [
+   "علي",
+   [
+    "l"
+   ]
+  ],
+  [
+   "ﻣﺤﻤﺪ",
+   [
+    "mhmd"
+   ]
+  ],
+  [
+   "Abdalla",
+   [
+    "bdl"
+   ]
+  ],
+  [
+   "عبد الله",
+   [
+    "bdl"
+   ]
+  ],
+  [
+   "Abd Allah",
+   [
+    "bdl"
+   ]
+  ],
+  [
+   "Layla",
+   [
+    "ll"
+   ]
+  ],
+  [
+   "ليلى",
+   [
+    "ll"
+   ]
+  ],
+  [
+   "Mamdouh",
+   [
+    "mmd"
+   ]
+  ],
+  [
+   "ممدوح",
+   [
+    "mmd"
+   ]
+  ]
+ ],
+ "people": [
+  {
+   "id": 1,
+   "name": "Mohamed Salah",
+   "name_ar": "محمد صلاح",
+   "casting_id": "EPS-101"
+  },
+  {
+   "id": 2,
+   "name": "Youssef Ali",
+   "name_ar": null,
+   "casting_id": "EPS-202"
+  },
+  {
+   "id": 3,
+   "name": "Mahmoud Hassan",
+   "name_ar": "محمود حسن",
+   "casting_id": "ARC-0007"
+  },
+  {
+   "id": 4,
+   "name": "Abdel Rahman Khaled",
+   "name_ar": null,
+   "casting_id": "EPS-303"
+  },
+  {
+   "id": 5,
+   "name": "Fatma El Sayed",
+   "name_ar": "فاطمة السيد",
+   "casting_id": "EPS-404"
+  },
+  {
+   "id": 6,
+   "name": "Layla",
+   "name_ar": "ليلى",
+   "casting_id": "SYN-A4-001"
+  },
+  {
+   "id": 7,
+   "name": "Ali Omar",
+   "name_ar": "علي عمر",
+   "casting_id": "EPS-505"
+  },
+  {
+   "id": 8,
+   "name": "Mohd Ibrahim",
+   "name_ar": null,
+   "casting_id": "EPS-606"
+  }
+ ],
+ "tiers": [
+  {
+   "q": "Mohamed Salah",
+   "tiers": {
+    "1": 0,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "mohamed",
+   "tiers": {
+    "1": 1,
+    "2": null,
+    "3": 3,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": 3
+   }
+  },
+  {
+   "q": "Muhammad",
+   "tiers": {
+    "1": 3,
+    "2": null,
+    "3": 3,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": 3
+   }
+  },
+  {
+   "q": "محمد",
+   "tiers": {
+    "1": 1,
+    "2": null,
+    "3": 3,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": 3
+   }
+  },
+  {
+   "q": "مُحَمَّد",
+   "tiers": {
+    "1": 1,
+    "2": null,
+    "3": 3,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": 3
+   }
+  },
+  {
+   "q": "moh",
+   "tiers": {
+    "1": 1,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": 1
+   }
+  },
+  {
+   "q": "محم",
+   "tiers": {
+    "1": 1,
+    "2": null,
+    "3": 1,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": 3
+   }
+  },
+  {
+   "q": "mohmaed",
+   "tiers": {
+    "1": 3,
+    "2": null,
+    "3": 3,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": 3
+   }
+  },
+  {
+   "q": "mohamad sala",
+   "tiers": {
+    "1": 3,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "salah",
+   "tiers": {
+    "1": 1,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "صلاح",
+   "tiers": {
+    "1": 1,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "yusuf",
+   "tiers": {
+    "1": null,
+    "2": 3,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "يوسف",
+   "tiers": {
+    "1": null,
+    "2": 3,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "Joseph",
+   "tiers": {
+    "1": null,
+    "2": 3,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "EPS-101",
+   "tiers": {
+    "1": 0,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "eps 10",
+   "tiers": {
+    "1": 2,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "arc",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": 2,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "عبد الرحمن",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": 3,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "abdelrahman",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": 1,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "rahman",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": 1,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "Kaled",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": 4,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "fatima",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": 3,
+    "6": null,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "السيد",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": 1,
+    "6": null,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "elsayed",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": 3,
+    "6": null,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "sayed",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": 1,
+    "6": null,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "ليلى",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": 0,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "laila",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": 3,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "layla",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": 0,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "ali",
+   "tiers": {
+    "1": null,
+    "2": 1,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": 1,
+    "8": null
+   }
+  },
+  {
+   "q": "علي",
+   "tiers": {
+    "1": null,
+    "2": 3,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": 1,
+    "8": null
+   }
+  },
+  {
+   "q": "omar ali",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": 1,
+    "8": null
+   }
+  },
+  {
+   "q": "عمر",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": 1,
+    "8": null
+   }
+  },
+  {
+   "q": "Ibrahim",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": 1
+   }
+  },
+  {
+   "q": "إبراهيم",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": 3
+   }
+  },
+  {
+   "q": "mhd",
+   "tiers": {
+    "1": 3,
+    "2": null,
+    "3": 3,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": 3
+   }
+  },
+  {
+   "q": "xyz",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": null,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "hassan",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": 1,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null
+   }
+  },
+  {
+   "q": "حسن",
+   "tiers": {
+    "1": null,
+    "2": null,
+    "3": 1,
+    "4": null,
+    "5": null,
+    "6": null,
+    "7": null,
+    "8": null
+   }
+  }
+ ],
+ "keys": [
+  {
+   "person": 1,
+   "keys": {
+    "full": [
+     "mohamed salah",
+     "محمد صلاح"
+    ],
+    "prefixes": [
+     "m",
+     "mo",
+     "moh",
+     "moha",
+     "moham",
+     "mohame",
+     "mohamed",
+     "s",
+     "sa",
+     "sal",
+     "sala",
+     "salah",
+     "ص",
+     "صل",
+     "صلا",
+     "صلاح",
+     "م",
+     "مح",
+     "محم",
+     "محمد"
+    ],
+    "skeletonPrefixes": [
+     "mh",
+     "mhm",
+     "mhmd",
+     "sl"
+    ],
+    "typo": [
+     "d:hmd",
+     "d:mhd",
+     "d:mhm",
+     "d:mmd",
+     "p:0:hmd",
+     "p:1:mmd",
+     "p:2:mhd",
+     "p:3:mhm",
+     "s:mhmd"
+    ],
+    "castingId": "eps 101"
+   }
+  },
+  {
+   "person": 2,
+   "keys": {
+    "full": [
+     "youssef ali"
+    ],
+    "prefixes": [
+     "a",
+     "al",
+     "ali",
+     "y",
+     "yo",
+     "you",
+     "yous",
+     "youss",
+     "yousse",
+     "youssef"
+    ],
+    "skeletonPrefixes": [
+     "l",
+     "ys",
+     "ysf"
+    ],
+    "typo": [
+     "p:0:sf",
+     "p:1:yf",
+     "p:2:ys",
+     "s:ysf"
+    ],
+    "castingId": "eps 202"
+   }
+  }
+ ]
+}
