@@ -14,11 +14,13 @@ export function Avatar({ name, initials, photoUrl, className }: { name: string; 
   </span>;
 }
 
-/** The account button in the top bar (owner 2026-12-06): only the photo or initial; it opens Profile, Processing
-    and Sign out, under a short summary of who is signed in. */
+/** The account button in the top bar (owner 2026-12-06): only the photo or initial; it opens Profile, Settings
+    (package B: moved here from the top bar; guests have no Settings), Processing and Sign out, under a short summary
+    of who is signed in. */
 export function ProfileMenu({ session, pathname, go }: { session: TopBarSession; pathname: string; go: (href: string) => void }) {
   const items: MenuItem[] = [
     { label: 'Profile', icon: 'user', current: pathname === '/profile', onSelect: () => go('/profile') },
+    ...(session.guest ? [] : [{ label: 'Settings', icon: 'gear', current: pathname.startsWith('/settings'), onSelect: () => go('/settings') } satisfies MenuItem]),
     { label: 'Processing', icon: 'processing', current: pathname === '/processing', onSelect: () => go('/processing') },
     { kind: 'separator' },
     { label: session.signOutLabel, icon: 'logout', danger: true, onSelect: session.onSignOut },

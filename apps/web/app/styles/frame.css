@@ -15,12 +15,7 @@
   .brand-product { color: var(--color-text-secondary); font-size: var(--ui-text-small); white-space: nowrap; }
   .frame-top-end { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
   .frame-top-end .icon-button { width: var(--ui-control); height: var(--ui-control); border-radius: var(--radius-full); border-color: var(--color-border-strong); }
-  /* Settings (owner 2026-12-06): a gear beside the account; it turns a little on hover and wears a green ring on /settings. */
-  .topbar-settings { display: inline-grid; place-items: center; color: var(--color-text-secondary); }
-  .topbar-settings svg { transition: transform var(--duration-slow) var(--ease-standard); }
-  .topbar-settings:hover { color: var(--color-text-primary); text-decoration: none; }
-  .topbar-settings:hover svg { transform: rotate(45deg); }
-  .frame-top-end .topbar-settings[aria-current] { border-color: var(--color-accent); color: var(--color-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 18%, transparent); }
+  /* Notifications (package B) sit where the Settings gear was; their own styles are in jobs.css. */
   /* Light / dark (owner 2026-12-06): a filled disc always opposite to the page (white on dark, black on light), the
      glyph opposite to the disc; a sun on dark (go light), a moon on light (go dark). */
   .theme-toggle { position: relative; display: inline-grid; place-items: center; width: var(--ui-control); height: var(--ui-control); flex: none; padding: 0; overflow: hidden;

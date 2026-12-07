@@ -89,30 +89,79 @@ test('on a phone the navigation pill floats at the bottom without page overflow'
   expect(errors).toEqual([]);
 });
 
-test('Settings is a gear in the top bar and the account button opens Profile, Processing and Sign out', async ({ page }) => {
+test('the bell sits where Settings was and the account button opens Profile, Settings, Processing and Sign out', async ({ page }) => {
   const errors = await mock(page);
   await page.goto('/projects');
-  const settings = page.getByRole('link', { name: 'Settings', exact: true });
-  await expect(settings).toHaveAttribute('href', '/settings');
-  await expect(settings).not.toHaveAttribute('aria-current', /.*/);
+  // Package B: Settings moved into the account menu; the top bar holds the notifications bell instead.
+  await expect(page.locator('.frame-top').getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Sign out/u })).toHaveCount(0);
   const account = page.getByRole('button', { name: 'Account: Synthetic Producer', exact: true });
   await expect(account).toBeVisible();
   await account.click();
   const menu = page.getByRole('menu', { name: 'Account: Synthetic Producer' });
-  await expect(menu.getByRole('menuitem')).toHaveText(['Profile', 'Processing', 'Sign out']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['Profile', 'Settings', 'Processing', 'Sign out']);
   await expect(menu.getByRole('menuitem', { name: 'Profile' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(menu.getByRole('menuitem', { name: 'Processing' })).toBeFocused();
+  await expect(menu.getByRole('menuitem', { name: 'Settings' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   await expect(account).toBeFocused();
   await account.click();
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
+  await expect(page).toHaveURL(/\/settings$/u);
+  await account.click();
+  await expect(page.getByRole('menuitem', { name: 'Settings' })).toHaveAttribute('aria-current', /.+/u);
+  await page.keyboard.press('Escape');
+  await account.click();
   await page.getByRole('menuitem', { name: 'Profile' }).click();
   await expect(page).toHaveURL(/\/profile$/u);
-  await page.goto('/settings');
-  await expect(page.getByRole('link', { name: 'Settings', exact: true })).toHaveAttribute('aria-current', 'page');
   const audit = await new AxeBuilder({ page }).include('.frame-top').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(audit.violations).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('the bell shows a running breakdown with its ring, then its result, and opening the list marks it read', async ({ page }) => {
+  const errors = await mock(page);
+  const jobId = '92900000-0000-4000-8000-000000000201';
+  const workspaceId = '93900000-0000-4000-8000-000000000201';
+  let status = 'running';
+  await page.route(`**/api/v1/jobs/${jobId}`, route => route.fulfill({ json: { request_id: 'synthetic-bell', data: { id: jobId, workspace_id: workspaceId, kind: 'specs_extract', status,
+    stage: status === 'succeeded' ? 'apply_specs' : 'extract_specs', attempt: 1, progress_completed: 0, progress_total: 0, batch_id: null, input_asset_id: null, resource_id: null,
+    error: null, row_version: 2, created_at: '2026-12-07T00:00:00Z', updated_at: '2026-12-07T00:00:00Z' } } }));
+  await page.route(`**/api/v1/workspaces/${workspaceId}/roles?*`, route => route.fulfill({ json: { request_id: 'synthetic-bell', page: { next_cursor: null }, data: [
+    { clarifications: [{ resolved: false }, { resolved: true }] }, { clarifications: [] }, { clarifications: [{ resolved: false }] }] } }));
+  await page.addInitScript(([id, workspace]) => {
+    if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('eps.jobs.v1.synthetic-frame-producer', JSON.stringify([{ id, source: 'job', jobKind: 'specs_extract', title: 'Breakdown', fileName: 'Synthetic brief.pdf',
+      projectName: 'Synthetic coffee campaign', href: '/projects/p/start?step=breakdown', workspaceId: workspace, startedAt: Date.now() - 5000, state: 'active', percent: null,
+      step: 'Waiting to start', message: null, canRetry: false, finishedAt: null, read: true, rowVersion: null, stage: null, stageSince: null }]));
+  }, [jobId, workspaceId]);
+  await page.goto('/projects');
+  const bell = page.getByRole('button', { name: 'Notifications, 1 running', exact: true });
+  await expect(bell).toBeVisible();
+  await expect(bell.locator('.progress-ring')).toBeVisible();
+  await bell.click();
+  const list = page.getByRole('dialog', { name: 'Notifications' });
+  await expect(list.getByText('Breakdown · Synthetic brief.pdf')).toBeVisible();
+  await expect(list.getByText('Synthetic coffee campaign')).toBeVisible();
+  await expect(list.getByText(/^Finding roles · \d+%$/u)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(list).toHaveCount(0);
+  await expect(bell).toBeFocused();
+  status = 'succeeded';
+  const done = page.getByRole('button', { name: 'Notifications, 1 new', exact: true });
+  await expect(done).toBeVisible({ timeout: 10_000 });
+  await expect(done.locator('.note-badge')).toHaveText('1');
+  await done.click();
+  await expect(page.getByRole('dialog', { name: 'Notifications' }).getByText('Breakdown read: 3 roles, 2 open questions')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
+  // The result survives a reload; it is no longer new.
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Notifications', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Notifications' }).getByText('Breakdown read: 3 roles, 2 open questions')).toBeVisible();
+  const audit = await new AxeBuilder({ page }).include('.note-panel').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(audit.violations).toEqual([]);
   expect(errors).toEqual([]);
 });

@@ -2130,6 +2130,12 @@
               "row_version": {
                 "$ref": "#/$defs/RowVersion",
                 "description": "Current Spec.row_version, not the workspace version. Omission is accepted only for a locked pristine initial Spec; other source submissions require its current version."
+              },
+              "apply_mode": {
+                "type": "string",
+                "enum": ["replace", "add", "replace_all"],
+                "default": "replace",
+                "description": "What reading this breakdown does to roles already in the workspace. replace (default): only an untouched earlier import is replaced; edited roles or cast people refuse the reading. add: every role and person stays and the new roles follow them. replace_all: everyone is taken off their roles (archived, still in the project), then every role is archived and replaced. Nothing is deleted."
               }
             },
             "required": [],
