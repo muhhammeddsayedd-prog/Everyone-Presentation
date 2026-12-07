@@ -12,7 +12,10 @@ export interface Command { label: string; run: (send: Send) => Promise<Undo | vo
 export interface HistoryEntry { id: number; label: string; at: number; undo: Undo | null }
 export type SaveStatus = 'saved' | 'saving' | 'error' | 'uncertain';
 interface Commands {
-  run: (command: Command) => Promise<boolean>; undo: (entry?: HistoryEntry) => Promise<boolean>; retry: () => Promise<boolean>; dismiss: () => void;
+  run: (command: Command) => Promise<boolean>;
+  /** Adds a change that was already saved elsewhere (framing autosave) to the history, with its toast and Undo. */
+  record: (entry: { label: string; done?: string; undo: Undo | null }) => void;
+  undo: (entry?: HistoryEntry) => Promise<boolean>; retry: () => Promise<boolean>; dismiss: () => void;
   status: SaveStatus; error: string; failed: string | null; history: HistoryEntry[]; busy: boolean; canWrite: boolean;
 }
 const Context = createContext<Commands | null>(null);
@@ -68,11 +71,16 @@ export function CommandProvider({ children, onChanged, canWrite }: { children: R
     return done !== null;
   }, [history, execute]);
   useEffect(() => { undoRef.current = undo; }, [undo]);
+  const record = useCallback((saved: { label: string; done?: string; undo: Undo | null }) => {
+    const entry: HistoryEntry = { id: ++ids.current, label: saved.label, at: Date.now(), undo: saved.undo };
+    setHistory(items => [entry, ...items].slice(0, 20));
+    toast({ message: saved.done ?? `${saved.label} saved.`, action: saved.undo ? { label: 'Undo', onSelect: () => { void undoRef.current?.(entry); } } : undefined });
+  }, [toast]);
   const value = useMemo<Commands>(() => ({
-    run: async command => (await execute(command, false)) !== null, undo,
+    run: async command => (await execute(command, false)) !== null, record, undo,
     retry: async () => failed ? (await execute(failed, true)) !== null : false,
     dismiss: () => { setFailed(null); intents.current.clear(); setStatus('saved'); setError(''); },
     status, error, failed: failed?.label ?? null, history, busy, canWrite,
-  }), [execute, undo, failed, status, error, history, busy, canWrite]);
+  }), [execute, record, undo, failed, status, error, history, busy, canWrite]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

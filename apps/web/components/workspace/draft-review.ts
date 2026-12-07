@@ -70,6 +70,8 @@ export const draftKey = {
   presentationNotes: (assignmentId: string) => `assignment:${assignmentId}:presentation_notes`,
   /** A crop being saved from the slide (null = automatic framing), shown until the saved row arrives. */
   portraitCrop: (poolId: string) => `pool:${poolId}:portrait_crop`,
+  /** A picture pinned by framing it on the slide, shown until the saved row is read again ({ asset_id, source }). */
+  portraitPin: (poolId: string) => `pool:${poolId}:portrait_pin`,
   /** A copy's title or subtitle being typed on its title slide (null = automatic "Copy N" / no subtitle). */
   copyTitle: (copyId: string) => `copy:${copyId}:title`,
   copySubtitle: (copyId: string) => `copy:${copyId}:subtitle`,
@@ -115,7 +117,9 @@ function draftPresentation(source: DraftSource, context: DraftContext, slides: R
   return { cover_note: note(context.coverNote), scenes: source.scenes ?? [], ...(copies ? { copies: draftCopies(source, overlay) } : {}), slides: slides.map(slide => {
     const role = source.roles.find(item => item.id === slide.role_id); const slot = source.slots.find(item => item.id === slide.slot_id);
     const saved = slide.kind === 'candidate' ? source.pool.find(item => item.id === slide.workspace_candidate_id) : undefined;
-    const pool = saved && has(overlay, draftKey.portraitCrop(saved.id)) ? { ...saved, portrait_crop: overlay[draftKey.portraitCrop(saved.id)] as WorkspaceCandidate['portrait_crop'] } : saved;
+    const pin = saved && has(overlay, draftKey.portraitPin(saved.id)) ? overlay[draftKey.portraitPin(saved.id)] as { asset_id: string; source: NonNullable<WorkspaceCandidate['portrait_source']> } : null;
+    const pinned = saved && pin ? { ...saved, portrait_asset_id: pin.asset_id, portrait_source: pin.source, media_selection_state: 'pinned' as const } : saved;
+    const pool = pinned && has(overlay, draftKey.portraitCrop(pinned.id)) ? { ...pinned, portrait_crop: overlay[draftKey.portraitCrop(pinned.id)] as WorkspaceCandidate['portrait_crop'] } : pinned;
     const state = slide.kind === 'candidate' ? pool?.media_selection_state ?? 'unset' : null;
     const focal = (value: unknown, fallback: number) => typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(1000, Math.round(value * 1000))) : fallback;
     const portrait = pool?.portrait_asset_id && pool.portrait_source && state !== 'intentionally_empty'

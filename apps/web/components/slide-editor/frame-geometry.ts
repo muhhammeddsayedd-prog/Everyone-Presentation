@@ -36,6 +36,23 @@ export function imageStyle(natural: readonly [number, number], aspect: number, f
   return { left: pct(-crop.x / crop.w), top: pct(-crop.y / crop.h), width: pct(natural[0] / crop.w), height: pct(natural[1] / crop.h) };
 }
 
+/** The same position as `imageStyle`, drawn with a transform only (package C, item 12). The picture keeps one size per
+ * frame (the whole picture covering it, as at 1×) and only `translate()` and `scale()` change while it is moved or
+ * zoomed, so an edit never makes the browser lay out the slide again and can be animated on the compositor. */
+export function imageTransform(natural: readonly [number, number], aspect: number, focal: readonly [number, number], zoom: number) {
+  const cover = coverSize(natural, aspect); const crop = cropRect(natural, aspect, focal, zoom);
+  const baseW = natural[0] / cover.w; const baseH = natural[1] / cover.h; const z = cover.w / crop.w;
+  const pct = (value: number) => `${round(value * 100, 4)}%`;
+  return { width: pct(baseW), height: pct(baseH), transform: `translate(${pct(-crop.x / crop.w / baseW)}, ${pct(-crop.y / crop.h / baseH)}) scale(${round(z, 5)})` };
+}
+
+/** One zoom step of the − and + buttons: 5% of the current zoom, snapping onto the limits (package C, item 24). */
+export const ZOOM_STEP = 1.05;
+export function stepZoom(zoom: number, direction: 1 | -1): number {
+  const next = clamp(direction > 0 ? zoom * ZOOM_STEP : zoom / ZOOM_STEP, FRAMING.minZoom, FRAMING.maxZoom);
+  return Math.abs(next - FRAMING.minZoom) < 0.005 ? FRAMING.minZoom : Math.abs(next - FRAMING.maxZoom) < 0.005 ? FRAMING.maxZoom : next;
+}
+
 /** Dragging the picture by (dx, dy) frame pixels: the picture follows the pointer and stops at its edges. */
 export function dragFocal(natural: readonly [number, number], aspect: number, start: readonly [number, number], zoom: number, dx: number, dy: number, frame: { w: number; h: number }): [number, number] {
   const rect = cropRect(natural, aspect, start, zoom); const spareX = natural[0] - rect.w; const spareY = natural[1] - rect.h;
