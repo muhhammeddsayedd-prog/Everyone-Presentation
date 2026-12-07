@@ -19,6 +19,7 @@ export * from './casting.ts';
 export * from './review-types.ts';
 export * from './review.ts';
 export * from './portrait-framing.ts';
+export * from './framing-presets.ts';
 export * from './presentation-types.ts';
 export * from './presentation.ts';
 export * from './presentation-transcript.ts';
