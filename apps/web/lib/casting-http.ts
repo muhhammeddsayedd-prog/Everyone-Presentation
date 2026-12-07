@@ -2,13 +2,14 @@ import {DomainError,type Actor,type MutationContext} from '@eps/domain';
 import {parseAssignmentCreate,parseAssignmentPatch,parseAssignmentListOptions,parseAssignmentRemove,
  parseSetSlotMain,parseMainUndo,parseCastingMutationContext,parseCastingReorderWorkspace} from '../../../packages/domain/src/casting';
 import type {CastingOperations} from '../../../packages/domain/src/casting-types';
+import {parseAssignmentNotesBulk,parseCastSlotBulk} from '../../../packages/domain/src/casting-bulk';
 import {json,NO_STORE,readJson} from './http';
 import {validateContract} from './validation';
 
 /** Exact route ownership; the order route supersedes the M02 role-only handler
  * only when the composed M04 database adapter is enabled. */
 export function isCastingRoute(s:string[]):boolean {
- return s[0]==='workspaces'&&s.length===3&&['assignments','order'].includes(s[2])
+ return s[0]==='workspaces'&&s.length===3&&['assignments','order','assignment-batches','assignment-notes'].includes(s[2])
   ||s[0]==='assignments'&&(s.length===2||s.length===3&&s[2]==='remove')
   ||s[0]==='slots'&&(s.length===3&&s[2]==='main'||s.length===4&&s[2]==='main'&&s[3]==='undo');
 }
@@ -32,6 +33,8 @@ export async function handleCastingRequest(request:Request,s:string[],actor:Acto
  // Method is checked before parsing a body or validating a mutation intent.
  const operation=s[0]==='workspaces'&&s[2]==='assignments'&&method==='POST'?'create'
   :s[0]==='workspaces'&&s[2]==='order'&&method==='PUT'?'reorder'
+  :s[0]==='workspaces'&&s[2]==='assignment-batches'&&method==='POST'?'castSlotBulk'
+  :s[0]==='workspaces'&&s[2]==='assignment-notes'&&method==='POST'?'setAssignmentNotesBulk'
   :s[0]==='assignments'&&s.length===2&&method==='PATCH'?'update'
   :s[0]==='assignments'&&s[2]==='remove'&&method==='POST'?'remove'
   :s[0]==='slots'&&s.length===3&&method==='PUT'?'main'
@@ -51,5 +54,12 @@ export async function handleCastingRequest(request:Request,s:string[],actor:Acto
    return json(await service.undoSlotMain(actor,s[1],input,mutation),context.requestId);
   }
   case'reorder':return json(await service.reorderWorkspace(actor,s[1],parseCastingReorderWorkspace(checked('ReorderWorkspace')),mutation),context.requestId);
+  // m66 bulk casting: a whole slot, or many notes, in one transaction.
+  case'castSlotBulk':
+   if(!service.castSlotBulk)throw new DomainError('FEATURE_NOT_IMPLEMENTED','Bulk casting is not available in this server composition.',503);
+   return json(await service.castSlotBulk(actor,s[1],parseCastSlotBulk(checked('CastSlotBulk')),mutation),context.requestId);
+  case'setAssignmentNotesBulk':
+   if(!service.setAssignmentNotesBulk)throw new DomainError('FEATURE_NOT_IMPLEMENTED','Bulk notes are not available in this server composition.',503);
+   return json(await service.setAssignmentNotesBulk(actor,s[1],parseAssignmentNotesBulk(checked('AssignmentNotesBulk')),mutation),context.requestId);
  }
 }

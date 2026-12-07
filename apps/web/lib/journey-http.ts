@@ -10,6 +10,7 @@ import { castPeople, organiseSlides, setPicture } from './journey/writes-casting
 import { invitePeople, replyToClient, shareWithClient } from './journey/writes-sharing';
 import { checkExport, exportPresentation } from './journey/export';
 import { bringInFile } from './journey/files';
+import { castSlot, setNotes } from './journey/cast-bulk';
 
 /** Journey writes: method + path → operation. Each composes existing operations, one idempotency key per step. */
 type Write = (context: JourneyContext, id: string, body: Record<string, unknown>, key?: string) => Promise<unknown>;
@@ -25,6 +26,9 @@ const WRITES: { method: string; match(s: string[]): boolean; run: Write }[] = [
   { method: 'POST', match: s => s.length === 3 && s[0] === 'presentation-series' && s[2] === 'client-replies', run: replyToClient },
   { method: 'POST', match: s => s.length === 3 && s[0] === 'workspaces' && s[2] === 'exports', run: exportPresentation },
   { method: 'POST', match: s => s.length === 3 && s[0] === 'workspaces' && s[2] === 'files', run: bringInFile },
+  // Bulk casting (cycle 14): a whole slot, or many notes, in one call.
+  { method: 'POST', match: s => s.length === 3 && s[0] === 'workspaces' && s[2] === 'slot-casting', run: castSlot },
+  { method: 'POST', match: s => s.length === 3 && s[0] === 'workspaces' && s[2] === 'notes', run: setNotes },
 ];
 
 /* Journey reads (MCP journey layer phase 3): intent-level reads composed from the existing operations.

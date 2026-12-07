@@ -1352,6 +1352,48 @@
           "http_source": "apps/web/lib/user-preferences-http.ts"
         }
       ]
+    },
+    {
+      "id": "casting-bulk",
+      "label": "Bulk casting: a whole slot, or notes for many casting choices, in one transaction (m66)",
+      "ui_sources": [
+        "apps/web/lib/casting-http.ts"
+      ],
+      "operations": [
+        {
+          "operation": "cast_slot_bulk",
+          "domain_symbol": "castSlotBulk",
+          "domain_source": "packages/central/src/casting.ts",
+          "http_source": "apps/web/lib/casting-http.ts"
+        },
+        {
+          "operation": "set_assignment_notes_bulk",
+          "domain_symbol": "setAssignmentNotesBulk",
+          "domain_source": "packages/central/src/casting.ts",
+          "http_source": "apps/web/lib/casting-http.ts"
+        }
+      ]
+    },
+    {
+      "id": "journey-casting-bulk",
+      "label": "Journey bulk casting for Claude (cast a whole slot, set many notes)",
+      "ui_sources": [
+        "apps/web/lib/journey-http.ts"
+      ],
+      "operations": [
+        {
+          "operation": "cast_slot",
+          "domain_symbol": "castSlot",
+          "domain_source": "apps/web/lib/journey/cast-bulk.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        },
+        {
+          "operation": "set_notes",
+          "domain_symbol": "setNotes",
+          "domain_source": "apps/web/lib/journey/cast-bulk.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { invalid, listAll, mapLimit, personName, type JourneyContext, type NextAction } from './context';
 import { failedWith, object, requireKey, stepKey } from './writes-common';
+import { castSlotOnce } from './cast-bulk';
 
 interface Project { id: string; name: string; casting_workspace_id: string | null }
 interface Workspace { id: string; project_id: string; row_version: number }
@@ -155,8 +156,12 @@ export async function addPerson(ctx: JourneyContext, workspaceId: string, body: 
   const facts = { casting_id: null, age_or_range: null, stated_gender: null, height_measurements: null, languages: [], accents: [],
     skills_experience: null, city: null, previous_projects_roles: null, classification: null, ...given, name: given.name.trim() };
   const withProfile = Boolean(body.profile && typeof body.profile === 'object' && Object.values(body.profile as Record<string, unknown>).some(value => value !== undefined && value !== null));
-  await ctx.require?.(['create_candidate', ...(withProfile ? ['get_candidate_profile', 'update_candidate_profile'] : []),
-    ...(typeof body.slot_id !== 'string' && typeof body.role_id === 'string' ? ['list_slots'] : []), 'add_workspace_candidate']);
+  // With a role or slot the person is added AND placed in one transaction (cast_slot_bulk); before cycle 14 the slot only
+  // steered the requirements check and no casting choice was made, although the summary said they were placed.
+  const slotId = typeof body.slot_id === 'string' ? body.slot_id : undefined;
+  const roleId = typeof body.role_id === 'string' ? body.role_id : undefined;
+  const placing = Boolean(slotId || roleId);
+  await ctx.require?.(['create_candidate', ...(withProfile ? ['get_candidate_profile', 'update_candidate_profile'] : []), placing ? 'cast_slot_bulk' : 'add_workspace_candidate']);
   const candidate = (await ctx.call<{ id: string; possible_duplicate: boolean; facts: { name: string | null } }>('create_candidate', { idempotency_key: stepKey(key, 'candidate'), body: { facts } })).data;
   if (body.profile && typeof body.profile === 'object') {
     const entries = Object.entries(body.profile as Record<string, unknown>).filter(([, value]) => value !== undefined && value !== null);
@@ -166,23 +171,28 @@ export async function addPerson(ctx: JourneyContext, workspaceId: string, body: 
         body: { row_version: profile.row_version, changes: entries.map(([field, value]) => ({ key: field, action: 'set', value })) } });
     }
   }
-  let slotId: string | undefined = typeof body.slot_id === 'string' ? body.slot_id : undefined;
-  if (!slotId && typeof body.role_id === 'string') {
-    const slots = (await listAll<Slot>(ctx.call, 'list_slots', { role_id: body.role_id })).filter(slot => !slot.archived);
-    slotId = slots[0]?.id ?? invalid('That role has no open slot; raise its headcount with adjust_roles first.');
-  }
-  let added: { id: string };
-  try {
-    added = (await ctx.call<{ id: string }>('add_workspace_candidate', { workspace_id: workspaceId, idempotency_key: stepKey(key, 'add', candidate.id, slotId ?? '', String(body.override_requirements === true)),
-      body: { candidate_id: candidate.id, ...(slotId ? { slot_id: slotId } : {}), ...(body.override_requirements === true ? { override_requirements: true } : {}) } })).data;
-  } catch (error) {
-    if (!failedWith(error, 'ROLE_REQUIREMENTS_NOT_MET')) throw error;
-    return { summary: `${facts.name} was created in the library but does not meet the role's requirements, so they were not added to the presentation yet.`, status: 'needs_confirmation', candidate_id: candidate.id,
-      workspace_candidate_id: null, possible_duplicate: candidate.possible_duplicate,
-      next_actions: [{ tool: 'add_person', arguments: { workspace_id: workspaceId, body: { ...body, override_requirements: true } }, why: 'Only if the person agrees: add them anyway (same idempotency_key, so the same library person is reused).' }] satisfies NextAction[] };
+  const override = body.override_requirements === true;
+  const notFitting = () => ({ summary: `${facts.name} was created in the library but does not meet the role's requirements, so they were not added to the presentation yet.`, status: 'needs_confirmation', candidate_id: candidate.id,
+    workspace_candidate_id: null, assignment_id: null, possible_duplicate: candidate.possible_duplicate,
+    next_actions: [{ tool: 'add_person', arguments: { workspace_id: workspaceId, body: { ...body, override_requirements: true } }, why: 'Only if the person agrees: add them anyway (same idempotency_key, so the same library person is reused).' }] satisfies NextAction[] });
+  let added: { id: string }; let placedIn: { assignment_id: string; slot: string } | null = null;
+  if (placing) {
+    const outcome = await castSlotOnce(ctx, workspaceId, { ...(slotId ? { slot_id: slotId } : { role_id: roleId }), people: [{ candidate_id: candidate.id, ...(override ? { override_requirements: true } : {}) }] },
+      stepKey(key, 'place', candidate.id, slotId ?? roleId!, String(override)));
+    if (!outcome.ok) return notFitting();
+    const row = outcome.result.people[0] ?? invalid('The person could not be placed; check the role with project_status.');
+    added = { id: row.workspace_candidate_id }; placedIn = { assignment_id: row.assignment_id, slot: outcome.result.slot.label };
+  } else {
+    try {
+      added = (await ctx.call<{ id: string }>('add_workspace_candidate', { workspace_id: workspaceId, idempotency_key: stepKey(key, 'add', candidate.id, '', String(override)),
+        body: { candidate_id: candidate.id, ...(override ? { override_requirements: true } : {}) } })).data;
+    } catch (error) {
+      if (!failedWith(error, 'ROLE_REQUIREMENTS_NOT_MET')) throw error;
+      return notFitting();
+    }
   }
   const next_actions: NextAction[] = [{ tool: 'view_person', arguments: { candidate_id: candidate.id, workspace_id: workspaceId }, why: 'Check the new person.' }];
   if (candidate.possible_duplicate) next_actions.unshift({ tool: 'read_operation', arguments: { name: 'list_duplicate_matches', arguments: { candidate_id: candidate.id } }, why: 'They may already be in the library.' });
-  return { summary: `${facts.name} was added to the presentation${slotId ? ' and placed in the role' : ''}.`, status: 'added', candidate_id: candidate.id, workspace_candidate_id: added.id,
-    possible_duplicate: candidate.possible_duplicate, next_actions };
+  return { summary: `${facts.name} was added to the presentation${placedIn ? ` and placed in ${placedIn.slot} (Shortlist)` : ''}.`, status: 'added', candidate_id: candidate.id, workspace_candidate_id: added.id,
+    assignment_id: placedIn?.assignment_id ?? null, possible_duplicate: candidate.possible_duplicate, next_actions };
 }

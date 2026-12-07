@@ -4,6 +4,7 @@ import type { Slot } from '../../domain/src/specs-types.ts';
 import { parseAssignmentCreate, parseAssignmentListOptions, parseAssignmentPatch, parseAssignmentRemove,
   parseCastingMutationContext, parseCastingReorderWorkspace, parseMainUndo, parseSetSlotMain, parseSlideWording } from '../../domain/src/casting.ts';
 import { castingRequestMaximumBytes, inCastingOutput, type Assignment, type CastingMutationContext, type CastingOperations, type SetSlotMainResult } from '../../domain/src/casting-types.ts';
+import { parseAssignmentNotesBulk, parseCastSlotBulk, type AssignmentNotesBulkResult, type CastSlotBulkResult } from '../../domain/src/casting-bulk.ts';
 import { verifyCentralUser } from './client.ts';
 import { centralRpcError } from './errors.ts';
 import { workspaceDto } from './dto.ts';
@@ -66,6 +67,43 @@ const businessErrors: Record<string, string> = {
   ROLE_ORDER_INVALID: 'Use every eligible resource exactly once in its current ordering scope.',
 };
 
+// m66 bulk refusals carry a plain message naming the field or the people; it is passed on (never raw SQL details).
+const bulkRefusals: Record<string, number> = { VALIDATION_FAILED: 400, RESOURCE_NOT_FOUND: 404, STALE_RESOURCE_VERSION: 409, ROLE_REQUIREMENTS_NOT_MET: 409,
+  IDEMPOTENCY_KEY_REUSED: 409, MEMBERSHIP_REMOVED: 409, LIBRARY_UNAVAILABLE: 403 };
+export function castingBulkError(error: unknown): DomainError | null {
+  const value = error && typeof error === 'object' ? error as Record<string, unknown> : null;
+  if (value?.code !== 'P0001' || typeof value.message !== 'string' || !Object.hasOwn(bulkRefusals, value.message)) return null;
+  let detail: Record<string, unknown> = {};
+  try { const parsed = typeof value.details === 'string' ? JSON.parse(value.details) : value.details; if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) detail = parsed as Record<string, unknown>; } catch { /* keep the default message */ }
+  const code = value.message;
+  const message = code === 'IDEMPOTENCY_KEY_REUSED' ? 'This idempotency key was already used for a different change. Send a new key for this one.'
+    : typeof detail.message === 'string' && detail.message.length > 0 && detail.message.length <= 2000 ? detail.message : 'The casting change was refused.';
+  const people = Array.isArray(detail.people) && detail.people.every(item => Number.isSafeInteger(item)) ? { people: detail.people as number[] } : {};
+  const version = typeof detail.current_row_version === 'number' && Number.isSafeInteger(detail.current_row_version) ? { current_row_version: detail.current_row_version } : {};
+  return new DomainError(code, message, bulkRefusals[code], { ...people, ...version });
+}
+function list(value: unknown, maximum: number): unknown[] { if (!Array.isArray(value) || value.length > maximum) failed(); return value as unknown[]; }
+function castSlotDto(value: unknown, workspaceId: string): CastSlotBulkResult {
+  const row = exact(value, ['slot', 'changed', 'people', 'removed_assignment_ids', 'demoted_assignment_ids', 'assignments']);
+  const slot = slotDto(row.slot); const assignments = list(row.assignments, 10000).map(assignmentDto);
+  if (typeof row.changed !== 'boolean' || assignments.some(item => item.workspace_id !== workspaceId || item.slot_id !== slot.id || item.archived)
+    || assignments.filter(item => item.position === 'main').length > 1) failed();
+  const people = list(row.people, 50).map(item => {
+    const person = exact(item, ['index', 'candidate_id', 'workspace_candidate_id', 'assignment_id', 'outcome', 'added_to_presentation']);
+    if (!ordinal(person.index) || ![person.candidate_id, person.workspace_candidate_id, person.assignment_id].every(isId) || !['created', 'updated', 'unchanged'].includes(person.outcome as string)
+      || typeof person.added_to_presentation !== 'boolean') failed();
+    return structuredClone(person) as unknown as CastSlotBulkResult['people'][number];
+  });
+  const ids = (key: string) => { const values = list(row[key], 10000); if (!values.every(isId)) failed(); return values as string[]; };
+  return { slot, changed: row.changed as boolean, people, removed_assignment_ids: ids('removed_assignment_ids'), demoted_assignment_ids: ids('demoted_assignment_ids'), assignments };
+}
+function notesDto(value: unknown, workspaceId: string, expected: string[]): AssignmentNotesBulkResult {
+  const row = exact(value, ['workspace_id', 'changed_count', 'assignments']); const assignments = list(row.assignments, 200).map(assignmentDto);
+  if (row.workspace_id !== workspaceId || !ordinal(row.changed_count) || (row.changed_count as number) > expected.length
+    || assignments.length !== expected.length || assignments.some((item, index) => item.id !== expected[index] || item.workspace_id !== workspaceId || item.archived)) failed();
+  return { workspace_id: workspaceId, changed_count: row.changed_count as number, assignments };
+}
+
 /** Request-scoped verified-user RPC facade. No JWT export or service-role fallback.
  * Parent reads bind DTOs; locked SQL remains authoritative for permissions/replay. */
 export async function createCentralCasting(client: SupabaseClient): Promise<CastingOperations> {
@@ -90,6 +128,18 @@ export async function createCentralCasting(client: SupabaseClient): Promise<Cast
         if (error.code === 'P0001' && typeof error.message === 'string' && Object.hasOwn(businessErrors, error.message)) throw new DomainError(error.message, businessErrors[error.message], 409);
         throw centralRpcError(error);
       }
+      return data;
+    } catch (error) { if (error instanceof DomainError) throw error; throw new DomainError('DEPENDENCY_UNAVAILABLE', 'Central casting is temporarily unavailable.', 503, {}, true); }
+  }
+  /** The m66 bulk functions: the same verified-user RPC, with their plain refusals passed on. */
+  async function bulkRpc(actor: Actor, name: string, args: Record<string, unknown>, context: CastingMutationContext): Promise<unknown> {
+    actorRequired(actor);
+    try {
+      let request = client.rpc(name, args);
+      if (context.requestId) request = request.setHeader('X-EPS-Request-ID', context.requestId);
+      if (context.clientType) request = request.setHeader('X-EPS-Client-Type', context.clientType);
+      const { data, error } = await request;
+      if (error) throw castingBulkError(error) ?? centralRpcError(error);
       return data;
     } catch (error) { if (error instanceof DomainError) throw error; throw new DomainError('DEPENDENCY_UNAVAILABLE', 'Central casting is temporarily unavailable.', 503, {}, true); }
   }
@@ -148,6 +198,15 @@ export async function createCentralCasting(client: SupabaseClient): Promise<Cast
       const row = exact(await rpc(actor, 'eps_remove_assignment', { p_assignment_id: assignmentId, p_input: input, p_idempotency_key: context.idempotencyKey }, context), ['success', 'affected_ids']);
       if (row.success !== true || !Array.isArray(row.affected_ids) || row.affected_ids.length !== 1 || row.affected_ids[0] !== assignmentId) failed();
       return { success: true, affected_ids: [assignmentId] };
+    },
+    async castSlotBulk(actor, workspaceId, supplied, metadata) {
+      actorRequired(actor); identifier(workspaceId); const input = parseCastSlotBulk(supplied); const context = mutationContext(metadata);
+      return castSlotDto(await bulkRpc(actor, 'eps_cast_slot_bulk', { p_input: { workspace_id: workspaceId, ...input }, p_idempotency_key: context.idempotencyKey }, context), workspaceId);
+    },
+    async setAssignmentNotesBulk(actor, workspaceId, supplied, metadata) {
+      actorRequired(actor); identifier(workspaceId); const input = parseAssignmentNotesBulk(supplied); const context = mutationContext(metadata);
+      return notesDto(await bulkRpc(actor, 'eps_set_notes_bulk', { p_input: { workspace_id: workspaceId, ...input }, p_idempotency_key: context.idempotencyKey }, context),
+        workspaceId, input.notes.map(item => item.assignment_id));
     },
     async reorderWorkspace(actor, workspaceId, supplied, metadata) {
       actorRequired(actor); identifier(workspaceId); const input = parseCastingReorderWorkspace(supplied); const context = mutationContext(metadata);
