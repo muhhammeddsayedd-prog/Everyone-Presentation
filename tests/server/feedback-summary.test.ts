@@ -63,6 +63,8 @@ test('actual exported Next route awaits denied/error feedback summary into safe 
     const request = new Request(input, init), pathname = new URL(request.url).pathname;
     assert.equal(request.headers.get('authorization'), 'Bearer synthetic-summary-user');
     if (pathname === '/auth/v1/user') return Response.json({ id: actor.principal_id, role: 'authenticated', aud: 'authenticated', is_anonymous: false });
+    // m69g: a 403 first asks whether the caller has any capability (presentation-only guests get 404). This caller has some.
+    if (pathname === '/rest/v1/rpc/eps_get_capabilities') return Response.json({ capabilities: ['review_presentation'] });
     calls++; assert.equal(pathname, '/rest/v1/rpc/eps_get_feedback_summary');
     return Response.json({ code: 'P0001', message: errorCode, details: 'PRIVATE_SQL_DIAGNOSTIC' }, { status: 400 });
   });

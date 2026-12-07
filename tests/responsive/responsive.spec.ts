@@ -13,7 +13,7 @@ import { screens } from './screens';
    `npm run responsive:report` turns the findings into docs/responsive/ISSUE_LOG.md. */
 
 const known = new Set<string>((JSON.parse(readFileSync(path.join(process.cwd(), 'tests/responsive/known-issues.json'), 'utf8')) as { keys: string[] }).keys);
-export const findingKey = (screen: string, project: string, finding: Pick<Finding, 'rule' | 'target'>) => `${screen}|${project}|${finding.rule}|${finding.target}`;
+export const findingKey = (screen: string, project: string, finding: { rule: string; target: string }) => `${screen}|${project}|${finding.rule}|${finding.target}`;
 
 async function settle(page: Page) {
   await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => undefined);

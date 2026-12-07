@@ -34,6 +34,7 @@ export function useSlideOrganizer({ deck, currentKey, goTo, show }: { deck: Stag
   const [hover, setHover] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string[]>([]);
   const [announce, setAnnounce] = useState('');
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- restores this workspace's saved open slides once it is known
   useEffect(() => { if (workspaceId) setPinned(readOpen(workspaceId)); }, [workspaceId]);
   const copies = useMemo(() => new Map((source?.copies ?? []).map(copy => [copy.id, copy])), [source?.copies]);
   // Hidden slides (m49): kept here, greyed and marked; every generated PDF leaves them out, in every lane.
@@ -66,6 +67,7 @@ export function useSlideOrganizer({ deck, currentKey, goTo, show }: { deck: Stag
   // Opening a slide by other means (arrows, the canvas) keeps a lone selection on it.
   // The cover and the closing page are never chosen implicitly, so Ctrl click from them starts a fresh choice.
   const currentFixed = current ? !isSlidePage(current) && current.kind !== 'copy' : true;
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- the selection follows the slide opened by other means
   useEffect(() => { setSelection(value => value.keys.length > 1 ? value : currentFixed ? EMPTY_SELECTION : { keys: [currentKey], anchor: currentKey }); }, [currentKey, currentFixed]);
 
   const openBar = useCallback((key: string, at: { x: number; y: number }) => {

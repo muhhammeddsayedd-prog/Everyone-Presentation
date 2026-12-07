@@ -608,9 +608,9 @@ do $m69g_owner$declare fn regprocedure;begin
  end loop;
 end$m69g_owner$;
 revoke create on schema eps,public from eps_access_owner;
--- The guard reads only its own row; it runs as whichever owner updates memberships.
+-- The guard reads only its own row. Postgres checks EXECUTE on a trigger function only at CREATE TRIGGER, never when it fires,
+-- so no role needs it (and m50 forbids PUBLIC function grants).
 revoke all on function eps.access_folder_membership_guard()from public,anon,authenticated,service_role;
-grant execute on function eps.access_folder_membership_guard()to public;
 grant execute on function eps.access_role_rank(text),eps.can_access(uuid,text,uuid,text),eps.access_series_project(uuid)to eps_member_owner;
 grant execute on function public.eps_invite_to_scope(text,uuid,jsonb,text),public.eps_accept_scope_invitation(text,text),public.eps_list_scope_access(text,uuid),
  public.eps_revoke_access_grant(uuid,jsonb,text),public.eps_revoke_scope_invitation(uuid,jsonb,text),public.eps_list_invite_scopes(uuid),

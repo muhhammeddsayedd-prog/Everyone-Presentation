@@ -17,10 +17,12 @@ import { computeFloating, type FloatingOptions, type FloatingResult } from './fl
 export function useFloating(anchor: RefObject<HTMLElement | null>, floating: RefObject<HTMLElement | null>, options: FloatingOptions & { open?: boolean } = {}) {
   const { open = true, placement, offset, padding, flip } = options;
   const [result, setResult] = useState<FloatingResult | null>(null);
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization -- measures DOM nodes held in refs
   const update = useCallback(() => {
     const a = anchor.current; const f = floating.current; if (!a || !f) return;
     const box = a.getBoundingClientRect();
     // Measure the natural size: the max-height from a previous pass must not shrink the next measurement.
+    // eslint-disable-next-line react-hooks/immutability -- a DOM style, reset on the next line
     const prev = f.style.maxHeight; f.style.maxHeight = 'none';
     const size = { width: f.offsetWidth, height: f.scrollHeight };
     f.style.maxHeight = prev;
@@ -29,6 +31,7 @@ export function useFloating(anchor: RefObject<HTMLElement | null>, floating: Ref
       { width: document.documentElement.clientWidth, height: window.innerHeight }, { placement, offset, padding, flip, dir });
     setResult(current => current && current.left === next.left && current.top === next.top && current.side === next.side && current.maxHeight === next.maxHeight && current.maxWidth === next.maxWidth ? current : next);
   }, [anchor, floating, placement, offset, padding, flip]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- positioning must be measured after layout
   useLayoutEffect(() => { if (open) update(); else setResult(null); }, [open, update]);
   useEffect(() => {
     if (!open) return;

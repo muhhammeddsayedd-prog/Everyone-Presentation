@@ -96,7 +96,7 @@ export async function lookupAnyInvitation(token: string, project: InvitationLook
  * "not found", exactly like an id that does not exist. Everyone else keeps the precise refusal. */
 export async function concealRefusal(error: unknown, hasNoCapability: () => Promise<boolean>): Promise<unknown> {
   if (!(error instanceof DomainError) || error.status !== 403) return error;
-  let conceal = false;
+  let conceal: boolean;
   try { conceal = await hasNoCapability(); } catch { conceal = false; }
   return conceal ? new DomainError('RESOURCE_NOT_FOUND', 'Not found.', 404) : error;
 }
