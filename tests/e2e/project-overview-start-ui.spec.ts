@@ -203,7 +203,7 @@ test('a new project starts through the steps; manual creates the workspace and o
 
 const breakdown = { name: 'breakdown.txt', mimeType: 'text/plain', buffer: Buffer.from('Young mother, 28-35, two needed. Shoot in Cairo.') };
 
-test('partial automated: upload only, a note says to Process, one progress bar, then the roles', async ({ page }) => {
+test('partial automated: upload only, then Process this breakdown? asks, one progress bar, then the roles', async ({ page }) => {
   const state = await fixture(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`/projects/${P2}/start`);
@@ -214,15 +214,15 @@ test('partial automated: upload only, a note says to Process, one progress bar, 
   await expect(page.getByLabel('Pasted source text')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Paste text' })).toHaveCount(0);
   await expect.poll(() => state.writes.filter(write => write.path === '/api/v1/workspaces').length).toBe(1);
-  await expect(page.getByRole('button', { name: 'Process' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Process' })).toHaveCount(0);
   await page.screenshot({ path: 'test-results/c13-breakdown-empty.png', fullPage: true });
   await page.locator('.bu input[type=file]').setInputFiles(breakdown);
-  // Uploaded at once; the note points to Process.
-  await expect(page.getByRole('status').filter({ hasText: 'Uploaded.' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Process' })).toBeEnabled();
+  // Uploaded at once; package B asks before anything is read.
+  const question = page.getByRole('dialog', { name: 'Process this breakdown?' });
+  await expect(question.getByRole('button', { name: 'Process' })).toBeEnabled();
   expect(state.writes.filter(write => write.path === `/api/v1/workspaces/${W2}/specs`)).toHaveLength(0);
   await page.screenshot({ path: 'test-results/c13-breakdown-uploaded.png', fullPage: true });
-  await page.getByRole('button', { name: 'Process' }).click();
+  await question.getByRole('button', { name: 'Process' }).click();
   const bar = page.getByRole('progressbar', { name: 'Reading the breakdown' });
   await expect(bar).toBeVisible();
   await expect(page.getByText(/Source processing|Processing details|Source request recorded/u)).toHaveCount(0);
@@ -242,7 +242,7 @@ test('partial automated: a failed reading is reported and can continue by hand',
   const state = await fixture(page, { jobEnds: 'failed' });
   await page.goto(`/projects/${P2}/start?step=breakdown`);
   await page.locator('.bu input[type=file]').setInputFiles(breakdown);
-  await page.getByRole('button', { name: 'Process' }).click();
+  await page.getByRole('dialog', { name: 'Process this breakdown?' }).getByRole('button', { name: 'Process' }).click();
   state.finishJob();
   await expect(page.getByRole('alert').filter({ hasText: 'could not be read' })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('button', { name: 'Read it again' })).toBeVisible();

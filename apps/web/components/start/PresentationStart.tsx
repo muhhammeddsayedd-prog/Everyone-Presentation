@@ -164,7 +164,8 @@ function Breakdown({ project, canWrite, actor, storageOrigin, ensureWorkspace, o
       <p className="ps-lead">Upload the PDF, Word or text file. It is read into roles, headcounts and requirements; nothing is invented, and you check everything next.</p></div>
     {!canWrite ? <p className="permission-note"><Icon name="lock" />Adding a breakdown needs workspace write permission.</p>
       : error ? <ErrorNotice message={error} retry={() => { setError(''); setAttempt(value => value + 1); }} />
-        : workspaceId ? <BreakdownUpload workspaceId={workspaceId} canWrite={canWrite} uploadPurposes={actor.upload_purposes ?? []} storageOrigin={storageOrigin} onDone={onRoles} />
+        : workspaceId ? <BreakdownUpload workspaceId={workspaceId} canWrite={canWrite} uploadPurposes={actor.upload_purposes ?? []} storageOrigin={storageOrigin}
+          projectName={project.name} projectHref={`/projects/${encodeURIComponent(project.id)}/start?step=breakdown`} onDone={onRoles} />
           : <Loading label="Preparing the casting workspace…" />}
     <footer className="ps-foot"><button type="button" className="button" onClick={onBack}><Icon name="chevron-left" />Other ways</button>
       <button type="button" className="button button-quiet" disabled={!canWrite} onClick={() => void onManual().catch(reason => setError(errorMessage(reason)))}>Skip, add roles by hand</button></footer>

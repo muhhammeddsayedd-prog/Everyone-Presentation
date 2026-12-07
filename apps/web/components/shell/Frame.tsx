@@ -9,6 +9,7 @@ import { ActionMenu } from '../ui/Menu';
 import { glide } from '../motion/presets';
 import { ProfileMenu } from './ProfileMenu';
 import { ThemeToggle } from '../theme/ThemeToggle';
+import { NotificationBell } from '../jobs/NotificationBell';
 import type { RecentWorkspace } from '../recent-workspaces';
 
 /* The everyone. frame (Latest design): a black top bar with the lockup, the environment label, the white
@@ -70,8 +71,8 @@ export function AppFrame({ layout, top, children, setSlot, setStepSlot }: { layo
 
 export type TopBarSession = { name: string; email: string | null; initials: string; photoUrl: string | null; guest: boolean; signOutLabel: string; onSignOut: () => void };
 
-/** Brand lockup; the navigation pill on the page centre; Help, recent workspaces, Settings, the theme button
-    and the account (photo or initial) on the right. Navigation from the menus goes through `go`, which asks about
+/** Brand lockup; the navigation pill on the page centre; Help, recent workspaces, notifications, the theme button
+    and the account (photo or initial, which also holds Settings) on the right. Navigation from the menus goes through `go`, which asks about
     unsaved changes first, like a link click. */
 export function TopBar({ nav, recent, session, help, pathname, go }: { nav: ReactNode; recent: RecentWorkspace[]; help?: ReactNode;
   session: TopBarSession | null; pathname: string; go: (href: string) => void }) {
@@ -88,7 +89,8 @@ export function TopBar({ nav, recent, session, help, pathname, go }: { nav: Reac
       {help}
       {recent.length > 0 && <ActionMenu label="Recent workspaces" align="end" triggerClassName="icon-button rail-button" trigger={<Icon name="history" />}
         items={[{ kind: 'label', label: 'Recent workspaces' }, ...recent.map(item => ({ label: item.name, onSelect: () => go(item.href) }))]} />}
-      {session && !session.guest && <Link className="icon-button topbar-settings" href="/settings" aria-label="Settings" data-tip="Settings" data-tip-side="end" aria-current={pathname.startsWith('/settings') ? 'page' : undefined}><Icon name="gear" /></Link>}
+      {/* Notifications where Settings was (package B); Settings moved into the account menu. */}
+      {session && <NotificationBell />}
       {/* Light / dark (owner 2026-12-06): right beside the account. */}
       {session && <ThemeToggle />}
       {session && <ProfileMenu session={session} pathname={pathname} go={go} />}
