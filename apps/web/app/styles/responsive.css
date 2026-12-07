@@ -1,0 +1,100 @@
+/* Responsive foundation (package H): breakpoint tokens and the shared responsive primitives
+   (ResponsiveModal, Floating, ActionBar) plus the phone navigation drawer of the app shell.
+   Breakpoints (components/ui/breakpoints.ts): phone < 600 · tablet 600–1023 · laptop 1024–1439 · desktop ≥ 1440.
+   Media queries use these literal values in range syntax; custom properties cannot be read inside @media.
+   Docs and examples: docs/responsive/PRIMITIVES.md. Motion: transform and opacity only; none under reduced motion. */
+
+:root {
+  --bp-tablet: 600px; --bp-laptop: 1024px; --bp-desktop: 1440px;
+  --touch-target: 44px;
+  --rsp-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* ResponsiveModal ------------------------------------------------------------------------------------------- */
+.rsp-modal-layer { position: fixed; inset: 0; z-index: var(--z-dialog, 500); display: grid; place-items: center; padding: 16px;
+  background: color-mix(in srgb, var(--brand-black, #000) 70%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: rsp-fade var(--duration-base, 200ms) var(--ease-enter, ease-out); }
+.rsp-modal { display: flex; flex-direction: column; width: min(100%, var(--rsp-modal-width, 640px)); max-height: min(90dvh, 100%); min-height: 0;
+  background: var(--color-surface-1); color: var(--color-text-primary); border: 1px solid var(--color-border-strong); border-radius: var(--ui-radius-30, var(--radius-xl));
+  box-shadow: var(--elevation-pop); outline: none; overflow: hidden; animation: rsp-pop var(--duration-base, 200ms) var(--ease-enter, ease-out); }
+.rsp-modal-sm { --rsp-modal-width: 440px; }
+.rsp-modal-md { --rsp-modal-width: 640px; }
+.rsp-modal-lg { --rsp-modal-width: 880px; }
+.rsp-modal-head { flex: none; display: flex; align-items: flex-start; gap: 12px; padding: 20px 24px 12px; }
+.rsp-modal-titles { flex: 1; min-width: 0; }
+.rsp-modal-titles h2 { margin: 0; overflow-wrap: anywhere; }
+.rsp-modal-titles p { margin: 6px 0 0; color: var(--color-text-secondary); }
+.rsp-modal-actions { flex: none; display: flex; align-items: center; gap: 8px; }
+.rsp-modal-close { flex: none; }
+.rsp-modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 24px 20px; display: grid; gap: 16px; align-content: start; }
+.rsp-modal-foot { flex: none; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 14px 24px; border-top: 1px solid var(--color-border); background: var(--color-surface-1); }
+
+@media (width < 600px) {
+  .rsp-modal-layer { padding: 0; place-items: stretch; }
+  /* Full-screen sheet: the whole window, header and footer fixed, body scrolls. */
+  .rsp-modal { width: 100%; max-height: none; height: 100dvh; border: 0; border-radius: 0; animation-name: rsp-sheet-in; }
+  .rsp-modal-head { padding: max(14px, env(safe-area-inset-top, 0px)) 16px 10px; border-bottom: 1px solid var(--color-border); }
+  .rsp-modal-body { padding: 16px; }
+  .rsp-modal-foot { padding: 12px 16px calc(12px + var(--rsp-safe-bottom)); }
+  .rsp-modal-foot > .button { flex: 1 1 0; min-height: var(--touch-target); }
+  .rsp-modal-close { min-width: var(--touch-target); min-height: var(--touch-target); }
+  /* Confirms stay short: a bottom sheet, not the whole screen. */
+  .rsp-modal-layer[data-role="alertdialog"] { align-items: end; }
+  .rsp-modal-layer[data-role="alertdialog"] .rsp-modal { height: auto; max-height: 90dvh; border-radius: var(--ui-radius-28, 28px) var(--ui-radius-28, 28px) 0 0; border-top: 1px solid var(--color-border-strong); }
+}
+
+/* Floating ------------------------------------------------------------------------------------------------- */
+.rsp-floating { z-index: var(--z-popover, 600); overscroll-behavior: contain; }
+
+/* ActionBar ------------------------------------------------------------------------------------------------ */
+.rsp-bar { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rsp-bar-lead { flex: none; color: var(--color-text-secondary); font-size: var(--text-small, 14px); white-space: nowrap; }
+.rsp-bar-items { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rsp-bar-button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full, 999px); background: var(--color-surface-2); color: var(--color-text-primary); font: inherit; font-size: var(--text-small, 14px); white-space: nowrap; cursor: pointer; }
+.rsp-bar-button:hover:not(:disabled) { background: var(--color-surface-3); }
+.rsp-bar-button:focus-visible { outline: 2px solid var(--color-focus, var(--color-accent)); outline-offset: 2px; }
+.rsp-bar-button:disabled { opacity: .45; cursor: not-allowed; }
+.rsp-bar-button.is-primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent, #000); }
+.rsp-bar-button.is-danger { color: var(--color-danger); }
+.rsp-bar-badge { min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--color-surface-3); font-size: 11px; line-height: 18px; text-align: center; }
+.rsp-bar-more { display: inline-flex; }
+
+/* Phone: a bar fixed to the bottom, icon over label, every button at least 44 × 44. */
+.rsp-bar-bottom { position: fixed; inset: auto 0 0; z-index: var(--z-sticky, 300); justify-content: center; gap: 8px; padding: 8px 12px calc(8px + var(--rsp-safe-bottom));
+  background: color-mix(in srgb, var(--color-surface-1) 94%, transparent); border-top: 1px solid var(--color-border); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  animation: rsp-rise var(--duration-base, 200ms) var(--ease-enter, ease-out); }
+.rsp-bar-bottom .rsp-bar-lead { display: none; }
+.rsp-bar-bottom .rsp-bar-items { flex: 1; justify-content: space-around; gap: 4px; }
+.rsp-bar-bottom .rsp-bar-more { flex: 1 1 0; }
+.rsp-bar-bottom .rsp-bar-button { flex: 1 1 0; flex-direction: column; gap: 2px; min-width: var(--touch-target); min-height: 52px; padding: 4px 6px; border: 0; border-radius: 14px; background: transparent; font-size: 11px; }
+.rsp-bar-bottom .rsp-bar-button.is-primary { background: var(--color-accent); }
+.rsp-bar-bottom .rsp-bar-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.rsp-bar-bottom .rsp-bar-badge { position: absolute; top: 2px; inset-inline-end: 18%; }
+
+/* App shell: phone navigation drawer (shell/NavDrawer.tsx) ------------------------------------------------- */
+.nav-drawer-button { display: none; }
+@media (width < 600px) {
+  .nav-drawer-button { display: inline-grid; place-items: center; min-width: var(--touch-target); min-height: var(--touch-target); }
+}
+.nav-drawer-layer { position: fixed; inset: 0; z-index: var(--z-drawer, 400); background: color-mix(in srgb, var(--brand-black, #000) 60%, transparent); animation: rsp-fade var(--duration-base, 200ms) var(--ease-enter, ease-out); }
+.nav-drawer { position: fixed; inset-block: 0; inset-inline-start: 0; width: min(320px, 86vw); display: flex; flex-direction: column; gap: 4px; padding: max(16px, env(safe-area-inset-top, 0px)) 12px calc(16px + var(--rsp-safe-bottom));
+  background: var(--color-surface-1); border-inline-end: 1px solid var(--color-border-strong); box-shadow: var(--elevation-pop); outline: none; overflow-y: auto; animation: rsp-drawer-in var(--duration-base, 200ms) var(--ease-enter, ease-out); }
+.nav-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 12px; }
+.nav-drawer-head .brand-mark { height: 22px; width: auto; }
+.nav-drawer-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.nav-drawer-link { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; border-radius: 14px; color: var(--color-text-primary); text-decoration: none; font-size: 16px; }
+.nav-drawer-link:hover, .nav-drawer-link:focus-visible { background: var(--color-surface-3); outline: none; }
+.nav-drawer-link[aria-current="page"] { background: var(--color-accent); color: var(--color-on-accent, #000); }
+.nav-drawer-sep { height: 1px; margin: 8px 4px; background: var(--color-border); }
+.nav-drawer-label { padding: 8px 14px 4px; color: var(--color-text-secondary); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+
+@keyframes rsp-fade { from { opacity: 0; } }
+@keyframes rsp-pop { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+@keyframes rsp-sheet-in { from { transform: translateY(24px); opacity: 0; } }
+@keyframes rsp-rise { from { transform: translateY(100%); } }
+@keyframes rsp-drawer-in { from { transform: translateX(-100%); } }
+:root[dir="rtl"] .nav-drawer, [dir="rtl"] .nav-drawer { animation-name: rsp-drawer-in-rtl; }
+@keyframes rsp-drawer-in-rtl { from { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .rsp-modal-layer, .rsp-modal, .rsp-bar-bottom, .nav-drawer-layer, .nav-drawer { animation: none; }
+}
