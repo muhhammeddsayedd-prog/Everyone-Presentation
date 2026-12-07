@@ -2,6 +2,7 @@ import { DomainError, type Actor } from '@eps/domain';
 import { downloadFilename } from '../../../packages/domain/src/download-filename';
 import type { PresentationOperations } from '../../../packages/domain/src/presentation-types';
 import { reviewFromPresentationVersion } from '../../../packages/domain/src/presentation';
+import { mapLimit } from './journey/context';
 import editorialRegistry from '../../../packages/templates/versions/1.2.0/registry.json';
 import { composeCastingDeck, editorialDateLabel } from '../../../packages/templates/versions/1.2.0/compose-casting';
 import { imageSize, renderDeckPptx, type PptxImage } from '../../../packages/templates/versions/1.2.0/pptx';
@@ -54,6 +55,8 @@ const EDITORIAL = [
   { registry: copiesRegistry, build: (review: Review, options: Options) => { const deck = composeCopiesDeck(review, options) as unknown as ReturnType<typeof composeSlotDeck>; return { deck, write: (assets: { images: Record<string, PptxImage>; videoHrefs: Record<string, string> }, meta: { subject: string }) => renderCopiesPptx(deck as unknown as CopiesDeck, { ...assets, staticImages: COPIES_STATIC_IMAGES }, meta) }; } },
 ] as const;
 
+/** Image reads in flight at once while building one deck. */
+export const PPTX_IMAGE_READS = 6;
 export const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 /** Editable PowerPoint for a Ready Everyone Film editorial version, composed from the
  * same frozen version data and template as its PDF. Every read goes through the
@@ -69,13 +72,14 @@ export async function versionPptx(actor: Actor, versionId: string, service: Pres
   if (!editorial) throw new DomainError('PPTX_TEMPLATE_UNSUPPORTED', 'Editable PowerPoint is available for versions saved with an Everyone Film editorial template (1.2.0, 1.3.0, 1.4.0, 1.4.1, 1.4.2, 1.4.3, 1.4.4 or 1.4.5).', 409);
   const { deck, write } = editorial.build(reviewFromPresentationVersion(version, 'pptx-export'), { versionLabel: `Version ${version.version_no}`, versionNumber: version.version_no, dateLabel: editorialDateLabel(version.created_at) });
   const ids = [...new Set(deck.pages.flatMap(page => page.elements.flatMap(element => element.kind === 'image' && element.source.type === 'asset' ? [element.source.asset_id] : [])))];
+  // One version read for the whole deck (the version is passed to every image read), and a few images at a time.
   const images: Record<string, PptxImage> = {}; let total = 0;
-  for (const id of ids) {
-    const content = await service.getVersionMediaContent(actor, versionId, id);
+  await mapLimit(ids, PPTX_IMAGE_READS, async id => {
+    const content = await service.getVersionMediaContent(actor, versionId, id, version);
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(content.mimeType)) throw new DomainError('PPTX_ASSET_UNSUPPORTED', 'A saved image could not be placed in PowerPoint.', 422);
     total += content.bytes.byteLength; if (total > 128 * 1024 * 1024) throw new DomainError('PPTX_TOO_LARGE', 'This version is too large for an on-demand PowerPoint.', 413);
     images[id] = { data: `data:${content.mimeType};base64,${Buffer.from(content.bytes).toString('base64')}`, natural: imageSize(content.bytes) };
-  }
+  });
   // Links open the retained original in the app, where the viewer's own access applies.
   const videoHrefs = Object.fromEntries(version.slides.flatMap(slide => slide.video_asset_id ? [[slide.video_asset_id, `${origin}/presentations/versions/${version.id}/media/${slide.video_asset_id}`]] : []));
   const bytes = await write({ images, videoHrefs }, { subject: `${version.render_context.cover.project_name} — Version ${version.version_no}${variant === 'keynote' ? ' (Keynote)' : ''}` });

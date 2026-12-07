@@ -73,11 +73,27 @@ export interface PresentationOperations {
   listVersions(actor: Actor, seriesId: string, options?: VersionListOptions): Promise<{ data: PresentationVersion[]; page: Page }>;
   generateVersion(actor: Actor, seriesId: string, input: GenerateVersion, context: PresentationMutationContext): Promise<ReviewJobAccepted>;
   getVersion(actor: Actor, versionId: string): Promise<PresentationVersion>;
-  downloadVersionPdf(actor: Actor, versionId: string): Promise<PdfDownload>;
+  /** `known`: the same version already read in this request (its id must match), so it is not read again. */
+  downloadVersionPdf(actor: Actor, versionId: string, known?: PresentationVersion): Promise<PdfDownload>;
   playVersionMedia(actor: Actor, versionId: string, assetId: string): Promise<VersionMediaPlayback>;
-  getVersionMediaContent(actor: Actor, versionId: string, assetId: string): Promise<PresentationContent>;
+  /** `known`: the version already read for this request (an export reads many images of one version). */
+  getVersionMediaContent(actor: Actor, versionId: string, assetId: string, known?: PresentationVersion): Promise<PresentationContent>;
   getVersionPdfContent(actor: Actor, versionId: string): Promise<PresentationContent>;
+  /** m65: export attempt records, written outside the generation transaction so a failed or timed-out export leaves one. */
+  startExportAttempt?(actor: Actor, seriesId: string, input: ExportAttemptStart): Promise<ExportAttempt>;
+  updateExportAttempt?(actor: Actor, attemptId: string, input: ExportAttemptUpdate): Promise<ExportAttempt>;
+  listExportAttempts?(actor: Actor, workspaceId: string, options?: { series_id?: string; limit?: number }): Promise<ExportAttempt[]>;
 }
+export type ExportAttemptStage = 'started' | 'reviewing' | 'measuring' | 'generating' | 'rendering' | 'downloading' | 'finished';
+export type ExportAttemptStatus = 'running' | 'ready' | 'blocked' | 'failed' | 'pending';
+export interface ExportAttemptStart { format: 'pdf' | 'pptx' | 'keynote'; request_id?: string; client_type?: 'mcp' | 'api' | 'browser' }
+export interface ExportAttemptUpdate { stage?: ExportAttemptStage; status?: ExportAttemptStatus; stage_ms?: Record<string, number>; error_code?: string | null;
+  error_detail?: string | null; version_id?: string | null; job_id?: string | null }
+/** One export call: how far it got, how long each stage took, and why it stopped. `abandoned`: still running after
+ * 3 minutes without a word (the call was cut off). */
+export interface ExportAttempt { id: string; workspace_id: string; series_id: string; lane: string; format: string; stage: ExportAttemptStage;
+  status: ExportAttemptStatus | 'abandoned'; started_at: string; finished_at: string | null; duration_ms: number | null; stage_ms: Record<string, number>;
+  error: { code: string; detail: string | null } | null; version_id: string | null; job_id: string | null; request_id: string | null; client_type: string | null; actor_id: string }
 export interface PresentationChangeSummary {
   has_changes: boolean; added_assignments: number; removed_assignments: number; changed_fields: number; changed_media: number;
   changed_requirements: number; changed_casting: number; order_changed: boolean; branding_changed: boolean; template_changed: boolean; shared_source_changed: boolean;

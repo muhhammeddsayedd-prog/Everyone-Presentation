@@ -20,7 +20,8 @@ const mcpActor = { principal_id: presentationId(52) };
 function service(version: PresentationVersion, images: Map<string, Uint8Array>, mimes: Map<string, string>, reads: string[] = []) {
   return {
     getVersion: async (_actor: Actor, id: string) => { assert.equal(id, version.id); return version; },
-    getVersionMediaContent: async (_actor: Actor, id: string, asset: string) => { assert.equal(id, version.id); reads.push(asset); return { bytes: images.get(asset)!, mimeType: mimes.get(asset)! }; },
+    // m65: the version read once for the deck is passed to every image read (no version read per image).
+    getVersionMediaContent: async (_actor: Actor, id: string, asset: string, known?: PresentationVersion) => { assert.equal(id, version.id); assert.equal(known, version); reads.push(asset); return { bytes: images.get(asset)!, mimeType: mimes.get(asset)! }; },
   } as unknown as PresentationOperations;
 }
 function ready() {

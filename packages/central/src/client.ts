@@ -23,9 +23,19 @@ export const CENTRAL_CONTRACT = '2026-12-cycle13';
 export function withCentralContract(init?: RequestInit): Headers {
   const headers = new Headers(init?.headers); headers.set(CENTRAL_CONTRACT_HEADER, CENTRAL_CONTRACT); return headers;
 }
+/** Calls whose database budget is longer than the 8 s role default (m65 sets these functions' statement_timeout):
+ * the client waits a little longer than the database would, so a slow export reports the database's answer. */
+export const LONG_RPC_DEADLINES_MS: Record<string, number> = { eps_generate_version: 55_000, eps_get_workspace_review: 30_000, eps_request_workspace_review_fit: 30_000 };
+export function requestDeadlineMs(input: RequestInfo | URL): number {
+  try {
+    const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+    const match = /\/rest\/v1\/rpc\/([a-z0-9_]+)$/u.exec(url.pathname);
+    return (match && LONG_RPC_DEADLINES_MS[match[1]]) || 15_000;
+  } catch { return 15_000; }
+}
 function privateFetch(fetcher: typeof fetch = fetch): typeof fetch {
   return async (input, init) => {
-    const deadline = AbortSignal.timeout(15_000);
+    const deadline = AbortSignal.timeout(requestDeadlineMs(input));
     const signal = init?.signal ? AbortSignal.any([init.signal, deadline]) : deadline;
     try { return await fetcher(input, { ...init, headers: withCentralContract(init), signal, cache: 'no-store', redirect: 'error' }); }
     catch { throw new TypeError('Central request failed.'); }

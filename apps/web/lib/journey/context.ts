@@ -1,4 +1,4 @@
-import { DomainError } from '@eps/domain';
+import { DomainError, type ExportAttempt, type ExportAttemptStart, type ExportAttemptUpdate } from '@eps/domain';
 
 /**
  * Journey operations compose the existing operations only, through the same dispatcher the MCP server and the
@@ -15,13 +15,21 @@ export interface ImagePorts {
 }
 export type ExportFormat = 'pdf' | 'pptx' | 'keynote';
 export interface PackageState { state: 'measuring' | 'rendering' | 'ready' | 'blocked' | 'failed'; series_id: string; version_id: string | null; version_no: number | null;
-  job_id: string | null; download: { filename: string } | null; blocking: { code: string; message: string; entity_id: string | null }[] }
+  job_id: string | null; download: { filename: string } | null; blocking: { code: string; message: string; entity_id: string | null }[]; timings?: Record<string, number> }
+/** m65: each export call's record (stage reached, milliseconds per stage, error), written outside the generation transaction. */
+export interface ExportAttemptPorts {
+  start(seriesId: string, input: ExportAttemptStart): Promise<ExportAttempt>;
+  update(attemptId: string, input: ExportAttemptUpdate): Promise<ExportAttempt>;
+  list(workspaceId: string, options?: { series_id?: string; limit?: number }): Promise<ExportAttempt[]>;
+}
 export interface JourneyContext { call: OperationCall; images: ImagePorts; sleep?(ms: number): Promise<void>; now?(): number;
   /** Checks, before any step runs, that the acting person may run every listed operation: a composed write refuses up
    * front with CAPABILITY_REQUIRED (naming each missing capability) instead of failing halfway through. */
   require?(operations: readonly string[]): Promise<void>;
   /** The Download dialog's packaging step (lib/package-http.ts packagePresentation), shared, not copied. */
-  packageLane?(seriesId: string, format: ExportFormat, idempotencyKey: string): Promise<PackageState>;
+  packageLane?(seriesId: string, format: ExportFormat, idempotencyKey: string, options?: { followVersionId?: string }): Promise<PackageState>;
+  /** Export attempt records (optional: without them an export still runs, it is just not recorded). */
+  exportAttempts?: ExportAttemptPorts;
   /** Absolute app origin, for links a person clicks (download pages). */
   appOrigin?: string;
   /** Moving file bytes: fetch a shared link safely, then send the bytes to an upload session's storage target. */
