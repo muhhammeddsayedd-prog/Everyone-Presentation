@@ -52,6 +52,8 @@
 @import './styles/share-links.css';
 @import './styles/role-editor.css';
 @import './styles/cast-profile-page.css';
+/* Responsive foundation (package H): breakpoint tokens, ResponsiveModal, Floating, ActionBar, phone nav drawer. */
+@import './styles/responsive.css';
 /* Light theme component adjustments: last, so they win (every rule is scoped to :root[data-theme="light"]). */
 @import './styles/theme-light.css';
 

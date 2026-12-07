@@ -1,0 +1,4 @@
+{
+  "note": "Blocker/major layout findings already logged in docs/responsive/ISSUE_LOG.md. The responsive suite does not fail on these; package O removes keys as it fixes them. Regenerate with: npm run responsive:report -- --write-known",
+  "keys": []
+}

@@ -20,3 +20,6 @@ tracking/evidence/**/trace*.zip
 supabase/.temp/
 supabase/.branches/
 .impeccable-engine/
+
+# Package H responsive screenshot baselines are machine-specific (win32) and large; regenerate locally
+tests/responsive/__screenshots__/
