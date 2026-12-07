@@ -71,3 +71,19 @@ Smoke: `/` 307, `/mcp` 401 with each host's own protected-resource URL, page `da
 - Signed-in browser checks of the new features (bell, breakdown modal, frame editor, smart search, invite scopes,
   slide delete, responsive) were not run here: no signed-in session in this harness.
 - Worker release: see below.
+
+## Worker release: built and pushed, NOT rolled out
+- Build run `1de80b09-544c-469d-b39b-88fc753fa22d` from 1a37f54e (source `e352a558…`, 317 files). Both images rebuilt
+  (template 1.4.6 changes the native graph): native `sha256:29251cba…` (tag native:c14-1de80b09), daemon
+  `sha256:0a6dbdf0…` (tag daemon:c14-1de80b09); VCR digests read back equal (regctl 0.11.7).
+  Seals: daemon source `e352a558…`, compatibility `ceb6dc3a…`, manifest `11d230dc…`. Deploy output emitted.
+- Plan `.local/editorial-release/worker-c14/plan.json`; receipts `tracking/evidence/cycle14/worker-release-wave1`
+  (state only, 19:53:36Z). Live: worker still dpl_AUA3AhRG (native e23f7951), all five configs enabled.
+- **Stopped at pause:** the drain rule counts one job, 8890a013 (presentation_export, failed 2026-12-05 01:32 during
+  the worker outage, SNAPSHOT_INVALID, retryable false). The 12-06 release skipped WORK_NOT_DRAINED through a wrapper
+  with the owner's OK; this session's auto-mode guard refused that wrapper. Owner decision needed: either approve
+  the wrapper again, or cancel 8890a013 (then the rule passes as is).
+- Then: `pause → env → deploy → ready → pin → resume` with EPS_ROLLOUT_PLAN / EPS_ROLLOUT_EVIDENCE set as above,
+  run from this worktree (supabase/.temp/project-ref copied from the main checkout).
+- After the worker: set the Studio default template to 1.4.6 (Settings / MCP update_settings). Until then new series
+  stay on 1.4.5 and everything renders on the current worker; the editor already draws 1.4.6.
