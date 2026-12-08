@@ -5,14 +5,17 @@ import { CAND, id, NAMES, P, POOL, S1, S2, studio, W } from './slide-editor-mode
 // Cycle 11 (C11-001): casting happens on the slides. Synthetic browser acceptance with an in-memory server model;
 // every person, project and id is invented.
 test.use({ actionTimeout: 10000 });
-// One workspace (2026-12-02): the Shortlist holds everyone cast, as Cast mode did.
+// One workspace (2026-12-02): the stored lane 'shortlist' holds everyone cast, as Cast mode did. Since m69d (27231051)
+// it is printed Cast Selection, and Main/Backup exist only in Final: there the card names the position, elsewhere the
+// person only. In the model Actor One is in Final as Main; Actor Two is in the Selection only.
 const cast = `/projects/${P}/casting/${W}/shortlist`;
-const card = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}, (Main|Option|Backup)\\. Open actions$`) });
+const final = `/projects/${P}/casting/${W}/final`;
+const card = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}(, (Main|Backup))?\\. Open actions$`) });
 async function openSlot(page: Page, slot: RegExp) { await page.getByRole('navigation', { name: 'Slides' }).getByRole('button', { name: slot }).first().click(); }
 
 test('Cast mode is the deck: no side panel, people are cards on their slot slide', async ({ page }) => {
   const model = await studio(page); await page.goto(cast);
-  await expect(page.getByRole('region', { name: /Cast Shortlist · slides/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: /Cast Selection · slides/ })).toBeVisible();
   await expect(page.locator('.config-panel')).toHaveCount(0);
   await openSlot(page, /Father/);
   await expect(card(page, NAMES[0])).toBeVisible(); await expect(card(page, NAMES[1])).toBeVisible();
@@ -23,29 +26,32 @@ test('Cast mode is the deck: no side panel, people are cards on their slot slide
 });
 
 test('positions change from the card toolbar, with Undo', async ({ page }) => {
-  const model = await studio(page); await page.goto(cast); await openSlot(page, /Father/);
-  await card(page, NAMES[1]).click();
-  const toolbar = page.getByRole('toolbar', { name: `Actions for ${NAMES[1]}, Father` });
+  // Main/Backup are chosen in Final only (m69d, 27231051); Actor One is its Main.
+  const model = await studio(page); await page.goto(final); await openSlot(page, /Father/);
+  await card(page, NAMES[0]).click();
+  const toolbar = page.getByRole('toolbar', { name: `Actions for ${NAMES[0]}, Father` });
   await toolbar.getByRole('button', { name: 'Backup', exact: true }).click();
-  await expect(card(page, NAMES[1])).toHaveAccessibleName(`${NAMES[1]}, Backup. Open actions`);
+  await expect(card(page, NAMES[0])).toHaveAccessibleName(`${NAMES[0]}, Backup. Open actions`);
   expect(model.writes.find(write => write.method === 'PATCH')?.body).toMatchObject({ position: 'backup', row_version: 1 });
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(card(page, NAMES[1])).toHaveAccessibleName(`${NAMES[1]}, Option. Open actions`);
-  // The toolbar stays open for the next action. Main goes through the slot's Main choice; the previous Main becomes
-  // Backup, as the server decides.
-  await page.getByRole('toolbar', { name: `Actions for ${NAMES[1]}, Father` }).getByRole('button', { name: 'Main', exact: true }).click();
-  await expect(card(page, NAMES[1])).toHaveAccessibleName(`${NAMES[1]}, Main. Open actions`);
+  await expect(card(page, NAMES[0])).toHaveAccessibleName(`${NAMES[0]}, Main. Open actions`);
+  // The toolbar stays open for the next action. Main goes through the slot's Main choice (PUT …/main).
+  await page.getByRole('toolbar', { name: `Actions for ${NAMES[0]}, Father` }).getByRole('button', { name: 'Backup', exact: true }).click();
   await expect(card(page, NAMES[0])).toHaveAccessibleName(`${NAMES[0]}, Backup. Open actions`);
+  await page.getByRole('toolbar', { name: `Actions for ${NAMES[0]}, Father` }).getByRole('button', { name: 'Main', exact: true }).click();
+  await expect(card(page, NAMES[0])).toHaveAccessibleName(`${NAMES[0]}, Main. Open actions`);
   expect(model.writes.some(write => write.method === 'PUT' && write.path.endsWith('/main'))).toBe(true);
 });
 
 test('the + card adds someone from the project to this slot', async ({ page }) => {
-  const model = await studio(page); await page.goto(cast); await openSlot(page, /Father/);
+  // In Final the picker chooses Main or Backup (m69d, 27231051).
+  const model = await studio(page); await page.goto(final); await openSlot(page, /Father/);
   await page.getByRole('button', { name: 'Add person to Father' }).click();
   const picker = page.getByRole('dialog', { name: 'Add person to Father' });
-  await expect(picker.getByRole('button', { name: new RegExp(NAMES[2]) })).toBeVisible();
-  await expect(picker.getByRole('button', { name: new RegExp(NAMES[0]) })).toHaveCount(0);
-  await picker.getByRole('group', { name: 'Position' }).getByRole('button', { name: 'Backup' }).click();
+  await expect(picker.getByRole('button', { name: new RegExp(NAMES[2]) })).toBeEnabled();
+  // Someone already on this slide is listed but cannot be added twice (27231051: 'On this slide', Add off).
+  await expect(picker.getByRole('button', { name: new RegExp(NAMES[0]) })).toBeDisabled();
+  await picker.getByRole('group', { name: 'Main or Backup' }).getByRole('button', { name: 'Backup' }).click();
   await picker.getByRole('button', { name: new RegExp(NAMES[2]) }).click();
   await expect(card(page, NAMES[2])).toHaveAccessibleName(`${NAMES[2]}, Backup. Open actions`);
   expect(model.writes.filter(write => write.method === 'POST' && write.path.endsWith('/assignments'))).toHaveLength(1);
@@ -120,12 +126,13 @@ test('keyboard reorder on the slide (Alt+→) saves the slot order', async ({ pa
 });
 
 test('an uncertain save offers "Retry same change" with the same idempotency key', async ({ page }) => {
-  const model = await studio(page, { failPatchOnce: true }); await page.goto(cast); await openSlot(page, /Father/);
-  await card(page, NAMES[1]).click();
-  await page.getByRole('toolbar', { name: `Actions for ${NAMES[1]}, Father` }).getByRole('button', { name: 'Backup', exact: true }).click();
+  // Backup is a Final choice since m69d (27231051).
+  const model = await studio(page, { failPatchOnce: true }); await page.goto(final); await openSlot(page, /Father/);
+  await card(page, NAMES[0]).click();
+  await page.getByRole('toolbar', { name: `Actions for ${NAMES[0]}, Father` }).getByRole('button', { name: 'Backup', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'may not have saved' })).toBeVisible();
   await page.getByRole('button', { name: 'Retry same change' }).click();
-  await expect(card(page, NAMES[1])).toHaveAccessibleName(`${NAMES[1]}, Backup. Open actions`);
+  await expect(card(page, NAMES[0])).toHaveAccessibleName(`${NAMES[0]}, Backup. Open actions`);
   const patches = model.writes.filter(write => write.method === 'PATCH');
   expect(patches).toHaveLength(2); expect(patches[0].key).toBeTruthy(); expect(patches[1].key).toBe(patches[0].key);
 });
@@ -139,7 +146,7 @@ test('the people tray adds someone who is on no slide, sorted by fit', async ({ 
   const model = await studio(page); await page.goto(cast); await openSlot(page, /Father/);
   const tray = page.getByRole('region', { name: 'People tray' });
   await tray.getByRole('button', { name: `Add here: ${NAMES[2]} to Father` }).click();
-  await expect(card(page, NAMES[2])).toHaveAccessibleName(`${NAMES[2]}, Option. Open actions`);
+  await expect(card(page, NAMES[2])).toHaveAccessibleName(`${NAMES[2]}. Open actions`);
   await expect(tray).toContainText('Everyone in the project is on a slide');
   expect(model.live().some(row => row.workspace_candidate_id === POOL[2] && row.slot_id === S1)).toBe(true);
 });
@@ -154,7 +161,7 @@ test('off a slot slide the tray offers Add to…, a list of slots, instead of a 
   await expect(slots.getByRole('button')).toHaveCount(2);
   await slots.getByRole('button', { name: /Kid 1/ }).click();
   // The person lands on that slot and its slide opens.
-  await expect(card(page, NAMES[2])).toHaveAccessibleName(`${NAMES[2]}, Option. Open actions`);
+  await expect(card(page, NAMES[2])).toHaveAccessibleName(`${NAMES[2]}. Open actions`);
   await expect(page.locator('.se-title b')).toContainText('Kid');
   expect(model.live().some(row => row.workspace_candidate_id === POOL[2] && row.slot_id === S2)).toBe(true);
 });
@@ -189,9 +196,10 @@ test('the people tray is a panel on the right that collapses like the slide stri
 });
 
 test('card shortcuts: B makes the focused person Backup; the strip collapses and expands', async ({ page }) => {
-  const model = await studio(page); await page.goto(cast); await openSlot(page, /Father/);
-  await card(page, NAMES[1]).focus(); await page.keyboard.press('b');
-  await expect(card(page, NAMES[1])).toHaveAccessibleName(`${NAMES[1]}, Backup. Open actions`);
+  // M/B are Final's shortcuts since m69d (27231051).
+  const model = await studio(page); await page.goto(final); await openSlot(page, /Father/);
+  await card(page, NAMES[0]).focus(); await page.keyboard.press('b');
+  await expect(card(page, NAMES[0])).toHaveAccessibleName(`${NAMES[0]}, Backup. Open actions`);
   expect(model.writes.some(write => write.method === 'PATCH' && write.body.position === 'backup')).toBe(true);
   await page.getByRole('button', { name: 'Hide the slide strip' }).click();
   await expect(page.locator('.slide-editor')).toHaveAttribute('data-rail', 'collapsed');
