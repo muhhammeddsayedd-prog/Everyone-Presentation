@@ -54,6 +54,9 @@ async function controlledJobs(page: Page, options: { readOnly?: boolean; empty?:
       logo_asset_id: null, logo_placement: 'cover', active_output: 'selection', row_version: 1, draft_revision: 0, has_unpublished_changes: false, created_at: '2026-10-28T00:00:00Z', updated_at: '2026-10-28T00:00:00Z' });
     if (path === `/api/v1/projects/${projectId}`) return envelope({ id: projectId, name: 'Synthetic canonical project', client_id: null, client_name: null,
       client_logo_asset_id: null, row_version: 1, client_row_version: null, casting_workspace_id: workspaceId, can_edit: false });
+    // The Studio shell reads the signed-in user's guide progress on every page (m40, 1c2f8acd); finished, so nothing opens.
+    if (path === '/api/v1/me/onboarding' && request.method() === 'GET') return envelope({ is_new: false, welcome_completed_at: '2026-10-28T00:00:00Z', checklist_dismissed_at: '2026-10-28T00:00:00Z',
+      tours: { workspace: '2026-10-28T00:00:00Z', cast: '2026-10-28T00:00:00Z', presentation: '2026-10-28T00:00:00Z', share: '2026-10-28T00:00:00Z', library: '2026-10-28T00:00:00Z' }, dismissed_tips: [], row_version: 1, updated_at: '2026-10-28T00:00:00Z' });
     unexpected.push(path); return failure('CONTROLLED_ROUTE_NOT_IMPLEMENTED', 503);
   });
   return { jobs, reads, mutations, errors, unexpected };
@@ -142,8 +145,12 @@ test('controlled active detail polls durable state and stops after a confirmed c
   // The list and the detail both refresh on the same tick; let a list read already in flight land before counting.
   let readCount = -1;
   await expect.poll(() => { const settled = model.reads.length === readCount; readCount = model.reads.length; return settled; }, { intervals: [300, 300, 300, 300] }).toBe(true);
+  // The detail stops reading once completion is confirmed. The list beside the drawer keeps its own 10-second refresh
+  // (processingDelay(list=true) never stops, since c2df325b), so only detail reads are counted after the settle.
+  const detail = `/api/v1/jobs/${nextJobId}`; const detailReads = model.reads.filter(path => path === detail).length;
   await page.clock.fastForward(30_000);
-  expect(model.reads).toHaveLength(readCount); expect(model.errors).toEqual([]);
+  expect(model.reads.filter(path => path === detail)).toHaveLength(detailReads);
+  expect(model.reads.slice(readCount).every(path => path === '/api/v1/jobs?limit=25')).toBe(true); expect(model.errors).toEqual([]);
 });
 
 test('controlled empty central state is quiet while fixture processing is explicitly unavailable', async ({ page }) => {
