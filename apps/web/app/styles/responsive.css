@@ -98,3 +98,52 @@
 @media (prefers-reduced-motion: reduce) {
   .rsp-modal-layer, .rsp-modal, .rsp-bar-bottom, .nav-drawer-layer, .nav-drawer { animation: none; }
 }
+
+/* Touch targets on phones (package O2) ------------------------------------------------------------------------
+   Under 600px every control is at least 44 × 44 (--touch-target). Two shapes, so nothing on the page moves:
+   1. Buttons that can simply grow get a minimum size.
+   2. Small marks and text links keep their look and place: padding grows the box to 44 and an equal negative margin
+      gives the space back (background-clip keeps a fill at its drawn size). */
+@media (width < 600px) {
+  :is(.menu [role^="menuitem"], .segmented.segmented-vertical > button, .logo-card-action, .cp-back, .se-rail-action,
+    .se-lanes > .lane-tab, .se-status, .pc-tabs button) { min-height: var(--touch-target); }
+  .se-tray-add { height: auto; min-height: var(--touch-target); }
+  :is(.se-sheet-close, .se-sheet-minimize, .se-sheet-addrole, .sp-tray-close, .se-bar-tool, .se-bar-end .se-bar-icon, .se-rail-toggle, .se-nav,
+    .se-view > button) { min-width: var(--touch-target); min-height: var(--touch-target); }
+
+  /* Info tips: a 22px (or 18px) mark inside a 44px target. */
+  .info-tip-button { --hit: 11px; box-sizing: content-box; padding: var(--hit); margin: calc(-1 * var(--hit)); background-clip: content-box; }
+  .info-tip-small .info-tip-button { --hit: 13px; }
+  /* Welcome guide step dots: each dot is the middle of a 44px target, so the dots sit 36px apart. */
+  .wg-dots { gap: 0; }
+  .wg-dots button { box-sizing: content-box; padding: 18px; margin-block: -18px; background-clip: content-box; }
+
+  /* Text links: the line stays where it is, the target is 44px tall. */
+  :is(.home-workspace-body h3 a, .cast-card-name) { padding-block: 14px; margin-block: -14px; }
+  /* The Pulse labels clamp to two lines and clip at their padding edge, so a transparent border makes the target. */
+  .home-stat dt a { border-block: 14px solid transparent; margin-block: -14px; }
+  .page-eyebrow-link { padding-block: 13px; margin-block: -11px -5px; }
+  /* Workspace breadcrumb: the crumbs take the band's own padding as their height. */
+  .frame-top-slot:has(> .workspace-breadcrumb) { padding-block: 0; }
+  .workspace-breadcrumb :is(a, .crumb-off, .crumb-current) { padding-block: 13px; }
+  .workspace-breadcrumb a::after { bottom: 11px; }
+}
+
+/* Phone sheets (package O2): under 600px a modal dialog fills the width and at least most of the height, like
+   ResponsiveModal. The minimized-panels list and the welcome guide take the whole screen; the classic .modal keeps its
+   bottom sheet with the grabber (latest-mobile.css) but stands at least 62% of the window tall, its footer at the
+   bottom. Confirms (alertdialog) stay short. */
+@media (width < 600px) {
+  .sp-tray { inset: 0; width: auto; max-height: none; border-radius: 0; }
+  .sp-tray::after { display: none; }
+  .sp-tray-head { padding-top: max(18px, env(safe-area-inset-top, 0px)); }
+  .sp-tray-bar { padding-bottom: calc(18px + var(--rsp-safe-bottom)); }
+
+  .modal-layer > .modal:not([role="alertdialog"]) { min-height: 62dvh; }
+  .modal-layer > .modal:not([role="alertdialog"]) > .modal-body { flex: 1 1 auto; }
+
+  .wg-layer { padding: 0; }
+  .wg-dialog { width: 100%; height: 100dvh; max-height: none; grid-template-rows: auto minmax(0, 1fr); border: 0; border-radius: 0; }
+  .wg-stage { padding-top: max(44px, env(safe-area-inset-top, 0px)); }
+  .wg-visual-welcome { width: min(280px, 100%); }
+}

@@ -1,5 +1,9 @@
 # Everyone Presentation Studio - current English-output handoff
 
+## Latest — 2026-12-08 Package O2 responsive leftovers (wp/o2-responsive-leftovers, local only)
+
+Phone touch targets (44px) and phone sheets through responsive.css; profile column at 1024, Arabic names in Needs you now, overview "Resume casting" on the first screen at 768/1024; presentation-start literal colours 35 → 31 (baseline 33 → 31). Issue log 22 minor → 5 minor (0 blocker, 0 major): left are the on-slide edit hotspots and the tour coach mark. Responsive suite 290 passed; unit 992/992; touched e2e 95 passed / 7 failed, all 7 on the base list. Not pushed, not deployed. Details: [handoff](handoffs/2026-12-08-wp-o2-responsive-leftovers.md).
+
 ## Latest — 2026-12-08 Package O responsive fixes, whole app (wp/o-responsive-audit, local only)
 
 Every screen was checked at phones, tablets and desktops (10 widths incl. Arabic). Package H's checker went from 159 issues (49 blockers, 91 major) to 22 minor (phone touch targets under 44px, dock list not a full sheet). Responsive suite: 290 passed, 60 skipped. Full e2e: 148 failed / 272 passed both before and after (identical list; failures come from package D's lane rename and older specs). Before/after screenshots: .local/before-after/<width>/{before,after}. Not pushed, not deployed. Next: owner looks at the after screenshots; then fix the 22 minor items or log them in known-issues.json. Details: [handoff](handoffs/2026-12-08-package-o-responsive.md).
