@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, type IconName } from '../Icon';
+import { ariaShortcut, commandOfAction, shortcutLabel } from '../shortcuts/group-shortcuts';
 
 export interface SlideAction {
   key: string; icon: IconName; label: string; onSelect: () => void;
@@ -50,13 +51,15 @@ export function SlideActionBar({ title, actions, at, onClose, docked = false }: 
     style={docked ? undefined : place ? { left: place.left, top: place.top } : { left: at?.x ?? 0, top: at?.y ?? 0, visibility: 'hidden' }}
     onKeyDown={keys} onContextMenu={event => event.preventDefault()}>
     <span className="se-actionbar-title" aria-hidden="true">{title}</span>
-    {actions.map((action, n) => <span key={action.key} className="se-actionbar-item" data-split={action.split || undefined}>
+    {actions.map((action, n) => { const command = commandOfAction(action.key); return <span key={action.key} className="se-actionbar-item" data-split={action.split || undefined}>
       <button type="button" className="se-actionbar-btn" data-danger={action.danger || undefined} data-roving={n} tabIndex={n === focus ? 0 : -1}
         aria-label={action.disabled ? `${action.label} (${action.disabled})` : action.label} aria-disabled={action.disabled ? 'true' : undefined} aria-pressed={action.pressed}
+        aria-keyshortcuts={command ? ariaShortcut(command) : undefined}
         onFocus={() => setFocus(n)} onClick={() => { if (action.disabled) return; action.onSelect(); if (!docked) close.current?.(); }}>
         <Icon name={action.icon} /></button>
-      <span className="se-actionbar-tip" role="presentation">{action.label}{action.disabled ? <small>{action.disabled}</small> : null}</span>
-    </span>)}
+      {/* Package K: group / ungroup show their keyboard shortcut. */}
+      <span className="se-actionbar-tip" role="presentation"><span>{action.label}{command && <kbd>{shortcutLabel(command)}</kbd>}</span>{action.disabled ? <small>{action.disabled}</small> : null}</span>
+    </span>; })}
   </div>;
   return docked ? content : createPortal(content, document.body);
 }

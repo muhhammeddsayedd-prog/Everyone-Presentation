@@ -1503,6 +1503,28 @@
           "http_source": "apps/web/lib/candidates-http.ts"
         }
       ]
+    },
+    {
+      "id": "project-availability",
+      "label": "Project availability: Available / Not available / Checking per project person, note and dates",
+      "ui_sources": [
+        "apps/web/components/availability/Availability.tsx",
+        "apps/web/components/availability/availability-store.ts"
+      ],
+      "operations": [
+        {
+          "operation": "list_project_availability",
+          "domain_symbol": "listProjectAvailability",
+          "domain_source": "packages/central/src/project-availability.ts",
+          "http_source": "apps/web/lib/project-availability-http.ts"
+        },
+        {
+          "operation": "set_project_availability",
+          "domain_symbol": "setProjectAvailability",
+          "domain_source": "packages/central/src/project-availability.ts",
+          "http_source": "apps/web/lib/project-availability-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {

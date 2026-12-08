@@ -29,8 +29,11 @@ export function availabilityText(person: PersonRef, state: GuestPerson | undefin
   const availability = state?.availability;
   if (!availability) return { label: `Ask if ${person.name} is available`, tip: 'Ask about availability' };
   const status = AVAILABILITY_LABELS[availability.status];
-  const tip = availability.note ? `${status}: ${availability.note}` : status;
-  return { label: `Availability of ${person.name}: ${tip}`, tip };
+  // Package K: when the team last answered (the team sets it per project; the note shown here is the dates).
+  const when = availability.answered_at ? new Date(availability.answered_at) : null;
+  const updated = when && !Number.isNaN(when.getTime()) ? ` · Updated ${when.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : '';
+  const answer = availability.note ? `${status}: ${availability.note}` : status;
+  return { label: `Availability of ${person.name}: ${answer}`, tip: `${answer}${updated}` };
 }
 
 export interface PersonActionHandlers {
@@ -67,6 +70,7 @@ export function PersonBadge({ state }: { state: GuestPerson | undefined }) {
   return <span className="gv-badge" aria-hidden="true">
     {state.my_reaction && <Glyph name={state.my_reaction} filled />}
     {state.comment_count > 0 && <span className="gv-badge-item"><Icon name="comment" />{state.comment_count}</span>}
-    {state.availability && <span className="gv-badge-item" data-status={state.availability.status}><Glyph name={availabilityGlyph(state.availability.status)} /></span>}
+    {state.availability && <span className="gv-badge-item" data-status={state.availability.status}>
+      {state.availability.status !== 'requested' && <span className="avail-dot" data-status={state.availability.status} />}<Glyph name={availabilityGlyph(state.availability.status)} /></span>}
   </span>;
 }

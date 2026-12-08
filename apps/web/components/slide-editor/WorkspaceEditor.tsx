@@ -37,6 +37,12 @@ import { AddRole, SpecsLayer, StartLayer } from './SpecsMode';
 import { CopyLayer } from './CopyLayer';
 import { useFirstVisitTour } from '../onboarding/useOnboarding';
 import { CASTING_CHANGED_EVENT } from '../add-to-role/data';
+import { AvailabilityEditor } from '../availability/Availability';
+import { setActiveProject, useProjectAvailability } from '../availability/availability-store';
+import { availabilitySummary } from '../../../../packages/domain/src/project-availability';
+import { useToast } from '../ui/Toast';
+import { ResponsiveModal } from '../ui/ResponsiveModal';
+import { useIsPhone } from '../ui/breakpoints';
 
 const encode = encodeURIComponent;
 
@@ -109,6 +115,13 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
   const logos = logoCards(project, workspace, actor, canWrite, next => { onWorkspaceSaved(next); draft?.refresh(); });
   const workspaceChanged = () => { onWorkspaceChanged(); draft?.refresh(); };
   const counts = laneCounts(draft?.source?.assignments ?? []);
+  // Package K: availability is per project. This page tells the app-wide side panels which project is open, so a
+  // profile's availability (or a selection of them) is set for these people.
+  const availability = useProjectAvailability(workspaceId); const toast = useToast(); const phone = useIsPhone();
+  const poolRows = draft?.source?.pool;
+  const poolByCandidate = useMemo(() => new Map((poolRows ?? []).map(row => [row.candidate_id, row.id])), [poolRows]);
+  useEffect(() => { setActiveProject({ workspaceId, name: project.name || null, canWrite, poolByCandidate });
+    return () => setActiveProject(null); }, [workspaceId, project.name, canWrite, poolByCandidate]);
 
   // Extra actions on each person's card: facts review and (with feedback shown) guest comments. Frame & picture is
   // built into the card toolbar (it frames the picture on the slide itself).
@@ -118,6 +131,12 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
     const list: CardTool[] = [
       { key: 'reviewed', icon: isReviewed(candidate) ? 'check' : 'alert', label: isReviewed(candidate) ? 'Facts reviewed' : 'Review facts', render: close => <ReviewFacts person={target} onDone={close} /> },
     ];
+    if (pool) { const saved = availability.items.get(pool.id);
+      list.push({ key: 'availability', icon: 'clock', label: saved ? `Availability: ${availabilitySummary(saved)}` : 'Set availability',
+        render: close => { const editor = <AvailabilityEditor workspaceId={workspaceId} people={[{ id: pool.id, name: personName(target) }]} saved={availability.items} canWrite={canWrite}
+          onDone={message => { close(); if (message) toast({ message }); }} />;
+          // On a phone the slide card popover is wider than the screen: the editor opens as a sheet instead.
+          return phone ? <span className="avail-phone"><ResponsiveModal title={`Availability · ${personName(target)}`} description={`In ${project.name}`} onClose={close}>{editor}</ResponsiveModal></span> : editor; } }); }
     const assignmentId = target.slide.assignment_id;
     if (current && assignmentId) { const count = commentCount(current, target);
       list.push({ key: 'comments', icon: 'comment', label: count ? `Guest feedback (${count})` : 'Guest feedback',

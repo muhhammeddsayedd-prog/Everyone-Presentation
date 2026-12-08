@@ -21458,6 +21458,187 @@ paths:
         tapes (at most five) and adds them to the frames marked auto; then answers where each tape stands. Safe to call again: a tape that has
         a run (queued, running, finished or failed) is never run twice. Starting needs cast.upload; with cast.read only, the status is returned.
         Frames are real frames of the tape, never generated. Use get_candidate_media to see them.'
+  /workspaces/{workspace_id}/availability:
+    get:
+      operationId: list_project_availability
+      summary: List availability of the project's people
+      description: 'Availability of the project''s people, per project: Available, Not available or Checking, an internal note, an optional date
+        range, and who changed it last and when. People with no availability set are not listed.'
+      tags:
+      - workspace-candidates
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ProjectAvailabilityList'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.read
+      x-mcp-exposed: true
+      x-shared-service-operation: list_project_availability
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    post:
+      operationId: set_project_availability
+      summary: Set people's availability in this project
+      description: Sets Available, Not available or Checking for one or several people of this project (1-200), with an optional internal note
+        and date range; status null clears it. An absent note or date keeps what was saved. The status and the dates show on every client link
+        of the project (the note stays internal); a client's earlier availability question is answered by it.
+      tags:
+      - workspace-candidates
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ProjectAvailabilityResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.write
+      x-mcp-exposed: true
+      x-shared-service-operation: set_project_availability
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectAvailabilitySet'
 components:
   securitySchemes:
     InternalBearer:
@@ -33379,4 +33560,149 @@ components:
       - candidate_id
       - items
       description: The person's Ready tapes (at most five) and their auto-frames runs.
+    ProjectAvailability:
+      type: object
+      additionalProperties: false
+      properties:
+        workspace_candidate_id:
+          $ref: '#/components/schemas/Id'
+          description: The project person (workspace candidate).
+        status:
+          type: string
+          enum:
+          - available
+          - not_available
+          - checking
+        note:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 1000
+          - type: 'null'
+          description: Internal note; never shown on client links.
+        available_from:
+          anyOf:
+          - type: string
+            format: date
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          - type: 'null'
+        available_until:
+          anyOf:
+          - type: string
+            format: date
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          - type: 'null'
+        changed_by_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        changed_at:
+          type: string
+          format: date-time
+        row_version:
+          type: integer
+          minimum: 1
+      required:
+      - workspace_candidate_id
+      - status
+      - note
+      - available_from
+      - available_until
+      - changed_by_name
+      - changed_at
+      - row_version
+      description: A project person's availability for this project, with who changed it last and when.
+    ProjectAvailabilityList:
+      type: object
+      additionalProperties: false
+      properties:
+        workspace_id:
+          $ref: '#/components/schemas/Id'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectAvailability'
+      required:
+      - workspace_id
+      - items
+      description: Every set availability of the project's active people (people with none set are not listed).
+    ProjectAvailabilitySet:
+      type: object
+      additionalProperties: false
+      properties:
+        workspace_candidate_ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Id'
+          description: Project people (workspace candidate ids) of this workspace.
+        status:
+          anyOf:
+          - type: string
+            enum:
+            - available
+            - not_available
+            - checking
+          - type: 'null'
+          description: Available, Not available or Checking; null clears the availability.
+        note:
+          anyOf:
+          - type: string
+            maxLength: 1000
+          - type: 'null'
+          description: Internal note. Absent keeps the saved note; blank or null clears it.
+        available_from:
+          anyOf:
+          - type: string
+            format: date
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          - type: 'null'
+          description: First day. Absent keeps the saved date; null clears it.
+        available_until:
+          anyOf:
+          - type: string
+            format: date
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          - type: 'null'
+          description: Last day (on or after available_from). Absent keeps; null clears.
+      required:
+      - workspace_candidate_ids
+      - status
+      description: Set (or clear) the availability of one or several people of this project.
+    ProjectAvailabilityResult:
+      type: object
+      additionalProperties: false
+      properties:
+        workspace_id:
+          $ref: '#/components/schemas/Id'
+        status:
+          anyOf:
+          - type: string
+            enum:
+            - available
+            - not_available
+            - checking
+          - type: 'null'
+        people:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              workspace_candidate_id:
+                $ref: '#/components/schemas/Id'
+              availability:
+                anyOf:
+                - $ref: '#/components/schemas/ProjectAvailability'
+                - type: 'null'
+            required:
+            - workspace_candidate_id
+            - availability
+      required:
+      - workspace_id
+      - status
+      - people
+      description: Each requested person as they are now (availability null = cleared).
 x-contract-status: implementation specification; verify with generated routes and contract tests

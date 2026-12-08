@@ -10,6 +10,10 @@ import { settle } from '../../motion/presets';
 import { useFocusTrap } from '../../ui/Overlay';
 import { useToast } from '../../ui/Toast';
 import { useUnsavedChanges } from '../../ui/UnsavedChanges';
+import { Modal } from '../../ui/Overlay';
+import { AvailabilityEditor, type AvailabilityPerson } from '../../availability/Availability';
+import { useActiveProject, useProjectAvailability } from '../../availability/availability-store';
+import { useGroupShortcuts } from '../../shortcuts/ShortcutLayer';
 import { SlideActionBar, type SlideAction } from '../SlideActionBar';
 import { EMPTY_SELECTION, extendSlide, pickSlide, pruneSelection, selectAll, type SlideSelection } from '../slide-selection';
 import { mountSnapshot, snapshotSheet } from './sheet-snapshot';
@@ -71,6 +75,20 @@ export function MinimizedTray() {
   const group = (unitIds: readonly string[]) => { api.store.set(current => groupUnits(current, unitIds)); setSelection(EMPTY_SELECTION); };
   const move = (unitId: string, step: -1 | 1) => { api.store.set(current => moveDockUnit(current, unitId, step)); setFocus(Math.max(0, Math.min(units.length - 1, order.indexOf(unitId) + step))); };
   const chosen = selection.keys;
+  // Package K: availability of the cast profiles among the chosen panels, for the project open on this page. Not shown at
+  // all for panels with no profile; profiles outside the project are left out (the label counts them).
+  const project = useActiveProject(); const availability = useProjectAvailability(project?.workspaceId ?? null);
+  const [availFor, setAvailFor] = useState<AvailabilityPerson[] | null>(null);
+  function availabilityAction(unitIds: readonly string[]): SlideAction | null {
+    const profiles = unitKeys(state, unitIds).map(key => state.entries[key]).filter(entry => entry?.kind === 'profile' && entry.id);
+    if (!profiles.length) return null;
+    const people = profiles.flatMap(entry => { const id = project?.poolByCandidate.get(entry.id!); return id ? [{ id, name: entry.label ?? 'Unnamed person' }] : []; });
+    const outside = profiles.length - people.length;
+    const label = outside ? `Availability · ${people.length} of ${profiles.length} ${profiles.length === 1 ? 'person' : 'people'}` : people.length > 1 ? `Availability · ${people.length} people` : 'Availability';
+    return { key: 'availability', icon: 'clock', label,
+      disabled: !project ? 'Open a project to set availability (it is per project)' : !people.length ? `Not in ${project.name ?? 'this project'}` : false,
+      onSelect: () => setAvailFor(people) };
+  }
 
   /** Package I: "Add to role" only where there is at least one cast profile; other panels are not touched. */
   function roleAction(unitIds: readonly string[]): SlideAction[] {
@@ -95,6 +113,7 @@ export function MinimizedTray() {
     if (unit.kind === 'group') list.push(
       { key: 'rename', icon: 'edit', label: 'Rename group', onSelect: () => setRenaming(unit.group.id) },
       { key: 'ungroup', icon: 'ungroup', label: 'Ungroup', onSelect: () => api.store.set(current => ungroup(current, unit.group.id)) });
+    const avail = availabilityAction([unit.id]); if (avail) list.push(avail);
     list.push(
       { key: 'close', icon: 'trash', label: unit.kind === 'group' ? `Close ${name}` : 'Close', danger: true, onSelect: () => close([unit.id]), split: true },
       { key: 'others', icon: 'close', label: 'Close the others', disabled: units.length < 2 && 'Nothing else is minimized', onSelect: () => close(order.filter(id => id !== unit.id)) });
@@ -104,10 +123,18 @@ export function MinimizedTray() {
     { key: 'open', icon: 'eye', label: `Open ${chosen.length} together`, onSelect: () => void open(chosen) },
     ...roleAction(chosen),
     { key: 'group', icon: 'group', label: `Group ${chosen.length}`, onSelect: () => group(chosen) },
+    ...(() => { const groups = units.filter(unit => chosen.includes(unit.id) && unit.kind === 'group');
+      return groups.length ? [{ key: 'ungroup', icon: 'ungroup' as const, label: groups.length === 1 ? 'Ungroup' : `Ungroup ${groups.length} groups`,
+        onSelect: () => { api.store.set(current => groups.reduce((next, unit) => unit.kind === 'group' ? ungroup(next, unit.group.id) : next, current)); setSelection(EMPTY_SELECTION); } }] : []; })(),
+    ...(() => { const avail = availabilityAction(chosen); return avail ? [avail] : []; })(),
     { key: 'close', icon: 'trash', label: `Close ${chosen.length}`, danger: true, onSelect: () => close(chosen), split: true },
     { key: 'clear', icon: 'close', label: 'Clear selection', onSelect: () => setSelection(EMPTY_SELECTION) },
   ];
 
+  // Package K: Cmd/Ctrl+G groups the selected panels, Cmd/Ctrl+Shift+G ungroups (a selection, or the focused card).
+  const focusedUnit = units[focused];
+  useGroupShortcuts('panels', { label: 'panels', selection: chosen.length ? chosen : focusedUnit ? [focusedUnit.id] : [],
+    actions: () => chosen.length > 1 ? multi : focusedUnit ? actionsFor(units.find(unit => unit.id === chosen[0]) ?? focusedUnit, chosen) : [], root: () => tray.current });
   function click(event: MouseEvent, unit: DockUnit, index: number) {
     setFocus(index);
     const toggle = event.ctrlKey || event.metaKey; const range = event.shiftKey;
@@ -178,6 +205,10 @@ export function MinimizedTray() {
       {chosen.length > 1 && <div className="sp-tray-bar"><SlideActionBar docked title={`${chosen.length} panels selected`} actions={multi} /></div>}
     </motion.section>
     {menu && <SlideActionBar title={menu.title} at={menu.at} actions={menu.actions} onClose={() => setMenu(null)} />}
+    {availFor && project && <Modal title={availFor.length === 1 ? `Availability · ${availFor[0].name}` : `Availability · ${availFor.length} people`}
+      description={project.name ? `In ${project.name}` : undefined} onClose={() => setAvailFor(null)}>
+      <AvailabilityEditor workspaceId={project.workspaceId} people={availFor} saved={availability.items} canWrite={project.canWrite}
+        onDone={message => { setAvailFor(null); if (message) toast({ message }); }} /></Modal>}
   </div>, document.body);
 }
 

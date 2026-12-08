@@ -50,6 +50,8 @@ import { handleProjectTeamsRequest, isProjectTeamsRoute } from '../../../../lib/
 import { getPromptMemoryService } from '../../../../lib/prompt-memory';
 import { handleCopiesRequest, isCopiesRoute } from '../../../../lib/copies-http';
 import { getCopiesService } from '../../../../lib/copies';
+import { handleProjectAvailabilityRequest, isProjectAvailabilityRoute } from '../../../../lib/project-availability-http';
+import { getProjectAvailabilityService } from '../../../../lib/project-availability';
 import { handleInvitationLookup, handleMembersRequest, isInvitationLookupRoute, isMembersRoute } from '../../../../lib/members-http';
 import { callerHasNoCapability, getAccessHandlers, getInvitationLookup, getMembersService } from '../../../../lib/members';
 import { concealRefusal, handleAccessScopeRequest, isAccessScopeRoute } from '../../../../lib/access-http';
@@ -110,6 +112,7 @@ async function dispatch(request: Request, context: Context) {
     if (isProjectTeamsRoute(s)) return await handleProjectTeamsRequest(request, s, actor, await getProjectTeamsService(), mutation);
     if (isPromptMemoryRoute(s)) return await handlePromptMemoryRequest(request, s, actor, await getPromptMemoryService(), mutation);
     if (isCopiesRoute(s)) return await handleCopiesRequest(request, s, actor, await getCopiesService(), mutation);
+    if (isProjectAvailabilityRoute(s)) return await handleProjectAvailabilityRequest(request, s, actor, await getProjectAvailabilityService(), mutation);
     // Folder and presentation scopes, and the one accept route for every invitation (m69g), before the project members routes.
     if (isAccessScopeRoute(s)) return await handleAccessScopeRequest(request, s, actor, await getAccessHandlers(), mutation);
     if (isMembersRoute(s)) return await handleMembersRequest(request, s, actor, await getMembersService(), mutation);

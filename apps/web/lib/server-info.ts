@@ -20,6 +20,8 @@ export const REQUIRED_MIGRATIONS = [
   // m69d casting model, m69b specs apply modes, wp_f smart cast search, m69g access scopes, m69 template 1.4.6 (fixed-gap slot grid).
   '20261207100000', '20261207120000', '20261207130000', '20261207140000', '20261207150000', '20261207160000',
   '20261207175000', '20261208100000', '20261208170000', '20261208180000',
+  // Package K: wp_k project availability.
+  '20261209100000',
   // Package J: background auto frames (one frame-auto.v1 job per tape, auto_picked frames).
   '20261209110000',
 ] as const;

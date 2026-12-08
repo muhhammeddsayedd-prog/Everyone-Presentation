@@ -29,6 +29,7 @@ import { ReviewSharingView } from './ReviewSharingView';
 import { ConfirmProvider } from './ui/Confirm';
 import { UnsavedChangesProvider, useUnsavedChanges, useUnsavedEditor } from './ui/UnsavedChanges';
 import { ToastProvider } from './ui/Toast';
+import { ShortcutLayer } from './shortcuts/ShortcutLayer';
 import { useRecentWorkspaces } from './recent-workspaces';
 import { useRouteFade } from './motion/motion';
 import { MotionRoot } from './motion/MotionRoot';
@@ -47,7 +48,7 @@ const globalEmpty: Record<string, { title: string; body: string; icon: IconName 
 };
 
 export function StudioApp() {
-  return <MotionRoot><ConfirmProvider><ToastProvider><UnsavedChangesProvider><StudioShell /></UnsavedChangesProvider></ToastProvider></ConfirmProvider></MotionRoot>;
+  return <MotionRoot><ConfirmProvider><ToastProvider><UnsavedChangesProvider><ShortcutLayer><StudioShell /></ShortcutLayer></UnsavedChangesProvider></ToastProvider></ConfirmProvider></MotionRoot>;
 }
 
 function StudioShell() {

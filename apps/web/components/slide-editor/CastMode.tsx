@@ -22,6 +22,9 @@ import { fitView, partitionByFit, poolPicture, rolesFitKey, usePoolProfiles, use
 import { hasRoleCastFilters, parseRoleFit, roleFilterSummary, roleFitReason } from '../../../../packages/domain/src/role-cast-filters';
 import type { Role } from '../../../../packages/domain/src/specs-types';
 import { gridGeometryOf, nextCellPlan, type PersonTarget, type Rect } from './hit-map';
+import { AvailabilityDot } from '../availability/Availability';
+import { useProjectAvailability } from '../availability/availability-store';
+import { availabilitySummary } from '../../../../packages/domain/src/project-availability';
 import { AddPersonSlot } from './AddPersonSlot';
 import { FrameMode, shownPicture } from './FrameMode';
 import { Popover } from './Popover';
@@ -98,6 +101,8 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
   const [framing, setFraming] = useState<string | null>(null); const [replacing, setReplacing] = useState<{ id: string; thenFrame: boolean } | null>(null);
   // In the workspace, Replace picture is one of the stacked panels (it can be minimized and outlives this slide).
   const sheets = useWorkspaceSheets();
+  // Package K: each card shows its person's project availability as a dot (editor only, never printed).
+  const availability = useProjectAvailability(context.workspaceId);
   // While someone is being added the previewed layout is held until the page redraws with them (or the add settles).
   const [awaiting, setAwaiting] = useState<number | null>(null);
   const slotId = slotOf(page); const slot = slotId ? source.slots.find(row => row.id === slotId) ?? null : null;
@@ -176,7 +181,8 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
   return <>
     {editable && <div className="se-drop-zone" aria-hidden="true" onDragOver={acceptPerson} onDrop={dropPerson} />}
     {people.map(target => {
-      const id = target.slide.assignment_id; const assignment = row(target); const label = `${name(target)}${context.output === 'final' && target.slide.position ? `, ${WORD[target.slide.position]}` : ''}`;
+      const id = target.slide.assignment_id; const assignment = row(target); const avail = assignment ? availability.items.get(assignment.workspace_candidate_id) : null;
+      const label = `${name(target)}${context.output === 'final' && target.slide.position ? `, ${WORD[target.slide.position]}` : ''}${avail ? `, ${availabilitySummary(avail)}` : ''}`;
       return <button key={target.source} type="button" className="se-hit se-card" style={box(target.card)} aria-label={`${label}. Open actions`} aria-pressed={selected === id}
         data-drop={dragOver === id || undefined} draggable={editable && Boolean(assignment)}
         onClick={() => { setSelected(selected === id ? null : id); setPicking(false); setMoving(null); setTool(null); setFraming(null); }} onKeyDown={event => keys(event, target)}
@@ -184,7 +190,8 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
         onDragOver={(event: DragEvent) => { if (!event.dataTransfer.types.includes(DRAG_TYPE) || !id) return; event.preventDefault(); setDragOver(id); }}
         onDragLeave={() => setDragOver(null)}
         onDrop={(event: DragEvent) => { setDragOver(null); const payload = event.dataTransfer.getData(DRAG_TYPE); if (!payload || !id) return; event.preventDefault();
-          const data = JSON.parse(payload) as { assignmentId: string; slotId: string }; if (data.slotId === slot.id && data.assignmentId !== id) reorder(data.assignmentId, id); }} />;
+          const data = JSON.parse(payload) as { assignmentId: string; slotId: string }; if (data.slotId === slot.id && data.assignmentId !== id) reorder(data.assignmentId, id); }}>
+        <AvailabilityDot item={avail} className="se-card-avail" /></button>;
     })}
     {editable && anchor && <AddPersonSlot plan={plan} pending={targets.pending} people={people} root={layer.root} stage={stage} slotLabel={slot.label} picking={picking} hold={holding}
       onPick={() => { setPicking(!picking); setSelected(null); setMoving(null); }} />}
@@ -427,6 +434,7 @@ export function PeopleTray({ page, pages = [], goTo, context, onPeople, collapse
   // Off a slot slide (cover, closing, scene divider) "Add to…" lists the deck's slots instead of a dead button.
   const [choosing, setChoosing] = useState<string | null>(null);
   const profiles = usePoolProfiles(source.pool, source.candidates);
+  const availability = useProjectAvailability(context.workspaceId);
   const slotId = page ? slotOf(page) : null; const slot = slotId ? source.slots.find(row => row.id === slotId) ?? null : null;
   const role = slot ? fit.roles.find(item => item.id === slot.role_id) ?? null : null; const filtered = Boolean(role && hasRoleCastFilters(role.cast_filters));
   const placed = new Set(source.assignments.map(row => row.workspace_candidate_id));
@@ -463,7 +471,7 @@ export function PeopleTray({ page, pages = [], goTo, context, onPeople, collapse
     {open && <ul className="se-tray-list">{people.map(({ item, profile, view }) => { const name = profile?.facts.name ?? 'Loading…'; const picture = poolPicture(item);
       return <li key={item.id} className="se-tray-card" data-nofit={view.fits === false || undefined} draggable={commands.canWrite} onDragStart={(event: DragEvent) => { event.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ poolId: item.id, name })); event.dataTransfer.effectAllowed = 'copy'; }}>
         <span className="se-tray-picture">{picture ? <img src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : <CandidatePortrait candidateId={item.candidate_id} name={profile?.facts.name ?? null} />}</span>
-        <span className="se-tray-name" title={name}>{name}</span>
+        <span className="se-tray-name" title={name}>{name}<AvailabilityDot item={availability.items.get(item.id)} className="se-tray-avail" /></span>
         <span className="se-tray-meta">{[profile?.facts.age_or_range, profile?.facts.city].filter(Boolean).join(' · ') || ' '}</span>
         <FitBadge view={view} />
         {slot ? <button type="button" className="se-tray-add" disabled={commands.busy || !commands.canWrite} aria-label={`Add here: ${name} to ${slot.label}`}
