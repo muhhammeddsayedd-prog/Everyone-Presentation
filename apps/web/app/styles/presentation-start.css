@@ -46,7 +46,7 @@
   .ps-method[data-method="partial"] .ps-method-points svg { color: var(--bi-p-green, #00813f); }
   .ps-method-go { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding: 12px 14px 12px 18px; border-radius: 999px;
     background: color-mix(in srgb, currentColor 9%, transparent); font-weight: var(--weight-medium); }
-  .ps-method[data-method="partial"] .ps-method-go { background: var(--bi-ink); color: #fff; }
+  .ps-method[data-method="partial"] .ps-method-go { background: var(--bi-ink); color: var(--color-on-ink); }
   .ps-method-go svg { width: 16px; height: 16px; transition: transform 240ms var(--ease-standard); }
   .ps-method:hover:not(:disabled) .ps-method-go svg { transform: translateX(4px); }
 
@@ -84,13 +84,13 @@
   .bu-stage:hover:not(:disabled) .bu-sheet[data-i="1"], .bu-stage[data-dragging] .bu-sheet[data-i="1"] { transform: translateY(-18%); }
   .bu-stage:hover:not(:disabled) .bu-sheet[data-i="2"], .bu-stage[data-dragging] .bu-sheet[data-i="2"] { transform: rotate(20deg) translate(34%, -6%); }
   .bu-sheet-file { left: 18%; width: 64%; height: 92%; transform: rotate(-4deg); animation: bu-land 520ms cubic-bezier(.2, .9, .25, 1.2) both; }
-  .bu-sheet-file b { justify-self: start; padding: 3px 8px; border-radius: 999px; background: var(--bi-ink); color: #fff; font-size: 11px; }
+  .bu-sheet-file b { justify-self: start; padding: 3px 8px; border-radius: 999px; background: var(--bi-ink); color: var(--color-on-ink); font-size: 11px; }
   .bu-sheet-file[data-ready] { box-shadow: 0 0 0 2px var(--color-accent), 0 18px 30px -14px rgb(0 0 0 / calc(.45 * var(--shadow-k))); }
   @keyframes bu-land { from { opacity: 0; transform: translateY(-40%) rotate(-14deg); } }
   .bu-copy { display: grid; gap: 6px; min-width: 0; }
   .bu-copy strong { font-size: clamp(24px, 2.4vw, 40px); font-weight: var(--weight-semibold, 600); line-height: 1.04; letter-spacing: -.035em; overflow-wrap: anywhere; }
   .bu-copy small { color: var(--bi-ink-3); font-size: 14px; }
-  .bu-pick { display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; border-radius: 999px; background: var(--bi-ink); color: #fff; font-weight: var(--weight-medium); white-space: nowrap; }
+  .bu-pick { display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; border-radius: 999px; background: var(--bi-ink); color: var(--color-on-ink); font-weight: var(--weight-medium); white-space: nowrap; }
   .bu-pick svg { width: 16px; height: 16px; color: var(--color-accent); }
   /* Progress */
   .bu-bar { position: relative; height: 8px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--color-text-primary) 10%, transparent); }
@@ -164,7 +164,7 @@
   .ps-connect { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(12px, 1.4vw, 22px); align-items: start; }
   .ps-connect[data-video="off"] { grid-template-columns: minmax(0, 1fr); }
   .ps-connect-video { position: sticky; top: 16px; display: grid; gap: 8px; margin: 0; }
-  .ps-connect-video video { width: 100%; aspect-ratio: 16 / 9; border-radius: 24px; background: #000; box-shadow: inset 0 0 0 1px var(--color-border); }
+  .ps-connect-video video { width: 100%; aspect-ratio: 16 / 9; border-radius: 24px; background: var(--color-media-bg); box-shadow: inset 0 0 0 1px var(--color-border); }
   .ps-connect-video figcaption { color: var(--color-text-muted); font-size: 13px; }
   .ps-connect-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
   .ps-connect[data-video="off"] .ps-connect-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }

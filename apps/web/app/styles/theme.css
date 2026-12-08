@@ -31,6 +31,9 @@
   --color-text-label: #7d7f82;
   --color-text-on-accent: #000000;
   --mask-solid: #000; /* opaque stop for alpha masks (fades); masks read alpha only, so it never shows */
+  /* Fixed in both themes (not redeclared for light): text on the ink fills of paper panels, and the letterbox behind video. */
+  --color-on-ink: #ffffff;
+  --color-media-bg: #000000;
 
   --color-accent: #00cd6d;
   --color-accent-strong: #00b460;
