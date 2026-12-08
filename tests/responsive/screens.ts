@@ -69,11 +69,12 @@ export const screens: Screen[] = [
     await page.getByRole('toolbar', { name: 'Project and sharing' }).getByRole('button', { name: /^Share the Cast Selection/u }).click({ timeout: 8000 });
     await page.getByRole('dialog', { name: 'Share options · Cast Selection' }).getByRole('button', { name: /^Review link/u }).click({ timeout: 8000 });
     await visible(page, 'dialog', /^Share the/u); } },
+  // Since package D the `selection` route is titled Cast Shortlist (stored ids kept).
   { id: 'editor-invite', title: 'Invite to the project modal', area: 'modals', owner: 'L', open: async (page, arabic) => {
     await mock(page, arabic, { pictures: true, series: true }); await page.goto(editor()); await editorReady(page);
-    await page.getByRole('toolbar', { name: 'Project and sharing' }).getByRole('button', { name: /^Share the Cast Selection/u }).click({ timeout: 8000 });
-    await page.getByRole('dialog', { name: 'Share options · Cast Selection' }).getByRole('button', { name: /^Invite/u }).click({ timeout: 8000 });
-    await visible(page, 'dialog', 'People in this project'); } },
+    await page.getByRole('toolbar', { name: 'Project and sharing' }).getByRole('button', { name: /^Share the Cast Shortlist/u }).click({ timeout: 8000 });
+    await page.getByRole('dialog', { name: 'Share options · Cast Shortlist' }).getByRole('button', { name: /^Invite/u }).click({ timeout: 8000 });
+    await visible(page, 'dialog', 'Invite people'); } },
   { id: 'editor-brief', title: 'Brief & sources side panel', area: 'workspace', owner: 'B', open: async (page, arabic) => {
     await mock(page, arabic, { pictures: true }); await page.goto(editor()); await editorReady(page); await click(page, 'button', 'Project settings');
     await page.getByRole('dialog', { name: 'Project settings' }).getByRole('button', { name: /^Brief & sources/u }).click({ timeout: 8000 }); await visible(page, 'dialog', 'Brief & sources'); } },

@@ -21,10 +21,8 @@ import { KpiNumber } from './motion/KpiNumber';
 import { glide } from './motion/presets';
 import { NewProject } from './NewProject';
 import { ShareDrawer } from './ShareDrawer';
-import { ProjectMembers } from './members/ProjectMembers';
-import { ScopeAccess } from './members/ScopeAccess';
+import { InviteModal } from './members/InviteModal';
 import { SharedPresentations } from './members/SharedPresentations';
-import { Modal } from './ui/Overlay';
 import { plannedPresentation, presentationTypeLabel } from './project-presentation';
 import { parseProjectCreateIntent, projectCreateIntentSnapshot, subscribeProjectCreateIntent } from '../lib/project-create-intent';
 import { SearchField, useLiveResults, useLiveSearch } from './ui/useLiveSearch';
@@ -484,14 +482,8 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
       <SlideActionBar docked title={many.title} actions={many.actions} />
       <button type="button" className="icon-button" aria-label="Clear the choice" onClick={() => setSelection(EMPTY_SELECTION)}><Icon name="close" /></button></div>}
     {dialog?.kind === 'share' && <ShareDrawer seriesId={dialog.seriesId} actor={actor} onClose={() => setDialog(null)} />}
-    {dialog?.kind === 'members' && <Modal title={`People in ${dialog.item.name}`} description="Invite team members or guests to build this project with you. Only you or a project manager can change how long their access lasts." onClose={() => setDialog(null)}
-      footer={<button type="button" className="button button-primary" onClick={() => setDialog(null)}>Done</button>}>
-      <ProjectMembers projectId={dialog.item.id} startInviting />
-    </Modal>}
-    {dialog?.kind === 'folder-access' && <Modal title={`People in ${dialog.group.name}`} description="Invite people to every workspace in this folder, now and later. Remove access here at any time." onClose={() => setDialog(null)}
-      footer={<button type="button" className="button button-primary" onClick={() => setDialog(null)}>Done</button>}>
-      <ScopeAccess type="folder" id={dialog.group.id} name={dialog.group.name} inviting bare />
-    </Modal>}
+    {dialog?.kind === 'members' && <InviteModal projectId={dialog.item.id} onClose={() => setDialog(null)} />}
+    {dialog?.kind === 'folder-access' && <InviteModal scope={{ type: 'folder', id: dialog.group.id, name: dialog.group.name }} onClose={() => setDialog(null)} />}
   </PageFrame>;
 }
 

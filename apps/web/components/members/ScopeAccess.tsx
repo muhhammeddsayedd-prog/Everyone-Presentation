@@ -7,21 +7,22 @@ import { Loading } from '../Feedback';
 import { Icon } from '../Icon';
 import { useConfirm } from '../ui/Confirm';
 import { useToast } from '../ui/Toast';
-import { InviteForm } from './InviteForm';
+import { InviteModal } from './InviteModal';
 import { ROLE_LABEL, formatDay } from './member-format';
 
 const encode = encodeURIComponent;
 const base = (type: GrantScopeType, id: string) => `/api/v1/${type === 'folder' ? 'folders' : 'presentation-series'}/${encode(id)}`;
 
 /** Who has access on a folder or one presentation (m69g), with pending invitations. The inviter or a manager removes
- * access (it ends at once) or withdraws an invitation. `inviting` opens the invite form for this scope straight away. */
-export function ScopeAccess({ type, id, name, inviting: startInviting = false, bare = false }: { type: GrantScopeType; id: string; name: string; inviting?: boolean; bare?: boolean }) {
+ * access (it ends at once) or withdraws an invitation. Invite opens the invite modal for this scope (package L);
+ * `manageOnly` hides it (the modal's own Manage access view). */
+export function ScopeAccess({ type, id, name, bare = false, manageOnly = false }: { type: GrantScopeType; id: string; name: string; bare?: boolean; manageOnly?: boolean }) {
   const ids = useId();
   const [data, setData] = useState<Access | null>(null);
   const [error, setError] = useState('');
   const [absent, setAbsent] = useState(false);
   const [refresh, setRefresh] = useState(0);
-  const [inviting, setInviting] = useState(startInviting);
+  const [inviting, setInviting] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const confirm = useConfirm(); const toast = useToast();
   const reload = useCallback(() => setRefresh(value => value + 1), []);
@@ -49,7 +50,7 @@ export function ScopeAccess({ type, id, name, inviting: startInviting = false, b
     finally { setBusy(null); }
   }
 
-  if (absent) return startInviting ? <p className="members-unavailable">People can't be invited here yet.</p> : null;
+  if (absent) return null;
   const title = type === 'folder' ? 'People with folder access' : 'Shared one by one';
   if (!data) return <section className={`members-panel${bare ? '' : ' paper-surface'}`} aria-labelledby={`${ids}-title`}><h3 id={`${ids}-title`} className="members-subtitle">{title}</h3>
     {error ? <p className="members-unavailable" role="alert">{error} <button type="button" className="button button-small" onClick={reload}>Try again</button></p> : <Loading label="Loading access…" />}</section>;
@@ -58,10 +59,10 @@ export function ScopeAccess({ type, id, name, inviting: startInviting = false, b
     <header className="members-head">
       <div><h3 id={`${ids}-title`} className="members-subtitle">{title}</h3>
         <p className="small muted">{type === 'folder' ? 'Access flows down to every workspace in the folder.' : 'View and comment on this presentation only.'}</p></div>
-      {data.can_manage && !inviting && <button type="button" className="button button-small" onClick={() => setInviting(true)}><Icon name="plus" />Invite</button>}
+      {data.can_manage && !manageOnly && <button type="button" className="button button-small" onClick={() => setInviting(true)}><Icon name="plus" />Invite</button>}
     </header>
-    {inviting && <InviteForm scope={{ type, id, name }} onInvited={reload} onClose={() => setInviting(false)} />}
-    {empty && !inviting && <p className="small muted">Nobody yet.</p>}
+    {inviting && <InviteModal scope={{ type, id, name }} onChanged={reload} onClose={() => { setInviting(false); reload(); }} />}
+    {empty && <p className="small muted">Nobody yet.</p>}
     {data.people.length > 0 && <ul className="members-list" aria-label={title}>
       {data.people.map(person => <li key={person.grant_id} className="member-row" data-grant={person.grant_id} data-status={person.status} aria-busy={busy === person.grant_id || undefined}>
         <span className="member-avatar" aria-hidden="true">{person.name.split(/\s+/u).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?'}</span>
