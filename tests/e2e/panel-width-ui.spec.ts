@@ -48,6 +48,7 @@ test('every workspace panel keeps its content inside the panel at the narrowest 
       expect(await page.evaluate(layoutProblems), `${panel} at the ${label} panel`).toEqual([]);
       // Open panels come back after a reload; close this one so the next starts from the slides.
       await page.getByRole('dialog', { name: TITLE[panel] }).getByRole('button', { name: 'Close', exact: true }).click();
+      await expect(page.getByRole('dialog', { name: TITLE[panel] })).toHaveCount(0);
     }
   }
   expect(model.errors).toEqual([]);
@@ -111,6 +112,7 @@ test('Specs chapters follow the panel width at both ends', async ({ page }) => {
     expect(await page.evaluate(layoutProblems), `scenes at the ${label} panel`).toEqual([]);
     widths[label] = await box('.config-panel-body');
     await page.getByRole('dialog', { name: 'Brief & sources' }).getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Brief & sources' })).toHaveCount(0);
   }
   expect(widths.widest).toBeGreaterThan(720);
   expect(model.errors).toEqual([]);
