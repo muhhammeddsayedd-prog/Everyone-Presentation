@@ -1,5 +1,9 @@
 # Everyone Presentation Studio - current English-output handoff
 
+## Latest — 2026-12-08 Package O responsive fixes, whole app (wp/o-responsive-audit, local only)
+
+Every screen was checked at phones, tablets and desktops (10 widths incl. Arabic). Package H's checker went from 159 issues (49 blockers, 91 major) to 22 minor (phone touch targets under 44px, dock list not a full sheet). Responsive suite: 290 passed, 60 skipped. Full e2e: 148 failed / 272 passed both before and after (identical list; failures come from package D's lane rename and older specs). Before/after screenshots: .local/before-after/<width>/{before,after}. Not pushed, not deployed. Next: owner looks at the after screenshots; then fix the 22 minor items or log them in known-issues.json. Details: [handoff](handoffs/2026-12-08-package-o-responsive.md).
+
 ## Latest — 2026-12-06 Cycle 13 light and dark mode — deployed (slides dpl_Dnk3uqZQ, staging dpl_GhJHxMYM; m57 not live)
 
 The full light theme is in, with a filled sun/moon button beside the account and an Appearance choice on Profile. Dark stays the default. Sign-in, guest pages, the slide canvas, the cast detail card and media overlays stay dark. The branch is merged with cycle13/mcp-journey a429fa5b and pushed. m57 (per-user theme) awaits owner approval; until then the choice is kept per browser. Details, rollbacks and the next action: [handoff](handoffs/2026-12-06-cycle13-light-mode.md).

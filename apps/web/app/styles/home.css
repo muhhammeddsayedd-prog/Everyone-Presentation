@@ -54,6 +54,9 @@
   .home-need-text { display: grid; gap: 2px; min-width: 0; }
   .home-need-text strong { font-weight: var(--weight-medium); }
   .home-need-text span { overflow: hidden; color: var(--color-text-muted); font-size: var(--ui-text-small); text-overflow: ellipsis; white-space: nowrap; }
+  /* Arabic project names keep the card's start edge instead of jumping to the right. */
+  .home-page:dir(ltr) [dir="auto"]:not(input, textarea) { text-align: left; }
+  .home-page:dir(rtl) [dir="auto"]:not(input, textarea) { text-align: right; }
   .home-need-go { color: var(--color-text-muted); transition: transform var(--duration-base) var(--ease-standard), color var(--duration-fast) var(--ease-standard); }
   .home-need:hover .home-need-go { color: var(--color-text-primary); transform: translateX(3px); }
   .home-clear { display: flex; align-items: center; gap: var(--space-4); padding: 18px; border-radius: var(--ui-radius-20); background: var(--color-accent-soft); }
@@ -65,7 +68,8 @@
   .home-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
   .home-stat { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 4px; min-width: 0; padding: 14px 16px; border: 1px solid var(--bi-card-line); border-radius: var(--ui-radius-20); }
   .home-stat dt { display: flex; align-items: center; gap: 4px; min-width: 0; color: var(--color-text-secondary); font-size: var(--ui-text-small); }
-  .home-stat dt a { overflow: hidden; color: inherit; text-overflow: ellipsis; white-space: nowrap; }
+  /* Up to two lines, so "Ready presentations" is never cut to "Ready present…" on narrow tiles. */
+  .home-stat dt a { display: -webkit-box; overflow: hidden; color: inherit; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; }
   .home-stat dt a:hover { color: var(--color-text-primary); }
   .home-stat dd { margin: 0; font-size: 44px; line-height: 1; letter-spacing: -0.03em; font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
   .home-stat-unknown { color: var(--color-text-muted); }

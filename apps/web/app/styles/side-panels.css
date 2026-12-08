@@ -13,6 +13,12 @@
   .se-sheet-minimize:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
   .se-sheet-minimize .icon { width: 16px; height: 16px; transition: transform var(--duration-fast) var(--ease-standard); }
   .se-sheet-title-label { color: #8f8f98; font-weight: var(--weight-regular, 400); }
+  /* Short windows (laptops at 720-800px tall, landscape tablets): a tighter ink header leaves room for the content. */
+  @media (height < 800px) {
+    .se-sheet .se-sheet-head { gap: 4px; padding-block: 14px 14px; }
+    .se-sheet .se-sheet-head h2 { font-size: clamp(22px, 2vw, 28px); }
+    .se-sheet-controls { top: 12px; }
+  }
 
   /* A minimized sheet stays mounted (drafts, scroll) but is hidden and takes no input. */
   .se-sheet-layer[data-minimized] { visibility: hidden; }
@@ -149,7 +155,12 @@
     .sp-tray-hint { display: none; }
     .sp-cards[data-view="grid"] { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; padding-inline: 14px; }
     .sp-cards[data-view="list"] .sp-card { grid-template-columns: 104px minmax(0, 1fr); }
-    .se-sheet.is-managed .se-sheet-head h2 { padding-right: 140px; }
+    /* Phones: the controls share the eyebrow's row (centred on it) and the title starts below them, so it keeps the
+       whole width instead of wrapping a word per line beside the buttons. */
+    .se-sheet .se-sheet-head { padding-top: 18px; }
+    .se-sheet-controls { top: 18px; }
+    .se-sheet .se-sheet-eyebrow { max-width: calc(100% - 136px); margin-block: 5px 9px; }
+    .se-sheet.is-managed .se-sheet-head h2 { padding-right: 0; }
     .se-sheet-controls .se-sheet-close span { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {

@@ -78,6 +78,13 @@
   .tour-progress span[data-on] { background: var(--color-accent); }
   .tour-actions { display: flex; justify-content: space-between; gap: var(--space-2); }
 
+  /* Tablet and up: the welcome dialog keeps the page gutter; the fanned covers stay inside the picture column. */
+  @media (min-width: 600px) { .wg-layer { padding: var(--gutter-lg, 32px); } }
+  @media (min-width: 768px) and (max-width: 1023px) {
+    .wg-stage { padding: 36px 56px 36px 28px; }
+    .wg-visual-welcome { width: min(300px, 100%); }
+  }
+
   @media (max-width: 767px) {
     .wg-dialog { grid-template-columns: minmax(0, 1fr); min-height: 0; max-height: calc(100dvh - 32px); overflow-y: auto; }
     .wg-stage { min-height: 220px; padding: 24px; }

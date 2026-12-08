@@ -7,8 +7,8 @@
    bobbing; states switch at once. */
 @layer screens {
   /* ---------- Toolbar: the search fills the row up to the icon buttons ---------- */
-  .projects-page .folder-toolbar { flex-wrap: nowrap; }
-  .projects-page .folder-toolbar > .search-field { flex: 1 1 auto; max-width: none; min-width: 0; }
+  .projects-page .folder-toolbar { flex-wrap: wrap; }
+  .projects-page .folder-toolbar > .search-field { flex: 1 1 240px; max-width: none; min-width: 0; } /* wraps the buttons when side panels leave a narrow column */
   .projects-page .folder-toolbar > .filter-toggle { margin-left: 0; }
   .projects-page .folder-toolbar > .button-primary { flex: none; }
   @media (max-width: 720px) {

@@ -32,6 +32,8 @@
     "test:unit": "node tools/run-tests.mjs tests/domain/*.test.ts tests/server/*.test.ts",
     "test:contracts": "node tools/run-tests.mjs tests/contracts/*.test.ts",
     "test:e2e": "playwright test",
+    "test:responsive": "playwright test -c playwright.responsive.config.ts",
+    "responsive:report": "node tools/responsive-report.mjs",
     "check:production-guard": "tsx tools/check-production-guard.ts",
     "test:jobs": "node tools/run-tests.mjs tests/jobs/*.test.ts",
     "test:integrations": "node tools/run-tests.mjs tests/integrations/*.test.ts",

@@ -57,10 +57,13 @@ function BarPopover({ label, trigger, onClose, children }: { label: string; trig
   useLayoutEffect(() => {
     const measure = () => {
       const anchor = trigger.current?.getBoundingClientRect(); if (!anchor) return;
-      const top = anchor.bottom + GAP; const width = Math.min(380, window.innerWidth - 16);
+      // clientWidth, not innerWidth: the layout viewport without a scrollbar or a wider-than-window page (phones).
+      const viewWidth = document.documentElement.clientWidth || window.innerWidth;
+      const viewHeight = document.documentElement.clientHeight || window.innerHeight;
+      const top = anchor.bottom + GAP; const width = Math.min(380, viewWidth - 16);
       // Right edges aligned with the button, but never past the window's left edge (phones).
-      const right = Math.min(Math.max(8, window.innerWidth - anchor.right), window.innerWidth - width - 8);
-      setPlace({ top, right, maxHeight: Math.max(240, window.innerHeight - top - 12) });
+      const right = Math.max(8, Math.min(Math.max(8, viewWidth - anchor.right), viewWidth - width - 8));
+      setPlace({ top, right, maxHeight: Math.max(240, viewHeight - top - 12) });
     };
     measure(); window.addEventListener('resize', measure); window.addEventListener('scroll', measure, true);
     return () => { window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true); };

@@ -1,0 +1,428 @@
+{
+  "generated": "2026-12-08T15:51:08.940Z",
+  "captures": 290,
+  "issues": [
+    {
+      "id": "R-b05000",
+      "screen": "account-menu",
+      "title": "Account menu",
+      "area": "shell",
+      "owner": "H",
+      "rule": "small-touch-target",
+      "target": "(several controls)",
+      "severity": "minor",
+      "widths": [
+        "w360",
+        "w390"
+      ],
+      "details": {
+        "w360": "button \"Profile\" 242×38; button \"Settings\" 242×38; button \"Processing\" 242×38; button.menu-danger \"Sign out\" 242×38; button.info-tip-button \"About Needs you now\" 22×22; button.info-tip-button \"About Pulse\" 22×22 … +16",
+        "w390": "button \"Profile\" 242×38; button \"Settings\" 242×38; button \"Processing\" 242×38; button.menu-danger \"Sign out\" 242×38; button.info-tip-button \"About Needs you now\" 22×22; button.info-tip-button \"About Pulse\" 22×22 … +17"
+      },
+      "source": "automatic"
+    },
+    {
+      "id": "R-cb47a6",
+      "screen": "help-menu",
+      "title": "Help and guides menu",
+      "area": "shell",
+      "owner": "H",
+      "rule": "small-touch-target",
+      "target": "(several controls)",
+      "severity": "minor",
+      "widths": [
+        "w360",
+        "w390"
+      ],
+      "details": {
+        "w360": "button \"Welcome guide\" 202×38; button \"Claude prompts\" 202×38; button \"The Cast Library\" 202×38; button \"Start the guides over\" 202×38; button.info-tip-button \"About Needs you now\" 22×22; button.info-tip-button \"About Pulse\" 22×22 … +16",
+        "w390": "button \"Welcome guide\" 202×38; button \"Claude prompts\" 202×38; button \"The Cast Library\" 202×38; button \"Start the guides over\" 202×38; button.info-tip-button \"About Needs you now\" 22×22; button.info-tip-button \"About Pulse\" 22×22 … +17"
+      },
+      "source": "automatic"
+    },
+    {
+      "id": "R-6d6480",
+      "screen": "home",
+      "title": "Home",
+      "area": "shell",
+      "owner": "H",
+      "rule": "small-touch-target",
+      "target": "(several controls)",
+      "severity": "minor",
+      "widths": [
+        "w360",
+        "w390",
+        "ar390"
+      ],
+      "details": {
+        "ar390": "button.info-tip-button \"About Needs you now\" 22×22; button.info-tip-button \"About Pulse\" 22×22; a \"Projects\" 52×17; button.info-tip-button \"About Projects\" 22×22; a \"Open slots\" 68×17; button.info-tip-button \"About Open slots\" 22×22 … +13",
+        "w360": "button.info-tip-button \"About Needs you now\" 22×22; button.info-tip-button \"About Pulse\" 22×22; a \"Projects\" 52×17; button.info-tip-button \"About Projects\" 22×22; a \"Open slots\" 68×17; button.info-tip-button \"About Open slots\" 22×22 … +12",
+        "w390": "button.info-tip-button \"About Needs you now\" 22×22; button.info-tip-button \"About Pulse\" 22×22; a \"Projects\" 52×17; button.info-tip-button \"About Projects\" 22×22; a \"Open slots\" 68×17; button.info-tip-button \"About Open slots\" 22×22 … +13"
+      },
+      "source": "automatic"
+    },
+    {
+      "id": "R-e72281",
+      "screen": "projects-filters",
+      "title": "Projects · filter panel",
+      "area": "shell",
+      "owner": "projects",
+      "rule": "small-touch-target",
+      "target": "(several controls)",
+      "severity": "minor",
+      "widths": [
+        "w360",
+        "w390"
+      ],
+      "details": {
+        "w360": "button \"All 6\" 302×40; button \"Casting in progress 4\" 302×40; button \"Not started 2\" 302×40",
+        "w390": "button \"All 6\" 332×40; button \"Casting in progress 4\" 332×40; button \"Not started 2\" 332×40"
+      },
+      "source": "automatic"
+    },
+    {
+      "id": "R-e3fbbb",
+      "screen": "editor-brief",
+      "title": "Brief & sources side panel",
+      "area": "workspace",
+      "owner": "B",
+      "rule": "small-touch-target",
+      "target": "(several controls)",
+      "severity": "minor",
+      "widths": [
+        "w360",
+        "w390"
+      ],
+      "details": {
+        "w360": "button.se-sheet-minimize \"Minimize Brief & sources\" 38×38; button.se-sheet-close \"Close\" 46×38",
+        "w390": "button.se-sheet-minimize \"Minimize Brief & sources\" 38×38; button.se-sheet-close \"Close\" 46×38"
+      },
+      "source": "automatic"
+    },
+    {
+      "id": "R-6e2fef",
+      "screen": "editor-final",
+      "title": "Slide editor · Final lane",
+      "area": "workspace",
+      "owner": "E",
+      "rule": "small-touch-target",
+      "target": "(several controls)",
+      "severity": "minor",
+      "widths": [
+        "w360",
+        "w390"
+      ],
+      "details": {
+        "w360": "a \"Projects\" 60×24; a \"Projects for Synthetic Client\" 106×24; a \"Presentations\" 93×24; button.se-rail-toggle \"Hide the slide strip\" 34×34; button.stage-chip.se-status \"Live · every change saves as you go\" 58×34; a.lane-tab \"Everyone cast on the project. Star people to add\" 96×34 … +16",
+        "w390": "a \"Projects\" 60×24; a \"Projects for Synthetic Client\" 106×24; a \"Presentations\" 93×24; button.se-rail-toggle \"Hide the slide strip\" 34×34; button.stage-chip.se-status \"Live · every change saves as you go\" 58×34; a.lane-tab \"Everyone cast on the project. Star people to add\" 106×34 … +16"
+      },
+      "source": "automatic"
+    },
+    {
+      "id": "R-fee6dc",
+      "screen": "editor-minimized",
+      "title": "Minimized panels list (dock)",
+      "area": "workspace",
+      "owner": "I",
+      "rule": "dialog-not-sheet",
+      "target": "section.sp-tray \"Side panels Minimized 1 Grid List Cast Shortlist\"",
+      "severity": "minor",
+      "widths": [
+        "w360",
+        "w390"
+      ],
+      "details": {
+        "w360": "dialog is 344×395 on a 360px phone (expected a full-width sheet)",
+        "w390": "dialog is 374×405 on a 390px phone (expected a full-width sheet)"
+      },
+      "source": "automatic"
+    },
+    {
+      "id": "R-547bd8",
+      "screen": "editor-minimized",
+      "title": "Minimized panels list (dock)",
+      "area": "workspace",
+      "owner": "I",
+      "rule": "small-touch-target",
+      "target": "(several controls)",
+      "severity": "minor",
+      "widths": [
+        "w360",
+        "w390"
+      ],
+      "details": {
+        "w360": "button.sp-tray-close \"Close the list\" 38×38",
+        "w390": "button.sp-tray-close \"Close the list\" 38×38"
+      },
+      "source": "automatic"
+    },
+    {
+      "id": "R-a6416d",
+      "screen": "editor-people",
+      "title": "People panel",
+      "area": "workspace",
+      "owner": "D",
+      "rule": "small-touch-target",
+      "target": "(several controls)",
+      "severity": "minor",
+      "widths": [
+        "w360",
+        "w390"
+      ],
+      "details": {
+        "w360": "button.se-sheet-minimize \"Minimize People in this project\" 38×38; button.se-sheet-close \"Close\" 46×38",
+        "w390": "button.se-sheet-minimize \"Minimize People in this project\" 38×38; button.se-sheet-close \"Close\" 46×38"
+      },
+      "source": "automatic"
+    },
+    {
+      "id": "R-d27f0a",
+      "screen": "editor-project-panel",
+      "title": "Project & logos side panel",
+      "area": "workspace",
+      "owner": "E",
+      "rule": "small-touch-target",
+      "target": "(several controls)",
+      "severity": "minor",
+      "widths": [
+        "w360",
+        "w390"
+      ],
+      "details": {
+        "w360": "button.se-sheet-minimize \"Minimize Project & logos\" 38×38; button.se-sheet-close \"Close\" 46×38; button.info-tip-button \"About the agency logo\" 22×22; button.logo-card-action.logo-card-action-remove \"Remove agency logo\" 114×40; button.info-tip-button \"About the client logo\" 22×22; button.logo-card-action.logo-card-action-remove \"Remove client logo\" 114×40",
+        "w390": "button.se-sheet-minimize \"Minimize Project & logos\" 38×38; button.se-sheet-close \"Close\" 46×38; button.info-tip-button \"About the agency logo\" 22×22; button.logo-card-action.logo-card-action-remove \"Remove agency logo\" 129×40; button.info-tip-button \"About the client logo\" 22×22; button.logo-card-action.logo-card-action-remove \"Remove client logo\" 129×40"
+      },
+      "source": "automatic"
+    },
+    {
+      "id": "R-6de950",
+      "screen": "editor-project-settings",
+      "title": "Editor · Project settings popover",
+      "area": "workspace",
+      "owner": "E",
+      "rule": "small-touch-target",
+      "target": "(several controls)",
+      "severity": "minor",
+      "widths": [
+        "w360",
+        "w390"
+      ],
+      "details": {
+        "w360": "a \"Projects\" 60×24; a \"Projects for Synthetic Client\" 106×24; a \"Presentations\" 93×24; button.se-rail-toggle \"Hide the slide strip\" 34×34; button.stage-chip.se-status \"Live · every change saves as you go\" 58×34; a.lane-tab \"Everyone cast on the project. Star people to add\" 96×34 … +16",
+        "w390": "a \"Projects\" 60×24; a \"Projects for Synthetic Client\" 106×24; a \"Presentations\" 93×24; button.se-rail-toggle \"Hide the slide strip\" 34×34; button.stage-chip.se-status \"Live · every change saves as you go\" 58×34; a.lane-tab \"Everyone cast on the project. Star people to add\" 106×34 … +16"
+      },
+      "source": "automatic"
+    },
+    {
+      "id": "R-a67147",
+      "screen": "editor-selection",
+      "title": "Slide editor · Selection lane",
+      "area": "workspace",
+      "owner": "E",
+      "rule": "small-touch-target",
+      "target": "(several controls)",
+      "severity": "minor",
+      "widths": [
+        "w360",
+        "w390"
+      ],
+      "details": {
+        "w360": "a \"Projects\" 60×24; a \"Projects for Synthetic Client\" 106×24; a \"Presentations\" 93×24; button.se-rail-toggle \"Hide the slide strip\" 34×34; button.stage-chip.se-status \"Live · every change saves as you go\" 58×34; a.lane-tab \"Everyone cast on the project. Star people to add\" 96×34 … +15",
+        "w390": "a \"Projects\" 60×24; a \"Projects for Synthetic Client\" 106×24; a \"Presentations\" 93×24; button.se-rail-toggle \"Hide the slide strip\" 34×34; button.stage-chip.se-status \"Live · every change saves as you go\" 58×34; a.lane-tab \"Everyone cast on the project. Star people to add\" 106×34 … +15"
+      },
+      "source": "automatic"
+    },
+    {
+      "id": "R-c970e3",
+      "screen": "editor-share-menu",
+      "title": "Editor · Share popover",
+      "area": "workspace",
+      "owner": "G",
+      "rule": "small-touch-target",
+      "target": "(several controls)",
+      "severity": "minor",
+      "widths": [
+        "w360",
+        "w390"
+      ],
+      "details": {
+        "w360": "a \"Projects\" 60×24; a \"Projects for Synthetic Client\" 106×24; a \"Presentations\" 93×24; button.se-rail-toggle \"Hide the slide strip\" 34×34; button.stage-chip.se-status \"Live · every change saves as you go\" 58×34; a.lane-tab \"Everyone cast on the project. Star people to add\" 96×34 … +16",
+        "w390": "a \"Projects\" 60×24; a \"Projects for Synthetic Client\" 106×24; a \"Presentations\" 93×24; button.se-rail-toggle \"Hide the slide strip\" 34×34; button.stage-chip.se-status \"Live · every change saves as you go\" 58×34; a.lane-tab \"Everyone cast on the project. Star people to add\" 106×34 … +16"
+      },
+      "source": "automatic"
+    },
+    {
+      "id": "R-f3d35a",
+      "screen": "editor-add-role",
+      "title": "Add a role modal",
+      "area": "modals",
+      "owner": "D",
+      "rule": "dialog-not-sheet",
+      "target": "div.modal \"Add a role The role gets one slide per slot at t\"",
+      "severity": "minor",
+      "widths": [
+        "w390"
+      ],
+      "details": {
+        "w390": "dialog is 390×445 on a 390px phone (expected a full-width sheet)"
+      },
+      "source": "automatic"
+    },
+    {
+      "id": "R-78b9fc",
+      "screen": "editor-review-link",
+      "title": "Share the lane (review links) modal",
+      "area": "modals",
+      "owner": "G",
+      "rule": "dialog-not-sheet",
+      "target": "div.modal \"Share the Cast Shortlist Your account cannot man\"",
+      "severity": "minor",
+      "widths": [
+        "w360",
+        "w390"
+      ],
+      "details": {
+        "w360": "dialog is 360×188 on a 360px phone (expected a full-width sheet)",
+        "w390": "dialog is 390×188 on a 390px phone (expected a full-width sheet)"
+      },
+      "source": "automatic"
+    },
+    {
+      "id": "R-ab74d2",
+      "screen": "candidate",
+      "title": "Cast profile page",
+      "area": "library",
+      "owner": "F",
+      "rule": "small-touch-target",
+      "target": "(several controls)",
+      "severity": "minor",
+      "widths": [
+        "w360",
+        "w390",
+        "ar390"
+      ],
+      "details": {
+        "ar390": "button.info-tip-button \"About introductions and frames\" 18×18; button.info-tip-button \"About supporting files\" 18×18; button.info-tip-button \"About the profile\" 18×18; button.info-tip-button \"About visible appearance\" 18×18",
+        "w360": "button.info-tip-button \"About introductions and frames\" 18×18; button.info-tip-button \"About supporting files\" 18×18; button.info-tip-button \"About the profile\" 18×18; button.info-tip-button \"About visible appearance\" 18×18",
+        "w390": "button.info-tip-button \"About introductions and frames\" 18×18; button.info-tip-button \"About supporting files\" 18×18; button.info-tip-button \"About the profile\" 18×18; button.info-tip-button \"About visible appearance\" 18×18"
+      },
+      "source": "automatic"
+    },
+    {
+      "id": "R-f24941",
+      "screen": "cast-library",
+      "title": "Cast Library",
+      "area": "library",
+      "owner": "F",
+      "rule": "small-touch-target",
+      "target": "(several controls)",
+      "severity": "minor",
+      "widths": [
+        "w360",
+        "w390",
+        "ar390"
+      ],
+      "details": {
+        "ar390": "a.page-eyebrow-link \"Library\" 66×22; button.cast-card-name \"Open profile: محمد أحمد التجريبي\" 118×17; button.cast-card-name \"Open profile: يوسف عبد الرحمن السيد التجريبي الط\" 147×35; button.cast-card-name \"Open profile: أحمد محمود\" 73×17; button.cast-card-name \"Open profile: سارة علي\" 53×17; button.cast-card-name \"Open profile: نور حسن\" 51×17 … +3",
+        "w360": "a.page-eyebrow-link \"Library\" 66×22; button.cast-card-name \"Open profile: Synthetic Actor One\" 133×35; button.cast-card-name \"Open profile: Synthetic Actor Three\" 133×35; button.cast-card-name \"Open profile: Synthetic Actor Four\" 133×35; button.cast-card-name \"Open profile: Synthetic Actor Five\" 133×35; button.cast-card-name \"Open profile: Synthetic Actor Six\" 131×17 … +2",
+        "w390": "a.page-eyebrow-link \"Library\" 66×22; button.cast-card-name \"Open profile: Synthetic Actor One\" 139×17; button.cast-card-name \"Open profile: Synthetic Actor Three\" 147×35; button.cast-card-name \"Open profile: Synthetic Actor Four\" 140×17; button.cast-card-name \"Open profile: Synthetic Actor Five\" 137×17; button.cast-card-name \"Open profile: Synthetic Actor Six\" 131×17 … +2"
+      },
+      "source": "automatic"
+    },
+    {
+      "id": "R-c251ac",
+      "screen": "editor-people-library",
+      "title": "People panel · Choose from Library",
+      "area": "library",
+      "owner": "F",
+      "rule": "small-touch-target",
+      "target": "(several controls)",
+      "severity": "minor",
+      "widths": [
+        "w360",
+        "w390"
+      ],
+      "details": {
+        "w360": "button.se-sheet-minimize \"Minimize People in this project\" 38×38; button.se-sheet-close \"Close\" 46×38; button.cast-card-name \"Open profile: Synthetic Actor One\" 144×38; button.cast-card-name \"Open profile: Synthetic Actor Two\" 144×38; button.cast-card-name \"Open profile: Synthetic Actor Three\" 144×38",
+        "w390": "button.se-sheet-minimize \"Minimize People in this project\" 38×38; button.se-sheet-close \"Close\" 46×38; button.cast-card-name \"Open profile: Synthetic Actor One\" 146×19; button.cast-card-name \"Open profile: Synthetic Actor Two\" 146×19; button.cast-card-name \"Open profile: Synthetic Actor Three\" 158×19"
+      },
+      "source": "automatic"
+    },
+    {
+      "id": "R-6812d6",
+      "screen": "editor-profile-panel",
+      "title": "Cast profile side panel",
+      "area": "library",
+      "owner": "I",
+      "rule": "small-touch-target",
+      "target": "(several controls)",
+      "severity": "minor",
+      "widths": [
+        "w360",
+        "w390"
+      ],
+      "details": {
+        "w360": "button.info-tip-button \"About Profile\" 18×18; button.se-sheet-addrole \"Add Synthetic Actor One to a role\" 38×38; button.se-sheet-minimize \"Minimize Profile · Synthetic Actor One\" 38×38; button.se-sheet-close \"Close\" 46×38; a.cp-back \"Cast Library\" 122×36; button.info-tip-button \"About introductions and frames\" 18×18 … +4",
+        "w390": "button.info-tip-button \"About Profile\" 18×18; button.se-sheet-addrole \"Add Synthetic Actor One to a role\" 38×38; button.se-sheet-minimize \"Minimize Profile · Synthetic Actor One\" 38×38; button.se-sheet-close \"Close\" 46×38; a.cp-back \"Cast Library\" 122×36; button.info-tip-button \"About introductions and frames\" 18×18 … +4"
+      },
+      "source": "automatic"
+    },
+    {
+      "id": "R-ba1a2c",
+      "screen": "editor-tour",
+      "title": "Workspace tour (first visit)",
+      "area": "settings",
+      "owner": "tutorials",
+      "rule": "dialog-not-sheet",
+      "target": "div.tour-card \"The casting workspace · 1 of 6 This is your pres\"",
+      "severity": "minor",
+      "widths": [
+        "w360",
+        "w390"
+      ],
+      "details": {
+        "w360": "dialog is 328×250 on a 360px phone (expected a full-width sheet)",
+        "w390": "dialog is 358×250 on a 390px phone (expected a full-width sheet)"
+      },
+      "source": "automatic"
+    },
+    {
+      "id": "R-d1df83",
+      "screen": "home-welcome",
+      "title": "Home · welcome guide (first visit)",
+      "area": "settings",
+      "owner": "tutorials",
+      "rule": "dialog-not-sheet",
+      "target": "div.wg-dialog \"Synthetic’s first presentation. Casting · Shortl\"",
+      "severity": "minor",
+      "widths": [
+        "w360",
+        "w390"
+      ],
+      "details": {
+        "w360": "dialog is 328×523 on a 360px phone (expected a full-width sheet)",
+        "w390": "dialog is 358×512 on a 390px phone (expected a full-width sheet)"
+      },
+      "source": "automatic"
+    },
+    {
+      "id": "R-98d47d",
+      "screen": "home-welcome",
+      "title": "Home · welcome guide (first visit)",
+      "area": "settings",
+      "owner": "tutorials",
+      "rule": "small-touch-target",
+      "target": "(several controls)",
+      "severity": "minor",
+      "widths": [
+        "w360",
+        "w390"
+      ],
+      "details": {
+        "w360": "button \"Step 1 of 4: Welcome\" 24×8; button \"Step 2 of 4: How it works\" 8×8; button \"Step 3 of 4: One cast, three presentations\" 8×8; button \"Step 4 of 4: Working with Claude\" 8×8",
+        "w390": "button \"Step 1 of 4: Welcome\" 24×8; button \"Step 2 of 4: How it works\" 8×8; button \"Step 3 of 4: One cast, three presentations\" 8×8; button \"Step 4 of 4: Working with Claude\" 8×8"
+      },
+      "source": "automatic"
+    }
+  ]
+}

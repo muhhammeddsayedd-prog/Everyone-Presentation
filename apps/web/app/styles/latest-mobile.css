@@ -82,6 +82,11 @@
     .drawer-body { padding: 16px 20px; }
     .drawer-footer { padding: 14px 20px; }
 
+    /* ---------- Page side panels (filters, sections) open as bottom sheets with the same grabber ---------- */
+    .page-frame > .config-panel[data-overlay]::before { content: ""; display: block; flex: none; width: 48px; height: 5px; margin: 10px auto 0; border-radius: var(--radius-full); background: var(--color-border-strong); }
+    .page-frame > .config-panel[data-overlay] > .config-panel-head { padding-top: 12px; }
+    .page-frame > .config-panel[data-overlay] { padding-bottom: env(safe-area-inset-bottom); }
+
     /* ---------- Candidate profile: identity column may not size to the name or the button ---------- */
     .candidate-profile .profile-hero-identity { min-width: 0; justify-items: stretch; }
     .candidate-profile .profile-hero-identity h1 { overflow-wrap: anywhere; }
@@ -90,6 +95,12 @@
 
     /* ---------- Nothing under the floating tab bar ---------- */
     .toast-region { bottom: calc(88px + var(--space-3)); }
+  }
+
+  /* Tablet and laptop: the Projects filter sheet is as tall as its content (up to the viewport), not a mostly empty
+     full-height column. */
+  @media (min-width: 768px) and (max-width: 1279px) {
+    .page-frame.projects-page > .config-panel[data-overlay] { bottom: auto; max-height: calc(100dvh - var(--topbar-height) - 20px); }
   }
 
   @media (max-width: 379px) {

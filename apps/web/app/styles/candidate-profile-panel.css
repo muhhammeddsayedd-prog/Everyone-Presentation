@@ -18,6 +18,16 @@
   .se-sheet-head .info-tip-small .info-tip-button { color: #8d8d95; }
   .se-sheet-head .info-tip-small .info-tip-button:hover, .se-sheet-head .info-tip[data-open] .info-tip-button { color: #fff; background: rgb(255 255 255 / .1); }
   @media (max-width: 767px) { .se-sheet-title-row, .se-sheet.is-managed .se-sheet-title-row { padding-right: 140px; } }
+  /* Phones: the title starts under the header buttons (side-panels.css), so it takes the full width. */
+  @media (max-width: 640px) { .se-sheet-title-row, .se-sheet.is-managed .se-sheet-title-row { padding-right: 0; } }
+
+  /* Profile in a side panel: the name is capped so it stays in proportion to the portrait beside it (the full page keeps
+     its large name), and the status follows the facts instead of being pushed to the bottom of the portrait's height. */
+  .se-sheet .cp-name { font-size: clamp(28px, 8cqw, 40px); }
+  .se-sheet .cp-name[data-missing] { font-size: clamp(22px, 6cqw, 30px); }
+  .se-sheet .cp-status { margin-top: 4px; }
+  .se-sheet .profile-hero-status { margin-top: 4px; }
+  .se-sheet .profile-hero-identity h1 { font-size: clamp(28px, 4vw, 40px); }
 
   /* ---------- Rhythm ---------- */
   .candidate-profile .page-frame-main { gap: 16px; }

@@ -60,8 +60,8 @@
   .card-video-media { transition: opacity .45s var(--ease-standard), transform var(--duration-slow) var(--ease-standard); }
 
   @media (max-width: 640px) {
-    /* Too narrow for one row: the search takes the first line, the buttons sit under it on the right. */
-    .cast-toolbar { flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+    /* Too narrow for one row: the search takes the first line, the buttons start under it at the left, like the Projects toolbar. */
+    .cast-toolbar { flex-wrap: wrap; justify-content: flex-start; gap: var(--space-2); }
     .cast-toolbar > .search-field { flex: 1 1 100%; width: 100%; }
     .profile-toggle { width: 36px; height: 36px; }
     .card-video-sound { right: 6px; bottom: 6px; width: 32px; height: 32px; }
@@ -126,6 +126,13 @@
   .cast-library-page .cast-results-grid .card-video-play { width: clamp(40px, 4cqi + 32px, 72px); height: clamp(40px, 4cqi + 32px, 72px); }
   @container (max-width: 190px) { .cast-library-page .cast-results-grid .cast-card-tapes { display: none; } .cast-library-page .cast-results-grid .cast-card-facts + .cast-card-facts { display: none; } }
   @container (min-width: 420px) { .cast-library-page .cast-results-grid .cast-result-details { grid-template-columns: minmax(0, 1fr); } }
+  /* Each fact stays whole (no "EPS-" / "200" splits); lines break only between facts. Mixed-script text keeps the
+     card's alignment, so an Arabic name or fact starts on the same edge as the rest of the card. */
+  .cast-library-page .cast-results-grid .cast-card-fact { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+  .cast-library-page:dir(ltr) .cast-results-grid .cast-result-details :is(.cast-card-name, .cast-card-facts)[dir="auto"] { text-align: left; }
+  .cast-library-page:dir(rtl) .cast-results-grid .cast-result-details :is(.cast-card-name, .cast-card-facts)[dir="auto"] { text-align: right; }
+  /* The portrait already carries the Reviewed badge; the second tick beside the name is dropped in the grid. */
+  .cast-library-page .cast-results-grid .cast-result-details h3 .reviewed-mark { display: none; }
   @media (max-width: 767px) { .cast-library-page .cast-results-grid { --cast-gap: 10px; } .cast-library-page .cast-results-grid[data-cols] { grid-template-columns: repeat(auto-fill, minmax(max(140px, calc((100% - (var(--cast-cols) - 1) * var(--cast-gap)) / var(--cast-cols) - 0.5px)), 1fr)); } }
 
   /* ---------- List: five row templates ---------- */

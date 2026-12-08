@@ -59,6 +59,11 @@ export async function mockStudio(page: Page, options: MockOptions = {}) {
     const ok = (data: unknown) => route.fulfill({ json: { request_id: 'synthetic-responsive', data } });
     const list = (data: unknown[]) => route.fulfill({ json: { request_id: 'synthetic-responsive', data, page: { next_cursor: null } } });
     if (method !== 'GET') return route.fallback();
+    // Producers can create projects (New project drawer) on top of the editor model's actor.
+    if (path === '/api/session') return ok({ mode: 'supabase', actor: { id: 'synthetic-c11-producer', name: 'Synthetic Producer', capabilities: ['projects.read', 'projects.write', 'workspaces.read', 'workspaces.write', 'cast.read', 'cast.write'], upload_purposes: [] }, actors: [] });
+    // Cast profile page: the person, no media yet and no duplicate matches.
+    const person = /^\/api\/v1\/candidates\/([^/]+)(\/(media|duplicates))?$/u.exec(path);
+    if (person) { const found = candidates.find(row => row.id === decodeURIComponent(person[1])); if (found) return person[3] ? list([]) : ok(found); }
     if (path === '/api/v1/home') return ok(home);
     if (path === '/api/v1/me/onboarding') return ok(progress);
     if (path === '/api/v1/me/profile') return ok(profile);
