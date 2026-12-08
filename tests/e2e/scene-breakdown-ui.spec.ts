@@ -1,12 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { chapter, openBrief } from './brief-sheet';
 
-// Synthetic HTTP/DOM checks of the scene breakdown. The canonical transactions (shared casting across occurrences,
+// Synthetic HTTP/DOM checks of scenes in the workspace. The canonical transactions (shared casting across occurrences,
 // archive/reorder never touching casting) are proven separately by tests/db/cycle7/a2-*.sql.
+// The Casting step with its "Standard view | Scene breakdown" toggle was merged into Cast mode on the slides
+// (68e5b21c, c11 "/organize redirects to /cast") and the steps were then removed (owner decision 2026-12-02, 4f0894e1).
+// Scenes now show in two places: the Scenes chapter of Brief & sources (proposals to confirm or reject, scene
+// requirements) and the scene divider pages on the slides. The tests of the removed breakdown view (view toggle,
+// scene navigator, Main chosen from a scene, scene edit/reorder/remove, linking a role to a scene) were removed with it.
 test.use({ actionTimeout: 10000 });
 const project = '89000000-0000-4000-8000-000000000001';
 const workspace = '89000000-0000-4000-8000-000000000002';
-const path = '/projects/' + project + '/casting/' + workspace + '/organize';
+const path = '/projects/' + project + '/casting/' + workspace + '/shortlist';
 const stamp = '2026-11-16T00:00:00Z';
 
 async function studio(page: Page) {
@@ -47,6 +53,8 @@ async function studio(page: Page) {
       if (p === '/api/v1/projects/' + project) return ok({ id: project, name: 'Synthetic scenes project', client_name: null, client_id: null, client_logo_asset_id: null, row_version: 1, casting_workspace_id: workspace, can_edit: true });
       if (p === '/api/v1/workspaces/' + workspace) return ok(current());
       if (p.endsWith('/scenes')) return list(active().map(sceneDto));
+      // The Brief & sources sheet reads the saved specs before its chapters (the Scenes chapter is one of them).
+      if (p === '/api/v1/workspaces/' + workspace + '/specs') return ok({ id: 'spec-1', workspace_id: workspace, source_asset_id: null, source_text: null, normalized_instructions: null, clarifications: [], row_version: 1, processing_job_id: null });
       if (p.endsWith('/roles')) return list(roles);
       if (p.endsWith('/slots')) return list(slots.filter(s => p.includes('/' + s.role_id + '/')));
       if (p === '/api/v1/workspaces/' + workspace + '/candidates') return list(pool);
@@ -103,158 +111,54 @@ async function studio(page: Page) {
     assignments: assignments.map(row => [row.id, row.slot_id, row.workspace_candidate_id, row.position, row.shortlist_included, row.archived, row.sort_order]) });
   return { calls, assignments, errors, casting, scenes };
 }
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Scenes' });
-const sceneButton = (page: Page, title: string) => nav(page).getByRole('button', { name: new RegExp(title) });
+const strip = (page: Page) => page.getByRole('navigation', { name: 'Slides' }).getByRole('button', { name: /^Slide \d+ of \d+: /u });
+const deck = (page: Page) => strip(page).evaluateAll(nodes => nodes.map(node => (node.getAttribute('aria-label') ?? node.textContent ?? '').replace(/^Slide \d+ of \d+: /u, '')));
 
-test('the view toggle persists per browser and switching views changes no project data', async ({ page }) => {
-  const model = await studio(page); const before = model.casting(); await page.goto(path);
-  await expect(page.getByRole('button', { name: 'Standard view', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Scene breakdown', exact: true }).click();
-  await expect(sceneButton(page, 'Kitchen')).toHaveAttribute('aria-current', 'true');
-  await expect(sceneButton(page, 'Kitchen')).toContainText('0/2 roles cast');
-  await page.reload();
-  await expect(page.getByRole('button', { name: 'Scene breakdown', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  // Keyboard navigation moves through the ordered navigator.
-  await sceneButton(page, 'Kitchen').focus(); await page.keyboard.press('ArrowDown');
-  await expect(sceneButton(page, 'Office')).toHaveAttribute('aria-current', 'true'); await expect(sceneButton(page, 'Office')).toBeFocused();
-  await page.keyboard.press('End'); await expect(sceneButton(page, 'Hospital')).toHaveAttribute('aria-current', 'true');
-  await page.getByRole('button', { name: 'Standard view', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Casting choices', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Scene breakdown', exact: true }).click();
-  await expect(nav(page)).toBeVisible();
-  expect(model.calls).toEqual([]); expect(model.casting()).toBe(before); expect(model.errors).toEqual([]);
+test('the slides print a divider for each confirmed scene with people; a proposal prints nothing until it is confirmed explicitly', async ({ page }) => {
+  const model = await studio(page); const before = model.casting();
+  // Father prints again in the Garden (repeat), so Scene 3 has its own divider; Office and Hospital print nobody new.
+  model.scenes.find(s => s.id === 's3')!.occurrences[0].deck_placement = 'repeat';
+  // The specs import proposed Scene 9 with Mother in it (printed again there once confirmed).
+  model.scenes.push({ id: 's9', scene_number: '9', title: 'Rooftop', setting: null, sort_order: 4, row_version: 1, archived: false, status: 'proposed', quote: 'SCENE 9 - ROOFTOP',
+    occurrences: [{ id: 'o9', role_id: 'mother', row_version: 1, archived: false, status: 'proposed', deck_placement: 'repeat' }] });
+  await page.goto(path);
+  const confirmed = ['Cover', 'Father 11 person', 'Kitchen | INT. KITCHEN - NIGHT. · Divider', 'Father 12 people', 'Mother 1, OpenNobody yet',
+    'Garden | EXT. GARDEN - DAY. · Divider', 'Father 12 people', 'Thank you'];
+  await expect(strip(page)).toHaveCount(confirmed.length);
+  expect(await deck(page)).toEqual(confirmed);
+  // Proposals are listed with their quoted source in the Scenes chapter; nothing is linked to casting until confirmed.
+  const sheet = await openBrief(page); await chapter(sheet, 'Scenes');
+  const proposals = sheet.getByRole('group', { name: 'Scene proposals from the specs' });
+  await expect(proposals).toContainText('SCENE 9 - ROOFTOP');
+  await expect(proposals).toContainText('identical names are never linked automatically');
+  // Confirming the scene alone does not link Mother to it: the slides are unchanged.
+  await proposals.getByRole('listitem').filter({ hasText: 'Scene 9' }).filter({ hasNotText: 'Role in scene' }).getByRole('button', { name: 'Confirm', exact: true }).click();
+  await expect(proposals.getByRole('listitem')).toHaveCount(1);
+  expect(await deck(page)).toEqual(confirmed);
+  // Confirming the link (Mother in Scene 9) prints the scene's divider and Mother's page.
+  await proposals.getByRole('listitem').filter({ hasText: 'Role in scene' }).getByRole('button', { name: 'Confirm', exact: true }).click();
+  await expect(sheet.getByRole('group', { name: 'Scene proposals from the specs' })).toHaveCount(0);
+  await expect(strip(page)).toHaveCount(confirmed.length + 2);
+  expect(await deck(page)).toEqual([...confirmed.slice(0, -1), 'Rooftop. · Divider', 'Mother 1, OpenNobody yet', 'Thank you']);
+  expect(model.calls.map(c => `${c.method} ${c.path}`)).toEqual(['POST /api/v1/workspaces/' + workspace + '/scene-proposals/confirm', 'POST /api/v1/workspaces/' + workspace + '/scene-proposals/confirm']);
+  expect(model.calls[0].body).toMatchObject({ scene_ids: ['s9'], occurrence_ids: [] });
+  expect(model.calls[1].body).toMatchObject({ occurrence_ids: ['o9'] });
+  expect(model.casting()).toBe(before); expect(model.errors).toEqual([]);
 });
 
-test('choosing Main from Scene 3 shows in Scenes 1 and 5 and the Standard view; the unrelated Father is unchanged', async ({ page }) => {
-  const model = await studio(page); await page.goto(path);
-  await page.getByRole('button', { name: 'Scene breakdown', exact: true }).click();
-  await sceneButton(page, 'Garden').click();
-  const card = page.getByRole('article', { name: 'Father', exact: true });
-  await expect(card).toContainText('Appears in Scenes 1, 3 and 5 · one shared casting');
-  await expect(card).toContainText('2 options');
-  await card.getByRole('button', { name: 'Cast this role' }).click();
-  await expect(page.getByRole('button', { name: 'Standard view', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: 'One role', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Assignment actions for Synthetic person-1' }).first().click();
-  await page.getByRole('menuitem', { name: 'Set as Main' }).click();
-  await expect.poll(() => model.assignments.find(a => a.id === 'a1')!.position).toBe('main');
-  expect(model.assignments.find(a => a.id === 'b1')!.position).toBe('option');
-  await expect(page.getByRole('article', { name: /Synthetic person-1, Main/u }).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Back to scenes', exact: true }).click();
-  await expect(page.getByRole('note').filter({ hasText: 'Father: casting is shared by Scenes 1, 3 and 5.' })).toBeVisible();
-  for (const title of ['Kitchen', 'Garden', 'Hospital']) {
-    await sceneButton(page, title).click();
-    await expect(page.getByRole('article', { name: 'Father', exact: true })).toContainText('Main chosen');
-  }
-  await expect(sceneButton(page, 'Kitchen')).toContainText('1/2 roles cast');
-  await expect(sceneButton(page, 'Office')).toContainText('0/1 role cast');
-  // Only the one Main operation was written; no scene data changed.
-  expect(model.calls.map(c => `${c.method} ${c.path}`)).toEqual(['PUT /api/v1/slots/slot-f/main']);
-  expect(model.errors).toEqual([]);
-});
-
-test('renumbering, reordering and removing a scene preserve every casting record', async ({ page }) => {
-  const model = await studio(page); const before = model.casting(); await page.goto(path);
-  await page.getByRole('button', { name: 'Scene breakdown', exact: true }).click();
-  await sceneButton(page, 'Garden').click();
-  await page.getByRole('button', { name: 'Edit scene', exact: true }).click();
-  await page.getByLabel('Scene number').fill('3A'); await page.getByLabel('Title', { exact: true }).fill('Garden at dusk');
-  await page.getByRole('button', { name: 'Save scene', exact: true }).click();
-  await expect(sceneButton(page, 'Garden at dusk')).toContainText('3A');
-  await page.getByRole('button', { name: 'Move 3A · Garden at dusk earlier' }).click();
-  await expect(nav(page).getByRole('listitem').nth(1)).toContainText('Garden at dusk');
-  await sceneButton(page, 'Hospital').click();
-  await page.getByRole('button', { name: 'Remove scene', exact: true }).click();
-  const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
-  await expect(dialog).toContainText('Roles, slots, candidates and every casting choice stay exactly as they are');
-  await dialog.getByRole('button', { name: 'Remove scene', exact: true }).click();
-  await expect(sceneButton(page, 'Hospital')).toHaveCount(0);
-  const father = page.getByRole('article', { name: 'Father', exact: true });
-  await sceneButton(page, 'Kitchen').click();
-  await expect(father).toContainText('Appears in Scenes 1 and 3A');
-  expect(model.calls.map(c => `${c.method} ${c.path}`)).toEqual(['PATCH /api/v1/scenes/s3', 'PUT /api/v1/workspaces/' + workspace + '/scene-order', 'POST /api/v1/scenes/s5/archive']);
-  expect(model.calls[0].body).toEqual({ row_version: 1, title: 'Garden at dusk', scene_number: '3A', setting: 'EXT. GARDEN - DAY', sequence_label: null, notes: null, requirements: { items: [] } });
-  expect(model.casting()).toBe(before);
-  await page.getByRole('button', { name: 'Standard view', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Casting choices', exact: true })).toBeVisible();
-  expect(model.errors).toEqual([]);
-});
-
-test('linking states same character versus a new role explicitly; identical names never auto-link; proposals are confirmed explicitly', async ({ page }) => {
+test('the Scenes chapter passes axe and fits a phone without sideways scrolling', async ({ page }) => {
   const model = await studio(page);
   model.scenes.push({ id: 's9', scene_number: '9', title: 'Rooftop', setting: null, sort_order: 4, row_version: 1, archived: false, status: 'proposed', quote: 'SCENE 9 - ROOFTOP',
     occurrences: [{ id: 'o9', role_id: 'mother', row_version: 1, archived: false, status: 'proposed' }] });
   await page.goto(path);
-  await page.getByRole('button', { name: 'Scene breakdown', exact: true }).click();
-  await sceneButton(page, 'Office').click();
-  await page.getByRole('button', { name: 'Add a role to this scene', exact: true }).click();
-  await expect(page.getByRole('radio', { name: 'Same character as an existing role' })).toBeChecked();
-  const choice = page.getByLabel('Existing role', { exact: true });
-  await expect(choice).toHaveValue('');
-  const options = await choice.locator('option').allTextContents();
-  expect(options).toEqual(['Choose a role…', 'Father — Appears in Scenes 1, 3 and 5 · 1 slot', 'Father — Not in any scene yet · 1 slot · Flashback']);
-  await choice.selectOption('father-other');
-  await expect(page.getByRole('note').filter({ hasText: 'Another role has the same name' })).toBeVisible();
-  await page.getByRole('radio', { name: 'A new, separately cast role' }).check();
-  await page.getByLabel('Role name', { exact: true }).fill('Father');
-  await expect(page.getByRole('note').filter({ hasText: 'This creates a separate role that is cast separately' })).toBeVisible();
-  await page.getByRole('radio', { name: 'Same character as an existing role' }).check();
-  await page.getByLabel('Existing role', { exact: true }).selectOption('father');
-  await expect(page.getByRole('note').filter({ hasText: 'Appears in Scenes 1, 3 and 5. Its casting will also show in this scene.' })).toBeVisible();
-  await page.getByRole('button', { name: 'Add to scene', exact: true }).click();
-  await expect(page.getByRole('article', { name: 'Father', exact: true })).toContainText('Appears in Scenes 1, 2, 3 and 5 · one shared casting');
-  await sceneButton(page, 'Rooftop').click();
-  await expect(page.getByRole('group', { name: 'Proposal from the specs' }).first()).toContainText('SCENE 9 - ROOFTOP');
-  await page.getByRole('button', { name: 'Confirm scene and its links', exact: true }).click();
-  await expect(sceneButton(page, 'Rooftop')).not.toContainText('Proposed');
-  expect(model.calls.map(c => `${c.method} ${c.path}`)).toEqual(['POST /api/v1/scenes/s2/occurrences', 'POST /api/v1/workspaces/' + workspace + '/scene-proposals/confirm']);
-  expect(model.calls[0].body).toEqual({ role_id: 'father' });
-  expect(model.calls[1].body).toMatchObject({ scene_ids: ['s9'], occurrence_ids: ['o9'] });
-  expect(model.errors).toEqual([]);
-});
-
-test('the live preview prints the confirmed scenes and follows the selected scene; switching views keeps the composition', async ({ page }) => {
-  const model = await studio(page);
-  // Father prints again in the Garden (repeat), so Scene 3 has its own divider; Office and Hospital print nobody new.
-  model.scenes.find(s => s.id === 's3')!.occurrences[0].deck_placement = 'repeat';
-  await page.goto(path);
-  const stage = page.getByRole('region', { name: 'Slide preview' }); const slide = page.locator('.stage-frame .stage-slide');
-  const names = page.getByRole('navigation', { name: 'Slides' }).locator('.strip-thumb-name');
-  const deck = ['Cover', 'Synthetic person-1', 'Kitchen | INT. KITCHEN - NIGHT. · Divider', 'Father · Synthetic person-1, Synthetic person-2', 'Mother 1 · Pending',
-    'Garden | EXT. GARDEN - DAY. · Divider', 'Father · Synthetic person-1, Synthetic person-2', 'Thank you'];
-  await expect(names).toHaveText(deck);
-  await expect(stage.getByText('Live preview · updates as you edit')).toBeVisible();
-  await expect(slide).toHaveAttribute('aria-label', 'Slide 1 of 8: Cover');
-  // Entering the Scene breakdown selects Scene 1, and the stage opens its divider.
-  await page.getByRole('button', { name: 'Scene breakdown', exact: true }).click();
-  await expect(sceneButton(page, 'Kitchen')).toHaveAttribute('aria-current', 'true');
-  await expect(slide).toHaveAttribute('aria-label', 'Slide 3 of 8: Kitchen | INT. KITCHEN - NIGHT. · Divider');
-  await expect(slide).toContainText('Kitchen | INT. KITCHEN - NIGHT.');
-  await sceneButton(page, 'Garden').click();
-  await expect(slide).toHaveAttribute('aria-label', 'Slide 6 of 8: Garden | EXT. GARDEN - DAY. · Divider');
-  await expect(slide).toContainText('Garden | EXT. GARDEN - DAY.');
-  // A scene that prints no page of its own leaves the stage where it is.
-  await sceneButton(page, 'Hospital').click();
-  await expect(sceneButton(page, 'Hospital')).toHaveAttribute('aria-current', 'true');
-  await expect(slide).toHaveAttribute('aria-label', 'Slide 6 of 8: Garden | EXT. GARDEN - DAY. · Divider');
-  await expect(names).toHaveText(deck);
-  // Leaving the breakdown clears the focus but keeps the current page; the composition is the same in both views.
-  await page.getByRole('button', { name: 'Standard view', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Casting choices', exact: true })).toBeVisible();
-  await expect(slide).toHaveAttribute('aria-label', 'Slide 6 of 8: Garden | EXT. GARDEN - DAY. · Divider');
-  await expect(names).toHaveText(deck);
-  expect(model.calls).toEqual([]); expect(model.errors).toEqual([]);
-});
-
-test('the scene breakdown passes axe and fits a phone without sideways scrolling', async ({ page }) => {
-  const model = await studio(page); await page.goto(path);
-  await page.getByRole('button', { name: 'Scene breakdown', exact: true }).click();
-  await sceneButton(page, 'Garden').click();
-  await expect(page.getByRole('article', { name: 'Father', exact: true })).toBeVisible();
-  const results = await new AxeBuilder({ page }).include('.scene-breakdown').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const sheet = await openBrief(page); await chapter(sheet, 'Scenes');
+  await expect(sheet.getByRole('group', { name: 'Scene proposals from the specs' })).toBeVisible();
+  // Measure once the sheet and the chapter have finished opening (a fading panel is not its final contrast).
+  await sheet.evaluate(node => Promise.allSettled(node.getAnimations({ subtree: true }).map(animation => animation.finished)));
+  const results = await new AxeBuilder({ page }).include('.specs-scenes').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(results.violations.map(item => `${item.id}: ${item.nodes.map(node => node.target.join(' ')).join(', ')}`)).toEqual([]);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(sceneButton(page, 'Garden')).toHaveAttribute('aria-current', 'true');
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await expect(sheet.getByRole('group', { name: 'Scene proposals from the specs' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(model.calls).toEqual([]); expect(model.errors).toEqual([]);
 });
