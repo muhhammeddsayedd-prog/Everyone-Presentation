@@ -1,0 +1,71 @@
+# Wave 3 (M, N, O) — audit, merge and preview release — 2026-12-08
+
+Owner asked for an audit of M–O, then: "proceed. I give you full approval".
+
+## Found at audit (17:20)
+- M (slide above/below + carry cast) and N (project cast panel): built and tested locally, uncommitted, not pushed.
+- O (responsive): issue log 159 issues (49 blocker); fixes then committed by its session as 7f2b621d (159 → 22 minor).
+- Nothing merged, migrated or deployed. None of M, N or O has a migration.
+
+## Git
+- Committed M dc13ff27, N 6b14bade. Pushed wp/m-slide-duplicate, wp/n-project-cast-panel, wp/o-responsive-audit.
+- Fixes made during the merge:
+  - O c275ccac:
+    - The breadcrumb fade masks use the new `--mask-solid` token.
+    - The cast-panel badge uses `--color-text-on-accent`.
+    - The `responsive.css` scrims use `--color-scrim-ui`; it also had a misnamed token (`--color-on-accent`).
+    - `tools/theme-literals.mjs` no longer counts `white-space` as a colour.
+    - The baseline was lowered to the new counts (1271 → 1106).
+  - O b8601cc6: the guest full-screen hook uses `useSyncExternalStore` instead of setState in an effect (eslint).
+  - M 65f4940f: the `slide-editor-specs` "+ Role" test targets the slide thumbnail. M's + buttons are named after
+    the slide, so the old selector became ambiguous.
+- Merged M → N → O on `audit/wave3-trial`.
+  - The only conflict was in `globals.css`, where both imports were kept.
+  - Regenerated responsive issue log: 94148b2f.
+  - `cycle14/breadfast-fixes` fast-forwarded to 94148b2f and pushed.
+
+## Merged-tree evidence (local, synthetic data)
+- unit 991/992 — the failure is theme-literals for `presentation-start.css` 33 → 35 (cycle 13 connect guide, on base before this wave).
+- contracts 13/13; `check_m07_parity.py` PASS 192 tools; `check-claude-skills.mjs` ok; eslint clean on all changed files;
+  tsc only the existing `cast-profile-inline-video.spec.ts(114)`.
+- e2e (all slide-editor-*, add-to-role, availability-shortcuts, project-cast-panel, slide-editor-insert, guest-live-view):
+  - 95 passed, 23 failed.
+  - 22 of the failures are identical on base 88ee80e1 (O's full base run, `.local/e2e-full-base.log` in O's worktree).
+  - The 23rd was the selector fixed in 65f4940f; it now passes.
+  - `N`'s 8 unconfirmed failures (download 5, modes 1, requirements 2) also fail on base.
+- Full e2e (run by O's session): 148 failed on base and with O's fixes, the same list. None of them comes from O.
+- Responsive audit on merged tree: 22 minor, 0 blocker, 0 major (290 captures).
+  - In a fresh worktree all 290 captures "fail" only because the screenshot baselines are git-ignored and missing.
+
+## Web previews (production unchanged)
+- Stage receipt `tracking/evidence/m07/controlled-pilot/2026-12-08T17-48-25-184Z-cac6c03a-web-source.json`.
+  - 786 files, 0 private hits; private copies deleted after staging. EPS_BUILD_SHA 94148b2f.
+- Each deploy set APP_BASE_URL, MCP_RESOURCE_URL, MCP_AUTH_CLIENT_IDS and the NEXT_PUBLIC_CLAUDE_CONNECTOR_* overrides.
+
+| Site | Deployment | Rollback |
+|---|---|---|
+| slides | dpl_BokTFC1m (pilot-lw013fy7x) | pilot-5tgnt8dfr (dpl_224QFs3Y) |
+| staging | dpl_3p9drwQJ (pilot-5bz09odm1) | pilot-dfig561jl (dpl_6HJtqqmv) |
+
+Smoke check on both sites:
+- `/` returns 307.
+- `/mcp` returns 401, with the site's own protected-resource URL.
+- `data-dpl-id` matches the deployment.
+
+No database or worker change in this wave: live history stays 118, worker dpl_9SsZCP2v.
+
+## Not done / open
+- Signed-in checks on staging:
+  - M: + above/below, carry cast, Undo.
+  - N: Cast view counts on a long real deck, chip jump.
+  - O: phone layouts on a real device.
+- M's replay limit: a retry answers "already added; reload".
+  No browser test checks where a new slide appears inside a copy.
+- O leftovers:
+  - 22 minor issues (phone touch targets, dock not a full sheet).
+  - The profile page sits at x=72 at 1024px.
+  - Arabic "Needs you now" text is clipped.
+  - The overview's "Resume casting" button is below the fold at 768px.
+- The shared e2e suite is stale: about 148 failures on base, mostly lane names from before package D. Refresh it as its own task.
+- The theme-literals excess in `presentation-start.css` (cycle 13) is still open.
+- Production web is still pre-m69d (casting broken there). It needs cycle14 merged into cycle13/mcp-journey and a prod deploy.
