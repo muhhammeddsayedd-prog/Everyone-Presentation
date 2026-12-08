@@ -103,8 +103,8 @@
   .workspace-breadcrumb { position: relative; order: -1; min-width: 0; font-size: var(--ui-text-meta); color: var(--color-text-muted); white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
   /* Wider than the screen it scrolls; Frame.tsx sets the fades where crumbs are hidden and opens it at the end. */
   .workspace-breadcrumb { --crumb-fade-left: 0px; --crumb-fade-right: 0px; overscroll-behavior-x: contain;
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--crumb-fade-left), #000 calc(100% - var(--crumb-fade-right)), transparent);
-    mask-image: linear-gradient(to right, transparent, #000 var(--crumb-fade-left), #000 calc(100% - var(--crumb-fade-right)), transparent); }
+    -webkit-mask-image: linear-gradient(to right, transparent, var(--mask-solid) var(--crumb-fade-left), var(--mask-solid) calc(100% - var(--crumb-fade-right)), transparent);
+    mask-image: linear-gradient(to right, transparent, var(--mask-solid) var(--crumb-fade-left), var(--mask-solid) calc(100% - var(--crumb-fade-right)), transparent); }
   .workspace-breadcrumb ol { display: flex; align-items: center; gap: 2px; margin: 0; padding: 0; list-style: none; }
   .workspace-breadcrumb li { display: inline-flex; align-items: center; gap: 2px; animation: crumb-in .42s cubic-bezier(0, 0, 0, 1) backwards; animation-delay: calc(var(--crumb, 0) * 45ms); }
   .workspace-breadcrumb a, .workspace-breadcrumb .crumb-off, .workspace-breadcrumb .crumb-current { position: relative; padding: 3px 6px; border-radius: 8px; }
