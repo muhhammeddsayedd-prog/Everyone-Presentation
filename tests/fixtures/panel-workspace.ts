@@ -64,6 +64,8 @@ export async function workspace(page: Page, { emptySpecs = false }: { emptySpecs
       return ok({ ...base, can_generate: false, issues: [{ code: 'LAYOUT_OVERFLOW', severity: 'blocking', entity_id: base.slides[0]?.assignment_id ?? A1, field: 'name', message: 'Text exceeds the selected slide layout.', repair_action: null }, { code: 'MISSING_FRAME', severity: 'warning', entity_id: A1, field: null, message: 'Ahmed Essam El-Sharqawi has fewer frames than the template shows. The slide will show the frames that exist.', repair_action: 'Choose frames in Candidates.' }],
         fit: { status: 'measured', input_fingerprint: snap.input_fingerprint, measured_at: stamp, overflows: [{ slide_index: 1, field: 'name', axis: 'horizontal', overflow_px: 14.2 }], error_code: null } }); }
     if (method === 'GET' && path === '/api/v1/review-links') return list(['Client review link for the agency producer team', 'Director'].map((label, n) => ({ id: id(90 + n), label, series_id: SER, expires_at: '2026-12-29T12:00:00Z', download_enabled: n === 0, revoked_at: null, latest_ready_version_id: null, row_version: 1, created_at: stamp })));
+    // Project members (m47) answer an object, not a list: without a members service the panel stays out of the way.
+    if (method === 'GET' && path === `/api/v1/projects/${P}/members`) return fail(404);
     if (method === 'GET') missing.add(path);
     return method === 'GET' && /s$/u.test(path) ? list([]) : fail(404);
   });
