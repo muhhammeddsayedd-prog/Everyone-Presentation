@@ -69,3 +69,15 @@ No database or worker change in this wave: live history stays 118, worker dpl_9S
 - The shared e2e suite is stale: about 148 failures on base, mostly lane names from before package D. Refresh it as its own task.
 - The theme-literals excess in `presentation-start.css` (cycle 13) is still open.
 - Production web is still pre-m69d (casting broken there). It needs cycle14 merged into cycle13/mcp-journey and a prod deploy.
+
+## Production web release (same day, owner: "Proceed with all open tasks")
+- `cycle13/mcp-journey` (prod branch, 2 receipt commits ahead) merged into cycle14 → 404818fa (no app code change);
+  `cycle13/mcp-journey` fast-forwarded to 404818fa and pushed, so prod branch = cycle14.
+- Stage receipt `2026-12-08T18-58-13-090Z-9877252a` (786 files, 0 private hits; private copies deleted), EPS_BUILD_SHA 404818fa.
+- **Production web dpl_CAjdMDs4DWjZakEEY2xQvPH91U1w (pilot-jrlu4g7wl)**, production env (no overrides).
+  Rollback: `vercel alias set everyone-presentation-pilot-22iblcnbv-muhammed-abdelrahman.vercel.app everyone-presentation-pilot.vercel.app` (dpl_44rU4hwH).
+- Smoke: / 307, /projects 200, /api/session 200, /api/v1/capabilities 401, PRM 200, /mcp 401 with prod resource_metadata,
+  data-dpl-id matches. Signed-in via the claude.ai connector: find_project + project_status ("Test Ammar Claude") OK.
+- This also fixes production casting, which had been broken since m69d. Production now runs packages A–O.
+- The claude.ai connector still caches the old tool list. Reconnect or refresh it to see the new organise_slides fields (M).
+- Still owner-only: signed-in UI checks of M/N/O on staging or production.
