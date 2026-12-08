@@ -1,0 +1,77 @@
+{
+ "action": "resume",
+ "after": {
+  "config": {
+   "candidate_asset_config": {
+    "enabled": true
+   },
+   "frame_extraction_config": {
+    "enabled": true,
+    "native_image_id": "sha256:475bfdbb2413fef5448d63ebe8c742e5298481c523d7f047c7bebdcb451676c4"
+   },
+   "presentation_processing_config": {
+    "enabled": true
+   },
+   "review_processing_config": {
+    "enabled": true
+   },
+   "specs_pipeline_config": {
+    "enabled": true
+   }
+  },
+  "counters": {
+   "generic_retry": 0,
+   "leased_outbox": 0,
+   "pending_outbox": 0,
+   "presentation_retry": 0,
+   "queued": 0,
+   "running": 0,
+   "waiting_for_input": 9
+  },
+  "history": 118,
+  "portrait_framing": {
+   "enabled": true,
+   "native_image_id": "sha256:475bfdbb2413fef5448d63ebe8c742e5298481c523d7f047c7bebdcb451676c4"
+  },
+  "versions": "fe5557ad5f22a87b7d92e4a02be664bf9f05a955b67a08f4fa4f8e8b197514c8"
+ },
+ "before": {
+  "config": {
+   "candidate_asset_config": {
+    "enabled": false
+   },
+   "frame_extraction_config": {
+    "enabled": false,
+    "native_image_id": "sha256:475bfdbb2413fef5448d63ebe8c742e5298481c523d7f047c7bebdcb451676c4"
+   },
+   "presentation_processing_config": {
+    "enabled": false
+   },
+   "review_processing_config": {
+    "enabled": false
+   },
+   "specs_pipeline_config": {
+    "enabled": false
+   }
+  },
+  "counters": {
+   "generic_retry": 0,
+   "leased_outbox": 0,
+   "pending_outbox": 0,
+   "presentation_retry": 0,
+   "queued": 0,
+   "running": 0,
+   "waiting_for_input": 9
+  },
+  "history": 118,
+  "portrait_framing": {
+   "enabled": true,
+   "native_image_id": "sha256:475bfdbb2413fef5448d63ebe8c742e5298481c523d7f047c7bebdcb451676c4"
+  },
+  "versions": "fe5557ad5f22a87b7d92e4a02be664bf9f05a955b67a08f4fa4f8e8b197514c8"
+ },
+ "marker": "bfc0e411-6c95-4761-ade1-2fc42b55eca3",
+ "recorded_at": "2026-12-08T09:00:54.413374+00:00",
+ "result": "passed",
+ "schema_version": "eps-m08-worker-rollout.v1"
+}
