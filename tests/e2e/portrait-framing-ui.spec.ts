@@ -58,7 +58,8 @@ async function fixture(page: Page, setup: Partial<State> = {}) {
   });
   return state;
 }
-const cast = `/projects/${project}/casting/${workspace}/cast`;
+// The former Cast step is the People & uploads panel over the slides since 4f0894e1 (?open=people opens it once).
+const cast = `/projects/${project}/casting/${workspace}/shortlist?open=people`;
 async function openPicture(page: Page) {
   await page.goto(cast);
   await page.getByRole('button', { name: `Edit project material for ${name}` }).click();

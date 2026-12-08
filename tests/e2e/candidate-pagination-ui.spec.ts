@@ -37,6 +37,8 @@ async function fixture(page: Page) {
     if (path === `/api/v1/workspaces/${workspace}`) return ok({ id: workspace, project_id: project, title: 'Synthetic paging project', module: 'casting',
       active_output: 'selection', logo_asset_id: null, logo_placement: 'cover', row_version: pool.row_version, draft_revision: 1, has_unpublished_changes: true });
     if (path === `/api/v1/workspaces/${workspace}/candidates`) return list([pool]);
+    // The workspace opens on its slides (4f0894e1): an empty deck needs empty role and assignment lists.
+    if (path === `/api/v1/workspaces/${workspace}/roles` || path === `/api/v1/workspaces/${workspace}/assignments`) return list([]);
     if (path === '/api/v1/workspace-candidates/pool' && request.method() === 'PATCH') {
       const body = request.postDataJSON(); writes.push(body); expect(request.headers()['idempotency-key']).toHaveLength(36);
       expect(body.row_version).toBe(3); expect(body.selected_candidate_media_id).toBe('second-source'); expect(body.media_confirmed).toBe(true);
@@ -58,7 +60,8 @@ test('desktop shared profile reads introductions and duplicate matches beyond th
 
 test('desktop project choices retain a pinned introduction from a later page when saving availability', async ({ page }) => {
   const state = await fixture(page);
-  await page.goto(`/projects/${project}/casting/${workspace}/cast`);
+  // The former Cast step is the People & uploads panel over the slides since 4f0894e1 (?open=people opens it once).
+  await page.goto(`/projects/${project}/casting/${workspace}/shortlist?open=people`);
   await page.getByRole('button', { name: /^Edit project material for / }).click();
   const selected = page.getByRole('combobox', { name: 'Selected introduction', exact: true });
   await expect(selected).toHaveValue('second-source');
