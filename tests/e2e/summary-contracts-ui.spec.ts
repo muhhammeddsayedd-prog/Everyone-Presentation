@@ -1,88 +1,61 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import type { CentralJob } from '@eps/central';
+import { P, studio, W } from './slide-editor-model';
 
-// Synthetic HTTP/DOM checks for the three backend summaries the redesign consumes:
-// workspace summary (dependency 1), version feedback summary (2) and the job batch filter (3).
+// Synthetic HTTP/DOM checks for the counts the workspace shows and the job batch filter (dependency 3).
+// Owner decision 2026-12-02 (4f0894e1): the workspace has no step bar, no "Working output" group and no "Next up"
+// panel, so nothing reads the workspace summary any more. The only counts left in the workspace are the people per
+// presentation on the lane tabs, taken from the saved assignments the slides are drawn from. Unknown is never zero.
 // Mocked responses follow the deployed contracts; they are not live-backend evidence.
 const stamp = '2026-11-01T00:00:00Z';
-const projectId = '96900000-0000-4000-8000-000000000001';
-const workspaceId = '96900000-0000-4000-8000-000000000002';
-const seriesId = '96900000-0000-4000-8000-000000000003';
 const notFound = (route: Route) => route.fulfill({ status: 404, json: { request_id: 'synthetic-summary', error: { code: 'NOT_FOUND', message: 'Synthetic route unavailable', details: {}, retryable: false } } });
+const lanes = (page: Page) => page.getByRole('navigation', { name: 'Presentations' });
+// The slide bar hides the lane counts when it is narrow (slide-editor.css, container se-bar <= 906px): measure on a wide screen.
+test.use({ viewport: { width: 1600, height: 900 } });
 
-async function workspace(page: Page, summary: unknown | 'fail') {
-  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
-  await page.route('**/api/**', route => {
-    const path = new URL(route.request().url()).pathname;
-    const ok = (data: unknown) => route.fulfill({ json: { request_id: 'synthetic-summary', data } });
-    if (path === '/api/session') return ok({ mode: 'supabase', actor: { id: 'synthetic-producer', name: 'Synthetic Producer', capabilities: ['projects.read', 'workspaces.read', 'workspaces.write'], upload_purposes: [] }, actors: [] });
-    if (path === `/api/v1/projects/${projectId}`) return ok({ id: projectId, name: 'Synthetic summary project', client_id: null, client_name: null, client_logo_asset_id: null, row_version: 1, client_row_version: null, casting_workspace_id: workspaceId, can_edit: true });
-    if (path === `/api/v1/workspaces/${workspaceId}`) return ok({ id: workspaceId, project_id: projectId, module: 'casting', title: 'Synthetic summary project', logo_asset_id: null, logo_placement: 'cover', active_output: 'selection', row_version: 4, draft_revision: 7, has_unpublished_changes: true, created_at: stamp, updated_at: stamp });
-    if (path === `/api/v1/workspaces/${workspaceId}/summary`) return summary === 'fail'
-      ? route.fulfill({ status: 503, json: { request_id: 'synthetic-summary', error: { code: 'FEATURE_NOT_IMPLEMENTED', message: 'Synthetic unavailable', details: {}, retryable: true } } }) : ok(summary);
-    return notFound(route);
-  });
-  await page.goto(`/projects/${projectId}/casting/${workspaceId}/project`);
-  await expect(page.getByRole('heading', { name: 'Synthetic summary project', level: 1 })).toBeVisible();
-  return errors;
-}
-const summary = (overrides: Record<string, unknown> = {}) => ({ workspace_id: workspaceId, row_version: 4, draft_revision: 7, roles_needing_clarification: 2,
-  project_candidate_count: 6, unreviewed_candidate_count: 3, open_slot_count: 1, assignment_count: { selection: 5, shortlist: 2 },
-  latest_ready_versions: [{ series_id: seriesId, output_type: 'selection', version_no: 2 }], review_issue_count: null, ...overrides });
-
-test('workspace summary drives step statuses, output counts and Next up wording', async ({ page }) => {
-  const errors = await workspace(page, summary());
-  const steps = page.getByRole('navigation', { name: 'Casting workspace steps' });
-  await expect(steps.getByRole('link', { name: '2 Specs 2 to clarify', exact: true })).toBeVisible();
-  await expect(steps.getByRole('link', { name: '3 Candidates 6 in project', exact: true })).toBeVisible();
-  await expect(steps.getByRole('link', { name: '4 Casting 1 open slot', exact: true })).toBeVisible();
-  await expect(steps.getByRole('link', { name: '5 Presentation v2 ready', exact: true })).toBeVisible();
-  // There is no Review step: the Presentation step runs the checks itself.
-  await expect(steps.getByRole('link', { name: /Review/u })).toHaveCount(0);
-  const outputs = page.getByRole('group', { name: 'Working output' });
-  await expect(outputs.getByRole('button', { name: /^Cast Selection\s*,\s*5 assignments$/ })).toHaveAttribute('aria-pressed', 'true');
-  await expect(outputs.getByRole('button', { name: /^Cast Shortlist\s*,\s*2 assignments$/ })).toBeVisible();
-  const next = page.getByRole('region', { name: 'Next up' });
-  await expect(next.getByText('2 roles need clarification or a confirmed headcount.', { exact: true })).toBeVisible();
-  await expect(next.getByText('3 profiles are not yet Reviewed.', { exact: true })).toBeVisible();
-  await expect(next.getByText('1 slot has no candidate yet. Open slots stay Pending in a presentation.', { exact: true })).toBeVisible();
-  await expect(next.getByText('Cast Selection v2 is saved · later changes are not in a saved version yet.', { exact: true })).toBeVisible();
-  expect(errors).toEqual([]);
+test('the lane tabs count the people in each presentation from the saved assignments', async ({ page }) => {
+  // The model: one person picked and in Final, one person on the slide only.
+  const model = await studio(page); await page.goto(`/projects/${P}/casting/${W}/shortlist`);
+  await expect(page.getByRole('heading', { name: 'Synthetic Summer Campaign', level: 1 })).toBeAttached();
+  await expect(lanes(page).getByRole('link', { name: /^Selection\s*,\s*2 people$/u })).toHaveAttribute('aria-current', 'page');
+  await expect(lanes(page).getByRole('link', { name: /^Shortlist\s*,\s*1 person$/u })).toBeVisible();
+  await expect(lanes(page).getByRole('link', { name: /^Final\s*,\s*1 person$/u })).toBeVisible();
+  expect(model.errors).toEqual([]);
 });
 
-test('an unknown unreviewed count is never shown as zero', async ({ page }) => {
-  const errors = await workspace(page, summary({ unreviewed_candidate_count: null }));
-  const next = page.getByRole('region', { name: 'Next up' });
-  await expect(next.getByText('Add people from the Cast Library or upload new material.', { exact: true })).toBeVisible();
-  await expect(next.getByText(/not yet Reviewed/)).toHaveCount(0);
-  await expect(next.getByText(/^0 /)).toHaveCount(0);
-  expect(errors).toEqual([]);
+test('an unreadable draft shows no counts at all, never zeros, and Try again brings the saved counts', async ({ page }) => {
+  const model = await studio(page); let fail = true;
+  await page.route(`**/api/v1/workspaces/${W}/assignments*`, route => fail ? route.fulfill({ status: 503, json: { request_id: 'synthetic-summary', error: { code: 'DEPENDENCY_UNAVAILABLE', message: 'Synthetic unavailable.', details: {}, retryable: true } } }) : route.fallback());
+  await page.goto(`/projects/${P}/casting/${W}/shortlist`);
+  const slides = page.getByRole('region', { name: 'Slides' });
+  await expect(slides.getByRole('alert')).toContainText('The slides could not be opened.');
+  await expect(page.locator('.segment-count')).toHaveCount(0);
+  await expect(page.getByText(/^0 (people|person)$/u)).toHaveCount(0);
+  fail = false; await slides.getByRole('button', { name: 'Try again' }).click();
+  await expect(lanes(page).getByRole('link', { name: /^Selection\s*,\s*2 people$/u })).toBeVisible();
+  expect(model.errors).toEqual([]);
 });
 
-test('an unavailable workspace summary leaves counts out instead of showing zeros', async ({ page }) => {
-  const errors = await workspace(page, 'fail');
-  const steps = page.getByRole('navigation', { name: 'Casting workspace steps' });
-  await expect(steps.getByRole('link', { name: '3 Candidates', exact: true })).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Working output' }).getByRole('button', { name: 'Cast Selection', exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Next up' }).getByText('Add or correct roles, requirements and slots from the brief.', { exact: true })).toBeVisible();
-  await expect(page.locator('.step-status, .segment-count')).toHaveCount(0);
-  expect(errors).toEqual([]);
-});
-
-test('a failed summary refresh drops counts from an older workspace revision', async ({ page }) => {
-  const errors = await workspace(page, summary());
-  await expect(page.locator('.segment-count')).toHaveCount(2);
-  await page.route(`**/api/v1/workspaces/${workspaceId}/summary`, route => route.fulfill({ status: 503, json: { error: { code: 'DEPENDENCY_UNAVAILABLE', message: 'Synthetic summary unavailable.' } } }));
-  await page.route(`**/api/v1/workspaces/${workspaceId}`, route => route.fulfill({ json: { request_id: 'synthetic-summary-revision', data: { id: workspaceId, project_id: projectId, module: 'casting', title: 'Synthetic summary project', logo_asset_id: null, logo_placement: 'cover', active_output: 'shortlist', row_version: 5, draft_revision: 8, has_unpublished_changes: true, created_at: stamp, updated_at: stamp } } }));
-  await page.getByRole('group', { name: 'Working output' }).getByRole('button', { name: /^Cast Shortlist/ }).click();
-  await expect(page.locator('.step-status, .segment-count')).toHaveCount(0);
-  await expect(page.getByRole('group', { name: 'Working output' }).getByRole('button', { name: 'Cast Shortlist', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  expect(errors).toEqual([]);
+test('while the draft is still being read the lane tabs show no count, then the saved counts', async ({ page }) => {
+  const model = await studio(page);
+  let release: () => void = () => undefined; const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(`**/api/v1/workspaces/${W}/assignments*`, async route => { await held; await route.fallback(); });
+  const asked = page.waitForRequest(request => request.url().includes(`/workspaces/${W}/assignments`));
+  await page.goto(`/projects/${P}/casting/${W}/shortlist`); await asked;
+  // Loading is unknown, not zero: the slides wait for the saved draft and no count is drawn anywhere.
+  await expect(page.getByRole('region', { name: 'Slides' }).getByRole('status')).toHaveText('Opening the slides…');
+  await expect(page.locator('.segment-count')).toHaveCount(0);
+  await expect(page.getByText(/^0 (people|person)$/u)).toHaveCount(0);
+  release();
+  await expect(lanes(page).getByRole('link', { name: /^Selection\s*,\s*2 people$/u })).toBeVisible();
+  await expect(lanes(page).getByRole('link', { name: /^Final\s*,\s*1 person$/u })).toBeVisible();
+  expect(model.errors).toEqual([]);
 });
 
 // Guest feedback counts: the version-summary guest test was removed in cycle 12 Phase 5. Live review links show
 // person feedback (Like / Dislike, comments, availability); the staff summary keeps its own test above.
 
+const workspaceId = '96900000-0000-4000-8000-000000000002';
 const batchId = '97900000-0000-4000-8000-000000000001';
 const otherBatch = '97900000-0000-4000-8000-000000000002';
 const job = (n: number, batch: string, status: CentralJob['status']): CentralJob => ({ id: `98900000-0000-4000-8000-00000000000${n}`, workspace_id: workspaceId, kind: 'candidate_scan', status, stage: 'transcribe', attempt: 1,
