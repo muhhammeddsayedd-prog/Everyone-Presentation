@@ -32,5 +32,6 @@ test('Studio timestamps use session UTC/Cairo across midnight independently of t
     const browserLocal = await page.evaluate(value => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)), instant);
     expect(browserLocal).not.toBe(expected);
   }
-  expect(unexpected).toEqual([]); expect(errors).toEqual([]);
+  // The studio shell reads the signed-in user's tour state on every page (/me/onboarding, 1c2f8acd); no other request.
+  expect(unexpected.filter(path => path !== '/api/v1/me/onboarding')).toEqual([]); expect(errors).toEqual([]);
 });
