@@ -35,6 +35,8 @@ async function fixture(page: Page, options: { capabilities?: string[]; uncertain
     if (routePath === `/api/v1/projects/${projectId}`) return ok(project());
     if (routePath === `/api/v1/workspaces/${workspaceId}`) return ok({ id: workspaceId, project_id: projectId, title: saved.name, module: 'casting', active_output: 'selection', logo_asset_id: null, logo_placement: 'cover', row_version: 1, draft_revision: 0, has_unpublished_changes: false, created_at: stamp, updated_at: stamp });
     if (routePath === `/api/v1/workspaces/${workspaceId}/candidates`) return list([]);
+    // The workspace opens on its slides (4f0894e1); an empty deck needs empty role and assignment lists.
+    if (routePath === `/api/v1/workspaces/${workspaceId}/roles` || routePath === `/api/v1/workspaces/${workspaceId}/assignments`) return list([]);
     return route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND', message: 'Synthetic route unavailable.' } } });
   });
   return { writes, errors, mutations, createdCount: () => created.size, setActor: (value: string) => { actorId = value; } };
@@ -191,19 +193,24 @@ test('project creation requires current project capabilities and a loaded catalo
 
 test('folder selection in the project list starts uploading at once and never claims a refused upload', async ({ page }, testInfo) => {
   const state = await fixture(page);
-  await page.goto(`/projects/${projectId}/casting/${workspaceId}/cast`);
+  // The Cast step became the People & uploads panel over the slides (4f0894e1), and uploads moved behind one Uploads
+  // icon whose popup holds the queue (bc607428). The folder chooser and the queue are the same uploader.
+  await page.goto(`/projects/${projectId}/casting/${workspaceId}/shortlist?open=people`);
+  const sheet = page.getByRole('dialog', { name: 'People in this project' });
   // Uploading happens in place on the project list: there is no separate Uploads tab.
+  await expect(sheet.getByRole('tab', { name: /In this project/ })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tab', { name: 'Uploads', exact: true })).toHaveCount(0);
-  const panel = page.locator('#project-upload-panel');
+  await expect(sheet.getByRole('button', { name: 'Upload new candidates', exact: true })).toBeVisible();
+  const icon = sheet.getByRole('button', { name: /^Uploads/ });
+  const panel = page.getByRole('dialog', { name: /on the way|All caught up|Nothing uploading/ });
   await expect(panel).toBeHidden();
-  await page.getByRole('button', { name: 'Upload new candidates', exact: true }).first().click();
-  await expect(page.getByRole('tab', { name: /In this project/ })).toHaveAttribute('aria-selected', 'true');
+  await icon.click();
   await expect(panel.getByRole('button', { name: 'Choose files', exact: true })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Choose folder', exact: true })).toBeVisible();
   const directory = testInfo.outputPath('synthetic-introductions'); await mkdir(path.join(directory, 'nested'), { recursive: true });
   const files = [path.join(directory, 'introduction.mp4'), path.join(directory, 'nested', 'introduction.mp4')];
   for (const file of files) { await writeFile(file, 'synthetic bytes, not live media'); await utimes(file, 1793577600, 1793577600); }
-  await page.locator('input[webkitdirectory]').setInputFiles(directory);
+  await sheet.locator('input[webkitdirectory]').setInputFiles(directory);
   const queue = panel.locator('.upload-queue'); await expect(queue.getByRole('listitem')).toHaveCount(2);
   // Both files start without a second click; the synthetic server refuses the reservation, so each row says so.
   await expect(queue.getByText('Synthetic route unavailable.', { exact: true })).toHaveCount(2);
@@ -211,9 +218,8 @@ test('folder selection in the project list starts uploading at once and never cl
   await expect(queue.getByText(/Processing|Supporting file saved/)).toHaveCount(0);
   expect(state.mutations).toEqual(['/api/v1/uploads', '/api/v1/uploads']);
   await expect(panel.getByRole('button', { name: 'Upload / resume pending files', exact: true })).toBeEnabled();
-  await expect(panel.getByRole('button', { name: 'Close upload panel', exact: true })).toBeDisabled();
   await writeFile(path.join(directory, 'unsupported.txt'), 'synthetic unsupported introduction');
-  await page.locator('input[webkitdirectory]').setInputFiles(directory);
+  await sheet.locator('input[webkitdirectory]').setInputFiles(directory);
   await expect(page.getByText('Choose a supported file with a matching extension and MIME type.', { exact: true })).toBeVisible();
   await expect(queue.getByRole('listitem')).toHaveCount(2);
   expect(state.writes).toEqual([]); expect(state.mutations).toHaveLength(2); expect(state.errors).toEqual([]);

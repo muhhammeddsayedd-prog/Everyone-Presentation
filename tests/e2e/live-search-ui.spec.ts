@@ -94,15 +94,18 @@ test('Cast Library search and typed filters follow typing; clearing restores the
   await page.goto('/library/cast');
   const results = page.getByRole('list', { name: 'Cast Library results' }).getByRole('heading', { level: 3 });
   await expect(results).toHaveCount(3);
+  const everyone = await results.allTextContents();
   const box = page.getByRole('searchbox', { name: 'Search cast' });
   await box.pressSequentially('omar', { delay: 40 });
   await expect(page.getByText('Searching…', { exact: true })).toBeVisible();
   await expect(results).toHaveCount(3); // previous results stay while the search loads
   await expect(results).toHaveText(['Synthetic Omar Saleh']);
   expect(state.of('/api/v1/candidates').filter(entry => entry.q !== null).map(entry => entry.q)).toEqual(['omar']);
+  // Clearing shows the unfiltered list at once: since package F (d77deac4) a search already made in this tab is shown
+  // from its cache, so the full list read at the start returns without another request.
   await box.fill('');
-  await expect(results).toHaveCount(3);
-  expect(state.of('/api/v1/candidates').at(-1)?.params.has('q')).toBe(false);
+  await expect(results).toHaveText(everyone);
+  expect(state.of('/api/v1/candidates').filter(entry => entry.q !== null).map(entry => entry.q)).toEqual(['omar']);
 
   await page.getByRole('button', { name: 'Filters', exact: true }).click();
   const city = page.getByLabel('City', { exact: true });
@@ -110,8 +113,8 @@ test('Cast Library search and typed filters follow typing; clearing restores the
   await expect(results).toHaveText(['Synthetic Omar Saleh']); // the only person whose supplied city is Cairo
   expect(state.of('/api/v1/candidates').filter(entry => entry.params.has('city')).map(entry => entry.params.get('city'))).toEqual(['Cairo']);
   await city.fill('');
-  await expect(results).toHaveCount(3);
-  expect(state.of('/api/v1/candidates').at(-1)?.params.has('city')).toBe(false);
+  await expect(results).toHaveText(everyone);
+  expect(state.of('/api/v1/candidates').filter(entry => entry.params.has('city')).map(entry => entry.params.get('city'))).toEqual(['Cairo']);
   expect(state.errors).toEqual([]);
 });
 
