@@ -43,6 +43,7 @@ import { availabilitySummary } from '../../../../packages/domain/src/project-ava
 import { useToast } from '../ui/Toast';
 import { ResponsiveModal } from '../ui/ResponsiveModal';
 import { useIsPhone } from '../ui/breakpoints';
+import { useUnsavedEditor } from '../ui/UnsavedChanges';
 import { CastSide } from '../project-cast/CastSide';
 import { CastFlash } from '../project-cast/CastFlash';
 import { ProjectCastPanel } from '../project-cast/ProjectCastPanel';
@@ -74,6 +75,10 @@ export function WorkspaceEditor(props: Props) {
 
 function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOrigin, canWrite, header, notice, onProjectSaved, onWorkspaceSaved, onWorkspaceChanged, onLaneChosen, exists, scope }: Props & { exists: (entry: SheetEntry) => boolean; scope: SheetWorkspace }) {
   const draft = useWorkspaceDraft(); const commands = useCommands(); const sheets = useWorkspaceSheets()!;
+  // Unsaved work in Brief & sources (a role edit, a source request not yet confirmed) asks "Save your changes?" before
+  // leaving the page, as the Specs page did: the sheet is unmounted when the workspace is left.
+  const [briefDirty, setBriefDirty] = useState(false);
+  useUnsavedEditor('workspace-brief', { label: 'changes in Brief & sources', dirty: briefDirty });
   // While this editor is on screen its project panels can be drawn; leaving parks the open ones in the dock.
   const { mountWorkspace, settleWorkspace, onClosed, store } = sheets; const refreshDraft = draft?.refresh;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- registered once per workspace; the scope is kept current below
@@ -201,7 +206,7 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
         <WorkspaceCandidatesView workspaceId={workspaceId} projectId={project.id} actor={actor} storageOrigin={storageOrigin} onDirtyChange={() => undefined} onWorkspaceChanged={workspaceChanged} onOpenProfile={openProfile} />
       </SideSheet>;
       case 'brief': return <SideSheet place={place} mode={mode} icon="file" title="Brief & sources" description="The brief, source documents, general instructions, roles and scenes. Changes show on the slides." onClose={done}>
-        <SpecsView workspaceId={workspaceId} projectId={project.id} canWrite={canWrite} uploadPurposes={actor.upload_purposes ?? []} storageOrigin={storageOrigin} onDirtyChange={() => undefined} onWorkspaceChanged={workspaceChanged} inSheet />
+        <SpecsView workspaceId={workspaceId} projectId={project.id} canWrite={canWrite} uploadPurposes={actor.upload_purposes ?? []} storageOrigin={storageOrigin} onDirtyChange={setBriefDirty} onWorkspaceChanged={workspaceChanged} inSheet />
       </SideSheet>;
       case 'project': return <SideSheet place={place} mode={mode} icon="brief" title="Project & logos" description="The central project record and the logos on the cover." size="medium" onClose={done}>
         <ProjectSheet project={project} logos={logos} onProjectSaved={onProjectSaved} />

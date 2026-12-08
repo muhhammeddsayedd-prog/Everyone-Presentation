@@ -52,7 +52,9 @@ export function CommandProvider({ children, onChanged, canWrite }: { children: R
       } catch (reason) {
         // An unknown outcome (network, timeout, server error) keeps the request for "Retry same change".
         const uncertain = !(reason instanceof ApiError) || reason.status >= 500 || [408, 429].includes(reason.status);
-        const stale = reason instanceof ApiError && reason.status === 409;
+        // A version conflict means someone else changed the record; any other 409 (for example AUDIENCE_DEFAULT_REQUIRED or
+        // ROLE_REQUIREMENTS_NOT_MET) is a rule the server explains, so its own message is shown instead.
+        const stale = reason instanceof ApiError && reason.status === 409 && (!reason.code || /^STALE_|_CONFLICT$/u.test(reason.code));
         const message = stale ? `${command.label} was not saved: this changed elsewhere. The slide now shows the latest; try again.`
           : `${command.label} ${uncertain ? 'may not have saved' : 'was not saved'}. ${errorMessage(reason)}`;
         setError(message); setStatus(uncertain ? 'uncertain' : 'error');

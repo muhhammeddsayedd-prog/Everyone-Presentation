@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { libraryTab, openPeople, uploadsRegion } from './workspace-sheets';
 
 // Cycle 7 review fixes: controlled HTTP/DOM proof with route-mocked synthetic data (no real identity, SQL,
 // storage, worker or provider). Covers the Library profile facts editor in "Save your changes?", project
@@ -104,7 +105,13 @@ async function fixture(page: Page, setup: Partial<State> = {}) {
   });
   return state;
 }
-const cast = `/projects/${project}/casting/${workspace}/cast`;
+// The Cast/Candidates page became the "People in this project" sheet of the slide editor (c11 68e5b21c; steps removed
+// by owner decision 2026-12-02, 4f0894e1): open the workspace's presentation, then Project settings → People & uploads.
+const lane = `/projects/${project}/casting/${workspace}/shortlist`;
+async function openCast(page: Page) { await page.goto(lane); return openPeople(page); }
+// The profile's way back to the Library is its breadcrumb (cast profile redesign 1531b6c0: .cp-crumbs).
+// Library cards in a project are name and age with a corner + / − (c11 5a30e78f): "Add … to project", "Retry adding …: <reason>".
+const backToLibrary = (page: Page) => page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Cast Library' });
 const row = (page: Page, id: string) => page.locator('.project-candidate-list > article').filter({ has: page.getByRole('heading', { name: names[id], exact: true }) });
 const dialog = (page: Page) => page.getByRole('alertdialog', { name: 'Save your changes?' });
 
@@ -114,7 +121,7 @@ test.describe('Library profile facts in "Save your changes?"', () => {
     await page.goto(`/library/cast/${person.a}`);
     await page.getByRole('button', { name: 'Edit facts', exact: true }).click();
     await page.getByLabel('City', { exact: true }).fill('Synthetic City');
-    await page.locator('.profile-breadcrumb').getByRole('link', { name: 'Cast Library' }).focus(); await page.keyboard.press('Enter');
+    await backToLibrary(page).focus(); await page.keyboard.press('Enter');
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page)).toContainText('Unsaved: shared facts.');
     return state;
@@ -153,7 +160,7 @@ test.describe('Library profile facts in "Save your changes?"', () => {
     const state = await fixture(page);
     await page.goto(`/library/cast/${person.a}`);
     await page.getByRole('button', { name: 'Edit facts', exact: true }).click();
-    await page.locator('.profile-breadcrumb').getByRole('link', { name: 'Cast Library' }).focus(); await page.keyboard.press('Enter');
+    await backToLibrary(page).focus(); await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/library\/cast$/u);
     expect(state.factPatches).toHaveLength(0);
   });
@@ -172,7 +179,7 @@ test('project pictures use the template focal rule; processing and load failures
     ],
     pendingAssets: new Set(['frame-b']),
   });
-  await page.goto(cast);
+  await openCast(page);
   // Focal point only (a crop rectangle is ignored), and the template's 0.5/0.4 default when none is stored.
   await expect(row(page, person.a).locator('.project-picture img')).toHaveCSS('object-position', '25% 75%');
   await expect(row(page, person.a).locator('.project-picture img')).toHaveCSS('object-fit', 'cover');
@@ -182,7 +189,7 @@ test('project pictures use the template focal rule; processing and load failures
   // The outcome wording comes from the server-recorded result (B was already a member, C was added by the save step).
   const polls = state.jobPolls; await expect.poll(() => state.jobPolls, { timeout: 15_000 }).toBeGreaterThan(polls + 1);
   state.pendingAssets.delete('frame-b'); state.jobStatus['job-b'] = 'succeeded'; state.jobStatus['job-c'] = 'succeeded';
-  const status = page.getByRole('region', { name: 'Your uploads in this project' });
+  const status = (await uploadsRegion(page));
   await expect(status.locator('li').filter({ hasText: 'tape-b.mp4' })).toContainText(`New tape ready for ${names[person.b]} · Already in this project`, { timeout: 20_000 });
   await expect(status.locator('li').filter({ hasText: 'tape-b.mp4' })).not.toContainText('Added to this project');
   await expect(status.locator('li').filter({ hasText: 'tape-c.mp4' })).toContainText(`New tape ready for ${names[person.c]} · Added to this project`, { timeout: 20_000 });
@@ -191,53 +198,55 @@ test('project pictures use the template focal rule; processing and load failures
   await expect(row(page, person.b).locator('.project-picture-state')).toHaveCount(0);
   await expect(row(page, person.b).locator('.project-picture img')).toHaveCSS('object-position', '50% 40%');
   // After a reload the same recorded outcomes are shown (nothing depended on what the page saw before).
-  await page.reload();
-  const restored = page.getByRole('region', { name: 'Your uploads in this project' });
+  await page.reload(); await openPeople(page);
+  const restored = (await uploadsRegion(page));
   await expect(restored.locator('li').filter({ hasText: 'tape-b.mp4' })).toContainText(`New tape ready for ${names[person.b]} · Already in this project`);
   await expect(restored.locator('li').filter({ hasText: 'tape-c.mp4' })).toContainText(`New tape ready for ${names[person.c]} · Added to this project`);
 });
 
 test('a picture that fails to decode with nothing processing says it cannot be loaded', async ({ page }) => {
   await fixture(page, { pool: [poolRow('pool-a1', person.a, { media_selection_state: 'pinned', portrait_asset_id: 'frame-bad', portrait_source: 'frame' })], brokenAssets: new Set(['frame-bad']) });
-  await page.goto(cast);
+  await openCast(page);
   await expect(row(page, person.a).locator('.project-picture-state')).toHaveText('Picture can’t be loaded');
 });
 
 test.describe('Library re-add after a removal uses a new Idempotency-Key', () => {
   test('removed in this session: the stored key is dropped and the re-add succeeds', async ({ page }) => {
+    // The project list has no "Reload saved candidates" any more (People sheet, c11 5a30e78f): an add whose response was
+    // lost is finished by its Retry, which resends the same key and meets the saved membership.
     const state = await fixture(page, { dropFirstAdd: true });
-    await page.goto(cast);
-    await page.getByRole('button', { name: 'Choose from Library', exact: true }).first().click();
-    await page.getByRole('button', { name: `Add to project: ${names[person.c]}`, exact: true }).click();
+    await openCast(page);
+    await libraryTab(page).click();
+    await page.getByRole('button', { name: `Add ${names[person.c]} to project`, exact: true }).click();
     await expect(page.getByText(/Not added:/u)).toBeVisible();
-    await page.getByRole('button', { name: 'Done · Back to project', exact: true }).click();
-    await page.getByRole('button', { name: 'Reload saved candidates', exact: true }).click();
-    const card = row(page, person.c);
-    await card.getByRole('button', { name: /^Edit project material for / }).click();
-    await card.getByRole('button', { name: 'Remove from project', exact: true }).click();
-    await card.getByRole('button', { name: 'Confirm remove from project', exact: true }).click();
-    await expect(card).toHaveCount(0);
-    await page.getByRole('button', { name: 'Choose from Library', exact: true }).first().click();
-    await page.getByRole('button', { name: `Add to project: ${names[person.c]}`, exact: true }).click();
-    await expect(page.getByText('Added to project', { exact: true })).toBeVisible();
-    expect(state.adds.map(entry => entry.status)).toEqual([503, 201]);
-    expect(state.adds[1].key).not.toBe(state.adds[0].key);
+    await page.getByRole('button', { name: new RegExp(`^Retry adding ${names[person.c]}`, 'u') }).click();
+    const member = page.getByRole('button', { name: `Remove ${names[person.c]} from project`, exact: true });
+    await expect(member).toBeVisible();
+    expect(state.adds.map(entry => entry.status)).toEqual([503, 200]); expect(state.adds[1].key).toBe(state.adds[0].key);
+    // Removed in this session (the card's −), then added again: a new key, a new membership.
+    await member.click();
+    await expect.poll(() => state.pool.length).toBe(0);
+    await page.getByRole('button', { name: `Add ${names[person.c]} to project`, exact: true }).click();
+    await expect(member).toBeVisible();
+    expect(state.adds.map(entry => entry.status)).toEqual([503, 200, 201]);
+    expect(state.adds[2].key).not.toBe(state.adds[0].key);
   });
 
   test('removed elsewhere: MEMBERSHIP_REMOVED refreshes membership and the next add uses a fresh key', async ({ page }) => {
     const state = await fixture(page, { dropFirstAdd: true });
-    await page.goto(cast);
-    await page.getByRole('button', { name: 'Choose from Library', exact: true }).first().click();
-    await page.getByRole('button', { name: `Add to project: ${names[person.c]}`, exact: true }).click();
+    await openCast(page);
+    await libraryTab(page).click();
+    await page.getByRole('button', { name: `Add ${names[person.c]} to project`, exact: true }).click();
     await expect(page.getByText(/Not added:/u)).toBeVisible();
     // Another producer removes the person; the earlier key is now a removed membership on the server.
     const id = state.pool[0].id; state.pool = []; for (const [key, value] of state.keys) if (value === id) state.removedKeys.add(key);
     const searches = state.searches;
-    await page.getByRole('button', { name: `Retry adding ${names[person.c]}`, exact: true }).click();
+    await page.getByRole('button', { name: new RegExp(`^Retry adding ${names[person.c]}`, 'u') }).click();
     await expect(page.getByText(/removed from the project after an earlier add/u)).toBeVisible();
     await expect.poll(() => state.searches).toBeGreaterThan(searches);
-    await page.getByRole('button', { name: `Retry adding ${names[person.c]}`, exact: true }).click();
-    await expect(page.getByText('Added to project', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: new RegExp(`^Retry adding ${names[person.c]}`, 'u') }).click();
+    // Added: the card's corner toggle now reads "Remove … from project" (c11 5a30e78f).
+    await expect(page.getByRole('button', { name: `Remove ${names[person.c]} from project`, exact: true })).toBeVisible();
     expect(state.adds.map(entry => entry.status)).toEqual([503, 409, 201]);
     expect(state.adds[1].key).toBe(state.adds[0].key);
     expect(state.adds[2].key).not.toBe(state.adds[0].key);
