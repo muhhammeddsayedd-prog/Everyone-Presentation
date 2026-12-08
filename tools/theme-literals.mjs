@@ -11,7 +11,7 @@ const styles = path.join(root, 'apps/web/app');
 const baselineFile = path.join(root, 'tools/theme-literals.baseline.json');
 // Token files define the palettes; the sign-in stage and guest theatre are dark in both themes by design.
 const EXEMPT = new Set(['tokens.css', 'styles/bi/latest.tokens.css', 'styles/theme.css', 'styles/theme-light.css', 'styles/sign-in.css', 'guest.css']);
-const LITERAL = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(|\b(?:white|black)\b|var\(--(?:brand-white|brand-black|bi-ink(?:-2|-3)?)\)/giu;
+const LITERAL = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(|\b(?:white|black)\b(?!-)|var\(--(?:brand-white|brand-black|bi-ink(?:-2|-3)?)\)/giu;
 
 function cssFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {

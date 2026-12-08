@@ -30,6 +30,7 @@
   --color-text-muted: #8e9094;
   --color-text-label: #7d7f82;
   --color-text-on-accent: #000000;
+  --mask-solid: #000; /* opaque stop for alpha masks (fades); masks read alpha only, so it never shows */
 
   --color-accent: #00cd6d;
   --color-accent-strong: #00b460;
