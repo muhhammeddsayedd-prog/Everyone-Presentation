@@ -63,6 +63,8 @@
 @import './styles/add-to-role.css';
 /* Add a slide above / below (package M). */
 @import './styles/slide-insert.css';
+/* Package N: project cast panel (usage counts, slide chips) and the jump ring on the slide. */
+@import './styles/project-cast.css';
 /* Light theme component adjustments: last, so they win (every rule is scoped to :root[data-theme="light"]). */
 @import './styles/theme-light.css';
 

@@ -1,0 +1,60 @@
+/* Package N: the project cast panel in the slide editor's right-hand panel (Place / Cast switch), and the ring that marks
+   a person after a jump from a slide number. Tokens only. */
+@layer screens {
+  /* ---------- Place / Cast switch (in the panel header) ---------- */
+  .pc-tabs { display: inline-flex; flex: 1; min-width: 0; }
+  .pc-tabs button { flex: 1; min-width: 0; min-height: 30px; padding-inline: 10px; font-size: 12.5px; }
+
+  /* ---------- Search, filters, sort ---------- */
+  .pc-search { flex: none; min-height: 38px; border-radius: 12px; }
+  .pc-search .icon { width: 15px; height: 15px; color: var(--color-text-muted); }
+  .pc-search input::-webkit-search-cancel-button { cursor: pointer; }
+  .pc-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+  .pc-control select { width: 100%; min-width: 0; min-height: 32px; padding-block: 0; padding-inline: 8px 26px; text-overflow: ellipsis; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface-2); color: var(--color-text-primary); font: inherit; font-size: 12px; }
+  .pc-control select:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  .pc-sort { grid-column: 1 / -1; display: flex; }
+  .pc-sort button { flex: 1; min-height: 30px; font-size: 12px; }
+
+  /* ---------- Rows ---------- */
+  .pc-list { gap: 6px; }
+  .pc-row { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 10px; align-items: start; padding: 7px 8px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface-2); }
+  .pc-row[data-unused] { border-style: dashed; }
+  .pc-row[data-unused] .pc-picture { opacity: .7; }
+  .pc-picture { grid-area: auto; }
+  .pc-main { display: grid; gap: 4px; min-width: 0; }
+  .pc-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .pc-name { flex: 0 1 auto; min-width: 0; overflow: hidden; padding: 0; border: 0; background: none; color: var(--color-text-primary); font: inherit; font-size: 12.5px; font-weight: var(--weight-medium); text-align: start; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow-wrap: anywhere; cursor: pointer; }
+  .pc-name:hover { text-decoration: underline; text-underline-offset: 2px; }
+  .pc-name:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 4px; }
+  .pc-avail { flex: none; }
+  .pc-foot { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .pc-foot .pc-chips { flex: 1; min-width: 0; }
+  .pc-actions { display: inline-flex; flex: none; gap: 2px; margin-inline-start: auto; }
+  .pc-action { width: 28px; height: 28px; min-width: 28px; }
+  .pc-action .icon { width: 14px; height: 14px; }
+  .pc-row .cast-search-reason { margin-top: -2px; }
+  .pc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+  .pc-lane { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: var(--radius-full); background: var(--color-surface-3); color: var(--color-text-secondary); font-size: 10.5px; font-weight: var(--weight-medium); }
+  .pc-lane[data-lane="final"] { background: var(--color-accent-soft); color: var(--color-accent-text); }
+  .pc-count { color: var(--color-text-muted); font-size: 11px; }
+  .pc-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+  .pc-chip { display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding: 0 6px; border: 1px solid var(--color-border-strong); border-radius: 8px; background: var(--color-surface-3); color: var(--color-text-primary); font: inherit; font-size: 11px; font-variant-numeric: tabular-nums; cursor: pointer;
+    transition: border-color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard); }
+  .pc-chip:hover { border-color: var(--color-accent); }
+  .pc-chip:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  .pc-chip[aria-current="true"] { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent-text); }
+  .pc-chip[data-hidden] { border-style: dashed; color: var(--color-text-muted); }
+  .pc-chip-more { color: var(--color-text-secondary); }
+
+  /* Narrow screens: the panel sits under the slide and its rows scroll sideways (as the people tray's do). */
+  @media (max-width: 1100px) {
+    .pc-search, .pc-controls { max-width: 560px; }
+    .pc-list { align-items: start; }
+  }
+
+  /* ---------- The ring on the slide after a jump ---------- */
+  .se-layer > .pc-flash { position: absolute; z-index: 6; border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 3px var(--color-accent), 0 0 0 9px var(--color-accent-soft);
+    animation: pc-flash 1.8s var(--ease-standard) forwards; }
+  @keyframes pc-flash { 0% { opacity: 0; transform: scale(1.06); } 12% { opacity: 1; transform: scale(1); } 70% { opacity: 1; } 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .se-layer > .pc-flash { animation: none; } .pc-chip { transition: none; } }
+}

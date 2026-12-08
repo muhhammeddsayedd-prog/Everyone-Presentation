@@ -43,6 +43,9 @@ import { availabilitySummary } from '../../../../packages/domain/src/project-ava
 import { useToast } from '../ui/Toast';
 import { ResponsiveModal } from '../ui/ResponsiveModal';
 import { useIsPhone } from '../ui/breakpoints';
+import { CastSide } from '../project-cast/CastSide';
+import { CastFlash } from '../project-cast/CastFlash';
+import { ProjectCastPanel } from '../project-cast/ProjectCastPanel';
 
 const encode = encodeURIComponent;
 
@@ -222,7 +225,10 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
     {top}{notice}
     <SlideEditor modeLabel={LANE_TITLE[lane]} heading={project.name} drop={drop} hint={hint} shortcuts={CAST_SHORTCUTS} center={lanes} tools={barMenus}
       badge={page => { const comments = current ? pageComments(current, page) : 0; return comments ? `${comments} comment${comments === 1 ? '' : 's'}` : page.kind === 'pending' ? 'Open' : undefined; }}
-      aside={({ page, pages, goTo, collapsed, toggle }) => <PeopleTray page={page} pages={pages} goTo={goTo} context={context} onPeople={() => openSheet('people')} collapsed={collapsed} onToggle={toggle} />}
+      aside={({ page, pages, goTo, collapsed, toggle }) => <CastSide
+        place={tabs => <PeopleTray page={page} pages={pages} goTo={goTo} context={context} onPeople={() => openSheet('people')} collapsed={collapsed} onToggle={toggle} tabs={tabs} />}
+        cast={tabs => <ProjectCastPanel workspaceId={workspaceId} lane={lane} project={project} actor={actor} canWrite={canWrite} pages={pages} currentKey={page?.key ?? null} goTo={goTo}
+          collapsed={collapsed} onToggle={toggle} tabs={tabs} onProfile={openProfile} onPeople={() => openSheet('people')} />} />}
       railFooter={canWrite ? (collapsed: boolean) => <div className="se-rail-actions" data-collapsed={collapsed || undefined}>
         <button type="button" className="se-rail-action" aria-label={collapsed ? 'Add a role' : undefined} title="Add a role" onClick={() => setAddingRole(true)}><Icon name="plus" />{!collapsed && 'Role'}</button></div> : undefined}
       layer={layer => <>
@@ -234,6 +240,7 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
         {layer.page.kind === 'copy' && layer.page.copyId && (() => { const copy = draft?.source?.copies?.find(row => row.id === layer.page.copyId);
           return copy && canWrite ? <CopyLayer key={`copy:${copy.id}`} layer={layer} workspaceId={workspaceId} copy={copy} shown={layer.page.label} /> : null; })()}
         {current && <FeedbackBadges layer={layer} feedback={current} />}
+        <CastFlash layer={layer} />
       </>} />
     {addingRole && <AddRole workspaceId={workspaceId} onClose={() => setAddingRole(false)} />}
     {members && <InviteModal projectId={project.id} onClose={() => setMembers(false)} />}
