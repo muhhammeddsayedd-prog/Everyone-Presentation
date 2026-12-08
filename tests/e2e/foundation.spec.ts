@@ -28,8 +28,11 @@ const projectId = '20000000-0000-4000-8000-000000000001';
 // details and branding in place of the slides (in the connected Studio they are the Project & logos panel).
 async function openFirstWorkspace(page: Page) {
   await page.getByRole('link', { name: /^Open project / }).first().click();
-  await page.getByRole('link', { name: /Resume casting|Open the workspace/ }).first().click();
-  await expect(page).toHaveURL(/\/casting\/[^/?]+\/(shortlist|selection|final)$/u);
+  // A project without a workspace yet (a fresh development store) starts it by hand first.
+  const open = page.getByRole('link', { name: /Resume casting|Open the workspace/ }).first(); const start = page.getByRole('link', { name: 'Start cast presentation', exact: true });
+  await expect(open.or(start).first()).toBeVisible();
+  if (await open.count()) await open.click(); else { await start.click(); await page.getByRole('button', { name: /Fully manual/u }).click(); }
+  await expect(page).toHaveURL(/\/casting\/[^/?]+\/(shortlist|selection|final)(\?open=brief)?$/u);
   await expect(page.getByText('The slides use the central business connection', { exact: false })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Shared project details' })).toBeVisible();
 }
