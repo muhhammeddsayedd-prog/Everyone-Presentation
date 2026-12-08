@@ -3,7 +3,7 @@
 import { useContext, useState, type CSSProperties, type FormEvent } from 'react';
 import type { Assignment } from '../../../../packages/domain/src/casting-types';
 import type { Candidate, CandidateFacts, WorkspaceCandidate } from '../../../../packages/domain/src/candidate-types';
-import { api } from '../api';
+import { api, ApiError } from '../api';
 import { Icon } from '../Icon';
 import { useWorkspaceDraft } from '../workspace/WorkspaceDraftProvider';
 import { freshAssignment, freshSlot } from './casting-ops';
@@ -54,8 +54,12 @@ function markReviewed(candidateId: string, name: string): Command {
   } };
 }
 function slotNote(roleId: string, slotId: string, from: string | null, to: string | null): Command {
-  const write = (value: string | null, key: string) => async (send: Send) => { const slot = await freshSlot(roleId, slotId); await send(key, `/api/v1/slots/${encode(slotId)}`, 'PATCH', { row_version: slot.row_version, presentation_note: value }); };
-  return { label: to ? 'Slide note' : 'Remove slide note', done: to ? 'Slide note saved. It prints highlighted on this slot’s last page.' : 'Slide note removed.', run: async send => { await write(to, 'note')(send); return { run: write(from, 'undo-note') }; } };
+  // The note is written over the version read just before saving, so a note changed elsewhere since this one was opened
+  // (a colleague or Claude) would be overwritten silently: that is refused as a conflict, and the slide shows the latest.
+  const write = (value: string | null, key: string, expected: string | null) => async (send: Send) => { const slot = await freshSlot(roleId, slotId);
+    if (((slot as { presentation_note?: string | null }).presentation_note ?? null) !== expected) throw new ApiError(409, 'STALE_RESOURCE_VERSION', 'The slide note changed since you opened it.');
+    await send(key, `/api/v1/slots/${encode(slotId)}`, 'PATCH', { row_version: slot.row_version, presentation_note: value }); };
+  return { label: to ? 'Slide note' : 'Remove slide note', done: to ? 'Slide note saved. It prints highlighted on this slot’s last page.' : 'Slide note removed.', run: async send => { await write(to, 'note', from)(send); return { run: write(from, 'undo-note', to) }; } };
 }
 
 type Open = { kind: 'caption' | 'reviewed' | 'alerts' | 'replace'; person: PersonTarget } | { kind: 'note'; anchor: Rect } | null;
@@ -131,7 +135,7 @@ export function PresentationLayer({ layer, workspaceId }: { layer: LayerContext;
     {open?.kind === 'reviewed' && <Popover anchor={open.person.photo ?? open.person.card} bounds={layer.stage} label={`Review facts · ${personName(open.person)}`} onClose={() => setOpen(null)} width={360}>
       <ReviewFacts person={open.person} onDone={() => setOpen(null)} /></Popover>}
     {open?.kind === 'note' && slot && <Popover anchor={open.anchor} bounds={layer.stage} label="Slide note" onClose={() => setOpen(null)} width={380} placement="below">
-      <NoteForm initial={slot.presentation_note ?? ''} busy={commands.busy || !commands.canWrite} onSave={value => { setOpen(null); void commands.run(slotNote(slot.role_id, slot.id, slot.presentation_note ?? null, value)); }} />
+      <NoteForm initial={slot.presentation_note ?? ''} busy={commands.busy || !commands.canWrite} onSave={(value, opened) => { setOpen(null); void commands.run(slotNote(slot.role_id, slot.id, opened, value)); }} />
     </Popover>}
   </>;
 }
@@ -176,12 +180,13 @@ function CaptionForm({ person, assignment, candidate, busy, onSave }: { person: 
   </form>;
 }
 
-function NoteForm({ initial, busy, onSave }: { initial: string; busy: boolean; onSave: (value: string | null) => void }) {
-  const [value, setValue] = useState(initial);
-  function submit(event: FormEvent) { event.preventDefault(); const next = value.trim(); onSave(next ? next : null); }
+function NoteForm({ initial, busy, onSave }: { initial: string; busy: boolean; onSave: (value: string | null, opened: string | null) => void }) {
+  // The note as it was when the form opened: saving is checked against it, even if the slide refreshed meanwhile.
+  const [value, setValue] = useState(initial); const [opened] = useState(initial.trim() ? initial : null);
+  function submit(event: FormEvent) { event.preventDefault(); const next = value.trim(); onSave(next ? next : null, opened); }
   return <form className="se-pop-body" onSubmit={submit}><h3>Slide note</h3>
     <label className="field"><span>Prints highlighted on this slot’s last page</span><textarea value={value} onChange={event => setValue(event.target.value)} maxLength={500} rows={3} autoFocus disabled={busy} /></label>
     <p className="small muted">Too long for one line? The layout check reports it before generating; nothing is cut silently.</p>
     <div className="se-pop-actions"><button type="submit" className="button button-primary button-small" disabled={busy}>Save note</button>
-      {initial && <button type="button" className="button button-small" disabled={busy} onClick={() => onSave(null)}>Remove note</button>}</div></form>;
+      {initial && <button type="button" className="button button-small" disabled={busy} onClick={() => onSave(null, opened)}>Remove note</button>}</div></form>;
 }
