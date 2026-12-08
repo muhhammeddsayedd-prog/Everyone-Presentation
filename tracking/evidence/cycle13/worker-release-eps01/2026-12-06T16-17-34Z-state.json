@@ -1,0 +1,74 @@
+{
+ "action": "state",
+ "db": {
+  "config": {
+   "candidate_asset_config": {
+    "enabled": true
+   },
+   "frame_extraction_config": {
+    "enabled": true,
+    "native_image_id": "sha256:70d371812009c955e901ffd3f20faa65c32c20d628c7ad974d7352c15ac00f7a"
+   },
+   "presentation_processing_config": {
+    "enabled": true
+   },
+   "review_processing_config": {
+    "enabled": true
+   },
+   "specs_pipeline_config": {
+    "enabled": true
+   }
+  },
+  "counters": {
+   "generic_retry": 0,
+   "leased_outbox": 0,
+   "pending_outbox": 380,
+   "presentation_retry": 1,
+   "queued": 380,
+   "running": 2,
+   "waiting_for_input": 7
+  },
+  "history": 105,
+  "versions": "f2487d14465e50295f74f409c6b9948de638874767ad7df41852480fff77014f"
+ },
+ "deployments": [
+  {
+   "created": 1796525313158,
+   "id": "dpl_66GNhnHVB5iEDi2BKjXL4HW1QwJk",
+   "meta_run": "fab84224-382a-4387-bbc6-e2ff660e6056",
+   "state": "READY"
+  },
+  {
+   "created": 1796400499347,
+   "id": "dpl_9WMANHpLd1VTphYGMRdZT21FbAuD",
+   "meta_run": "cd5962fa-48ce-45ce-beb5-f1ae7549f6b8",
+   "state": "READY"
+  },
+  {
+   "created": 1796297651176,
+   "id": "dpl_nSBQnzvPQbNEdzAJKqqyS7ehwcjS",
+   "meta_run": "b0cb4f64-2098-447c-bbcd-185fb3f5c010",
+   "state": "READY"
+  },
+  {
+   "created": 1795944718792,
+   "id": "dpl_J1j8rNZbegc6hggjyQ6mbaABRCx5",
+   "meta_run": "1edd7aee-7e07-4ecd-ae6d-af47eaa4498a",
+   "state": "READY"
+  },
+  {
+   "created": 1795791092174,
+   "id": "dpl_9JfdZzVxH1bpRDVBsgh3UNEuJvT4",
+   "meta_run": "fc00ae54-05f8-4e12-b3ee-16095094ef28",
+   "state": "READY"
+  }
+ ],
+ "env": {
+  "EPS_DAEMON_SOURCE_SHA256": "cfc47d3ef9b9ab3d97f3ba0389a2e2b3a7d5abb0088d6465b48e758e0600fae5",
+  "EPS_NATIVE_COMPATIBILITY_SHA256": "fb4a3b2e28f8bd012af9cec626dff52a4731cf9032b25cda0163fd81cbf4e721",
+  "EPS_NATIVE_MANIFEST_SHA256": "42989b8c1ee043609ba0e8bff058c5eeabffaeb5fe7d6482ed782ff9c1b92239"
+ },
+ "recorded_at": "2026-12-06T16:17:34.357979+00:00",
+ "result": "observed",
+ "schema_version": "eps-m08-worker-rollout.v1"
+}
