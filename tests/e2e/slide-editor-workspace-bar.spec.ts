@@ -12,7 +12,8 @@ const crumbs = (page: Page) => page.getByRole('navigation', { name: 'Breadcrumb'
 
 test('the band is gone: a breadcrumb line, the lanes centred in the slide bar, and a dot-only save state', async ({ page }) => {
   const model = await studio(page); await page.goto(lane('shortlist'));
-  await expect(page.getByRole('region', { name: /Cast Shortlist · slides/ })).toBeVisible();
+  // The stored lane 'shortlist' is the Cast Selection since m69d (27231051).
+  await expect(page.getByRole('region', { name: /Cast Selection · slides/ })).toBeVisible();
   // Breadcrumb: four crumbs; the client opens its projects; the project is this page. No visible big title.
   await expect(crumbs(page).getByRole('listitem')).toHaveText(['Projects', 'Synthetic Client', 'Presentations', 'Synthetic Summer Campaign']);
   await expect(crumbs(page).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
@@ -73,19 +74,20 @@ test('Share: last download, changed since download, Download, review link and gu
   // The lane's last download (v3) holds older content than the lane now (review fingerprint): changed since last download.
   await page.route(`**/api/v1/presentation-series/${SERIES}/versions**`, route => route.fulfill({ json: { request_id: 'synthetic-c12', data: [{ id: VERSION, series_id: SERIES, version_no: 3, status: 'ready', input_draft_revision: 0, input_fingerprint: 'a'.repeat(64) }], page: { next_cursor: null } } }));
   await page.route(`**/api/v1/workspaces/${W}/review?series_id=*`, route => route.fulfill({ json: { request_id: 'synthetic-c12', data: { input_fingerprint: 'b'.repeat(64) } } }));
+  // The stored lane 'selection' (the model's saved series) is printed Cast Shortlist since m69d (27231051).
   await page.goto(lane('selection'));
-  const trigger = bar(page).getByRole('button', { name: /^Share the Cast Selection/ });
-  await expect(trigger).toHaveAccessibleName('Share the Cast Selection, changed since last download');
+  const trigger = bar(page).getByRole('button', { name: /^Share the Cast Shortlist/ });
+  await expect(trigger).toHaveAccessibleName('Share the Cast Shortlist, changed since last download');
   await expect(trigger.locator('.se-bar-tool-dot')).toBeVisible();
   await trigger.click();
-  const menu = page.getByRole('dialog', { name: 'Share options · Cast Selection' });
+  const menu = page.getByRole('dialog', { name: 'Share options · Cast Shortlist' });
   await expect(menu.getByText('Last downloaded as v3')).toBeVisible();
   await expect(menu.getByText('Changed since last download')).toBeVisible();
   await expect(menu.getByRole('switch', { name: /Guest feedback on the slides/ })).toBeChecked();
   await expect(menu.getByRole('button', { name: /^Generate/ })).toHaveCount(0);
   await menu.getByRole('button', { name: /^Download/ }).click();
   await expect(menu).toHaveCount(0);
-  await expect(page.getByRole('dialog', { name: 'Download · Cast Selection' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Download · Cast Shortlist' })).toBeVisible();
   expect(model.errors).toEqual([]);
 });
 

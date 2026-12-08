@@ -8,10 +8,11 @@ test.use({ actionTimeout: 10000 });
 const lane = (name: string) => `/projects/${P}/casting/${W}/${name}`;
 const FILE = '%PDF-1.7 synthetic';
 
+// The stored lane 'selection' is printed Cast Shortlist since m69d (27231051); its URL and file names keep the id.
 async function openDownload(page: Page) {
-  await page.getByRole('toolbar', { name: 'Project and sharing' }).getByRole('button', { name: /^Share the Cast Selection/ }).click();
-  await page.getByRole('dialog', { name: 'Share options · Cast Selection' }).getByRole('button', { name: /^Download/ }).click();
-  return page.getByRole('dialog', { name: 'Download · Cast Selection' });
+  await page.getByRole('toolbar', { name: 'Project and sharing' }).getByRole('button', { name: /^Share the Cast Shortlist/ }).click();
+  await page.getByRole('dialog', { name: 'Share options · Cast Shortlist' }).getByRole('button', { name: /^Download/ }).click();
+  return page.getByRole('dialog', { name: 'Download · Cast Shortlist' });
 }
 
 test('PDF: the layout is measured, the version renders, and the file downloads with its project, lane and day name', async ({ page }) => {

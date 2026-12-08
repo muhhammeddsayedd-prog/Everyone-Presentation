@@ -171,9 +171,10 @@ test('Presentation mode: + Slide note saves to the slot', async ({ page }) => {
 test('Share: guest choices and comments sit on the cards of the shared presentation; internal notes stay private', async ({ page }) => {
   const model = await studio(page, { series: true }); await page.goto(mode('share')); await openSlot(page, /Father/);
   await expect(page.locator('.se-fb-p', { hasText: 'Like · 2' })).toHaveCount(1);
-  // Actor Two has guest feedback but is not picked for the Selection now, so no card carries it.
+  // Actor Two has guest feedback but is not picked for the Shortlist (stored lane 'selection') now, so no card carries
+  // it. Outside Final a card names the person only, with no Main/Backup (m69d, 27231051).
   await expect(page.locator('.se-fb-n', { hasText: 'Dislike · 2' })).toHaveCount(0);
-  await page.getByRole('button', { name: new RegExp(`^${NAMES[0]}, Main\\. Open actions$`) }).click();
+  await page.getByRole('button', { name: `${NAMES[0]}. Open actions`, exact: true }).click();
   await page.getByRole('toolbar', { name: `Actions for ${NAMES[0]}, Father` }).getByRole('button', { name: 'Guest feedback (1)' }).click();
   const dialog = page.getByRole('dialog', { name: `Guest feedback (1) · ${NAMES[0]}` });
   await expect(dialog).toContainText('Love the energy.'); await expect(dialog).toContainText('2 likes');

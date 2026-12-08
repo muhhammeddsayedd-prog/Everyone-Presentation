@@ -20,7 +20,8 @@ test('the cast picker lists only people who fit the role; everyone else is one c
   await expect(person(picker, 0)).toContainText("Age doesn't match");
   await person(picker, 0).click();
   await page.getByRole('button', { name: 'Place anyway' }).click();
-  await expect(page.getByRole('button', { name: `${NAMES[0]}, Option. Open actions` })).toBeVisible();
+  // Outside Final a card names the person only (m69d, 27231051).
+  await expect(page.getByRole('button', { name: `${NAMES[0]}. Open actions`, exact: true })).toBeVisible();
   const create = model.writes.find(write => write.method === 'POST' && write.path.endsWith('/assignments'));
   expect(create?.body).toMatchObject({ workspace_candidate_id: POOL[0], override_requirements: true });
   // The placed person keeps an editor-only mark, inside their alerts icon.
@@ -33,7 +34,7 @@ test('placing someone who fits needs no confirmation and sends no override', asy
   await page.goto(cast); await openSlot(page, /Kid/);
   await page.getByRole('button', { name: 'Add person to Kid 1' }).click();
   await person(page.getByRole('dialog', { name: 'Add person to Kid 1' }), 2).click();
-  await expect(page.getByRole('button', { name: `${NAMES[2]}, Option. Open actions` })).toBeVisible();
+  await expect(page.getByRole('button', { name: `${NAMES[2]}. Open actions`, exact: true })).toBeVisible();
   const create = model.writes.find(write => write.method === 'POST' && write.path.endsWith('/assignments'));
   expect(create?.body.override_requirements).toBeUndefined();
 });
