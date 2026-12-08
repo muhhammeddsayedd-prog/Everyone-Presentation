@@ -124,7 +124,9 @@ export async function verifySpecsWorkerStartup(environment: Readonly<Record<stri
     if (framesEnabled === 'true' && fileConfiguration) {
       const port = gateway.candidateFiles;
       if (!port || typeof port.getAssetAccess !== 'function' || typeof port.reserveOutput !== 'function' || typeof port.completeOutput !== 'function') { await gateway.close(); throw { code: 'FRAME_RUNTIME_CONFIGURATION_INVALID' }; }
-      frames = { imageId: environment.EPS_FRAME_IMAGE_ID!, assets: createCandidateStageAssets(port, { publishableKey: fileConfiguration.publishableKey }) };
+      // Package J: local Docker runs video_auto from its own image (EPS_FRAME_AUTO_IMAGE_ID); hosted sandboxes run it in the frame image.
+      const autoImageId = environment.EPS_FRAME_AUTO_IMAGE_ID && nativeImageConfigured(environment.EPS_FRAME_AUTO_IMAGE_ID, environment) ? environment.EPS_FRAME_AUTO_IMAGE_ID : undefined;
+      frames = { imageId: environment.EPS_FRAME_IMAGE_ID!, ...(autoImageId ? { autoImageId } : {}), assets: createCandidateStageAssets(port, { publishableKey: fileConfiguration.publishableKey }) };
     }
     let presentation: Omit<PresentationStageOptions, 'signal'> | undefined;
     if (presentationEnabled === 'true' && fileConfiguration) {

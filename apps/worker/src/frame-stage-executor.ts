@@ -3,11 +3,16 @@ import type { JobEvent, JobEventReceipt, JsonObject, StageLease } from '@eps/job
 import { CandidateCallbackError, deliverCandidateCallback } from './candidate-callback.ts';
 import { projectCandidateStageFailure, type CandidateStageAssets, type CandidateStageDiagnostic, type CandidateStageGateway, type CandidateStageScope } from './candidate-stage-executor.ts';
 import { prepareVideoIsolated } from './video-container.ts';
+import { findAutoFramesIsolated } from './video-auto-container.ts';
+import { AUTO_FRAMES } from './video-auto.ts';
 import { VIDEO_LIMITS, VideoPreparationError, type VideoInput } from './video-types.ts';
 
 export interface FrameStageOptions {
   assets: CandidateStageAssets; imageId: string; signal?: AbortSignal; heartbeatMs?: number; gatewayTimeoutMs?: number;
   onDiagnostic?: (value: CandidateStageDiagnostic) => void; prepare?: typeof prepareVideoIsolated;
+  /** Package J: the native image that runs video_auto. Hosted sandboxes run every task in `imageId`; the local Docker
+   * path has one image per task (EPS_FRAME_AUTO_IMAGE_ID). The job's pinned configuration still names `imageId`. */
+  autoImageId?: string; findAuto?: typeof findAutoFramesIsolated;
 }
 export class FrameExecutionError extends Error {
   constructor(readonly code: 'INVALID_STAGE_SCOPE' | 'STAGE_INPUT_INVALID' | 'CALLBACK_UNCONFIRMED' | 'LEASE_STALE' | 'PROCESSING_CANCELLED') {
@@ -45,12 +50,15 @@ export async function executeFrameStage(suppliedLease: StageLease, gateway: Cand
   let input: unknown;
   try { input = await Promise.race([interrupted, Promise.resolve().then(() => { if (bounded.aborted) return interrupted; return gateway.getInput(scope, bounded); })]); }
   catch { return fail(options.signal?.aborted ? 'PROCESSING_CANCELLED' : 'STAGE_INPUT_INVALID'); } finally { bounded.removeEventListener('abort', abort); }
+  // Package J: an auto run (configuration frame-auto.v1) has no timestamps; the native task chooses the frames.
+  const auto = object(input) && object(input.configuration) && input.configuration.implementation_version === AUTO_FRAMES.version;
   if (!object(input) || Object.keys(input).length !== 9 || input.job_id !== lease.job_id || input.attempt_id !== lease.attempt_id || input.stage !== lease.stage || input.input_hash !== lease.input.input_hash
-    || !object(input.configuration) || Object.keys(input.configuration).sort().join(',') !== 'implementation_version,native_image_id' || input.configuration.implementation_version !== 'frame-extraction.v1' || input.configuration.native_image_id !== options.imageId
+    || !object(input.configuration) || Object.keys(input.configuration).sort().join(',') !== 'implementation_version,native_image_id' || input.configuration.implementation_version !== (auto ? AUTO_FRAMES.version : 'frame-extraction.v1') || input.configuration.native_image_id !== options.imageId
     || input.configuration.implementation_version !== lease.input.configuration.implementation_version || input.configuration.native_image_id !== lease.input.configuration.native_image_id || input.candidate_media_id !== lease.input.candidate_media_id || !id(input.candidate_media_id)
-    || !same(input.timestamps_ms, lease.input.timestamps_ms) || !Array.isArray(input.timestamps_ms) || input.timestamps_ms.length < 1 || input.timestamps_ms.length > 10
     || input.source_duration_ms !== lease.input.source_duration_ms || !Number.isSafeInteger(input.source_duration_ms) || Number(input.source_duration_ms) < 1 || Number(input.source_duration_ms) > VIDEO_LIMITS.maximumDurationMs
-    || input.timestamps_ms.some((time, index, values) => !Number.isSafeInteger(time) || Number(time) < 0 || Number(time) >= Number(input.source_duration_ms) || index > 0 && Number(time) <= Number(values[index - 1]))) fail('STAGE_INPUT_INVALID');
+    || (auto ? input.timestamps_ms !== null || lease.input.timestamps_ms !== undefined && lease.input.timestamps_ms !== null
+      : !same(input.timestamps_ms, lease.input.timestamps_ms) || !Array.isArray(input.timestamps_ms) || input.timestamps_ms.length < 1 || input.timestamps_ms.length > 10
+        || input.timestamps_ms.some((time, index, values) => !Number.isSafeInteger(time) || Number(time) < 0 || Number(time) >= Number(input.source_duration_ms) || index > 0 && Number(time) <= Number(values[index - 1])))) fail('STAGE_INPUT_INVALID');
   const source = asset(input.source);
   if (source.asset_id !== lease.input.source_asset_id || source.sha256 !== lease.input.source_sha256 || source.size_bytes !== lease.input.source_size_bytes || source.mime_type !== lease.input.source_mime_type
     || !['video/mp4', 'video/quicktime', 'video/webm', 'video/x-matroska'].includes(source.mime_type)) fail('STAGE_INPUT_INVALID');
@@ -65,7 +73,30 @@ export async function executeFrameStage(suppliedLease: StageLease, gateway: Cand
   beat(); let operation: CandidateStageDiagnostic['operation'] = 'read_source'; let result: JsonObject;
   try {
     if (lease.stage === 'apply_frames') result = { source_asset_id: source.asset_id };
-    else {
+    else if (auto) {
+      const bytes = await options.assets.read(scope, source, signal);
+      if (!(bytes instanceof Uint8Array) || bytes.length !== source.size_bytes || sha(bytes) !== source.sha256) throw new VideoPreparationError('VIDEO_SOURCE_INVALID');
+      if (signal.aborted) fail('PROCESSING_CANCELLED');
+      // Real progress: 0 while the tape is decoded and checked (one native run), then one step per stored frame.
+      const progress = async (done: number, total: number | null) => { await pending; const sent = publish({ event_type: 'progress', result: { progress_completed: done, progress_total: total } }); pending = sent.then(() => undefined, () => undefined); await sent; };
+      await progress(0, null);
+      operation = 'extract_frames';
+      const found = await (options.findAuto ?? findAutoFramesIsolated)({ source_asset_id: source.asset_id, mime_type: source.mime_type as VideoInput['mime_type'], bytes }, { imageId: options.autoImageId ?? options.imageId, signal });
+      if (found.source_asset_id !== source.asset_id || found.source_sha256 !== source.sha256 || found.duration_ms !== input.source_duration_ms || found.frames.length > AUTO_FRAMES.maximum
+        || found.frames.some(frame => frame.timestamp_ms >= Number(input.source_duration_ms) || frame.width !== found.display_geometry.width || frame.height !== found.display_geometry.height || sha(frame.bytes) !== frame.sha256)) fail('STAGE_INPUT_INVALID');
+      if (signal.aborted) fail('PROCESSING_CANCELLED');
+      const total = 1 + found.frames.length; await progress(1, total);
+      const frames: JsonObject[] = [];
+      for (const frame of found.frames) {
+        if (signal.aborted) fail('PROCESSING_CANCELLED');
+        operation = 'write_frame'; const output = asset(await options.assets.write(scope, { purpose: 'candidate_frame', output_key: `frame_${frames.length}`, source_asset_id: source.asset_id, mime_type: 'image/jpeg', sha256: frame.sha256, bytes: frame.bytes, timestamp_ms: frame.timestamp_ms, width: frame.width, height: frame.height, duration_ms: null }, signal));
+        if (output.sha256 !== frame.sha256 || output.size_bytes !== frame.bytes.length || output.mime_type !== 'image/jpeg') fail('STAGE_INPUT_INVALID');
+        frames.push({ ...output, source_asset_id: source.asset_id, timestamp_ms: frame.timestamp_ms, width: frame.width, height: frame.height, quality_flags: [] });
+        await progress(1 + frames.length, total);
+      }
+      result = { source_asset_id: source.asset_id, source_sha256: source.sha256, frames, considered_count: found.considered, face_count: found.with_face, warnings: found.warnings,
+        implementation_version: AUTO_FRAMES.version, native_image_id: options.imageId, ffmpeg_version: found.ffmpeg_version, display_geometry: found.display_geometry as unknown as JsonObject };
+    } else {
       const bytes = await options.assets.read(scope, source, signal);
       if (!(bytes instanceof Uint8Array) || bytes.length !== source.size_bytes || sha(bytes) !== source.sha256) throw new VideoPreparationError('VIDEO_SOURCE_INVALID');
       if (signal.aborted) fail('PROCESSING_CANCELLED');
@@ -98,8 +129,8 @@ export async function executeFrameStage(suppliedLease: StageLease, gateway: Cand
     try { options.onDiagnostic?.({ job_id: lease.job_id, attempt_id: lease.attempt_id, stage: lease.stage, input_hash: String(lease.input.input_hash), operation, ...projectCandidateStageFailure(error) }); } catch { /* Observer cannot change outcome. */ }
     const unreadable = error instanceof VideoPreparationError && ['VIDEO_UNREADABLE', 'VIDEO_TYPE_UNSUPPORTED', 'VIDEO_DECODE_FAILED'].includes(error.code);
     const retryable = error instanceof VideoPreparationError && ['VIDEO_ASSET_TRANSFER_FAILED', 'VIDEO_PREPARATION_BUSY'].includes(error.code) && error.retryable;
-    return { already_completed: false as const, receipt: await publish({ event_type: 'failed', error: { code: unreadable ? 'SOURCE_UNREADABLE' : retryable ? 'DEPENDENCY_UNAVAILABLE' : 'PROCESSING_FAILED', message: 'Chosen-frame extraction could not complete. Existing material was preserved.', details: {}, retryable } }) };
+    return { already_completed: false as const, receipt: await publish({ event_type: 'failed', error: { code: unreadable ? 'SOURCE_UNREADABLE' : retryable ? 'DEPENDENCY_UNAVAILABLE' : 'PROCESSING_FAILED', message: auto ? 'Finding frames in this tape could not complete. Existing frames were kept.' : 'Chosen-frame extraction could not complete. Existing material was preserved.', details: {}, retryable } }) };
   }
   await stop(); if (signal.aborted) return fail('PROCESSING_CANCELLED');
-  return { already_completed: false as const, receipt: await publish({ event_type: 'succeeded', result_schema: lease.stage === 'extract_frames' ? 'frame-extraction-stage.v1' : 'frame-application.v1', result }) };
+  return { already_completed: false as const, receipt: await publish({ event_type: 'succeeded', result_schema: lease.stage === 'extract_frames' ? (auto ? 'frame-auto-stage.v1' : 'frame-extraction-stage.v1') : 'frame-application.v1', result }) };
 }

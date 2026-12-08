@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { nativePrivilegeArguments, nativeBoundaryProofMatches } from './native-identity.mjs';
 import { nativeTaskProcessLimit, nativeTaskFileSizeLimit, readBoundedNativeOutput } from './native-task-limits.mjs';
 const ROOT = '/eps-work'; const TMP_BYTES = 384 * 1024 ** 2; const WORK_BYTES = 512 * 1024 ** 2;
-const limits = { document: [28, 24, 30], video: [342, 64, 190], pdf_raster: [28, 64, 190], portrait_subject: [88, 1, 120], review_fit: [8, 4, 90], presentation_render: [192, 96, 120], presentation_validate: [280, 4, 190], presentation_export_render: [192, 96, 120], presentation_export_validate: [280, 4, 190] };
+const limits = { document: [28, 24, 30], video: [342, 64, 190], video_auto: [342, 48, 190], pdf_raster: [28, 64, 190], portrait_subject: [88, 1, 120], review_fit: [8, 4, 90], presentation_render: [192, 96, 120], presentation_validate: [280, 4, 190], presentation_export_render: [192, 96, 120], presentation_export_validate: [280, 4, 190] };
 const command = (file, args) => { const result = spawnSync(file, args, { env: { PATH: '', LANG: 'C', LC_ALL: 'C' }, shell: false, stdio: 'ignore', timeout: 10_000 }); if (result.status !== 0) throw new Error('isolation'); };
 async function scratch() {
   for (const [directory, size] of [[ROOT, WORK_BYTES], ['/tmp', TMP_BYTES]]) {

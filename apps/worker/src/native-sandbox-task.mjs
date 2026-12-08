@@ -10,6 +10,7 @@ try {
     || Object.keys(process.env).sort().join(',') !== 'HOME,LANG,LC_ALL,NODE_ENV,PATH,PLAYWRIGHT_BROWSERS_PATH,TMPDIR') throw new Error('isolation');
   if (task === 'document') await import('./prepare-process.mjs');
   else if (task === 'video') await import('./video-process.mjs');
+  else if (task === 'video_auto') await import('./video-auto-process.mjs');
   else if (task === 'pdf_raster') await import('./pdf-raster-process.mjs');
   else if (task === 'portrait_subject') await import('./portrait-subject-process.mjs');
   else {
