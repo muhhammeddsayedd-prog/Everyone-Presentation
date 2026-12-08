@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useId, useState, type SyntheticEvent } from 'react';
 import type { InvitationLink, MemberRole, ProjectInvitation, ProjectMember, ProjectMembers as Members } from '../../../../packages/domain/src/members-types';
 import { api, ApiError, errorMessage, mutation } from '../api';
 import { Loading } from '../Feedback';
@@ -8,7 +8,8 @@ import { Icon } from '../Icon';
 import { useConfirm } from '../ui/Confirm';
 import { useToast } from '../ui/Toast';
 import type { InviteScopes } from '../../../../packages/domain/src/access-scopes';
-import { InviteForm, InviteLinkRow } from './InviteForm';
+import { InviteLinkRow } from './InviteForm';
+import { InviteModal } from './InviteModal';
 import { ScopeAccess } from './ScopeAccess';
 import { DURATIONS, ROLE_LABEL, accessEnd, formatDay, formatWhen, type Duration } from './member-format';
 
@@ -17,9 +18,9 @@ const encode = encodeURIComponent;
 /** The project's people: Team/Guest, role, when access ends, who invited them and last activity, plus pending
  * invitations. Managers change roles; the inviter or a manager changes the end date, removes access, withdraws or
  * renews an invitation. Mounted in Project settings, on the project page, and (at merge) in the Share popup. */
-/** `startInviting` opens the invite form as soon as the list shows the caller may invite (the Projects action bar's
- * Invite people). */
-export function ProjectMembers({ projectId, compact = false, startInviting = false }: { projectId: string; compact?: boolean; startInviting?: boolean }) {
+/** Invite people opens the invite modal (package L). `manageOnly` is the modal's own Manage access view: the full list
+ * without its Invite button. */
+export function ProjectMembers({ projectId, compact = false, manageOnly = false }: { projectId: string; compact?: boolean; manageOnly?: boolean }) {
   const ids = useId();
   const [data, setData] = useState<Members | null>(null);
   const [error, setError] = useState('');
@@ -30,8 +31,6 @@ export function ProjectMembers({ projectId, compact = false, startInviting = fal
   const [busy, setBusy] = useState<string | null>(null);
   const [renewed, setRenewed] = useState<InvitationLink | null>(null);
   const confirm = useConfirm(); const toast = useToast();
-  const autoInvited = useRef(false);
-  useEffect(() => { if (startInviting && data?.can_manage && !autoInvited.current) { autoInvited.current = true; setInviting(true); } }, [startInviting, data?.can_manage]);
   const reload = useCallback(() => setRefresh(value => value + 1), []);
   useEffect(() => {
     let current = true;
@@ -64,16 +63,16 @@ export function ProjectMembers({ projectId, compact = false, startInviting = fal
     finally { setBusy(null); }
   }
 
-  if (absent) return startInviting ? <p className="members-unavailable">People can't be invited to this project yet.</p> : null;
+  if (absent) return null;
   if (!data) return <section className="members-panel paper-surface" aria-labelledby={`${ids}-title`}><h2 id={`${ids}-title`} className="members-title">Members</h2>
     {error ? <p className="members-unavailable" role="alert">{error} <button type="button" className="button button-small" onClick={reload}>Try again</button></p> : <Loading label="Loading members…" />}</section>;
-  return <section className={`members-panel paper-surface${compact ? ' members-compact' : ''}`} aria-labelledby={`${ids}-title`} data-members-panel="">
+  return <section className={`members-panel${manageOnly ? '' : ' paper-surface'}${compact ? ' members-compact' : ''}`} aria-labelledby={`${ids}-title`} data-members-panel="">
     <header className="members-head">
       <div><h2 id={`${ids}-title`} className="members-title">Members<span className="brand-stop" aria-hidden="true">.</span></h2>
         <p className="small muted">{data.members.length} {data.members.length === 1 ? 'person has' : 'people have'} access{data.invitations.length ? ` · ${data.invitations.length} invited` : ''}</p></div>
-      {data.can_manage && !inviting && <button type="button" className="button button-primary button-small" onClick={() => { setInviting(true); setRenewed(null); }}><Icon name="plus" />Invite people</button>}
+      {data.can_manage && !manageOnly && <button type="button" className="button button-primary button-small" onClick={() => { setInviting(true); setRenewed(null); }}><Icon name="plus" />Invite people</button>}
     </header>
-    {inviting && <InviteForm projectId={projectId} onInvited={reload} onClose={() => setInviting(false)} />}
+    {inviting && <InviteModal projectId={projectId} onChanged={reload} onClose={() => { setInviting(false); reload(); }} />}
     {renewed && <section className="invite-results" aria-label="New invite link"><p className="small muted"><Icon name="lock" />New link for {renewed.invitation.email}. The old link no longer works. Copy it now: it is not shown again.</p>
       <ul className="invite-link-list"><InviteLinkRow email={renewed.invitation.email} link={renewed} /></ul>
       <button type="button" className="button button-small" onClick={() => setRenewed(null)}>Done</button></section>}
@@ -97,13 +96,13 @@ export function ProjectMembers({ projectId, compact = false, startInviting = fal
             <button type="button" className="icon-button icon-button-small" aria-label={`Withdraw the invitation to ${invitation.email}`} disabled={busy === invitation.id} onClick={() => void revokeInvitation(invitation)}><Icon name="close" /></button>
           </div></li>)}
       </ul></>}
-    {data.can_manage && <BeyondWorkspace projectId={projectId} />}
+    {data.can_manage && <BeyondWorkspace projectId={projectId} manageOnly={manageOnly} />}
   </section>;
 }
 
 /** Access granted above or beside this workspace (m69g): its folder, and presentations shared one by one. Each list
  * loads when opened. Absent before m69g or when nothing can be managed here. */
-function BeyondWorkspace({ projectId }: { projectId: string }) {
+function BeyondWorkspace({ projectId, manageOnly }: { projectId: string; manageOnly: boolean }) {
   const [scopes, setScopes] = useState<InviteScopes | null>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   useEffect(() => {
@@ -119,9 +118,9 @@ function BeyondWorkspace({ projectId }: { projectId: string }) {
   return <div className="members-beyond">
     <h3 className="members-subtitle">Access beyond this workspace</h3>
     {folder && <details className="members-scope" onToggle={toggle(`f:${folder.id}`)}><summary><Icon name="layers" />Folder <span dir="auto">{folder.name}</span></summary>
-      {open[`f:${folder.id}`] && <ScopeAccess type="folder" id={folder.id} name={folder.name} bare />}</details>}
+      {open[`f:${folder.id}`] && <ScopeAccess type="folder" id={folder.id} name={folder.name} bare manageOnly={manageOnly} />}</details>}
     {presentations.map(item => <details key={item.id} className="members-scope" onToggle={toggle(`p:${item.id}`)}><summary><Icon name="slides" /><span dir="auto">{item.title}</span></summary>
-      {open[`p:${item.id}`] && <ScopeAccess type="presentation" id={item.id} name={item.title} bare />}</details>)}
+      {open[`p:${item.id}`] && <ScopeAccess type="presentation" id={item.id} name={item.title} bare manageOnly={manageOnly} />}</details>)}
   </div>;
 }
 

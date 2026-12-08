@@ -1,0 +1,197 @@
+/* Invite modal (work package L). Built on package H's ResponsiveModal, so it is unlayered like responsive.css and
+   loaded right after it. Rules:
+   - The modal never scrolls: at most 640px wide (md) and 80% of the window high. The body is a flex column; only the
+     chip field, the new links and the people lists scroll inside it, and they shrink first when the window is short.
+   - Under 600px (H's phone breakpoint) it is H's full-screen sheet and the Invite button lives in the sticky footer.
+   - Motion is transform and opacity only, and none under reduced motion. Colours are theme tokens (dark and light). */
+
+.rsp-modal.invite-modal { max-height: min(80dvh, 100%); }
+.invite-modal .rsp-modal-titles h2 { font-size: clamp(22px, 2vw, 28px); font-weight: var(--weight-medium, 500); letter-spacing: -.03em; line-height: 1.1; }
+.invite-modal .rsp-modal-titles h2::after { content: "."; color: var(--color-accent); }
+.invite-modal .rsp-modal-body { display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+.invite-modal .rsp-modal-body > * { flex: none; animation: invite-rise var(--duration-slow, 320ms) var(--ease-enter, ease-out) both; }
+.invite-modal .rsp-modal-body > :nth-child(2) { animation-delay: 40ms; }
+.invite-modal .rsp-modal-body > :nth-child(3) { animation-delay: 80ms; }
+.invite-modal .rsp-modal-body > :nth-child(n + 4) { animation-delay: 120ms; }
+/* The footer carries the phone's sticky Invite only. */
+.rsp-modal.invite-modal .rsp-modal-foot { display: none; }
+
+/* Invite to: Folder › Workspace › Presentation ------------------------------------------------------------------ */
+.invite-to { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 10px; }
+.invite-to-label { font-size: 12px; font-weight: var(--weight-medium, 500); letter-spacing: .06em; text-transform: uppercase; color: var(--color-text-label); }
+/* One row: crumbs shrink (names ellipsize) before they would wrap; the chosen one shrinks last. */
+.invite-crumbs { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; min-width: 0; }
+.invite-crumb-sep { width: 14px; height: 14px; flex: none; color: var(--color-text-muted); }
+.invite-crumb { position: relative; flex: 0 1 auto; display: inline-flex; align-items: center; gap: 7px; min-width: 44px; max-width: 240px; min-height: 34px; padding: 0 13px 0 11px;
+  border: 1px solid var(--color-border); border-radius: var(--ui-radius-pill, 999px); background: var(--color-surface-2); color: var(--color-text-secondary); font-size: 14px;
+  cursor: pointer; transition: border-color var(--duration-fast, 120ms) var(--ease-standard, ease), background-color var(--duration-fast, 120ms) var(--ease-standard, ease), color var(--duration-fast, 120ms) var(--ease-standard, ease); }
+.invite-crumb svg { width: 15px; height: 15px; flex: none; }
+.invite-crumb input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
+.invite-crumb-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; }
+.invite-crumb:hover:not([data-locked]) { border-color: var(--color-border-strong); color: var(--color-text-primary); }
+.invite-crumb:has(input:focus-visible) { box-shadow: var(--focus-ring); }
+/* Access flows down: the chosen scope is lit, the scopes it covers carry the accent quietly. */
+.invite-crumb[data-current] { flex-shrink: .2; border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-text-primary); }
+.invite-crumb[data-current] svg { color: var(--color-accent); }
+.invite-crumb[data-covered] { border-color: color-mix(in srgb, var(--color-accent) 35%, var(--color-border)); color: var(--color-text-primary); }
+.invite-crumb[data-covered] svg { color: var(--color-accent); }
+.invite-crumb[data-locked] { cursor: default; }
+.invite-crumb[data-locked]:not([data-current]):not([data-covered]) { background: transparent; color: var(--color-text-muted); }
+.invite-crumb-pick { flex: 0 1 auto; min-width: 72px; }
+.invite-crumb-pick select { width: 100%; min-height: 34px; max-width: 200px; padding: 0 30px 0 12px; border: 1px solid var(--color-border); border-radius: var(--ui-radius-pill, 999px);
+  background-color: transparent; color: var(--color-text-primary); font: inherit; font-size: 13px; cursor: pointer; }
+.invite-scope-hint { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: var(--color-text-muted); }
+.invite-scope-hint svg { width: 14px; height: 14px; flex: none; color: var(--color-accent); }
+
+/* The invite row: chips · role · Invite -------------------------------------------------------------------------- */
+.invite-compose { display: grid; gap: 10px; }
+.invite-row { display: flex; align-items: flex-start; gap: 8px; }
+.invite-chipfield { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 46px; max-height: 96px; overflow-y: auto; overscroll-behavior: contain;
+  padding: 6px 8px; border: 1px solid var(--color-border-strong); border-radius: 14px; background: var(--color-surface-2); cursor: text;
+  transition: border-color var(--duration-fast, 120ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 120ms) var(--ease-standard, ease); }
+.invite-chipfield:focus-within { border-color: var(--color-accent); box-shadow: var(--glow-ring); }
+.invite-chipfield[data-invalid] { border-color: var(--color-danger); }
+.invite-chipfield input { flex: 1 1 140px; min-width: 120px; height: 32px; padding: 0 6px; border: 0; background: transparent; color: var(--color-text-primary); font: inherit; font-size: 14px; outline: none; }
+.invite-chipfield input:focus, .invite-chipfield input:focus-visible { border: 0; outline: none; box-shadow: none; }
+.invite-chipfield input::placeholder { color: var(--color-text-muted); }
+/* The chips and the text box share the field's flex lines (the list box itself does not lay out). Text typed but not
+   yet turned into a chip stays in the box: it is counted and sent as it is, so leaving the field changes nothing. */
+.invite-chip-list { display: contents; margin: 0; padding: 0; list-style: none; }
+.invite-chip { display: inline-flex; align-items: center; gap: 2px; min-width: 0; max-width: 100%; height: 30px; padding: 0 3px 0 11px; border: 1px solid var(--color-border-strong);
+  border-radius: var(--ui-radius-pill, 999px); background: var(--color-surface-3); color: var(--color-text-primary); font-size: 13px;
+  animation: invite-chip-in var(--duration-base, 200ms) var(--ease-enter, ease-out) both; }
+.invite-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; }
+.invite-chip button { display: grid; place-items: center; width: 24px; height: 24px; flex: none; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--color-text-muted); cursor: pointer; }
+.invite-chip button:hover:not(:disabled) { background: var(--color-surface-2); color: var(--color-text-primary); }
+.invite-chip button:focus-visible { box-shadow: var(--focus-ring); outline: none; }
+.invite-chip button svg { width: 12px; height: 12px; }
+.invite-chip[data-invalid] { border-color: var(--color-danger); background: var(--color-danger-soft); color: var(--color-danger); }
+.invite-role select { min-height: 46px; padding: 0 34px 0 14px; border: 1px solid var(--color-border-strong); border-radius: 14px; background-color: var(--color-surface-2);
+  color: var(--color-text-primary); font: inherit; font-size: 14px; cursor: pointer; }
+.invite-role select:hover:not(:disabled) { border-color: var(--color-text-secondary); }
+.invite-role-small select { min-height: 32px; padding: 0 28px 0 12px; border-color: var(--color-border); border-radius: var(--ui-radius-pill, 999px); background-color: transparent; font-size: 13px; }
+.invite-role-fixed { display: inline-flex; align-items: center; gap: 6px; min-height: 46px; padding: 0 14px; border-radius: 14px; background: var(--color-surface-2); color: var(--color-text-secondary); font-size: 14px; text-wrap: nowrap; }
+.invite-role-fixed svg { width: 15px; height: 15px; }
+.invite-row-submit { min-height: 46px; padding-inline: 22px; text-wrap: nowrap; }
+.invite-hint { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--color-text-muted); }
+
+/* Access ends · Add a message -------------------------------------------------------------------------------------- */
+.invite-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.invite-meta-field { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 2px 0 12px; border: 1px solid var(--color-border); border-radius: var(--ui-radius-pill, 999px);
+  color: var(--color-text-secondary); font-size: 13px; }
+.invite-meta-field:focus-within { box-shadow: var(--focus-ring); }
+.invite-meta-field svg { width: 14px; height: 14px; }
+.invite-meta-field select { min-height: 30px; padding: 0 28px 0 4px; border: 0; background-color: transparent; color: var(--color-text-primary); font: inherit; cursor: pointer; outline: none; }
+.invite-meta-date { min-height: 32px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--ui-radius-pill, 999px); background: transparent; color: var(--color-text-primary); font: inherit; font-size: 13px; }
+.invite-meta-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin-left: auto; padding: 0 12px; border: 0; border-radius: var(--ui-radius-pill, 999px);
+  background: transparent; color: var(--color-accent-text); font: inherit; font-size: 13px; cursor: pointer; }
+.invite-meta-toggle:hover { background: var(--color-accent-soft); }
+.invite-meta-toggle:focus-visible { box-shadow: var(--focus-ring); outline: none; }
+.invite-meta-toggle svg { width: 14px; height: 14px; }
+.invite-message-field:not([hidden]) { animation: invite-rise var(--duration-base, 200ms) var(--ease-enter, ease-out) both; }
+.invite-message-field textarea { display: block; width: 100%; min-height: 64px; padding: 10px 12px; border: 1px solid var(--color-border-strong); border-radius: 14px; background: var(--color-surface-2);
+  color: var(--color-text-primary); font: inherit; font-size: 14px; resize: none; }
+.invite-message-field textarea:focus { border-color: var(--color-accent); box-shadow: var(--glow-ring); outline: none; }
+
+/* New copy-once links (they shrink and scroll before anything else moves) ------------------------------------------- */
+.invite-modal .rsp-modal-body > .invite-results { flex: 0 1 auto; min-height: 96px; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; overflow: hidden;
+  border: 1px solid var(--color-accent-ring); border-radius: 18px; background: var(--color-accent-soft); }
+.invite-results-head { display: grid; gap: 2px; }
+.invite-results-head h3 { margin: 0; font-size: 14px; font-weight: var(--weight-medium, 500); }
+.invite-results-head p { margin: 0; }
+.invite-modal .invite-results .invite-link-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; gap: 12px; }
+
+/* People with access: five, then +N more ----------------------------------------------------------------------------- */
+/* Its list shrinks (and scrolls) down to one row; the heading and +N more always stay. A list's content would count
+   all its rows as the section's minimum, so the minimum is spelled out. */
+.invite-modal .rsp-modal-body > .invite-people { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid var(--color-border); }
+.invite-modal .rsp-modal-body > .invite-people:has(.invite-people-list) { min-height: 114px; }
+.invite-modal .rsp-modal-body > .invite-people:has(.invite-more) { min-height: 158px; }
+.invite-people-head { flex: none; display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.invite-people-head h3 { margin: 0; font-size: 12px; font-weight: var(--weight-medium, 500); letter-spacing: .06em; text-transform: uppercase; color: var(--color-text-label); }
+.invite-people-count { display: inline-grid; place-items: center; min-width: 22px; height: 20px; padding: 0 6px; border-radius: var(--ui-radius-pill, 999px); background: var(--color-surface-3);
+  color: var(--color-text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.invite-manage-open { margin-left: auto; }
+.invite-people-list { flex: 0 1 auto; min-height: 52px; display: grid; gap: 2px; align-content: start; margin: 0; padding: 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; }
+/* A soft bottom edge says "more below" when the list scrolls (the last row's padding takes most of it). */
+.invite-people-list { -webkit-mask-image: linear-gradient(to bottom, currentColor calc(100% - 14px), transparent); mask-image: linear-gradient(to bottom, currentColor calc(100% - 14px), transparent); }
+.invite-person { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 50px; padding: 6px 8px; border-radius: 12px;
+  transition: background-color var(--duration-fast, 120ms) var(--ease-standard, ease); animation: invite-rise var(--duration-slow, 320ms) var(--ease-enter, ease-out) both; }
+.invite-person:nth-child(2) { animation-delay: 30ms; } .invite-person:nth-child(3) { animation-delay: 60ms; }
+.invite-person:nth-child(4) { animation-delay: 90ms; } .invite-person:nth-child(5) { animation-delay: 120ms; }
+.invite-person:hover { background: var(--color-surface-2); }
+.invite-person[aria-busy="true"] { opacity: .6; }
+.invite-person[data-expired] .invite-person-main { opacity: .62; }
+.invite-avatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--color-surface-3); color: var(--color-accent); font-size: 12px; font-weight: var(--weight-medium, 500); }
+.invite-avatar svg { width: 16px; height: 16px; }
+.invite-person[data-pending] .invite-avatar { background: transparent; border: 1px dashed var(--color-border-strong); color: var(--color-text-muted); }
+.invite-person-main { display: grid; min-width: 0; }
+.invite-person-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 14px; font-weight: var(--weight-medium, 500); }
+.invite-person-name > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; }
+.invite-person-name .badge { flex: none; }
+.invite-person-detail { overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; font-size: 12.5px; color: var(--color-text-muted); }
+.invite-person-role { padding-right: 6px; font-size: 13px; color: var(--color-text-secondary); }
+.invite-person-skeleton { min-height: 50px; background: var(--color-surface-2); animation: invite-pulse 1.2s ease-in-out infinite alternate; }
+.invite-people-empty { margin: 0; font-size: 13px; color: var(--color-text-muted); }
+.invite-more { flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px 0 6px; border: 1px dashed var(--color-border-strong);
+  border-radius: var(--ui-radius-pill, 999px); background: transparent; color: var(--color-text-primary); font: inherit; font-size: 13px; font-weight: var(--weight-medium, 500); cursor: pointer;
+  transition: border-color var(--duration-fast, 120ms) var(--ease-standard, ease), color var(--duration-fast, 120ms) var(--ease-standard, ease); }
+.invite-more:hover { border-color: var(--color-accent); color: var(--color-accent-text); }
+.invite-more:focus-visible { box-shadow: var(--focus-ring); outline: none; }
+.invite-more svg { width: 14px; height: 14px; }
+.invite-more-faces { display: inline-flex; }
+.invite-more-faces span { display: grid; place-items: center; width: 24px; height: 24px; margin-left: -8px; border: 2px solid var(--color-surface-1); border-radius: 50%;
+  background: var(--color-surface-3); color: var(--color-accent); font-size: 10px; }
+.invite-more-faces span:first-child { margin-left: 0; }
+
+/* Manage access: the full list, the only thing that scrolls --------------------------------------------------------- */
+.invite-modal .rsp-modal-body > .invite-manage { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* The reused members panels drop their paper card and take the dialog's surface; the dialog title already names them. */
+.invite-manage .members-panel { margin-top: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--color-text-primary); }
+.invite-manage .members-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); text-wrap: nowrap; }
+.invite-manage .members-head p { margin: 0; color: var(--color-text-muted); }
+.invite-manage .members-subtitle { color: var(--color-text-label); font-size: 12px; letter-spacing: .06em; }
+.invite-manage .member-row { padding: 10px 8px; border-bottom-color: var(--color-border); border-radius: 12px; }
+.invite-manage .member-row:hover { background: var(--color-surface-2); }
+.invite-manage .member-avatar { width: 36px; height: 36px; background: var(--color-surface-3); color: var(--color-accent); }
+.invite-manage .member-avatar-pending { background: transparent; border: 1px dashed var(--color-border-strong); color: var(--color-text-muted); }
+.invite-manage .member-main p { color: var(--color-text-muted); }
+.invite-manage :is(.member-end, .member-remove, .member-role-label) { color: var(--color-text-secondary); }
+.invite-manage .member-role select:hover:not(:disabled) { border-color: var(--color-text-secondary); }
+.invite-manage .members-scope { border-color: var(--color-border); }
+
+@media (width < 600px) {
+  .rsp-modal.invite-modal { max-height: none; }
+  .rsp-modal.invite-modal .rsp-modal-foot { display: flex; }
+  .invite-row-submit { display: none; }
+  .invite-chipfield, .invite-role select, .invite-role-fixed { min-height: var(--touch-target, 44px); }
+  /* One swipeable strip of crumbs instead of several wrapped rows. */
+  .invite-crumbs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .invite-crumbs::-webkit-scrollbar { display: none; }
+  .invite-crumb { flex: none; min-height: 36px; max-width: 70vw; }
+  .invite-crumb-pick { flex: none; }
+  /* "Access ends" stays the accessible name; the clock and the choice carry it on screen so the row fits one line. */
+  .invite-meta-field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); text-wrap: nowrap; }
+  .invite-chipfield { max-height: 80px; }
+  .invite-modal .rsp-modal-body { gap: 14px; }
+  .invite-more, .invite-meta-toggle, .invite-meta-field { min-height: 40px; }
+}
+
+/* Short windows (a laptop at 720px): tighter rhythm so the lists keep their room. */
+@media (width >= 600px) and (height < 800px) {
+  .invite-modal .rsp-modal-head { padding-top: 16px; padding-bottom: 8px; }
+  .invite-modal .rsp-modal-body { gap: 12px; padding-bottom: 16px; }
+  .invite-modal .rsp-modal-body > .invite-people { padding-top: 10px; }
+  .invite-compose { gap: 8px; }
+  .invite-chipfield { max-height: 80px; }
+}
+
+/* Pieces settle down into place: a downward start would push past the body's bottom edge for a moment and flash a
+   scrollbar, an upward one never does. */
+@keyframes invite-rise { from { opacity: 0; transform: translateY(-5px); } }
+@keyframes invite-chip-in { from { opacity: 0; transform: scale(.92); } }
+@keyframes invite-pulse { from { opacity: .45; } to { opacity: .9; } }
+@media (prefers-reduced-motion: reduce) {
+  .invite-modal .rsp-modal-body > *, .invite-chip, .invite-person, .invite-message-field:not([hidden]), .invite-person-skeleton { animation: none; }
+  .invite-crumb, .invite-chipfield, .invite-person, .invite-more { transition: none; }
+}

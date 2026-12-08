@@ -59,6 +59,7 @@
 @import './styles/availability-shortcuts.css';
 /* Responsive foundation (package H): breakpoint tokens, ResponsiveModal, Floating, ActionBar, phone nav drawer. */
 @import './styles/responsive.css';
+@import './styles/invite-modal.css';
 @import './styles/add-to-role.css';
 /* Light theme component adjustments: last, so they win (every rule is scoped to :root[data-theme="light"]). */
 @import './styles/theme-light.css';

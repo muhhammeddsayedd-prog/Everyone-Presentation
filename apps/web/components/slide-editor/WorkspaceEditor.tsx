@@ -15,7 +15,7 @@ import { Modal } from '../ui/Overlay';
 import { api } from '../api';
 import type { PresentationVersion } from '../../../../packages/domain/src/presentation-types';
 import { DownloadDialog } from './DownloadDialog';
-import { ProjectMembers } from '../members/ProjectMembers';
+import { InviteModal } from '../members/InviteModal';
 import { WorkspaceCandidatesView } from '../WorkspaceCandidatesView';
 import { LANE_HINT, LANE_LABEL, LANE_TITLE, LANES, laneSeries, type Lane } from '../workspace/lanes';
 import { useWorkspaceDraft } from '../workspace/WorkspaceDraftProvider';
@@ -236,10 +236,7 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
         {current && <FeedbackBadges layer={layer} feedback={current} />}
       </>} />
     {addingRole && <AddRole workspaceId={workspaceId} onClose={() => setAddingRole(false)} />}
-    {members && <Modal title="People in this project" description="Invite team members or guests to build this project with you. Only you or a project manager can change how long their access lasts." onClose={() => setMembers(false)}
-      footer={<button type="button" className="button button-primary" onClick={() => setMembers(false)}>Done</button>}>
-      <ProjectMembers projectId={project.id} />
-    </Modal>}
+    {members && <InviteModal projectId={project.id} onClose={() => setMembers(false)} />}
     {downloading && <DownloadDialog scope={`${workspaceId}:${lane}`} seriesId={series?.id ?? null} title={LANE_TITLE[lane]} onClose={() => setDownloading(false)} onDownloaded={() => { setDownloads(value => value + 1); draft?.refresh(); }}
       ensureSeries={async () => { let id: string | null = null; const ok = await commands.run({ label: 'Prepare download', done: 'Ready to package.',
         run: async send => { id = (await ensureLaneSeries(send, workspaceId, lane, null)).id; } }); if (ok) draft?.refresh(); return id; }} />}

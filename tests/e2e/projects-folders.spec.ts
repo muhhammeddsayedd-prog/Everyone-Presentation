@@ -331,20 +331,20 @@ test('reduced motion keeps every state without tilt or pulses', async ({ page })
   await expect(page.locator('.pf-pulse')).toHaveCount(0);
 });
 
-test('right-click Invite people opens the project members popup with the invite form ready', async ({ page }) => {
+test('right-click Invite people opens the invite modal with the email field ready', async ({ page }) => {
   const state = await fixture(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/projects');
   await folder(page, 'Synthetic Autumn Film').click({ button: 'right' });
   await page.getByRole('toolbar', { name: 'Synthetic Autumn Film' }).getByRole('button', { name: 'Invite people' }).click();
-  const dialog = page.getByRole('dialog', { name: 'People in Synthetic Autumn Film' });
+  const dialog = page.getByRole('dialog', { name: 'Invite people' });
   await expect(dialog.getByText('Synthetic Producer (you)')).toBeVisible();
-  await expect(dialog.getByRole('heading', { name: 'Invite people' })).toBeVisible();
+  await expect(dialog.getByLabel('Email addresses')).toBeFocused();
   await dialog.getByLabel('Email addresses').fill('guest@example.invalid');
-  await dialog.getByRole('button', { name: 'Create invite link' }).click();
+  await dialog.getByRole('button', { name: 'Invite', exact: true }).click();
   await expect(dialog.locator('[data-invite-email="guest@example.invalid"]')).toBeVisible();
   expect(state.writes.find(item => item.path === `/api/v1/projects/${ids.autumn}/invitations`)?.body).toMatchObject({ email: 'guest@example.invalid' });
-  await dialog.getByRole('button', { name: 'Done' }).last().click();
+  await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(dialog).toHaveCount(0);
   expect(state.errors).toEqual([]);
 });

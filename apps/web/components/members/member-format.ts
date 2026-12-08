@@ -46,6 +46,18 @@ export function splitEmails(value: string): string[] {
 }
 export const looksLikeEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(value);
 
+/** Most addresses one invite sends (each gets its own link). */
+export const MAX_INVITES = 20;
+/** The chip field's typing: everything before the last separator becomes chips, the rest stays in the box.
+ * `final` (Enter, blur, paste) turns the whole text into chips. Chips stay unique and in typing order. */
+export function takeEmails(chips: string[], text: string, final = false): { chips: string[]; rest: string } {
+  const cut = final ? text.length : Math.max(text.lastIndexOf(','), text.lastIndexOf(';'), text.search(/\s(?=\S*$)/u));
+  if (cut < 0) return { chips, rest: text };
+  const added = splitEmails(text.slice(0, cut)).filter(item => !chips.includes(item));
+  return { chips: added.length ? [...chips, ...added] : chips, rest: final ? '' : text.slice(cut + 1).trimStart() };
+}
+export const initialsOf = (name: string) => name.split(/\s+/u).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?';
+
 /** Copy text to the clipboard; false when the browser refuses (the link stays selectable on screen). */
 export async function copyText(value: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(value); return true; } catch { return false; }
