@@ -15,7 +15,7 @@ let unique = 0;
 function candidate(timestamp_ms: number, patch: Partial<AutoCandidate> & { faceScore?: number; faceSharpness?: number; hash?: string } = {}): AutoCandidate {
   const { faceScore = 940, faceSharpness = 800, hash, ...rest } = patch; unique++;
   return { timestamp_ms, sha256: unique.toString(16).padStart(64, '0'), width: 853, height: 480, size_bytes: 40_000,
-    quality: { luminance: 120, contrast: 40, sharpness: 30, difference_hash: hash ?? (unique * 0x9e3779b97f4a7c15 % 2 ** 52).toString(16).padStart(16, '0').slice(-16) },
+    quality: { luminance: 120, contrast: 40, sharpness: 30, difference_hash: hash ?? (Math.imul(unique, 2654435761) >>> 0).toString(16).padStart(8, '0').repeat(2) },
     quality_flags: [], sharpness: { frame: 300, face: faceSharpness }, face: { box: [400, 150, 90, 200], score: faceScore, faces: 1 }, ...rest };
 }
 const spread = (count: number, durationMs: number, patch: (index: number) => Parameters<typeof candidate>[1] = () => ({})) =>

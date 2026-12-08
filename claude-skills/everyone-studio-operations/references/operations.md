@@ -1,6 +1,6 @@
 # Studio operations (every atomic operation)
 
-Generated from `contracts/mcp-tool-catalog.json` and `contracts/openapi.yaml` by `tools/build_claude_skills_reference.py`. 157 operations. Do not edit by hand.
+Generated from `contracts/mcp-tool-catalog.json` and `contracts/openapi.yaml` by `tools/build_claude_skills_reference.py`. 167 operations. Do not edit by hand.
 
 How to read a row:
 
@@ -122,6 +122,7 @@ How to read a row:
 | `list_duplicate_matches` | read_operation | cast.read | — | `candidate_id` | Read evidence-based possible library matches |
 | `list_workspace_uploads` | read_operation | workspaces.read AND cast.read | — | `workspace_id` | List your candidate video uploads in a project with their processing state |
 | `play_media` | run_operation | workspaces.read OR cast.read | — | `asset_id` | Get short-lived authorized media access |
+| `request_auto_frames` | run_operation | cast.read | async | `candidate_id` | Find good frames in this person's tapes in the background. |
 | `resolve_duplicate` | run_operation | cast.write | destructive | `candidate_id`, `idempotency_key`, `body.row_version`, `body.action` | Keep new candidate or explicitly link scanned record to existing profile |
 | `review_candidate_observation` | run_operation | cast.review | — | `observation_id`, `idempotency_key`, `body.row_version`, `body.action` | Confirm a visible-appearance suggestion, reject it, override it with a value from the closed vocabulary, or reset it to a suggestion. |
 | `search_candidates` | read_operation | cast.read | — | — | Search shared cast library by supplied profile attributes. |

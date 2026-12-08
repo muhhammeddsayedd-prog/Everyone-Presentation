@@ -2133,7 +2133,11 @@
               },
               "apply_mode": {
                 "type": "string",
-                "enum": ["replace", "add", "replace_all"],
+                "enum": [
+                  "replace",
+                  "add",
+                  "replace_all"
+                ],
                 "default": "replace",
                 "description": "What reading this breakdown does to roles already in the workspace. replace (default): only an untouched earlier import is replaced; edited roles or cast people refuse the reading. add: every role and person stays and the new roles follow them. replace_all: everyone is taken off their roles (archived, still in the project), then every role is archived and replaced. Nothing is deleted."
               }
@@ -9545,6 +9549,10 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "auto": {
+                "type": "boolean",
+                "description": "Found by the background auto-frames run: a real frame of the tape with a sharp, clear face."
               }
             },
             "required": [
@@ -9901,6 +9909,10 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "auto": {
+                "type": "boolean",
+                "description": "Found by the background auto-frames run: a real frame of the tape with a sharp, clear face."
               }
             },
             "required": [
@@ -22414,13 +22426,13 @@
             "properties": {
               "requested_count": {
                 "type": "integer",
-                "minimum": 1,
-                "maximum": 10
+                "minimum": 0,
+                "maximum": 200
               },
               "extracted_count": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 10
+                "maximum": 12
               },
               "unavailable_timestamps_ms": {
                 "type": "array",
@@ -22443,6 +22455,11 @@
                     "FRAME_TIMESTAMP_UNAVAILABLE"
                   ]
                 }
+              },
+              "auto": {
+                "type": "boolean",
+                "const": true,
+                "description": "A background auto-frames run: requested_count is the candidate frames looked at, extracted_count the frames added."
               }
             },
             "required": [
@@ -22883,13 +22900,13 @@
             "properties": {
               "requested_count": {
                 "type": "integer",
-                "minimum": 1,
-                "maximum": 10
+                "minimum": 0,
+                "maximum": 200
               },
               "extracted_count": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 10
+                "maximum": 12
               },
               "unavailable_timestamps_ms": {
                 "type": "array",
@@ -22912,6 +22929,11 @@
                     "FRAME_TIMESTAMP_UNAVAILABLE"
                   ]
                 }
+              },
+              "auto": {
+                "type": "boolean",
+                "const": true,
+                "description": "A background auto-frames run: requested_count is the candidate frames looked at, extracted_count the frames added."
               }
             },
             "required": [
@@ -23547,13 +23569,13 @@
             "properties": {
               "requested_count": {
                 "type": "integer",
-                "minimum": 1,
-                "maximum": 10
+                "minimum": 0,
+                "maximum": 200
               },
               "extracted_count": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 10
+                "maximum": 12
               },
               "unavailable_timestamps_ms": {
                 "type": "array",
@@ -23576,6 +23598,11 @@
                     "FRAME_TIMESTAMP_UNAVAILABLE"
                   ]
                 }
+              },
+              "auto": {
+                "type": "boolean",
+                "const": true,
+                "description": "A background auto-frames run: requested_count is the candidate frames looked at, extracted_count the frames added."
               }
             },
             "required": [
@@ -47255,7 +47282,7 @@
       "name": "project_status",
       "title": "Project status",
       "toolset": "journey",
-      "description": "Where a project stands in one read: roles with their slots (slot_id, label, open, Mains) and open questions from the brief, people per lane (Selection ⊇ Shortlist ⊇ Final; counts keyed pool, picked, final), live client links with feedback counts, and running jobs, plus suggested next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable false means you may not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled, waiting for input) and failed jobs of the last 24 hours are grouped by kind and reason.",
+      "description": "Where a project stands in one read: roles with their slots (slot_id, label, open, Mains) and open questions from the brief, people per lane (Selection \u2287 Shortlist \u2287 Final; counts keyed pool, picked, final), live client links with feedback counts, and running jobs, plus suggested next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable false means you may not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled, waiting for input) and failed jobs of the last 24 hours are grouped by kind and reason.",
       "operationId": "project_status",
       "http": {
         "method": "GET",
@@ -49253,7 +49280,7 @@
       "name": "cast_people",
       "title": "Cast people",
       "toolset": "journey",
-      "description": "Place people in roles and lanes in one batch (Selection ⊇ Shortlist ⊇ Final). Each move puts a person in a role or, better, a slot (slot ids are in project_status) with a lane and a position: pool keeps them in the Selection lane only (it takes them out of the Shortlist and Final), picked puts them on the Shortlist, final puts them in Final as Main or Backup (Option is refused; with no position they become Main when the slot has none, else Backup). A slot may have several Mains; nobody is moved to Backup. A person is on a slide once: someone already on that slide is reported, the rest are still placed. remove: true with assignment_id takes a casting choice out (ask first). The moves are written slot by slot, one transaction per slot; for a whole role or slot with notes, cast_slot is simpler. Answers the new lane counts.",
+      "description": "Place people in roles and lanes in one batch (Selection \u2287 Shortlist \u2287 Final). Each move puts a person in a role or, better, a slot (slot ids are in project_status) with a lane and a position: pool keeps them in the Selection lane only (it takes them out of the Shortlist and Final), picked puts them on the Shortlist, final puts them in Final as Main or Backup (Option is refused; with no position they become Main when the slot has none, else Backup). A slot may have several Mains; nobody is moved to Backup. A person is on a slide once: someone already on that slide is reported, the rest are still placed. remove: true with assignment_id takes a casting choice out (ask first). The moves are written slot by slot, one transaction per slot; for a whole role or slot with notes, cast_slot is simpler. Answers the new lane counts.",
       "operationId": "cast_people",
       "http": {
         "method": "POST",
@@ -56223,6 +56250,182 @@
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "request_auto_frames",
+      "description": "Find good frames in this person's tapes in the background. Starts, once per tape, a background job that pulls 6-12 real frames with a sharp, clear face from each of the person's Ready tapes (at most five) and adds them to the frames marked auto; then answers where each tape stands. Safe to call again: a tape that has a run (queued, running, finished or failed) is never run twice. Starting needs cast.upload; with cast.read only, the status is returned. Frames are real frames of the tape, never generated. Use get_candidate_media to see them.",
+      "operationId": "request_auto_frames",
+      "http": {
+        "method": "POST",
+        "path": "/candidates/{candidate_id}/auto-frames"
+      },
+      "capability": "cast.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "candidate_id": {
+            "$ref": "#/$defs/Id"
+          }
+        },
+        "required": [
+          "candidate_id"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/AutoFramesResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "AutoFramesItem": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "candidate_media_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "waiting_for_input",
+                  "succeeded",
+                  "failed",
+                  "cancelled",
+                  "not_started",
+                  "unavailable"
+                ],
+                "description": "Where the tape's auto-frames run stands. not_started: nobody who may start it has asked yet (starting needs cast.upload); unavailable: frame extraction is switched off."
+              },
+              "created": {
+                "type": "boolean",
+                "description": "True when this request started the job."
+              },
+              "job_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Only for the person who started the job; follow it with get_job. Others see the status."
+              },
+              "progress_completed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "progress_total": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "candidate_media_id",
+              "status",
+              "created",
+              "job_id",
+              "progress_completed",
+              "progress_total"
+            ],
+            "description": "One tape (introduction) of the person and its background auto-frames run."
+          },
+          "AutoFramesResult": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "candidate_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "items": {
+                "type": "array",
+                "maxItems": 5,
+                "items": {
+                  "$ref": "#/$defs/AutoFramesItem"
+                }
+              }
+            },
+            "required": [
+              "candidate_id",
+              "items"
+            ],
+            "description": "The person's Ready tapes (at most five) and their auto-frames runs."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
         "openWorldHint": false
       }
     }

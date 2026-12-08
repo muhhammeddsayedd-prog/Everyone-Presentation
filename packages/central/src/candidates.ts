@@ -82,7 +82,9 @@ function ageReliability(row: Record<string, unknown>): Pick<LibraryCandidate, 'a
   return { age_kind: row.age_kind as LibraryCandidate['age_kind'], age_span: [span[0], span[1]] as [number, number], possible_minor: row.possible_minor as boolean };
 }
 function frameDto(value: unknown, source: string): CandidateFrame {
-  const row = exact(value, ['asset_id', 'source_asset_id', 'timestamp_ms', 'width', 'height', 'quality_flags']);
+  const hasAuto = !!value && typeof value === 'object' && Object.hasOwn(value, 'auto');
+  const row = exact(value, ['asset_id', 'source_asset_id', 'timestamp_ms', 'width', 'height', 'quality_flags', ...(hasAuto ? ['auto'] : [])]);
+  if (hasAuto && typeof row.auto !== 'boolean') failed();
   if (!isId(row.asset_id) || row.source_asset_id !== source || typeof row.timestamp_ms !== 'number' || !Number.isSafeInteger(row.timestamp_ms)
     || row.timestamp_ms < 0 || !isVersion(row.width) || !isVersion(row.height) || !strings(row.quality_flags)) failed();
   return structuredClone(row) as unknown as CandidateFrame;

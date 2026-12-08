@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';import {useEffect,useImperativeHandle,useRef,useState,useSyncExternalStore,type Ref} from 'react';
 import type {UploadCompletion,UploadSession} from '@eps/domain';
-import {api,errorMessage} from './api';import {ErrorNotice} from './Feedback';import {Icon} from './Icon';
+import {api,errorMessage} from './api';import {ErrorNotice} from './Feedback';import {useJobCenter} from './jobs/JobCenter';import {Icon} from './Icon';
 import {transferTus,terminateTus} from '../lib/resumable-transfer';
 import {matchesCandidateTransferFile,restoreCandidateTransferIntents,saveCandidateTransferIntents,type CandidateTransferIntent} from '../lib/candidate-transfer-intent';
 type Item=CandidateTransferIntent&{file?:File;busy?:boolean;error?:string};
@@ -17,7 +17,7 @@ const supportsFolderInput=()=>'webkitdirectory' in document.createElement('input
 /** Upload sizes shown to people in MB (1 MB = 1,048,576 bytes), one decimal place. */
 export function formatMegabytes(bytes:number){return (bytes/1048576).toLocaleString('en',{minimumFractionDigits:1,maximumFractionDigits:1});}
 export function CandidateResumableUploads({workspaceId,actorId,maximumBytes,storageOrigin,candidateId,purpose='candidate_video',onDirtyChange,onQueued,onCompleted,onReserved,inline=false,controls,onItemsChange,onClose}:Props){
- const folderPicker=useRef<HTMLInputElement>(null);const folderSupported=useSyncExternalStore(noFeatureChanges,supportsFolderInput,()=>false);
+ const center=useJobCenter();const folderPicker=useRef<HTMLInputElement>(null);const folderSupported=useSyncExternalStore(noFeatureChanges,supportsFolderInput,()=>false);
  useEffect(()=>{folderPicker.current?.setAttribute('webkitdirectory','');},[]);
  const [items,setItems]=useState<Item[]>([]),[ready,setReady]=useState(false),[error,setError]=useState(''),[batchRunning,setBatchRunning]=useState(false);const picker=useRef<HTMLInputElement>(null),controllers=useRef(new Map<string,AbortController>()),cancelling=useRef(new Set<string>()),rows=useRef<Item[]>([]),mounted=useRef(true),batchStop=useRef(false),batchActive=useRef(false);const key=`eps-tus-v1:${actorId}:${workspaceId}:${purpose}:${candidateId??'new'}`;
  function update(id:string,patch:Partial<Item>){rows.current=rows.current.map(v=>v.id===id?{...v,...patch}:v);if(mounted.current)setItems(rows.current);}
@@ -34,7 +34,7 @@ export function CandidateResumableUploads({workspaceId,actorId,maximumBytes,stor
   const reserved=!item.sessionId;update(id,{sessionId:current.id,assetId:current.asset_id});if(reserved)onReserved?.();item=rows.current.find(v=>v.id===id)!;signal.throwIfAborted();
   if(current.status==='open'){await transferTus({session:current,expectedStorageOrigin:storageOrigin,file:item.file!,resource:item.resource,signal,onCheckpoint:p=>update(id,p)});}else if(current.status!=='completed')throw new Error('This upload is cancelled or expired. Choose it as a new file.');signal.throwIfAborted();
   const result=(await api<UploadCompletion>(`/api/v1/uploads/${current.id}/complete`,{method:'POST',signal,headers:{'Idempotency-Key':item.completeKey},body:JSON.stringify({sha256:digest,actual_size_bytes:item.size,start_processing:purpose==='candidate_video'})})).data;signal.throwIfAborted();
-  if(purpose==='candidate_video'&&!result.processing_job_id||purpose==='candidate_support'&&result.status!=='ready')throw new Error('Completion is not confirmed. Resume to check this upload.');update(id,{status:'complete',offset:item.size,jobId:result.processing_job_id??undefined,file:undefined});if(inline){rows.current=rows.current.filter(v=>v.id!==id);if(mounted.current)setItems(rows.current);}onQueued?.();onCompleted?.();
+  if(purpose==='candidate_video'&&!result.processing_job_id||purpose==='candidate_support'&&result.status!=='ready')throw new Error('Completion is not confirmed. Resume to check this upload.');update(id,{status:'complete',offset:item.size,jobId:result.processing_job_id??undefined,file:undefined});/* Package J: the tape's processing shows in notifications; when it is done, its auto frames start. */if(purpose==='candidate_video'&&result.processing_job_id)center.trackJob({jobId:result.processing_job_id,jobKind:'candidate_scan',title:'Processing tape',fileName:item.name});if(inline){rows.current=rows.current.filter(v=>v.id!==id);if(mounted.current)setItems(rows.current);}onQueued?.();onCompleted?.();
  }catch(e){update(id,{error:signal.aborted?'Paused. Resume checks the stored byte offset.':errorMessage(e)});}finally{controllers.current.delete(id);update(id,{busy:false});}}
  // Two workers take waiting files one at a time; files chosen while a batch runs join it. Each file is tried once per batch.
  async function startBatch(){if(batchActive.current)return;const waiting=(tried:Set<string>)=>rows.current.find(v=>v.status==='paused'&&v.file&&!v.busy&&!tried.has(v.id)&&!controllers.current.has(v.id));const tried=new Set<string>();if(!waiting(tried))return;batchActive.current=true;batchStop.current=false;setBatchRunning(true);try{await Promise.all([0,1].map(async()=>{while(!batchStop.current){const item=waiting(tried);if(!item)break;if(controllers.current.size>=2){await new Promise(resolve=>setTimeout(resolve,200));continue;}tried.add(item.id);await start(item.id);}}));}finally{batchActive.current=false;if(mounted.current)setBatchRunning(false);}}

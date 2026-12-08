@@ -1,6 +1,7 @@
 import { contactSheet as drawSheet, fitImage, type EncodedImage } from './images';
 import { invalid, LANE_NAME, listAll, parseLane, listUnpaged, mapLimit, optional, personName, type JourneyContext, type Lane, type NextAction } from './context';
 import { pictureFraming, readFraming, type FramingSource } from './picture';
+import { autoFramesActive, type AutoFramesResult } from '../../../../packages/domain/src/auto-frames';
 
 interface Facts { name: string | null; age_or_range: string | null; stated_gender: string | null; city: string | null; languages: string[];
   height_measurements?: string | null; skills_experience?: string | null; classification?: string | null }
@@ -10,7 +11,7 @@ interface SearchRow { id: string; facts: Facts; tape_count?: number; portrait_ph
 type AgeKind = 'exact' | 'range' | 'playing_age' | 'unknown';
 interface Candidate { id: string; facts: Facts; review_status: string; possible_duplicate: boolean; row_version: number }
 interface Photo { id: string; position: number; cover: boolean; asset_id: string; thumb_asset_id: string }
-interface Media { id: string; available_frames: { asset_id: string; timestamp_ms: number }[]; languages?: string[]; selected_frame_asset_ids?: string[] }
+interface Media { id: string; available_frames: { asset_id: string; timestamp_ms: number; auto?: boolean }[]; languages?: string[]; selected_frame_asset_ids?: string[] }
 interface PoolRow { id: string; candidate_id: string; portrait_asset_id: string | null; portrait_source: 'frame' | 'photo' | null; media_selection_state: string;
   portrait_crop?: { focal_x: number; focal_y: number; zoom?: number } | null }
 interface Assignment { id: string; slot_id: string; workspace_candidate_id: string; position: string; shortlist_included: boolean; final_included: boolean }
@@ -102,6 +103,9 @@ async function bytesOf(ctx: JourneyContext, picture: Picture | null): Promise<Ui
 
 /** A person's profile with their current picture as an image, plus the frames and photos that could be chosen. */
 export async function viewPerson(ctx: JourneyContext, input: { candidate_id: string; workspace_id?: string }) {
+  // Package J: opening a person starts (once per tape) the background search for good frames, as opening the profile does.
+  // A side effect only: any failure here leaves view_person exactly as it was.
+  const autoFrames: Promise<AutoFramesResult | null> = Promise.resolve().then(() => ctx.call<AutoFramesResult>('request_auto_frames', { candidate_id: input.candidate_id })).then(result => result.data, () => null);
   const [candidate, profile, photos, media, pool] = await Promise.all([
     ctx.call<Candidate>('get_candidate', { candidate_id: input.candidate_id }).then(result => result.data),
     optional(ctx.call<{ fields: { key: string; effective: { value: unknown; source: string } | null }[] }>('get_candidate_profile', { candidate_id: input.candidate_id }).then(result => result.data)),
@@ -117,10 +121,14 @@ export async function viewPerson(ctx: JourneyContext, input: { candidate_id: str
   const profileFields = profile ? Object.fromEntries(profile.fields.filter(field => field.effective && field.effective.value !== null
     && !(Array.isArray(field.effective.value) && !field.effective.value.length)).map(field => [field.key, { value: field.effective!.value, source: field.effective!.source }])) : null;
   const name = personName(candidate.facts);
-  const frames = (media ?? []).flatMap(row => row.available_frames.map(frame => ({ asset_id: frame.asset_id, candidate_media_id: row.id, timestamp_ms: frame.timestamp_ms })));
+  const frames = (media ?? []).flatMap(row => row.available_frames.map(frame => ({ asset_id: frame.asset_id, candidate_media_id: row.id, timestamp_ms: frame.timestamp_ms, ...(frame.auto ? { auto: true } : {}) })));
+  const auto = await autoFrames;
+  const finding = (auto?.items ?? []).filter(item => autoFramesActive(item.status));
   const next_actions: NextAction[] = [];
+  const own = finding.find(item => item.job_id);
+  if (own) next_actions.push({ tool: 'wait_for_job', arguments: { job_id: own.job_id }, why: `Good frames are still being found in ${name}'s video; wait, then open the person again to see the new frames (marked auto).` });
   if (frames.length + (photos?.length ?? 0) > 1) next_actions.push({ tool: 'contact_sheet', arguments: { candidate_id: input.candidate_id, ...(input.workspace_id ? { workspace_id: input.workspace_id } : {}) }, why: `Compare all of ${name}'s photos and frames.` });
-  return { summary: `${name}: ${candidate.facts.age_or_range ?? 'age not provided'}, ${candidate.facts.city ?? 'city not provided'}. ${photos?.length ?? 0} photo${photos?.length === 1 ? '' : 's'}, ${frames.length} frame${frames.length === 1 ? '' : 's'}${image ? '' : ', no picture available'}.`,
+  return { summary: `${name}: ${candidate.facts.age_or_range ?? 'age not provided'}, ${candidate.facts.city ?? 'city not provided'}. ${photos?.length ?? 0} photo${photos?.length === 1 ? '' : 's'}, ${frames.length} frame${frames.length === 1 ? '' : 's'}${image ? '' : ', no picture available'}${finding.length ? '; good frames are still being found in the video' : ''}.`,
     person: { candidate_id: candidate.id, ...facts(candidate.facts), height: candidate.facts.height_measurements ?? 'Not provided', skills: candidate.facts.skills_experience ?? 'Not provided',
       classification: candidate.facts.classification ?? 'Not provided', reviewed: candidate.review_status === 'reviewed', possible_duplicate: candidate.possible_duplicate, row_version: candidate.row_version },
     profile: profileFields,
@@ -128,7 +136,8 @@ export async function viewPerson(ctx: JourneyContext, input: { candidate_id: str
       ...(poolRow.media_selection_state === 'pinned' ? {} : { framing: 'not_chosen' as const, framing_note: 'No picture is chosen for this presentation yet; the picture shown is from the library. Choose one with set_picture.' }) } : null,
     picture: picture ? { ...picture } : null,
     photos: (photos ?? []).map(row => ({ photo_id: row.id, asset_id: row.asset_id, cover: row.cover })),
-    tapes: (media ?? []).map(row => ({ candidate_media_id: row.id, frames: row.available_frames.length, languages: row.languages ?? [] })),
+    tapes: (media ?? []).map(row => { const run = auto?.items.find(item => item.candidate_media_id === row.id);
+      return { candidate_media_id: row.id, frames: row.available_frames.length, languages: row.languages ?? [], ...(run ? { auto_frames: run.status } : {}) }; }),
     frames: frames.slice(0, 40),
     image: image ? { ...image, caption: `${name}${picture ? ` (${picture.kind})` : ''}` } : null,
     next_actions };

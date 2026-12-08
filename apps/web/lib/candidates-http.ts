@@ -64,6 +64,8 @@ export async function handleCandidatesRequest(request: Request, s: string[], act
   if (s[0] === 'candidate-photos' && method === 'GET') { const photo = await service.getCandidatePhotoContent(actor, s[1]); return new Response(new Uint8Array(photo.bytes), { headers: { 'Cache-Control': 'private, max-age=86400', 'Content-Type': photo.mimeType, 'X-Content-Type-Options': 'nosniff' } }); }
   if (s[0] === 'roles' && method === 'GET') return json(await service.suggestCandidateFilters(actor, s[1]), context.requestId);
   if (s[0] === 'candidate-support' && method === 'POST') return json(await service.archiveCandidateSupport(actor,s[1],await body<CandidateSupportArchive>('CandidateSupportArchive'),context),context.requestId);
+  // Package J: start (or read) the background auto-frames run for each of this person's tapes. Idempotent, no body.
+  if (s[0] === 'candidates' && s.length === 3 && s[2] === 'auto-frames' && method === 'POST') return json(await service.requestAutoFrames(actor, s[1], context), context.requestId);
   if (s[0] === 'candidate-media' && s.length === 4 && method === 'POST') return json(await service.extractCandidateFrames(actor,s[1],await body<FrameExtractionInput>('FrameExtraction'),context),context.requestId,202);
   if (s[0] === 'candidates') {
     if (s.length === 1 && method === 'POST') return json(await service.createCandidate(actor, await body<CandidateCreate>('CandidateCreate'), context), context.requestId, 201);

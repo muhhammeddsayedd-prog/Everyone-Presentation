@@ -11,6 +11,8 @@ import { useCommands } from './commands';
 import { clock, frameAt, parseSecond } from './frame-geometry';
 import { pinPicture } from './picture-commands';
 import { SideSheet, type SheetPlace } from './SideSheet';
+import { useAutoFrames, type AutoFramesView } from '../auto-frames/useAutoFrames';
+import { AutoBadge, AutoFramesStatus } from '../auto-frames/AutoFramesStatus';
 
 interface Photo { id: string; position: number; cover: boolean; asset_id: string; thumb_asset_id: string }
 interface Playback { url: string; expires_at: string }
@@ -26,6 +28,8 @@ export function ReplacePicture({ pool, name, onClose, onPinned, place }: { pool:
   const [media, setMedia] = useState<CandidateMedia[] | null>(null); const [photos, setPhotos] = useState<Photo[] | null>(null); const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const draft = useWorkspaceDraft(); const commands = useCommands();
+  // Package J: opening the picture choices asks for auto frames in the person's videos; new ones load in as they arrive.
+  const autoFrames = useAutoFrames(pool.candidate_id, { name, onArrived: () => setReload(value => value + 1) });
   useEffect(() => {
     const controller = new AbortController();
     readCandidateMedia(pool.candidate_id, { signal: controller.signal }).then(result => setMedia(result.data)).catch(reason => { if (!controller.signal.aborted) { setMedia([]); setError(errorMessage(reason)); } });
@@ -45,27 +49,28 @@ export function ReplacePicture({ pool, name, onClose, onPinned, place }: { pool:
         <button type="button" role="tab" aria-selected={tab === 'video'} aria-pressed={tab === 'video'} onClick={() => setTab('video')}><Icon name="film" />From video</button>
       </div>
       {error && <p className="small text-warn" role="alert">{error}</p>}
-      {tab === 'profile' ? <ProfilePictures pool={pool} media={media} photos={photos} busy={busy} onPick={(asset, source) => void pin(asset, source)} />
+      {tab === 'profile' ? <ProfilePictures pool={pool} media={media} photos={photos} busy={busy} auto={autoFrames} onPick={(asset, source) => void pin(asset, source)} />
         : <VideoFrame pool={pool} media={media} busy={busy} onTaken={async asset => { setReload(value => value + 1); await pin(asset, 'frame'); }} />}
     </div>
   </SideSheet>;
 }
 
-interface Choice { key: string; asset: string; source: PortraitSource; thumb: string; full: string; title: string; label: string }
+interface Choice { key: string; asset: string; source: PortraitSource; thumb: string; full: string; title: string; label: string; auto?: boolean }
 /** Package C (item 22a): the profile's pictures in a bigger grid (two or more columns in the sheet, three to four in the
  * expanded view). A click previews a picture large; double-click, Enter or "Use this picture" chooses it. Each one says
  * where it comes from (archive photo, or which introduction and the moment in it). */
-function ProfilePictures({ pool, media, photos, busy, onPick }: { pool: WorkspaceCandidate; media: CandidateMedia[] | null; photos: Photo[] | null; busy: boolean; onPick: (asset: string, source: PortraitSource) => void }) {
+function ProfilePictures({ pool, media, photos, busy, auto, onPick }: { pool: WorkspaceCandidate; media: CandidateMedia[] | null; photos: Photo[] | null; busy: boolean; auto?: AutoFramesView; onPick: (asset: string, source: PortraitSource) => void }) {
   const [preview, setPreview] = useState<string | null>(null); const [expanded, setExpanded] = useState(false);
   if (!media || !photos) return <p className="small muted" role="status">Loading the profile’s pictures…</p>;
   const photoChoices: Choice[] = photos.map(photo => ({ key: `photo:${photo.id}`, asset: photo.asset_id, source: 'photo', thumb: pictureUrl(photo.thumb_asset_id, 'photo'), full: pictureUrl(photo.asset_id, 'photo'),
     title: `archive photo ${photo.position}${photo.cover ? ' (cover)' : ''}`, label: `Photo ${photo.position}${photo.cover ? ' · cover' : ''}` }));
   const frameChoices: Choice[] = media.flatMap((item, n) => item.available_frames.map(frame => {
     const label = `${media.length > 1 ? `Introduction ${n + 1} · ` : 'Introduction · '}${clock(frame.timestamp_ms)}`;
-    return { key: `frame:${frame.asset_id}`, asset: frame.asset_id, source: 'frame' as const, thumb: pictureUrl(frame.asset_id, 'frame'), full: pictureUrl(frame.asset_id, 'frame'), title: `frame at ${label}`, label };
+    return { key: `frame:${frame.asset_id}`, asset: frame.asset_id, source: 'frame' as const, thumb: pictureUrl(frame.asset_id, 'frame'), full: pictureUrl(frame.asset_id, 'frame'),
+      title: `${frame.auto ? 'automatically found ' : ''}frame at ${label}`, label, auto: frame.auto === true };
   }));
   const all = [...photoChoices, ...frameChoices];
-  if (!all.length) return <p className="small muted">This profile has no frames or archive photos yet. Take a frame from the video, or upload under People &amp; uploads.</p>;
+  if (!all.length) return <>{auto && <AutoFramesStatus view={auto} />}{!auto?.active && <p className="small muted">This profile has no frames or archive photos yet. Take a frame from the video, or upload under People &amp; uploads.</p>}</>;
   const chosen = (choice: Choice) => pool.portrait_asset_id === choice.asset && pool.portrait_source === choice.source;
   const shown = all.find(choice => choice.key === preview) ?? null;
   const grid = (wide: boolean) => <>
@@ -75,6 +80,7 @@ function ProfilePictures({ pool, media, photos, busy, onPick }: { pool: Workspac
         <button type="button" className="button button-small button-primary" disabled={busy || chosen(shown)} onClick={() => onPick(shown.asset, shown.source)}><Icon name="check" />Use this picture</button></figcaption>
     </figure>}
     {photoChoices.length > 0 && band('Archive photos', photoChoices, wide)}
+    {auto && <AutoFramesStatus view={auto} />}
     {frameChoices.length > 0 && band('Video frames', frameChoices, wide)}
   </>;
   function band(label: string, choices: Choice[], wide: boolean) {
@@ -85,7 +91,7 @@ function ProfilePictures({ pool, media, photos, busy, onPick }: { pool: Workspac
           onClick={() => setPreview(choice.key)} onDoubleClick={() => onPick(choice.asset, choice.source)}
           onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); onPick(choice.asset, choice.source); } }}>
           <img src={choice.thumb} alt="" loading="lazy" decoding="async" /></button>
-        <span className="se-frame-label">{choice.label}</span></li>)}</ul></section>;
+        <span className="se-frame-label">{choice.label}{choice.auto && <AutoBadge />}</span></li>)}</ul></section>;
   }
   return <>
     <div className="se-pick-head">

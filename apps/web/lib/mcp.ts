@@ -62,7 +62,7 @@ const IMPLEMENTED = new Set(['get_capabilities','list_projects','list_clients','
   'archive_audience_preset','list_jobs','get_job','retry_job','cancel_job',
   'search_candidates','create_candidate','get_candidate','update_candidate','confirm_candidate_reviewed','archive_candidate',
   'get_candidate_media','update_candidate_frames','list_duplicate_matches','resolve_duplicate','suggest_candidate_filters','extract_candidate_frames',
-  'list_candidate_support','archive_candidate_support','list_candidate_photos',
+  'list_candidate_support','archive_candidate_support','list_candidate_photos','request_auto_frames',
   'list_candidate_observations','review_candidate_observation','start_enrichment_batch','get_enrichment_batch','get_candidate_facets',
   'get_candidate_profile','update_candidate_profile','list_candidate_profile_fields',
   'list_workspace_candidates','add_workspace_candidate','update_workspace_candidate','remove_workspace_candidate',

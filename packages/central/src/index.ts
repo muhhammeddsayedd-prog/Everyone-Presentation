@@ -29,6 +29,7 @@ export type { CentralCandidates, CandidateVersionInput, CandidateSuccess } from 
 export { createCentralCandidateFilters } from './candidate-filters.ts';
 export type { CentralCandidateFilters } from './candidate-filters.ts';
 export { createCentralFrameExtraction } from './candidate-frame-extraction.ts';
+export { createCentralAutoFrames } from './auto-frames.ts';
 export { createCentralCandidateSupport } from './candidate-support.ts';
 export { createCentralCandidatePhotos } from './candidate-photos.ts';
 export type { CandidatePhoto, CentralCandidatePhotos } from './candidate-photos.ts';

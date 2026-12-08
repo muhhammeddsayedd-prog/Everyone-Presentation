@@ -1488,6 +1488,21 @@
           "http_source": "apps/web/lib/access-http.ts"
         }
       ]
+    },
+    {
+      "id": "auto-frames",
+      "label": "Background auto frames: 6-12 real frames with a clear, sharp face per tape, marked Auto",
+      "ui_sources": [
+        "apps/web/components/auto-frames/useAutoFrames.ts"
+      ],
+      "operations": [
+        {
+          "operation": "request_auto_frames",
+          "domain_symbol": "requestAutoFrames",
+          "domain_source": "packages/central/src/auto-frames.ts",
+          "http_source": "apps/web/lib/candidates-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {

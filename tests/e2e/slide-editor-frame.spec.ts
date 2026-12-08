@@ -6,7 +6,7 @@ import { NAMES, P, POOL, studio, W } from './slide-editor-model';
 // and replaced from the profile or from an exact second of the video. Synthetic data and an in-memory server only.
 test.use({ actionTimeout: 10000 });
 const cast = `/projects/${P}/casting/${W}/shortlist`;
-const card = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}, (Main|Option|Backup)\\. Open actions$`) });
+const card = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}(, (Main|Option|Backup))?\\. Open actions$`) }); // Package D: the position word shows in Final only
 const frameWindow = (page: Page) => page.getByRole('group', { name: new RegExp(`^Picture of ${NAMES[0]} in its frame`) });
 const frameBar = (page: Page) => page.getByRole('toolbar', { name: `Framing for ${NAMES[0]}` });
 const pictureWrites = (model: Awaited<ReturnType<typeof studio>>) => model.writes.filter(write => write.method === 'PATCH' && write.path === `/api/v1/workspace-candidates/${POOL[0]}`);
@@ -198,4 +198,30 @@ test('a frame that cannot be taken keeps the current picture and says so', async
   await expect(sheet.getByRole('alert').filter({ hasText: 'Synthetic worker failure' })).toBeVisible({ timeout: 15000 });
   await expect(sheet.getByRole('alert')).toContainText('The current picture is kept');
   expect(pictureWrites(model)).toHaveLength(0);
+});
+
+// Package J: opening Replace picture asks for auto frames; while the video is searched a status line says so, the new
+// frames arrive in the grid marked Auto without a reload, and the bell says what was found. Manual cut stays.
+test('auto frames: opening Replace picture finds good frames in the background and they arrive marked Auto', async ({ page }) => {
+  const model = await studio(page, { pictures: true, autoFrames: true }); await page.goto(cast); await openFraming(page);
+  await frameBar(page).getByRole('button', { name: 'Replace' }).click();
+  const sheet = page.getByRole('dialog', { name: `Replace picture · ${NAMES[0]}` });
+  await expect(sheet.getByRole('status').filter({ hasText: /Finding good frames in the video · 33%/ })).toBeVisible();
+  expect(model.writes.filter(write => write.path.endsWith('/auto-frames'))[0]).toMatchObject({ method: 'POST', path: `/api/v1/candidates/${model.pool[0].candidate_id}/auto-frames` });
+  const autoFrames = sheet.getByRole('button', { name: /^automatically found frame at Introduction · 00:0[79]\.0/ });
+  await expect(autoFrames).toHaveCount(2, { timeout: 15000 });
+  await expect(sheet.locator('.se-frame-label .auto-badge')).toHaveCount(2);
+  await expect(sheet.getByRole('status').filter({ hasText: /Finding good frames/ })).toHaveCount(0);
+  // The frame grid with its Auto markers has no serious accessibility problems (the sheet's tabs and step buttons are package C's).
+  const results = await new AxeBuilder({ page }).include('.se-replace section[aria-label="Video frames"]').analyze();
+  expect(results.violations.filter(item => ['serious', 'critical'].includes(item.impact ?? ''))).toEqual([]);
+  // Frames found earlier (the tape's own picks) carry no Auto marker.
+  await expect(sheet.getByRole('button', { name: /^Current picture: frame at Introduction · 00:02\.0/ })).toBeVisible();
+  // Manual cut at an exact moment is still there.
+  await sheet.getByRole('tab', { name: 'From video' }).click();
+  await expect(sheet.getByRole('button', { name: /^Use this frame/ })).toBeVisible();
+  // The person who started it sees the finished line in notifications.
+  await sheet.getByRole('button', { name: 'Close' }).click(); await expect(sheet).toHaveCount(0);
+  await page.getByRole('button', { name: /Notifications/ }).click();
+  await expect(page.getByText('Found 2 good frames, marked Auto in the frame grid')).toBeVisible({ timeout: 15000 });
 });

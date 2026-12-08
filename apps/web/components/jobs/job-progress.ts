@@ -53,9 +53,10 @@ const KIND_STEPS: Record<JobKind, readonly (readonly [stage: string, weight: num
   portrait_framing: [['detect_subjects', 1]],
 };
 /** Plain step names for the breakdown (owner brief: Uploading → Reading document → Finding roles → Creating roles → Done). */
-const STEP_NAMES: Record<string, string> = { prepare_document: 'Reading document', extract_specs: 'Finding roles', apply_specs: 'Creating roles' };
+const STEP_NAMES: Record<string, string> = { prepare_document: 'Reading document', extract_specs: 'Finding roles', apply_specs: 'Creating roles',
+  extract_frames: 'Finding frames', apply_frames: 'Adding to the frame grid' };
 /** Typical step length; the bar eases toward the end of the step over about this long and never reaches it. */
-const STEP_MS: Record<string, number> = { extract_specs: 90_000, transcribe_candidate: 60_000, render_presentation: 60_000 };
+const STEP_MS: Record<string, number> = { extract_specs: 90_000, transcribe_candidate: 60_000, render_presentation: 60_000, extract_frames: 45_000 };
 
 export const stepName = (stage: string) => STEP_NAMES[stage] ?? jobStageLabel(stage);
 
