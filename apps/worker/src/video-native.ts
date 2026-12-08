@@ -38,7 +38,7 @@ export function parseVideoProbe(value: unknown): VideoProbe {
     video_codec: video.codec_name, audio_codec: object(audio) && typeof audio.codec_name === 'string' ? audio.codec_name : null,
     has_audio: Boolean(audio), container: String(value.format.format_name), source_start_ms: Math.round(start * 1000) };
 }
-function native(command: 'ffmpeg' | 'ffprobe', args: string[], signal: AbortSignal, limit = 1024 * 1024): Promise<{ stdout: Buffer; stderr: string }> {
+export function native(command: 'ffmpeg' | 'ffprobe', args: string[], signal: AbortSignal, limit = 1024 * 1024): Promise<{ stdout: Buffer; stderr: string }> {
   return new Promise((resolve, reject) => {
     const child = spawn(`/usr/bin/${command}`, args, { shell: false, windowsHide: true, env: { NODE_ENV: 'production', LANG: 'C', LC_ALL: 'C' }, stdio: ['ignore', 'pipe', 'pipe'] });
     const output: Buffer[] = []; const diagnostics: Buffer[] = []; let count = 0; let diagnosticCount = 0; let problem: string | undefined;
@@ -53,9 +53,9 @@ function native(command: 'ffmpeg' | 'ffprobe', args: string[], signal: AbortSign
     if (signal.aborted) cancel();
   });
 }
-const inputArgs = ['-nostdin', '-hide_banner', '-threads', '1', '-filter_threads', '1', '-protocol_whitelist', 'file,pipe', '-format_whitelist', 'mov,matroska,webm'];
-async function fileBytes(file: string, limit: number): Promise<Uint8Array> { const info = await stat(file); if (!info.isFile() || info.size > limit || !info.size) bad('VIDEO_OUTPUT_LIMIT'); return readFile(file); }
-function jpegSize(bytes: Uint8Array): { width: number; height: number } {
+export const inputArgs = ['-nostdin', '-hide_banner', '-threads', '1', '-filter_threads', '1', '-protocol_whitelist', 'file,pipe', '-format_whitelist', 'mov,matroska,webm'];
+export async function fileBytes(file: string, limit: number): Promise<Uint8Array> { const info = await stat(file); if (!info.isFile() || info.size > limit || !info.size) bad('VIDEO_OUTPUT_LIMIT'); return readFile(file); }
+export function jpegSize(bytes: Uint8Array): { width: number; height: number } {
   const data = Buffer.from(bytes); if (data[0] !== 0xff || data[1] !== 0xd8) bad('VIDEO_FRAME_INVALID');
   let at = 2;
   while (at + 9 < data.length) { if (data[at] !== 0xff) bad('VIDEO_FRAME_INVALID'); const marker = data[at + 1]; const length = data.readUInt16BE(at + 2);

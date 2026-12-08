@@ -47,7 +47,9 @@ export interface CandidateExtraction {
   schema_version: '1.0'; source_asset_id: string; facts: CandidateFacts; project_availability_statement: string | null;
   evidence: { field_path: string; source: SourceReference }[]; uncertainties: { field_path: string; reason: string }[];
 }
-export interface CandidateFrame { asset_id: string; source_asset_id: string; timestamp_ms: number; width: number; height: number; quality_flags: string[] }
+export interface CandidateFrame { asset_id: string; source_asset_id: string; timestamp_ms: number; width: number; height: number; quality_flags: string[];
+  /** Package J: found by the background auto-frames run (a real frame of the tape). Sent to contract 2026-12-cycle14-j and later. */
+  auto?: boolean }
 export type CandidateProcessingIssue = 'NO_AUDIO' | 'TRANSCRIPTION_FAILED' | 'EXTRACTION_FAILED' | 'INSUFFICIENT_FRAMES' | 'FRAME_SELECTION_UNAVAILABLE' | 'ENGLISH_TRANSCRIPT_UNAVAILABLE';
 export interface CandidateMedia {
   id: string; candidate_id: string; source_asset_id: string; preview_asset_id: string | null;

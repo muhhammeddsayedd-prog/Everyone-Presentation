@@ -13,7 +13,8 @@ const facts = (n: number) => ({ name: NAMES[n], casting_id: `EPS-${n + 1}`, age_
 interface Row { id: string; workspace_id: string; slot_id: string; workspace_candidate_id: string; position: 'main' | 'option' | 'backup'; shortlist_included: boolean; final_included: boolean; presentation_notes: string | null; internal_notes: string | null; slide_wording: Record<string, string>; sort_order: number; row_version: number; archived: boolean }
 export interface Options { failPatchOnce?: boolean; /** Brief document uploads are allowed (upload purpose "specs"). */ briefUpload?: boolean; readOnly?: boolean; series?: boolean; /** Both cover logos selected. */ logos?: boolean; /** The central client has a saved logo (ready) to offer. */ clientLogo?: boolean; /** Delay before logo/frame picture bytes arrive. */ mediaDelayMs?: number; /** Logo uploads are allowed; the byte transfer takes this long (ms). */ uploadDelayMs?: number; /** m38: role id -> cast filters. */ castFilters?: Record<string, Record<string, unknown>>; /** The user's last lane. */ activeOutput?: string;
   /** Frame & picture: the first person has a pinned frame with a found face, a video with frames and an archive photo. 'fail' makes frame extraction fail; 'stale' stops the first extraction for input (INPUT_CHANGED), as a newer frame of the same video can. */ pictures?: boolean | 'fail' | 'stale';
-  /** Slide management (copies): Kids gets a second slot (Kid 2) and a third role Mother is added, so the deck has four cast slides. */ slides?: boolean }
+  /** Slide management (copies): Kids gets a second slot (Kid 2) and a third role Mother is added, so the deck has four cast slides. */ slides?: boolean;
+  /** Package J: the first person's video gets an auto-frames run that finishes on the third read and adds two Auto frames. */ autoFrames?: boolean }
 type Filters = Record<string, unknown>;
 /** The m38 matching rule for the two facts this model has (gender, age). A fact that is not given does not fit. */
 function modelFit(person: { stated_gender: string | null; age_or_range: string | null }, filters: Filters) {
@@ -57,7 +58,7 @@ export async function studio(page: Page, options: Options = {}) {
     media_selection_state: options.pictures && n === 0 ? 'pinned' : 'unset', row_version: 1 }));
   const frames = [{ asset_id: PIC.frame, source_asset_id: PIC.video, timestamp_ms: 2000, width: 1280, height: 720, quality_flags: [] }, { asset_id: PIC.frame2, source_asset_id: PIC.video, timestamp_ms: 5000, width: 1280, height: 720, quality_flags: [] }];
   const introduction = () => ({ id: PIC.media, candidate_id: CAND[0], source_asset_id: PIC.video, preview_asset_id: null, transcript_asset_id: null, original_transcript: null, languages: ['ar'], available_frames: frames, selected_frame_asset_ids: [], processing_issues: [], row_version: 1 });
-  let jobPolls = 0; let extractAt: number | null = null; let extractRequests = 0;
+  let jobPolls = 0; let extractAt: number | null = null; let extractRequests = 0; let autoReads = 0; const AUTO_JOB = id(91);
   page.on('pageerror', error => errors.push(error.message));
   const live = () => rows.filter(row => !row.archived);
   const retirements = new Map<string, { event: string; slots: string[]; rows: string[]; role: boolean; headcount: number | null; undone: boolean }>();
@@ -157,6 +158,20 @@ export async function studio(page: Page, options: Options = {}) {
     if (method === 'GET' && path.endsWith('/photos')) return list([]);
     if (method === 'GET' && /^\/api\/v1\/candidate-photos\/[^/]+\/content$/u.test(path)) return route.fulfill({ status: 200, contentType: 'image/png', body: png });
     if (method === 'POST' && /^\/api\/v1\/media\/[^/]+\/playback$/u.test(path)) return ok({ asset_id: PIC.video, url: '/synthetic-c11/introduction.mp4', expires_at: '2026-12-31T00:00:00Z', mime_type: 'video/mp4', source_version_id: null });
+    // ---- Package J: background auto frames ----
+    if (method === 'POST' && /^\/api\/v1\/candidates\/[^/]+\/auto-frames$/u.test(path)) {
+      const person = path.split('/')[4];
+      if (!options.autoFrames || person !== CAND[0]) return ok({ candidate_id: person, items: [] });
+      autoReads++; const done = autoReads > 2;
+      if (done && !frames.some(frame => frame.timestamp_ms === 7000)) frames.push({ asset_id: id(450), source_asset_id: PIC.video, timestamp_ms: 7000, width: 1280, height: 720, quality_flags: [], auto: true } as typeof frames[number], { asset_id: id(451), source_asset_id: PIC.video, timestamp_ms: 9000, width: 1280, height: 720, quality_flags: [], auto: true } as typeof frames[number]);
+      return ok({ candidate_id: person, items: [{ candidate_media_id: PIC.media, status: done ? 'succeeded' : 'running', created: autoReads === 1, job_id: AUTO_JOB, progress_completed: done ? 3 : 1, progress_total: 3 }] });
+    }
+    if (method === 'GET' && path === `/api/v1/jobs/${AUTO_JOB}`) {
+      const done = autoReads > 2;
+      return ok({ id: AUTO_JOB, workspace_id: null, kind: 'frame_extract', status: done ? 'succeeded' : 'running', stage: done ? 'apply_frames' : 'extract_frames', attempt: 1, progress_completed: done ? 3 : 1, progress_total: 3,
+        batch_id: null, input_asset_id: PIC.video, resource_id: PIC.media, error: null, created_at: stamp, updated_at: stamp, row_version: autoReads + 1,
+        ...(done ? { frame_extraction: { requested_count: 32, extracted_count: 2, unavailable_timestamps_ms: [], warnings: [], auto: true } } : {}) });
+    }
     if (method === 'POST' && path === `/api/v1/candidate-media/${PIC.media}/frames/extract`) { const input = body(); extractAt = (input.timestamps_ms as number[])[0]; jobPolls = 0; extractRequests++; return route.fulfill({ status: 202, json: { request_id: 'synthetic-c11', data: { job_id: PIC.job, resource_id: PIC.media, poll_url: `/api/v1/jobs/${PIC.job}`, status: 'queued' } } }); }
     if (method === 'GET' && path === `/api/v1/jobs/${PIC.job}`) {
       jobPolls++; if (jobPolls < 2) return ok({ id: PIC.job, kind: 'frame_extract', status: 'running', frame_extraction: null });

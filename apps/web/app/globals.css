@@ -50,6 +50,7 @@
 @import './styles/profile-page.css';
 @import './styles/presentation-start.css';
 @import './styles/jobs.css';
+@import './styles/auto-frames.css';
 @import './styles/claude-prompts.css';
 @import './styles/share-links.css';
 @import './styles/role-editor.css';

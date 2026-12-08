@@ -40,6 +40,7 @@ import { SheetsProvider } from './slide-editor/sheets/WorkspaceSheets';
 import { GlobalSheets } from './slide-editor/sheets/GlobalSheets';
 import { syncServerPreferences } from './theme/theme-sync';
 import { JobCenterProvider } from './jobs/JobCenter';
+import { AutoFramesWatcher } from './auto-frames/AutoFramesWatcher';
 
 const globalEmpty: Record<string, { title: string; body: string; icon: IconName }> = {
   '/presentations': { title: 'No presentations generated', body: 'Presentation versions and real PDF generation are pending M05. Open a project to prepare its casting workspace.', icon: 'slides' },
@@ -123,6 +124,7 @@ function StudioShell() {
     <SheetsProvider owner={actor?.id ?? null}>
     {/* Long tasks (breakdown reading, uploads) and their notifications, kept per signed-in person (package B). */}
     <JobCenterProvider owner={actor?.id ?? null}>
+    {actor && <AutoFramesWatcher />}
     <a className="skip-link" href="#main-content">Skip to content</a>
     <AppFrame layout={isWorkspace && actor ? 'workspace' : 'page'} setSlot={setTopSlot} setStepSlot={setStepSlot}
       top={<TopBar pathname={pathname} go={go} nav={actor ? <IconRail pathname={pathname} guest={actor.kind === 'external'} /> : null} recent={actor ? recent : []} help={actor ? <HelpMenu recent={recent} /> : null}

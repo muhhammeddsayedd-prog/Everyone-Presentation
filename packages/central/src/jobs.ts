@@ -32,6 +32,8 @@ const SAFE_ERRORS: Record<string, string> = {
 export interface FrameExtractionOutcome {
   requested_count: number; extracted_count: number; unavailable_timestamps_ms: number[];
   warnings: ('FRAME_TIMESTAMP_SHARED'|'FRAME_TIMESTAMP_UNAVAILABLE')[];
+  /** Package J: a background auto-frames run. requested_count is then the candidate frames looked at (0-200). */
+  auto?: true;
 }
 export interface CentralJob {
   id: string; workspace_id: string | null; kind: typeof KINDS[number]; status: typeof STATUSES[number]; stage: string;
@@ -75,8 +77,12 @@ function jobDto(value: unknown): CentralJob {
       ||!(result.membership_outcome===null||CANDIDATE_MEMBERSHIP_OUTCOMES.includes(result.membership_outcome as CandidateMembershipOutcome)))fail();
   }
   if(hasOutcome){
-    const outcome=exact(row.frame_extraction,['requested_count','extracted_count','unavailable_timestamps_ms','warnings']);
-    if(!count(outcome.requested_count)||outcome.requested_count<1||outcome.requested_count>10||!count(outcome.extracted_count)||outcome.extracted_count>outcome.requested_count
+    const auto=Object.hasOwn(object(row.frame_extraction),'auto');
+    const outcome=exact(row.frame_extraction,['requested_count','extracted_count','unavailable_timestamps_ms','warnings',...(auto?['auto']:[])]);
+    if(!count(outcome.requested_count))fail();
+    if(auto&&(outcome.auto!==true||outcome.requested_count>200||!count(outcome.extracted_count)||outcome.extracted_count>12
+      ||!Array.isArray(outcome.unavailable_timestamps_ms)||outcome.unavailable_timestamps_ms.length||!Array.isArray(outcome.warnings)||outcome.warnings.length))fail();
+    if(!auto&&(outcome.requested_count<1||outcome.requested_count>10)||!count(outcome.extracted_count)||outcome.extracted_count>outcome.requested_count
       ||!Array.isArray(outcome.unavailable_timestamps_ms)||outcome.unavailable_timestamps_ms.length>outcome.requested_count
       ||outcome.unavailable_timestamps_ms.some(time=>!count(time)||time>=1_800_000)||new Set(outcome.unavailable_timestamps_ms).size!==outcome.unavailable_timestamps_ms.length
       ||outcome.extracted_count+outcome.unavailable_timestamps_ms.length>outcome.requested_count

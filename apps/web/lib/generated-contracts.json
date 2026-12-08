@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "874e8567628c08920ffc082662d2c2809a8035c7e7a5c7e9eee7ab2eb77b1398",
+  "x-source-sha256": "9d830fe266c7b96bd7d59de62d2e906415b97c31eacc63ea67ce84e94ea35f19",
   "$defs": {
     "Id": {
       "type": "string",
@@ -1759,6 +1759,10 @@
           "items": {
             "type": "string"
           }
+        },
+        "auto": {
+          "type": "boolean",
+          "description": "Found by the background auto-frames run: a real frame of the tape with a sharp, clear face."
         }
       },
       "required": [
@@ -5453,13 +5457,13 @@
       "properties": {
         "requested_count": {
           "type": "integer",
-          "minimum": 1,
-          "maximum": 10
+          "minimum": 0,
+          "maximum": 200
         },
         "extracted_count": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 10
+          "maximum": 12
         },
         "unavailable_timestamps_ms": {
           "type": "array",
@@ -5482,6 +5486,11 @@
               "FRAME_TIMESTAMP_UNAVAILABLE"
             ]
           }
+        },
+        "auto": {
+          "type": "boolean",
+          "const": true,
+          "description": "A background auto-frames run: requested_count is the candidate frames looked at, extracted_count the frames added."
         }
       },
       "required": [
@@ -17962,6 +17971,89 @@
         }
       ],
       "description": "A project membership (project_id) or folder/presentation access (scope)."
+    },
+    "AutoFramesItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "candidate_media_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "waiting_for_input",
+            "succeeded",
+            "failed",
+            "cancelled",
+            "not_started",
+            "unavailable"
+          ],
+          "description": "Where the tape's auto-frames run stands. not_started: nobody who may start it has asked yet (starting needs cast.upload); unavailable: frame extraction is switched off."
+        },
+        "created": {
+          "type": "boolean",
+          "description": "True when this request started the job."
+        },
+        "job_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Only for the person who started the job; follow it with get_job. Others see the status."
+        },
+        "progress_completed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "progress_total": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "candidate_media_id",
+        "status",
+        "created",
+        "job_id",
+        "progress_completed",
+        "progress_total"
+      ],
+      "description": "One tape (introduction) of the person and its background auto-frames run."
+    },
+    "AutoFramesResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "candidate_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/$defs/AutoFramesItem"
+          }
+        }
+      },
+      "required": [
+        "candidate_id",
+        "items"
+      ],
+      "description": "The person's Ready tapes (at most five) and their auto-frames runs."
     }
   }
 }

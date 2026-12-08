@@ -1,0 +1,11 @@
+/* Package J: the "Auto" marker on frames found by the background run, and the status line above a frame grid. */
+@layer components {
+  .auto-badge { display: inline-flex; align-items: center; min-height: 18px; margin-inline-start: 6px; padding: 0 6px; border-radius: var(--radius-full);
+    background: var(--color-accent-soft); color: var(--color-accent); font-size: var(--text-micro); font-weight: var(--weight-medium, 500); line-height: 1.4;
+    letter-spacing: .02em; vertical-align: middle; }
+  .auto-frames-status { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+  .auto-frames-spinner { flex: none; width: 12px; height: 12px; border: 2px solid var(--color-accent-soft); border-top-color: var(--color-accent); border-radius: 50%;
+    animation: auto-frames-spin .9s linear infinite; }
+  @keyframes auto-frames-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .auto-frames-spinner { animation: none; border-color: var(--color-accent); } }
+}

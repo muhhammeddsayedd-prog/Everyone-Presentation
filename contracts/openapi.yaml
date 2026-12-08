@@ -21381,6 +21381,83 @@ paths:
         required: true
         schema:
           $ref: '#/components/schemas/Id'
+  /candidates/{candidate_id}/auto-frames:
+    post:
+      operationId: request_auto_frames
+      summary: Find good frames in this person's tapes in the background
+      tags:
+      - candidate-media
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/AutoFramesResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: cast.read
+      x-mcp-exposed: true
+      x-shared-service-operation: request_auto_frames
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: candidate_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      description: 'Starts, once per tape, a background job that pulls 6-12 real frames with a sharp, clear face from each of the person''s Ready
+        tapes (at most five) and adds them to the frames marked auto; then answers where each tape stands. Safe to call again: a tape that has
+        a run (queued, running, finished or failed) is never run twice. Starting needs cast.upload; with cast.read only, the status is returned.
+        Frames are real frames of the tape, never generated. Use get_candidate_media to see them.'
 components:
   securitySchemes:
     InternalBearer:
@@ -22570,6 +22647,9 @@ components:
           type: array
           items:
             type: string
+        auto:
+          type: boolean
+          description: 'Found by the background auto-frames run: a real frame of the tape with a sharp, clear face.'
       required:
       - asset_id
       - source_asset_id
@@ -25010,12 +25090,12 @@ components:
       properties:
         requested_count:
           type: integer
-          minimum: 1
-          maximum: 10
+          minimum: 0
+          maximum: 200
         extracted_count:
           type: integer
           minimum: 0
-          maximum: 10
+          maximum: 12
         unavailable_timestamps_ms:
           type: array
           maxItems: 10
@@ -25033,6 +25113,10 @@ components:
             enum:
             - FRAME_TIMESTAMP_SHARED
             - FRAME_TIMESTAMP_UNAVAILABLE
+        auto:
+          type: boolean
+          const: true
+          description: 'A background auto-frames run: requested_count is the candidate frames looked at, extracted_count the frames added.'
       required:
       - requested_count
       - extracted_count
@@ -33237,4 +33321,62 @@ components:
       - $ref: '#/components/schemas/InvitationAccepted'
       - $ref: '#/components/schemas/ScopeInvitationAccepted'
       description: A project membership (project_id) or folder/presentation access (scope).
+    AutoFramesItem:
+      type: object
+      additionalProperties: false
+      properties:
+        candidate_media_id:
+          $ref: '#/components/schemas/Id'
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - waiting_for_input
+          - succeeded
+          - failed
+          - cancelled
+          - not_started
+          - unavailable
+          description: 'Where the tape''s auto-frames run stands. not_started: nobody who may start it has asked yet (starting needs cast.upload);
+            unavailable: frame extraction is switched off.'
+        created:
+          type: boolean
+          description: True when this request started the job.
+        job_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+          description: Only for the person who started the job; follow it with get_job. Others see the status.
+        progress_completed:
+          type: integer
+          minimum: 0
+        progress_total:
+          anyOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+      required:
+      - candidate_media_id
+      - status
+      - created
+      - job_id
+      - progress_completed
+      - progress_total
+      description: One tape (introduction) of the person and its background auto-frames run.
+    AutoFramesResult:
+      type: object
+      additionalProperties: false
+      properties:
+        candidate_id:
+          $ref: '#/components/schemas/Id'
+        items:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/AutoFramesItem'
+      required:
+      - candidate_id
+      - items
+      description: The person's Ready tapes (at most five) and their auto-frames runs.
 x-contract-status: implementation specification; verify with generated routes and contract tests

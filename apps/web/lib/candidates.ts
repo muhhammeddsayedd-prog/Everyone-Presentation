@@ -1,5 +1,5 @@
 import { DomainError } from '@eps/domain';
-import { createCentralCandidates, createCentralCandidateFilters, createCentralFrameExtraction, createCentralCandidateSupport, createCentralCandidatePhotos } from '@eps/central';
+import { createCentralCandidates, createCentralCandidateFilters, createCentralFrameExtraction, createCentralCandidateSupport, createCentralCandidatePhotos, createCentralAutoFrames } from '@eps/central';
 import { getCentralClient } from './central-client';
 import { readRuntimeConfig } from './config';
 
@@ -11,6 +11,8 @@ export async function getCandidatesService() {
     return (await createCentralCandidateFilters(client)).suggestCandidateFilters(...args);
   }, async extractCandidateFrames(...args: Parameters<Awaited<ReturnType<typeof createCentralFrameExtraction>>['extractCandidateFrames']>) {
     return (await createCentralFrameExtraction(client)).extractCandidateFrames(...args);
+  }, async requestAutoFrames(...args: Parameters<Awaited<ReturnType<typeof createCentralAutoFrames>>['requestAutoFrames']>) {
+    return (await createCentralAutoFrames(client)).requestAutoFrames(...args);
   }, async listCandidateSupport(...args: Parameters<Awaited<ReturnType<typeof createCentralCandidateSupport>>['listCandidateSupport']>) {
     return (await createCentralCandidateSupport(client)).listCandidateSupport(...args);
   }, async archiveCandidateSupport(...args: Parameters<Awaited<ReturnType<typeof createCentralCandidateSupport>>['archiveCandidateSupport']>) {

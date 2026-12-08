@@ -5,6 +5,7 @@ import { Buffer } from 'node:buffer';
 export const NATIVE_TASK_PROCESS_LIMITS = Object.freeze({
   document: 64,
   video: 64,
+  video_auto: 64,
   pdf_raster: 64,
   portrait_subject: 64,
   review_fit: 256,
@@ -24,6 +25,7 @@ export function nativeTaskProcessLimit(task) {
 export const NATIVE_TASK_FILE_SIZE_LIMITS = Object.freeze({
   document: 24 * 1024 ** 2,
   video: 64 * 1024 ** 2,
+  video_auto: 64 * 1024 ** 2,
   pdf_raster: 64 * 1024 ** 2,
   portrait_subject: 16 * 1024 ** 2,
   review_fit: 96 * 1024 ** 2,
