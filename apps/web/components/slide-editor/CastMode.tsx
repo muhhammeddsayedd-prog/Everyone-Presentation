@@ -428,7 +428,8 @@ function LibraryResults({ query, context, role, slotId, slotLabel, position, pre
 /** The people tray under the slide: everyone in the project who is on no slide yet, with how they fit this slide's role.
  * "Add here" places them on the current slot as Option; any card can also be dragged onto the slide or onto a slide in
  * the strip. Collapsing it gives the slide the whole height. */
-export function PeopleTray({ page, pages = [], goTo, context, onPeople, collapsed, onToggle }: { page: StagePage | null; pages?: readonly StagePage[]; goTo?: (key: string) => void; context: CastingContext; onPeople: () => void; collapsed: boolean; onToggle: () => void }) {
+/** `tabs` (package N extension point): drawn in place of the "People" title while open, to switch to the project cast panel. */
+export function PeopleTray({ page, pages = [], goTo, context, onPeople, collapsed, onToggle, tabs }: { page: StagePage | null; pages?: readonly StagePage[]; goTo?: (key: string) => void; context: CastingContext; onPeople: () => void; collapsed: boolean; onToggle: () => void; tabs?: ReactNode }) {
   const draft = useWorkspaceDraft()!; const commands = useCommands(); const confirm = useConfirm(); const fit = useFit(); const source = draft.source!;
   const open = !collapsed; const [everyone, setEveryone] = useState(false); const [showAll, setShowAll] = useState(false);
   // Off a slot slide (cover, closing, scene divider) "Add to…" lists the deck's slots instead of a dead button.
@@ -461,7 +462,7 @@ export function PeopleTray({ page, pages = [], goTo, context, onPeople, collapse
   // The tray is the right-hand panel, mirroring the slide strip: collapsed it is a slim column with the toggle and the count.
   return <section className="se-tray" data-open={open || undefined} aria-label="People tray">
     <header className="se-tray-head">
-      {open && <><b>People</b><span className="se-rail-count" title={`${unplaced} not on any slide`}>{unplaced}</span></>}
+      {open && <>{tabs ?? <b>People</b>}<span className="se-rail-count" title={`${unplaced} not on any slide`}>{unplaced}</span></>}
       <button type="button" className="se-rail-toggle" aria-expanded={open} aria-label={open ? 'Hide the people panel' : 'Show the people panel'} title={open ? 'Hide people' : 'Show people'} onClick={onToggle}><Icon name="panel-right" /></button>
       {!open && <span className="se-rail-count" title={`${unplaced} ${unplaced === 1 ? 'person' : 'people'} not on any slide`}>{unplaced}</span>}
     </header>

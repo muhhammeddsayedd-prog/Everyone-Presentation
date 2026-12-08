@@ -61,6 +61,8 @@
 @import './styles/responsive.css';
 @import './styles/invite-modal.css';
 @import './styles/add-to-role.css';
+/* Package N: project cast panel (usage counts, slide chips) and the jump ring on the slide. */
+@import './styles/project-cast.css';
 /* Light theme component adjustments: last, so they win (every rule is scoped to :root[data-theme="light"]). */
 @import './styles/theme-light.css';
 
