@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
+import { libraryTab, openPeople, uploadsRegion } from './workspace-sheets';
 
 // Cycle 7 A1 intake: controlled HTTP/DOM proof with an in-memory central fixture (no real identity, SQL,
 // storage, worker or provider). Server ordering, idempotency and apply semantics are proven by the
@@ -94,19 +95,28 @@ async function fixture(page: Page, setup: Partial<State> = {}) {
   });
   return state;
 }
-const cast = `/projects/${project}/casting/${workspace}/cast`;
+// The Cast/Candidates page became the "People in this project" sheet of the slide editor (c11 68e5b21c; steps removed
+// by owner decision 2026-12-02, 4f0894e1): open the workspace's presentation, then Project settings → People & uploads.
+const lane = `/projects/${project}/casting/${workspace}/shortlist`;
+async function openCast(page: Page) { await page.goto(lane); return openPeople(page); }
+async function reloadCast(page: Page) { await page.reload(); return openPeople(page); }
+const uploads = uploadsRegion; const library = libraryTab;
+// In the project the Library cards are name and age only, with a corner + / − (c11 5a30e78f, e22d569b): "+" adds at once,
+// a member's toggle reads "Remove … from project".
+const addButton = (page: Page, name: string) => page.getByRole('button', { name: `Add ${name} to project`, exact: true });
+const memberToggle = (page: Page, name: string) => page.getByRole('button', { name: `Remove ${name} from project`, exact: true });
 const projectList = (page: Page) => page.locator('.project-candidate-list');
 
 test('a finished upload appears in the project without searching, and is still there after reload', async ({ page }) => {
   const state = await fixture(page, { uploads: [{ upload_id: 'upload-1', state: 'processing', job: { id: 'job-1', status: 'running' }, candidate_id: null, workspace_candidate_id: null }],
     jobPolls: { 'job-1': ['running', 'succeeded'] } });
-  await page.goto(cast);
-  const status = page.getByRole('region', { name: 'Your uploads in this project' });
+  await openCast(page);
+  const status = (await uploads(page));
   await expect(status.getByText('upload-1.mp4')).toBeVisible();
   await expect(status.getByText('New person saved in Library · Added to this project')).toBeVisible({ timeout: 20_000 });
   await expect(projectList(page).getByRole('heading', { name: 'Synthetic Uploaded Person' })).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole('region', { name: 'Your uploads in this project' }).getByText('New person saved in Library · Added to this project')).toBeVisible();
+  await reloadCast(page);
+  await expect((await uploads(page)).getByText('New person saved in Library · Added to this project')).toBeVisible();
   await expect(projectList(page).getByRole('heading', { name: 'Synthetic Uploaded Person' })).toHaveCount(1);
   expect(state.pool).toHaveLength(1);
 });
@@ -116,8 +126,8 @@ test('an upload of someone already in the Library reads as merged and links to t
   await fixture(page, { pool: [poolRow('pool-existing', people[0], { media_selection_state: 'pinned' })], uploads: [
     { upload_id: 'again', state: 'ready', job: { id: 'job-again', status: 'succeeded' }, candidate_id: people[0], workspace_candidate_id: 'pool-existing', candidate_outcome: 'tape_added', membership_outcome: 'added' },
   ] });
-  await page.goto(cast);
-  const row = page.getByRole('region', { name: 'Your uploads in this project' }).locator('li').filter({ hasText: 'again.mp4' });
+  await openCast(page);
+  const row = (await uploads(page)).locator('li').filter({ hasText: 'again.mp4' });
   await expect(row.getByRole('status')).toHaveText(/^Already in Library: merged into .+ · Added to this project$/u);
   await expect(row.getByRole('link', { name: 'Open profile' })).toHaveAttribute('href', `/library/cast/${people[0]}`);
 });
@@ -128,9 +138,9 @@ test('after a reload an older finished upload without a recorded outcome claims 
     { upload_id: 'old-in', state: 'ready', job: { id: 'job-old-in', status: 'succeeded' }, candidate_id: people[0], workspace_candidate_id: 'pool-old', candidate_outcome: null, membership_outcome: null },
     { upload_id: 'old-out', state: 'ready', job: { id: 'job-old-out', status: 'succeeded' }, candidate_id: people[1], workspace_candidate_id: 'pool-removed', candidate_outcome: null, membership_outcome: null },
   ] });
-  await page.goto(cast);
-  await page.reload();
-  const status = page.getByRole('region', { name: 'Your uploads in this project' });
+  await openCast(page);
+  await reloadCast(page);
+  const status = (await uploads(page));
   const inProject = status.locator('li').filter({ hasText: 'old-in.mp4' }); const notInProject = status.locator('li').filter({ hasText: 'old-out.mp4' });
   await expect(inProject.getByRole('status')).toHaveText('Tape ready · In this project');
   await expect(notInProject.getByRole('status')).toHaveText('Tape ready');
@@ -141,21 +151,21 @@ test('after a reload an older finished upload without a recorded outcome claims 
 test('a pending upload row is restored after reload and resolves after completion', async ({ page }) => {
   const state = await fixture(page, { uploads: [{ upload_id: 'upload-2', state: 'processing', job: { id: 'job-2', status: 'running' }, candidate_id: null, workspace_candidate_id: null }],
     jobPolls: { 'job-2': ['running'] } });
-  await page.goto(cast);
-  const status = page.getByRole('region', { name: 'Your uploads in this project' });
+  await openCast(page);
+  const status = (await uploads(page));
   await expect(status.getByText('Processing', { exact: true })).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole('region', { name: 'Your uploads in this project' }).getByText('Processing', { exact: true })).toBeVisible();
+  await reloadCast(page);
+  await expect((await uploads(page)).getByText('Processing', { exact: true })).toBeVisible();
   state.jobPolls['job-2'] = ['succeeded'];
-  await expect(page.getByRole('region', { name: 'Your uploads in this project' }).getByText('New person saved in Library · Added to this project')).toBeVisible({ timeout: 20_000 });
+  await expect((await uploads(page)).getByText('New person saved in Library · Added to this project')).toBeVisible({ timeout: 20_000 });
   await expect(projectList(page).getByRole('heading', { name: 'Synthetic Uploaded Person' })).toHaveCount(1);
 });
 
 test('retrying a failed upload job adds the person once', async ({ page }) => {
   const state = await fixture(page, { uploads: [{ upload_id: 'upload-3', state: 'failed', job: { id: 'job-3', status: 'failed', retryable: true }, candidate_id: null, workspace_candidate_id: null }],
     jobPolls: { 'job-3': ['running', 'succeeded'] } });
-  await page.goto(cast);
-  const status = page.getByRole('region', { name: 'Your uploads in this project' });
+  await openCast(page);
+  const status = (await uploads(page));
   await expect(status.getByText('Failed', { exact: true })).toBeVisible();
   await status.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(status.getByText('New person saved in Library · Added to this project')).toBeVisible({ timeout: 20_000 });
@@ -165,8 +175,8 @@ test('retrying a failed upload job adds the person once', async ({ page }) => {
 
 test('a failed upload whose retry budget is spent offers no Retry', async ({ page }) => {
   const state = await fixture(page, { uploads: [{ upload_id: 'upload-4', state: 'failed', job: { id: 'job-4', status: 'failed', retryable: false, error_code: 'DEPENDENCY_UNAVAILABLE' }, candidate_id: null, workspace_candidate_id: null }] });
-  await page.goto(cast);
-  const status = page.getByRole('region', { name: 'Your uploads in this project' });
+  await openCast(page);
+  const status = (await uploads(page));
   await expect(status.getByText('Failed', { exact: true })).toBeVisible();
   await expect(status.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
   expect(state.retries).toBe(0);
@@ -174,35 +184,35 @@ test('a failed upload whose retry budget is spent offers no Retry', async ({ pag
 
 test('repeat and concurrent Add converge on one membership; state survives navigation and removal', async ({ page }) => {
   const state = await fixture(page);
-  await page.goto(cast);
-  await page.getByRole('button', { name: 'Choose from Library', exact: true }).first().click();
-  const add = page.getByRole('button', { name: `Add to project: ${names[people[2]]}`, exact: true });
+  await openCast(page);
+  await library(page).click();
+  const add = addButton(page, names[people[2]]);
   await add.dblclick();
-  await expect(page.getByText('Added to project', { exact: true })).toBeVisible();
+  await expect(memberToggle(page, names[people[2]])).toBeVisible();
   expect(new Set(state.adds.map(entry => entry.key)).size).toBe(1);
   expect(state.pool.filter(row => row.candidate_id === people[2])).toHaveLength(1);
   // Library stays open for more; the person is already in the project list.
-  await expect(page.getByRole('button', { name: `Add to project: ${names[people[1]]}`, exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: 'Done · Back to project', exact: true }).click();
+  await expect(addButton(page, names[people[1]])).toBeEnabled();
+  await page.getByRole('tab', { name: /In this project/u }).click();
   await expect(projectList(page).getByRole('heading', { name: names[people[2]] })).toBeVisible();
-  await page.goto('/projects'); await page.goto(cast);
-  await page.getByRole('button', { name: 'Choose from Library', exact: true }).first().click();
-  await expect(page.getByText('In this project', { exact: true })).toBeVisible();
+  await page.goto('/projects'); await openCast(page);
+  await library(page).click();
+  await expect(memberToggle(page, names[people[2]])).toBeVisible();
   state.pool.splice(0, state.pool.length); // removed on the server (e.g. by another producer)
-  await page.reload();
-  await page.getByRole('button', { name: 'Choose from Library', exact: true }).first().click();
-  await expect(page.getByRole('button', { name: `Add to project: ${names[people[2]]}`, exact: true })).toBeVisible();
+  await reloadCast(page);
+  await library(page).click();
+  await expect(addButton(page, names[people[2]])).toBeVisible();
 });
 
 test('library keeps the server newest-first order across Load more and sends filters with the project', async ({ page }) => {
   const state = await fixture(page);
-  await page.goto(cast);
-  await page.getByRole('button', { name: 'Choose from Library', exact: true }).first().click();
+  await openCast(page);
+  await library(page).click();
   const cards = page.getByRole('list', { name: 'Cast Library results' }).getByRole('heading', { level: 3 });
   await expect(cards).toHaveText([names[people[2]], names[people[1]]]);
   await page.getByRole('button', { name: 'Load more', exact: true }).click();
   await expect(cards).toHaveText([names[people[2]], names[people[1]], names[people[0]]]);
-  await expect(page.locator('[lang="ar"][dir="rtl"]')).toHaveText('شخص جديد');
+  // (The Arabic name line is no longer on the project's Library cards: name and age only, owner decision c11 e22d569b.)
   await page.locator('#cast-search').fill('Synthetic');
   await expect.poll(() => state.searches.at(-1)?.get('q')).toBe('Synthetic');
   expect(state.searches.at(-1)?.get('workspace_id')).toBe(workspace); expect(state.searches.at(-1)?.has('cursor')).toBe(false);
@@ -210,7 +220,7 @@ test('library keeps the server newest-first order across Load more and sends fil
 
 test('suggested picture fixes list rows and apply only the selected ones', async ({ page }) => {
   const state = await fixture(page, { pool: [poolRow('pool-a', people[0]), poolRow('pool-b', people[1])] });
-  await page.goto(cast);
+  await openCast(page);
   const panel = page.getByRole('region', { name: 'Suggested picture fixes' });
   await panel.getByText('Review 2 suggestions').click();
   await panel.getByRole('checkbox', { name: new RegExp(names[people[0]]) }).uncheck();
@@ -222,7 +232,7 @@ test('suggested picture fixes list rows and apply only the selected ones', async
 test.describe('Save your changes?', () => {
   async function openEditor(page: Page, state?: Partial<State>) {
     const fixtureState = await fixture(page, { pool: [poolRow('pool-a', people[0], { media_selection_state: 'pinned' })], ...state });
-    await page.goto(cast);
+    await openCast(page);
     await page.getByRole('button', { name: `Edit project material for ${names[people[0]]}` }).click();
     await page.getByRole('textbox', { name: 'Project availability', exact: true }).fill('Friday only');
     return fixtureState;
@@ -266,24 +276,32 @@ test.describe('Save your changes?', () => {
     await page.getByRole('link', { name: 'Open shared profile' }).focus(); await page.keyboard.press('Enter');
     await expect(dialog(page)).toBeVisible();
     await dialog(page).getByRole('button', { name: 'Keep editing', exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`${cast}$`));
+    await expect(page).toHaveURL(new RegExp(`${lane}$`));
     await page.getByRole('link', { name: 'Open shared profile' }).focus(); await page.keyboard.press('Enter');
     await dialog(page).getByRole('button', { name: 'Discard changes', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/library/cast/${people[0]}$`));
   });
 
-  test('tab change from an unsaved manual Library entry asks first', async ({ page }) => {
+  test('leaving with an unsaved manual entry asks first; Discard continues', async ({ page }) => {
+    // "Add manually" is its own side sheet since c11 (5a30e78f), replacing the Library tab's manual form. Leaving the
+    // workspace with its input asks first (the sheet registers as an unsaved editor). The sheets are modal, so both are
+    // minimized before the breadcrumb is used; minimized sheets keep their input.
     await fixture(page);
-    await page.goto(cast);
-    await page.getByRole('button', { name: 'Choose from Library', exact: true }).first().click();
+    await openCast(page);
     await page.getByRole('button', { name: 'Add manually', exact: true }).click();
-    await page.getByRole('textbox', { name: /Name/ }).first().fill('Synthetic manual entry');
-    await page.getByRole('tab', { name: /In this project/ }).click();
+    const manual = page.getByRole('dialog', { name: 'Add manually' });
+    await manual.getByRole('textbox', { name: 'Name', exact: true }).fill('Synthetic manual entry');
+    await manual.getByRole('button', { name: 'Minimize Add manually' }).click();
+    await page.getByRole('dialog', { name: 'People in this project' }).getByRole('button', { name: 'Minimize People in this project' }).click();
+    const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
+    await crumbs.getByRole('link', { name: 'Projects', exact: true }).click();
     await dialog(page).getByRole('button', { name: 'Keep editing', exact: true }).click();
-    await expect(page.getByRole('textbox', { name: /Name/ }).first()).toHaveValue('Synthetic manual entry');
-    await page.getByRole('tab', { name: /In this project/ }).click();
+    await expect(page).toHaveURL(new RegExp(`${lane}$`));
+    // A minimized sheet is hidden from the accessibility tree; its form is still mounted with the input.
+    await expect(page.locator('form.manual-sheet input').first()).toHaveValue('Synthetic manual entry');
+    await crumbs.getByRole('link', { name: 'Projects', exact: true }).click();
     await dialog(page).getByRole('button', { name: 'Discard changes', exact: true }).click();
-    await expect(page.getByRole('tab', { name: /In this project/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page).toHaveURL(/\/projects$/u);
   });
 });
 
@@ -322,15 +340,15 @@ test('Upload new candidates uploads in place: the file is a row at the top of th
     }
     return route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND', message: 'Synthetic route unavailable.' } } });
   });
-  await page.goto(cast);
-  await expect(page.getByRole('tab')).toHaveText([/In this project/]);
+  await openCast(page);
+  await expect(page.getByRole('tab')).toHaveText(['Choose from Library', /In this project/]);
   await expect(projectList(page).getByRole('heading', { name: names[people[0]] })).toBeVisible();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Upload new candidates', exact: true }).first().click();
   const file = testInfo.outputPath('synthetic-new-introduction.mp4'); await writeFile(file, 'synthetic bytes, not live media');
   await (await chooser).setFiles(file);
   // No second click: the transfer starts, the server-recorded row appears above the candidates and follows the job.
-  const status = page.getByRole('region', { name: 'Your uploads in this project' });
+  const status = (await uploads(page));
   await expect(status.getByText(`${session}.mp4`)).toBeVisible();
   await expect(status.getByText('New person saved in Library · Added to this project')).toBeVisible({ timeout: 20_000 });
   await expect(projectList(page).getByRole('heading', { name: 'Synthetic Uploaded Person' })).toBeVisible();
@@ -338,10 +356,11 @@ test('Upload new candidates uploads in place: the file is a row at the top of th
   expect(reservations).toHaveLength(1); expect(patched).toBe(1);
   expect(completions).toEqual([expect.objectContaining({ start_processing: true, actual_size_bytes: 31 })]);
   // The finished file leaves the transfer queue; its status row stays with the recorded outcome, and the panel can close.
-  await expect(page.locator('#project-upload-panel .upload-queue li')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Close upload panel', exact: true }).click();
-  await expect(page.locator('#project-upload-panel')).toBeHidden();
-  await page.reload();
-  await expect(page.getByRole('region', { name: 'Your uploads in this project' }).getByText('New person saved in Library · Added to this project')).toBeVisible();
+  // The transfer queue lives in the Uploads popup (bc607428).
+  await expect(page.locator('.upload-tray-panel .upload-queue li')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close uploads', exact: true }).click();
+  await expect(page.locator('.upload-tray-panel')).toBeHidden();
+  await reloadCast(page);
+  await expect((await uploads(page)).getByText('New person saved in Library · Added to this project')).toBeVisible();
   await expect(projectList(page).getByRole('heading', { name: 'Synthetic Uploaded Person' })).toHaveCount(1);
 });

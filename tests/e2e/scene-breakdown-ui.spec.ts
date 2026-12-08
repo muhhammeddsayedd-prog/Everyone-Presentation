@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { chapter, openBrief } from './brief-sheet';
+import { chapter, openBrief } from './workspace-sheets';
 
 // Synthetic HTTP/DOM checks of scenes in the workspace. The canonical transactions (shared casting across occurrences,
 // archive/reorder never touching casting) are proven separately by tests/db/cycle7/a2-*.sql.

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
 import type { Spec } from '@eps/domain';
-import { chapter, openBrief } from './brief-sheet';
+import { chapter, openBrief } from './workspace-sheets';
 import { studio } from './slide-editor-model';
 
 // Controlled browser/HTTP evidence only. Every API and Storage request is
