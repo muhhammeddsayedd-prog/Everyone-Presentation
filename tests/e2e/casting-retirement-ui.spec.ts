@@ -73,10 +73,15 @@ async function fixture(page: Page, options: { failPreview?: boolean; lostRemoval
   // The live slide preview reads the same assignments; the removal preview's own read is the one that fails.
   return { writes, assignments, role, slots, errors, effects: () => effects, removed, armPreviewFailure: () => { previewArmed = true; } };
 }
+// Since 4f0894e1 (2026-12-02) the workspace is the slides: the former Cast step is the People & uploads panel and the
+// former Specs step the Brief & sources panel, each opened over the slides (?open= opens one once the deck is ready).
+const people = `/projects/${project}/casting/${workspace}/shortlist?open=people`;
+const brief = `/projects/${project}/casting/${workspace}/shortlist?open=brief`;
 
 test('project removal fails closed on an unavailable preview and retries actual choices before confirmation', async ({ page }) => {
-  const model = await fixture(page, { failPreview: true }); await page.goto(`/projects/${project}/casting/${workspace}/cast`);
-  await expect(page.getByRole('region', { name: 'Slide preview' })).toBeVisible(); await expect(page.locator('.live-stage[aria-busy="true"]')).toHaveCount(0); model.armPreviewFailure();
+  const model = await fixture(page, { failPreview: true }); await page.goto(people);
+  // The slides read the same assignments; the removal preview's own read is the one that fails.
+  await expect(page.getByRole('dialog', { name: 'People in this project' })).toBeVisible(); model.armPreviewFailure();
   const person = page.locator('.project-candidate-list > article').filter({ has: page.getByRole('heading', { name: 'Synthetic A', exact: true }) });
   await person.getByRole('button', { name: /^Edit project material for / }).click();
   await person.getByRole('button', { name: 'Remove from project', exact: true }).click();
@@ -94,7 +99,7 @@ test('project removal fails closed on an unavailable preview and retries actual 
 });
 
 test('interrupted retirement preserves one exact intent through a later denial and acknowledges one effect', async ({ page }) => {
-  const model = await fixture(page, { lostRemoval: true }); await page.goto(`/projects/${project}/casting/${workspace}/cast`);
+  const model = await fixture(page, { lostRemoval: true }); await page.goto(people);
   const person = page.locator('.project-candidate-list > article').filter({ has: page.getByRole('heading', { name: 'Synthetic A', exact: true }) });
   await person.getByRole('button', { name: /^Edit project material for / }).click();
   await person.getByRole('button', { name: 'Remove from project', exact: true }).click();
@@ -112,9 +117,11 @@ test('interrupted retirement preserves one exact intent through a later denial a
 });
 
 test('role archive names current Main and Shortlist consequences before retiring the whole role scope', async ({ page }) => {
-  const model = await fixture(page); await page.goto(`/projects/${project}/casting/${workspace}/specs`);
-  const role = page.locator('.role-editor'); await role.getByText('Edit requirements', { exact: true }).click();
-  await role.getByRole('button', { name: 'Remove role', exact: true }).click();
+  const model = await fixture(page); await page.goto(brief);
+  await page.getByRole('dialog', { name: 'Brief & sources' }).getByRole('button', { name: /^Roles and individual slots/ }).click();
+  // Remove role sits in the role's actions menu since the m38 role card (a8ec7783).
+  const role = page.locator('.role-editor'); await role.getByRole('button', { name: 'Father actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Remove role', exact: true }).click();
   const review = role.getByRole('region', { name: 'Review casting removal' });
   await expect(review).toContainText('Currently shown: 2 casting assignments, 1 Main, 1 in the Selection.');
   await expect(review).toContainText('Shared profiles, introductions and saved presentation versions remain.');
@@ -123,7 +130,8 @@ test('role archive names current Main and Shortlist consequences before retiring
 });
 
 test('slot reduction previews only explicitly selected slots and retains other casting choices', async ({ page }) => {
-  const model = await fixture(page); await page.goto(`/projects/${project}/casting/${workspace}/specs`);
+  const model = await fixture(page); await page.goto(brief);
+  await page.getByRole('dialog', { name: 'Brief & sources' }).getByRole('button', { name: /^Roles and individual slots/ }).click();
   const role = page.locator('.role-editor'); await role.locator('.role-slots-disclosure > summary').click();
   await role.getByLabel('Required people', { exact: true }).fill('1');
   await role.getByRole('group', { name: 'Choose slots to archive' }).getByRole('checkbox', { name: 'Father 1', exact: true }).check();

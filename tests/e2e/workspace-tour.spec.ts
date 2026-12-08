@@ -33,7 +33,8 @@ test('the workspace tutorial starts on the first visit, rings each landmark, and
     const tools = await page.getByRole('button', { name: 'Project settings' }).boundingBox(); const spot = await page.locator('.tour-spot').boundingBox();
     return Boolean(spot && tools && spot.x <= tools.x && spot.y <= tools.y && spot.x + spot.width >= tools.x + tools.width && spot.y + spot.height >= tools.y + tools.height);
   }).toBe(true);
-  for (const title of ['Shortlist · Selection · Final', 'Edit on the slide', 'Every slide, in print order']) {
+  // The lanes step reads Selection · Shortlist · Final since m69d (27231051).
+  for (const title of ['Selection · Shortlist · Final', 'Edit on the slide', 'Every slide, in print order']) {
     await page.getByRole('dialog').getByRole('button', { name: 'Next' }).click();
     await expect(page.getByRole('dialog', { name: title })).toBeVisible();
   }

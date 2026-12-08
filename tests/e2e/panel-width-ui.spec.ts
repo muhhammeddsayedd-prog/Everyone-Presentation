@@ -1,13 +1,28 @@
 import { expect, test, type Page } from '@playwright/test';
 import { P, W, workspace } from '../fixtures/panel-workspace';
 
-// The workspace panel can be dragged from 280 px up to the stage's minimum. Every step's content must follow the panel's
-// width, not the window's: nothing spills past the panel, nothing is squeezed into a sliver, and wide panels use the room.
+// Since 4f0894e1 (2026-12-02) the workspace has no step panel to drag: its former steps are side panels over the slides
+// (People & uploads, Brief & sources, Project & logos) whose width follows the window, from the whole phone screen up to
+// 1120 px (760 px for Project & logos). Every panel's content must follow that width: nothing spills past the panel,
+// nothing is squeezed into a sliver, and wide panels use the room. The former Casting board (organize) is gone
+// (68e5b21c), as are the Presentation and Share steps (4f0894e1).
 test.use({ actionTimeout: 10000 });
-const base = `/projects/${P}/casting/${W}`;
-const handle = (page: Page) => page.getByRole('separator', { name: /^Resize / });
-async function panelTo(page: Page, edge: 'Home' | 'End') { await handle(page).focus(); await page.keyboard.press(edge); await page.waitForTimeout(200); }
-async function openLibrary(page: Page) { await page.getByRole('button', { name: 'Choose from Library', exact: true }).first().click(); await expect(page.getByRole('list', { name: 'Cast Library results' })).toBeVisible(); }
+const lane = `/projects/${P}/casting/${W}/selection`;
+const NARROW = { width: 390, height: 900 }, WIDE = { width: 1920, height: 1080 };
+type Panel = 'project' | 'specs' | 'cast' | 'library';
+const TITLE: Record<Panel, string> = { project: 'Project & logos', specs: 'Brief & sources', cast: 'People in this project', library: 'People in this project' };
+async function openPanel(page: Page, panel: Panel) {
+  if (panel === 'specs' || panel === 'cast' || panel === 'library') await page.goto(`${lane}?open=${panel === 'specs' ? 'brief' : 'people'}`);
+  else {
+    await page.goto(lane);
+    await page.getByRole('toolbar', { name: 'Project and sharing' }).getByRole('button', { name: 'Project settings' }).click();
+    await page.getByRole('dialog', { name: 'Project settings' }).getByRole('button', { name: /^Project & logos/ }).click();
+  }
+  await expect(page.getByRole('dialog', { name: TITLE[panel] })).toBeVisible();
+  if (panel === 'library') await openLibrary(page);
+}
+// Choose from Library is a tab of the People panel since 5a30e78f.
+async function openLibrary(page: Page) { await page.getByRole('tab', { name: 'Choose from Library', exact: true }).click(); await expect(page.getByRole('list', { name: 'Cast Library results' })).toBeVisible(); }
 
 function layoutProblems() {
   const body = document.querySelector('.config-panel-body')!; const b = body.getBoundingClientRect(); const problems: string[] = [];
@@ -25,23 +40,23 @@ function layoutProblems() {
   return problems;
 }
 
-test('every step keeps its content inside the panel at the narrowest and widest panel', async ({ page }) => {
-  const model = await workspace(page); await page.setViewportSize({ width: 1920, height: 1080 });
-  for (const step of ['project', 'specs', 'cast', 'library', 'organize', 'presentations', 'share']) {
-    await page.goto(`${base}/${step === 'library' ? 'cast' : step}`);
-    await expect(handle(page)).toBeVisible();
-    if (step === 'library') await openLibrary(page);
-    for (const edge of ['Home', 'End'] as const) {
-      await panelTo(page, edge);
-      expect(await page.evaluate(layoutProblems), `${step} at ${edge === 'Home' ? 'narrowest' : 'widest'} panel`).toEqual([]);
+test('every workspace panel keeps its content inside the panel at the narrowest and widest panel', async ({ page }) => {
+  const model = await workspace(page);
+  for (const panel of ['project', 'specs', 'cast', 'library'] as const) {
+    for (const [label, size] of [['narrowest', NARROW], ['widest', WIDE]] as const) {
+      await page.setViewportSize(size); await openPanel(page, panel); await page.waitForTimeout(200);
+      expect(await page.evaluate(layoutProblems), `${panel} at the ${label} panel`).toEqual([]);
+      // Open panels come back after a reload; close this one so the next starts from the slides.
+      await page.getByRole('dialog', { name: TITLE[panel] }).getByRole('button', { name: 'Close', exact: true }).click();
+      await expect(page.getByRole('dialog', { name: TITLE[panel] })).toHaveCount(0);
     }
   }
   expect(model.errors).toEqual([]);
 });
 
 test('with filters closed, the Cast Library results use the whole width of a wide panel', async ({ page }) => {
-  const model = await workspace(page); await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto(`${base}/cast`); await openLibrary(page); await panelTo(page, 'End');
+  const model = await workspace(page); await page.setViewportSize(WIDE);
+  await openPanel(page, 'library');
   const widths = await page.evaluate(() => ({ body: document.querySelector('.config-panel-body')!.getBoundingClientRect().width,
     results: document.querySelector('ul[aria-label="Cast Library results"]')!.getBoundingClientRect().width,
     columns: getComputedStyle(document.querySelector('ul[aria-label="Cast Library results"]')!).gridTemplateColumns.split(' ').length }));
@@ -60,40 +75,45 @@ test('with filters closed, the Cast Library results use the whole width of a wid
   expect(model.errors).toEqual([]);
 });
 
-test('a wide panel shows casting role cards side by side and stretches the casting column', async ({ page }) => {
-  const model = await workspace(page); await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto(`${base}/organize`); await panelTo(page, 'End');
-  const layout = await page.evaluate(() => { const groups = document.querySelector('.casting-board .role-groups')!; const body = document.querySelector('.config-panel-body')!;
-    return { groups: groups.getBoundingClientRect().width, body: body.getBoundingClientRect().width, columns: getComputedStyle(groups).gridTemplateColumns.split(' ').length }; });
-  expect(layout.groups).toBeGreaterThan(layout.body * 0.9);
-  expect(layout.columns).toBeGreaterThanOrEqual(2);
-  expect(model.errors).toEqual([]);
-});
-
 // Specs: every chapter spans the panel (the brief and the editor column were shrinking to about 72ch), the empty roles
-// box is one centred column, and the new-role fields drop to one column before their placeholders are cut off.
+// box is one centred column, and the new-role fields drop to one column before their placeholders are cut off. Brief &
+// sources shows one chapter at a time since 182ec1c4, so each chapter is measured while it is open.
 test('Specs chapters follow the panel width at both ends', async ({ page }) => {
-  const model = await workspace(page, { emptySpecs: true }); await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto(`${base}/specs`); await expect(page.getByRole('heading', { name: 'No casting requirements yet' })).toBeVisible();
-  const read = () => page.evaluate(() => {
-    const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
-    const body = box('.config-panel-body'); const empty = document.querySelector('.requirements-empty')!;
-    const [mark, title, text] = [...empty.children].map(child => child.getBoundingClientRect());
-    return { body: body.width, view: box('.specs-view').width, card: box('.source-intake-card').width, editor: box('.specs-editor').width,
-      scenesEmpty: box('.specs-scenes-empty').width, scenesChapter: box('#specs-scenes').width,
-      stacked: mark.bottom <= title.top + 1 && title.bottom <= text.top + 1,
-      addRoleColumns: getComputedStyle(document.querySelector('.add-role-grid')!).gridTemplateColumns.split(' ').length };
-  });
-  await panelTo(page, 'End'); const wide = await read();
-  expect(wide.body).toBeGreaterThan(720);
-  expect(wide.card).toBeGreaterThan(wide.view - 4);
-  expect(wide.editor).toBeGreaterThan(wide.view - 4);
-  expect(wide.scenesEmpty).toBeGreaterThan(wide.scenesChapter - 4);
-  expect(wide.stacked).toBe(true);
-  expect(wide.addRoleColumns).toBe(2);
-  await panelTo(page, 'Home'); const narrow = await read();
-  expect(narrow.stacked).toBe(true);
-  expect(narrow.addRoleColumns).toBe(1);
-  expect(await page.evaluate(layoutProblems)).toEqual([]);
+  const model = await workspace(page, { emptySpecs: true });
+  const box = (selector: string) => page.evaluate(selector => document.querySelector(selector)!.getBoundingClientRect().width, selector);
+  const chapter = (name: RegExp) => page.getByRole('dialog', { name: 'Brief & sources' }).getByRole('button', { name });
+  const widths: Record<string, number> = {};
+  for (const [label, size, columns] of [['widest', WIDE, 2], ['narrowest', NARROW, 1]] as const) {
+    await page.setViewportSize(size); await openPanel(page, 'specs');
+    // A new workspace opens on the brief: its upload card spans the chapter.
+    await expect(page.locator('.source-intake-card')).toBeVisible();
+    // Brief & sources is one centred column up to 920 px (182ec1c4) that keeps that width whichever chapter is open;
+    // the brief card spans its chapter.
+    const content = await page.evaluate(() => { const body = document.querySelector('.config-panel-body')!; const style = getComputedStyle(body);
+      return body.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight); });
+    expect(await box('.specs-view'), `brief column at the ${label} panel`).toBeGreaterThan(Math.min(920, content) - 4);
+    const brief = await page.evaluate(() => { const card = document.querySelector('.source-intake-card')!;
+      return { card: card.getBoundingClientRect().width, chapter: card.closest('.specs-chapter')!.getBoundingClientRect().width }; });
+    expect(brief.card, `brief card at the ${label} panel`).toBeGreaterThan(brief.chapter - 4);
+    expect(await page.evaluate(layoutProblems), `brief at the ${label} panel`).toEqual([]);
+    await chapter(/^Roles and individual slots/).click();
+    await expect(page.getByRole('heading', { name: 'No casting requirements yet' })).toBeVisible();
+    const roles = await page.evaluate(() => {
+      const [mark, title, text] = [...document.querySelector('.requirements-empty')!.children].map(child => child.getBoundingClientRect());
+      return { stacked: mark.bottom <= title.top + 1 && title.bottom <= text.top + 1,
+        addRoleColumns: getComputedStyle(document.querySelector('.add-role-grid')!).gridTemplateColumns.split(' ').length };
+    });
+    expect(roles, `roles at the ${label} panel`).toEqual({ stacked: true, addRoleColumns: columns });
+    expect(await page.evaluate(layoutProblems), `roles at the ${label} panel`).toEqual([]);
+    await chapter(/^Scenes/).click();
+    await expect(page.locator('.specs-scenes-empty')).toBeVisible();
+    expect(await box('.specs-view'), `scenes column at the ${label} panel`).toBeGreaterThan(Math.min(920, content) - 4);
+    expect(await box('.specs-scenes-empty'), `scenes at the ${label} panel`).toBeGreaterThan(await box('#specs-scenes') - 4);
+    expect(await page.evaluate(layoutProblems), `scenes at the ${label} panel`).toEqual([]);
+    widths[label] = await box('.config-panel-body');
+    await page.getByRole('dialog', { name: 'Brief & sources' }).getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Brief & sources' })).toHaveCount(0);
+  }
+  expect(widths.widest).toBeGreaterThan(720);
   expect(model.errors).toEqual([]);
 });

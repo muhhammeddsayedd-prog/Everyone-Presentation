@@ -10,7 +10,7 @@ export const GLOSSARY = {
   processing: { title: 'Processing', body: 'Work running in the background: reading specs, scanning videos, extracting frames and rendering PDFs. You can leave the page while it runs.' },
   checklist: { title: 'Getting started', body: 'The steps from a project to a shared presentation. Steps tick themselves once the Studio sees the work done.' },
   reviewed: { title: 'Reviewed', body: 'Someone confirmed the person’s facts are correct. It is not a casting decision.' },
-  'main-backup': { title: 'Main, Backup and Option', body: 'Each slot has at most one Main and any number of Backups and Options. Only Main and Backup reach the Final presentation.' },
+  'main-backup': { title: 'Main and Backup', body: 'Each person pushed to Final is Main or Backup, and a slide can have several Mains. In the Selection and the Shortlist nobody is Main or Backup yet.' },
   versions: { title: 'Saved versions', body: 'Each download keeps a version that never changes. Downloading again without changes reuses it; guests see the presentation live.' },
   'open-slots': { title: 'Open slots', body: 'Places on a role that nobody fills yet. Open slots are allowed; the presentation shows them as Pending.' },
   'unreviewed': { title: 'Not reviewed', body: 'People in a project whose facts nobody has confirmed yet.' },

@@ -67,8 +67,9 @@ async function studio(page: Page, options: Options = {}) {
 const axe = async (page: Page) => (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations.map(item => `${item.id}: ${item.nodes.map(node => node.target.join(' ')).join(', ')}`);
 
 test('share: links stay in the panel, the stage shows the version guests see, and feedback follows the slide', async ({ page }) => {
-  const model = await studio(page); await page.goto(`${model.base}/share?series_id=${model.S}`);
-  await expect(page.getByRole('navigation', { name: 'Casting workspace steps' }).getByRole('link', { name: '6 Share & feedback', exact: true })).toHaveAttribute('aria-current', 'step');
+  // The workspace's Share & feedback step and its step bar were removed on 2026-12-02 (4f0894e1: /share opens the last
+  // lane). This screen lives on as the series' sharing page, /presentations/series/{id}/sharing.
+  const model = await studio(page); await page.goto(`/presentations/series/${model.S}/sharing`);
   await expect(page.getByRole('heading', { name: 'Client review', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create review link', exact: true })).toBeVisible();
   await expect(page.getByText('Version 1 · guests see this version')).toBeVisible();
@@ -88,8 +89,9 @@ test('share: links stay in the panel, the stage shows the version guests see, an
   await expect(page.getByRole('button', { name: 'Slide 2: Synthetic Role / Synthetic Slot1', exact: true })).toHaveAttribute('aria-current', 'step');
   await feedback.getByRole('button', { name: 'Cancel' }).click();
   expect(await axe(page)).toEqual([]);
-  // An internal series cannot be shared with guests: no link controls are offered.
-  await page.getByRole('combobox', { name: 'Presentation series' }).selectOption(model.SI);
+  // An internal series cannot be shared with guests: no link controls are offered. (The sharing page is fixed to one
+  // series, so the internal one is opened by its own address rather than a series picker.)
+  await page.goto(`/presentations/series/${model.SI}/sharing`);
   await expect(page.getByText('This series has an internal audience. Use a separate external-audience series for guest sharing.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create review link', exact: true })).toHaveCount(0);
   expect(model.errors).toEqual([]);

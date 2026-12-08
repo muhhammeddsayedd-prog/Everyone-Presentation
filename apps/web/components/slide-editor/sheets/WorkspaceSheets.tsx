@@ -124,17 +124,22 @@ export function SheetsProvider({ owner, children }: { owner: string | null; chil
   const settled = useRef(new Set<string>());
 
   // Written shortly after every change. The old Cast Library arrangement is removed once it is saved in the new one.
+  // A change still waiting is written at once when the page is left or the provider goes away, so a panel closed just
+  // before a reload or a navigation does not come back.
   const hydrated = Boolean(owner);
   useEffect(() => {
     if (!owner) return;
-    let timer = 0;
-    const save = () => { window.clearTimeout(timer); timer = window.setTimeout(() => {
+    let timer = 0; let pending = false;
+    const write = () => {
+      pending = false;
       try { const state = store.get(); const key = storageKey(owner);
         if (Object.keys(state.entries).length) window.localStorage.setItem(key, JSON.stringify(serializeSheets(state, view))); else window.localStorage.removeItem(key);
         window.localStorage.removeItem(legacyKey('library'));
-      } catch { /* Quota or privacy mode: the arrangement just is not kept. */ } }, 250); };
-    save(); const stop = store.subscribe(save);
-    return () => { stop(); window.clearTimeout(timer); };
+      } catch { /* Quota or privacy mode: the arrangement just is not kept. */ } };
+    const save = () => { window.clearTimeout(timer); pending = true; timer = window.setTimeout(write, 250); };
+    const flush = () => { if (!pending) return; window.clearTimeout(timer); write(); };
+    save(); const stop = store.subscribe(save); window.addEventListener('pagehide', flush);
+    return () => { stop(); window.removeEventListener('pagehide', flush); flush(); };
   }, [owner, store, view]);
   // The list closes by itself when nothing is minimized any more.
   useEffect(() => store.subscribe(() => { if (!store.get().dock.length) setTrayOpen(false); }), [store, setTrayOpen]);

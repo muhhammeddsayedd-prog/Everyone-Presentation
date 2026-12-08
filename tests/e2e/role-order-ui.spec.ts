@@ -4,7 +4,13 @@ import { addManualRole, createEmptySpecsDraft, planRoleOrder, roleToDto, slotToD
 // Controlled browser/HTTP acceptance only; no Supabase, provider or real identity.
 const projectId = '82700000-0000-4000-8000-000000000001';
 const workspaceId = '83700000-0000-4000-8000-000000000001';
-const path = `/projects/${projectId}/casting/${workspaceId}/specs`;
+// The former Specs step is the Brief & sources panel over the slides since 4f0894e1 (?open=brief opens it once).
+const path = `/projects/${projectId}/casting/${workspaceId}/shortlist?open=brief`;
+// Roles are the third chapter of the panel; it opens on the brief.
+async function openRoles(page: Page) {
+  await page.goto(path);
+  await page.getByRole('dialog', { name: 'Brief & sources' }).getByRole('button', { name: /^Roles and individual slots/ }).click();
+}
 async function controlledOrder(page: Page, mode: 'normal' | 'unavailable' | 'lost' | 'stale' = 'normal') {
   let draft = createEmptySpecsDraft({ id: 'spec', workspace_id: workspaceId, draft_revision: 17 });
   let counter = 0; const allocate = () => `allocated-${++counter}`;
@@ -64,19 +70,20 @@ async function controlledOrder(page: Page, mode: 'normal' | 'unavailable' | 'los
 }
 
 test('keyboard role archive returns focus after its trigger unmounts and replaces stale order status', async ({ page }) => {
-  const model = await controlledOrder(page); await page.goto(path);
+  const model = await controlledOrder(page); await openRoles(page);
   await page.getByRole('button', { name: 'Change role order', exact: true }).click();
   await page.getByRole('button', { name: 'Move Third up', exact: true }).focus(); await page.keyboard.press('Enter');
   await expect(page.getByRole('status').filter({ hasText: /^Role order saved\.$/ })).toBeVisible();
   const role = page.getByRole('article', { name: 'Third requirements', exact: true });
-  await role.getByText('Edit requirements', { exact: true }).focus(); await page.keyboard.press('Enter');
-  const remove = role.getByRole('button', { name: 'Remove role', exact: true });
-  await remove.focus(); await page.keyboard.press('Enter');
+  // Remove role sits in the role's actions menu since the m38 role card (a8ec7783); the menu is reached by keyboard.
+  const remove = role.getByRole('button', { name: 'Third actions', exact: true });
+  const removeItem = page.getByRole('menuitem', { name: 'Remove role', exact: true });
+  await remove.focus(); await page.keyboard.press('Enter'); await removeItem.focus(); await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Review affected casting choices', exact: true });
   await expect(dialog).toContainText('Currently shown: 0 casting assignments, 0 Main, 0 in the Selection.');
   await page.keyboard.press('Escape'); await expect(dialog).toHaveCount(0); await expect(remove).toBeFocused();
   expect(model.archives).toHaveLength(0);
-  await remove.focus(); await page.keyboard.press('Enter'); await expect(dialog).toContainText('Currently shown: 0 casting assignments, 0 Main, 0 in the Selection.');
+  await remove.focus(); await page.keyboard.press('Enter'); await removeItem.focus(); await page.keyboard.press('Enter'); await expect(dialog).toContainText('Currently shown: 0 casting assignments, 0 Main, 0 in the Selection.');
   await expect(dialog).toBeFocused(); await page.keyboard.press('Tab'); await page.keyboard.press('Tab');
   await expect(dialog.getByRole('button', { name: 'Confirm archive', exact: true })).toBeFocused(); await page.keyboard.press('Enter');
   await expect(role).toHaveCount(0);
@@ -87,7 +94,7 @@ test('keyboard role archive returns focus after its trigger unmounts and replace
 });
 
 test('controlled role move persists exact identities/order across reload', async ({ page }, testInfo) => {
-  const model = await controlledOrder(page); const slots = model.slots(); await page.goto(path); await page.getByRole('button', { name: 'Change role order', exact: true }).click();
+  const model = await controlledOrder(page); const slots = model.slots(); await openRoles(page); await page.getByRole('button', { name: 'Change role order', exact: true }).click();
   await page.getByLabel('New role name', { exact: true }).fill('Unsaved role');
   await expect(page.getByRole('button', { name: 'Move Second up', exact: true })).toBeDisabled();
   await page.getByLabel('New role name', { exact: true }).fill('');
@@ -95,7 +102,8 @@ test('controlled role move persists exact identities/order across reload', async
   await expect(page.getByRole('status').filter({ hasText: /^Role order saved\.$/ })).toBeVisible();
   expect(model.names()).toEqual(['Second', 'First', 'Third']); expect(model.slots()).toEqual(slots);
   expect(await page.locator('.role-editor h3').allTextContents()).toEqual(['Second', 'First', 'Third']);
-  await page.reload(); await page.getByRole('button', { name: 'Change role order', exact: true }).click(); await expect(page.getByRole('button', { name: 'Move Second up', exact: true })).toBeDisabled();
+  // A reload drops ?open=, so the panel is opened again on the freshly loaded page.
+  await openRoles(page); await page.getByRole('button', { name: 'Change role order', exact: true }).click(); await expect(page.getByRole('button', { name: 'Move Second up', exact: true })).toBeDisabled();
   expect(await page.locator('.role-editor h3').allTextContents()).toEqual(['Second', 'First', 'Third']);
   await page.setViewportSize({ width: 320, height: 900 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -104,7 +112,7 @@ test('controlled role move persists exact identities/order across reload', async
 });
 
 test('controlled unavailable backend keeps saved order and permits ordinary edits', async ({ page }) => {
-  const model = await controlledOrder(page, 'unavailable'); await page.goto(path); await page.getByRole('button', { name: 'Change role order', exact: true }).click();
+  const model = await controlledOrder(page, 'unavailable'); await openRoles(page); await page.getByRole('button', { name: 'Change role order', exact: true }).click();
   await page.getByRole('button', { name: 'Move Second up', exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Role ordering is not available yet' })).toBeVisible();
   expect(model.names()).toEqual(['First', 'Second', 'Third']);
@@ -114,7 +122,7 @@ test('controlled unavailable backend keeps saved order and permits ordinary edit
 });
 
 test('controlled lost response locks edits and retries identical key/body without a second effect', async ({ page }) => {
-  const model = await controlledOrder(page, 'lost'); await page.goto(path); await page.getByRole('button', { name: 'Change role order', exact: true }).click();
+  const model = await controlledOrder(page, 'lost'); await openRoles(page); await page.getByRole('button', { name: 'Change role order', exact: true }).click();
   await page.getByRole('button', { name: 'Move Second up', exact: true }).click();
   const alert = page.getByRole('alert').filter({ hasText: 'The order response was interrupted.' });
   await expect(alert).toBeVisible();
@@ -128,7 +136,7 @@ test('controlled lost response locks edits and retries identical key/body withou
 });
 
 test('controlled stale move retains visible order until explicit reload', async ({ page }) => {
-  const model = await controlledOrder(page, 'stale'); await page.goto(path); await page.getByRole('button', { name: 'Change role order', exact: true }).click();
+  const model = await controlledOrder(page, 'stale'); await openRoles(page); await page.getByRole('button', { name: 'Change role order', exact: true }).click();
   await page.getByRole('button', { name: 'Move Second up', exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Reload the saved details' })).toBeVisible();
   expect(model.names()).toEqual(['First', 'Second', 'Third']);

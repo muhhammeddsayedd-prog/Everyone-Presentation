@@ -67,9 +67,11 @@ export function PresentationStart({ projectId, actor, storageOrigin }: { project
       .catch(reason => { if (current) setError(errorMessage(reason)); });
     return () => { current = false; };
   }, [projectId, refresh]);
-  // The steps are for a first start. A project already in casting goes back to its overview, unless it is mid-way here.
+  // The steps are for a first start. A project already in casting goes back to its overview, unless it is mid-way here
+  // or a manual start just created the workspace and is on its way into it (that new workspace id must not send it back).
   const midway = params.has('step');
-  useEffect(() => { if (project?.casting_workspace_id && !midway) router.replace(base); }, [project, midway, router, base]);
+  const startingManual = busy === 'manual';
+  useEffect(() => { if (project?.casting_workspace_id && !midway && !startingManual) router.replace(base); }, [project, midway, startingManual, router, base]);
 
   // Exactly one casting workspace per project: reuse it when it exists (a retry or a second tab).
   const creating = useRef<Promise<Workspace> | null>(null);

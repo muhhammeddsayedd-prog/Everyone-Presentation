@@ -51,7 +51,9 @@ test('shared profile displays English states without changing Reviewed facts or 
   await expect(page.locator('.cp-hero').getByText('Reviewed', { exact: true })).toBeVisible();
   await expect(page.getByText('16', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit facts', exact: true })).toHaveCount(0);
-  expect(writes).toEqual([]);
+  // The only write is package J's auto-frames request (2eb49469): opening a profile asks for, or reads, the background
+  // frame search. Nothing touches the Reviewed facts.
+  expect(writes).toEqual([`/api/v1/candidates/${candidate}/auto-frames`]);
   expect(errors).toEqual([]);
   await page.screenshot({ path: '.local/m03-english-ui/profile.png', fullPage: true });
 });

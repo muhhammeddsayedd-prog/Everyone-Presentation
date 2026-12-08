@@ -10,10 +10,10 @@ const VIDEO = readFileSync(join(__dirname, 'fixtures', 'synthetic-card.webm'));
 const SHOTS = process.env.EPS_PROFILE_SHOTS;
 const ID = 'a4f00000-0000-4000-8000-000000000001';
 const frames = Array.from({ length: 8 }, (_, n) => ({ asset_id: `frame-${n + 1}`, timestamp_ms: 2120 * (n + 1), quality_flags: [] }));
-const candidate = { id: ID, review_status: 'reviewed', reviewed_at: '2026-11-30T10:00:00Z', reviewed_by: null, archived: false, possible_duplicate: false, merged_into_candidate_id: null, row_version: 1,
+const candidate = { id: ID, review_status: 'reviewed', reviewed_at: '2026-11-30T10:00:00Z' as string | null, reviewed_by: null, archived: false, possible_duplicate: false, merged_into_candidate_id: null, row_version: 1,
   source_kind: 'archive', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z', search_match: null, name_ar: null, talent_type: null, tape_count: 1, portrait_photo: null,
   portrait_frame_asset_id: null, processing: false,
-  facts: { name: 'Synthetic Person', casting_id: 'SYN-0001', age_or_range: '34', stated_gender: null, height_measurements: null, languages: [], accents: [], skills_experience: null,
+  facts: { name: 'Synthetic Person' as string | null, casting_id: 'SYN-0001', age_or_range: '34', stated_gender: null, height_measurements: null, languages: [], accents: [], skills_experience: null,
     city: null, previous_projects_roles: null, classification: null } };
 const media = [{ id: 'media-1', candidate_id: ID, source_asset_id: 'asset-1', preview_asset_id: null, transcript_asset_id: null, original_transcript: null, languages: ['ar'],
   available_frames: frames, selected_frame_asset_ids: ['frame-1', 'frame-2'], processing_issues: [], row_version: 1 }];

@@ -18,7 +18,7 @@ export const TOURS: Record<TourId, Tour> = {
   ] },
   cast: { id: 'cast', title: 'Adding people', summary: 'Upload, pick from the library, place on a slot.', where: 'workspace', steps: [
     { target: '[aria-label="Project settings"]', title: 'People & uploads', body: 'Open Project settings, then People & uploads. Upload audition videos: the Studio reads the supplied facts and pulls frames. Or choose people already in the Cast Library.' },
-    { target: '.se-canvas', title: 'Place them on a slot', body: 'Use + on a slot to add someone, then mark them Main, Backup or Option. Each slot has at most one Main.' },
+    { target: '.se-canvas', title: 'Place them on a slot', body: 'Use + on a slot to add someone. In Final, mark each person Main or Backup; a slide can have several Mains.' },
     { target: '.se-side', title: 'People in this project', body: 'Everyone added to the project waits here. Drag a person onto the slide to place them.' },
   ] },
   presentation: { id: 'presentation', title: 'Downloading', summary: 'PDF, PowerPoint and Keynote, any time.', where: 'workspace', steps: [

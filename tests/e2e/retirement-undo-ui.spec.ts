@@ -43,7 +43,8 @@ async function fixture(page: Page, lost = false, unavailable = false) {
   return { requests, restored: () => restored, errors };
 }
 async function removePerson(page: Page) {
-  await page.goto(`/projects/${project}/casting/${workspace}/cast`);
+  // The former Cast step is the People & uploads panel over the slides since 4f0894e1 (?open=people opens it once).
+  await page.goto(`/projects/${project}/casting/${workspace}/shortlist?open=people`);
   const card = page.locator('.project-candidate-list > article').filter({ has: page.getByRole('heading', { name: 'Synthetic Undo Person', exact: true }) });
   await card.getByRole('button', { name: /^Edit project material for / }).click();
   await card.getByRole('button', { name: 'Remove from project', exact: true }).click();
@@ -64,7 +65,7 @@ test('unknown Undo retains its exact intent through a later403 until the cached 
   const undo = page.getByRole('region', { name: 'Restore archived casting choices', exact: true });
   await undo.getByRole('button', { name: 'Undo removal', exact: true }).click();
   const retry = undo.getByRole('button', { name: 'Retry same Undo', exact: true }); await expect(retry).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Reload saved candidates', exact: true })).toBeDisabled();
+  // (The project list's 'Reload saved candidates' button, once locked here too, left the panel in 5a30e78f.)
   await retry.click(); await expect(retry).toBeVisible(); await expect(undo.getByRole('button', { name: 'Dismiss Undo', exact: true })).toBeDisabled();
   await retry.click(); await expect(page.getByRole('heading', { name: 'Synthetic Undo Person', exact: true })).toBeVisible();
   const writes = model.requests.filter(row => row.path.endsWith('/undo')); expect(writes).toHaveLength(3); expect(writes[1]).toEqual(writes[0]); expect(writes[2]).toEqual(writes[0]); expect(model.errors).toEqual([]);

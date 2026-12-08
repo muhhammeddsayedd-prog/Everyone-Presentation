@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import sharp from 'sharp';
 
 const browserDiagnostics = new Map<object, string[]>();
@@ -6,7 +6,11 @@ test.beforeEach(({ page }) => {
   const diagnostics: string[] = [];
   browserDiagnostics.set(page, diagnostics);
   page.on('pageerror', error => diagnostics.push(error.message));
-  page.on('console', message => { if (message.type() === 'error') diagnostics.push(message.text()); });
+  // The synthetic development adapter this journey runs on answers 503 FEATURE_NOT_IMPLEMENTED by design for features
+  // that need the central business connection: project teams (m53), shared presentations, presentation series, workspace
+  // summaries, scenes, studio settings and processing jobs. Pages read them and carry on without; only those reads' console lines are expected.
+  const centralOnly = /\/api\/v1\/(project-teams|shared-presentations|presentation-series|settings|jobs|workspaces\/[^/?]+\/(summary|scenes))(\?|$)/u;
+  page.on('console', message => { if (message.type() === 'error' && !(message.text().includes('status of 503') && centralOnly.test(message.location().url))) diagnostics.push(message.text()); });
 });
 test.afterEach(async ({ page }) => {
   expect(browserDiagnostics.get(page)).toEqual([]);
@@ -19,14 +23,28 @@ const contributor = '10000000-0000-4000-8000-000000000002';
 const libraryViewer = '10000000-0000-4000-8000-000000000003';
 const projectId = '20000000-0000-4000-8000-000000000001';
 
+// The workspace has no steps since 4f0894e1 (2026-12-02): a project opens from its overview ('Resume casting'). The slides
+// need the central business connection, so on this development adapter the workspace shows a note and the shared project
+// details and branding in place of the slides (in the connected Studio they are the Project & logos panel).
+async function openFirstWorkspace(page: Page) {
+  await page.getByRole('link', { name: /^Open project / }).first().click();
+  // A project without a workspace yet (a fresh development store) starts it by hand first.
+  const open = page.getByRole('link', { name: /Resume casting|Open the workspace/ }).first(); const start = page.getByRole('link', { name: 'Start cast presentation', exact: true });
+  await expect(open.or(start).first()).toBeVisible();
+  if (await open.count()) await open.click(); else { await start.click(); await page.getByRole('button', { name: /Fully manual/u }).click(); }
+  await expect(page).toHaveURL(/\/casting\/[^/?]+\/(shortlist|selection|final)(\?open=brief)?$/u);
+  await expect(page.getByText('The slides use the central business connection', { exact: false })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shared project details' })).toBeVisible();
+}
+
 test('persistent M01 development journey: shared edits, real logo bytes and accessible steps', async ({ page }, testInfo) => {
   await page.goto('/projects');
   await page.getByLabel('Development identity').selectOption(producer);
   await page.getByRole('button', { name: 'Enter development workspace' }).click();
   await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
   await expect(page.getByText('Synthetic Restricted Project', { exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: /Open casting|Resume casting/ }).first().click();
-  await expect(page.getByRole('heading', { name: 'Shared project details' })).toBeVisible();
+  await openFirstWorkspace(page);
+ 
   const currentProject = /\/projects\/([^/]+)\//.exec(page.url())![1];
   const workspaceId = /\/casting\/([^/]+)\//.exec(page.url())![1];
   const project = (await (await page.request.get(`/api/v1/projects/${currentProject}`)).json()).data;
@@ -98,12 +116,7 @@ test('persistent M01 development journey: shared edits, real logo bytes and acce
   await expect(page.getByRole('status').filter({ hasText: 'Branding saved' })).toBeVisible();
 
   await page.screenshot({ path: testInfo.outputPath('project-desktop.png'), fullPage: true });
-  const stepNav = page.getByRole('navigation', { name: 'Casting workspace steps' });
-  for (const step of ['Specs', 'Candidates', 'Casting', 'Presentation']) {
-    await stepNav.getByRole('link', { name: new RegExp(`${step}$`) }).click();
-    await expect(page.getByText('Implementation pending', { exact: true })).toBeVisible();
-  }
-  await stepNav.getByRole('link', { name: /Project$/ }).click();
+  // The M01 placeholder steps ('Implementation pending') are long gone; the panel keeps the restored name.
   await expect(page.getByLabel('Project name', { exact: true })).toHaveValue(project.name);
   await page.setViewportSize({ width: 320, height: 760 });
   await expect(page.getByRole('heading', { name: 'Shared project details' })).toBeVisible();
@@ -118,7 +131,7 @@ test('acting-user scope is enforced in UI and direct requests', async ({ page })
   await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
   expect((await page.request.patch(`/api/v1/projects/${projectId}`, { data: { row_version: 1, name: 'Unauthorized edit' }, headers: { 'Idempotency-Key': crypto.randomUUID() } })).status()).toBe(403);
   expect((await page.request.get('/api/v1/projects/20000000-0000-4000-8000-000000000003')).status()).toBe(404);
-  await page.getByRole('button', { name: /Open casting|Resume casting/ }).first().click();
+  await openFirstWorkspace(page);
   await expect(page.getByLabel('Project name', { exact: true })).toHaveAttribute('readonly', '');
   // Sign out lives in the account menu (owner 2026-12-06).
   await page.getByRole('button', { name: /^Account: /u }).click();
@@ -127,6 +140,10 @@ test('acting-user scope is enforced in UI and direct requests', async ({ page })
   await page.getByRole('button', { name: 'Enter development workspace' }).click();
   // Signing in lands on Home (cycle 12); the narrower identity then finds no projects.
   await expect(page).toHaveURL(/\/home$/u);
+  // A first sign-in opens the welcome guide over Home (1c2f8acd); a returning one (the store persists) does not.
+  const skip = page.locator('.wg-layer').getByRole('button', { name: 'Skip', exact: true });
+  await skip.waitFor({ timeout: 5000 }).then(() => skip.click(), () => undefined);
+  await expect(page.locator('.wg-layer')).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Projects', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'No accessible projects.' })).toBeVisible();
 });
