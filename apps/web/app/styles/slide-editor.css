@@ -669,7 +669,7 @@
    white card on the paper; its header is a numbered ink tile, a title and a one-line summary. The open chapter gets
    the green underline of the sheet header and its tile turns ink with a green icon. */
 @layer screens {
-  .se-sheet .config-panel .specs-sheet { max-width: 920px; margin-inline: auto; }
+  .se-sheet .config-panel .specs-sheet { width: 100%; max-width: 920px; margin-inline: auto; } /* width: the sheet body is a flex column, where auto margins alone shrink the column to its open chapter */
   .sa-list { display: grid; gap: 12px; }
   .sa-section { position: relative; border: 1px solid var(--bi-paper-line); border-radius: var(--ui-radius-24, 24px); background: var(--brand-white);
     transition: box-shadow .25s cubic-bezier(.2, .8, .2, 1), border-color .25s ease, transform .25s cubic-bezier(.2, .8, .2, 1); }
