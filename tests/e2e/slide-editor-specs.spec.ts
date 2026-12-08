@@ -70,7 +70,7 @@ test('+ Role adds a role with its slides at the end', async ({ page }) => {
   await page.getByRole('navigation', { name: 'Slides' }).getByRole('button', { name: 'Role', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Add a role' });
   await dialog.getByLabel('Role name').fill('Neighbour'); await dialog.getByRole('button', { name: 'Add role' }).click();
-  await expect(page.getByRole('navigation', { name: 'Slides' }).getByRole('button', { name: /Neighbour/ })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Slides' }).getByRole('button', { name: /^Slide \d+ of \d+: Neighbour/ })).toBeVisible();
   expect(model.roles.some(role => role.name === 'Neighbour')).toBe(true);
 });
 
