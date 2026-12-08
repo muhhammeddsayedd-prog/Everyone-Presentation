@@ -17,6 +17,7 @@ import {
   arrangeDock, dockUnits, groupLabel, groupUnits, moveDockUnit, renameGroup, ungroup, unitKeys, type DockUnit, type SheetEntry, type SheetKind,
 } from './sheet-store';
 import { drawable, useSheets, useSheetState } from './WorkspaceSheets';
+import { ADD_TO_ROLE_SHORTCUT, addToRoleLabel, isAddToRoleShortcut, useAddToRole } from '../../add-to-role/AddToRole';
 
 const KIND_ICON: Record<SheetKind, IconName> = { people: 'people', brief: 'file', project: 'brief', generate: 'sparkle', profile: 'people', role: 'edit', manual: 'plus', replace: 'image' };
 const KIND_TITLE: Record<SheetKind, string> = { people: 'People in this project', brief: 'Brief & sources', project: 'Project & logos', generate: 'Generate', profile: 'Profile', role: 'Role', manual: 'Add manually', replace: 'Replace picture' };
@@ -39,7 +40,7 @@ function describe(entry: SheetEntry, element: HTMLElement | null) {
  * - Drag a card to arrange. */
 export function MinimizedTray() {
   const api = useSheets()!; const state = useSheetState(api.store); const present = useIsPresent(); const reduced = useReducedMotion() === true;
-  const router = useRouter(); const toast = useToast(); const { confirmLeave } = useUnsavedChanges();
+  const router = useRouter(); const toast = useToast(); const { confirmLeave } = useUnsavedChanges(); const addToRole = useAddToRole();
   const tray = useRef<HTMLElement>(null); const list = useRef<HTMLDivElement>(null); const titleId = useId(); const hintId = useId();
   useFocusTrap(tray, () => api.setTrayOpen(false), undefined, present);
   const units = dockUnits(state); const order = units.map(unit => unit.id);
@@ -71,11 +72,21 @@ export function MinimizedTray() {
   const move = (unitId: string, step: -1 | 1) => { api.store.set(current => moveDockUnit(current, unitId, step)); setFocus(Math.max(0, Math.min(units.length - 1, order.indexOf(unitId) + step))); };
   const chosen = selection.keys;
 
+  /** Package I: "Add to role" only where there is at least one cast profile; other panels are not touched. */
+  function roleAction(unitIds: readonly string[]): SlideAction[] {
+    if (!addToRole) return [];
+    const keys = unitKeys(state, unitIds); const targets = addToRole.targets(keys);
+    if (!targets.people.length) return [];
+    const label = addToRoleLabel(targets);
+    return [{ key: 'add-to-role', icon: 'user-plus', label: targets.skipped ? `${label} (${targets.skipped} other ${targets.skipped === 1 ? 'panel stays' : 'panels stay'})` : `${label} · ${ADD_TO_ROLE_SHORTCUT}`,
+      onSelect: () => { setSelection(EMPTY_SELECTION); addToRole.openFor(keys); }, split: true }];
+  }
   function actionsFor(unit: DockUnit, picked: readonly string[]): SlideAction[] {
     const at = order.indexOf(unit.id); const others = picked.filter(id => id !== unit.id);
     const name = unit.kind === 'group' ? groupLabel(unit.group) : describe(state.entries[unit.id], api.element(unit.id)).title;
     const list: SlideAction[] = [
       { key: 'open', icon: 'eye', label: unit.kind === 'group' ? `Open ${name} (${unit.keys.length} panels)` : `Open ${name}`, onSelect: () => void open([unit.id]) },
+      ...roleAction([unit.id]),
       { key: 'earlier', icon: 'arrow-up', label: 'Move earlier', disabled: at === 0 && 'Already first', onSelect: () => move(unit.id, -1), split: true },
       { key: 'later', icon: 'arrow-down', label: 'Move later', disabled: at === units.length - 1 && 'Already last', onSelect: () => move(unit.id, 1) },
       { key: 'group', icon: 'group', label: others.length ? `Group with ${others.length} selected` : 'Group with selected', disabled: !others.length && 'Select other panels first (Ctrl or Shift + click)',
@@ -91,6 +102,7 @@ export function MinimizedTray() {
   }
   const multi: SlideAction[] = [
     { key: 'open', icon: 'eye', label: `Open ${chosen.length} together`, onSelect: () => void open(chosen) },
+    ...roleAction(chosen),
     { key: 'group', icon: 'group', label: `Group ${chosen.length}`, onSelect: () => group(chosen) },
     { key: 'close', icon: 'trash', label: `Close ${chosen.length}`, danger: true, onSelect: () => close(chosen), split: true },
     { key: 'clear', icon: 'close', label: 'Clear selection', onSelect: () => setSelection(EMPTY_SELECTION) },
@@ -121,6 +133,8 @@ export function MinimizedTray() {
     if (event.key === ' ') { event.preventDefault(); setSelection(current => pickSlide(current, order, unit.id, { toggle: true })); return; }
     if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); close(chosen.includes(unit.id) ? chosen : [unit.id]); return; }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') { event.preventDefault(); setSelection(selectAll(order)); return; }
+    if (isAddToRoleShortcut(event) && addToRole) { const ids = chosen.length > 1 && chosen.includes(unit.id) ? chosen : [unit.id];
+      const keys = unitKeys(state, ids); if (addToRole.targets(keys).people.length) { event.preventDefault(); setSelection(EMPTY_SELECTION); addToRole.openFor(keys); } return; }
     if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) { event.preventDefault();
       const rect = list.current?.querySelector<HTMLElement>(`[data-unit-index="${focused}"]`)?.getBoundingClientRect();
       menuAt(unit, focused, rect ? { x: rect.left + 12, y: rect.top + 24 } : { x: 40, y: 40 }); return; }

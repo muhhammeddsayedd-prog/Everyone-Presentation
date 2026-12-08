@@ -36,6 +36,7 @@ import { BarMenu, PopItem, PopTile, afterBeat } from './WorkspaceMenus';
 import { AddRole, SpecsLayer, StartLayer } from './SpecsMode';
 import { CopyLayer } from './CopyLayer';
 import { useFirstVisitTour } from '../onboarding/useOnboarding';
+import { CASTING_CHANGED_EVENT } from '../add-to-role/data';
 
 const encode = encodeURIComponent;
 
@@ -71,6 +72,11 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
   useEffect(() => store.set(state => scopeWorkspace(state, scope)), [store, scope]);
   // Closing one of this workspace's panels, or a profile, may have changed what the slides show.
   useEffect(() => onClosed(entries => { if (entries.some(entry => entry.kind === 'profile' || entry.workspace?.id === scope.id)) refreshDraft?.(true); }), [onClosed, refreshDraft, scope.id]);
+  // Package I extension point: Add to role (from any page) changed this presentation's casting, so re-read the slides.
+  useEffect(() => {
+    const changed = (event: Event) => { if ((event as CustomEvent<{ workspaceId?: string }>).detail?.workspaceId === scope.id) refreshDraft?.(true); };
+    window.addEventListener(CASTING_CHANGED_EVENT, changed); return () => window.removeEventListener(CASTING_CHANGED_EVENT, changed);
+  }, [refreshDraft, scope.id]);
   // First visit to any workspace: the workspace tutorial starts once the slides are on screen (cycle 12).
   useFirstVisitTour('workspace', draft?.status === 'ready');
   const [addingRole, setAddingRole] = useState(false);

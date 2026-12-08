@@ -37,8 +37,9 @@ export interface SheetPlace {
   bind?: (element: HTMLElement | null) => void;
 }
 
-export function SideSheet({ mode, icon, title, description, descriptionTip = false, onClose, children, footer, size = 'wide', place }: {
+export function SideSheet({ mode, icon, title, description, descriptionTip = false, onClose, children, footer, size = 'wide', place, actions }: {
   mode: string; icon: IconName; title: string; description?: string;
+  /** Extra icon buttons in the header, before Minimize (package I: Add to role on a profile). */ actions?: ReactNode;
   /** Show the description as a small ? beside the title instead of a line under the title. */ descriptionTip?: boolean;
   onClose: () => void; children: ReactNode; footer?: ReactNode; size?: 'wide' | 'medium';
   place?: SheetPlace;
@@ -100,6 +101,7 @@ export function SideSheet({ mode, icon, title, description, descriptionTip = fal
           })()}
           {description && !descriptionTip && <p id={descriptionId}>{description}</p>}
           <div className="se-sheet-controls">
+            {actions}
             {place && <button type="button" className="se-sheet-minimize" aria-label={`Minimize ${name}`} title="Minimize: keep it in the panels list at the bottom right" onClick={() => { if (!leaving) place.onMinimize(); }}>
               <Icon name="minus" /></button>}
             <button type="button" className="se-sheet-close" aria-label="Close" onClick={onClose}><Icon name="close" /><span>Close</span></button>

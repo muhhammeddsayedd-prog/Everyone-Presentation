@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { DomainError } from '@eps/domain';
 import type { Role as RoleRow, Slot as SlotRow } from '../../../../packages/domain/src/specs-types';
 import { planSlideDeletion } from '../../components/slide-editor/slide-plans';
 import { invalid, laneCounts, laneLine, listAll, mapLimit, parseLane, type JourneyContext, type Lane, type LaneCounts, type NextAction } from './context';
@@ -24,8 +25,14 @@ export async function castPeople(ctx: JourneyContext, workspaceId: string, body:
   const key = requireKey(idempotencyKey);
   const moves = Array.isArray(body.moves) ? body.moves.map((move, index) => object(move, `moves[${index}]`)) : invalid('moves must be a list.');
   if (!moves.length || moves.length > 30) invalid('Send 1 to 30 moves.');
+  // Package I (Add to role): add_only places people only where they are not yet. Someone already on the target slide is
+  // reported as already_on_slide and left exactly as they are (m69d: a person is on a slide once), and a slot that
+  // cannot be written is reported on its own moves (status failed) while the other slots are still written.
+  if (body.add_only !== undefined && typeof body.add_only !== 'boolean') invalid('add_only must be true or false.');
+  const addOnly = body.add_only === true;
   // Every move is checked before anything is read or written.
   const plans = moves.map((move, index): Placement | { index: number; remove: string } => {
+    if (move.remove === true && addOnly) invalid(`moves[${index}]: add_only places people; send removals in a separate call.`);
     if (move.remove === true) return { index, remove: typeof move.assignment_id === 'string' ? move.assignment_id : invalid(`moves[${index}]: remove needs assignment_id.`) };
     const lane: Lane | undefined = move.lane === undefined ? undefined : parseLane(move.lane, `moves[${index}].lane`);
     const position = move.position === undefined ? undefined : ['main', 'backup', 'option'].includes(move.position as string) ? move.position as Position : invalid(`moves[${index}].position is main, backup or option.`);
@@ -52,6 +59,7 @@ export async function castPeople(ctx: JourneyContext, workspaceId: string, body:
   const placed = assignments.map(row => ({ slot_id: row.slot_id, person: row.workspace_candidate_id, position: row.final_included ? row.position : 'option' }));
   const groups = new Map<string, SlotGroup>();
   const group = (slotId: string) => { let found = groups.get(slotId); if (!found) groups.set(slotId, found = { slot_id: slotId, people: [], removes: [] }); return found; };
+  const results: Record<string, unknown>[] = [];
   for (const plan of plans) {
     if ('remove' in plan) {
       const row = assignments.find(item => item.id === plan.remove) ?? invalid(`moves[${plan.index}]: assignment ${plan.remove} is not active.`);
@@ -62,15 +70,21 @@ export async function castPeople(ctx: JourneyContext, workspaceId: string, body:
     // asked, then an empty slot, then a slot without a Main, and only then the first slot.
     let slotId = plan.slot_id;
     if (!slotId) {
-      const slots = slotsOf.get(plan.role_id!) ?? [];
+      // add_only: only the role's slots this person is not on yet (they may be on other slides of the role).
+      const slots = (slotsOf.get(plan.role_id!) ?? []).filter(row => !addOnly || !placed.some(item => item.person === person && item.slot_id === row.id));
       const withoutMain = (row: Slot) => !placed.some(item => item.slot_id === row.id && item.position === 'main');
       const empty = (row: Slot) => !placed.some(item => item.slot_id === row.id);
       const chosen = slots.find(row => placed.some(item => item.person === person && item.slot_id === row.id))
         ?? (plan.position === 'main' ? slots.find(withoutMain) : slots.find(empty) ?? slots.find(withoutMain)) ?? slots[0];
+      if (!chosen && addOnly && slotsOf.get(plan.role_id!)?.length) { results.push({ move: plan.index, status: 'already_on_slide', reason: 'Already on every slide of this role.' }); continue; }
       slotId = chosen?.id ?? invalid(`moves[${plan.index}]: no active slot found; raise the role's headcount with adjust_roles first.`);
     }
     // Keep the local picture current, so later moves choose as if the earlier ones were already applied (several Mains may share a slot).
     const here = placed.find(item => item.slot_id === slotId && item.person === person);
+    if (addOnly && (here || groups.get(slotId)?.people.some(item => item.key === person))) {
+      // Already on this slide (or listed twice for it in this batch): reported, never changed.
+      results.push({ move: plan.index, status: 'already_on_slide', slot_id: slotId, reason: 'Already on this slide.' }); continue;
+    }
     if (here) here.position = plan.position ?? here.position; else placed.push({ slot_id: slotId, person, position: plan.position ?? (plan.lane === 'final' ? 'backup' : 'option') });
     // One entry per person per slot: later moves for the same person add to (and override) the earlier ones.
     const target = group(slotId);
@@ -85,37 +99,55 @@ export async function castPeople(ctx: JourneyContext, workspaceId: string, body:
     if (plan.override) entry.entry.override_requirements = true;
     entry.moves.push(plan.index);
   }
-  const results: Record<string, unknown>[] = [];
   const confirm = (moveIndexes: number[], reason: string) => { for (const move of moveIndexes) results.push({ move, status: 'needs_confirmation', reason }); };
   for (const target of groups.values()) {
+    if (!target.people.length && !target.removes.length) continue;
     const send = async (people: SlotGroup['people'], step: (string | number)[]) => castSlotOnce(ctx, workspaceId, { slot_id: target.slot_id, ...(target.role_id ? { role_id: target.role_id } : {}), people: people.map(item => item.entry),
       ...(target.removes.length ? { remove_assignment_ids: target.removes.map(item => item.assignment_id) } : {}) }, stepKey(key, 'slot', target.slot_id, ...step));
     let people = target.people;
-    let outcome = await send(people, []);
-    if (!outcome.ok) {
-      // The people who do not fit wait for a confirmation; the rest of the slot is still applied, in one call.
-      const reason = `${outcome.reason} Send override_requirements: true on this move to cast them anyway.`;
-      const unfit = new Set(outcome.unfit.length ? outcome.unfit : people.map((_, index) => index));
-      confirm(people.filter((_, index) => unfit.has(index)).flatMap(item => item.moves), reason);
-      people = people.filter((_, index) => !unfit.has(index));
-      if (!people.length && !target.removes.length) continue;
-      outcome = await send(people, ['without', ...[...unfit].sort((a, b) => a - b)]);
-      if (!outcome.ok) { confirm(people.flatMap(item => item.moves), `${outcome.reason} Send override_requirements: true on this move to cast them anyway.`); continue; }
+    let outcome: Awaited<ReturnType<typeof send>>;
+    try {
+      outcome = await send(people, []);
+      if (!outcome.ok) {
+        // The people who do not fit wait for a confirmation; the rest of the slot is still applied, in one call.
+        const reason = `${outcome.reason} Send override_requirements: true on this move to cast them anyway.`;
+        const unfit = new Set(outcome.unfit.length ? outcome.unfit : people.map((_, index) => index));
+        confirm(people.filter((_, index) => unfit.has(index)).flatMap(item => item.moves), reason);
+        people = people.filter((_, index) => !unfit.has(index));
+        if (!people.length && !target.removes.length) continue;
+        outcome = await send(people, ['without', ...[...unfit].sort((a, b) => a - b)]);
+        if (!outcome.ok) { confirm(people.flatMap(item => item.moves), `${outcome.reason} Send override_requirements: true on this move to cast them anyway.`); continue; }
+      }
+    } catch (error) {
+      // add_only: this slot's people are reported as failed (nothing of this slot was written: one transaction per
+      // slot) and the other slots go ahead. Without add_only the error ends the call as before.
+      if (!addOnly) throw error;
+      const code = error instanceof DomainError ? error.code : 'DEPENDENCY_UNAVAILABLE';
+      const reason = error instanceof DomainError ? error.message : 'This slide could not be saved. Try again.';
+      for (const move of people.flatMap(item => item.moves)) results.push({ move, status: 'failed', slot_id: target.slot_id, code, reason });
+      continue;
     }
     const result = outcome.result;
     for (const [index, item] of people.entries()) {
       const row = result.people.find(entry => entry.index === index);
       const assignment = result.assignments.find(entry => entry.id === row?.assignment_id);
-      for (const move of item.moves) results.push({ move, status: 'placed', assignment_id: row?.assignment_id ?? null, slot_id: result.slot.id, slot: result.slot.label,
-        already_on_slide: row ? row.outcome !== 'created' : null, lane: assignment ? laneOf(assignment) : null, position: assignment?.final_included ? assignment.position : null });
+      // add_only: someone who reached this slide between the read and the write is reported as already on it, not as placed.
+      const already = row ? row.outcome !== 'created' : null;
+      for (const move of item.moves) results.push(addOnly && already
+        ? { move, status: 'already_on_slide', slot_id: result.slot.id, slot: result.slot.label, assignment_id: row?.assignment_id ?? null, reason: 'Already on this slide.' }
+        : { move, status: 'placed', assignment_id: row?.assignment_id ?? null, slot_id: result.slot.id, slot: result.slot.label,
+          already_on_slide: already, lane: assignment ? laneOf(assignment) : null, position: assignment?.final_included ? assignment.position : null });
     }
     for (const removal of target.removes) results.push({ move: removal.move, status: 'removed', assignment_id: removal.assignment_id });
   }
   results.sort((a, b) => (a.move as number) - (b.move as number));
   const summary = (await ctx.call<Summary>('get_workspace_summary', { workspace_id: workspaceId })).data;
-  const done = results.filter(row => row.status !== 'needs_confirmation').length;
+  const done = results.filter(row => row.status === 'placed' || row.status === 'removed').length;
+  const count = (status: string) => results.filter(row => row.status === status).length;
+  const written = new Set(results.filter(row => row.status === 'placed' || row.status === 'removed').map(row => row.slot_id ?? row.assignment_id)).size;
+  const extra = [count('already_on_slide') && `${count('already_on_slide')} already on that slide`, count('failed') && `${count('failed')} failed (retry them)`].filter(Boolean);
   const next_actions: NextAction[] = [{ tool: 'contact_sheet', arguments: { workspace_id: workspaceId, lane: 'picked' }, why: 'See the Shortlist now.' }];
-  return { summary: `${done} of ${moves.length} move${moves.length === 1 ? '' : 's'} applied in ${groups.size} slot${groups.size === 1 ? '' : 's'}. ${laneLine(summary.assignment_count)}`,
+  return { summary: `${done} of ${moves.length} move${moves.length === 1 ? '' : 's'} applied in ${addOnly ? written : groups.size} slot${(addOnly ? written : groups.size) === 1 ? '' : 's'}${extra.length ? ` (${extra.join(', ')})` : ''}. ${laneLine(summary.assignment_count)}`,
     results, lanes: laneCounts(summary.assignment_count), next_actions };
 }
 
