@@ -119,7 +119,9 @@
   .wg-dots button { box-sizing: content-box; padding: 18px; margin-block: -18px; background-clip: content-box; }
 
   /* Text links: the line stays where it is, the target is 44px tall. */
-  :is(.home-stat dt a, .home-workspace-body h3 a, .cast-card-name) { padding-block: 14px; margin-block: -14px; }
+  :is(.home-workspace-body h3 a, .cast-card-name) { padding-block: 14px; margin-block: -14px; }
+  /* The Pulse labels clamp to two lines and clip at their padding edge, so a transparent border makes the target. */
+  .home-stat dt a { border-block: 14px solid transparent; margin-block: -14px; }
   .page-eyebrow-link { padding-block: 13px; margin-block: -11px -5px; }
   /* Workspace breadcrumb: the crumbs take the band's own padding as their height. */
   .frame-top-slot:has(> .workspace-breadcrumb) { padding-block: 0; }
