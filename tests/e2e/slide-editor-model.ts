@@ -327,6 +327,6 @@ export async function studio(page: Page, options: Options = {}) {
     }
     return fail(404, 'NOT_FOUND');
   });
-  return { availability, writes, errors, live, pool, frames, PIC, roles, slots, copies, comments, candidateFacts, reviewed, project: () => projectName, coverNote: () => coverNote, laneNote: (output: string) => created[output]?.note ?? null, activeOutput: () => activeOutput };
+  return { availability, writes, errors, live, rows, bump, pool, frames, PIC, roles, slots, copies, comments, candidateFacts, reviewed, project: () => projectName, coverNote: () => coverNote, laneNote: (output: string) => created[output]?.note ?? null, activeOutput: () => activeOutput };
 }
 

@@ -5,6 +5,7 @@ import { planSlideDeletion } from '../../components/slide-editor/slide-plans';
 import { invalid, laneCounts, laneLine, listAll, mapLimit, parseLane, type JourneyContext, type Lane, type LaneCounts, type NextAction } from './context';
 import { object, requireKey, stepKey } from './writes-common';
 import { castSlotOnce, laneOf } from './cast-bulk';
+import { duplicateSlide } from './slide-duplicate';
 
 interface PoolRow { id: string; candidate_id: string; row_version: number }
 interface Slot { id: string; role_id: string; label: string; row_version: number; archived: boolean }
@@ -159,6 +160,8 @@ export { setPicture } from './picture';
  * role, which the server records so `restore_role_ids` can put it back. People stay in the project and the library. */
 export async function organiseSlides(ctx: JourneyContext, workspaceId: string, body: Record<string, unknown>, idempotencyKey?: string) {
   const key = requireKey(idempotencyKey);
+  // Package M: a new slide above or below one, optionally carrying some of its cast over (its own step list).
+  if (body.duplicate_slot_id !== undefined || body.duplicate_position !== undefined || body.carry_assignment_ids !== undefined) return duplicateSlide(ctx, workspaceId, body, key);
   const ids = (field: string) => body[field] === undefined ? [] : Array.isArray(body[field]) && (body[field] as unknown[]).every(item => typeof item === 'string') ? body[field] as string[] : invalid(`${field} must be a list of ids.`);
   const hide = ids('hide_slot_ids'); const show = ids('show_slot_ids'); const order = ids('role_order'); const remove = ids('delete_slot_ids'); const restore = ids('restore_role_ids');
   if (!hide.length && !show.length && !order.length && !remove.length && !restore.length) invalid('Give hide_slot_ids, show_slot_ids, role_order, delete_slot_ids or restore_role_ids.');

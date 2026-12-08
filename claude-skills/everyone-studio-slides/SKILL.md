@@ -1,6 +1,6 @@
 ---
 name: everyone-studio-slides
-description: Prepare the slides of an Everyone Presentation Studio cast presentation. Use when the person asks to choose or change someone's picture or frame, pull a frame from a tape, crop a portrait, hide or show slides, reorder roles, group slots into copies, shorten or edit slide wording, or check whether the presentation is ready to send (empty slots, no Main, missing pictures, unreviewed facts, text that doesn't fit). Covers set_picture, organise_slides, copies, slide wording and the readiness check.
+description: Prepare the slides of an Everyone Presentation Studio cast presentation. Use when the person asks to choose or change someone's picture or frame, pull a frame from a tape, crop a portrait, hide or show slides, add a slide above or below another (carrying some of its cast), reorder roles, group slots into copies, shorten or edit slide wording, or check whether the presentation is ready to send (empty slots, no Main, missing pictures, unreviewed facts, text that doesn't fit). Covers set_picture, organise_slides, copies, slide wording and the readiness check.
 ---
 
 # Pictures, slide order and readiness
@@ -36,6 +36,14 @@ Use `organise_slides { workspace_id, body: { hide_slot_ids?, show_slot_ids?, rol
 - Take slot IDs from `project_status` (`roles[].slots[].slot_id`).
 - Hidden slides stay in the editor but leave **every** download and client link, in all lanes.
 - `role_order` lists every role ID in the new order. Afterwards, list the roles in their new order.
+
+## Add a slide above or below
+
+Use `organise_slides { workspace_id, body: { duplicate_slot_id, duplicate_position?, carry_assignment_ids? }, idempotency_key }`, on its own (no other fields).
+
+- The new slide is a new slot of the same role, placed just `before` or `after` (default) the given slide, in its copy if it has one. The role's headcount goes up by one, and the slot takes the next label.
+- If that slide has cast, ask which people to carry over (none is fine). Pass their casting choice ids (`assignment_id` on that slide) in `carry_assignment_ids`. Carried people keep their picture and slide wording and start in the Selection: not picked, not in Final.
+- The result gives the new `slide.slot_id`. To undo, delete that slide (`delete_slot_ids` with the new slot id, which previews first). Its carried cast go with it, and people stay in the library.
 
 ## Delete slides
 

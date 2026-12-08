@@ -1,0 +1,27 @@
+/* Add a slide above / below (package M, item 13). A small + sits centred in the 14px gap above and below a slide of the
+   strip while the pointer is over it or it holds the focus. Touch screens (and the stacked strip under 1100px, which runs
+   sideways) use the slide action bar instead. Also the carry-over popup's rows (package I's popup, Carry cast over).
+   Tokens only. Motion: opacity and transform only; none under reduced motion. Layout of the slides is package E's. */
+@layer screens {
+  .se-rail-item { position: relative; }
+  .se-insert { position: absolute; left: 50%; z-index: 2; display: grid; place-items: center; width: 22px; height: 22px; padding: 0;
+    border: 1px solid var(--color-border-strong); border-radius: 99px; background: var(--color-surface-2); color: var(--color-text-secondary);
+    cursor: pointer; opacity: 0; pointer-events: none; transform: translate(-50%, -50%) scale(.8);
+    transition: opacity var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard); }
+  .se-insert svg { width: 12px; height: 12px; }
+  /* Centred in the gap: the list's gap is 14px, so 7px outside the item. */
+  .se-insert[data-edge="top"] { top: -7px; }
+  .se-insert[data-edge="bottom"] { top: calc(100% + 7px); }
+  .se-rail-item:hover > .se-insert, .se-rail-item:focus-within > .se-insert { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1); }
+  .se-insert:hover, .se-insert:focus-visible { border-color: transparent; background: var(--color-accent); color: var(--color-text-on-accent); }
+  .se-insert:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+  /* The first slide's top + must not be clipped by the list's top edge. */
+  .se-rail-list { padding-top: 12px; }
+  .slide-editor[data-rail="collapsed"] .se-insert { display: none; }
+  @media (hover: none), (pointer: coarse) { .se-insert { display: none; } }
+  @media (max-width: 1100px) { .se-insert { display: none; } .se-rail-list { padding-top: 4px; } }
+  @media (prefers-reduced-motion: reduce) { .se-insert { transition: none; transform: translate(-50%, -50%); } }
+}
+
+/* Unlayered, like add-to-role.css, so it refines that row: no role column in this mode. */
+.atr-carry-person { grid-template-columns: auto 44px minmax(0, 1fr); }
