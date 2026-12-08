@@ -1,13 +1,19 @@
 import { test, expect, type Page } from '@playwright/test';
+import { chapter, openBrief } from './brief-sheet';
+import { studio } from './slide-editor-model';
 import { addManualRole, createEmptySpecsDraft, editRole, editSlot, editSpecs, parseRolePatch,
   planRoleSlotsResize, roleToDto, slotToDto, type RoleCreate } from '@eps/domain';
 
 // Controlled HTTP/DOM tests only. No Supabase/Auth/Storage/provider is contacted;
 // actual SQL/RLS/transactions have separately labelled PostgreSQL receipts.
+// The Specs page became the "Brief & sources" sheet of the slide editor (owner decision 2026-12-02, 4f0894e1; chapters
+// 182ec1c4). This file answers the specs routes of its own workspace; the shared synthetic model (slide-editor-model.ts)
+// answers the Studio's other reads (settings, series and so on) and refuses anything it does not know.
 const projectId = '82700000-0000-4000-8000-000000000001';
 const workspaceId = '83700000-0000-4000-8000-000000000001';
-const base = `/projects/${projectId}/casting/${workspaceId}/specs`;
+const base = `/projects/${projectId}/casting/${workspaceId}/shortlist`;
 async function controlledWorkspace(page: Page, options: { empty?: boolean; loseCreateResponse?: boolean; stalePatch?: boolean } = {}) {
+  await studio(page);
   let draft = createEmptySpecsDraft({ id: '84700000-0000-4000-8000-000000000001', workspace_id: workspaceId, draft_revision: 0 });
   let allocated = 0; const allocate = () => `85700000-0000-4000-8000-${String(++allocated).padStart(12, '0')}`;
   if (!options.empty) {
@@ -71,7 +77,9 @@ async function controlledWorkspace(page: Page, options: { empty?: boolean; loseC
     }
     const slotId = /^\/api\/v1\/slots\/([^/]+)$/u.exec(path)?.[1];
     if (slotId && method === 'PATCH') { draft = editSlot(draft, slotId, request.postDataJSON()); return envelope(slotToDto(draft.slots.find(slot => slot.id === slotId)!)); }
-    return failure('CONTROLLED_ROUTE_NOT_IMPLEMENTED', 503);
+    if (method === 'GET' && [`/api/v1/workspaces/${workspaceId}/scenes`, '/api/v1/presentation-series'].includes(path)) return route.fulfill({ json: { request_id: 'synthetic-ui-request', data: [], page: { next_cursor: null } } });
+    if (method !== 'GET' || path.includes(workspaceId)) return failure('CONTROLLED_ROUTE_NOT_IMPLEMENTED', 503);
+    return route.fallback();
   });
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   return { rolePatches, creates, originalSlot, slots: () => draft.slots, roles: () => draft.roles, slotGets: () => slotGets, errors,
@@ -81,12 +89,15 @@ async function controlledWorkspace(page: Page, options: { empty?: boolean; loseC
 test('controlled specs UI preserves supplied text, count clarifications and explicit slot retirement', async ({ page }, testInfo) => {
   const model = await controlledWorkspace(page);
   await page.goto(base);
-  await expect(page.getByRole('heading', { name: 'General requirements' })).toBeVisible();
+  let sheet = await openBrief(page);
+  await chapter(sheet, 'General requirements');
+  await expect(sheet.getByLabel('General instructions', { exact: true })).toBeVisible();
   // The editor pages no slots until a role's slots are opened; the live preview reads each role's slots once to draw the deck.
   await expect(page.getByRole('navigation', { name: 'Slides' }).getByRole('button').first()).toBeVisible();
   expect(model.slotGets()).toBe(model.roles().length);
+  await chapter(sheet, 'Roles and individual slots');
+  // The role name is edited in place since the roles check redesign (8453b5ad): no "Edit requirements" disclosure.
   const article = page.locator('.role-editor');
-  await article.locator('summary').filter({ hasText: 'Edit requirements' }).click();
   await article.getByLabel('Role name', { exact: true }).fill('Server');
   await expect.poll(() => model.roles()[0].name).toBe('Server');
   await expect(article.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible();
@@ -100,8 +111,10 @@ test('controlled specs UI preserves supplied text, count clarifications and expl
   await article.getByRole('button', { name: 'Confirm required count', exact: true }).click();
   await expect.poll(() => model.roles()[0].headcount).toBe(3);
   await expect(article.getByRole('checkbox', { name: 'Clarified: Headcount is not known. The single slot is provisional.' })).toBeChecked();
+  await chapter(sheet, 'General requirements');
   await page.getByLabel('General instructions', { exact: true }).fill('تعليمات الإنتاج\nKeep the supplied wording.');
   await expect(page.locator('.editor-section').filter({ has: page.getByLabel('General instructions', { exact: true }) }).getByRole('status')).toHaveText('Saved');
+  await chapter(sheet, 'Roles and individual slots');
   expect(model.rolePatches).toHaveLength(1); // Count confirmation did not reopen its old marker through autosave.
   expect(model.slots().some(slot => slot.id === model.originalSlot && !slot.archived)).toBe(true);
   await article.getByLabel('Required people', { exact: true }).fill('2');
@@ -114,9 +127,12 @@ test('controlled specs UI preserves supplied text, count clarifications and expl
   expect(model.slots().find(slot => slot.id === model.originalSlot)?.archived).toBe(true);
   expect(model.slots()).toHaveLength(3);
   await page.reload();
+  sheet = await openBrief(page);
+  await chapter(sheet, 'Roles and individual slots');
   await expect(page.getByRole('heading', { name: 'Server', exact: true })).toBeVisible();
+  await chapter(sheet, 'General requirements');
   await expect(page.getByLabel('General instructions', { exact: true })).toHaveValue('تعليمات الإنتاج\nKeep the supplied wording.');
-  await article.locator('summary').filter({ hasText: 'Edit requirements' }).click();
+  await chapter(sheet, 'Roles and individual slots');
   await article.locator('.role-slots-disclosure > summary').click();
   await expect(article.getByLabel('Required people', { exact: true })).toBeEnabled();
   for (const width of [1440, 1024, 768, 320]) {
@@ -124,7 +140,8 @@ test('controlled specs UI preserves supplied text, count clarifications and expl
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     if (width === 1440 || width === 320) await page.screenshot({ path: testInfo.outputPath(`controlled-specs-${width}.png`), fullPage: true });
   }
-  await article.getByRole('button', { name: 'Remove role', exact: true }).click();
+  // Remove role moved into the role's actions menu (8453b5ad).
+  await article.getByRole('button', { name: 'Server actions' }).click(); await page.getByRole('menuitem', { name: 'Remove role' }).click();
   try {
     const archive = page.waitForRequest(request => request.url().endsWith('/archive'));
     await article.getByRole('button', { name: 'Confirm archive', exact: true }).click(); await archive;
@@ -137,8 +154,9 @@ test('controlled specs UI preserves supplied text, count clarifications and expl
 
 test('controlled unknown create outcome retries the same intent without a second role', async ({ page }) => {
   const model = await controlledWorkspace(page, { empty: true, loseCreateResponse: true });
-  await page.goto(base); await page.getByLabel('New role name', { exact: true }).fill('Stand-in');
-  await page.getByRole('button', { name: 'Add role', exact: true }).click();
+  await page.goto(base); const sheet = await openBrief(page); await chapter(sheet, 'Roles and individual slots');
+  await page.getByLabel('New role name', { exact: true }).fill('Stand-in');
+  await sheet.getByRole('button', { name: 'Add role', exact: true }).click();
   await expect(page.getByLabel('New role name', { exact: true })).toBeDisabled();
   await expect(page.getByLabel('New role name', { exact: true })).toHaveValue('Stand-in');
   await page.getByRole('button', { name: 'Retry adding this role' }).click();
@@ -150,17 +168,23 @@ test('controlled unknown create outcome retries the same intent without a second
 
 test('controlled stale edit stays visible and guards navigation until explicit reload', async ({ page }) => {
   const model = await controlledWorkspace(page, { stalePatch: true });
-  await page.goto(base); const article = page.locator('.role-editor');
-  await article.locator('summary').filter({ hasText: 'Edit requirements' }).click();
+  await page.goto(base); const sheet = await openBrief(page); await chapter(sheet, 'Roles and individual slots');
+  const article = page.locator('.role-editor');
   await article.getByLabel('Role name', { exact: true }).fill('My correction');
   await expect(article.getByRole('alert')).toContainText('Reload the saved details');
   await expect(article.getByLabel('Role name', { exact: true })).toHaveValue('My correction');
-  await page.getByRole('link', { name: 'Continue to Candidates' }).click();
+  // The sheet is modal; minimized it stays mounted with its edits. Leaving the workspace then (the breadcrumb) asks first,
+  // because leaving unmounts the sheet; Keep editing stays here with the unsaved edit.
+  await sheet.getByRole('button', { name: 'Minimize Brief & sources' }).click();
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Projects', exact: true }).click();
   await page.getByRole('alertdialog', { name: 'Save your changes?' }).getByRole('button', { name: 'Keep editing', exact: true }).click();
-  await expect(page).toHaveURL(new RegExp('/specs$'));
+  await expect(page).toHaveURL(new RegExp('/shortlist$'));
+  await page.getByRole('button', { name: 'Project settings' }).click();
+  await page.getByRole('dialog', { name: 'Project settings' }).getByRole('button', { name: /^Brief & sources/u }).click();
+  await expect(sheet).toBeVisible(); await chapter(sheet, 'Roles and individual slots');
+  await expect(article.getByLabel('Role name', { exact: true })).toHaveValue('My correction');
   await article.getByRole('button', { name: 'Reload saved requirements', exact: true }).click();
   await page.getByRole('alertdialog', { name: 'Reload saved requirements?' }).getByRole('button', { name: 'Discard edits and reload', exact: true }).click();
-  await article.locator('summary').filter({ hasText: 'Edit requirements' }).click();
   await expect(article.getByLabel('Role name', { exact: true })).toHaveValue('External correction');
   expect(model.rolePatches).toHaveLength(1); expect(model.errors).toEqual([]);
 });
