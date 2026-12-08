@@ -53,7 +53,8 @@
   .home-need[data-tone="danger"] .home-need-icon { background: var(--color-danger-soft); color: var(--color-danger); }
   .home-need-text { display: grid; gap: 2px; min-width: 0; }
   .home-need-text strong { font-weight: var(--weight-medium); }
-  .home-need-text span { overflow: hidden; color: var(--color-text-muted); font-size: var(--ui-text-small); text-overflow: ellipsis; white-space: nowrap; }
+  /* Project names wrap to two lines (Arabic names run long and their marks need the taller line); the full name is the title. */
+  .home-need-text span { display: -webkit-box; overflow: hidden; color: var(--color-text-muted); font-size: var(--ui-text-small); line-height: 1.45; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   /* Arabic project names keep the card's start edge instead of jumping to the right. */
   .home-page:dir(ltr) [dir="auto"]:not(input, textarea) { text-align: left; }
   .home-page:dir(rtl) [dir="auto"]:not(input, textarea) { text-align: right; }

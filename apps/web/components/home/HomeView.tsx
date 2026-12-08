@@ -91,7 +91,7 @@ function NeedsYou({ overview }: { overview: HomeOverview | null }) {
       <RevealItem key={`${item.kind}-${item.href}-${index}`}>
         <Link className="home-need" href={item.href} data-tone={item.tone}>
           <span className="home-need-icon" aria-hidden="true"><Icon name={TONE_ICON[item.tone]} /></span>
-          <span className="home-need-text"><strong>{item.title}</strong>{item.project_name && <span dir="auto">{item.project_name}</span>}</span>
+          <span className="home-need-text"><strong>{item.title}</strong>{item.project_name && <span dir="auto" title={item.project_name}>{item.project_name}</span>}</span>
           <Icon name="arrow" className="home-need-go" />
         </Link>
       </RevealItem>)}</RevealList>

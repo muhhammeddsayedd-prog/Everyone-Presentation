@@ -74,6 +74,9 @@
   .profile-savebar-check { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--color-accent); color: var(--color-text-on-accent); }
   .profile-savebar-check svg { width: 15px; height: 15px; }
 
+  /* Laptop (package H: under 1440): a 960px column. At 1024 that is the whole page width, so the column lines up with the
+     page gutter like every other page instead of floating 40px inside it; wider laptops still centre it. */
+  @media (width < 1440px) { .profile-page { --profile-column: 960px; } }
   @media (max-width: 767px) {
     .profile-page { gap: 24px; padding-bottom: 180px; }
     .profile-hero { flex-direction: column; align-items: flex-start; padding: 24px; }
