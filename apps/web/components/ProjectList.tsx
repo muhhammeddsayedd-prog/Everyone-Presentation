@@ -37,6 +37,7 @@ import { EditProjectDialog, GroupNameDialog, MoveDialog } from './projects/Folde
 import { FolderCard, FolderRow, GroupFolderView } from './projects/FolderViews';
 import { FolderColorPop } from './projects/FolderActions';
 import { SlideActionBar, type SlideAction } from './slide-editor/SlideActionBar';
+import { useGroupShortcuts } from './shortcuts/ShortcutLayer';
 import { EMPTY_SELECTION, extendSlide, pickSlide, pruneSelection, selectAll, type SlideSelection } from './slide-editor/slide-selection';
 import { PROJECT_COLUMN_CHOICES, PROJECT_COLUMNS_KEY, PROJECT_DENSITIES, PROJECT_DENSITY_KEY, PROJECT_LAYOUT_KEY, parseProjectColumns, parseProjectDensity,
   parseProjectLayout } from './projects/project-view-prefs';
@@ -405,6 +406,9 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
     openLabel: 'Open project', opening: false, blocked: false, onOpenCasting: () => visit(item), ...pickFor(`p:${item.id}`),
     place: otherPlace ? item.folder.group_id ? groups.find(group => group.id === item.folder.group_id)?.name ?? 'Another group' : 'Projects (top level)' : null });
   const many = chosen.keys.length > 1 ? actionsFor(chosen.keys) : null;
+  // Package K: Cmd/Ctrl+G groups the chosen folders into a new group; Cmd/Ctrl+Shift+G ungroups group folders or takes
+  // projects out of their group (the same bar actions, so their checks and confirmations apply).
+  useGroupShortcuts('folders', { label: 'folders', selection: chosen.keys, actions: () => actionsFor(chosen.keys).actions });
   const gridStyle = layout === 'grid' && columns !== 'auto' ? { '--folder-cols': columns } as React.CSSProperties : undefined;
   const empty = !visible.length && !shownGroups.length && !elsewhere.length;
 

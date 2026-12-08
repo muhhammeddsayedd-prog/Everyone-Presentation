@@ -10,6 +10,7 @@ import { requestCopyEdit } from './CopyLayer';
 import { addToCopy, deleteSlides, DELETE_UNDO_MS, forgetPendingDeletion, groupIntoCopy, isSlidePage, moveSlide, planMove, planSlideDeletion, readPendingDeletion, removeFromCopies, restoreDeletion, setSlidesHidden, slotIdsOf, ungroupCopy } from './copy-ops';
 import { DeleteSlidesDialog } from './DeleteSlidesDialog';
 import type { SlideAction } from './SlideActionBar';
+import { useGroupShortcuts } from '../shortcuts/ShortcutLayer';
 import { railBlocks, type RailBlock } from './slide-plans';
 export { railBlocks, type RailBlock };
 import { EMPTY_SELECTION, extendSlide, pickSlide, pruneSelection, selectAll, type SlideSelection } from './slide-selection';
@@ -56,6 +57,8 @@ export function useSlideOrganizer({ deck, currentKey, goTo, show }: { deck: Stag
   const selected = useMemo(() => new Set(selection.keys), [selection.keys]);
   const chosen = selection.keys.map(key => byKey.get(key)).filter((page): page is StagePage => !!page);
   const say = (keys: readonly string[]) => setAnnounce(keys.length > 1 ? `${keys.length} slides selected` : '');
+  // Package K: Cmd/Ctrl+G groups the chosen slides into a copy, Cmd/Ctrl+Shift+G ungroups (the same bar actions).
+  useGroupShortcuts('slides', { label: 'slides', selection: selection.keys, actions: () => actions() });
 
   /** A click in the strip or the gallery: plain opens that slide; Ctrl/Cmd adds or removes; Shift selects the range. */
   const pick = useCallback((key: string, event?: Pick<MouseEvent, 'ctrlKey' | 'metaKey' | 'shiftKey'>) => {

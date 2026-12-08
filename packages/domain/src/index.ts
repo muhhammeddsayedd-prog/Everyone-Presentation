@@ -425,3 +425,4 @@ export type Studio = ReturnType<typeof createStudio>;
 export type { Settings, SettingsPatch, SettingsOperations } from './settings-types.ts';
 export { parseSettingsPatch, settingsDto } from './settings.ts';
 export * from './name-search.ts';
+export * from './project-availability.ts';

@@ -11,6 +11,7 @@ import { useWorkspaceDraft } from '../workspace/WorkspaceDraftProvider';
 import { useCommands } from './commands';
 import { buildTargets, collectHits, type SlideTargets } from './hit-map';
 import { useDraftDeck } from './useDraftDeck';
+import { groupShortcutEntries } from '../shortcuts/group-shortcuts';
 import { SlideActionBar, type SlideAction } from './SlideActionBar';
 import { railBlocks, useSlideOrganizer, type SlideOrganizer } from './useSlideOrganizer';
 import { useFocusRole } from '../claude-prompts/prompt-focus';
@@ -101,7 +102,7 @@ export function SlideEditor({ modeLabel, heading, layer, railFooter, badge, drop
   const page = deck.pages[index] ?? null;
   const go = (next: number) => { const target = deck.pages[Math.max(0, Math.min(deck.pages.length - 1, next))]; if (target) setCurrentKey(target.key); };
   const people = page ? peopleOn(page) : 0;
-  return <section ref={root} className="slide-editor" data-enter="" data-rail={collapsed ? 'collapsed' : 'open'} data-side={aside ? (sideCollapsed ? 'collapsed' : 'open') : undefined} aria-label={`${modeLabel} · slides`}>
+  return <section ref={root} className="slide-editor" data-own-shortcuts="" data-enter="" data-rail={collapsed ? 'collapsed' : 'open'} data-side={aside ? (sideCollapsed ? 'collapsed' : 'open') : undefined} aria-label={`${modeLabel} · slides`}>
     {heading && <h1 className="sr-only">{heading}</h1>}
     <SlideRail deck={deck} rendered={rendered} current={index} onPick={n => { go(n); setView('slide'); }} badge={badge} drop={drop} footer={typeof railFooter === 'function' ? railFooter(collapsed) : collapsed ? null : railFooter} collapsed={collapsed} organizer={organizer} onOpen={goTo} />
     <div className="se-main" data-view={view}>
@@ -131,7 +132,7 @@ export function SlideEditor({ modeLabel, heading, layer, railFooter, badge, drop
     {aside && <div className="se-side">{aside({ page, pages: deck.pages, goTo, collapsed: sideCollapsed, toggle: () => SIDE.set(!sideCollapsed) })}</div>}
     {help && <Modal title="Keyboard shortcuts" description={`${modeLabel} mode. Every action also has a button.`} onClose={() => setHelp(false)} footer={<button type="button" className="button button-primary" onClick={() => setHelp(false)}>Done</button>}>
       {hint && <p className="se-keys-hint"><Icon name="info" />{hint}</p>}
-      <dl className="se-keys">{[...BASE_SHORTCUTS, ...shortcuts].map(item => <div key={item.keys}><dt>{item.keys.split('  ·  ').map(part => <kbd key={part}>{part}</kbd>)}</dt><dd>{item.does}</dd></div>)}</dl>
+      <dl className="se-keys">{[...BASE_SHORTCUTS, ...groupShortcutEntries(), ...shortcuts].map(item => <div key={item.keys}><dt>{item.keys.split('  ·  ').map(part => <kbd key={part}>{part}</kbd>)}</dt><dd>{item.does}</dd></div>)}</dl>
     </Modal>}
   </section>;
 }

@@ -348,3 +348,29 @@ test('right-click Invite people opens the project members popup with the invite 
   await expect(dialog).toHaveCount(0);
   expect(state.errors).toEqual([]);
 });
+
+test('Ctrl/Cmd+G groups the chosen folders and Ctrl/Cmd+Shift+G ungroups; not while typing; "?" lists the shortcuts (package K)', async ({ page }) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/projects');
+  await expect(names(page)).toHaveCount(4);
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  await page.getByRole('button', { name: 'Show details for Synthetic Spring Campaign' }).click();
+  await page.getByRole('button', { name: 'Show details for Synthetic Autumn Film' }).click({ modifiers: [mod] });
+  // Typing in the search keeps the browser's own keys.
+  await page.getByRole('searchbox').first().focus(); await page.keyboard.press(`${mod}+g`);
+  await expect(page.getByRole('dialog', { name: 'Group 2 folders' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show details for Synthetic Autumn Film' }).focus();
+  await page.keyboard.press(`${mod}+g`);
+  const name = page.getByRole('dialog', { name: 'Group 2 folders' });
+  await name.getByLabel('Group name').fill('Keyboard group'); await name.getByRole('button', { name: 'Create group' }).click();
+  await expect(page.locator('.fc-group h2')).toHaveText(['Keyboard group']);
+  await page.getByRole('button', { name: 'Group Keyboard group' }).click();
+  await page.keyboard.press(`${mod}+Shift+G`);
+  await page.getByRole('alertdialog', { name: 'Ungroup Keyboard group?' }).getByRole('button', { name: 'Ungroup' }).click();
+  await expect(page.locator('.fc-group')).toHaveCount(0);
+  await page.locator('body').click({ position: { x: 2, y: 2 } }); await page.keyboard.press('?');
+  const list = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await expect(list).toContainText(process.platform === 'darwin' ? '⌘' : 'Ctrl'); await expect(list).toContainText('Group the selected folders, side panels or slides');
+  await page.screenshot({ path: 'test-results/wp-k-shortcuts-list-1440.png' });
+});

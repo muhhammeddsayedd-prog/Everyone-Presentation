@@ -1,6 +1,6 @@
 # Studio operations (every atomic operation)
 
-Generated from `contracts/mcp-tool-catalog.json` and `contracts/openapi.yaml` by `tools/build_claude_skills_reference.py`. 157 operations. Do not edit by hand.
+Generated from `contracts/mcp-tool-catalog.json` and `contracts/openapi.yaml` by `tools/build_claude_skills_reference.py`. 168 operations. Do not edit by hand.
 
 How to read a row:
 
@@ -134,8 +134,10 @@ How to read a row:
 
 | Operation | Call with | Needs | Flags | Required | What it does |
 |---|---|---|---|---|---|
+| `list_project_availability` | read_operation | workspaces.read | — | `workspace_id` | List availability of the project's people. |
 | `remove_assignment` | run_operation | workspaces.write | destructive | `assignment_id`, `idempotency_key`, `body.row_version` | Remove active slot assignment while retaining version history |
 | `remove_workspace_candidate` | run_operation | workspaces.write | destructive | `workspace_candidate_id`, `idempotency_key`, `body.row_version` | Remove candidate from project pool and active assignments |
+| `set_project_availability` | run_operation | workspaces.write | — | `workspace_id`, `idempotency_key`, `body.workspace_candidate_ids`, `body.status` | Set people's availability in this project. |
 | `update_assignment` | run_operation | workspaces.write | — | `assignment_id`, `idempotency_key`, `body.row_version` | Edit picked (Shortlist), Final, Main/Backup (only in Final) and slide wording |
 | `update_workspace_candidate` | run_operation | workspaces.write | — | `workspace_candidate_id`, `idempotency_key`, `body.row_version` | Edit project availability, selected media and internal notes |
 

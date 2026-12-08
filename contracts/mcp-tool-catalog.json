@@ -2133,7 +2133,11 @@
               },
               "apply_mode": {
                 "type": "string",
-                "enum": ["replace", "add", "replace_all"],
+                "enum": [
+                  "replace",
+                  "add",
+                  "replace_all"
+                ],
                 "default": "replace",
                 "description": "What reading this breakdown does to roles already in the workspace. replace (default): only an untouched earlier import is replaced; edited roles or cast people refuse the reading. add: every role and person stays and the new roles follow them. replace_all: everyone is taken off their roles (archived, still in the project), then every role is archived and replaced. Nothing is deleted."
               }
@@ -47255,7 +47259,7 @@
       "name": "project_status",
       "title": "Project status",
       "toolset": "journey",
-      "description": "Where a project stands in one read: roles with their slots (slot_id, label, open, Mains) and open questions from the brief, people per lane (Selection ⊇ Shortlist ⊇ Final; counts keyed pool, picked, final), live client links with feedback counts, and running jobs, plus suggested next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable false means you may not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled, waiting for input) and failed jobs of the last 24 hours are grouped by kind and reason.",
+      "description": "Where a project stands in one read: roles with their slots (slot_id, label, open, Mains) and open questions from the brief, people per lane (Selection \u2287 Shortlist \u2287 Final; counts keyed pool, picked, final), live client links with feedback counts, and running jobs, plus suggested next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable false means you may not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled, waiting for input) and failed jobs of the last 24 hours are grouped by kind and reason.",
       "operationId": "project_status",
       "http": {
         "method": "GET",
@@ -49253,7 +49257,7 @@
       "name": "cast_people",
       "title": "Cast people",
       "toolset": "journey",
-      "description": "Place people in roles and lanes in one batch (Selection ⊇ Shortlist ⊇ Final). Each move puts a person in a role or, better, a slot (slot ids are in project_status) with a lane and a position: pool keeps them in the Selection lane only (it takes them out of the Shortlist and Final), picked puts them on the Shortlist, final puts them in Final as Main or Backup (Option is refused; with no position they become Main when the slot has none, else Backup). A slot may have several Mains; nobody is moved to Backup. A person is on a slide once: someone already on that slide is reported, the rest are still placed. remove: true with assignment_id takes a casting choice out (ask first). The moves are written slot by slot, one transaction per slot; for a whole role or slot with notes, cast_slot is simpler. Answers the new lane counts.",
+      "description": "Place people in roles and lanes in one batch (Selection \u2287 Shortlist \u2287 Final). Each move puts a person in a role or, better, a slot (slot ids are in project_status) with a lane and a position: pool keeps them in the Selection lane only (it takes them out of the Shortlist and Final), picked puts them on the Shortlist, final puts them in Final as Main or Backup (Option is refused; with no position they become Main when the slot has none, else Backup). A slot may have several Mains; nobody is moved to Backup. A person is on a slide once: someone already on that slide is reported, the rest are still placed. remove: true with assignment_id takes a casting choice out (ask first). The moves are written slot by slot, one transaction per slot; for a whole role or slot with notes, cast_slot is simpler. Answers the new lane counts.",
       "operationId": "cast_people",
       "http": {
         "method": "POST",
@@ -56223,6 +56227,511 @@
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_project_availability",
+      "description": "List availability of the project's people. Availability of the project's people, per project: Available, Not available or Checking, an internal note, an optional date range, and who changed it last and when. People with no availability set are not listed.",
+      "operationId": "list_project_availability",
+      "http": {
+        "method": "GET",
+        "path": "/workspaces/{workspace_id}/availability"
+      },
+      "capability": "workspaces.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace_id": {
+            "$ref": "#/$defs/Id"
+          }
+        },
+        "required": [
+          "workspace_id"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/ProjectAvailabilityList"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "ProjectAvailability": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "workspace_candidate_id": {
+                "$ref": "#/$defs/Id",
+                "description": "The project person (workspace candidate)."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "available",
+                  "not_available",
+                  "checking"
+                ]
+              },
+              "note": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Internal note; never shown on client links."
+              },
+              "available_from": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "available_until": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "changed_by_name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "changed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "workspace_candidate_id",
+              "status",
+              "note",
+              "available_from",
+              "available_until",
+              "changed_by_name",
+              "changed_at",
+              "row_version"
+            ],
+            "description": "A project person's availability for this project, with who changed it last and when."
+          },
+          "ProjectAvailabilityList": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "workspace_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ProjectAvailability"
+                }
+              }
+            },
+            "required": [
+              "workspace_id",
+              "items"
+            ],
+            "description": "Every set availability of the project's active people (people with none set are not listed)."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_project_availability",
+      "description": "Set people's availability in this project. Sets Available, Not available or Checking for one or several people of this project (1-200), with an optional internal note and date range; status null clears it. An absent note or date keeps what was saved. The status and the dates show on every client link of the project (the note stays internal); a client's earlier availability question is answered by it.",
+      "operationId": "set_project_availability",
+      "http": {
+        "method": "POST",
+        "path": "/workspaces/{workspace_id}/availability"
+      },
+      "capability": "workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          },
+          "body": {
+            "$ref": "#/$defs/ProjectAvailabilitySet"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "idempotency_key",
+          "body"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "ProjectAvailabilitySet": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "workspace_candidate_ids": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 200,
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/Id"
+                },
+                "description": "Project people (workspace candidate ids) of this workspace."
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "available",
+                      "not_available",
+                      "checking"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Available, Not available or Checking; null clears the availability."
+              },
+              "note": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Internal note. Absent keeps the saved note; blank or null clears it."
+              },
+              "available_from": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "First day. Absent keeps the saved date; null clears it."
+              },
+              "available_until": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Last day (on or after available_from). Absent keeps; null clears."
+              }
+            },
+            "required": [
+              "workspace_candidate_ids",
+              "status"
+            ],
+            "description": "Set (or clear) the availability of one or several people of this project."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/ProjectAvailabilityResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "ProjectAvailability": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "workspace_candidate_id": {
+                "$ref": "#/$defs/Id",
+                "description": "The project person (workspace candidate)."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "available",
+                  "not_available",
+                  "checking"
+                ]
+              },
+              "note": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Internal note; never shown on client links."
+              },
+              "available_from": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "available_until": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "changed_by_name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "changed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "workspace_candidate_id",
+              "status",
+              "note",
+              "available_from",
+              "available_until",
+              "changed_by_name",
+              "changed_at",
+              "row_version"
+            ],
+            "description": "A project person's availability for this project, with who changed it last and when."
+          },
+          "ProjectAvailabilityResult": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "workspace_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "available",
+                      "not_available",
+                      "checking"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "workspace_candidate_id": {
+                      "$ref": "#/$defs/Id"
+                    },
+                    "availability": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/ProjectAvailability"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "workspace_candidate_id",
+                    "availability"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "workspace_id",
+              "status",
+              "people"
+            ],
+            "description": "Each requested person as they are now (availability null = cleared)."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
         "openWorldHint": false
       }
     }

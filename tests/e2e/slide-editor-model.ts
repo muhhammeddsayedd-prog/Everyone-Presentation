@@ -13,7 +13,8 @@ const facts = (n: number) => ({ name: NAMES[n], casting_id: `EPS-${n + 1}`, age_
 interface Row { id: string; workspace_id: string; slot_id: string; workspace_candidate_id: string; position: 'main' | 'option' | 'backup'; shortlist_included: boolean; final_included: boolean; presentation_notes: string | null; internal_notes: string | null; slide_wording: Record<string, string>; sort_order: number; row_version: number; archived: boolean }
 export interface Options { failPatchOnce?: boolean; /** Brief document uploads are allowed (upload purpose "specs"). */ briefUpload?: boolean; readOnly?: boolean; series?: boolean; /** Both cover logos selected. */ logos?: boolean; /** The central client has a saved logo (ready) to offer. */ clientLogo?: boolean; /** Delay before logo/frame picture bytes arrive. */ mediaDelayMs?: number; /** Logo uploads are allowed; the byte transfer takes this long (ms). */ uploadDelayMs?: number; /** m38: role id -> cast filters. */ castFilters?: Record<string, Record<string, unknown>>; /** The user's last lane. */ activeOutput?: string;
   /** Frame & picture: the first person has a pinned frame with a found face, a video with frames and an archive photo. 'fail' makes frame extraction fail; 'stale' stops the first extraction for input (INPUT_CHANGED), as a newer frame of the same video can. */ pictures?: boolean | 'fail' | 'stale';
-  /** Slide management (copies): Kids gets a second slot (Kid 2) and a third role Mother is added, so the deck has four cast slides. */ slides?: boolean }
+  /** Slide management (copies): Kids gets a second slot (Kid 2) and a third role Mother is added, so the deck has four cast slides. */ slides?: boolean;
+  /** Package K: project person id -> saved availability status. */ availability?: Record<string, string> }
 type Filters = Record<string, unknown>;
 /** The m38 matching rule for the two facts this model has (gender, age). A fact that is not given does not fit. */
 function modelFit(person: { stated_gender: string | null; age_or_range: string | null }, filters: Filters) {
@@ -50,6 +51,8 @@ export async function studio(page: Page, options: Options = {}) {
     { id: id(50), workspace_id: W, slot_id: S1, workspace_candidate_id: POOL[0], position: 'main', shortlist_included: true, final_included: true, presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: 0, row_version: 1, archived: false },
     { id: id(51), workspace_id: W, slot_id: S1, workspace_candidate_id: POOL[1], position: 'option', shortlist_included: false, final_included: false, presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: 1, row_version: 1, archived: false }];
   const writes: { method: string; path: string; body: Record<string, unknown>; key: string | null }[] = []; const errors: string[] = [];
+  const availability = new Map<string, { workspace_candidate_id: string; status: string; note: string | null; available_from: string | null; available_until: string | null; changed_by_name: string; changed_at: string; row_version: number }>();
+  if (options.availability) for (const [person, status] of Object.entries(options.availability)) availability.set(person, { workspace_candidate_id: person, status, note: null, available_from: null, available_until: null, changed_by_name: 'Synthetic Producer', changed_at: '2026-12-08T09:00:00.000Z', row_version: 1 });
   // Project pictures (m16): the first person has a pinned video frame when options.pictures is set.
   const PIC = { frame: id(80), frame2: id(81), media: id(85), video: id(86), photo: id(87), photoAsset: id(88), photoThumb: id(89), job: id(90) };
   const pool = POOL.map((poolId, n) => ({ id: poolId, workspace_id: W, candidate_id: CAND[n], selected_candidate_media_id: null, selected_frame_asset_ids: [] as string[], availability: null, fresh_material_required: false, media_confirmed: false, internal_notes: null,
@@ -291,8 +294,24 @@ export async function studio(page: Page, options: Options = {}) {
       comments.push(comment); return ok({ ...comment, assignment_id: input.assignment_id, snapshot_id: VERSION, from_team: true, own: true, link_id: null });
     }
     if (method === 'POST' && path === `/api/v1/versions/${VERSION}/comments`) { const input = body(); const comment = { id: id(next++), series_id: SERIES, version_id: VERSION, version_slide_id: input.version_slide_id, guest_session_id: null, author_display_name: 'Synthetic Producer', company: null, visibility: input.visibility, body: input.body, parent_comment_id: input.parent_comment_id ?? null, resolved: false, row_version: 1, created_at: stamp, updated_at: stamp }; comments.push(comment); return ok(comment); }
+    // Package K: project availability (per project person), as central SQL answers it.
+    if (path === `/api/v1/workspaces/${W}/availability`) {
+      if (method === 'GET') return ok({ workspace_id: W, items: [...availability.values()] });
+      const input = body() as { workspace_candidate_ids: string[]; status: string | null; note?: string | null; available_from?: string | null; available_until?: string | null };
+      if (options.readOnly) return fail(403, 'CAPABILITY_REQUIRED');
+      if (!input.workspace_candidate_ids?.length || !input.workspace_candidate_ids.every(person => POOL.includes(person))) return fail(404, 'RESOURCE_NOT_FOUND');
+      const people = input.workspace_candidate_ids.map(person => {
+        if (input.status === null) { availability.delete(person); return { workspace_candidate_id: person, availability: null }; }
+        const saved = availability.get(person);
+        const item = { workspace_candidate_id: person, status: input.status, note: 'note' in input ? input.note ?? null : saved?.note ?? null,
+          available_from: 'available_from' in input ? input.available_from ?? null : saved?.available_from ?? null,
+          available_until: 'available_until' in input ? input.available_until ?? null : saved?.available_until ?? null,
+          changed_by_name: 'Synthetic Producer', changed_at: '2026-12-08T09:30:00.000Z', row_version: (saved?.row_version ?? 0) + 1 };
+        availability.set(person, item); return { workspace_candidate_id: person, availability: item }; });
+      return ok({ workspace_id: W, status: input.status, people });
+    }
     return fail(404, 'NOT_FOUND');
   });
-  return { writes, errors, live, pool, frames, PIC, roles, slots, copies, comments, candidateFacts, reviewed, project: () => projectName, coverNote: () => coverNote, laneNote: (output: string) => created[output]?.note ?? null, activeOutput: () => activeOutput };
+  return { availability, writes, errors, live, pool, frames, PIC, roles, slots, copies, comments, candidateFacts, reviewed, project: () => projectName, coverNote: () => coverNote, laneNote: (output: string) => created[output]?.note ?? null, activeOutput: () => activeOutput };
 }
 
