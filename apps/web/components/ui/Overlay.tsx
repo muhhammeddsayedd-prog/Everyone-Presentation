@@ -21,15 +21,18 @@ export function raiseFocusTrap(container: HTMLElement) {
  * `active: false` steps out of the trap while staying mounted (a side panel behind or minimized); turning it back on
  * takes the trap again and focuses the container itself. */
 export function useFocusTrap(ref: RefObject<HTMLElement | null>, onEscape?: () => void, initialFocus?: RefObject<HTMLElement | null>, active = true) {
-  const activations = useRef(0);
+  // "Again" means the trap was on, was stepped out of (active: false) and is now back on. Counting effect runs instead
+  // would treat React's development double run of the first mount as a return and skip [data-autofocus].
+  const trap = useRef({ on: false, paused: false });
   const escape = useRef(onEscape);
   useEffect(() => { escape.current = onEscape; });
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     const container = ref.current;
+    if (!active && trap.current.on) trap.current.paused = true;
     if (!container || !active) return;
     trapStack.push(container);
-    const again = activations.current++ > 0;
+    const again = trap.current.paused; trap.current = { on: true, paused: false };
     const first = again ? container : initialFocus?.current ?? container.querySelector<HTMLElement>('[data-autofocus]') ?? container;
     first.focus();
     function keydown(event: KeyboardEvent) {
