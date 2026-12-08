@@ -81,3 +81,45 @@ No database or worker change in this wave: live history stays 118, worker dpl_9S
 - This also fixes production casting, which had been broken since m69d. Production now runs packages A–O.
 - The claude.ai connector still caches the old tool list. Reconnect or refresh it to see the new organise_slides fields (M).
 - Still owner-only: signed-in UI checks of M/N/O on staging or production.
+
+## Follow-ups: stale e2e refresh (P-A, P-B) and responsive leftovers (O2) — previews only
+- Branches (all from 404818fa, pushed):
+  - `wp/p-e2e-refresh-a`: slide editor / casting / presentation specs; handoff `2026-12-08-wp-p-e2e-refresh-a.md`.
+  - `wp/p-e2e-refresh-b`: intake / sources / review / processing specs; handoff `2026-12-08-wp-p-e2e-refresh-b.md`.
+  - `wp/o2-responsive-leftovers`: handoff `2026-12-08-wp-o2-responsive-leftovers.md`.
+- Merged on `audit/wave3b-trial`; cycle14 fast-forwarded to 40d8277c and pushed.
+- Small app fixes included:
+  - From P-A:
+    - dialog autofocus;
+    - a manual start no longer bounces to the overview;
+    - Brief & sources column width;
+    - side-panel layout saved on leave;
+    - stale Main/Backup wording in onboarding.
+  - From P-B:
+    - 409s that are not version conflicts show the server's message;
+    - Brief & sources has an unsaved-changes guard;
+    - slide note lost-update refused;
+    - Home/End on the stage.
+- Removed tests (UI deleted, commits cited in handoffs):
+  - casting-board-ui (6) and one panel-width test: the board was removed in 68e5b21c;
+  - 4 scene-breakdown view tests;
+  - 1 summary-refresh test;
+  - the live-stage resize test.
+- Merged-tree evidence:
+  - **full e2e 414 passed, 0 failed, 10 skipped** (base: 148 failed);
+  - unit 992/992; contracts 13/13; parity PASS 192; skills ok; tsc 0 errors; eslint clean;
+  - responsive 290/290, issue log 5 minor, 0 blocker, 0 major.
+- Previews (stage receipt `2026-12-08T21-07-42-459Z-406448fb`, 786 files, 0 private hits):
+  - slides dpl_GEMh22W2 (pilot-65v7o7sw4), rollback pilot-lw013fy7x;
+  - staging dpl_FSDjFMru (pilot-no5wb5308), rollback pilot-5bz09odm1.
+  - Smoke OK on both.
+- **Production NOT updated with these follow-ups.** The second prod deploy was refused by the auto-mode safety check and needs
+  the owner's explicit go-ahead. Prod stays dpl_CAjdMDs4 (404818fa); `cycle13/mcp-journey` stays at 5da8ef64.
+- Open issues found by the agents and not fixed:
+  - the same lost-update pattern in other slide commands (cover note, captions, wording, facts, casting ops);
+  - closing a side sheet never asks "Save your changes?";
+  - ProjectDetails dirty state is not wired;
+  - "Open scene breakdown" goes to /organize, and "Open requirements" goes to /specs, both dead ends;
+  - CastingBoard.tsx is dead code;
+  - Settings help text still says "name, age and height";
+  - 5 minor responsive issues: slide hotspots on phones need a phone editing mode (a product decision); tour card.
