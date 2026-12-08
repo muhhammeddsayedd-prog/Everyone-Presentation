@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "aa007a69abc7c2c0bf49dd7c05ad51d24a1cf39c2827acdf27231217d4dd5a84",
+  "x-source-sha256": "f5e6aab533fcd39f76a7181c211ec770571d383e8ca902d7621339c70876184d",
   "$defs": {
     "Id": {
       "type": "string",
@@ -16666,6 +16666,25 @@
           },
           "minItems": 1,
           "maxItems": 20
+        },
+        "duplicate_slot_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "duplicate_position": {
+          "type": "string",
+          "enum": [
+            "before",
+            "after"
+          ],
+          "description": "Where the new slide goes: just before or just after duplicate_slot_id (default after)."
+        },
+        "carry_assignment_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "maxItems": 50,
+          "description": "Casting choices on duplicate_slot_id to carry onto the new slide (empty: an empty slide)."
         }
       }
     },

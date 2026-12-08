@@ -61,6 +61,8 @@
 @import './styles/responsive.css';
 @import './styles/invite-modal.css';
 @import './styles/add-to-role.css';
+/* Add a slide above / below (package M). */
+@import './styles/slide-insert.css';
 /* Light theme component adjustments: last, so they win (every rule is scoped to :root[data-theme="light"]). */
 @import './styles/theme-light.css';
 

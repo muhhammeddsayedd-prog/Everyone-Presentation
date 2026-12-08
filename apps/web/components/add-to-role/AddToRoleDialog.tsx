@@ -9,6 +9,7 @@ import { useRecentWorkspaces } from '../recent-workspaces';
 import { ResponsiveModal } from '../ui/ResponsiveModal';
 import { useStoredChoice } from '../ui/useStoredChoice';
 import { useToast } from '../ui/Toast';
+import { CarryCastOver, type CarryOver } from './CarryCastOver';
 import {
   LANE_LABEL, announceCastingChanged, readFits, readPeople, readPicture, readProject, searchProjects, sendMoves, sendUndo,
   type PersonFacts, type ProjectOption,
@@ -37,6 +38,13 @@ export interface AddToRoleDialogProps {
   /** Start in this project (packages M and N: the presentation being edited), and optionally keep it. */
   project?: ProjectOption | null; lockProject?: boolean;
   title?: string; description?: ReactNode; defaultLane?: Lane;
+  /** Package M: "Carry cast over" mode. The target is the new slide, so only the people show, none ticked, with
+   * Select all; confirming returns the ticked people to the caller (see CarryCastOver). */
+  carry?: CarryOver;
+}
+
+export function AddToRoleDialog(props: AddToRoleDialogProps) {
+  return props.carry ? <CarryCastOver people={props.people} carry={props.carry} onClose={props.onClose} title={props.title} description={props.description} /> : <AddToRoleChooser {...props} />;
 }
 
 type Remembered = { project: ProjectOption; roleId: string | null } | null;
@@ -46,7 +54,7 @@ function parseRemembered(raw: unknown): Remembered {
 }
 type Load<T> = { status: 'idle' | 'loading' } | { status: 'ready'; data: T } | { status: 'error'; message: string };
 
-export function AddToRoleDialog({ people, skipped = 0, actorId, onClose, onAdded, onCloseAdded, project: given = null, lockProject = false, title, description, defaultLane = 'pool' }: AddToRoleDialogProps) {
+function AddToRoleChooser({ people, skipped = 0, actorId, onClose, onAdded, onCloseAdded, project: given = null, lockProject = false, title, description, defaultLane = 'pool' }: AddToRoleDialogProps) {
   const toast = useToast();
   const [rememberedRaw, remember] = useStoredChoice(`eps:add-to-role:v1:${actorId}`, raw => typeof raw === 'string' ? raw : null);
   const remembered = useMemo(() => parseRemembered(rememberedRaw), [rememberedRaw]);

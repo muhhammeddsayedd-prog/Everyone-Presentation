@@ -134,6 +134,8 @@ Pins the person's picture **for this presentation**.
 ### organise_slides `{ workspace_id, body: { hide_slot_ids?, show_slot_ids?, role_order? }, key }`
 - Hides or shows slides by slot ID. Hidden slides stay in the editor but leave every download and client link.
 - `role_order` reorders roles; send every role ID in the new order.
+- `duplicate_slot_id` (on its own, with `duplicate_position?` before/after and `carry_assignment_ids?`) adds a slide of the same role next to that slide; carried cast keep their picture and wording and start in the Selection. See `everyone-studio-slides`.
+- `delete_slot_ids` deletes slides after a preview (`confirm_token`); see `everyone-studio-slides`.
 
 ### share_with_client `{ workspace_id, body: { action, … }, key }`
 - **`action: "create"`** with `lane`, `label?`, `expires_in_days` (1–180, default 30) **or** `never_expires: true` (only after the person confirms), `downloads?` (default false), `feedback_visibility?` (`private` default, or `shared`).

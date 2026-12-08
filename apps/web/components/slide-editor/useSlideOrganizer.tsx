@@ -9,6 +9,9 @@ import { useCommands } from './commands';
 import { requestCopyEdit } from './CopyLayer';
 import { addToCopy, deleteSlides, DELETE_UNDO_MS, forgetPendingDeletion, groupIntoCopy, isSlidePage, moveSlide, planMove, planSlideDeletion, readPendingDeletion, removeFromCopies, restoreDeletion, setSlidesHidden, slotIdsOf, ungroupCopy } from './copy-ops';
 import { DeleteSlidesDialog } from './DeleteSlidesDialog';
+import { AddToRoleDialog } from '../add-to-role/AddToRoleDialog';
+import { addSlide } from './insert-ops';
+import { castOnSlide, type CarryPerson, type InsertPosition } from './slide-insert';
 import type { SlideAction } from './SlideActionBar';
 import { useGroupShortcuts } from '../shortcuts/ShortcutLayer';
 import { railBlocks, type RailBlock } from './slide-plans';
@@ -33,6 +36,8 @@ export function useSlideOrganizer({ deck, currentKey, goTo, show }: { deck: Stag
   const [bar, setBar] = useState<ContextBar | null>(null);
   const [deleting, setDeleting] = useState<{ slotIds: string[]; slides: number; copy: PresentationCopy | null } | null>(null);
   const [hover, setHover] = useState<string | null>(null);
+  // Package M: the carry-over popup for a new slide next to a slide with cast.
+  const [carrying, setCarrying] = useState<{ sourceSlotId: string; sourceLabel: string; roleName: string; position: InsertPosition; people: CarryPerson[] } | null>(null);
   const [pinned, setPinned] = useState<string[]>([]);
   const [announce, setAnnounce] = useState('');
   // eslint-disable-next-line react-hooks/set-state-in-effect -- restores this workspace's saved open slides once it is known
@@ -117,6 +122,34 @@ export function useSlideOrganizer({ deck, currentKey, goTo, show }: { deck: Stag
     const timer = setTimeout(() => forgetPendingDeletion(workspaceId), Math.max(0, pending.expiresAt - Date.now()));
     return () => clearTimeout(timer);
   }, [workspaceId, commands, toast]);
+  /** Package M (item 13): a new slide of the same role just above or below a slide. A slide with cast first asks who to
+   * carry over (package I's popup, Carry cast over); an empty slide is added at once. */
+  const insertTarget = useCallback((page: StagePage, position: InsertPosition) => {
+    const ids = slotIdsOf(page); const slotId = position === 'before' ? ids[0] : ids[ids.length - 1];
+    const slot = slotId ? slots.find(row => row.id === slotId) : undefined; const role = slot ? roles.find(row => row.id === slot.role_id) : undefined;
+    return slot && role ? { slot, role } : null;
+  }, [slots, roles]);
+  const insert = useCallback((page: StagePage, position: InsertPosition) => {
+    const target = insertTarget(page, position); if (!target || !commands.canWrite || commands.busy) return;
+    const { slot, role } = target;
+    const people = castOnSlide(slot.id, assignments, source?.pool ?? []);
+    const request = { roleName: role.name, sourceSlotId: slot.id, sourceLabel: slot.label || page.label, position };
+    if (!people.length) { void commands.run(addSlide(workspaceId, { ...request, carryAssignmentIds: [] })); return; }
+    setCarrying({ ...request, people });
+  }, [insertTarget, commands, assignments, source?.pool, workspaceId]);
+  const insertAction = (page: StagePage, position: InsertPosition): SlideAction => {
+    const target = insertTarget(page, position);
+    return { key: position === 'before' ? 'add-before' : 'add-after', icon: 'plus', label: position === 'before' ? 'Add slide above' : 'Add slide below', split: position === 'before',
+      disabled: target ? readOnly : 'This page has no slot', onSelect: () => insert(page, position) };
+  };
+  const carryDialog: ReactNode = carrying ? <AddToRoleDialog actorId="" people={carrying.people.map(person => ({ candidateId: person.candidateId, name: person.name }))}
+    onClose={() => setCarrying(null)}
+    carry={{ roleName: carrying.roleName, where: `${carrying.position === 'before' ? 'above' : 'below'} ${carrying.sourceLabel}`,
+      onConfirm: candidateIds => {
+        const ids = carrying.people.filter(person => candidateIds.includes(person.candidateId)).map(person => person.assignmentId);
+        void commands.run(addSlide(workspaceId, { roleName: carrying.roleName, sourceSlotId: carrying.sourceSlotId, sourceLabel: carrying.sourceLabel, position: carrying.position, carryAssignmentIds: ids }));
+      } }} /> : null;
+
   function actions(): SlideAction[] {
     const only = chosen.length === 1 ? chosen[0] : null;
     if (only?.kind === 'copy' && only.copyId) {
@@ -148,6 +181,8 @@ export function useSlideOrganizer({ deck, currentKey, goTo, show }: { deck: Stag
           disabled: move.kind === 'none' ? move.reason : readOnly,
           onSelect: () => { if (move.kind !== 'none') void commands.run(moveSlide(workspaceId, move, slideName(only), direction)); } });
       }
+      // Package M: the touch (and keyboard) way to the + between slides.
+      if (commands.canWrite) list.push(insertAction(only, 'before'), insertAction(only, 'after'));
     }
     const target = only?.copyId ? null : [...copies.values()].find(copy => chosen.some(page => page.copyId === copy.id)) ?? null;
     list.push({ key: 'group', icon: 'group', label: slidesChosen.length > 1 ? `Group ${slidesChosen.length} slides into a copy` : 'Group into a copy', split: true, disabled: readOnly,
@@ -206,7 +241,7 @@ export function useSlideOrganizer({ deck, currentKey, goTo, show }: { deck: Stag
       }} />;
   })() : null;
 
-  return { selection, selected, chosen, pick, clear, onContext, onKey, bar, closeBar: () => setBar(null), actions, title, deleteDialog, announce, isHidden, showAction,
+  return { selection, selected, chosen, pick, clear, onContext, onKey, bar, closeBar: () => setBar(null), actions, title, deleteDialog, carryDialog, insert, canInsert: commands.canWrite, insertable: (page: StagePage) => insertTarget(page, 'after') !== null, announce, isHidden, showAction,
     isOpen, setHover, pinned, togglePin, copies, enabled: Boolean(source && workspaceId) };
 }
 export type SlideOrganizer = ReturnType<typeof useSlideOrganizer>;

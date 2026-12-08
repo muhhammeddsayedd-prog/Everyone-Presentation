@@ -42,7 +42,7 @@ const setRail = RAIL.set;
 const peopleOn = (page: StagePage) => (page.slides ?? [page.slide]).filter(slide => slide?.kind === 'candidate').length;
 const BASE_SHORTCUTS: Shortcut[] = [{ keys: '← →  ·  PgUp PgDn', does: 'Previous / next slide' },
   { keys: 'Ctrl click  ·  Shift click', does: 'Choose several slides in the strip or All pages (Shift: a range)' }, { keys: 'Ctrl A  ·  Esc', does: 'Choose every slide / clear the choice (in the strip or All pages)' },
-  { keys: 'Right click  ·  Shift F10', does: 'Slide actions: hide or show, move, group into a copy, delete' }, { keys: 'Ctrl Shift H', does: 'Hide or show the chosen slides (hidden slides stay here but leave the PDF)' }, { keys: 'F2', does: 'Rename the copy (on its title slide in the strip)' }, { keys: 'Alt (hold)', does: 'Show everything you can click' }, { keys: 'Ctrl Z', does: 'Undo the last change' }, { keys: '?', does: 'This list' }];
+  { keys: 'Right click  ·  Shift F10', does: 'Slide actions: hide or show, move, add a slide above or below, group into a copy, delete' }, { keys: 'Ctrl Shift H', does: 'Hide or show the chosen slides (hidden slides stay here but leave the PDF)' }, { keys: 'F2', does: 'Rename the copy (on its title slide in the strip)' }, { keys: 'Alt (hold)', does: 'Show everything you can click' }, { keys: 'Ctrl Z', does: 'Undo the last change' }, { keys: '?', does: 'This list' }];
 
 /** The workspace is the deck: a collapsible slide strip, the live slide with the mode's handles drawn over it, and the
  * save status. It fills the window under the phases bar. Modes decide what can be clicked and what sits below the slide;
@@ -128,6 +128,7 @@ export function SlideEditor({ modeLabel, heading, layer, railFooter, badge, drop
     </div>
     {organizer.bar && organizer.chosen.length > 0 && <SlideActionBar title={organizer.title} actions={organizer.actions()} at={organizer.bar.at} onClose={organizer.closeBar} />}
     {organizer.deleteDialog}
+    {organizer.carryDialog}
     <span className="sr-only" role="status" aria-live="polite">{organizer.announce}</span>
     {aside && <div className="se-side">{aside({ page, pages: deck.pages, goTo, collapsed: sideCollapsed, toggle: () => SIDE.set(!sideCollapsed) })}</div>}
     {help && <Modal title="Keyboard shortcuts" description={`${modeLabel} mode. Every action also has a button.`} onClose={() => setHelp(false)} footer={<button type="button" className="button button-primary" onClick={() => setHelp(false)}>Done</button>}>
@@ -281,7 +282,7 @@ function SlideRail({ deck, rendered, current, onPick, badge, drop, footer, colla
     <div className="se-rail-head">{!collapsed && <><b>Slides</b><span className="se-rail-count">{deck.pages.length}</span></>}
       <button type="button" className="se-rail-toggle" aria-expanded={!collapsed} aria-label={collapsed ? 'Show the slide strip' : 'Hide the slide strip'} title={collapsed ? 'Show slides' : 'Hide slides'} onClick={() => setRail(!collapsed)}><Icon name="panel-left" /></button></div>
     <ol ref={list} className="se-rail-list" onKeyDown={keys}>{railBlocks(deck.pages).map(block => {
-      if (block.kind === 'page') return <li key={block.page.key}>{thumb(block.page)}</li>;
+      if (block.kind === 'page') return <li key={block.page.key} className="se-rail-item">{thumb(block.page)}{!collapsed && <InsertButtons page={block.page} current={block.page.index === current} organizer={organizer} />}</li>;
       const open = organizer.isOpen(block.copyId); const pinned = organizer.pinned.includes(block.copyId);
       const head = { ...pickable(organizer, block.head), onSelect: (event: MouseEvent) => {
         // A plain click on the copy opens its title slide and keeps its slides open (a second click folds them again).
@@ -291,11 +292,22 @@ function SlideRail({ deck, rendered, current, onPick, badge, drop, footer, colla
         onPointerEnter={event => { if (event.pointerType === 'mouse') organizer.setHover(block.copyId); }} onPointerLeave={() => organizer.setHover(null)}>
         {collapsed ? <MiniThumb page={block.head} total={deck.pages.length} current={block.head.index === current} pick={head} copy={{ range: membersRange(block.members), open, pinned, count: block.members.length }} />
           : <RailThumb deck={deck} rendered={lagged} page={block.head} total={deck.pages.length} current={block.head.index === current} pick={head} copy={{ range: membersRange(block.members), open, pinned, count: block.members.length }} />}
-        <div className="se-copy-members" inert={!open}><ol aria-label={`${block.head.label}: ${membersRange(block.members)}`}>{block.members.map(page => <li key={page.key}>{thumb(page)}</li>)}</ol></div>
+        <div className="se-copy-members" inert={!open}><ol aria-label={`${block.head.label}: ${membersRange(block.members)}`}>{block.members.map(page => <li key={page.key} className="se-rail-item">{thumb(page)}{!collapsed && open && <InsertButtons page={page} current={page.index === current} organizer={organizer} />}</li>)}</ol></div>
       </li>;
     })}</ol>
     {many && !collapsed && <div className="se-dock se-dock-rail"><SlideActionBar docked title={organizer.title} actions={organizer.actions()} /></div>}
     {footer}</nav>;
+}
+/** Package M (item 13): the + above and below a slide of the strip (shown on hover or focus). Above adds a slide of the
+ * same role before this one, below after it. Only the current slide's two are in the Tab order (after its thumbnail);
+ * touch screens use Add slide above / below in the slide action bar. */
+function InsertButtons({ page, current, organizer }: { page: StagePage; current: boolean; organizer: SlideOrganizer }) {
+  if (!organizer.canInsert || !organizer.insertable(page)) return null;
+  const name = page.label || `slide ${page.index + 1}`;
+  return <>
+    <button type="button" className="se-insert" data-edge="top" tabIndex={current ? 0 : -1} aria-label={`Add a slide above ${name}`} title="Add slide above" onClick={() => organizer.insert(page, 'before')}><Icon name="plus" /></button>
+    <button type="button" className="se-insert" data-edge="bottom" tabIndex={current ? 0 : -1} aria-label={`Add a slide below ${name}`} title="Add slide below" onClick={() => organizer.insert(page, 'after')}><Icon name="plus" /></button>
+  </>;
 }
 function useDropTarget(page: StagePage, drop?: RailDrop) {
   const [over, setOver] = useState(false); const accepts = drop?.accepts(page) ?? false;
