@@ -186,6 +186,8 @@ function SlideCanvas({ deck, rendered, page, index, onGo, goTo, layer, hidden }:
     if (event.target !== event.currentTarget) return;
     const step = event.key === 'ArrowLeft' || event.key === 'PageUp' ? -1 : event.key === 'ArrowRight' || event.key === 'PageDown' ? 1 : 0;
     if (step) { event.preventDefault(); onGo(index + step); }
+    // Home / End jump to the first and last page, as the earlier live stage did (DeckStage).
+    else if (event.key === 'Home') { event.preventDefault(); onGo(0); } else if (event.key === 'End') { event.preventDefault(); onGo(deck.pages.length - 1); }
   }
   const label = `Slide ${index + 1} of ${deck.pages.length}: ${page.label}${hidden ? ' (hidden, left out of the PDF)' : ''}`;
   return <div className="se-canvas" data-hidden={hidden ? '' : undefined} tabIndex={0} role="region" aria-roledescription="slide" aria-label={`${label}. Use the arrow keys to change slides; hold Alt to show everything you can click.`} onKeyDown={keys}>
