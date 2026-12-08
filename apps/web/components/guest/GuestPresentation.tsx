@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { GuestBrowserAccess, LivePresentation } from '../../../../packages/domain/src/guest-types';
 import type { AvailabilityResult, GuestPerson } from '../../../../packages/domain/src/person-feedback';
 import { editorialDateLabel } from '../../../../packages/templates/versions/1.2.0/compose-casting';
@@ -27,11 +27,11 @@ function useNarrow() {
   }, []);
   return narrow;
 }
-/** Whether this browser can put an element in full screen (iPhone Safari cannot); checked after mount. */
+/** Whether this browser can put an element in full screen (iPhone Safari cannot). The server render assumes it can. */
+const neverChanges = () => () => {};
+const fullscreenSupported = () => document.fullscreenEnabled === true && typeof HTMLElement.prototype.requestFullscreen === 'function';
 function useCanFullscreen() {
-  const [can, setCan] = useState(true);
-  useEffect(() => { setCan(document.fullscreenEnabled === true && typeof HTMLElement.prototype.requestFullscreen === 'function'); }, []);
-  return can;
+  return useSyncExternalStore(neverChanges, fullscreenSupported, () => true);
 }
 /** True while the page is pinch-zoomed in, so the stage hands every pan to the browser instead of swiping slides. */
 function usePinchZoomed() {
