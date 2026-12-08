@@ -72,7 +72,17 @@ export async function auditLayout(page: Page): Promise<Finding[]> {
       if (r.top >= 0 && r.bottom <= vh && r.left >= 0 && r.right <= vw) {
         const x = r.left + r.width / 2; const y = r.top + r.height / 2;
         const hit = document.elementFromPoint(x, y);
-        if (hit && hit !== el && !el.contains(hit) && !hit.contains(el) && !hit.closest('[role="tooltip"], .toast-region')) {
+        // An open popover or menu covers the page under it by design; only controls it hides inside itself count.
+        const layer = hit?.closest('[role="dialog"]:not([aria-modal="true"]), [role="menu"], [role="listbox"]');
+        const underOpenLayer = Boolean(layer && !layer.contains(el));
+        // A fixed bar (the phone tab bar) over a control is only a problem when the page cannot scroll it into view.
+        const fixedHit = (() => { for (let node: Element | null = hit; node; node = node.parentElement) if (getComputedStyle(node).position === 'fixed') return true; return false; })();
+        // Same inside a scrolling panel body: a control half under the panel's own footer scrolls up into view.
+        const box = (() => { for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
+          const s = getComputedStyle(node); if (/(auto|scroll)/u.test(s.overflowY) && node.scrollHeight > node.clientHeight + 1) return node; } return null; })();
+        const panelScrolls = Boolean(box && hit && !box.contains(hit) && box.scrollTop + box.clientHeight < box.scrollHeight - 2);
+        const scrollsIntoView = (fixedHit && !top && scroller.scrollTop + vh < scroller.scrollHeight - 2) || panelScrolls;
+        if (hit && hit !== el && !el.contains(hit) && !hit.contains(el) && !underOpenLayer && !scrollsIntoView && !hit.closest('[role="tooltip"], .toast-region')) {
           const label = el.closest('label'); if (!(label && (label === hit || label.contains(hit))))
             out.push({ rule: 'covered-control', severity: 'major', target: name(el), detail: `covered by ${name(hit)}` });
         }

@@ -4,8 +4,14 @@
 @layer screens {
   /* ---------- One centred block ---------- */
   .page-frame.settings-page { --settings-column: 920px; width: 100%; max-width: calc(var(--panel-width) + var(--space-6) + var(--settings-column)); margin-inline: auto; gap: var(--space-6); }
-  .settings-page > .page-frame-main { max-width: none; padding-top: var(--space-6); gap: 32px; }
-  .page-frame.settings-page > .config-panel:not([data-overlay]) { margin-top: var(--space-6); }
+  /* The heading starts where every other list page's does (PageFrame's own top), not a step lower. */
+  .settings-page > .page-frame-main { position: relative; max-width: none; padding-top: var(--space-2); gap: 32px; }
+  .page-frame.settings-page > .config-panel:not([data-overlay]) { margin-top: var(--space-2); }
+  /* The Sections toggle sits at the heading's end instead of taking a row of its own above it. */
+  .settings-page > .page-frame-main > .panel-toggle-row { position: absolute; top: var(--space-2); inset-inline-end: 0; z-index: 1; }
+  .settings-page > .page-frame-main:has(> .panel-toggle-row) .page-heading h1 { padding-inline-end: 56px; }
+  /* No presets yet: the empty list does not leave a gap under the last hairline. */
+  .settings-page .preset-list:empty { display: none; }
   .settings-page .page-heading { margin: 0; }
   .settings-page .page-heading p { max-width: 60ch; margin-top: var(--space-3); line-height: 1.45; color: var(--color-text-secondary); }
   .settings-cards { display: grid; gap: var(--space-6); min-width: 0; }
@@ -60,9 +66,10 @@
   /* ---------- Connections ---------- */
   .settings-page .connection-list > div { gap: 6px; padding: 18px 22px; }
 
-  /* Without the side panel the column is still centred. */
+  /* Without the side panel the block starts on the page gutter like every other page (no centred 920px column
+     leaving 52px at 1024). */
   @media (max-width: 1279px) {
-    .page-frame.settings-page { max-width: var(--settings-column); }
+    .page-frame.settings-page { max-width: none; margin-inline: 0; }
   }
   @media (max-width: 767px) {
     .settings-page > .page-frame-main { padding-top: var(--space-2); gap: var(--space-6); }

@@ -57,17 +57,17 @@ export const screens: Screen[] = [
     await mock(page, arabic, { pictures: true }); await page.goto(editor()); await editorReady(page); await click(page, 'button', 'Project settings'); await visible(page, 'dialog', 'Project settings'); } },
   { id: 'editor-share-menu', title: 'Editor · Share popover', area: 'workspace', owner: 'G', open: async (page, arabic) => {
     await mock(page, arabic, { pictures: true, series: true }); await page.goto(editor()); await editorReady(page);
-    await page.getByRole('toolbar', { name: 'Project and sharing' }).getByRole('button', { name: /^Share the Cast Selection/u }).click({ timeout: 8000 });
-    await visible(page, 'dialog', 'Share options · Cast Selection'); } },
+    await page.getByRole('toolbar', { name: 'Project and sharing' }).getByRole('button', { name: /^Share the Cast Shortlist/u }).click({ timeout: 8000 });
+    await visible(page, 'dialog', 'Share options · Cast Shortlist'); } },
   { id: 'editor-download', title: 'Download dialog', area: 'modals', owner: 'export', open: async (page, arabic) => {
     await mock(page, arabic, { pictures: true, series: true }); await page.goto(editor()); await editorReady(page);
-    await page.getByRole('toolbar', { name: 'Project and sharing' }).getByRole('button', { name: /^Share the Cast Selection/u }).click({ timeout: 8000 });
-    await page.getByRole('dialog', { name: 'Share options · Cast Selection' }).getByRole('button', { name: /^Download/u }).click({ timeout: 8000 });
-    await visible(page, 'dialog', 'Download · Cast Selection'); } },
+    await page.getByRole('toolbar', { name: 'Project and sharing' }).getByRole('button', { name: /^Share the Cast Shortlist/u }).click({ timeout: 8000 });
+    await page.getByRole('dialog', { name: 'Share options · Cast Shortlist' }).getByRole('button', { name: /^Download/u }).click({ timeout: 8000 });
+    await visible(page, 'dialog', 'Download · Cast Shortlist'); } },
   { id: 'editor-review-link', title: 'Share the lane (review links) modal', area: 'modals', owner: 'G', open: async (page, arabic) => {
     await mock(page, arabic, { pictures: true, series: true }); await page.goto(editor()); await editorReady(page);
-    await page.getByRole('toolbar', { name: 'Project and sharing' }).getByRole('button', { name: /^Share the Cast Selection/u }).click({ timeout: 8000 });
-    await page.getByRole('dialog', { name: 'Share options · Cast Selection' }).getByRole('button', { name: /^Review link/u }).click({ timeout: 8000 });
+    await page.getByRole('toolbar', { name: 'Project and sharing' }).getByRole('button', { name: /^Share the Cast Shortlist/u }).click({ timeout: 8000 });
+    await page.getByRole('dialog', { name: 'Share options · Cast Shortlist' }).getByRole('button', { name: /^Review link/u }).click({ timeout: 8000 });
     await visible(page, 'dialog', /^Share the/u); } },
   // Since package D the `selection` route is titled Cast Shortlist (stored ids kept).
   { id: 'editor-invite', title: 'Invite to the project modal', area: 'modals', owner: 'L', open: async (page, arabic) => {
@@ -94,7 +94,7 @@ export const screens: Screen[] = [
   { id: 'editor-shortcuts', title: 'Keyboard shortcuts modal', area: 'modals', owner: 'E', open: async (page, arabic) => {
     await mock(page, arabic, { pictures: true }); await page.goto(editor()); await editorReady(page); await click(page, 'button', 'Keyboard shortcuts'); await visible(page, 'dialog', 'Keyboard shortcuts'); } },
   { id: 'editor-add-role', title: 'Add a role modal', area: 'modals', owner: 'D', open: async (page, arabic) => {
-    await mock(page, arabic, { pictures: true }); await page.goto(editor()); await editorReady(page); await click(page, 'button', 'Add a role'); await visible(page, 'dialog', 'Add a role'); } },
+    await mock(page, arabic, { pictures: true }); await page.goto(editor()); await editorReady(page); await click(page, 'button', /^(Role|Add a role)$/u); await visible(page, 'dialog', 'Add a role'); } },
   { id: 'editor-tour', title: 'Workspace tour (first visit)', area: 'settings', owner: 'tutorials', open: async (page, arabic) => {
     await mock(page, arabic, { pictures: true, onboarding: 'welcomed' }); await page.goto(editor()); await editorReady(page); await expect(page.locator('.tour-card')).toBeVisible({ timeout: 10000 }); } },
 

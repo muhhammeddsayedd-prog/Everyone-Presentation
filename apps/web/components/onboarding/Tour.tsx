@@ -28,6 +28,10 @@ function find(selector?: string, anywhere = false): HTMLElement | null {
 }
 
 const rectBox = (rect: DOMRect): Box => ({ top: rect.top, left: rect.left, width: rect.width, height: rect.height });
+/** The layout viewport without the scrollbar: innerWidth can report the zoomed/overflowed width on phones, so the
+    phone sheet branch (placeTourCard NARROW) would not trigger reliably. */
+const viewport = () => { const root = document.documentElement; return { width: root.clientWidth || window.innerWidth, height: root.clientHeight || window.innerHeight }; };
+const sameView = (previous: { width: number; height: number }) => { const next = viewport(); return previous.width === next.width && previous.height === next.height; };
 
 export function TourLayer() {
   const { activeTour, endTour } = useOnboarding();
@@ -47,7 +51,7 @@ function TourRun({ id, onEnd }: { id: NonNullable<ReturnType<typeof useOnboardin
   const skip = useCallback(() => onEnd(false), [onEnd]);
   useFocusTrap(card, skip, primary);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
-  const [view, setView] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
+  const [view, setView] = useState(viewport);
   // Follow the landmark every frame while the step is open: the page may still be laying out (fonts, the
   // workspace header filling in), scrolling or resizing. The card's own size is measured too, never assumed, so
   // placement can keep the whole card on screen. State only changes when something really moves.
@@ -55,7 +59,7 @@ function TourRun({ id, onEnd }: { id: NonNullable<ReturnType<typeof useOnboardin
     let frame = 0;
     // A landmark scrolled out of view (inside the page or a scrolling panel) is brought into view first.
     const first = find(step.target, true);
-    if (first && !insideView(rectBox(first.getBoundingClientRect()), { width: window.innerWidth, height: window.innerHeight }, PAD)) first.scrollIntoView({ block: 'center', inline: 'nearest' });
+    if (first && !insideView(rectBox(first.getBoundingClientRect()), viewport(), PAD)) first.scrollIntoView({ block: 'center', inline: 'nearest' });
     const same = (a: number, b: number) => Math.abs(a - b) < .5;
     const measure = () => {
       const node = find(step.target);
@@ -64,7 +68,7 @@ function TourRun({ id, onEnd }: { id: NonNullable<ReturnType<typeof useOnboardin
         : rectBox(rect));
       const own = card.current;
       if (own) setSize(previous => previous && same(previous.width, own.offsetWidth) && same(previous.height, own.offsetHeight) ? previous : { width: own.offsetWidth, height: own.offsetHeight });
-      setView(previous => previous.width === window.innerWidth && previous.height === window.innerHeight ? previous : { width: window.innerWidth, height: window.innerHeight });
+      setView(previous => sameView(previous) ? previous : viewport());
       frame = requestAnimationFrame(measure);
     };
     measure();

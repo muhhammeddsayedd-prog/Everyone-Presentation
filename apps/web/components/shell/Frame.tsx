@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { m as motion } from 'motion/react';
 import { Icon, type IconName } from '../Icon';
@@ -62,11 +62,46 @@ export function IconRail({ pathname, guest = false }: { pathname: string; guest?
 /** The frame: top bar, the project-frame band pages fill, then the page. */
 export function AppFrame({ layout, top, children, setSlot, setStepSlot }: { layout: 'workspace' | 'page'; top: ReactNode; children: ReactNode;
   setSlot: (node: HTMLElement | null) => void; setStepSlot: (node: HTMLElement | null) => void }) {
+  const head = useRef<HTMLDivElement>(null);
+  useBreadcrumbEnd(head);
   return <div className="app-frame bi-app" data-layout={layout}>
     {top}
-    <div className="frame-head"><div className="frame-top-slot" ref={setSlot} /><div className="rail-slot" ref={setStepSlot} /></div>
+    <div className="frame-head" ref={head}><div className="frame-top-slot" ref={setSlot} /><div className="rail-slot" ref={setStepSlot} /></div>
     <div className="frame-body">{children}</div>
   </div>;
+}
+
+/** A breadcrumb wider than the screen (phones) scrolls sideways: it opens scrolled to its end, so the current page
+    is the crumb in view, and its edges fade where crumbs are hidden. Pages portal the breadcrumb into the frame head,
+    so it is found there whenever the head's content changes (a route change), in either reading direction. */
+function useBreadcrumbEnd(head: RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const root = head.current; if (!root) return;
+    let crumb: HTMLElement | null = null; let label = '';
+    const fade = () => {
+      if (!crumb) return;
+      const max = crumb.scrollWidth - crumb.clientWidth; const at = crumb.scrollLeft; const rtl = getComputedStyle(crumb).direction === 'rtl';
+      // RTL scrolls from 0 (start, at the right) to -max.
+      const left = max > 1 && (rtl ? at > -max + 1 : at > 1); const right = max > 1 && (rtl ? at < -1 : at < max - 1);
+      crumb.style.setProperty('--crumb-fade-left', left ? '28px' : '0px'); crumb.style.setProperty('--crumb-fade-right', right ? '28px' : '0px');
+    };
+    const toEnd = () => {
+      if (!crumb) return;
+      const rtl = getComputedStyle(crumb).direction === 'rtl';
+      crumb.scrollLeft = rtl ? -crumb.scrollWidth : crumb.scrollWidth; fade();
+    };
+    const sync = () => {
+      const next = root.querySelector<HTMLElement>('.workspace-breadcrumb');
+      if (next !== crumb) { crumb?.removeEventListener('scroll', fade); crumb = next; label = ''; crumb?.addEventListener('scroll', fade, { passive: true }); }
+      // Only a new trail (another page) scrolls it back to the end; reading along it by hand is left alone.
+      const text = crumb?.textContent ?? '';
+      if (crumb && text !== label) { label = text; toEnd(); }
+    };
+    sync();
+    const observer = new MutationObserver(sync); observer.observe(root, { childList: true, subtree: true, characterData: true });
+    const resized = () => fade(); window.addEventListener('resize', resized);
+    return () => { observer.disconnect(); window.removeEventListener('resize', resized); crumb?.removeEventListener('scroll', fade); };
+  }, [head]);
 }
 
 export type TopBarSession = { name: string; email: string | null; initials: string; photoUrl: string | null; guest: boolean; signOutLabel: string; onSignOut: () => void };

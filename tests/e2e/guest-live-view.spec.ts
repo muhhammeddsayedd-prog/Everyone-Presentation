@@ -115,7 +115,7 @@ test('mobile 390×844: swipe to the next slide, tap a person for their actions, 
   await page.goto(entry);
   await expect(page.getByText(/^Slide 1 of \d+$/u)).toBeVisible();
   const stage = page.locator('.gv-stage');
-  await expect(stage).toHaveCSS('touch-action', 'pan-y');
+  await expect(stage).toHaveCSS('touch-action', 'pan-y pinch-zoom');
   const swipe = async (from: number, to: number) => {
     await stage.dispatchEvent('pointerdown', { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: from, clientY: 420, bubbles: true });
     await stage.dispatchEvent('pointerup', { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: to, clientY: 428, bubbles: true });

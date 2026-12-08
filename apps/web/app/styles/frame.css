@@ -100,7 +100,11 @@
   /* The workspace breadcrumb is the whole band (owner 2026-12-04): one slim line. Crumbs rise in once; the underline
      draws from the left on hover; the current project glints green on hover. */
   .frame-top-slot:has(> .workspace-breadcrumb) { display: block; padding: 10px 0 10px; }
-  .workspace-breadcrumb { order: -1; min-width: 0; font-size: var(--ui-text-meta); color: var(--color-text-muted); white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .workspace-breadcrumb { position: relative; order: -1; min-width: 0; font-size: var(--ui-text-meta); color: var(--color-text-muted); white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+  /* Wider than the screen it scrolls; Frame.tsx sets the fades where crumbs are hidden and opens it at the end. */
+  .workspace-breadcrumb { --crumb-fade-left: 0px; --crumb-fade-right: 0px; overscroll-behavior-x: contain;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--crumb-fade-left), #000 calc(100% - var(--crumb-fade-right)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--crumb-fade-left), #000 calc(100% - var(--crumb-fade-right)), transparent); }
   .workspace-breadcrumb ol { display: flex; align-items: center; gap: 2px; margin: 0; padding: 0; list-style: none; }
   .workspace-breadcrumb li { display: inline-flex; align-items: center; gap: 2px; animation: crumb-in .42s cubic-bezier(0, 0, 0, 1) backwards; animation-delay: calc(var(--crumb, 0) * 45ms); }
   .workspace-breadcrumb a, .workspace-breadcrumb .crumb-off, .workspace-breadcrumb .crumb-current { position: relative; padding: 3px 6px; border-radius: 8px; }
@@ -191,7 +195,10 @@
     /* Only two text destinations now: they keep their labels; the icons stay hidden. */
     .rail-group[data-split] .rail-link:not(.rail-home) svg { display: none; }
     .rail-group[data-split] .rail-link:not(.rail-home) .rail-label { position: static; width: auto; height: auto; clip: auto; }
-    .rail-group[data-split] .rail-link:not(.rail-home) { min-width: 104px; padding: 0 16px; }
+    /* Tablets: the pill stays clear of the five icons on the right (help, recent, bell, theme, account). */
+    .rail-group[data-split] .rail-link:not(.rail-home) { min-width: 84px; padding: 0 12px; }
+    .frame-top { gap: var(--space-3); }
+    .frame-top-end { gap: 6px; }
     .frame-top-slot { grid-template-columns: minmax(0, 1fr); }
     .workspace-actions { justify-content: flex-start; }
   }
@@ -224,6 +231,17 @@
     .config-panel[data-overlay] { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 78vh; border-radius: var(--ui-radius-28) var(--ui-radius-28) 0 0; }
     .config-panel:not([data-overlay]), .right-panel { position: static; height: auto; }
     .panel-scrim { inset: 0; }
+  }
+  /* Tablets: the pill stays centred while there is room; when the right-hand icons need more than their half, the side
+     columns keep their content width and the pill gives way sideways instead of sliding under the Help button. */
+  @media (768px <= width < 1024px) {
+    .frame-top { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
+  }
+  /* Phones: every top-bar control stays at its 44px touch size (latest-mobile.css), so the icons close up and the
+     lockup is a little smaller, keeping clear space (>= 8px at 360px) between it and the first icon. */
+  @media (width < 600px) {
+    .frame-top-end { gap: 2px; }
+    .brand-mark { height: 16px; }
   }
 }
 @media (max-width: 1023px) { :root { --ui-topbar: 68px; } }

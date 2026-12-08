@@ -24,7 +24,7 @@
   .se-rail-toggle .icon { width: 16px; height: 16px; }
   .slide-editor[data-rail="collapsed"] .se-rail { padding: 10px 8px; align-items: center; }
   .slide-editor[data-rail="collapsed"] .se-rail-toggle { margin: 0; }
-  .se-rail-list { display: grid; align-content: start; gap: 14px; min-height: 0; margin: 0; padding: 4px 4px 8px; list-style: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .se-rail-list { position: relative; display: grid; align-content: start; gap: 14px; min-height: 0; margin: 0; padding: 4px 4px 8px; list-style: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   .slide-editor[data-rail="collapsed"] .se-rail-list { gap: 8px; padding: 4px 0; }
   .se-thumb { display: grid; gap: 6px; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
   .se-thumb-title { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--color-text-muted); font-size: 12px; }
@@ -69,8 +69,13 @@
   .se-history li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; min-height: 42px; padding: 4px 8px; border-radius: 12px; }
   .se-history li:first-child { background: var(--color-surface-3); }
   .se-history-label { font-size: 13px; }
-  .se-keys { display: grid; gap: 8px; margin: 0; }
-  .se-keys div { display: grid; grid-template-columns: minmax(150px, auto) 1fr; gap: 16px; align-items: center; }
+  /* One two-column grid for every row (subgrid), so all descriptions start on the same line. */
+  .se-keys { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0; }
+  .se-keys div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+  @media (width < 600px) {
+    .se-keys { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .se-keys div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
   .se-keys dt { display: flex; flex-wrap: wrap; gap: 4px; }
   .se-keys kbd { padding: 2px 8px; border: 1px solid var(--color-border-strong); border-radius: 7px; background: var(--color-surface-2); font: 12px var(--font-mono, monospace); }
   .se-keys dd { margin: 0; color: var(--color-text-secondary); }
@@ -232,6 +237,9 @@
   .se-start p { margin: 0; }
   .se-start-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
   .se-plus-inline { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 100%; border: 1.5px dashed #6b6b67; border-radius: 8px; background: #fff; color: #1f1f1d; font-size: 13px; }
+  /* The placeholders scale with the canvas (a container) so their labels stay inside the dashed boxes on phones. */
+  :is(.se-plus-pill, .se-plus-inline) { min-width: 0; overflow: hidden; font-size: clamp(8px, 2.2cqw, 13px); white-space: nowrap; text-overflow: ellipsis; }
+  :is(.se-plus-pill, .se-plus-inline) > span[aria-hidden] { flex: none; font-size: 1.25em; }
   .se-form { display: grid; gap: 14px; }
   .se-pop-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -442,7 +450,8 @@
     .se-rail-head b, .se-rail-count { display: none; }
     .se-rail-list { flex: 1; grid-auto-flow: column; grid-auto-columns: 140px; overflow-x: auto; overflow-y: hidden; padding: 4px; }
     .slide-editor[data-rail="collapsed"] .se-rail-list { grid-auto-columns: 40px; }
-    .se-rail .se-rail-action { display: none; }
+    .se-rail .se-rail-action { flex: none; width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 99px; font-size: 0; }
+    .se-rail .se-rail-action .icon { width: 18px; height: 18px; }
     /* Stacked, the editor is as tall as what it shows (package A, item 2): the page scroll ends at the last slide, not in
        black space stretched to fill the window. The canvas takes its height from the slide's width. */
     .se-canvas { flex: none; min-height: 0; padding: 12px 52px 26px; container-type: inline-size; }
@@ -450,6 +459,18 @@
     .se-pages-wrap { flex: none; overflow: visible; }
     .se-sheet { top: 0; right: 0; bottom: 0; width: 100vw; }
     .se-sheet .se-sheet-panel { border-radius: 0; }
+  }
+  /* Phones and small tablets: the floating navigation pill sits over the page bottom, so the editor ends above it. */
+  @media (max-width: 767px) {
+    .slide-editor { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
+  }
+  /* Phones: the slide takes the full canvas width; the arrows sit under it either side of the "1 / 6" counter. */
+  @media (width < 600px) {
+    .se-canvas { padding: 8px 8px 50px; }
+    .se-nav { top: auto; bottom: 6px; width: 38px; height: 38px; margin-top: 0; }
+    .se-nav-prev { left: calc(50% - 86px); } .se-nav-next { right: calc(50% - 86px); }
+    .se-nav .icon { width: 16px; height: 16px; }
+    .se-count { bottom: 16px; }
   }
   @media (prefers-reduced-motion: reduce) { .se-thumb .stage-slide { transition: none; } }
 }
@@ -577,6 +598,16 @@
   .cast-panel-action[aria-selected="true"] { border-color: var(--bi-ink); background: var(--bi-ink); color: #fff; }
   .cast-panel-action .count { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 99px; background: rgb(0 0 0 / .08); font-size: 12px; }
   .cast-panel-action[aria-selected="true"] .count { background: rgb(255 255 255 / .18); }
+  /* Phones: the three sources are one compact row of equal segments (icon over a short label, up to two lines), so the
+     first screen shows people, not three full-width pills. The count becomes a corner badge. Upload keeps its own row. */
+  @media (width < 600px) {
+    .cast-panel-actions { flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .cast-panel-actions > .cast-panel-action, .cast-panel-tabs > .cast-panel-action { position: relative; flex: 1 1 0; min-width: 0; flex-direction: column; gap: 4px; min-height: 48px; padding: 7px 6px;
+      border-radius: 18px; font-size: 12.5px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+    .cast-panel-actions > .cast-panel-action.is-primary { flex-basis: 100%; flex-direction: row; min-height: 44px; border-radius: 99px; }
+    .cast-panel-action .icon, .cast-panel-action svg { width: 16px; height: 16px; }
+    .cast-panel-tabs > .cast-panel-action .count { position: absolute; top: -6px; right: -4px; min-width: 20px; height: 20px; padding: 0 6px; background: var(--color-accent, #00cd6d); color: #000; font-size: 11px; }
+    .cast-panel-tabs > .cast-panel-action[aria-selected="true"] .count { background: var(--color-accent, #00cd6d); }  }
   .cast-panel-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
   .manual-sheet-group { display: grid; gap: 14px; margin: 0; padding: 20px; border: 1px solid var(--color-border); border-radius: 22px; background: var(--color-surface-1, #fff); min-width: 0; }
   .manual-sheet-group > legend { display: inline-flex; align-items: center; gap: 8px; float: left; width: 100%; margin: 0 0 4px; padding: 0; font-size: 15px; font-weight: var(--weight-semibold); }
@@ -1022,6 +1053,11 @@
     background: color-mix(in srgb, var(--color-surface-1, #161616) 92%, transparent); box-shadow: 0 28px 80px rgb(0 0 0 / calc(.65 * var(--shadow-k))), 0 0 0 1px rgb(255 255 255 / .03) inset; backdrop-filter: blur(18px) saturate(1.3); outline: none; }
   .bar-popover::before { content: ""; position: absolute; inset: 0 0 auto; height: 120px; border-radius: inherit; background: radial-gradient(120% 90% at 85% -10%, color-mix(in srgb, var(--color-accent) 16%, transparent), transparent 70%); pointer-events: none; }
   .bar-popover-body { position: relative; display: grid; gap: 6px; }
+  /* Phones: a bottom sheet instead of a popup hanging from a button near the screen edge (the JS places it by inline
+     style, so the sheet edges win with !important). The sheet scrolls inside. */
+  @media (width < 600px) {
+    .bar-popover { z-index: var(--z-drawer, 400); top: auto !important; right: 8px !important; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); left: 8px; width: auto; max-height: 80dvh !important; overscroll-behavior: contain; transform-origin: bottom center !important; }
+  }
   .bar-pop-head { display: grid; gap: 2px; padding: 10px 12px 8px; }
   .bar-pop-kicker { color: var(--color-text-muted); font-size: 11px; font-weight: var(--weight-semibold); letter-spacing: .08em; text-transform: uppercase; }
   .bar-pop-head > b { overflow: hidden; color: var(--color-text-primary); font-size: 18px; font-weight: var(--weight-medium); letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; }
@@ -1100,6 +1136,11 @@
     .se-bar-center { grid-column: 1 / -1; grid-row: 2; }
     .se-lanes { width: 100%; }
     .se-lanes > .lane-tab { flex: 1 1 0; justify-content: center; padding: 0 10px; }
+    /* The lanes have their own full-width row here, so the counts fit again (the bar container hid them above). */
+    .se-lanes .segment-count { display: inline; }
+  }
+  @media (width < 360px) {
+    .se-lanes > .lane-tab { padding: 0 6px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .se-status[data-state="saving"] .stage-chip-dot, .se-status-ripple::after, .se-status[data-state="error"], .se-bar-tool-dot::after, .slide-editor[data-enter], .bar-tile[data-tone="primary"]:hover .bar-tile-icon .icon { animation: none; }

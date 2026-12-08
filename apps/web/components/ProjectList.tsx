@@ -434,7 +434,7 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
       </nav>
     </div>
     <div className="page-toolbar folder-toolbar">
-      <SearchField label="Search projects, clients or presentations" placeholder="Search projects, clients or presentations" value={query} onValueChange={setQuery} busy={search.loading} />
+      <SearchField label="Search projects, clients or presentations" placeholder="Search projects" value={query} onValueChange={setQuery} busy={search.loading} />
       <PanelToggle />
       <ViewSizeMenu layout={layout} columns={columns} columnChoices={PROJECT_COLUMN_CHOICES} onColumns={setColumns} density={density} densities={PROJECT_DENSITIES} onDensity={setDensity}
         gridNote={across => `${across} folders across`} densityNote="Taller rows show more of each project" />

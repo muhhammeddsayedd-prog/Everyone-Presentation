@@ -27,6 +27,22 @@ function useNarrow() {
   }, []);
   return narrow;
 }
+/** Whether this browser can put an element in full screen (iPhone Safari cannot); checked after mount. */
+function useCanFullscreen() {
+  const [can, setCan] = useState(true);
+  useEffect(() => { setCan(document.fullscreenEnabled === true && typeof HTMLElement.prototype.requestFullscreen === 'function'); }, []);
+  return can;
+}
+/** True while the page is pinch-zoomed in, so the stage hands every pan to the browser instead of swiping slides. */
+function usePinchZoomed() {
+  const [zoomed, setZoomed] = useState(false);
+  useEffect(() => {
+    const viewport = window.visualViewport; if (!viewport) return;
+    const update = () => setZoomed(viewport.scale > 1.01); update();
+    viewport.addEventListener('resize', update); return () => viewport.removeEventListener('resize', update);
+  }, []);
+  return zoomed;
+}
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
 /** The guest's fullscreen presentation of a live review link (cycle 12): the slide letterboxed on a dark stage, a
@@ -37,7 +53,7 @@ export function GuestPresentation({ live, access, onAccess, onPeople, onPerson, 
   checkUpdates: () => void; claimReviewer: () => Promise<void>; updatedAt: number; connection: string; onLock: (locked: boolean) => void;
   legacySlide: (index: number, context: string) => ReactNode }) {
   const context = access.guest_session_id, template = guestTemplate(live), narrow = useNarrow();
-  const root = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null), canFullscreen = useCanFullscreen(), zoomed = usePinchZoomed();
   const [index, setIndex] = useState(0), [active, setActive] = useState<string | null>(null), [thread, setThread] = useState<PersonRef | null>(null);
   const [watching, setWatching] = useState<PersonRef | null>(null);
   const [identity, setIdentity] = useState<{ error?: string } | null>(null), identityWaiter = useRef<((ok: boolean) => void) | null>(null);
@@ -118,7 +134,7 @@ export function GuestPresentation({ live, access, onAccess, onPeople, onPerson, 
   // Swipe on the stage (touch and pen): left = next, right = previous. The stage only pans vertically (CSS).
   const swipe = useRef<{ id: number; x: number; y: number; t: number } | null>(null), swiped = useRef(false);
   const stageHandlers = {
-    onPointerDown: (event: React.PointerEvent) => { swiped.current = false; if (event.pointerType === 'mouse' || !event.isPrimary) return; swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY, t: event.timeStamp }; },
+    onPointerDown: (event: React.PointerEvent) => { swiped.current = false; if (event.pointerType === 'mouse' || !event.isPrimary || zoomed) return; swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY, t: event.timeStamp }; },
     onPointerUp: (event: React.PointerEvent) => {
       const start = swipe.current; swipe.current = null; if (!start || start.id !== event.pointerId) return;
       const direction = swipeDirection({ dx: event.clientX - start.x, dy: event.clientY - start.y, ms: event.timeStamp - start.t });
@@ -168,16 +184,16 @@ export function GuestPresentation({ live, access, onAccess, onPeople, onPerson, 
   const activeSpot = spots.find(spot => spot.key === active);
   const lane = laneTitle(live.output_type);
   const rootClass = `gv-root${fullscreen !== 'off' ? ' gv-fullscreen' : ''}${fullscreen === 'fallback' ? ' gv-fullscreen-fallback' : ''}`;
-  return <div ref={root} className={rootClass} data-chrome={chromeHidden && !active && !thread && !identity && !watching && !locked ? 'hidden' : 'shown'}>
+  return <div ref={root} className={rootClass} data-chrome={chromeHidden && !active && !thread && !identity && !watching && !locked ? 'hidden' : 'shown'} data-zoomed={zoomed || undefined}>
     <a className="skip-link" href="#gv-people-list">Skip to the people on this slide</a>
     <header className="gv-bar">
       <img className="gv-brand" src="/brand/everyone-wordmark-white.png" alt="everyone." />
-      <div className="gv-title"><h1 dir="auto">{live.cover.project_name}</h1><p><span>{lane}</span>{live.cover.client_name ? <span dir="auto"> · {live.cover.client_name}</span> : null}</p></div>
+      <div className="gv-title"><h1 dir="auto" title={live.cover.project_name}>{live.cover.project_name}</h1><p title={live.cover.client_name ? `${lane} · ${live.cover.client_name}` : lane}><span>{lane}</span>{live.cover.client_name ? <span dir="auto"> · {live.cover.client_name}</span> : null}</p></div>
       <div className="gv-bar-actions">
-        {live.held ? <span className="gv-pill gv-pill-held" role="note"><Icon name="lock" />Paused by the producer</span> : <span className="gv-pill gv-pill-live"><span className="gv-live-dot" aria-hidden="true" />Live</span>}
+        {live.held ? <span className="gv-pill gv-pill-held" role="note"><Icon name="lock" />Paused by the producer</span> : <span className="gv-pill gv-pill-live"><span className="gv-live-dot" aria-hidden="true" /><span className="gv-pill-text">Live</span></span>}
         <button type="button" className="gv-icon-button" data-tip="Check for updates" aria-label="Check for updates" onClick={checkUpdates}><Icon name="refresh" /></button>
         {access.version_id ? <GuestPdfDownload key={`${access.version_id}:${context}`} version={{ id: access.version_id }} access={access} onStateChange={setPdfLocked} /> : null}
-        <button type="button" className="gv-icon-button" data-tip={fullscreen === 'off' ? 'Full screen (F)' : 'Exit full screen (Esc)'} aria-label={fullscreen === 'off' ? 'Enter full screen' : 'Exit full screen'} aria-pressed={fullscreen !== 'off'} onClick={() => void toggleFullscreen()}><Glyph name={fullscreen === 'off' ? 'expand' : 'shrink'} /></button>
+        {(canFullscreen || fullscreen !== 'off') && <button type="button" className="gv-icon-button" data-tip={fullscreen === 'off' ? 'Full screen (F)' : 'Exit full screen (Esc)'} aria-label={fullscreen === 'off' ? 'Enter full screen' : 'Exit full screen'} aria-pressed={fullscreen !== 'off'} onClick={() => void toggleFullscreen()}><Glyph name={fullscreen === 'off' ? 'expand' : 'shrink'} /></button>}
       </div>
     </header>
 

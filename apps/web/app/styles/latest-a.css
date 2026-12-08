@@ -119,11 +119,28 @@
     .page-kpis { gap: var(--space-3) var(--space-6); }
     .page-kpis dd { font-size: var(--ui-text-stat); }
     .quick-action.resume-hero { grid-template-columns: minmax(0, 1fr); padding: 20px; border-radius: var(--ui-radius-28); }
-    .jump-to { padding: 20px; border-radius: var(--ui-radius-28); }
+    /* Phones: Library and Presentations already sit in the bottom navigation, so the Jump to card is hidden and the
+       projects start near the top; the folder note and the mouse hint shrink away. */
+    .projects-page .jump-to { display: none; }
+    .projects-page .quick-actions:not(.has-resume) { display: none; }
+    .projects-page .folder-hint { display: none; }
+    .projects-page .folder-note { font-size: 12px; line-height: 1.35; }
     .session-page > .session-form { padding: 28px 22px; border-radius: var(--ui-radius-28); }
     .session-page > .session-intro { padding: 28px 22px; border-radius: var(--ui-radius-28); }
     .session-intro h1 { font-size: var(--ui-text-stat); line-height: var(--ui-leading-stat); }
     .session-form h2 { font-size: var(--ui-text-title-lg); line-height: 1.1; }
     .projects-page .page-toolbar > .button-primary { flex: 1 1 100%; }
   }
+
+  /* Arabic names inside the left-to-right resume card start on the card's edge, like its other lines. */
+  .projects-page:dir(ltr) :is(.resume-hero-name, .resume-hero-meta)[dir="auto"] { text-align: left; }
+  .projects-page:dir(rtl) :is(.resume-hero-name, .resume-hero-meta)[dir="auto"] { text-align: right; }
+
+  /* ---------- One page top for list and hub pages ---------- */
+  /* Pages without PageFrame (Library hub, Profile) start their heading where PageFrame pages do: --space-2 below the
+     main area's own top padding (0 from 768px, --space-4 on phones), so titles line up across Projects, Library,
+     Processing, Profile and Settings. */
+  .main-content:has(> .library-hub), .main-content:has(> .profile-page) { padding-top: var(--space-2); }
+  .main-content > .profile-page { padding-top: 0; }
+  @media (max-width: 767px) { .main-content:has(> .library-hub), .main-content:has(> .profile-page) { padding-top: calc(var(--space-4) + var(--space-2)); } }
 }
