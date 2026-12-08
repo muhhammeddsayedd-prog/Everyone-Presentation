@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "ca70462f0fb32b2ae2ea3ee948a6014c7e9651f3bcfd91ed87e82f6e6e37f841",
+  "x-source-sha256": "874e8567628c08920ffc082662d2c2809a8035c7e7a5c7e9eee7ab2eb77b1398",
   "$defs": {
     "Id": {
       "type": "string",
@@ -16530,6 +16530,10 @@
           "items": {
             "$ref": "#/$defs/CastingMove"
           }
+        },
+        "add_only": {
+          "type": "boolean",
+          "description": "Add only (the Studio's Add to role): people already on the target slide are reported as already_on_slide and left as they are; with role_id and no slot_id a slide of the role they are not on yet is chosen; a slide that cannot be saved is reported on its own moves (status failed) while the others are saved. Removals are refused in the same call."
         }
       },
       "required": [

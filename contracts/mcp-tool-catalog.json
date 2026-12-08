@@ -2133,7 +2133,11 @@
               },
               "apply_mode": {
                 "type": "string",
-                "enum": ["replace", "add", "replace_all"],
+                "enum": [
+                  "replace",
+                  "add",
+                  "replace_all"
+                ],
                 "default": "replace",
                 "description": "What reading this breakdown does to roles already in the workspace. replace (default): only an untouched earlier import is replaced; edited roles or cast people refuse the reading. add: every role and person stays and the new roles follow them. replace_all: everyone is taken off their roles (archived, still in the project), then every role is archived and replaced. Nothing is deleted."
               }
@@ -47452,7 +47456,7 @@
       "name": "find_people",
       "title": "Find people for a role",
       "toolset": "journey",
-      "description": "Search the cast library for a presentation, optionally for one role: by default only people who fit the role's filters, with what is missing or unknown. Each person shows how reliable their age is (\"34 (exact)\", \"25\u201334 (range)\") and is flagged possible_minor when they may be under 18. Filter with age_or_range and exact_age_only. Then compare faces with contact_sheet or open one with view_person.",
+      "description": "Search the cast library for a presentation, optionally for one role: by default only people who fit the role's filters, with what is missing or unknown. Each person shows how reliable their age is (\"34 (exact)\", \"25–34 (range)\") and is flagged possible_minor when they may be under 18. Filter with age_or_range and exact_age_only. Then compare faces with contact_sheet or open one with view_person.",
       "operationId": "find_people",
       "http": {
         "method": "GET",
@@ -49253,7 +49257,7 @@
       "name": "cast_people",
       "title": "Cast people",
       "toolset": "journey",
-      "description": "Place people in roles and lanes in one batch (Selection ⊇ Shortlist ⊇ Final). Each move puts a person in a role or, better, a slot (slot ids are in project_status) with a lane and a position: pool keeps them in the Selection lane only (it takes them out of the Shortlist and Final), picked puts them on the Shortlist, final puts them in Final as Main or Backup (Option is refused; with no position they become Main when the slot has none, else Backup). A slot may have several Mains; nobody is moved to Backup. A person is on a slide once: someone already on that slide is reported, the rest are still placed. remove: true with assignment_id takes a casting choice out (ask first). The moves are written slot by slot, one transaction per slot; for a whole role or slot with notes, cast_slot is simpler. Answers the new lane counts.",
+      "description": "Place people in roles and lanes in one batch (Selection ⊇ Shortlist ⊇ Final). Each move puts a person in a role or, better, a slot (slot ids are in project_status) with a lane and a position: pool keeps them in the Selection lane only (it takes them out of the Shortlist and Final), picked puts them on the Shortlist, final puts them in Final as Main or Backup (Option is refused; with no position they become Main when the slot has none, else Backup). A slot may have several Mains; nobody is moved to Backup. A person is on a slide once: someone already on that slide is reported, the rest are still placed. remove: true with assignment_id takes a casting choice out (ask first). The moves are written slot by slot, one transaction per slot; for a whole role or slot with notes, cast_slot is simpler. Answers the new lane counts. With add_only: true nobody already on a slide is changed (they are reported as already_on_slide), and a slide that cannot be saved is reported as failed on its own moves while the rest are placed.",
       "operationId": "cast_people",
       "http": {
         "method": "POST",
@@ -49294,6 +49298,10 @@
                 "items": {
                   "$ref": "#/$defs/CastingMove"
                 }
+              },
+              "add_only": {
+                "type": "boolean",
+                "description": "Add only (the Studio's Add to role): people already on the target slide are reported as already_on_slide and left as they are; with role_id and no slot_id a slide of the role they are not on yet is chosen; a slide that cannot be saved is reported on its own moves (status failed) while the others are saved. Removals are refused in the same call."
               }
             },
             "required": [

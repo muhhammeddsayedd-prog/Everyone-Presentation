@@ -54,6 +54,7 @@ How it behaves:
   - A slide can have several Mains. Making someone Main never moves anyone else to Backup.
   - Outside Final nobody is shown or printed as Main or Backup.
 - **Once per slide:** a person is on a slide at most once, but can be on many slides. A move for someone already on that slide updates their lanes; the result says `already_on_slide: true`.
+- **Add only:** when the person asks to add people (not to change lanes), send `body.add_only: true`. Then anyone already on that slide is left exactly as they are (status `already_on_slide`), a `role_id` picks a slide of the role they are not on yet, and a slide that cannot be saved comes back as `failed` on its own moves while the rest are placed. Removals go in a separate call. The Studio's Add to role popup works this way.
 - **Slots:** with only `role_id`, the person goes to their existing slot, else a slot without a Main (for main), else an empty slot. Use `slot_id` when it matters, for example "Waiter 2".
 - **Doesn't fit:** that move returns `needs_confirmation`; the others still apply. Tell the person which requirement isn't met (the message names it). Only after a yes, resend that move with `override_requirements: true` and a new key.
 - **Removing** a casting choice (`remove: true, assignment_id`) takes that person out of the slot. Ask first. Get `assignment_id` from `contact_sheet { workspace_id, lane }` or `review_digest`.

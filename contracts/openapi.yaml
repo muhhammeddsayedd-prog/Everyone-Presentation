@@ -18963,7 +18963,8 @@ paths:
         they become Main when the slot has none, else Backup). A slot may have several Mains; nobody is moved to Backup. A person is on a slide
         once: someone already on that slide is reported, the rest are still placed. remove: true with assignment_id takes a casting choice out
         (ask first). The moves are written slot by slot, one transaction per slot; for a whole role or slot with notes, cast_slot is simpler.
-        Answers the new lane counts.'
+        Answers the new lane counts. With add_only: true nobody already on a slide is changed (they are reported as already_on_slide), and a slide
+        that cannot be saved is reported as failed on its own moves while the rest are placed.'
   /workspaces/{workspace_id}/picture:
     put:
       operationId: set_picture
@@ -21839,9 +21840,14 @@ components:
             source submissions require its current version.
         apply_mode:
           type: string
-          enum: [replace, add, replace_all]
+          enum:
+          - replace
+          - add
+          - replace_all
           default: replace
-          description: 'What reading this breakdown does to roles already in the workspace. replace (default): only an untouched earlier import is replaced; edited roles or cast people refuse the reading. add: every role and person stays and the new roles follow them. replace_all: everyone is taken off their roles (archived, still in the project), then every role is archived and replaced. Nothing is deleted.'
+          description: 'What reading this breakdown does to roles already in the workspace. replace (default): only an untouched earlier import
+            is replaced; edited roles or cast people refuse the reading. add: every role and person stays and the new roles follow them. replace_all:
+            everyone is taken off their roles (archived, still in the project), then every role is archived and replaced. Nothing is deleted.'
       required: []
       description: Exactly one of source_asset_id or source_text is required. Existing initial record may be corrected, not versioned as a specs
         revision product.
@@ -32241,6 +32247,11 @@ components:
           maxItems: 30
           items:
             $ref: '#/components/schemas/CastingMove'
+        add_only:
+          type: boolean
+          description: 'Add only (the Studio''s Add to role): people already on the target slide are reported as already_on_slide and left as
+            they are; with role_id and no slot_id a slide of the role they are not on yet is chosen; a slide that cannot be saved is reported
+            on its own moves (status failed) while the others are saved. Removals are refused in the same call.'
       required:
       - moves
     SetPictureInput:

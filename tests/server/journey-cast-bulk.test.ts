@@ -195,3 +195,53 @@ test('the bulk routes reach the casting service with the acting user and the key
   await assert.rejects(handleCastingRequest(request('workspaces/w/assignment-batches', slot), ['workspaces', 'w', 'assignment-batches'], actor, {} as CastingOperations, context), { code: 'FEATURE_NOT_IMPLEMENTED' });
   await assert.rejects(handleCastingRequest(request('workspaces/w/assignment-batches', { ...slot, forged: true }), ['workspaces', 'w', 'assignment-batches'], actor, service, context), DomainError);
 });
+
+// Package I (Add to role): add_only places people only where they are not yet, and reports each person on its own.
+test('cast_people add_only leaves someone already on the slide exactly as they are and places the rest', async () => {
+  const assignments = [{ id: 'on-s1', slot_id: 's1', workspace_candidate_id: 'wc1', position: 'option', shortlist_included: false, final_included: false, row_version: 3 }];
+  const run = fake({ list_assignments: () => assignments, list_workspace_candidates: () => [{ id: 'wc1', candidate_id: 'c1', row_version: 1 }], cast_slot_bulk: slotBulk(), get_workspace_summary: summary });
+  // c1 is on s1 already (refused there, even with a lane that would have changed them) but may join s2; c2 is new.
+  const result = await castPeople(run.ctx, W, { add_only: true, moves: [{ candidate_id: 'c1', slot_id: 's1', lane: 'picked' }, { candidate_id: 'c1', slot_id: 's2' }, { candidate_id: 'c2', slot_id: 's1' }] }, KEY);
+  const bodies = run.find('cast_slot_bulk').map(row => row.input.body as { slot_id: string; people: Person[] });
+  assert.deepEqual(bodies.map(body => [body.slot_id, body.people.map(person => person.candidate_id)]).sort(), [['s1', ['c2']], ['s2', ['c1']]], 'c1 is never sent for s1');
+  assert.deepEqual(result.results.map(row => row.status), ['already_on_slide', 'placed', 'placed']);
+  assert.match(result.summary, /2 of 3 moves applied in 2 slots \(1 already on that slide\)/u);
+});
+
+test('cast_people add_only reports one person listed twice for the same slide once, and a role whose every slide has them', async () => {
+  const assignments = [{ id: 'a', slot_id: 's3', workspace_candidate_id: 'wc1', position: 'option', shortlist_included: false, final_included: false, row_version: 1 }];
+  const run = fake({ list_assignments: () => assignments, list_workspace_candidates: () => [{ id: 'wc1', candidate_id: 'c1', row_version: 1 }],
+    list_slots: () => [{ id: 's3', role_id: 'r2', label: 'Son 1', row_version: 1, archived: false }], cast_slot_bulk: slotBulk(), get_workspace_summary: summary });
+  const result = await castPeople(run.ctx, W, { add_only: true, moves: [{ candidate_id: 'x', slot_id: 's1' }, { candidate_id: 'x', slot_id: 's1' }, { candidate_id: 'c1', role_id: 'r2' }] }, KEY);
+  assert.deepEqual(result.results.map(row => row.status), ['placed', 'already_on_slide', 'already_on_slide']);
+  assert.equal(run.count('cast_slot_bulk'), 1);
+});
+
+test('cast_people add_only chooses a slide of the role the person is not on yet', async () => {
+  const assignments = [{ id: 'a', slot_id: 's3', workspace_candidate_id: 'wc1', position: 'option', shortlist_included: false, final_included: false, row_version: 1 }];
+  const run = fake({ list_assignments: () => assignments, list_workspace_candidates: () => [{ id: 'wc1', candidate_id: 'c1', row_version: 1 }],
+    list_slots: () => [{ id: 's3', role_id: 'r2', label: 'Son 1', row_version: 1, archived: false }, { id: 's4', role_id: 'r2', label: 'Son 2', row_version: 1, archived: false }],
+    cast_slot_bulk: slotBulk(), get_workspace_summary: summary });
+  const result = await castPeople(run.ctx, W, { add_only: true, moves: [{ candidate_id: 'c1', role_id: 'r2' }] }, KEY);
+  assert.equal((run.find('cast_slot_bulk')[0].input.body as { slot_id: string }).slot_id, 's4');
+  assert.equal(result.results[0].status, 'placed');
+});
+
+test('cast_people add_only keeps going when one slide cannot be written and reports it on its own people', async () => {
+  const bulk = slotBulk();
+  const run = fake({ list_assignments: () => [], list_workspace_candidates: () => [], get_workspace_summary: summary,
+    cast_slot_bulk: input => { if ((input.body as { slot_id: string }).slot_id === 's1') throw new DomainError('STALE_RESOURCE_VERSION', 'Slot changed.', 409); return bulk(input); } });
+  const result = await castPeople(run.ctx, W, { add_only: true, moves: [{ candidate_id: 'a', slot_id: 's1' }, { candidate_id: 'b', slot_id: 's2' }] }, KEY);
+  assert.deepEqual(result.results.map(row => [row.status, row.code ?? null]), [['failed', 'STALE_RESOURCE_VERSION'], ['placed', null]]);
+  // Without add_only the same failure ends the call, as before.
+  const plain = fake({ list_assignments: () => [], list_workspace_candidates: () => [], get_workspace_summary: summary,
+    cast_slot_bulk: () => { throw new DomainError('STALE_RESOURCE_VERSION', 'Slot changed.', 409); } });
+  await assert.rejects(castPeople(plain.ctx, W, { moves: [{ candidate_id: 'a', slot_id: 's1' }] }, KEY), (error: DomainError) => error.code === 'STALE_RESOURCE_VERSION');
+});
+
+test('cast_people add_only refuses removals and a non-boolean flag before anything is read', async () => {
+  const run = fake({});
+  await assert.rejects(castPeople(run.ctx, W, { add_only: true, moves: [{ remove: true, assignment_id: 'a' }] }, KEY), /add_only places people/u);
+  await assert.rejects(castPeople(run.ctx, W, { add_only: 'yes', moves: [{ candidate_id: 'a', slot_id: 's1' }] }, KEY), /add_only must be true or false/u);
+  assert.equal(run.calls.length, 0);
+});
