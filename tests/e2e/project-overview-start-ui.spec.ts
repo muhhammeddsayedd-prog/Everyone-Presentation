@@ -194,7 +194,8 @@ test('a new project starts through the steps; manual creates the workspace and o
   await expect(page.getByRole('button', { name: /Build it with Claude/u })).toBeVisible();
   await page.screenshot({ path: 'test-results/c13-start-choose.png', fullPage: true });
   expect(state.writes).toEqual([]);
-  await page.getByRole('radio', { name: 'Cast Shortlist' }).check();
+  // The stored lane id 'shortlist' is printed Cast Selection since m69d (27231051).
+  await page.getByRole('radio', { name: 'Cast Selection' }).check();
   await expect(page).toHaveURL(/lane=shortlist/u);
   await page.getByRole('button', { name: /Fully manual/u }).click();
   await expect(page).toHaveURL(new RegExp(`/projects/${P2}/casting/${W2}/shortlist`, 'u'));
@@ -275,7 +276,8 @@ test('Claude: the channel state, the opening prompt copies, and the prompts pane
   await panel.getByRole('searchbox', { name: 'Search prompts' }).fill('Make a review link');
   await expect(panel.locator('.cp-card')).toHaveCount(1);
   await panel.locator('.cp-card').getByRole('button', { name: /Copy the prompt/u }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Create a review link');
+  // The prompt asks for a live client link since the MCP audit (23d3e942).
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Create a live client link');
   await page.screenshot({ path: 'test-results/c13-claude-prompts.png' });
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
@@ -292,12 +294,14 @@ test('Claude: not connected shows the connect guide, the choice is remembered, a
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Connect Claude to the Studio');
   const steps = page.getByRole('list', { name: 'Connect Claude to the Studio' }).locator(':scope > li');
   await expect(steps).toHaveCount(5);
-  // The MCP URL is this deployment's own; the client ID is the public claude.ai client.
-  const origin = new URL(page.url()).origin;
-  await expect(page.locator('.ps-connect-field-value').nth(1)).toHaveText(`${origin}/mcp`);
+  // The MCP URL is the one endpoint the claude.ai client is bound to (f37076f7): never a preview host's own origin,
+  // which fails at sign-in. The fixture build sets no override, so it is the production /mcp. The client ID is the
+  // public claude.ai client.
+  const mcp = 'https://everyone-presentation-pilot.vercel.app/mcp';
+  await expect(page.locator('.ps-connect-field-value').nth(1)).toHaveText(mcp);
   await expect(page.locator('.ps-connect-field-value').nth(2)).toHaveText(/^[0-9a-f-]{36}$/u);
   await page.getByRole('button', { name: 'Copy Remote MCP server URL' }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${origin}/mcp`);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(mcp);
   // No recording yet: no broken player.
   await expect(page.locator('video')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/c13-claude-connect.png', fullPage: true });

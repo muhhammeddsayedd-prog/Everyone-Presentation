@@ -17,7 +17,8 @@ test('desktop 1.4.5: like/dislike are exclusive, comment + reply thread, availab
   const state = guestMock(live145()); await routeGuest(page, state);
   await page.goto(entry);
   await expect(page.getByRole('heading', { name: 'Synthetic Live Project', exact: true })).toBeVisible();
-  await expect(page.getByText('Cast Shortlist', { exact: true })).toBeVisible();
+  // The fixture's stored output 'shortlist' is the widest lane, printed as Cast Selection since m69d (27231051).
+  await expect(page.getByText('Cast Selection', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/r/review\\?session=${state.session}`));
   expect(state.reviewerClaims).toHaveLength(1);
   // The cover has no person actions.
