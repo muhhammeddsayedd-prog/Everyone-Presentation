@@ -19,10 +19,12 @@ import type { Deck as CopiesDeckModel } from '../../../packages/templates/versio
 import { EDITORIAL_CSS as COPIES_CSS, renderPageMarkup as renderCopiesPage } from '../../../packages/templates/versions/1.4.5/html';
 import type { Deck as FixedGridDeckModel } from '../../../packages/templates/versions/1.4.6/deck';
 import { EDITORIAL_CSS as FIXED_GRID_CSS, renderPageMarkup as renderFixedGridPage } from '../../../packages/templates/versions/1.4.6/html';
+import type { Deck as FinalLabelsDeckModel } from '../../../packages/templates/versions/1.4.7/deck';
+import { EDITORIAL_CSS as FINAL_LABELS_CSS, renderPageMarkup as renderFinalLabelsPage } from '../../../packages/templates/versions/1.4.7/html';
 
 /** A composed Everyone Film deck with the version whose registered markup draws it. */
-export type Deck = EditorialDeckModel | SlotDeckModel | ReferenceDeckModel | CaptionedDeckModel | AgencyDeckModel | FramedDeckModel | GridDeckModel | CopiesDeckModel | FixedGridDeckModel;
-export type EditorialTemplate = '1.2.0' | '1.3.0' | '1.4.0' | '1.4.1' | '1.4.2' | '1.4.3' | '1.4.4' | '1.4.5' | '1.4.6';
+export type Deck = EditorialDeckModel | SlotDeckModel | ReferenceDeckModel | CaptionedDeckModel | AgencyDeckModel | FramedDeckModel | GridDeckModel | CopiesDeckModel | FixedGridDeckModel | FinalLabelsDeckModel;
+export type EditorialTemplate = '1.2.0' | '1.3.0' | '1.4.0' | '1.4.1' | '1.4.2' | '1.4.3' | '1.4.4' | '1.4.5' | '1.4.6' | '1.4.7';
 const RENDERERS = {
   '1.2.0': { css: EDITORIAL_CSS, page: (deck: Deck, index: number, options: Parameters<typeof renderPageMarkup>[2]) => renderPageMarkup(deck as EditorialDeckModel, index, options) },
   '1.3.0': { css: SLOT_CSS, page: (deck: Deck, index: number, options: Parameters<typeof renderSlotPage>[2]) => renderSlotPage(deck as SlotDeckModel, index, options) },
@@ -33,6 +35,7 @@ const RENDERERS = {
   '1.4.4': { css: GRID_CSS, page: (deck: Deck, index: number, options: Parameters<typeof renderGridPage>[2]) => renderGridPage(deck as GridDeckModel, index, options) },
   '1.4.5': { css: COPIES_CSS, page: (deck: Deck, index: number, options: Parameters<typeof renderCopiesPage>[2]) => renderCopiesPage(deck as CopiesDeckModel, index, options) },
   '1.4.6': { css: FIXED_GRID_CSS, page: (deck: Deck, index: number, options: Parameters<typeof renderFixedGridPage>[2]) => renderFixedGridPage(deck as FixedGridDeckModel, index, options) },
+  '1.4.7': { css: FINAL_LABELS_CSS, page: (deck: Deck, index: number, options: Parameters<typeof renderFinalLabelsPage>[2]) => renderFinalLabelsPage(deck as FinalLabelsDeckModel, index, options) },
 } as const;
 
 /** In-app preview of the Everyone Film editorial template. It renders the exact

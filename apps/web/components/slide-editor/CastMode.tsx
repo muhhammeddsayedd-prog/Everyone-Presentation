@@ -116,7 +116,7 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
   const chosen = people.find(target => target.slide.assignment_id === selected) ?? null;
   // "+" only on the slot's last page: earlier pages are full (eighteen people, twelve from 1.4.6) and continue there.
   const lastPage = layer.deck.pages.filter(item => slotOf(item) === slot.id).at(-1)?.key === page.key;
-  const plan = !targets.pending && lastPage ? nextCellPlan(people, stage, gridGeometryOf(layer.deck.template)) : null;
+  const plan = !targets.pending && lastPage ? nextCellPlan(people, stage, gridGeometryOf(layer.deck.template, layer.deck.review.output_type)) : null;
   const anchor: Rect | null = targets.pending ?? (plan ? plan.ghost ?? { x: plan.circle.x - 16, y: plan.circle.y - 16, w: 32, h: 32 } : null);
   const slotOrder = source.assignments.filter(item => item.slot_id === slot.id).sort((a, b) => a.sort_order - b.sort_order).map(item => item.id);
   function reorder(dragged: string, before: string) {

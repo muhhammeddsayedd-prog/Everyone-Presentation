@@ -1,6 +1,7 @@
 import type { ReviewSlide } from '../../../../packages/domain/src/review-types';
 import { GRID_PAGE_CAPACITY as SLOT_GRID_CAPACITY, slotGrid as slotGrid144 } from '../../../../packages/templates/versions/1.4.4/layouts';
 import { GRID_PAGE_CAPACITY as FIXED_GRID_CAPACITY, slotGrid as slotGrid146 } from '../../../../packages/templates/versions/1.4.6/layouts';
+import { GRID_PAGE_CAPACITY as FINAL_LABELS_CAPACITY, slotGrid as slotGrid147 } from '../../../../packages/templates/versions/1.4.7/layouts';
 
 /** A box in stage pixels, relative to the top-left of the drawn slide. */
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -80,11 +81,16 @@ export function buildTargets(hits: RawHit[], slides: readonly ReviewSlide[]): Sl
  * `ghost` is null when the page is full (the next person starts another page) or the page is not a slot grid. */
 export interface AddPlan { circle: { x: number; y: number }; ghost: Rect | null; moves: Rect[]; newRow: boolean; full: boolean }
 const PAGE_WIDTH = 1920; const PAGE_HEIGHT = 1080; const ZONE_BOTTOM = 1022;
-/** The slot grid a template draws with: 1.4.4 and 1.4.5 share one, 1.4.6 has the fixed-gap grid (twelve a page). */
-export type GridGeometry = '1.4.4' | '1.4.6';
-const GRIDS = { '1.4.4': { capacity: SLOT_GRID_CAPACITY, cells: slotGrid144 }, '1.4.6': { capacity: FIXED_GRID_CAPACITY, cells: slotGrid146 } } as const;
-/** The grid geometry of a template version, or false when its pages are not a slot grid. */
-export const gridGeometryOf = (template: string): GridGeometry | false => template === '1.4.6' ? '1.4.6' : template === '1.4.4' || template === '1.4.5' ? '1.4.4' : false;
+/** The slot grid a template draws with: 1.4.4 and 1.4.5 share one, 1.4.6 has the fixed-gap grid (twelve a page); 1.4.7
+ * draws that grid without the position-label row (larger portraits) in every lane but Final (`1.4.7-final`, labelled). */
+export type GridGeometry = '1.4.4' | '1.4.6' | '1.4.7' | '1.4.7-final';
+const GRIDS = { '1.4.4': { capacity: SLOT_GRID_CAPACITY, cells: slotGrid144 }, '1.4.6': { capacity: FIXED_GRID_CAPACITY, cells: slotGrid146 },
+  '1.4.7': { capacity: FINAL_LABELS_CAPACITY, cells: (count: number) => slotGrid147(count, { labels: false }) },
+  '1.4.7-final': { capacity: FINAL_LABELS_CAPACITY, cells: (count: number) => slotGrid147(count, { labels: true }) } } as const;
+/** The grid geometry of a template version (and, from 1.4.7, the page's lane: the stored `output_type`), or false when
+ * its pages are not a slot grid. */
+export const gridGeometryOf = (template: string, lane?: string | null): GridGeometry | false => template === '1.4.7' ? (lane === 'final' ? '1.4.7-final' : '1.4.7')
+  : template === '1.4.6' ? '1.4.6' : template === '1.4.4' || template === '1.4.5' ? '1.4.4' : false;
 export function nextCellPlan(people: readonly PersonTarget[], stage: { width: number; height: number }, grid: GridGeometry | boolean = '1.4.4', size = 32): AddPlan | null {
   const last = people.at(-1); if (!last) return null;
   const k = stage.width / PAGE_WIDTH; const scaled = ([x, y, w, h]: readonly number[]): Rect => ({ x: x * k, y: y * k, w: w * k, h: h * k });
