@@ -217,14 +217,47 @@ test('cast_people add_only reports one person listed twice for the same slide on
   assert.equal(run.count('cast_slot_bulk'), 1);
 });
 
-test('cast_people add_only chooses a slide of the role the person is not on yet', async () => {
+test('cast_people add_only with only a role leaves someone already in that role where they are (a second slide needs slot_id)', async () => {
   const assignments = [{ id: 'a', slot_id: 's3', workspace_candidate_id: 'wc1', position: 'option', shortlist_included: false, final_included: false, row_version: 1 }];
   const run = fake({ list_assignments: () => assignments, list_workspace_candidates: () => [{ id: 'wc1', candidate_id: 'c1', row_version: 1 }],
     list_slots: () => [{ id: 's3', role_id: 'r2', label: 'Son 1', row_version: 1, archived: false }, { id: 's4', role_id: 'r2', label: 'Son 2', row_version: 1, archived: false }],
     cast_slot_bulk: slotBulk(), get_workspace_summary: summary });
   const result = await castPeople(run.ctx, W, { add_only: true, moves: [{ candidate_id: 'c1', role_id: 'r2' }] }, KEY);
-  assert.equal((run.find('cast_slot_bulk')[0].input.body as { slot_id: string }).slot_id, 's4');
-  assert.equal(result.results[0].status, 'placed');
+  assert.equal(run.count('cast_slot_bulk'), 0);
+  assert.equal(result.results[0].status, 'already_on_slide'); assert.equal(result.results[0].slot_id, 's3');
+  // Naming the other slide still adds them there.
+  const second = fake({ list_assignments: () => assignments, list_workspace_candidates: () => [{ id: 'wc1', candidate_id: 'c1', row_version: 1 }], cast_slot_bulk: slotBulk(), get_workspace_summary: summary });
+  const placed = await castPeople(second.ctx, W, { add_only: true, moves: [{ candidate_id: 'c1', role_id: 'r2', slot_id: 's4' }] }, KEY);
+  assert.equal(placed.results[0].status, 'placed'); assert.equal(placed.results[0].slot_id, 's4');
+});
+
+// Cycle 15 (A9): a retry of the same request after its slot was committed must not place the person on a second slide.
+test('cast_people add_only retried with the same key after a committed slot places each person once', async () => {
+  const assignments: { id: string; slot_id: string; workspace_candidate_id: string; position: string; shortlist_included: boolean; final_included: boolean; row_version: number }[] = [];
+  const keys: string[] = []; const bulk = slotBulk();
+  let failSecond = true;
+  const handlers = { list_assignments: () => assignments, list_workspace_candidates: () => [{ id: 'wc1', candidate_id: 'c1', row_version: 1 }, { id: 'wc2', candidate_id: 'c2', row_version: 1 }],
+    list_slots: (input: Record<string, unknown>) => input.role_id === 'r2'
+      ? [{ id: 's3', role_id: 'r2', label: 'Son 1', row_version: 1, archived: false }, { id: 's4', role_id: 'r2', label: 'Son 2', row_version: 1, archived: false }]
+      : [{ id: 's9', role_id: 'r9', label: 'Mother', row_version: 1, archived: false }],
+    get_workspace_summary: summary,
+    cast_slot_bulk: (input: Record<string, unknown>) => {
+      const body = input.body as { slot_id: string; people: Person[] };
+      // The second slot of the first run fails (the answer is lost); the first slot's write stays committed.
+      if (body.slot_id === 's9' && failSecond) { failSecond = false; throw new DomainError('DEPENDENCY_UNAVAILABLE', 'Lost answer.', 503); }
+      keys.push(`${body.slot_id}:${input.idempotency_key as string}`);
+      const answer = bulk(input) as { assignments: { id: string; slot_id: string; workspace_candidate_id: string }[] };
+      for (const row of answer.assignments) assignments.push({ ...row, workspace_candidate_id: row.workspace_candidate_id.replace('wc-c', 'wc'), position: 'option', shortlist_included: false, final_included: false, row_version: 1 });
+      return answer;
+    } };
+  const moves = [{ candidate_id: 'c1', role_id: 'r2' }, { candidate_id: 'c2', role_id: 'r9' }];
+  const first = await castPeople(fake(handlers).ctx, W, { add_only: true, moves }, KEY);
+  assert.deepEqual(first.results.map(row => row.status), ['placed', 'failed']);
+  const retry = await castPeople(fake(handlers).ctx, W, { add_only: true, moves }, KEY);
+  assert.deepEqual(retry.results.map(row => row.status), ['already_on_slide', 'placed']);
+  const c1 = assignments.filter(row => row.workspace_candidate_id === 'wc1');
+  assert.equal(c1.length, 1, `c1 is on exactly one slide of the role, got ${c1.map(row => row.slot_id).join(', ')}`);
+  assert.deepEqual(keys.map(entry => entry.split(':')[0]), ['s3', 's9']);
 });
 
 test('cast_people add_only keeps going when one slide cannot be written and reports it on its own people', async () => {

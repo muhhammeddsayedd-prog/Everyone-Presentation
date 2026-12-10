@@ -105,6 +105,22 @@ test('view_person keeps provided profile values with their source and tolerates 
   assert.equal(withoutProfile.profile, null);
 });
 
+// Cycle 15: view_person reads photos and media once (N4) and starts auto frames only for someone in the project whose
+// tape has no frames yet (owner decision, A7).
+test('view_person reads pictures once and asks for auto frames only for a project person with an unframed tape', async () => {
+  const framed = [{ id: 'm1', available_frames: [{ asset_id: 'f1', timestamp_ms: 1500 }] }];
+  const unframed = [{ id: 'm2', available_frames: [] }];
+  for (const [media, inProject, expected] of [[framed, true, 0], [unframed, false, 0], [unframed, true, 1]] as const) {
+    const f = fake({ get_candidate: () => person('c1', 'Mona'), get_candidate_profile: () => ({ fields: [] }), list_candidate_photos: () => [], get_candidate_media: () => [...media],
+      list_workspace_candidates: () => inProject ? [{ id: 'p1', candidate_id: 'c1', portrait_asset_id: null, portrait_source: null, media_selection_state: 'library' }] : [],
+      request_auto_frames: () => ({ items: [] }) });
+    await viewPerson(f.ctx, { candidate_id: 'c1', workspace_id: 'w1' });
+    const count = (name: string) => f.calls.filter(row => row.name === name).length;
+    assert.equal(count('request_auto_frames'), expected, `in project ${inProject}, frames ${media === framed}`);
+    assert.equal(count('list_candidate_photos'), 1); assert.equal(count('get_candidate_media'), 1);
+  }
+});
+
 test('review_digest merges people across a lane\'s series, filters comments by date and offers a ready reply', async () => {
   const comment = (id: string, at: string, team = false) => ({ id, assignment_id: 'a1', parent_comment_id: null, author_display_name: team ? 'Staff' : 'Client', company: 'Acme',
     from_team: team, visibility: 'external', link_label: 'Client', body: `note ${id}`, resolved: false, created_at: at, from_earlier_snapshot: false });

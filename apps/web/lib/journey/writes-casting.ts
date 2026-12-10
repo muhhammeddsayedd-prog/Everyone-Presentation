@@ -71,13 +71,16 @@ export async function castPeople(ctx: JourneyContext, workspaceId: string, body:
     // asked, then an empty slot, then a slot without a Main, and only then the first slot.
     let slotId = plan.slot_id;
     if (!slotId) {
-      // add_only: only the role's slots this person is not on yet (they may be on other slides of the role).
-      const slots = (slotsOf.get(plan.role_id!) ?? []).filter(row => !addOnly || !placed.some(item => item.person === person && item.slot_id === row.id));
+      const slots = slotsOf.get(plan.role_id!) ?? [];
+      // add_only with only a role (cycle 15, A9): someone already on any slide of that role is already in it. Choosing
+      // another slide here made a retry of the same request (after a committed slot) land on a second slide under a new
+      // step key; a second slide of the same role is asked for with its slot_id.
+      const inRole = addOnly ? slots.find(row => placed.some(item => item.person === person && item.slot_id === row.id)) : undefined;
+      if (inRole) { results.push({ move: plan.index, status: 'already_on_slide', slot_id: inRole.id, slot: inRole.label, reason: 'Already on a slide of this role. Send slot_id to add them to another slide of it.' }); continue; }
       const withoutMain = (row: Slot) => !placed.some(item => item.slot_id === row.id && item.position === 'main');
       const empty = (row: Slot) => !placed.some(item => item.slot_id === row.id);
       const chosen = slots.find(row => placed.some(item => item.person === person && item.slot_id === row.id))
         ?? (plan.position === 'main' ? slots.find(withoutMain) : slots.find(empty) ?? slots.find(withoutMain)) ?? slots[0];
-      if (!chosen && addOnly && slotsOf.get(plan.role_id!)?.length) { results.push({ move: plan.index, status: 'already_on_slide', reason: 'Already on every slide of this role.' }); continue; }
       slotId = chosen?.id ?? invalid(`moves[${plan.index}]: no active slot found; raise the role's headcount with adjust_roles first.`);
     }
     // Keep the local picture current, so later moves choose as if the earlier ones were already applied (several Mains may share a slot).

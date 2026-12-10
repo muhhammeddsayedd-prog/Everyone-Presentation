@@ -6,7 +6,7 @@ import type { PresentationOperations, PresentationVersion } from '../../packages
 import { reviewFromRenderSnapshot } from '../../packages/domain/src/presentation.ts';
 import { composeCastingDeck } from '../../packages/templates/versions/1.2.0/compose-casting.ts';
 import { imageSize } from '../../packages/templates/versions/1.2.0/pptx.ts';
-import { versionPptx, PPTX_MIME } from '../../apps/web/lib/presentation-pptx.ts';
+import { clearPptxCache, versionPptx, PPTX_MIME } from '../../apps/web/lib/presentation-pptx.ts';
 import { presentationVersionFixture } from '../fixtures/presentation.ts';
 import { editorialPresentation } from '../fixtures/editorial-snapshot.ts';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
@@ -15,6 +15,8 @@ import { createStudioMcpServer, invokeMcpTool, type McpServices } from '../../ap
 import { syntheticMcpStudio } from '../fixtures/mcp-capabilities.ts';
 import { presentationId } from '../fixtures/presentation.ts';
 
+// The fixtures reuse one version id with different templates (a real saved version never changes): start each test cold.
+test.beforeEach(() => clearPptxCache());
 const actor = { id: 'synthetic-actor' } as unknown as Actor;
 const mcpActor = { principal_id: presentationId(52) };
 function service(version: PresentationVersion, images: Map<string, Uint8Array>, mimes: Map<string, string>, reads: string[] = []) {
@@ -189,4 +191,18 @@ test('editable PowerPoint for template 1.4.4: every person on a slot slide is on
   assert.equal(slides.length, 3, 'cover, one slot page with nine people, closing');
   const xml = slides.map(name => strFromU8(files[name])).join('');
   for (let n = 1; n <= 9; n += 1) { assert.ok(xml.includes(`descr="Synthetic Person ${n}, presentation picture"`), `picture ${n}`); assert.ok(xml.includes(`Synthetic Person ${n}<`), `caption ${n}`); }
+});
+
+// Cycle 15 (D5): the download right after an export (same user, same version) is served from the short-lived build
+// cache: the version is read again under that user's access, but no image is read and nothing is built twice.
+test('a second PowerPoint build of the same version for the same user reuses the deck, after re-reading the version', async () => {
+  const { version, images, mimes } = ready(); const reads: string[] = []; let versionReads = 0;
+  const base = service(version, images, mimes, reads);
+  const counted = { ...base, getVersion: async (...args: Parameters<PresentationOperations['getVersion']>) => { versionReads++; return base.getVersion(...args); } } as unknown as PresentationOperations;
+  const first = await versionPptx(actor, version.id, counted, 'https://studio.example.invalid');
+  const imageReads = reads.length; assert.ok(imageReads > 0);
+  const second = await versionPptx(actor, version.id, counted, 'https://studio.example.invalid');
+  assert.equal(second.bytes, first.bytes); assert.equal(reads.length, imageReads, 'no image was read again'); assert.equal(versionReads, 2, 'access is checked again');
+  const other = await versionPptx({ principal_id: 'someone-else' } as unknown as Actor, version.id, counted, 'https://studio.example.invalid');
+  assert.notEqual(other.bytes, first.bytes, 'another user is never served from the first user build');
 });

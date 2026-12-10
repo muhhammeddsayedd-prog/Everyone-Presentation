@@ -46,8 +46,10 @@ export async function readBoundedBody(request: Request, maximum: number) {
   } finally { reader.releaseLock(); }
   return Buffer.concat(chunks);
 }
-export async function readJson(request: Request) {
+/** The default bound is 64 KB. Larger bounds are for bodies that carry pasted text after JSON escaping (cycle 15, A10). */
+export const LARGE_JSON_BYTES = 256 * 1024;
+export async function readJson(request: Request, maximum = 64 * 1024) {
   if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') throw new DomainError('VALIDATION_ERROR', 'Use application/json.', 400);
-  try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await readBoundedBody(request, 64 * 1024))); }
+  try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await readBoundedBody(request, maximum))); }
   catch (e) { if (e instanceof DomainError) throw e; throw new DomainError('VALIDATION_ERROR', 'Malformed JSON body.', 400); }
 }

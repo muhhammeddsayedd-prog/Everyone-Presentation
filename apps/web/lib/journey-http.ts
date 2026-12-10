@@ -1,5 +1,5 @@
 import { DomainError } from '@eps/domain';
-import { failure, json, readJson } from './http';
+import { failure, json, LARGE_JSON_BYTES, readJson } from './http';
 import type { JourneyContext } from './journey/context';
 import { findProject, projectStatus } from './journey/projects';
 import { contactSheet, findPeople, viewPerson } from './journey/people';
@@ -70,7 +70,8 @@ export async function handleJourneyRequest(request: Request, s: string[], contex
     if (!write && request.method !== 'GET') throw new DomainError('METHOD_NOT_ALLOWED', 'This journey operation does not accept that method.', 405);
     if (write) {
       if (new URL(request.url).search) throw new DomainError('VALIDATION_FAILED', 'Journey changes take a JSON body, not query parameters.', 400);
-      const body = await readJson(request);
+      // A journey body can carry a 60 KB brief; JSON escaping can nearly double it (newlines, quotes).
+      const body = await readJson(request, LARGE_JSON_BYTES);
       if (!body || typeof body !== 'object' || Array.isArray(body)) throw new DomainError('VALIDATION_FAILED', 'Send a JSON object.', 400);
       return json(await write.run(context, s[1], body as Record<string, unknown>, idempotencyKey), requestId);
     }

@@ -70,12 +70,32 @@ export const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presenta
 /** `keynote` is the same editable deck tuned for Keynote (cycle 12): the writers already name General Sans weights by the
  * legacy family names Keynote resolves (tokens.ts PPTX_FACES) and use no feature Keynote drops; it differs in its name. */
 export type PptxVariant = 'pptx' | 'keynote';
-export async function versionPptx(actor: Actor, versionId: string, service: PresentationOperations, origin: string, variant: PptxVariant = 'pptx') {
+/** Cycle 15 (D5): a built deck is kept briefly per instance, so the download that follows Claude's export (and a second
+ * click) does not build the same frozen version again. Keyed by the acting user, so nobody else is served from it, and a
+ * hit still re-reads the version under that user's access first. A saved version never changes, so the bytes stay right. */
+const PPTX_CACHE_TTL_MS = 10 * 60_000; const PPTX_CACHE_ENTRIES = 4; const PPTX_CACHE_BYTES = 256 * 1024 * 1024;
+type BuiltPptx = { bytes: Uint8Array; filename: string; project_name: string; slide_count: number; template_version: string };
+const pptxCache = new Map<string, { at: number; built: BuiltPptx }>();
+function cachedPptx(key: string): BuiltPptx | null {
+  const hit = pptxCache.get(key); if (!hit) return null;
+  if (Date.now() - hit.at > PPTX_CACHE_TTL_MS) { pptxCache.delete(key); return null; }
+  pptxCache.delete(key); pptxCache.set(key, hit); return hit.built;
+}
+function rememberPptx(key: string, built: BuiltPptx) {
+  pptxCache.delete(key); pptxCache.set(key, { at: Date.now(), built });
+  let total = [...pptxCache.values()].reduce((sum, entry) => sum + entry.built.bytes.byteLength, 0);
+  for (const [oldest, entry] of pptxCache) { if (pptxCache.size <= PPTX_CACHE_ENTRIES && total <= PPTX_CACHE_BYTES) break; pptxCache.delete(oldest); total -= entry.built.bytes.byteLength; }
+}
+/** Tests only. */
+export function clearPptxCache() { pptxCache.clear(); }
+export async function versionPptx(actor: Actor, versionId: string, service: PresentationOperations, origin: string, variant: PptxVariant = 'pptx'): Promise<BuiltPptx> {
   const version = await service.getVersion(actor, versionId);
   if (version.status !== 'ready') throw new DomainError('PRESENTATION_NOT_READY', 'The saved version is still processing. Try again when it is Ready.', 409);
   const template = version.render_context.template;
   const editorial = EDITORIAL.find(item => template.key === item.registry.key && template.version === item.registry.version && template.content_sha256 === item.registry.content_sha256);
   if (!editorial) throw new DomainError('PPTX_TEMPLATE_UNSUPPORTED', 'Editable PowerPoint is available for versions saved with an Everyone Film editorial template (1.2.0, 1.3.0, 1.4.0, 1.4.1, 1.4.2, 1.4.3, 1.4.4, 1.4.5 or 1.4.6).', 409);
+  const cacheKey = JSON.stringify([actor.principal_id, versionId, variant, origin, template.key, template.version, template.content_sha256]);
+  const cached = cachedPptx(cacheKey); if (cached) return cached;
   const { deck, write } = editorial.build(reviewFromPresentationVersion(version, 'pptx-export'), { versionLabel: `Version ${version.version_no}`, versionNumber: version.version_no, dateLabel: editorialDateLabel(version.created_at) });
   const ids = [...new Set(deck.pages.flatMap(page => page.elements.flatMap(element => element.kind === 'image' && element.source.type === 'asset' ? [element.source.asset_id] : [])))];
   // One version read for the whole deck (the version is passed to every image read), and a few images at a time.
@@ -90,7 +110,9 @@ export async function versionPptx(actor: Actor, versionId: string, service: Pres
   const videoHrefs = Object.fromEntries(version.slides.flatMap(slide => slide.video_asset_id ? [[slide.video_asset_id, `${origin}/presentations/versions/${version.id}/media/${slide.video_asset_id}`]] : []));
   const bytes = await write({ images, videoHrefs }, { subject: `${version.render_context.cover.project_name} — Version ${version.version_no}${variant === 'keynote' ? ' (Keynote)' : ''}` });
   const filename = downloadFilename(version.render_context.cover.project_name, version.render_context.cover.output_type, version.created_at, variant);
-  return { bytes, filename, project_name: version.render_context.cover.project_name, slide_count: deck.pages.length, template_version: editorial.registry.version };
+  const built: BuiltPptx = { bytes, filename, project_name: version.render_context.cover.project_name, slide_count: deck.pages.length, template_version: editorial.registry.version };
+  rememberPptx(cacheKey, built);
+  return built;
 }
 /** Claude/MCP: the same build under the caller's authority, returned as a verified
  * summary plus the in-app content route. That link needs the same signed-in user;

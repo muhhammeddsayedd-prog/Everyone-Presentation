@@ -80,8 +80,10 @@ export async function adjustRoles(ctx: JourneyContext, workspaceId: string, body
   const roleOf = (id: unknown) => roles.find(role => role.id === id && !role.archived) ?? invalid(`Role ${String(id)} is not an active role of this workspace.`);
   // Destructive changes: archive a role, or a headcount below its active slots (slots are what a resize retires, whatever
   // the role's stored headcount says), so a removal can never skip the preview.
-  const headcounts = await mapLimit(changes.filter(change => change.action === 'set_headcount' && typeof change.headcount === 'number'), 2, async change => ({ change,
-    active: (await listAll<Slot>(ctx.call, 'list_slots', { role_id: roleOf(change.role_id).id })).filter(slot => !slot.archived).length }));
+  const headcounts = await mapLimit(changes.filter(change => change.action === 'set_headcount' && typeof change.headcount === 'number'), 2, async change => {
+    const slots = (await listAll<Slot>(ctx.call, 'list_slots', { role_id: roleOf(change.role_id).id })).filter(slot => !slot.archived);
+    return { change, slots, active: slots.length };
+  });
   const destructive = changes.filter(change => change.action === 'archive'
     || headcounts.some(row => row.change === change && (change.headcount as number) < Math.max(row.active, roleOf(change.role_id).headcount ?? 0)));
   if (destructive.length) {
@@ -108,6 +110,9 @@ export async function adjustRoles(ctx: JourneyContext, workspaceId: string, body
     }
   }
   const applied: Record<string, unknown>[] = [];
+  // Cycle 15 (A11): roles and slots read above are reused; a role is read again only after an earlier change in this
+  // call touched it (its row_version moved on).
+  const touched = new Set<string>();
   for (const [index, change] of changes.entries()) {
     const k = stepKey(key, index, String(change.action));
     if (change.action === 'add') {
@@ -118,7 +123,10 @@ export async function adjustRoles(ctx: JourneyContext, workspaceId: string, body
       const role = (await ctx.call<Role>('create_role', { workspace_id: workspaceId, idempotency_key: k, body: { name: change.name.trim(), headcount, requirements } })).data;
       applied.push({ action: 'add', role_id: role.id, name: role.name });
     } else {
-      const role = (await listAll<Role>(ctx.call, 'list_roles', { workspace_id: workspaceId })).find(row => row.id === change.role_id && !row.archived) ?? roleOf(change.role_id);
+      const role = touched.has(String(change.role_id))
+        ? (await listAll<Role>(ctx.call, 'list_roles', { workspace_id: workspaceId })).find(row => row.id === change.role_id && !row.archived) ?? roleOf(change.role_id)
+        : roleOf(change.role_id);
+      touched.add(role.id);
       if (change.action === 'update') {
         const patch: Record<string, unknown> = { row_version: role.row_version };
         for (const field of ['name', 'category', 'presentation_note', 'cast_filters']) if (field in change) patch[field] = change[field];
@@ -134,7 +142,9 @@ export async function adjustRoles(ctx: JourneyContext, workspaceId: string, body
         applied.push({ action: 'resolve_questions', role_id: role.id, resolved: clarifications.filter((item, i) => item.resolved && !role.clarifications[i].resolved).length });
       } else if (change.action === 'set_headcount') {
         if (typeof change.headcount !== 'number' || !Number.isInteger(change.headcount) || change.headcount < 0) invalid(`changes[${index}].headcount must be a whole number.`);
-        const slots = (await listAll<Slot>(ctx.call, 'list_slots', { role_id: role.id })).filter(slot => !slot.archived);
+        const known = headcounts.find(row => row.change === change);
+        const slots = known && !touched.has(`slots:${role.id}`) ? known.slots : (await listAll<Slot>(ctx.call, 'list_slots', { role_id: role.id })).filter(slot => !slot.archived);
+        touched.add(`slots:${role.id}`);
         await ctx.call('resize_role_slots', { role_id: role.id, idempotency_key: k, body: { row_version: role.row_version, desired_count: change.headcount,
           ...(change.headcount < slots.length ? { retire_slot_ids: slots.slice(change.headcount).map(slot => slot.id) } : {}) } });
         applied.push({ action: 'set_headcount', role_id: role.id, headcount: change.headcount });

@@ -236,12 +236,12 @@ function operationRequest(name: string, supplied: unknown) {
 /** The actor comes from the verified request, never from a tool argument. These are
  * the same Central/RPC and HTTP-mapping operations used by the signed-in UI. */
 /** One operation through the shared HTTP mapping, as the signed-in UI calls it. */
-async function operationResponse(name: string, supplied: unknown, actor: Actor, services: McpServices, requestId: string, clientType: 'mcp' | 'api'): Promise<Response> {
+async function operationResponse(name: string, supplied: unknown, actor: Actor, services: McpServices, requestId: string, clientType: 'mcp' | 'api', known?: readonly string[]): Promise<Response> {
   let response: Response;
   try {
     const { request, segments: s, input } = operationRequest(name, supplied);
     const context = { requestId, clientType, idempotencyKey: input.idempotency_key as string | undefined };
-    if (isJourneyRoute(s)) response = await handleJourneyRequest(request, s, journeyContext(actor, services, clientType, name), requestId, context.idempotencyKey);
+    if (isJourneyRoute(s)) response = await handleJourneyRequest(request, s, journeyContext(actor, services, clientType, name, known), requestId, context.idempotencyKey);
     else if (isHomeRoute(s) || isOnboardingRoute(s) || isPromptMemoryRoute(s)) {
       if (isHomeRoute(s) && services.home) response = await handleHomeRequest(request, s, actor, services.home, requestId);
       else if (isOnboardingRoute(s) && services.onboarding) response = await handleOnboardingRequest(request, s, actor, services.onboarding, context);
@@ -344,9 +344,10 @@ function databaseCode(body: Record<string, unknown>): string | null {
 }
 
 /** Journey operations compose other operations through this same dispatcher, each with its own capability check. */
-export function journeyContext(actor: Actor, services: McpServices, clientType: 'mcp' | 'api' = 'mcp', toolName?: string): JourneyContext {
+export function journeyContext(actor: Actor, services: McpServices, clientType: 'mcp' | 'api' = 'mcp', toolName?: string, known?: readonly string[]): JourneyContext {
   let permitted: Promise<Set<string>> | undefined;
-  const capabilities = () => permitted ??= services.studio.getCapabilities(actor).then(current => new Set(current.capabilities));
+  // Cycle 15 (B1): the MCP request already read this account's capabilities (and checked the principal); reuse them.
+  const capabilities = () => permitted ??= known ? Promise.resolve(new Set(known)) : services.studio.getCapabilities(actor).then(current => new Set(current.capabilities));
   return {
     call: async <T,>(name: string, input: Record<string, unknown> = {}) => {
       const entry = entries.find(tool => tool.name === name);
@@ -451,8 +452,8 @@ export function refusalContacts(actor: Actor, services: McpServices): ContactLoo
 }
 
 export async function invokeMcpTool(name: string, supplied: unknown, actor: Actor, services: McpServices,
-  requestId: string = randomUUID(), clientType: 'mcp' | 'api' = 'mcp'): Promise<CallToolResult> {
-  let response = await operationResponse(name, supplied, actor, services, requestId, clientType);
+  requestId: string = randomUUID(), clientType: 'mcp' | 'api' = 'mcp', known?: readonly string[]): Promise<CallToolResult> {
+  let response = await operationResponse(name, supplied, actor, services, requestId, clientType, known);
   let structuredContent: Record<string, unknown>;
   let contractWarning: McpContractWarning | undefined;
   try {
@@ -480,6 +481,8 @@ export async function invokeMcpTool(name: string, supplied: unknown, actor: Acto
 
 export function createStudioMcpServer(actor: Actor, services: McpServices, authority: McpAuthority = {}) {
   const server = new Server({ name: 'everyone-presentation-studio', version: '0.1.0' }, { capabilities: { tools: {} } });
+  // Journey tools reuse the capabilities this request already read, when they belong to this same principal.
+  const knownCapabilities = authority.currentCapabilities?.principal_id === actor.principal_id ? authority.currentCapabilities.capabilities : undefined;
   async function currentCapabilities() {
     const current = authority.currentCapabilities ?? await services.studio.getCapabilities(actor);
     if (current.principal_id !== actor.principal_id || !Array.isArray(current.capabilities) || current.capabilities.some(value => typeof value !== 'string')) {
@@ -532,7 +535,7 @@ export function createStudioMcpServer(actor: Actor, services: McpServices, autho
         ? Object.fromEntries(Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => [key, canonical(item)])) : value;
       input.idempotency_key = 'auto-' + createHash('sha256').update(JSON.stringify([actor.principal_id, target.name, canonical(input), Math.floor(Date.now() / 600000)])).digest('hex').slice(0, 40);
     }
-    return invokeMcpTool(target.name, input, actor, services);
+    return invokeMcpTool(target.name, input, actor, services, undefined, 'mcp', knownCapabilities);
   }
   server.setRequestHandler('tools/list', async () => {
     const permitted = await currentCapabilities();
@@ -566,7 +569,7 @@ export function createStudioMcpServer(actor: Actor, services: McpServices, autho
       await reportFailure(request.params.name, structuredContent, response.status);
       return { content: [{ type: 'text', text: mcpErrorText(structuredContent) }], structuredContent, isError: true };
     }
-    const result = await invokeMcpTool(request.params.name, request.params.arguments ?? {}, actor, services);
+    const result = await invokeMcpTool(request.params.name, request.params.arguments ?? {}, actor, services, undefined, 'mcp', knownCapabilities);
     if (result.isError) await reportFailure(request.params.name, result.structuredContent);
     else if (result.structuredContent && typeof result.structuredContent === 'object' && !Array.isArray(result.structuredContent) && authority.onToolCompleted) {
       try { await authority.onToolCompleted({ operation: request.params.name, result: result.structuredContent as Record<string, unknown> }); }

@@ -1,7 +1,7 @@
 import { DomainError, parseReorderWorkspace, parseSpecSubmit, type Actor, type MutationContext, type ResizeSlots, type ReorderWorkspace,
   type RoleCreate, type RolePatch, type SlotPatch, type SpecPatch, type SpecSubmit } from '@eps/domain';
 import type { CentralSpecs, SpecsArchiveInput, SpecsListOptions } from '@eps/central';
-import { json, NO_STORE, readJson } from './http';
+import { json, LARGE_JSON_BYTES, NO_STORE, readJson } from './http';
 import { validateContract } from './validation';
 
 export type SpecsOperations = CentralSpecs;
@@ -49,7 +49,8 @@ export async function handleSpecsRequest(request: Request, segments: string[], a
     if (method === 'GET') return json(await specs.getSpecs(actor, segments[1]), context.requestId);
     if (method === 'PATCH') return json(await specs.updateSpecs(actor, segments[1], await body<SpecPatch>('SpecPatch'), context), context.requestId);
     if (method === 'POST') {
-      const input = parseSpecSubmit(await body<SpecSubmit>('SpecSubmit'));
+      // The breakdown text arrives JSON-escaped (cycle 15, A10): the larger bound keeps a 60 KB brief inside it.
+      const input = parseSpecSubmit(validateContract<SpecSubmit>('SpecSubmit', await readJson(request, LARGE_JSON_BYTES)));
       return json(await specs.submitSpecs(actor, segments[1], input, context), context.requestId, 202);
     }
   }

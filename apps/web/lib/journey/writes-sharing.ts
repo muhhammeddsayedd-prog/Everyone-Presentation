@@ -1,11 +1,11 @@
 import type { PresentationSeries } from '@eps/domain';
 import { laneSeries } from '../../components/workspace/lanes';
-import { invalid, LANE_NAME, laneId, listAll, parseLane, type JourneyContext, type Lane, type NextAction } from './context';
+import { invalid, LANE_NAME, laneId, listAll, mapLimit, parseLane, type JourneyContext, type Lane, type NextAction } from './context';
 import { failedWith, requireKey, stepKey } from './writes-common';
 
 interface Link { id: string; series_id: string; label: string | null; expires_at: string | null; revoked_at: string | null; row_version: number; held?: boolean }
 interface Preset { id: string; label: string; scope: string; archived: boolean }
-const DAY = 86_400_000;
+const DAY = 86_400_000; const HOUR = 3_600_000;
 
 /** The lane's shareable series: the existing one (external audience preferred, as the editor picks it), or a new one. */
 async function shareableSeries(ctx: JourneyContext, workspaceId: string, lane: Lane, key: string): Promise<PresentationSeries> {
@@ -36,9 +36,17 @@ export async function shareWithClient(ctx: JourneyContext, workspaceId: string, 
     // A missing series is created first (presentations.generate); that refusal happens before anything is written.
     await ctx.require?.(['list_presentation_series', 'create_review_link']);
     const series = await shareableSeries(ctx, workspaceId, lane, key);
-    const created = (await ctx.call<{ link: Link; url: string }>('create_review_link', { idempotency_key: stepKey(key, 'link', series.id), body: { series_id: series.id,
-      ...(typeof body.label === 'string' ? { label: body.label } : {}), expires_at: never ? null : new Date(Date.now() + days * DAY).toISOString(), ...(never ? { confirm_never: true } : {}),
-      download_enabled: body.downloads === true, feedback_visibility: body.feedback_visibility === 'shared' ? 'shared' : 'private' } })).data;
+    // Cycle 15 (N2): the database's replay check hashes the body, so the body must be the same on a retry. The default
+    // 30 days is left to the database (no expires_at); another span starts at the current hour, and a retry in the next
+    // hour tries the previous hour once.
+    const hour = Math.floor(Date.now() / HOUR) * HOUR;
+    const create = (from: number) => ctx.call<{ link: Link; url: string }>('create_review_link', { idempotency_key: stepKey(key, 'link', series.id), body: { series_id: series.id,
+      ...(typeof body.label === 'string' ? { label: body.label } : {}), ...(never ? { expires_at: null, confirm_never: true } : days === 30 ? {} : { expires_at: new Date(from + days * DAY).toISOString() }),
+      download_enabled: body.downloads === true, feedback_visibility: body.feedback_visibility === 'shared' ? 'shared' : 'private' } });
+    const created = (await create(hour).catch(error => {
+      if (!never && days !== 30 && failedWith(error, 'IDEMPOTENCY_KEY_REUSED')) return create(hour - HOUR);
+      throw error;
+    })).data;
     return { summary: `Live ${LANE_NAME[lane]} link ready${never ? ', never expires' : `, expires in ${days} days`}. Send it to the client.`, url: created.url,
       link: { id: created.link.id, series_id: series.id, label: created.link.label, expires_at: created.link.expires_at },
       next_actions: [{ tool: 'review_digest', arguments: { workspace_id: workspaceId, lane: laneId(lane) }, why: 'Read the client\'s likes, comments and availability later.' }] satisfies NextAction[] };
@@ -67,18 +75,21 @@ export async function invitePeople(ctx: JourneyContext, projectId: string, body:
   const never = body.access_never_expires === true;
   const days = body.access_days === undefined ? null : Number(body.access_days);
   if (!never && (days === null || !Number.isInteger(days) || days < 1 || days > 1825)) invalid('Give access_days (1 to 1825) or access_never_expires: true.');
-  const accessEnd = never ? null : new Date(Date.now() + days! * DAY).toISOString();
-  const results: { email: string; status: string; invite_url?: string | null; invitation_id?: string | null; detail?: string }[] = [];
-  for (const email of emails) {
+  // Cycle 15 (N2): the access end starts at the current hour, so a retry sends the same body (the replay check hashes it).
+  const hour = Math.floor(Date.now() / HOUR) * HOUR;
+  const accessEnd = (from: number) => never ? null : new Date(from + days! * DAY).toISOString();
+  // Cycle 15 (A11): up to 4 invitations at a time, each with its own key; the answer keeps the order given.
+  const results: { email: string; status: string; invite_url?: string | null; invitation_id?: string | null; detail?: string }[] = await mapLimit(emails, 4, async email => {
     try {
       // The single-use invite link is returned only here (the app sends no email): hand it back so it can be passed on.
-      const created = (await ctx.call<{ invitation?: { id?: string }; invite_url?: string }>('invite_to_project', { project_id: projectId, idempotency_key: stepKey(key, 'invite', email),
-        body: { email, role, access_expires_at: accessEnd, ...(typeof body.message === 'string' ? { message: body.message } : {}) } })).data;
-      results.push({ email, status: 'invited', invite_url: created?.invite_url ?? null, invitation_id: created?.invitation?.id ?? null });
+      const send = (from: number) => ctx.call<{ invitation?: { id?: string }; invite_url?: string }>('invite_to_project', { project_id: projectId, idempotency_key: stepKey(key, 'invite', email),
+        body: { email, role, access_expires_at: accessEnd(from), ...(typeof body.message === 'string' ? { message: body.message } : {}) } });
+      const created = (await send(hour).catch(error => { if (!never && failedWith(error, 'IDEMPOTENCY_KEY_REUSED')) return send(hour - HOUR); throw error; })).data;
+      return { email, status: 'invited', invite_url: created?.invite_url ?? null, invitation_id: created?.invitation?.id ?? null };
     } catch (error) {
-      results.push({ email, status: 'not_invited', detail: error instanceof Error ? error.message : 'Unknown error' });
+      return { email, status: 'not_invited', detail: error instanceof Error ? error.message : 'Unknown error' };
     }
-  }
+  });
   const invited = results.filter(row => row.status === 'invited').length;
   return { summary: `${invited} of ${emails.length} invited as ${String(role)}${never ? ', access never ends' : `, access for ${days} days`}. No email is sent: give each person their own invite_url (single use, valid for 14 days; it is not shown again).`,
     results, next_actions: [] as NextAction[] };

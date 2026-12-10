@@ -161,6 +161,34 @@ test('share_with_client creates the lane series with an external audience when n
   await assert.rejects(shareWithClient(ctx, W, { lane: 'selection', expires_in_days: 400 }, KEY), { code: 'VALIDATION_FAILED' });
 });
 
+// Cycle 15 (N2): the database replays a link or an invitation only for the same body. A retry in the same hour, or in
+// the next hour, must send what the first call sent, so the time-based expiry does not refuse the replay.
+test('share_with_client and invite_people send the same body when retried later (the replay check hashes it)', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-10T10:05:00Z') });
+  const seen = new Map<string, string>();
+  const replay = (body: unknown, key: string, answer: unknown) => {
+    const text = JSON.stringify(body); const first = seen.get(key);
+    if (first !== undefined && first !== text) throw new DomainError('IDEMPOTENCY_KEY_REUSED', 'Different request for this key.', 409);
+    seen.set(key, text); return answer;
+  };
+  const handlers: Record<string, Handler> = {
+    list_presentation_series: () => [{ id: 'ext', output_type: 'selection', archived: false, audience_snapshot: { scope: 'external' }, template_version: '1.4.6' }],
+    create_review_link: input => replay(input.body, input.idempotency_key as string, { link: { id: 'l1', label: null, expires_at: null }, url: 'https://studio.example/r/abc', token: 't' }),
+    invite_to_project: input => replay(input.body, input.idempotency_key as string, { invite_url: 'https://studio.example/i/x' }) };
+  const { ctx, calls } = fake(handlers);
+  await shareWithClient(ctx, W, { lane: 'selection' }, KEY);
+  assert.equal('expires_at' in (calls.find(row => row.name === 'create_review_link')!.input.body as object), false, 'the default 30 days is left to the database');
+  await shareWithClient(ctx, W, { lane: 'selection', expires_in_days: 7 }, 'share-seven-days-key-0001');
+  await invitePeople(ctx, 'p1', { emails: ['a@everyone.film'], role: 'viewer', access_days: 14 }, 'invite-key-000000000001');
+  t.mock.timers.setTime(Date.parse('2026-12-10T10:50:00Z'));
+  await shareWithClient(ctx, W, { lane: 'selection', expires_in_days: 7 }, 'share-seven-days-key-0001');
+  t.mock.timers.setTime(Date.parse('2026-12-10T11:20:00Z'));
+  const again = await shareWithClient(ctx, W, { lane: 'selection', expires_in_days: 7 }, 'share-seven-days-key-0001');
+  assert.equal(again.url, 'https://studio.example/r/abc');
+  const invited = await invitePeople(ctx, 'p1', { emails: ['a@everyone.film'], role: 'viewer', access_days: 14 }, 'invite-key-000000000001');
+  assert.equal(invited.results[0].status, 'invited');
+});
+
 test('invite_people reports each address; reply_to_client sends a reply, a staff pick and an availability answer', async () => {
   const invite = fake({ invite_to_project: input => { if ((input.body as { email: string }).email === 'bad@x.io') throw new DomainError('VALIDATION_FAILED', 'Enter a valid email address.', 400); return {}; } });
   const invited = await invitePeople(invite.ctx, 'p1', { emails: ['A@everyone.film', 'bad@x.io', 'a@everyone.film'], role: 'editor', access_never_expires: true }, KEY);
@@ -216,4 +244,21 @@ test('organise_slides deletes slides like the editor: preview, ask about a role 
   const restoring = fake(handlers);
   await organiseSlides(restoring.ctx, W, { restore_role_ids: ['r1', 'r2'] }, 'journey-key-restore-0123');
   assert.deepEqual(restoring.calls.filter(row => row.name === 'undo_casting_retirement').map(row => row.input.event_id), ['e-r2', 'e-r1']);
+});
+
+// Cycle 15 (A11): adjust_roles reads the roles once; a role is read again only when an earlier change in the same call
+// touched it (its row_version moved on), and a headcount change reuses the slots it read for the preview.
+test('adjust_roles reads the roles once and again only for a role it already changed', async () => {
+  let version = 1;
+  const roleRow = (id: string) => ({ id, name: id, headcount: 2, archived: false, row_version: id === 'r1' ? version : 1, clarifications: [], requirements: null });
+  const { ctx, names, calls } = fake({
+    list_roles: () => [roleRow('r1'), roleRow('r2'), roleRow('r3')],
+    list_slots: () => [{ id: 's1', label: '1', archived: false }, { id: 's2', label: '2', archived: false }],
+    update_role: input => { if (input.role_id === 'r1') version++; return {}; }, resize_role_slots: () => ({}) });
+  await adjustRoles(ctx, W, { changes: [{ action: 'update', role_id: 'r1', name: 'Mother' }, { action: 'update', role_id: 'r2', name: 'Son' },
+    { action: 'set_headcount', role_id: 'r3', headcount: 3 }, { action: 'update', role_id: 'r1', presentation_note: 'Warm' }] }, KEY);
+  assert.equal(names().filter(name => name === 'list_roles').length, 2, 'once up front, once more for r1 changed twice');
+  assert.equal(names().filter(name => name === 'list_slots').length, 1, 'the headcount change reuses its preview read');
+  const updates = calls.filter(row => row.name === 'update_role').map(row => (row.input.body as { row_version: number }).row_version);
+  assert.deepEqual(updates, [1, 1, 2], 'the second change to r1 uses its new row_version');
 });

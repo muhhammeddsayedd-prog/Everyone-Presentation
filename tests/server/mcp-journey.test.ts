@@ -100,6 +100,22 @@ test('a journey write refuses up front when a step needs access the account lack
   } finally { await close(); }
 });
 
+// Cycle 15 (B1): a journey tool reuses the capabilities the MCP request already read instead of reading them again.
+test('a journey tool reuses the request capabilities: no second capability read per call', async () => {
+  const { studio: s } = studio();
+  let reads = 0;
+  const counted = { ...s, async getCapabilities(a: { principal_id: string }) { reads++; return s.getCapabilities(a); } };
+  const current = await s.getCapabilities(actor);
+  const server = createStudioMcpServer(actor, { studio: counted } as unknown as McpServices, { toolset: 'default', currentCapabilities: current });
+  const client = new Client({ name: 'eps-journey-caps', version: '1.0.0' });
+  const [a, b] = InMemoryTransport.createLinkedPair(); await server.connect(b); await client.connect(a);
+  try {
+    const result = await client.callTool({ name: 'find_project', arguments: { q: 'Juice' } });
+    assert.notEqual(result.isError, true);
+    assert.equal(reads, 0, 'the journey context used the capabilities the request already had');
+  } finally { await client.close(); await server.close(); }
+});
+
 test('journey results go out as summary text plus an image block; the JSON keeps image metadata without the bytes', () => {
   const shaped = journeyContent({ request_id: 'r', data: { summary: 'Shortlist: 2 shown.', legend: [], image: { mime_type: 'image/jpeg', base64: 'AAAA', width: 10, height: 10, bytes: 3, caption: 'Shortlist' } } });
   assert.equal(shaped.content[0].type, 'text');

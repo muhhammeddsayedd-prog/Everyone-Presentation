@@ -83,15 +83,16 @@ export function hasCastFilters(filters: Record<string, unknown> | null | undefin
     : value === true);
 }
 
-async function pictureOf(ctx: JourneyContext, candidateId: string, pool?: PoolRow, framing: Framing = null): Promise<Picture | null> {
+/** `known` carries photos and media the caller already read (cycle 15, N4), so they are not read twice. */
+async function pictureOf(ctx: JourneyContext, candidateId: string, pool?: PoolRow, framing: Framing = null, known?: { photos: Photo[] | null; media: Media[] | null }): Promise<Picture | null> {
   if (pool?.portrait_asset_id && pool.portrait_source && pool.media_selection_state !== 'intentionally_empty') {
     const framed = pictureFraming(pool, framing);
     return { kind: pool.portrait_source, asset_id: pool.portrait_asset_id, crop: framed.crop, framing: framed.framing, framing_note: framed.framing_note };
   }
-  const photos = await optional(listUnpaged<Photo>(ctx.call, 'list_candidate_photos', { candidate_id: candidateId }, 20));
+  const photos = known ? known.photos : await optional(listUnpaged<Photo>(ctx.call, 'list_candidate_photos', { candidate_id: candidateId }, 20));
   const photo = photos?.find(row => row.cover) ?? photos?.[0];
   if (photo) return { kind: 'photo', asset_id: photo.thumb_asset_id || photo.asset_id };
-  const media = await optional(listAll<Media>(ctx.call, 'get_candidate_media', { candidate_id: candidateId }, 10));
+  const media = known ? known.media : await optional(listAll<Media>(ctx.call, 'get_candidate_media', { candidate_id: candidateId }, 10));
   const frame = media?.flatMap(row => row.available_frames)[0];
   return frame ? { kind: 'frame', asset_id: frame.asset_id } : null;
 }
@@ -103,9 +104,6 @@ async function bytesOf(ctx: JourneyContext, picture: Picture | null): Promise<Ui
 
 /** A person's profile with their current picture as an image, plus the frames and photos that could be chosen. */
 export async function viewPerson(ctx: JourneyContext, input: { candidate_id: string; workspace_id?: string }) {
-  // Package J: opening a person starts (once per tape) the background search for good frames, as opening the profile does.
-  // A side effect only: any failure here leaves view_person exactly as it was.
-  const autoFrames: Promise<AutoFramesResult | null> = Promise.resolve().then(() => ctx.call<AutoFramesResult>('request_auto_frames', { candidate_id: input.candidate_id })).then(result => result.data, () => null);
   const [candidate, profile, photos, media, pool] = await Promise.all([
     ctx.call<Candidate>('get_candidate', { candidate_id: input.candidate_id }).then(result => result.data),
     optional(ctx.call<{ fields: { key: string; effective: { value: unknown; source: string } | null }[] }>('get_candidate_profile', { candidate_id: input.candidate_id }).then(result => result.data)),
@@ -114,7 +112,13 @@ export async function viewPerson(ctx: JourneyContext, input: { candidate_id: str
     input.workspace_id ? optional(listAll<PoolRow>(ctx.call, 'list_workspace_candidates', { workspace_id: input.workspace_id }, 1000)) : Promise.resolve(null),
   ]);
   const poolRow = pool?.find(row => row.candidate_id === input.candidate_id);
-  const picture = await pictureOf(ctx, input.candidate_id, poolRow, await framingFor(ctx, input.workspace_id, [poolRow]));
+  // Package J: opening a person starts (once per tape) the background search for good frames. Cycle 15 (owner, A7): only
+  // for someone in this project whose tapes have no frames yet, so reading people does not fill the queue the
+  // interactive jobs wait in. A side effect only: any failure here leaves view_person exactly as it was.
+  const wantsFrames = Boolean(poolRow) && (media ?? []).some(row => !row.available_frames.length);
+  const autoFrames: Promise<AutoFramesResult | null> = wantsFrames
+    ? ctx.call<AutoFramesResult>('request_auto_frames', { candidate_id: input.candidate_id }).then(result => result.data, () => null) : Promise.resolve(null);
+  const picture = await pictureOf(ctx, input.candidate_id, poolRow, await framingFor(ctx, input.workspace_id, [poolRow]), { photos: photos ?? null, media: media ?? null });
   const bytes = await bytesOf(ctx, picture);
   const image: EncodedImage | null = bytes ? await fitImage(bytes).catch(() => null) : null;
   // Only provided values; each with where it came from (staff, video, slate, appearance, archive).
@@ -177,7 +181,9 @@ export async function contactSheet(ctx: JourneyContext, input: { workspace_id?: 
     const chosenRoles = roles.filter(role => !role.archived && (!input.role_id || role.id === input.role_id));
     if (input.role_id && !chosenRoles.length) invalid('That role is not in this workspace.');
     const slots = new Map<string, { slot: Slot; role: Role }>();
-    for (const role of chosenRoles) for (const slot of await listAll<Slot>(ctx.call, 'list_slots', { role_id: role.id })) if (!slot.archived) slots.set(slot.id, { slot, role });
+    // Cycle 15 (B3): the roles' slots are read together (4 at a time), not one role after another.
+    const slotLists = await mapLimit(chosenRoles, 4, role => listAll<Slot>(ctx.call, 'list_slots', { role_id: role.id }));
+    chosenRoles.forEach((role, index) => { for (const slot of slotLists[index]) if (!slot.archived) slots.set(slot.id, { slot, role }); });
     const rows = assignments.filter(row => slots.has(row.slot_id));
     total = rows.length;
     const framing = await framingFor(ctx, input.workspace_id, rows.slice(0, 16).map(row => pool.find(item => item.id === row.workspace_candidate_id)));
