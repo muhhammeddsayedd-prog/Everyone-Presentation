@@ -177,9 +177,12 @@ Clients cache tool input schemas until they reconnect. Journey tools omit `outpu
 - Document `cast_slot` / `set_notes` / batch `set_picture` / multi-role find_people; write the fast path (§6) into `claude-skills/everyone-studio/SKILL.md`, the casting, export and sharing skills, and `PROJECT_INSTRUCTIONS.md`.
 - Rebuild: `python tools/build_claude_skills_reference.py` → `node tools/check-claude-skills.mjs` → `python tools/package_claude_skills.py`.
 
-### Not proposed
-- n8n bypass: against the AGENTS.md invariant; owner decision only (Q2).
-- n8n change in any WP.
+### WP9: Skip the routing-only n8n hop (S–M) · worker release · approved by the owner 2026-12-10
+- The worker routes stages straight from the outbox when `N8N_ROUTING=direct`; `n8n_required` stays the default until the switch is flipped.
+- The routing result has the same shape as the n8n Set node output (`n8n/eps-wf0*.json`), so the stage contracts don't change.
+- Keep the dispatch claim and finish calls, so the outbox stays recoverable.
+- **Measure first:** per-stage n8n time from `job_stage_attempts` against the stage duration. This is only worth doing if it saves time.
+- **Tests:** a router unit test (direct vs n8n give the same envelope) in `tests/worker/`.
 
 ## 6. Fast-path flow after WP1–WP2 (6 roles × 5 people)
 
@@ -220,7 +223,9 @@ Clients cache tool input schemas until they reconnect. Journey tools omit `outpu
 - **Worker lane split:** a misclassified kind could starve. The `any` loop still takes everything.
 - Each release follows the existing recipes (web deploy recipe; worker: wave1 handoff §Worker release).
 
-## 9. Open questions (with my recommendation)
+## 9. Open questions: answered by the owner 2026-12-10
+
+Every recommendation below was accepted. Q2 was answered **yes**: the n8n bypass is approved where it saves time at full quality (WP9 below). Recorded in `tracking/DECISIONS.md`.
 
 1. **Order of work:** WP0 → WP1 → WP2 → WP8 (fast path visible sooner) → WP3 → WP4 → WP5 → WP6 → WP7? *Recommend yes.*
 2. **n8n bypass** for routing-only stages? *Recommend no* (invariant). Revisit only if the stage overhead measured after WP4–5 is still above 10% of job time.

@@ -664,3 +664,19 @@ Owner spec pasted 2026-12-05 (after the post-build audit); plan approved the sam
 - Journey fixes keep behaviour inside existing operations (no migrations). Demoting a Main goes through set_slot_main(null); Final refuses Option; export packaging keys include draft_revision; project_status exposes slots and live_links_readable.
 - Permanent database refusals get their own codes and are not retryable; schema failures expose field paths and rules (never values) in details.fields.
 - Deferred to owner/product decisions: one-time upload page and candidate photos (migration), idempotency keys on staff pick/availability/hold (migration), share_with_client downloads default versus D-028, capability prechecks on journey tools, merging the three bad-input codes.
+
+## 2026-12-10 Cycle 15 — MCP speed plan (owner decisions)
+Plan: `docs/MCP_SPEED_PLAN.md`. The owner answered the 12 open questions in §9:
+- Order of work: WP0 → WP1 → WP2 → WP8 → WP3 → WP4 → WP5 → WP6 → WP7.
+- **n8n bypass approved.** The routing-only n8n round trip per stage may be skipped when that saves time and full quality is kept. This narrows the AGENTS.md "existing n8n Cloud for orchestration" invariant for those stages only. The job/outbox database stays the source of recoverability, and n8n stays available as a fallback switch.
+- Export defaults to the most advanced lane that has people (Final > Shortlist > Selection). `share_with_client` requires `lane`.
+- Brief reading: measure `maxOutputTokens`, the timeout and the model on 5 real briefs before tuning anything.
+- Search: a stored normalised search text column first; no pg_trgm for now.
+- Worker: 2 loops, one of them reserved for interactive jobs. No third VM.
+- PowerPoint builds are cached in memory per instance.
+- PDF images are scaled down to 2× their print size, after the owner compares a reference deck side by side.
+- Keep the integrity check that re-downloads an upload. Skip only the second download within the same process.
+- Frame thumbnails: a new asset purpose (migration), low priority.
+- The timing harness may create a synthetic project on staging, labelled "zz-perf" and archived afterwards.
+- `view_person` starts auto frames only for people in the project who have no frames yet.
+Deploys, live migrations, worker releases and skills republishing still each need the owner's go-ahead at release time.
