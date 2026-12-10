@@ -30,11 +30,16 @@ Follow the core rules of the `everyone-studio` skill:
 
 ```
 start_presentation { body: { name: "<project>" | project_id, lane?, brief_text }, idempotency_key: "start-<project>-<time>" }
-→ job_id → wait_for_job { job_id } (repeat while running)
-→ project_status { project_id }
+→ job_id → wait_for_job { job_id } (waits up to 120 s; repeat while running, usually once or twice)
 ```
 
-When reading succeeds, present the roles as a short table: role, headcount, the key requirements, and the open questions. Mark missing values as "Not provided". Never fill them from your own assumptions.
+When reading succeeds, `outcome` already holds what casting needs:
+- `workspace_id`;
+- `roles[{role_id, name, headcount, slot_ids, open_questions, cast_filters_set}]`.
+
+So you don't need `project_status` just for the ids. Call it (or `read_operation list_roles`) only when you need the requirements text or the questions themselves.
+
+Present the roles as a short table: role, headcount, the key requirements, and the open questions. Mark missing values as "Not provided". Never fill them from your own assumptions. `cast_filters_set: false` means `find_people` will list everyone for that role; say so.
 
 If the job fails with `EXTRACTION_REFUSED` or similar, say so, and offer to add the roles by hand with the person.
 
@@ -65,6 +70,8 @@ Rules:
 ## 5. Hand over
 
 End with a status line: roles, slots per role, any open questions left, and the next step (usually "find cast", see `everyone-studio-casting`).
+
+When the person wants the whole presentation built, go straight on with the fast path in the `everyone-studio` skill: `wait_for_job`'s `next_actions` already suggests `find_people` with `role_ids` for every role (up to 6 per call).
 
 ## Pitfalls
 

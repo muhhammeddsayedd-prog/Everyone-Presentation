@@ -28,6 +28,7 @@
 ### Toolsets
 
 - **default** (what claude.ai sees): 22 tools, about 24 KB. That is 19 journey tools plus `find_operations`, `read_operation` and `run_operation`.
+  - *Cycle 15 update:* the default toolset is now 26 tools: 23 journey tools (adding `cast_slot`, `set_notes`, `archive_project` and `label_project`) plus the 3 escape-hatch tools. The catalog has 192 tools (169 operations + 23 journey).
 - **full** (header `X-EPS-Toolset: full`, or `MCP_DEFAULT_TOOLSET=full`): 173 tools.
 - Every tool can be called by name in either toolset.
 - Contracts:

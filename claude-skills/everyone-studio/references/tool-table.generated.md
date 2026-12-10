@@ -20,7 +20,7 @@
 | `reply_to_client` | changes | workspaces.write | `series_id`, `idempotency_key`, `body.assignment_id` |
 | `review_digest` | reads | workspaces.read | `workspace_id` |
 | `set_notes` | changes | workspaces.write | `workspace_id`, `idempotency_key`, `body.notes` |
-| `set_picture` | changes | workspaces.write AND cast.read | `workspace_id`, `idempotency_key`, `body.candidate_id` |
+| `set_picture` | changes | workspaces.write AND cast.read | `workspace_id`, `idempotency_key` |
 | `share_with_client` | changes | review_links.manage | `workspace_id`, `idempotency_key` |
 | `start_presentation` | changes | workspaces.write | `idempotency_key` |
 | `view_person` | reads | cast.read | `candidate_id` |

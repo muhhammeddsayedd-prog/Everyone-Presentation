@@ -27,6 +27,21 @@ The template prints one slide per slot (in Final: Mains and Backups side by side
    - Framing is automatic (consistent face size and eye line) unless you pass `crop`.
 4. Confirm with `view_person { candidate_id, workspace_id }`, which shows the chosen picture.
 
+**Pictures for many people: one call.** Once the pictures are chosen, pin them together instead of one `set_picture` per person:
+
+```
+set_picture { workspace_id, body: { pictures: [
+  { candidate_id, photo_id },
+  { candidate_id, candidate_media_id, timestamp_ms, crop: "auto" },
+  ...up to 30
+] }, idempotency_key }
+```
+
+- Each person is answered on their own row in `results` (`status`, `summary`, `job_id`). The overall `status` is `pinned` (all set), `pending` (some still wait for a frame) or `partial` (some were not set).
+- After `pending`, `wait_for_job` the `job_id`, then send the **same `pictures` with the same key**. The people already done replay; only the rest are worked on.
+- Report every row that is not `pinned` by name and reason.
+- Every person must already be in the presentation. To check pictures afterwards, use `project_status` (`cast[].picture_chosen`) or `contact_sheet { workspace_id, lane }`.
+
 **If someone has no usable picture, say so.** Never use another person's picture, a generated image, or a placeholder unless the person explicitly accepts one. "Pull frames for everyone" means: for each person, look at their contact sheet, pick a frame, and list the people with no usable frame.
 
 ## Hide, show and order

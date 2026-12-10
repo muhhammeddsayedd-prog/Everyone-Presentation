@@ -21,7 +21,8 @@ You act **as the signed-in person**, with exactly their permissions and never mo
 
 1. `find_project` with the name or client the person used. If several match, list them and ask; never pick by guess.
 2. `project_status` with that `project_id`. It returns:
-   - roles with their **slots** (`slot_id`, `label`, `open`, `main_assignment_id`) and open questions;
+   - roles with their **slots** (`slot_id`, `label`, `open`, `main_assignment_ids`) and open questions;
+   - who is on each slot (`cast`: `assignment_id`, `candidate_id`, `workspace_candidate_id`, `lane`, `position`, `picture_chosen`). Add `roster: "names"` for their names, or `roster: "none"` to leave it out;
    - people per lane, live client links with feedback counts, and running jobs;
    - `next_actions`.
 3. Then use the task skill:
@@ -35,6 +36,22 @@ You act **as the signed-in person**, with exactly their permissions and never mo
 | send a client link, read or answer feedback, invite colleagues | `everyone-studio-sharing` |
 | bring in a breakdown, tape, logo or file from a link | `everyone-studio-files` |
 | anything the default tools don't cover | `everyone-studio-operations` |
+
+## Fastest way to a finished presentation
+
+For "build the presentation from this brief", about 10–12 calls are enough. Batch every step; don't loop one person or one role at a time.
+
+1. `find_project`. If it has roles already, use `project_status` instead of starting again.
+2. `start_presentation` with `brief_text`. It answers a `job_id`.
+3. `wait_for_job { job_id }`, once or twice (it waits up to 120 s per call). When done, `outcome.roles` lists each role's `role_id`, `name`, `headcount`, `slot_ids`, `open_questions` and whether cast filters are set (`cast_filters_set: true | false`), plus `workspace_id`. You don't need `project_status` for the ids. Show the person the roles and open questions before casting.
+4. `find_people { workspace_id, role_ids: [...≤6] }`: every role in one call, each with its own fit. A person with `in_project: true` is already in this presentation.
+5. Optional: one `contact_sheet { candidate_ids: [...≤16] }` to compare faces.
+6. The person chooses. Then one `cast_people` with every move for every role (up to 30), each with a `slot_id` from step 3.
+7. Pictures, if the person wants specific ones: one `set_picture { body: { pictures: [...≤30] } }`. The photo and frame ids come from `contact_sheet { candidate_id }` or `view_person`.
+8. One `export` call. It waits up to about 140 s, so it is usually `ready` at once.
+9. `share_with_client` with `action: "create"` and a `lane`, only after the person says yes to the link details.
+
+The safety rules below still apply at every step: the person picks the cast, outward-facing steps need a yes, and nothing is invented to fill a gap.
 
 ## Lanes: Selection ⊇ Shortlist ⊇ Final
 
@@ -56,13 +73,17 @@ Lane titles are "Cast Selection", "Cast Shortlist" and "Final Cast". Saved versi
   - Never reuse a key for different input; that fails with `IDEMPOTENCY_KEY_REUSED`.
 - **Two-step confirmations:** `adjust_roles` (`needs_confirmation` + `confirm_token`), and `add_person` / `cast_people` (`needs_confirmation` when someone doesn't fit the role). Show the preview, ask, then send exactly what `next_actions` suggests (same key, plus `confirm_token` or `override_requirements: true`).
 - **`next_actions`:** every journey result suggests ready-to-send next calls with a `why`. Prefer them, but fill in what the `why` asks for: your words, a key, the person's choice.
-- **Long work** (reading a brief, scanning a tape, extracting frames, rendering) returns a `job_id`. Follow it with `wait_for_job`, which waits up to 45 s per call. Call it again while it is still running. Never loop with `wait_seconds: 0`, and never re-submit the work.
+- **Long work** (reading a brief, scanning a tape, extracting frames, rendering) returns a `job_id`. Follow it with `wait_for_job`, which waits 90 s by default and up to 120 s per call. Call it again while it is still running. Never loop with `wait_seconds: 0`, and never re-submit the work.
 - **`row_version`:** atomic changes through `run_operation` need the `row_version` you just read. On `STALE_RESOURCE_VERSION`, read again, re-check the change still makes sense, and resend with the fresh version.
 - **Pictures:** `view_person`, `contact_sheet` and `check_export` return real images. Look at them when the choice is visual, and describe what you see without guessing identity traits.
 
 ## Limits worth knowing
 
-- About 300 connector calls per minute per person, so batch work. `cast_people` takes up to 30 moves, `adjust_roles` 20 changes, `invite_people` 20 emails.
+- About 300 connector calls per minute per person, so batch work:
+  - `find_people` takes up to 6 roles (`role_ids`) and up to 50 people per page;
+  - `cast_people` takes up to 30 moves, and `cast_slot` up to 50 people for one slot or role;
+  - `set_picture` takes up to 30 people (`pictures`), and `set_notes` up to 200 notes;
+  - `adjust_roles` takes 20 changes, and `invite_people` 20 emails.
 - Lists inside journey tools stop at a few hundred rows. Pass `role_id` or `lane` to narrow them.
 - **Chat attachments cannot reach the Studio.** For a breakdown, read the attached file yourself and paste its text into `start_presentation` `brief_text`. For any other file, use `bring_in_file` with a shared link.
 - **Download links** from `export` open only for people signed in to Studio. Clients get a live link from `share_with_client`.
@@ -79,7 +100,7 @@ Read `error.code`, `error.message` and `error.details`. `details.fields` lists t
 
 ## References in this skill
 
-- [references/tools.md](references/tools.md): all 22 default tools, their inputs, what they return, and pitfalls.
+- [references/tools.md](references/tools.md): all 26 default tools, their inputs, what they return, and pitfalls.
 - [references/tool-table.generated.md](references/tool-table.generated.md): generated table of required arguments and permissions.
 - [references/errors.md](references/errors.md): error codes and what to do.
 - [references/glossary.md](references/glossary.md): the Studio's words, statuses and permissions.

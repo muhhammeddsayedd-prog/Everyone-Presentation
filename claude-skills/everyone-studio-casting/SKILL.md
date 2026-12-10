@@ -14,26 +14,31 @@ Follow the core rules of the `everyone-studio` skill:
 
 ## Get your bearings
 
-Run `project_status { project_id }`. You need:
+Right after a brief reading, `wait_for_job`'s `outcome` already has `workspace_id` and each role's `role_id` and `slot_ids`. Otherwise run `project_status { project_id }`. You need:
 - `workspace.id`;
-- each role's `slots` (`slot_id`, `label`, `open`, `main_assignment_id`);
+- each role's `slots` (`slot_id`, `label`, `open`, `main_assignment_ids`);
+- who is on each slot (`cast`, with `assignment_id` and `lane`); add `roster: "names"` when you need their names;
 - the lane counts.
 
-Use slot IDs from here whenever a role has more than one slot.
+Use slot IDs whenever a role has more than one slot.
 
 ## Suggest people for a role
 
-1. `find_people { workspace_id, role_id, limit }`. By default it shows only people who fit the role's cast filters.
+1. `find_people { workspace_id, role_id, limit }`, or for several roles at once `find_people { workspace_id, role_ids: [...≤6] }`. By default it shows only people who fit each role's cast filters.
+   - With `role_ids` the answer is `roles[{role_id, role, people, next_cursor, hidden_count, filters_set}]`, 8 people per role unless you set `limit` (up to 50).
    - `role_fit.missing` means the requirement isn't met.
    - `role_fit.unknown` means the profile lacks the value. Say "unknown", not "fits".
-   - Use `q` for a name or text, and `fits_role: false` to see everyone (say that it widens the search).
-2. Compare faces with `contact_sheet { candidate_ids: [...≤16] }`. Look at the image, and refer to people by the number and name in the legend.
+   - `hidden_count` people matched but not the role's filters. `fits_role: false` shows them (say that it widens the search).
+   - Narrow with `q` (name or text), `age_or_range`, `exact_age_only`, `gender`, `language`, `skill`, `city` or `review_status: "reviewed" | "unreviewed"`. Use only requirements the person or the brief gave.
+   - For more, send `next_cursor` as `cursor` with the same search and one `role_id`.
+   - `in_project: true` means the person is already in this presentation; use their `workspace_candidate_id` in moves if you like.
+2. Compare faces with one `contact_sheet { candidate_ids: [...≤16] }`. Look at the image, and refer to people by the number and name in the legend.
 3. For a shortlist of suggestions, give each person a one-line reason drawn **only from their returned facts** (age, city, languages, skills, tapes, reviewed). Don't add anyone until the person chooses.
 4. Open one person in full with `view_person { candidate_id, workspace_id }`: facts with sources, tapes, frames and the current picture.
 
 ## Place people: cast_people
 
-Send one batch of up to 30 moves:
+Send one batch of up to 30 moves. One call can cover every role; don't send one call per role or per person:
 
 ```
 cast_people { workspace_id, body: { moves: [
@@ -53,14 +58,27 @@ How it behaves:
 - **Main and Backup exist only in Final.** Giving `position: "main"` or `"backup"` puts the person in Final.
   - A slide can have several Mains. Making someone Main never moves anyone else to Backup.
   - Outside Final nobody is shown or printed as Main or Backup.
-- **Once per slide:** a person is on a slide at most once, but can be on many slides. A move for someone already on that slide updates their lanes; the result says `already_on_slide: true`.
-- **Add only:** when the person asks to add people (not to change lanes), send `body.add_only: true`. Then anyone already on that slide is left exactly as they are (status `already_on_slide`), a `role_id` picks a slide of the role they are not on yet, and a slide that cannot be saved comes back as `failed` on its own moves while the rest are placed. Removals go in a separate call. The Studio's Add to role popup works this way.
+- **Once per slide:** a person is on a slide at most once, but can be on many slides. A move for someone already on that slide updates their lanes.
+- **Add only:** when the person asks to add people (not to change lanes), send `body.add_only: true`. Then anyone already on that slide is left exactly as they are (status `already_on_slide`). With only a `role_id`, someone already on any slide of that role is also reported `already_on_slide`; send their `slot_id` to put them on another slide of the same role. A slide that cannot be saved comes back as `failed` on its own moves while the rest are placed. Removals go in a separate call. The Studio's Add to role popup works this way.
+- **Retries:** after a timeout, resend the same call with the same key. Slides already saved are not written twice.
 - **Slots:** with only `role_id`, the person goes to their existing slot, else a slot without a Main (for main), else an empty slot. Use `slot_id` when it matters, for example "Waiter 2".
 - **Doesn't fit:** that move returns `needs_confirmation`; the others still apply. Tell the person which requirement isn't met (the message names it). Only after a yes, resend that move with `override_requirements: true` and a new key.
 - **Removing** a casting choice (`remove: true, assignment_id`) takes that person out of the slot. Ask first. Get `assignment_id` from `contact_sheet { workspace_id, lane }` or `review_digest`.
 - The result has one entry per move, plus the new lane counts. Confirm what changed in one or two lines.
 
 To check the result visually, use `contact_sheet { workspace_id, lane: "picked" }`, or pass `role_id` for one role.
+
+## A whole slot at once: cast_slot
+
+For many people in one slot or role, or when slide notes go with the casting, use `cast_slot { workspace_id, body: { slot_id | role_id, people: [...≤50], lane? }, idempotency_key }`.
+
+- Each person: `candidate_id` or `workspace_candidate_id`, and any of `position`, `lane`, `sort_order`, `presentation_notes`, `internal_notes`.
+- It is one transaction: everything applies or nothing does. If someone doesn't fit, nothing changes and it answers `needs_confirmation` naming them.
+- `replace: true` takes out everyone in the slot you did not list. Ask first.
+
+## Notes for many people: set_notes
+
+`set_notes { workspace_id, body: { notes: [{ assignment_id, presentation_notes?, internal_notes? }, ...≤200] }, idempotency_key }` saves slide notes and team notes in one call. `assignment_id` comes from `project_status` (`cast`), `cast_people` or `cast_slot`. `null` clears a note. Show slide wording to the person before saving it; internal notes are never shown to the client.
 
 ## Add someone who isn't in the library
 

@@ -15,7 +15,9 @@ Follow the core rules of the `everyone-studio` skill. Everything here reaches pe
    ```
    share_with_client { workspace_id, body: { action: "create", lane, label, expires_in_days?: 30, downloads?: false, feedback_visibility?: "private" }, idempotency_key }
    ```
+   - `lane` is required when creating a link (`pool`, `picked` or `final`).
    - The `url` is shown **only now**. Give it to the person straight away; it cannot be read back later, only rotated.
+   - After a timeout, resend the identical call with the same key. That is safe: it does not make a second link.
    - `downloads: true` lets the client download the PDF. Off is the default; ask.
    - `feedback_visibility: "shared"` lets everyone on the link see each other's feedback. Private is the default.
 

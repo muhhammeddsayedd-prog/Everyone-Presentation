@@ -13,12 +13,13 @@ Follow the core rules of the `everyone-studio` skill. Exporting is internal: it 
 export { workspace_id, body: { lane: "pool" | "picked" | "final", format: "pdf" | "pptx" | "keynote" }, idempotency_key: "export-<project>-<lane>-<format>-<time>" }
 ```
 
-- The lane defaults to Shortlist and the format to PDF. Ask which one if the person didn't say and it isn't obvious.
+- With no `lane`, it exports the most advanced lane that has people: Final, then the Shortlist (`picked`), then the Selection (`pool`). The format defaults to PDF. Name the lane when the person asked for one; ask if it isn't obvious.
 - It measures the slides, renders them, and saves an **immutable version**. Exporting again with no changes reuses the saved file.
+- One call waits up to about 140 s, so most exports come back `ready` in this one call. Don't follow it with `wait_for_job` unless it says `pending`.
 
 Statuses:
 - **`ready`:** give the person `download_url` (and the version number). The link opens only for people **signed in to Studio** who can see the project; it is not a client link.
-- **`pending`:** call `wait_for_job { job_id }` (repeat while running), then call `export` again with the **same arguments and key**.
+- **`pending`** (rare now): call `wait_for_job { job_id }` (repeat while running), then call `export` again with the **same arguments and key**.
 - **`blocked` / `failed`:** report each `blocking` item in plain words: which text doesn't fit, or which picture or video is missing. Help fix it (`everyone-studio-slides`), then export again with a **new key**.
 
 For both PDF and PowerPoint, call `export` twice, one format each, with different keys.
