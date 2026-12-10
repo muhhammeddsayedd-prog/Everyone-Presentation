@@ -32607,6 +32607,11 @@ components:
         timestamp_ms:
           type: integer
           minimum: 0
+        use:
+          type: string
+          enum:
+          - library
+          description: 'The person''s library picture: their cover photo, else their first photo, else the first frame of a tape. No ids needed.'
         crop:
           description: 'How the picture is framed in its portrait frame. ''auto'' (default): framed automatically from the detected face (head and
             shoulders). ''head_to_chest'': computed now from this picture''s detected face, showing head to chest (if the face is not detected yet
@@ -32662,6 +32667,11 @@ components:
               timestamp_ms:
                 type: integer
                 minimum: 0
+              use:
+                type: string
+                enum:
+                - library
+                description: 'The person''s library picture: their cover photo, else their first photo, else the first frame of a tape. No ids needed.'
               crop:
                 description: 'How the picture is framed in its portrait frame. ''auto'' (default): framed automatically from the detected face (head
                   and shoulders). ''head_to_chest'': computed now from this picture''s detected face, showing head to chest (if the face is not detected

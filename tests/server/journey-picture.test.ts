@@ -155,3 +155,19 @@ test('set_picture with pictures reads the project once, keys each person, saves 
   await assert.rejects(setPictures(ctx, W, { pictures: [{ candidate_id: 'nobody', photo_id: 'p' }] }, KEY), /Not in this presentation/u);
   await assert.rejects(setPictures(ctx, W, { pictures: [{ candidate_id: 'c1', photo_id: 'p' }], candidate_id: 'c2' }, KEY), /not both/u);
 });
+
+// Cycle 15: use: library gives each person their library picture without reading them first (cover photo, else the
+// first photo, else the first tape frame), so "everyone's usual picture" is one call.
+test('set_picture use: library takes the cover photo, else the first photo, else a tape frame, and says when there is none', async () => {
+  const pool = ['c1', 'c2', 'c3', 'c4'].map((id, n) => ({ id: `wc${n + 1}`, candidate_id: id, row_version: 1, portrait_asset_id: null, portrait_source: null, portrait_crop: null, media_selection_state: 'library' }));
+  const photos: Record<string, unknown[]> = { c1: [{ id: 'p1a', asset_id: 'a-second', position: 2 }, { id: 'p1b', asset_id: 'a-cover', position: 3, cover: true }], c2: [{ id: 'p2b', asset_id: 'a-later', position: 2 }, { id: 'p2a', asset_id: 'a-first', position: 1 }], c3: [], c4: [] };
+  const media: Record<string, unknown[]> = { c3: [{ id: 'm3', source_asset_id: 's', available_frames: [{ asset_id: 'f3', timestamp_ms: 900 }] }], c4: [] };
+  const { ctx, calls } = fake({ list_workspace_candidates: () => pool, list_candidate_photos: input => photos[String(input.candidate_id)] ?? [],
+    get_candidate_media: input => media[String(input.candidate_id)] ?? [], update_workspace_candidate: () => ({ row_version: 2 }) });
+  const result = await setPictures(ctx, W, { pictures: ['c1', 'c2', 'c3', 'c4'].map(id => ({ candidate_id: id, use: 'library' })) }, KEY);
+  assert.deepEqual(result.results.map(row => row.status), ['pinned', 'pinned', 'pinned', 'refused']);
+  const chosen = updates(calls).map(body => [body.portrait_asset_id, body.portrait_source]);
+  assert.deepEqual(chosen, [['a-cover', 'photo'], ['a-first', 'photo'], ['f3', 'frame']]);
+  assert.match(result.results[3].summary, /no photo and no tape frame/u);
+  await assert.rejects(setPicture(ctx, W, { candidate_id: 'c1', use: 'library', photo_id: 'p1a' }, KEY), /Choose one/u);
+});

@@ -49553,7 +49553,7 @@
       "name": "set_picture",
       "title": "Set a picture",
       "toolset": "journey",
-      "description": "Choose a person's picture in this presentation and/or how it is framed: a photo (photo_id), a frame (frame_asset_id) or a moment in a tape (candidate_media_id + timestamp_ms, extracted first), with optional crop. Send only candidate_id + crop to zoom or reframe the picture already chosen. crop 'head_to_chest' uses the detected face; view_person shows the current crop and where it comes from. Look at the options with contact_sheet candidate_id first. To choose pictures for many people at once, send pictures: [{candidate_id, photo_id | frame_asset_id | candidate_media_id + timestamp_ms, crop}] (up to 30); each person is answered on their own row and a retry with the same idempotency_key replays the ones already done.",
+      "description": "Choose a person's picture in this presentation and/or how it is framed: a photo (photo_id), a frame (frame_asset_id) or a moment in a tape (candidate_media_id + timestamp_ms, extracted first), with optional crop. Send only candidate_id + crop to zoom or reframe the picture already chosen. crop 'head_to_chest' uses the detected face; view_person shows the current crop and where it comes from. Look at the options with contact_sheet candidate_id first. use: library takes their library picture (cover photo, else first photo, else first tape frame) without any ids. To choose pictures for many people at once, send pictures: [{candidate_id, photo_id | frame_asset_id | candidate_media_id + timestamp_ms | use: library, crop}] (up to 30); each person is answered on their own row and a retry with the same idempotency_key replays the ones already done.",
       "operationId": "set_picture",
       "http": {
         "method": "PUT",
@@ -49608,6 +49608,13 @@
               "timestamp_ms": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "use": {
+                "type": "string",
+                "enum": [
+                  "library"
+                ],
+                "description": "The person's library picture: their cover photo, else their first photo, else the first frame of a tape. No ids needed."
               },
               "crop": {
                 "description": "How the picture is framed in its portrait frame. 'auto' (default): framed automatically from the detected face (head and shoulders). 'head_to_chest': computed now from this picture's detected face, showing head to chest (if the face is not detected yet the result says so; then use a manual crop). Or a manual crop {focal_x, focal_y, zoom}: zoom 1 = the whole picture fits the frame (as much as the frame's shape allows), 2 = twice as close, up to 4; focal_x/focal_y (0-1) choose which part is shown, like CSS object-position: 0 = left/top edge, 0.5 = centre, 1 = right/bottom edge. Example: {focal_x: 0.5, focal_y: 0.25, zoom: 1.8} is a closer crop centred left-right and high on the picture. The same crop is drawn by the slide editor, the PDF and PowerPoint. Send crop without a picture to reframe the picture already chosen.",
@@ -49675,6 +49682,13 @@
                     "timestamp_ms": {
                       "type": "integer",
                       "minimum": 0
+                    },
+                    "use": {
+                      "type": "string",
+                      "enum": [
+                        "library"
+                      ],
+                      "description": "The person's library picture: their cover photo, else their first photo, else the first frame of a tape. No ids needed."
                     },
                     "crop": {
                       "description": "How the picture is framed in its portrait frame. 'auto' (default): framed automatically from the detected face (head and shoulders). 'head_to_chest': computed now from this picture's detected face, showing head to chest (if the face is not detected yet the result says so; then use a manual crop). Or a manual crop {focal_x, focal_y, zoom}: zoom 1 = the whole picture fits the frame (as much as the frame's shape allows), 2 = twice as close, up to 4; focal_x/focal_y (0-1) choose which part is shown, like CSS object-position: 0 = left/top edge, 0.5 = centre, 1 = right/bottom edge. Example: {focal_x: 0.5, focal_y: 0.25, zoom: 1.8} is a closer crop centred left-right and high on the picture. The same crop is drawn by the slide editor, the PDF and PowerPoint. Send crop without a picture to reframe the picture already chosen.",

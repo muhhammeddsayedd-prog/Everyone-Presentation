@@ -155,7 +155,8 @@ Slide notes and team notes for many casting choices at once.
 
 ### set_picture `{ workspace_id, body: { candidate_id, photo_id | frame_asset_id | (candidate_media_id + timestamp_ms), crop? } | { pictures[≤30] }, key }`
 Pins the person's picture **for this presentation**.
-- **Many people in one call:** `body.pictures: [{candidate_id, photo_id | frame_asset_id | candidate_media_id + timestamp_ms, crop?}]`, up to 30, each person once. Don't mix it with the single form.
+- **Library picture without ids:** `use: "library"` takes the person's cover photo, else their first photo, else the first frame of a tape. A person with none is answered `refused` with the reason.
+- **Many people in one call:** `body.pictures: [{candidate_id, photo_id | frame_asset_id | candidate_media_id + timestamp_ms | use: "library", crop?}]`, up to 30, each person once. Don't mix it with the single form.
   - The answer has `results[{candidate_id, status, summary, picture, job_id}]`, one row per person, and an overall `status`: `pinned` (all set), `pending` (some wait for a frame) or `partial` (some were not set; see their rows).
   - A retry with the **same key** replays the people already done and does the rest. After `pending`, `wait_for_job` the job, then send the same `pictures` with the same key.
 - **A moment in a tape:** a frame within ±40 ms is reused, otherwise one is extracted (waits up to 40 s). If the result is `pending`, `wait_for_job`, then call again with the same arguments and key.

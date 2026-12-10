@@ -47,7 +47,7 @@ For "build the presentation from this brief", about 10–12 calls are enough. Ba
 4. `find_people { workspace_id, role_ids: [...≤6] }`: every role in one call, each with its own fit. A person with `in_project: true` is already in this presentation.
 5. Optional: one `contact_sheet { candidate_ids: [...≤16] }` to compare faces.
 6. The person chooses. Then one `cast_people` with every move for every role (up to 30), each with a `slot_id` from step 3.
-7. Pictures, if the person wants specific ones: one `set_picture { body: { pictures: [...≤30] } }`. The photo and frame ids come from `contact_sheet { candidate_id }` or `view_person`.
+7. Pictures: one `set_picture { body: { pictures: [...≤30] } }`. For each person's usual picture send `{ candidate_id, use: "library" }` (cover photo, else first photo, else a tape frame; no ids needed). For a specific photo or frame, its id comes from `contact_sheet { candidate_id }` or `view_person`.
 8. One `export` call. It waits up to about 140 s, so it is usually `ready` at once.
 9. `share_with_client` with `action: "create"` and a `lane`, only after the person says yes to the link details.
 

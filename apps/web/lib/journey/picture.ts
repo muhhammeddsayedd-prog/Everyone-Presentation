@@ -119,10 +119,21 @@ async function setOnePicture(ctx: JourneyContext, workspaceId: string, body: Rec
   const choice = cropChoice(body.crop);
   const pool = knownPool ?? await listAll<PoolRow>(ctx.call, 'list_workspace_candidates', { workspace_id: workspaceId }, 2000);
   const person = pool.find(row => row.candidate_id === body.candidate_id) ?? invalid('That person is not in this presentation; add them first.');
-  const choices = ['photo_id', 'frame_asset_id', 'timestamp_ms'].filter(field => body[field] !== undefined);
-  if (choices.length > 1) invalid('Choose one: photo_id, frame_asset_id, or candidate_media_id with timestamp_ms.');
+  const choices = ['photo_id', 'frame_asset_id', 'timestamp_ms', 'use'].filter(field => body[field] !== undefined);
+  if (choices.length > 1) invalid('Choose one: photo_id, frame_asset_id, candidate_media_id with timestamp_ms, or use: library.');
+  if (body.use !== undefined && body.use !== 'library') invalid('use is library (their cover photo, else their first photo, else the first frame of a tape).');
   let asset: { id: string; source: 'photo' | 'frame' };
-  if (!choices.length) {
+  if (body.use === 'library') {
+    // Cycle 15: the person's library picture, so many people can be given their usual picture in one call without
+    // reading each one first. Their cover photo, else their first photo, else the first frame of their tapes.
+    const photos = await listUnpaged<Photo & { cover?: boolean; position?: number }>(ctx.call, 'list_candidate_photos', { candidate_id: body.candidate_id });
+    const photo = photos.find(row => row.cover) ?? [...photos].sort((a, b) => (a.position ?? 0) - (b.position ?? 0))[0];
+    if (photo) asset = { id: photo.asset_id, source: 'photo' };
+    else {
+      const frame = (await listAll<Media>(ctx.call, 'get_candidate_media', { candidate_id: body.candidate_id })).flatMap(row => row.available_frames)[0];
+      asset = frame ? { id: frame.asset_id, source: 'frame' } : invalid('This person has no photo and no tape frame in the library yet: add a photo, or choose a moment in a tape.');
+    }
+  } else if (!choices.length) {
     if (!choice) invalid('Choose a picture (photo_id, frame_asset_id, or candidate_media_id with timestamp_ms), or send crop to reframe the current one.');
     if (!person.portrait_asset_id || !person.portrait_source || person.media_selection_state !== 'pinned')
       invalid('This person has no picture chosen in this presentation yet, so there is nothing to crop. Choose one first: photo_id, frame_asset_id, or candidate_media_id with timestamp_ms (see contact_sheet candidate_id).');

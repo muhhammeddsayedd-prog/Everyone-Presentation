@@ -95,7 +95,7 @@ else await measure(`find_people ×${ROLES} (one per role)`, ROLES, handlers, asy
 await measure('contact_sheet (16 people)', 1, handlers, ctx => contactSheet(ctx, { workspace_id: W, candidate_ids: candidates.slice(0, 16) }), rows, unknown);
 await measure('view_person', 1, handlers, ctx => viewPerson(ctx, { candidate_id: candidates[0], workspace_id: W }), rows, unknown);
 await measure(`cast_people (${candidates.length} moves)`, 1, handlers, ctx => castPeople(ctx, W, { moves: candidates.map((id, i) => ({ candidate_id: id, role_id: roleIds[Math.floor(i / PEOPLE_PER_ROLE)] })) }, key()), rows, unknown);
-if (fast) await measure(`set_picture pictures (${candidates.length} people, one call)`, 1, handlers, ctx => setPictures(ctx, W, { pictures: candidates.map(id => ({ candidate_id: id, photo_id: `photo-${id}` })) }, key()), rows, unknown);
+if (fast) await measure(`set_picture pictures (${candidates.length} people, one call)`, 1, handlers, ctx => setPictures(ctx, W, { pictures: candidates.map(id => ({ candidate_id: id, use: 'library' })) }, key()), rows, unknown);
 else await measure(`set_picture ×${candidates.length} (one per person)`, candidates.length, handlers, async ctx => {
   for (const id of candidates) await setPicture(ctx, W, { candidate_id: id, photo_id: `photo-${id}` }, key());
 }, rows, unknown);

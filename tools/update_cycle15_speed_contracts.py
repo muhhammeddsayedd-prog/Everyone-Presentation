@@ -69,8 +69,9 @@ WAIT_SCHEMA = {'type': 'integer', 'minimum': 0, 'maximum': 120, 'default': 90}
 WAIT_DESCRIPTION = ('The way to follow long-running work (reading a brief, processing a tape, extracting frames, rendering): waits up to wait_seconds '
                     '(default 90, at most 120), then says what happened and what to do next. A finished brief reading lists the roles with their '
                     'role_id and slot_ids, ready for find_people role_ids and cast_people. Call again while it is still running.')
-PICTURE_ITEM_KEYS = ['candidate_id', 'photo_id', 'frame_asset_id', 'candidate_media_id', 'timestamp_ms', 'crop']
-PICTURE_SUFFIX = (' To choose pictures for many people at once, send pictures: [{candidate_id, photo_id | frame_asset_id | candidate_media_id + timestamp_ms, crop}] '
+USE = {'type': 'string', 'enum': ['library'], 'description': "The person's library picture: their cover photo, else their first photo, else the first frame of a tape. No ids needed."}
+PICTURE_ITEM_KEYS = ['candidate_id', 'photo_id', 'frame_asset_id', 'candidate_media_id', 'timestamp_ms', 'use', 'crop']
+PICTURE_SUFFIX = (' use: library takes their library picture (cover photo, else first photo, else first tape frame) without any ids. To choose pictures for many people at once, send pictures: [{candidate_id, photo_id | frame_asset_id | candidate_media_id + timestamp_ms | use: library, crop}] '
                   '(up to 30); each person is answered on their own row and a retry with the same idempotency_key replays the ones already done.')
 SHARE_SUFFIX = ' Creating a link needs lane.'
 EXPORT_LANE_DESC = ('Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work with their old '
@@ -81,9 +82,19 @@ EXPORT_DESCRIPTION_TO = 'lane defaults to the most advanced lane with people: Fi
 
 
 def set_picture_schema(schema):
-    """SetPictureInput gains pictures (1-30 people); one of candidate_id or pictures."""
+    """SetPictureInput gains use: library and pictures (1-30 people); one of candidate_id or pictures."""
     schema = copy.deepcopy(schema)
     props = schema['properties']
+    if 'use' not in props:
+        rebuilt = {}
+        for key, value in props.items():
+            rebuilt[key] = value
+            if key == 'timestamp_ms':
+                rebuilt['use'] = dict(USE)
+        props = schema['properties'] = rebuilt
+    if 'pictures' in props:
+        props['pictures']['items']['properties'] = {key: copy.deepcopy(props[key]) for key in PICTURE_ITEM_KEYS if key in props}
+        return schema
     item = {'type': 'object', 'additionalProperties': False, 'required': ['candidate_id'],
             'properties': {key: copy.deepcopy(props[key]) for key in PICTURE_ITEM_KEYS if key in props}}
     props['pictures'] = {'type': 'array', 'minItems': 1, 'maxItems': 30, 'items': item,
@@ -170,7 +181,7 @@ def set_param_schema(text, path, name, schema):
 
 
 schemas = api['components']['schemas']
-text = replace_component(text, 'SetPictureInput', set_picture_schema(schemas['SetPictureInput']) if 'pictures' not in schemas['SetPictureInput']['properties'] else schemas['SetPictureInput'])
+text = replace_component(text, 'SetPictureInput', set_picture_schema(schemas['SetPictureInput']))
 text = replace_component(text, 'ShareWithClientInput', share_schema(schemas['ShareWithClientInput']) if 'anyOf' not in schemas['ShareWithClientInput'] else schemas['ShareWithClientInput'])
 text = replace_component(text, 'ExportInput', export_schema(schemas['ExportInput']))
 text = add_params(text, '/workspaces/{workspace_id}/people', FIND_PARAMS)
@@ -218,6 +229,9 @@ for tool in catalog['tools']:
         tool['description'] = WAIT_DESCRIPTION
         changed.append('wait_for_job')
     if tool['name'] == 'set_picture' and PICTURE_SUFFIX not in tool['description']:
+        for marker in (' use: library takes', ' To choose pictures for many people at once'):
+            if marker in tool['description']:
+                tool['description'] = tool['description'][:tool['description'].index(marker)]
         tool['description'] += PICTURE_SUFFIX
     if tool['name'] == 'share_with_client' and SHARE_SUFFIX not in tool['description']:
         tool['description'] += SHARE_SUFFIX

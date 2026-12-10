@@ -27,7 +27,7 @@ The template prints one slide per slot (in Final: Mains and Backups side by side
    - Framing is automatic (consistent face size and eye line) unless you pass `crop`.
 4. Confirm with `view_person { candidate_id, workspace_id }`, which shows the chosen picture.
 
-**Pictures for many people: one call.** Once the pictures are chosen, pin them together instead of one `set_picture` per person:
+**Pictures for many people: one call.** Pin them together instead of one `set_picture` per person. For someone's usual library picture send `use: "library"` instead of an id (cover photo, else first photo, else a tape frame):
 
 ```
 set_picture { workspace_id, body: { pictures: [
