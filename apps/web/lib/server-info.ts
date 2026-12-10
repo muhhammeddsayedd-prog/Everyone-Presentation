@@ -24,6 +24,8 @@ export const REQUIRED_MIGRATIONS = [
   '20261209100000',
   // Package J: background auto frames (one frame-auto.v1 job per tape, auto_picked frames).
   '20261209110000',
+  // Cycle 15: m70 guest copies (1.4.5+ guest presentations carry masked copies; review links work again).
+  '20261210100000',
 ] as const;
 
 export interface ServerInfo {
