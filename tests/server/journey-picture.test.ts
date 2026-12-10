@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import type { JourneyContext, OperationCall } from '../../apps/web/lib/journey/context.ts';
 import { setPicture as setPictureFromCasting } from '../../apps/web/lib/journey/writes-casting.ts';
-import { pictureFraming, setPicture } from '../../apps/web/lib/journey/picture.ts';
+import { pictureFraming, setPicture, setPictures } from '../../apps/web/lib/journey/picture.ts';
 import { contactSheet, viewPerson } from '../../apps/web/lib/journey/people.ts';
 import { cropFromSubject, FRAMING_PRESETS } from '../../packages/domain/src/framing-presets.ts';
 import { validateOperationInput } from '../../apps/web/lib/mcp.ts';
@@ -129,4 +129,29 @@ test('the set_picture contract accepts head_to_chest and a zoom, and refuses a z
   const ok = (crop: unknown) => validateOperationInput('set_picture', { workspace_id: W, idempotency_key: KEY, body: { candidate_id: 'c1', crop } }).ok;
   assert.ok(ok('head_to_chest')); assert.ok(ok('auto')); assert.ok(ok({ focal_x: 0.5, focal_y: 0.3, zoom: 2 }));
   assert.equal(ok({ focal_x: 0.5, focal_y: 0.3, zoom: 5 }), false); assert.equal(ok('tight'), false); assert.equal(ok({ focal_x: 0.5, focal_y: 0.3, rect: 1 }), false);
+});
+
+// Cycle 15 (A1): pictures for many people in one call.
+test('set_picture with pictures reads the project once, keys each person, saves the rest when one fails, and replays on retry', async () => {
+  const people = ['c1', 'c2', 'c3'];
+  const pool = people.map((id, n) => ({ id: `wc${n + 1}`, candidate_id: id, row_version: 1, portrait_asset_id: null, portrait_source: null, portrait_crop: null, media_selection_state: 'library' }));
+  const keys = new Map<string, string>();
+  const { ctx, calls } = fake({ list_workspace_candidates: () => pool,
+    list_candidate_photos: input => [{ id: `photo-${String(input.candidate_id)}`, asset_id: `asset-${String(input.candidate_id)}` }],
+    update_workspace_candidate: input => {
+      if (input.workspace_candidate_id === 'wc2' && !keys.has('wc2-failed')) { keys.set('wc2-failed', 'x'); throw new Error('network'); }
+      keys.set(String(input.workspace_candidate_id), String(input.idempotency_key)); return { row_version: 2 }; } });
+  const body = { pictures: people.map(id => ({ candidate_id: id, photo_id: `photo-${id}` })) };
+  const first = await setPictures(ctx, W, body, KEY);
+  assert.equal(calls.filter(row => row.name === 'list_workspace_candidates').length, 1, 'the project people are read once');
+  assert.deepEqual(first.results.map(row => row.status), ['pinned', 'failed', 'pinned']);
+  assert.equal(first.status, 'partial'); assert.match(first.summary, /2 of 3 pictures set/u);
+  const keyOf = new Map(keys);
+  const again = await setPictures(ctx, W, body, KEY);
+  assert.deepEqual(again.results.map(row => row.status), ['pinned', 'pinned', 'pinned']);
+  assert.equal(keys.get('wc1'), keyOf.get('wc1'), 'a retry sends the same key for a person already done (the database replays it)');
+  assert.notEqual(keys.get('wc1'), keys.get('wc3'), 'each person has their own key');
+  await assert.rejects(setPictures(ctx, W, { pictures: [{ candidate_id: 'c1', photo_id: 'p' }, { candidate_id: 'c1', photo_id: 'q' }] }, KEY), /Each person appears once/u);
+  await assert.rejects(setPictures(ctx, W, { pictures: [{ candidate_id: 'nobody', photo_id: 'p' }] }, KEY), /Not in this presentation/u);
+  await assert.rejects(setPictures(ctx, W, { pictures: [{ candidate_id: 'c1', photo_id: 'p' }], candidate_id: 'c2' }, KEY), /not both/u);
 });

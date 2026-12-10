@@ -1,4 +1,4 @@
-import { invalid, listAll, optional, type JourneyContext, type NextAction } from './context';
+import { invalid, listAll, mapLimit, optional, type JourneyContext, type NextAction } from './context';
 
 interface Job { id: string; workspace_id: string; kind: string; status: string; stage: string | null; attempt: number; progress_completed: number | null; progress_total: number | null;
   resource_id: string | null; error: { code: string; message: string; retryable: boolean; details?: Record<string, unknown> } | null; row_version: number; can_retry?: boolean;
@@ -7,7 +7,8 @@ interface Job { id: string; workspace_id: string; kind: string; status: string; 
   frame_extraction?: unknown;
   /** Claims per stage, when the job record carries them (stage name -> count). */
   stage_attempts?: Record<string, number> | null }
-interface Role { name: string; archived: boolean; clarifications: { resolved?: boolean }[] }
+interface Role { id: string; name: string; headcount?: number; archived: boolean; clarifications: { resolved?: boolean }[]; cast_filters?: Record<string, unknown> | null }
+interface Slot { id: string; label: string; archived: boolean }
 const TERMINAL = new Set(['succeeded', 'failed', 'cancelled', 'waiting_for_input']);
 const LABEL: Record<string, string> = { specs_extract: 'Reading the brief', candidate_scan: 'Processing the tape', frame_extract: 'Extracting frames', ai_suggestion: 'Writing a suggestion',
   review_fit: 'Measuring the slides', presentation_render: 'Rendering the presentation', presentation_export: 'Preparing the PDF', candidate_appearance: 'Reading appearance', portrait_framing: 'Framing portraits' };
@@ -35,10 +36,12 @@ export function jobRetries(job: Pick<Job, 'kind' | 'stage' | 'attempt' | 'status
   return { retries: Math.max(0, job.attempt - claimedStages), step };
 }
 
-/** The one way to follow long-running work: waits up to `wait_seconds` (max 45), then explains the outcome and what to do next. */
+/** Cycle 15 (A6): one wait covers most jobs. The MCP route allows 180 s and the connector about 240 s, so 120 s leaves room. */
+export const WAIT_MAX_SECONDS = 120; export const WAIT_DEFAULT_SECONDS = 90;
+/** The one way to follow long-running work: waits up to `wait_seconds` (max 120), then explains the outcome and what to do next. */
 export async function waitForJob(ctx: JourneyContext, input: { job_id: string; wait_seconds?: number }) {
-  const waitSeconds = input.wait_seconds ?? 25;
-  if (!Number.isFinite(waitSeconds) || waitSeconds < 0 || waitSeconds > 45) invalid('wait_seconds is 0 to 45.');
+  const waitSeconds = input.wait_seconds ?? WAIT_DEFAULT_SECONDS;
+  if (!Number.isFinite(waitSeconds) || waitSeconds < 0 || waitSeconds > WAIT_MAX_SECONDS) invalid(`wait_seconds is 0 to ${WAIT_MAX_SECONDS}.`);
   const now = ctx.now ?? Date.now; const sleep = ctx.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms)));
   const deadline = now() + waitSeconds * 1000;
   let job = (await ctx.call<Job>('get_job', { job_id: input.job_id })).data;
@@ -72,8 +75,13 @@ export async function waitForJob(ctx: JourneyContext, input: { job_id: string; w
     const roles = (await optional(listAll<Role>(ctx.call, 'list_roles', { workspace_id: job.workspace_id }))) ?? [];
     const active = roles.filter(role => !role.archived);
     const questions = active.reduce((sum, role) => sum + role.clarifications.filter(item => item.resolved !== true).length, 0);
-    outcome = { roles: active.map(role => role.name), open_questions: questions };
-    next_actions.push({ tool: 'read_operation', arguments: { name: 'list_roles', arguments: { workspace_id: job.workspace_id } }, why: 'Check the roles read from the brief and answer open questions.' });
+    // Cycle 15 (A2): the roles with their ids and slide ids, so casting can start without project_status or list_roles.
+    const slots = await mapLimit(active, 4, async role => (await optional(listAll<Slot>(ctx.call, 'list_slots', { role_id: role.id }))) ?? null);
+    outcome = { workspace_id: job.workspace_id, open_questions: questions, roles: active.map((role, index) => ({ role_id: role.id, name: role.name, headcount: role.headcount ?? null,
+      slot_ids: slots[index]?.filter(slot => !slot.archived).map(slot => slot.id) ?? null, open_questions: role.clarifications.filter(item => item.resolved !== true).length,
+      cast_filters_set: Boolean(role.cast_filters && Object.values(role.cast_filters).some(value => Array.isArray(value) ? value.length > 0 : value !== null && value !== undefined && value !== false)) })) };
+    if (active.length) next_actions.push({ tool: 'find_people', arguments: { workspace_id: job.workspace_id, role_ids: active.slice(0, 6).map(role => role.id) }, why: 'Find people for these roles in one call.' });
+
     return { summary: `${label}: done. ${active.length} role${active.length === 1 ? '' : 's'} (${active.map(role => role.name).join(', ')}), ${questions} open question${questions === 1 ? '' : 's'}.`, ...base, outcome, next_actions };
   }
   if (job.kind === 'candidate_scan' && job.candidate_result) {

@@ -145,17 +145,19 @@ test('wait_for_job polls until done, explains a brief reading, and offers a retr
   let reads = 0; let clock = 0;
   const job = (status: string, extra: Record<string, unknown> = {}) => ({ id: 'j1', workspace_id: W, kind: 'specs_extract', status, stage: 'extract_specs', attempt: 1,
     progress_completed: null, progress_total: null, resource_id: 'spec', error: null, row_version: 3, ...extra });
-  const { ctx } = fake({ get_job: () => (++reads < 3 ? job('running') : job('succeeded')), list_roles: () => [role('r1', 'Mother', 1), role('r2', 'Son')] });
+  const { ctx } = fake({ get_job: () => (++reads < 3 ? job('running') : job('succeeded')), list_roles: () => [role('r1', 'Mother', 1), role('r2', 'Son')], list_slots: input => [{ id: `s-${String(input.role_id)}`, label: '1', archived: false }] });
   ctx.sleep = async ms => { clock += ms; }; ctx.now = () => clock;
   const done = await waitForJob(ctx, { job_id: 'j1', wait_seconds: 30 });
-  assert.equal(done.job.status, 'succeeded'); assert.deepEqual(done.outcome, { roles: ['Mother', 'Son'], open_questions: 1 });
+  assert.equal(done.job.status, 'succeeded'); assert.deepEqual(done.outcome, { workspace_id: W, open_questions: 1, roles: [
+    { role_id: 'r1', name: 'Mother', headcount: 1, slot_ids: ['s-r1'], open_questions: 1, cast_filters_set: false },
+    { role_id: 'r2', name: 'Son', headcount: 1, slot_ids: ['s-r2'], open_questions: 0, cast_filters_set: false }] });
   const failing = fake({ get_job: () => job('failed', { error: { code: 'X', message: 'Provider down', retryable: true }, can_retry: true }) }).ctx;
   const failed = await waitForJob(failing, { job_id: 'j1', wait_seconds: 0 });
   assert.equal(failed.next_actions[0].arguments.name, 'retry_job');
   const stuck = fake({ get_job: () => job('running') }).ctx; let t = 0; stuck.sleep = async ms => { t += ms; }; stuck.now = () => t;
   const still = await waitForJob(stuck, { job_id: 'j1', wait_seconds: 5 });
   assert.equal(still.outcome, null); assert.equal(still.next_actions[0].tool, 'wait_for_job');
-  await assert.rejects(waitForJob(stuck, { job_id: 'j1', wait_seconds: 99 }), { code: 'VALIDATION_FAILED' });
+  await assert.rejects(waitForJob(stuck, { job_id: 'j1', wait_seconds: 121 }), { code: 'VALIDATION_FAILED' });
 });
 
 test('journey HTTP routes take only their own query parameters and GET', async () => {

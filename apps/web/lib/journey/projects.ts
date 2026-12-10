@@ -1,7 +1,7 @@
 import { recentExportAttempts } from './export';
 import { laneSeries } from '../../components/workspace/lanes';
 import { DomainError, type PresentationSeries } from '@eps/domain';
-import { invalid, isLane, laneId, laneLine, LANES, listAll, mapLimit, optional, type JourneyContext, type Lane, type LaneCounts, type NextAction } from './context';
+import { invalid, isLane, laneId, laneLine, LANES, listAll, mapLimit, optional, personName, type JourneyContext, type Lane, type LaneCounts, type NextAction } from './context';
 
 interface Project { id: string; name: string; client_id: string | null; client_name: string | null; casting_workspace_id: string | null; presentation_type?: string; can_edit: boolean }
 interface FolderProject extends Project { folder?: { archived: boolean }; labels?: string[] }
@@ -16,7 +16,11 @@ interface Job { id: string; kind: string; status: string; stage: string | null; 
   /** Not in the Job contract today; used when a later contract adds it (else updated_at stands in, see STALL_AFTER_MS). */
   lease_expires_at?: string | null; can_retry?: boolean }
 interface Slot { id: string; label: string; archived: boolean }
-interface Assignment { id: string; slot_id: string; position: string; final_included: boolean }
+interface Assignment { id: string; slot_id: string; position: string; final_included: boolean; shortlist_included?: boolean; workspace_candidate_id?: string }
+interface PoolRow { id: string; candidate_id: string; portrait_asset_id: string | null; media_selection_state: string }
+/** Cycle 15 (A3): who is on each slide. ids (default) costs nothing extra; names reads each person (8 at a time, up to 60). */
+export type RosterMode = 'ids' | 'names' | 'none';
+const ROSTER_NAMES_MAX = 60;
 interface PersonFeedback { likes: number; dislikes: number; comment_count: number; unresolved_count: number }
 
 /** Search projects (and their clients) by text. Archived projects (the Projects page archive) are left out unless
@@ -49,7 +53,9 @@ export async function findProject(ctx: JourneyContext, input: { q?: string; limi
 }
 
 /** One read of where a project stands: roles and open questions, lane counts, live links and their feedback, running work. */
-export async function projectStatus(ctx: JourneyContext, input: { project_id: string }) {
+export async function projectStatus(ctx: JourneyContext, input: { project_id: string; roster?: RosterMode }) {
+  const roster: RosterMode = input.roster ?? 'ids';
+  if (!['ids', 'names', 'none'].includes(roster)) invalid('roster is ids, names or none.');
   const project = (await ctx.call<Project>('get_project', { project_id: input.project_id })).data;
   const base = { project: { id: project.id, name: project.name, client: project.client_name ?? 'Not provided', presentation_type: project.presentation_type ?? 'casting', can_edit: project.can_edit } };
   const workspaceId = project.casting_workspace_id;
@@ -59,7 +65,7 @@ export async function projectStatus(ctx: JourneyContext, input: { project_id: st
       next_actions: [{ tool: 'start_presentation', arguments: { body: { project_id: project.id } },
         why: 'Start the presentation for this project (send a new idempotency_key; add brief_text to read the breakdown into roles).' }] satisfies NextAction[] };
   }
-  const [workspace, summary, roles, series, links, queued, running, assignments] = await Promise.all([
+  const [workspace, summary, roles, series, links, queued, running, assignments, pool] = await Promise.all([
     ctx.call<Workspace>('get_workspace', { workspace_id: workspaceId }).then(result => result.data),
     ctx.call<Summary>('get_workspace_summary', { workspace_id: workspaceId }).then(result => result.data),
     listAll<Role>(ctx.call, 'list_roles', { workspace_id: workspaceId }),
@@ -68,7 +74,12 @@ export async function projectStatus(ctx: JourneyContext, input: { project_id: st
     optional(listAll<Job>(ctx.call, 'list_jobs', { workspace_id: workspaceId, status: 'queued' }, 50)),
     optional(listAll<Job>(ctx.call, 'list_jobs', { workspace_id: workspaceId, status: 'running' }, 50)),
     optional(listAll<Assignment>(ctx.call, 'list_assignments', { workspace_id: workspaceId, output_type: 'shortlist' }, 2000)),
+    roster === 'none' ? Promise.resolve(null) : optional(listAll<PoolRow>(ctx.call, 'list_workspace_candidates', { workspace_id: workspaceId }, 2000)),
   ]);
+  const poolById = new Map((pool ?? []).map(row => [row.id, row]));
+  // Names only when asked: one read per person (no operation lists the project's people with their names).
+  const people = roster === 'names' ? [...new Set((assignments ?? []).map(row => poolById.get(row.workspace_candidate_id ?? '')?.candidate_id).filter((id): id is string => Boolean(id)))].slice(0, ROSTER_NAMES_MAX) : [];
+  const names = new Map(await mapLimit(people, 8, async id => [id, personName((await optional(ctx.call<{ facts: { name: string | null } }>('get_candidate', { candidate_id: id }).then(result => result.data)))?.facts)] as const));
   const [waiting, failed, exportAttempts] = await Promise.all([
     optional(listAll<Job>(ctx.call, 'list_jobs', { workspace_id: workspaceId, status: 'waiting_for_input' }, 50)),
     // list_jobs pages by job id, not time: read the failed ones (bounded) and keep the last 24 hours.
@@ -83,7 +94,11 @@ export async function projectStatus(ctx: JourneyContext, input: { project_id: st
     const slots = slotsByRole[index]?.filter(slot => !slot.archived).map(slot => {
       const here = (assignments ?? []).filter(row => row.slot_id === slot.id);
       return { slot_id: slot.id, label: slot.label, people: here.length, // m69d: Mains exist only in Final, and a slot may have several.
-      main_assignment_ids: here.filter(row => row.final_included && row.position === 'main').map(row => row.id), open: here.length === 0 };
+      main_assignment_ids: here.filter(row => row.final_included && row.position === 'main').map(row => row.id), open: here.length === 0,
+      ...(roster === 'none' || !pool ? {} : { cast: here.map(row => { const person = poolById.get(row.workspace_candidate_id ?? '');
+        return { assignment_id: row.id, candidate_id: person?.candidate_id ?? null, ...(roster === 'names' && person ? { name: names.get(person.candidate_id) ?? 'Not provided' } : {}),
+          workspace_candidate_id: row.workspace_candidate_id ?? null, lane: row.final_included ? 'final' : row.shortlist_included ? 'picked' : 'pool', position: row.final_included ? row.position : null,
+          picture_chosen: Boolean(person?.portrait_asset_id && person.media_selection_state === 'pinned') }; }) }) };
     }) ?? null;
     return { id: role.id, name: role.name, headcount: role.headcount, open_questions: role.clarifications.filter(item => item.resolved !== true).length, slots };
   });

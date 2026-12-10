@@ -109,7 +109,9 @@ test('A8 project_status lists slots, leaves out expired links, counts feedback f
     get_workspace_summary: () => ({ roles_needing_clarification: 0, project_candidate_count: 2, unreviewed_candidate_count: 0, open_slot_count: 1, assignment_count: { shortlist: 1, selection: 1, final: 0 } }),
     list_roles: () => [{ id: 'r1', name: 'Mother', headcount: 1, clarifications: [], archived: false }, { id: 'r2', name: 'Son', headcount: 1, clarifications: [], archived: false }],
     list_slots: input => input.role_id === 'r1' ? [{ id: 's1', label: 'Mother 1', archived: false }] : [{ id: 's2', label: 'Son 1', archived: false }],
-    list_assignments: () => [{ id: 'a1', slot_id: 's1', position: 'main', final_included: true }],
+    list_assignments: () => [{ id: 'a1', slot_id: 's1', position: 'main', final_included: true, shortlist_included: true, workspace_candidate_id: 'wc1' }],
+    list_workspace_candidates: () => [{ id: 'wc1', candidate_id: 'c1', portrait_asset_id: 'ph1', media_selection_state: 'pinned' }],
+    get_candidate: () => ({ id: 'c1', facts: { name: 'Mona' } }),
     list_presentation_series: () => [{ id: 'ser1', output_type: 'selection', archived: false, audience_snapshot: { scope: 'external' } }, { id: 'ser2', output_type: 'selection', archived: false, audience_snapshot: { scope: 'external' } }],
     list_review_links: () => [
       { id: 'l1', series_id: 'ser1', label: 'Acme', expires_at: '2026-12-20T00:00:00Z', revoked_at: null },
@@ -122,7 +124,14 @@ test('A8 project_status lists slots, leaves out expired links, counts feedback f
   const selection = status.lanes.find(lane => lane.lane === 'picked')!;
   assert.deepEqual(selection.live_links.map(link => link.id), ['l1', 'l2']);
   assert.deepEqual(selection.feedback, { likes: 3, dislikes: 0, comments: 2, unresolved: 2 });
-  assert.deepEqual(status.roles[0].slots, [{ slot_id: 's1', label: 'Mother 1', people: 1, main_assignment_ids: ['a1'], open: false }]);
+  // Cycle 15 (A3): who is on each slide, by id (no extra reads); names only when asked.
+  const cast = { assignment_id: 'a1', candidate_id: 'c1', workspace_candidate_id: 'wc1', lane: 'final', position: 'main', picture_chosen: true };
+  assert.deepEqual(status.roles[0].slots, [{ slot_id: 's1', label: 'Mother 1', people: 1, main_assignment_ids: ['a1'], open: false, cast: [cast] }]);
+  assert.equal(run.find('get_candidate').length, 0);
+  const named = await projectStatus(run.ctx, { project_id: 'p1', roster: 'names' });
+  assert.deepEqual(named.roles[0].slots?.[0].cast, [{ ...cast, name: 'Mona' }]);
+  const bare = await projectStatus(run.ctx, { project_id: 'p1', roster: 'none' });
+  assert.equal('cast' in bare.roles[0].slots![0], false);
   assert.equal(status.live_links_readable, true);
   const find = status.next_actions.find(action => action.tool === 'find_people')!;
   assert.equal(find.arguments.role_id, 'r2', 'points at the role whose slot is open');
@@ -149,10 +158,10 @@ test('A9/A10 review_digest suggests reply_to_client and says since limits commen
   assert.match(digest.summary, /Only comments are limited/);
 });
 
-test('A9 wait_for_job sends reads through read_operation and a finished render to check_export', async () => {
+test('A9 wait_for_job sends a finished brief reading to find_people (cycle 15) and a finished render to check_export', async () => {
   const job = (kind: string) => ({ id: 'j1', workspace_id: W, kind, status: 'succeeded', stage: null, attempt: 1, progress_completed: null, progress_total: null, resource_id: 'v1', error: null, row_version: 2 });
-  const specs = await waitForJob(fake({ get_job: () => job('specs_extract'), list_roles: () => [] }).ctx, { job_id: 'j1', wait_seconds: 0 });
-  assert.equal(specs.next_actions[0].tool, 'read_operation');
+  const specs = await waitForJob(fake({ get_job: () => job('specs_extract'), list_roles: () => [{ id: 'r1', name: 'Mother', archived: false, clarifications: [] }], list_slots: () => [] }).ctx, { job_id: 'j1', wait_seconds: 0 });
+  assert.deepEqual(specs.next_actions[0], { tool: 'find_people', arguments: { workspace_id: W, role_ids: ['r1'] }, why: specs.next_actions[0].why });
   const render = await waitForJob(fake({ get_job: () => job('presentation_render') }).ctx, { job_id: 'j1', wait_seconds: 0 });
   assert.deepEqual(render.next_actions[0], { tool: 'check_export', arguments: { version_id: 'v1' }, why: render.next_actions[0].why });
 });
@@ -160,7 +169,7 @@ test('A9 wait_for_job sends reads through read_operation and a finished render t
 test('A7 export keys its packaging by the draft, so the same key after an edit packages the edited presentation', async () => {
   let draft = 4; const keys: string[] = [];
   const handlers: Record<string, Handler> = { list_presentation_series: () => [{ id: 'ser1', output_type: 'selection', archived: false, audience_snapshot: { scope: 'internal' } }],
-    get_workspace: () => ({ draft_revision: draft }) };
+    get_workspace: () => ({ draft_revision: draft }), get_workspace_summary: () => ({ assignment_count: { shortlist: 4, selection: 2, final: 0 } }), };
   const ready = (key: string): PackageState => { keys.push(key); return { state: 'ready', series_id: 'ser1', version_id: `v${draft}`, version_no: draft, job_id: null, download: { filename: 'x.pdf' }, blocking: [] }; };
   await exportPresentation(fake(handlers, { packageLane: async (_s, _f, key) => ready(key), appOrigin: 'https://studio' }).ctx, W, {}, KEY);
   draft = 5;
@@ -171,7 +180,7 @@ test('A7 export keys its packaging by the draft, so the same key after an edit p
 
 test('A7 export stops when its job waits for input instead of polling until the deadline', async () => {
   let clock = 0;
-  const run = fake({ list_presentation_series: () => [{ id: 'ser1', output_type: 'selection', archived: false }], get_workspace: () => ({ draft_revision: 1 }),
+  const run = fake({ list_presentation_series: () => [{ id: 'ser1', output_type: 'selection', archived: false }], get_workspace: () => ({ draft_revision: 1 }), get_workspace_summary: () => ({ assignment_count: { shortlist: 4, selection: 2, final: 0 } }), 
     get_job: () => ({ status: 'waiting_for_input', error: null }) },
   { packageLane: async () => ({ state: 'rendering', series_id: 'ser1', version_id: null, version_no: null, job_id: 'job-1', download: null, blocking: [] }), sleep: async ms => { clock += ms; }, now: () => clock });
   const result = await exportPresentation(run.ctx, W, {}, KEY);

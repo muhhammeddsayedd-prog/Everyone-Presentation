@@ -1,7 +1,7 @@
 import { DomainError, type ExportAttempt, type ExportAttemptStage, type ExportAttemptUpdate, type PresentationSeries } from '@eps/domain';
 import { laneSeries } from '../../components/workspace/lanes';
 import { contactSheet as drawSheet } from './images';
-import { invalid, isLane, LANE_NAME, laneId, listAll, mapLimit, optional, parseLane, type ExportFormat, type JourneyContext, type Lane, type NextAction } from './context';
+import { invalid, isLane, LANE_NAME, laneId, listAll, mapLimit, optional, parseLane, type ExportFormat, type JourneyContext, type Lane, type LaneCounts, type NextAction } from './context';
 import { requireKey, stepKey } from './writes-common';
 
 const FORMATS: ExportFormat[] = ['pdf', 'pptx', 'keynote'];
@@ -54,18 +54,21 @@ function failure(error: unknown): { code: string; detail: string } {
 }
 
 /** Download a lane at any time as PDF, PowerPoint or Keynote: measures and renders when needed (content already rendered is
- * reused), then answers a download link. Waits up to about 45 s; if the file is not ready yet, call again with the same key.
+ * reused), then answers a download link. Waits up to about 140 s in all (cycle 15; was 45 s), so most exports finish in this
+ * one call; if the file is not ready yet, call again with the same key.
  * Every call is recorded as an export attempt (check_export lists them). */
 export async function exportPresentation(ctx: JourneyContext, workspaceId: string, body: Record<string, unknown>, idempotencyKey?: string) {
+  const started = (ctx.now ?? Date.now)();
   const key = requireKey(idempotencyKey);
   if (!ctx.packageLane) invalid('Exports are not available in this server composition.');
-  const lane: Lane = body.lane === undefined ? 'selection' : parseLane(body.lane);
+  // Cycle 15 (owner): no lane means the most advanced lane that has people (Final, then Shortlist, then Selection).
+  const lane: Lane = body.lane === undefined ? await fullestLane(ctx, workspaceId) : parseLane(body.lane);
   const format = (body.format ?? 'pdf') as ExportFormat;
   if (!FORMATS.includes(format)) invalid('format is pdf, pptx or keynote.');
   const series = await seriesFor(ctx, workspaceId, lane, key);
   const recorder = await ExportRecorder.start(ctx, series.id, format);
   try {
-    const result = await packageRounds(ctx, workspaceId, series, lane, format, key, recorder);
+    const result = await packageRounds(ctx, workspaceId, series, lane, format, key, recorder, started + EXPORT_BUDGET_MS);
     const status = result.status === 'ready' ? 'ready' : result.status === 'pending' ? 'pending' : result.status === 'blocked' ? 'blocked' : 'failed';
     await recorder.update({ stage: result.status === 'ready' ? 'finished' : result.stage, status, version_id: result.version_id ?? null, job_id: result.job_id ?? null,
       ...(status === 'blocked' || status === 'failed' ? { error_code: result.error_code, error_detail: result.summary.slice(0, 1000) } : {}) });
@@ -82,12 +85,20 @@ export async function exportPresentation(ctx: JourneyContext, workspaceId: strin
   }
 }
 
-async function packageRounds(ctx: JourneyContext, workspaceId: string, series: PresentationSeries, lane: Lane, format: ExportFormat, key: string, recorder: ExportRecorder) {
+/** Cycle 15 (A6): the whole export call, from its start. The MCP route allows 180 s (the connector about 240 s). */
+export const EXPORT_BUDGET_MS = 140_000;
+/** The most advanced lane with people in it: Final, then the Shortlist (picked), then the Selection (everyone). */
+async function fullestLane(ctx: JourneyContext, workspaceId: string): Promise<Lane> {
+  const count = (await optional(ctx.call<{ assignment_count: LaneCounts }>('get_workspace_summary', { workspace_id: workspaceId }).then(result => result.data.assignment_count))) ?? null;
+  if (!count) return 'selection';
+  return (count.final ?? 0) > 0 ? 'final' : count.selection > 0 ? 'selection' : 'shortlist';
+}
+
+async function packageRounds(ctx: JourneyContext, workspaceId: string, series: PresentationSeries, lane: Lane, format: ExportFormat, key: string, recorder: ExportRecorder, deadline: number) {
   // The packaging steps are keyed by the draft too: the same key after an edit packages the edited presentation
   // instead of replaying the earlier (older) file.
   const draft = await optional(ctx.call<{ draft_revision: number }>('get_workspace', { workspace_id: workspaceId }).then(result => result.data.draft_revision));
   const sleep = ctx.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms))); const now = ctx.now ?? Date.now;
-  const deadline = now() + 45_000;
   // A render this call started: later rounds only read its state (no second review or capture while it renders).
   let follow: string | undefined;
   for (let round = 0; round < 6; round++) {
@@ -115,7 +126,7 @@ async function packageRounds(ctx: JourneyContext, workspaceId: string, series: P
     const waitStarted = now();
     let job = (await ctx.call<Job>('get_job', { job_id: status.job_id })).data;
     const ended = (value: string) => ['succeeded', 'failed', 'cancelled', 'waiting_for_input'].includes(value);
-    while (!ended(job.status) && now() < deadline) { await sleep(2000); job = (await ctx.call<Job>('get_job', { job_id: status.job_id })).data; }
+    while (!ended(job.status) && now() < deadline) { await sleep(Math.min(1000, Math.max(0, deadline - now()))); job = (await ctx.call<Job>('get_job', { job_id: status.job_id })).data; }
     recorder.add({ [status.state === 'measuring' ? 'wait_measure_ms' : 'wait_render_ms']: now() - waitStarted });
     if (job.status === 'failed' || job.status === 'cancelled' || job.status === 'waiting_for_input') {
       return { summary: `Export stopped: ${job.error?.message ?? `the ${status.state === 'measuring' ? 'layout check' : 'render'} ${job.status}`}.`, status: 'failed', stage, error_code: job.error?.code ?? `JOB_${job.status.toUpperCase()}`,

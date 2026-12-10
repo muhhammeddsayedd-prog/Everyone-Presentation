@@ -47282,7 +47282,7 @@
       "name": "project_status",
       "title": "Project status",
       "toolset": "journey",
-      "description": "Where a project stands in one read: roles with their slots (slot_id, label, open, Mains) and open questions from the brief, people per lane (Selection ⊇ Shortlist ⊇ Final; counts keyed pool, picked, final), live client links with feedback counts, and running jobs, plus suggested next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable false means you may not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled, waiting for input) and failed jobs of the last 24 hours are grouped by kind and reason.",
+      "description": "Where a project stands in one read: roles with their slots (slot_id, label, open, Mains) and open questions from the brief, people per lane (Selection ⊇ Shortlist ⊇ Final; counts keyed pool, picked, final), live client links with feedback counts, and running jobs, plus suggested next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable false means you may not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled, waiting for input) and failed jobs of the last 24 hours are grouped by kind and reason. Each slot lists who is on it (cast; roster: names adds their names).",
       "operationId": "project_status",
       "http": {
         "method": "GET",
@@ -47295,6 +47295,16 @@
         "properties": {
           "project_id": {
             "$ref": "#/$defs/Id"
+          },
+          "roster": {
+            "type": "string",
+            "enum": [
+              "ids",
+              "names",
+              "none"
+            ],
+            "default": "ids",
+            "description": "Who is on each slide (slots[].cast: assignment_id, candidate_id, lane, position, picture_chosen). ids costs nothing extra; names adds each person's name (one read per person, up to 60); none leaves it out."
           }
         },
         "required": [
@@ -47479,7 +47489,7 @@
       "name": "find_people",
       "title": "Find people for a role",
       "toolset": "journey",
-      "description": "Search the cast library for a presentation, optionally for one role: by default only people who fit the role's filters, with what is missing or unknown. Each person shows how reliable their age is (\"34 (exact)\", \"25–34 (range)\") and is flagged possible_minor when they may be under 18. Filter with age_or_range and exact_age_only. Then compare faces with contact_sheet or open one with view_person.",
+      "description": "Search the cast library for a presentation: for one role (role_id; by default only people who fit the role's filters, with what is missing or unknown) or several roles at once (role_ids, up to 6). Filter by age_or_range, exact_age_only, gender, language, skill, city and review_status; page with cursor (next_cursor). hidden_count says how many matched but not the role's filters. Each person shows how reliable their age is (\"34 (exact)\", \"25–34 (range)\"), possible_minor when they may be under 18, and in_project (with workspace_candidate_id) when they are already in this presentation. Then compare faces with contact_sheet or open one with view_person.",
       "operationId": "find_people",
       "http": {
         "method": "GET",
@@ -47507,7 +47517,7 @@
           "limit": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 25,
+            "maximum": 50,
             "default": 12
           },
           "age_or_range": {
@@ -47519,6 +47529,51 @@
           "exact_age_only": {
             "type": "boolean",
             "description": "Only people with an exact age (date of birth, stated age or one number). Most library ages are wide bands."
+          },
+          "role_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Id"
+            },
+            "minItems": 1,
+            "maxItems": 6,
+            "description": "Several roles in one call (comma-separated): each role is searched on its own, with its own fit. Answers roles: [{role_id, role, people, next_cursor, hidden_count}]. Not with role_id or cursor."
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 4000,
+            "description": "next_cursor from the previous page (one role or the whole library)."
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "female",
+              "male"
+            ],
+            "description": "Only people of this stated gender."
+          },
+          "language": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Only people who speak this language."
+          },
+          "skill": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Only people with this skill or experience (text match)."
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Only people in this city."
+          },
+          "review_status": {
+            "type": "string",
+            "enum": [
+              "reviewed",
+              "unreviewed"
+            ],
+            "description": "Only people whose facts were (or were not) confirmed."
           }
         },
         "required": [
@@ -48359,7 +48414,7 @@
       "name": "wait_for_job",
       "title": "Wait for a job",
       "toolset": "journey",
-      "description": "The way to follow long-running work (reading a brief, processing a tape, extracting frames, rendering): waits up to wait_seconds, then says what happened and what to do next. Call again while it is still running.",
+      "description": "The way to follow long-running work (reading a brief, processing a tape, extracting frames, rendering): waits up to wait_seconds (default 90, at most 120), then says what happened and what to do next. A finished brief reading lists the roles with their role_id and slot_ids, ready for find_people role_ids and cast_people. Call again while it is still running.",
       "operationId": "wait_for_job",
       "http": {
         "method": "GET",
@@ -48376,8 +48431,8 @@
           "wait_seconds": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 45,
-            "default": 25
+            "maximum": 120,
+            "default": 90
           }
         },
         "required": [
@@ -49498,7 +49553,7 @@
       "name": "set_picture",
       "title": "Set a picture",
       "toolset": "journey",
-      "description": "Choose a person's picture in this presentation and/or how it is framed: a photo (photo_id), a frame (frame_asset_id) or a moment in a tape (candidate_media_id + timestamp_ms, extracted first), with optional crop. Send only candidate_id + crop to zoom or reframe the picture already chosen. crop 'head_to_chest' uses the detected face; view_person shows the current crop and where it comes from. Look at the options with contact_sheet candidate_id first.",
+      "description": "Choose a person's picture in this presentation and/or how it is framed: a photo (photo_id), a frame (frame_asset_id) or a moment in a tape (candidate_media_id + timestamp_ms, extracted first), with optional crop. Send only candidate_id + crop to zoom or reframe the picture already chosen. crop 'head_to_chest' uses the detected face; view_person shows the current crop and where it comes from. Look at the options with contact_sheet candidate_id first. To choose pictures for many people at once, send pictures: [{candidate_id, photo_id | frame_asset_id | candidate_media_id + timestamp_ms, crop}] (up to 30); each person is answered on their own row and a retry with the same idempotency_key replays the ones already done.",
       "operationId": "set_picture",
       "http": {
         "method": "PUT",
@@ -49593,10 +49648,90 @@
                     }
                   }
                 ]
+              },
+              "pictures": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 30,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "candidate_id"
+                  ],
+                  "properties": {
+                    "candidate_id": {
+                      "$ref": "#/$defs/Id"
+                    },
+                    "photo_id": {
+                      "$ref": "#/$defs/Id"
+                    },
+                    "frame_asset_id": {
+                      "$ref": "#/$defs/Id"
+                    },
+                    "candidate_media_id": {
+                      "$ref": "#/$defs/Id"
+                    },
+                    "timestamp_ms": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "crop": {
+                      "description": "How the picture is framed in its portrait frame. 'auto' (default): framed automatically from the detected face (head and shoulders). 'head_to_chest': computed now from this picture's detected face, showing head to chest (if the face is not detected yet the result says so; then use a manual crop). Or a manual crop {focal_x, focal_y, zoom}: zoom 1 = the whole picture fits the frame (as much as the frame's shape allows), 2 = twice as close, up to 4; focal_x/focal_y (0-1) choose which part is shown, like CSS object-position: 0 = left/top edge, 0.5 = centre, 1 = right/bottom edge. Example: {focal_x: 0.5, focal_y: 0.25, zoom: 1.8} is a closer crop centred left-right and high on the picture. The same crop is drawn by the slide editor, the PDF and PowerPoint. Send crop without a picture to reframe the picture already chosen.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "auto",
+                            "head_to_chest"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "focal_x",
+                            "focal_y"
+                          ],
+                          "properties": {
+                            "focal_x": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1,
+                              "description": "Which part is shown left to right: 0 = left edge, 0.5 = centre, 1 = right edge."
+                            },
+                            "focal_y": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1,
+                              "description": "Which part is shown top to bottom: 0 = top edge, 0.5 = centre, 1 = bottom edge."
+                            },
+                            "zoom": {
+                              "type": "number",
+                              "minimum": 1,
+                              "maximum": 4,
+                              "description": "1 = the whole picture fits the frame (default); 2 = twice as close, centred on the focal point; up to 4."
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                "description": "Pictures for up to 30 people in one call (instead of candidate_id). Each item is one person, with the same fields."
               }
             },
-            "required": [
-              "candidate_id"
+            "anyOf": [
+              {
+                "required": [
+                  "candidate_id"
+                ]
+              },
+              {
+                "required": [
+                  "pictures"
+                ]
+              }
             ]
           }
         }
@@ -49937,7 +50072,7 @@
       "name": "share_with_client",
       "title": "Share with client",
       "toolset": "journey",
-      "description": "Live client links for a lane: create one (default 30 days, up to 180, or never_expires only after the person confirms) and get its URL to send; or hold (freeze what the client sees), release, rotate (new address, the old one stops) or revoke a link. The URL is returned only at create and rotate. Clients like, dislike, comment and answer availability per person; read it with review_digest.",
+      "description": "Live client links for a lane: create one (default 30 days, up to 180, or never_expires only after the person confirms) and get its URL to send; or hold (freeze what the client sees), release, rotate (new address, the old one stops) or revoke a link. The URL is returned only at create and rotate. Clients like, dislike, comment and answer availability per person; read it with review_digest. Creating a link needs lane.",
       "operationId": "share_with_client",
       "http": {
         "method": "POST",
@@ -50029,7 +50164,29 @@
                 "type": "string",
                 "maxLength": 500
               }
-            }
+            },
+            "anyOf": [
+              {
+                "required": [
+                  "lane"
+                ]
+              },
+              {
+                "required": [
+                  "action"
+                ],
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "hold",
+                      "release",
+                      "rotate",
+                      "revoke"
+                    ]
+                  }
+                }
+              }
+            ]
           }
         }
       },
@@ -50541,7 +50698,7 @@
       "name": "export",
       "title": "Export",
       "toolset": "journey",
-      "description": "Download a lane at any time as PDF, PowerPoint or Keynote (lane defaults to picked, the Shortlist; format to pdf). Measures and renders when needed, reuses what is already rendered, and answers a download link to give the person (it opens only for people signed in to Studio who may see the project; for a client use share_with_client). If it says pending, wait_for_job, then call export again with the same arguments and key. Every call is recorded (attempt_id); check_export lists recent attempts and why one stopped.",
+      "description": "Download a lane at any time as PDF, PowerPoint or Keynote (lane defaults to the most advanced lane with people: Final, then the Shortlist, then the Selection; format to pdf. Waits up to about 140 s, so most exports finish in this one call). Measures and renders when needed, reuses what is already rendered, and answers a download link to give the person (it opens only for people signed in to Studio who may see the project; for a client use share_with_client). If it says pending, wait_for_job, then call export again with the same arguments and key. Every call is recorded (attempt_id); check_export lists recent attempts and why one stopped.",
       "operationId": "export",
       "http": {
         "method": "POST",
@@ -50584,7 +50741,7 @@
                   "shortlist",
                   "selection"
                 ],
-                "description": "Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work with their old meaning: shortlist = everyone (pool), selection = picked."
+                "description": "Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work with their old meaning: shortlist = everyone (pool), selection = picked. Leave it out for the most advanced lane that has people (Final, then the Shortlist, then the Selection)."
               },
               "format": {
                 "type": "string",

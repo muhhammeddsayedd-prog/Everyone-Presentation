@@ -99,7 +99,7 @@ test('ageInWords says how reliable an age is', () => {
 test('findPeopleQuery passes age_or_range, exact_age_only and fits_role and always asks for age reliability', () => {
   assert.deepEqual(findPeopleQuery({ workspace_id: W }), { workspace_id: W, limit: 12, age_reliability: true });
   assert.deepEqual(findPeopleQuery({ workspace_id: W, role_id: 'r1', fits_role: false, age_or_range: ' 25-35 ', exact_age_only: true, limit: 99 }),
-    { workspace_id: W, limit: 25, age_reliability: true, age_or_range: '25-35', exact_age_only: true, role_id: 'r1', show_all: true });
+    { workspace_id: W, limit: 50, age_reliability: true, age_or_range: '25-35', exact_age_only: true, role_id: 'r1', show_all: true });
   assert.equal('exact_age_only' in findPeopleQuery({ workspace_id: W, exact_age_only: false }), false);
   assert.throws(() => findPeopleQuery({ workspace_id: W, age_or_range: '  ' }), { code: 'VALIDATION_FAILED' });
   // Every mapped query is a valid search_candidates input and a valid domain search.

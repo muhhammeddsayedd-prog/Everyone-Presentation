@@ -2,15 +2,17 @@
 // calls the whole flow takes, on a synthetic 6-role × 5-person project. Deterministic: every internal operation is a
 // stand-in that waits ROUND_MS, so wall-clock / ROUND_MS ≈ the number of sequential rounds.
 //
-//   node --import tsx tools/mcp-timing-harness.mts [--json] [--budget=15]
+//   node --import tsx tools/mcp-timing-harness.mts [--json] [--budget=15] [--path=before]
+//
+// --path=before replays the flow as it was before cycle 15 (one find_people per role, one set_picture per person).
 //
 // Exits 1 when the scripted fast path needs more Claude-level calls than --budget (default: report only).
 import sharp from 'sharp';
 import type { JourneyContext, OperationCall } from '../apps/web/lib/journey/context.ts';
 import { projectStatus } from '../apps/web/lib/journey/projects.ts';
-import { contactSheet, findPeople, viewPerson } from '../apps/web/lib/journey/people.ts';
+import { contactSheet, findPeople, findPeopleForRoles, viewPerson } from '../apps/web/lib/journey/people.ts';
 import { castPeople } from '../apps/web/lib/journey/writes-casting.ts';
-import { setPicture } from '../apps/web/lib/journey/picture.ts';
+import { setPicture, setPictures } from '../apps/web/lib/journey/picture.ts';
 
 const ROUND_MS = 10;
 const ROLES = 6; const PEOPLE_PER_ROLE = 5;
@@ -85,19 +87,23 @@ const rows: Row[] = []; const unknown = new Set<string>();
 const handlers = world();
 let n = 0; const key = () => `harness-key-${String(++n).padStart(8, '0')}`;
 
-await measure('project_status', 1, handlers, ctx => projectStatus(ctx, { project_id: P }), rows, unknown);
-await measure(`find_people ×${ROLES} (one per role)`, ROLES, handlers, async ctx => { for (const role of roleIds) await findPeople(ctx, { workspace_id: W, role_id: role }); }, rows, unknown);
+const fast = !args.has('--path=before');
+// Before cycle 15, Claude read project_status for the role and slot ids after the brief; wait_for_job now returns them.
+if (!fast) await measure('project_status', 1, handlers, ctx => projectStatus(ctx, { project_id: P }), rows, unknown);
+if (fast) await measure(`find_people role_ids (${ROLES} roles, one call)`, 1, handlers, ctx => findPeopleForRoles(ctx, { workspace_id: W, role_ids: roleIds }), rows, unknown);
+else await measure(`find_people ×${ROLES} (one per role)`, ROLES, handlers, async ctx => { for (const role of roleIds) await findPeople(ctx, { workspace_id: W, role_id: role }); }, rows, unknown);
 await measure('contact_sheet (16 people)', 1, handlers, ctx => contactSheet(ctx, { workspace_id: W, candidate_ids: candidates.slice(0, 16) }), rows, unknown);
 await measure('view_person', 1, handlers, ctx => viewPerson(ctx, { candidate_id: candidates[0], workspace_id: W }), rows, unknown);
 await measure(`cast_people (${candidates.length} moves)`, 1, handlers, ctx => castPeople(ctx, W, { moves: candidates.map((id, i) => ({ candidate_id: id, role_id: roleIds[Math.floor(i / PEOPLE_PER_ROLE)] })) }, key()), rows, unknown);
-await measure(`set_picture ×${candidates.length} (one per person)`, candidates.length, handlers, async ctx => {
+if (fast) await measure(`set_picture pictures (${candidates.length} people, one call)`, 1, handlers, ctx => setPictures(ctx, W, { pictures: candidates.map(id => ({ candidate_id: id, photo_id: `photo-${id}` })) }, key()), rows, unknown);
+else await measure(`set_picture ×${candidates.length} (one per person)`, candidates.length, handlers, async ctx => {
   for (const id of candidates) await setPicture(ctx, W, { candidate_id: id, photo_id: `photo-${id}` }, key());
 }, rows, unknown);
 
 const total = rows.reduce((sum, row) => ({ claude: sum.claude + row.claude_calls, internal: sum.internal + row.internal_calls, rounds: sum.rounds + row.rounds }), { claude: 0, internal: 0, rounds: 0 });
 // The rest of the scripted flow, not measured here (jobs and files): find_project, start_presentation, wait_for_job ×2, export, share_with_client.
 const fixed = 6;
-const report = { round_ms: ROUND_MS, scenario: `${ROLES} roles × ${PEOPLE_PER_ROLE} people`, rows, total_claude_calls: total.claude + fixed, measured_internal_calls: total.internal,
+const report = { round_ms: ROUND_MS, path: fast ? 'fast' : 'before', scenario: `${ROLES} roles × ${PEOPLE_PER_ROLE} people`, rows, total_claude_calls: total.claude + fixed, measured_internal_calls: total.internal,
   measured_rounds: total.rounds, unmeasured_fixed_calls: fixed, unknown_operations: [...unknown] };
 if (args.has('--json')) console.log(JSON.stringify(report, null, 2));
 else {

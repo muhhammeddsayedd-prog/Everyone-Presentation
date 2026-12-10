@@ -1,0 +1,47 @@
+{
+  "round_ms": 10,
+  "path": "fast",
+  "scenario": "6 roles × 5 people",
+  "rows": [
+    {
+      "tool": "find_people role_ids (6 roles, one call)",
+      "claude_calls": 1,
+      "internal_calls": 7,
+      "rounds": 5,
+      "ms": 49
+    },
+    {
+      "tool": "contact_sheet (16 people)",
+      "claude_calls": 1,
+      "internal_calls": 33,
+      "rounds": 63,
+      "ms": 628
+    },
+    {
+      "tool": "view_person",
+      "claude_calls": 1,
+      "internal_calls": 5,
+      "rounds": 4,
+      "ms": 40
+    },
+    {
+      "tool": "cast_people (30 moves)",
+      "claude_calls": 1,
+      "internal_calls": 15,
+      "rounds": 12,
+      "ms": 123
+    },
+    {
+      "tool": "set_picture pictures (30 people, one call)",
+      "claude_calls": 1,
+      "internal_calls": 61,
+      "rounds": 34,
+      "ms": 336
+    }
+  ],
+  "total_claude_calls": 11,
+  "measured_internal_calls": 121,
+  "measured_rounds": 118,
+  "unmeasured_fixed_calls": 6,
+  "unknown_operations": []
+}
