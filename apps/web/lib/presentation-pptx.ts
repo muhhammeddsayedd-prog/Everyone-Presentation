@@ -46,6 +46,11 @@ import { composeCastingDeck as composeFixedGridDeck } from '../../../packages/te
 import type { Deck as FixedGridDeck } from '../../../packages/templates/versions/1.4.6/deck';
 import { renderDeckPptx as renderFixedGridPptx } from '../../../packages/templates/versions/1.4.6/pptx';
 import { PPTX_STATIC_IMAGES as FIXED_GRID_STATIC_IMAGES } from '../../../packages/templates/versions/1.4.6/static-images';
+import finalLabelsRegistry from '../../../packages/templates/versions/1.4.7/registry.json';
+import { composeCastingDeck as composeFinalLabelsDeck } from '../../../packages/templates/versions/1.4.7/compose-casting';
+import type { Deck as FinalLabelsDeck } from '../../../packages/templates/versions/1.4.7/deck';
+import { renderDeckPptx as renderFinalLabelsPptx } from '../../../packages/templates/versions/1.4.7/pptx';
+import { PPTX_STATIC_IMAGES as FINAL_LABELS_STATIC_IMAGES } from '../../../packages/templates/versions/1.4.7/static-images';
 
 type Review = ReturnType<typeof reviewFromPresentationVersion>; type Options = Parameters<typeof composeCastingDeck>[1] & { versionNumber?: number };
 /** Each editorial version builds with its own composer and PowerPoint writer, exactly as its PDF was printed. */
@@ -59,6 +64,7 @@ const EDITORIAL = [
   { registry: gridRegistry, build: (review: Review, options: Options) => { const deck = composeGridDeck(review, options) as unknown as ReturnType<typeof composeSlotDeck>; return { deck, write: (assets: { images: Record<string, PptxImage>; videoHrefs: Record<string, string> }, meta: { subject: string }) => renderGridPptx(deck as unknown as GridDeck, { ...assets, staticImages: GRID_STATIC_IMAGES }, meta) }; } },
   { registry: copiesRegistry, build: (review: Review, options: Options) => { const deck = composeCopiesDeck(review, options) as unknown as ReturnType<typeof composeSlotDeck>; return { deck, write: (assets: { images: Record<string, PptxImage>; videoHrefs: Record<string, string> }, meta: { subject: string }) => renderCopiesPptx(deck as unknown as CopiesDeck, { ...assets, staticImages: COPIES_STATIC_IMAGES }, meta) }; } },
   { registry: fixedGridRegistry, build: (review: Review, options: Options) => { const deck = composeFixedGridDeck(review, options) as unknown as ReturnType<typeof composeSlotDeck>; return { deck, write: (assets: { images: Record<string, PptxImage>; videoHrefs: Record<string, string> }, meta: { subject: string }) => renderFixedGridPptx(deck as unknown as FixedGridDeck, { ...assets, staticImages: FIXED_GRID_STATIC_IMAGES }, meta) }; } },
+  { registry: finalLabelsRegistry, build: (review: Review, options: Options) => { const deck = composeFinalLabelsDeck(review, options) as unknown as ReturnType<typeof composeSlotDeck>; return { deck, write: (assets: { images: Record<string, PptxImage>; videoHrefs: Record<string, string> }, meta: { subject: string }) => renderFinalLabelsPptx(deck as unknown as FinalLabelsDeck, { ...assets, staticImages: FINAL_LABELS_STATIC_IMAGES }, meta) }; } },
 ] as const;
 
 /** Image reads in flight at once while building one deck. */
@@ -75,7 +81,7 @@ export async function versionPptx(actor: Actor, versionId: string, service: Pres
   if (version.status !== 'ready') throw new DomainError('PRESENTATION_NOT_READY', 'The saved version is still processing. Try again when it is Ready.', 409);
   const template = version.render_context.template;
   const editorial = EDITORIAL.find(item => template.key === item.registry.key && template.version === item.registry.version && template.content_sha256 === item.registry.content_sha256);
-  if (!editorial) throw new DomainError('PPTX_TEMPLATE_UNSUPPORTED', 'Editable PowerPoint is available for versions saved with an Everyone Film editorial template (1.2.0, 1.3.0, 1.4.0, 1.4.1, 1.4.2, 1.4.3, 1.4.4, 1.4.5 or 1.4.6).', 409);
+  if (!editorial) throw new DomainError('PPTX_TEMPLATE_UNSUPPORTED', 'Editable PowerPoint is available for versions saved with an Everyone Film editorial template (1.2.0, 1.3.0, 1.4.0, 1.4.1, 1.4.2, 1.4.3, 1.4.4, 1.4.5, 1.4.6 or 1.4.7).', 409);
   const { deck, write } = editorial.build(reviewFromPresentationVersion(version, 'pptx-export'), { versionLabel: `Version ${version.version_no}`, versionNumber: version.version_no, dateLabel: editorialDateLabel(version.created_at) });
   const ids = [...new Set(deck.pages.flatMap(page => page.elements.flatMap(element => element.kind === 'image' && element.source.type === 'asset' ? [element.source.asset_id] : [])))];
   // One version read for the whole deck (the version is passed to every image read), and a few images at a time.
