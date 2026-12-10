@@ -22,29 +22,28 @@ interface Props {
 type SaveState = 'idle' | 'saving' | 'saved' | 'failed';
 interface PageState { slots: Slot[]; nextCursor: string | null; loaded: boolean; loading: boolean; stale: boolean; error: string }
 interface CountReview { text: string; selected: string[]; rowVersion: number; headcount: number | null }
+export type SlotsModel = ReturnType<typeof useRoleSlots>;
 
-/** A new role/workspace unmounts the previous editor and its pending responses. */
-export function RoleSlots(props: Props) {
-  return <RoleSlotsDisclosure key={`${props.role.workspace_id}:${props.role.id}`} {...props} />;
-}
-
-function RoleSlotsDisclosure(props: Props) {
-  const [opened, setOpened] = useState(false);
-  return <details className="role-slots-disclosure" id={`role-slots-${props.role.id}`} data-role-id={props.role.id} onToggle={event => {
-    if (event.currentTarget.open) setOpened(true);
-  }}><summary><span>Individual slots</span><span className="re-slots-hint small muted" aria-hidden="true">{props.role.headcount === null ? 'Count not stated · 1 provisional' : `${props.role.headcount} · labels, notes and count`}</span></summary>{opened && <RoleSlotsEditor {...props} />}</details>;
-}
-
-function RoleSlotsEditor({ role, canWrite, onRoleSaved, onWorkspaceChanged, onDirtyChange, onRetired }: Props) {
-  const countId = useId();
-  const helpId = useId();
-  const [page, setPage] = useState<PageState>({ slots: [], nextCursor: null, loaded: false, loading: true, stale: true, error: '' });
+/**
+ * A role's people count and its slots (c15 role sheet, owner 2026-12-10). One count control lives in the role's brief
+ * card ({@link HeadcountControl}); the Slots tab ({@link RoleSlotsPanel}) lists the slots and, when the count goes down,
+ * asks which slots to archive. Both read this one model, so there is a single count review and one resize request.
+ * Slots are read only when they are needed (the Slots tab opens or a lower count needs choosing): raising the count
+ * or answering "How many?" needs no slot list. The caller keys the editor by workspace and role, so a new role starts
+ * clean.
+ */
+export function useRoleSlots({ role, canWrite, onRoleSaved, onWorkspaceChanged, onDirtyChange, onRetired }: Props) {
+  const [page, setPage] = useState<PageState>({ slots: [], nextCursor: null, loaded: false, loading: false, stale: true, error: '' });
   const pageRef = useRef(page);
+  const [requested, setRequested] = useState(false);
   const [review, setReview] = useState<CountReview | null>(null);
   const [countState, setCountState] = useState<SaveState>('idle');
   const [countError, setCountError] = useState('');
+  const [picked, setPicked] = useState<number | null>(null);
   const [retirementInput, setRetirementInput] = useState<ResizeSlots | null>(null);
   const [dirtyLabels, setDirtyLabels] = useState<string[]>([]);
+  /** "Other" was chosen for a role whose brief gives no count: the stepper shows in place of the quick answers. */
+  const [manual, setManual] = useState(false);
   const alive = useRef(true);
   const currentRole = useRef(role);
   const loading = useRef<AbortController | null>(null);
@@ -53,13 +52,14 @@ function RoleSlotsEditor({ role, canWrite, onRoleSaved, onWorkspaceChanged, onDi
   const countPending = useRef(false);
   const intent = useRef<SlotIntent<ResizeSlots> | null>(null);
   useEffect(() => { currentRole.current = role; }, [role]);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; loading.current?.abort(); countRequest.current?.abort(); }; }, []);
   const commitPage = useCallback((next: PageState) => { pageRef.current = next; setPage(next); }, []);
-  const loadPage = useCallback(async (cursor: string | null, replace: boolean, initial = false) => {
+  const loadPage = useCallback(async (cursor: string | null, replace: boolean) => {
     const request = ++sequence.current;
     loading.current?.abort();
     const controller = new AbortController(); loading.current = controller;
     const timeout = setTimeout(() => controller.abort(), 20_000);
-    if (!initial) commitPage({ ...pageRef.current, loading: true, stale: replace || pageRef.current.stale, error: '' });
+    commitPage({ ...pageRef.current, loading: true, stale: replace || pageRef.current.stale, error: '' });
     try {
       const result = await api<Slot[]>(`/api/v1/roles/${encodeURIComponent(role.id)}/slots?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, { signal: controller.signal });
       if (!alive.current || request !== sequence.current) return;
@@ -70,11 +70,8 @@ function RoleSlotsEditor({ role, canWrite, onRoleSaved, onWorkspaceChanged, onDi
         error: controller.signal.aborted ? 'Loading slots timed out. Try again.' : errorMessage(error) });
     } finally { clearTimeout(timeout); }
   }, [role.id, commitPage]);
-  useEffect(() => {
-    alive.current = true;
-    void loadPage(null, true, true);
-    return () => { alive.current = false; loading.current?.abort(); countRequest.current?.abort(); };
-  }, [loadPage]);
+  const ensureLoaded = useCallback(() => { setRequested(true); }, []);
+  useEffect(() => { if (requested) void loadPage(null, true); }, [requested, loadPage]);
   const dirtyId = `${role.id}:slots`;
   useEffect(() => {
     onDirtyChange(dirtyId, review !== null || countState === 'saving');
@@ -93,38 +90,44 @@ function RoleSlotsEditor({ role, canWrite, onRoleSaved, onWorkspaceChanged, onDi
   const text = review?.text ?? String(role.headcount ?? 1);
   const selected = review?.selected ?? [];
   const baseline = review ? review.headcount : role.headcount;
-  const excess = /^[1-9][0-9]*$/u.test(text) && Number.isSafeInteger(Number(text)) ? Math.max(0, (baseline ?? 1) - Number(text)) : 0;
+  const desired = /^[1-9][0-9]*$/u.test(text) && Number.isSafeInteger(Number(text)) ? Number(text) : null;
+  const excess = desired === null ? 0 : Math.max(0, (baseline ?? 1) - desired);
   const complete = page.loaded && !page.stale && page.nextCursor === null;
   let body: ResizeSlots | null = null;
   let reviewMessage = '';
   try { body = buildResizeRequest({ ...role, headcount: baseline, row_version: review?.rowVersion ?? role.row_version }, text, selected, page.slots, complete); }
   catch (error) { reviewMessage = errorMessage(error); }
-  const changed = baseline === null || Number(text) !== baseline;
-  const countDisabled = !canWrite || countState === 'saving' || retirementInput !== null || page.loading || page.stale || dirtyLabels.length > 0 || !body || !changed;
+  const changed = baseline === null || desired !== baseline;
+  const busy = !canWrite || countState === 'saving' || retirementInput !== null || dirtyLabels.length > 0;
+  // Raising the count needs no slot list; lowering it needs every slot loaded and the ones to archive chosen.
+  const countDisabled = busy || (excess > 0 && (page.loading || page.stale)) || !body || !changed;
   function editCount(value: string) {
     setReview(current => ({ text: value, selected: [], rowVersion: current?.rowVersion ?? role.row_version, headcount: current ? current.headcount : role.headcount }));
     setCountState('idle'); setCountError('');
+    const next = Number.parseInt(value, 10);
+    if (Number.isSafeInteger(next) && next < (role.headcount ?? 1)) ensureLoaded();
   }
+  function step(delta: number) { editCount(String(Math.max(1, (Number.parseInt(text, 10) || (delta > 0 ? 0 : 2)) + delta))); }
   function chooseSlot(slotId: string, checked: boolean) {
     setReview(current => ({ text, rowVersion: current?.rowVersion ?? role.row_version, headcount: current ? current.headcount : role.headcount,
       selected: checked ? [...(current?.selected ?? []), slotId] : (current?.selected ?? []).filter(id => id !== slotId) }));
     setCountState('idle'); setCountError('');
   }
-  function resetCount() { setReview(null); setCountState('idle'); setCountError(''); intent.current = null; }
+  function resetCount() { setReview(null); setManual(false); setCountState('idle'); setCountError(''); intent.current = null; }
   function countSaved(data: Role, submitted: ResizeSlots) {
     if (!data || typeof data !== 'object' || data.id !== role.id || data.workspace_id !== role.workspace_id || data.headcount !== submitted.desired_count
       || !Number.isSafeInteger(data.row_version) || data.row_version <= submitted.row_version || data.archived !== false) {
       throw new Error('The saved count response could not be verified. Retry the same change to confirm it.');
     }
     if (data.row_version < currentRole.current.row_version) throw new Error('This count was saved earlier, but the role changed again. Reset the count review to the latest saved details.');
-    setReview(null); setRetirementInput(null); intent.current = null; setCountState('saved');
-    onRoleSaved(data); if (submitted.retire_slot_ids?.length) onRetired?.(role.id, 'slot reduction'); onWorkspaceChanged(); void loadPage(null, true);
+    setReview(null); setManual(false); setRetirementInput(null); intent.current = null; setCountState('saved');
+    onRoleSaved(data); if (submitted.retire_slot_ids?.length) onRetired?.(role.id, 'slot reduction'); onWorkspaceChanged();
+    if (requested) void loadPage(null, true);
   }
-  async function saveCount() {
-    if (countDisabled || !body || countPending.current) return;
-    if (excess > 0) { setRetirementInput(structuredClone(body)); return; }
+  async function send(payload: ResizeSlots) {
+    if (countPending.current) return;
     countPending.current = true;
-    const submitted = retainSlotIntent(intent.current, body, () => crypto.randomUUID()); intent.current = submitted;
+    const submitted = retainSlotIntent(intent.current, payload, () => crypto.randomUUID()); intent.current = submitted;
     const controller = new AbortController(); countRequest.current = controller;
     const timeout = setTimeout(() => controller.abort(), 20_000);
     setCountState('saving'); setCountError('');
@@ -141,53 +144,125 @@ function RoleSlotsEditor({ role, canWrite, onRoleSaved, onWorkspaceChanged, onDi
           ? 'Assignment records are present. Slot retirement is unavailable until assignment handling is connected.'
           : controller.signal.aborted ? 'The request timed out. Retry this same change to confirm the saved result.' : errorMessage(error));
       }
-    } finally { clearTimeout(timeout); countPending.current = false; if (countRequest.current === controller) countRequest.current = null; }
+    } finally { clearTimeout(timeout); countPending.current = false; setPicked(null); if (countRequest.current === controller) countRequest.current = null; }
   }
+  /** Saves the reviewed count. A lower count first opens the casting-removal review for the chosen slots. */
+  function saveCount() {
+    if (countDisabled || !body) return;
+    if (excess > 0) { setRetirementInput(structuredClone(body)); return; }
+    void send(body);
+  }
+  /** One-tap answer for a role whose brief gives no count (one provisional slot, so the count only grows). */
+  function choose(count: number) {
+    if (busy || role.headcount !== null) return;
+    setPicked(count);
+    void send({ row_version: role.row_version, desired_count: count, retire_slot_ids: [] });
+  }
+  /** Retries whatever failed last: the reviewed count, or the same one-tap answer (same idempotency key). */
+  function retry() { if (review) saveCount(); else if (intent.current) void send(intent.current.body); }
+  function enterOther() { setManual(true); editCount('5'); }
+  return { role, canWrite, page, ensureLoaded, loadPage, review, text, selected, excess, complete, reviewMessage, changed, countState, countError,
+    countDisabled, busy, picked, retirementInput, setRetirementInput, countSaved, dirtyLabels, labelDirtyChanged, labelSaved, manual, enterOther,
+    editCount, step, chooseSlot, resetCount, saveCount, choose, retry };
+}
 
-  return <section aria-label={`Slots for ${role.name || 'unnamed role'}`} className="role-slots" data-role-id={role.id}>
-    <fieldset className="presentation-read-lock" disabled={retirementInput !== null}>
-    <div className="section-heading"><div><p className="small muted">{role.headcount === null ? 'Count not provided. One provisional slot keeps this role open.' : `${role.headcount} required ${role.headcount === 1 ? 'person' : 'people'}.`}</p></div>
-      <span className="save-state" role="status" aria-live="polite">{countState === 'saving' ? 'Saving count…' : countState === 'failed' ? 'Count save failed' : review ? 'Unsaved count review' : countState === 'saved' ? 'Count saved' : role.headcount === null ? 'Count not provided' : 'Count up to date'}</span></div>
-    {role.headcount === null && <span className="badge">Needs clarification · provisional slot</span>}
-    <div className="form-grid"><div className="field"><label htmlFor={countId}>Required people</label><div className="stepper headcount-stepper">
-      <button type="button" aria-label="Decrease required people" disabled={!canWrite || countState === 'saving' || !page.loaded || page.stale || (Number.parseInt(text, 10) || 0) <= 1} onClick={() => editCount(String(Math.max(1, (Number.parseInt(text, 10) || 1) - 1)))}><Icon name="minus" /></button>
-      <input id={countId} inputMode="numeric" pattern="[0-9]*" value={text}
-      disabled={!canWrite || countState === 'saving' || !page.loaded || page.stale} aria-describedby={helpId} aria-invalid={Boolean(review && reviewMessage && excess === 0)}
-      onChange={event => editCount(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void saveCount(); } if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { event.preventDefault(); editCount(String(Math.max(1, (Number.parseInt(text, 10) || 0) + (event.key === 'ArrowUp' ? 1 : -1)))); } }} />
-      <button type="button" aria-label="Increase required people" disabled={!canWrite || countState === 'saving' || !page.loaded || page.stale} onClick={() => editCount(String((Number.parseInt(text, 10) || 0) + 1))}><Icon name="plus" /></button></div>
-      <p id={helpId} className="small muted">Enter a whole number above zero. Confirming a count keeps existing slot identities and labels.</p></div></div>
-    {excess > 0 && <fieldset className="notice" disabled={!canWrite || countState === 'saving' || !complete || page.loading}>
-      <legend>Choose slots to archive</legend><p>Choose exactly {excess} {excess === 1 ? 'slot' : 'slots'} for this reduction. Remaining slots keep their labels and order.</p>
-      {!complete && <p className="small">Load all slots before reviewing the reduction.</p>}
-      {complete && page.slots.map(slot => <label className="field" key={slot.id}><input type="checkbox" checked={selected.includes(slot.id)} onChange={event => chooseSlot(slot.id, event.target.checked)} />{slot.label || 'Unnamed slot'}</label>)}
-      <p role="status" aria-live="polite">{selected.length} of {excess} selected</p>
-    </fieldset>}
-    {review && reviewMessage && <p className="field-error">{reviewMessage}</p>}
-    {dirtyLabels.length > 0 && <p className="small muted">Save or discard pending label edits before changing the count.</p>}
-    <div className="button-row"><button type="button" className="button button-small" disabled={countDisabled} onClick={() => void saveCount()}>{countState === 'saving' ? 'Saving…' : excess > 0 ? 'Review slot reduction' : role.headcount === null ? 'Confirm required count' : 'Update required count'}</button>
-      {review && <button type="button" className="button button-quiet button-small" disabled={countState === 'saving'} onClick={resetCount}>Reset count review</button>}</div>
-    {countError && <ErrorNotice message={`The count change could not be confirmed. ${countError}`} retry={!countDisabled ? () => void saveCount() : undefined} />}
-    {page.loading && <p role="status" aria-live="polite">Loading slots…</p>}
-    {page.stale && page.loaded && !page.loading && <p className="notice">These are the last loaded slots. Reload saved slots before editing.</p>}
-    {page.error && <ErrorNotice message={page.error} retry={() => void loadPage(page.stale ? null : page.nextCursor, page.stale)} />}
-    <div className="slot-labels">{page.slots.map(slot => <SlotLabelEditor key={slot.id} slot={slot} canWrite={canWrite && countState !== 'saving' && !page.stale}
-      onSaved={labelSaved} onDirtyChange={labelDirtyChanged} />)}</div>
-    {page.slots.some(slot => Object.hasOwn(slot, 'presentation_note')) && <details className="slot-notes"><summary>Slot presentation notes</summary>{page.slots.map(slot => <PresentationNoteField key={`${slot.id}:${slot.row_version}`} record={slot}
-      path={`/api/v1/slots/${encodeURIComponent(slot.id)}`} label={`Note for ${slot.label || 'unnamed slot'}`} canWrite={canWrite && countState !== 'saving' && !page.stale && !dirtyLabels.includes(`${slot.id}:label`)} onSaved={labelSaved} />)}</details>}
-    {page.loaded && page.slots.length === 0 && !page.stale && <p className="notice" role="status">No active slots were returned. Reload the saved role before changing its count.</p>}
-    <div className="button-row">{page.nextCursor !== null && <button type="button" className="button button-small" disabled={page.loading || page.stale} onClick={() => void loadPage(page.nextCursor, false)}>Load more slots (up to 100)</button>}
-      <button type="button" className="button button-quiet button-small" disabled={page.loading || countState === 'saving' || dirtyLabels.length > 0 || review !== null} onClick={() => void loadPage(null, true)}>Reload saved slots</button></div>
-    {!canWrite && <p className="small muted">Slot changes require a saved role and workspace write access.</p>}
+/** The brief card's single count control: "[− N +] people". A changed count is saved with one press (or Enter); a lower
+ * count first asks which slots to archive in the Slots tab. */
+export function HeadcountControl({ model, onChooseSlots }: { model: SlotsModel; onChooseSlots: () => void }) {
+  const countId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const { text, review, excess, countState, countDisabled, changed, manual } = model;
+  // "Other" hands the number to the person: select it so typing replaces it.
+  useEffect(() => { if (manual) input.current?.select(); }, [manual]);
+  const dirty = review !== null && changed;
+  const locked = !model.canWrite || countState === 'saving' || model.retirementInput !== null;
+  function commit() { if (excess > 0) onChooseSlots(); else model.saveCount(); }
+  return <div className="re-people" data-dirty={dirty || undefined} data-state={countState}>
+    <label className="sr-only" htmlFor={countId}>Required people</label>
+    <div className="re-stepper">
+      <button type="button" aria-label="Decrease required people" disabled={locked || (Number.parseInt(text, 10) || 0) <= 1} onClick={() => model.step(-1)}><Icon name="minus" /></button>
+      <input id={countId} ref={input} inputMode="numeric" pattern="[0-9]*" value={text} disabled={locked} size={Math.max(1, text.length)}
+        aria-invalid={Boolean(review && model.reviewMessage && excess === 0)} autoComplete="off"
+        onChange={event => model.editCount(event.target.value)}
+        onKeyDown={event => {
+          if (event.key === 'Enter') { event.preventDefault(); commit(); }
+          if (event.key === 'Escape' && review) { event.preventDefault(); event.stopPropagation(); model.resetCount(); }
+          if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { event.preventDefault(); model.step(event.key === 'ArrowUp' ? 1 : -1); }
+        }} />
+      <button type="button" aria-label="Increase required people" disabled={locked} onClick={() => model.step(1)}><Icon name="plus" /></button>
+    </div>
+    <span className="re-people-unit" aria-hidden="true">{text === '1' ? 'person' : 'people'}</span>
+    {dirty && <span className="re-people-commit">
+      {excess > 0
+        ? <button type="button" className="re-commit" disabled={locked} aria-label="Choose slots to remove" onClick={onChooseSlots}>Choose slots</button>
+        : <button type="button" className="re-commit" disabled={countDisabled} aria-label="Save required count" onClick={() => model.saveCount()}>{countState === 'saving' ? 'Saving…' : 'Save'}</button>}
+      <button type="button" className="re-commit-undo" disabled={countState === 'saving'} aria-label="Reset count review" data-tip="Keep the saved count" onClick={model.resetCount}><Icon name="close" /></button>
+    </span>}
+    <span className="sr-only" role="status" aria-live="polite">{countState === 'saving' ? 'Saving count…' : countState === 'failed' ? 'Count save failed' : countState === 'saved' ? 'Count saved' : ''}</span>
+  </div>;
+}
+
+const QUICK_COUNTS = [1, 2, 3, 4];
+/** "How many?" for a role whose brief gives no count: four one-tap answers and Other (the stepper). */
+export function HeadcountPrompt({ model, reason, label }: { model: SlotsModel; reason?: string; label: string }) {
+  const saving = model.countState === 'saving';
+  return <div className="re-prompt" role="group" aria-label={`Required people for ${label}`}>
+    <span className="re-prompt-dot" aria-hidden="true" />
+    <span className="re-prompt-q">How many?{reason && <span className="sr-only"> {reason}</span>}</span>
+    <span className="re-prompt-answers">
+      {QUICK_COUNTS.map(count => <button key={count} type="button" className="re-count-pick" disabled={model.busy} aria-label={`${count} ${count === 1 ? 'person' : 'people'}`}
+        aria-busy={saving && model.picked === count || undefined} onClick={() => model.choose(count)}>{count}</button>)}
+      <button type="button" className="re-count-other" disabled={model.busy} onClick={model.enterOther}>Other</button>
+    </span>
+  </div>;
+}
+
+/** The Slots tab: one row per slot (label editable in place), the reduction choice when the count goes down, and each
+ * slot's presentation note. Count wording lives only in the brief card. */
+export function RoleSlotsPanel({ model }: { model: SlotsModel }) {
+  const { role, canWrite, page, excess, selected, complete, review, reviewMessage, countState, retirementInput, dirtyLabels } = model;
+  const provisional = role.headcount === null;
+  return <section aria-label={`Slots for ${role.name || 'unnamed role'}`} className="role-slots rs" data-role-id={role.id}>
+    <fieldset className="presentation-read-lock rs-lock" disabled={retirementInput !== null}>
+      {excess > 0 && <fieldset className="rs-reduce" disabled={!canWrite || countState === 'saving' || !complete || page.loading}>
+        <legend>Choose slots to archive</legend>
+        <p className="rs-reduce-help">Pick {excess} to go from {role.headcount ?? 1} to {model.text}. The others keep their labels and order.</p>
+        {!complete && <p className="small muted" role="status">Loading every slot…</p>}
+        {complete && <div className="rs-reduce-list">{page.slots.map((slot, index) => <label className="rs-reduce-item" key={slot.id}>
+          <input type="checkbox" checked={selected.includes(slot.id)} onChange={event => model.chooseSlot(slot.id, event.target.checked)} />
+          <span className="rs-num" aria-hidden="true">{index + 1}</span><span className="rs-reduce-name">{slot.label || 'Unnamed slot'}</span></label>)}</div>}
+        <div className="rs-reduce-foot">
+          <span className="small muted" role="status" aria-live="polite">{selected.length} of {excess} selected</span>
+          <button type="button" className="button button-quiet button-small" disabled={countState === 'saving'} onClick={model.resetCount}>Keep {role.headcount ?? 1}</button>
+          <button type="button" className="button button-small" disabled={model.countDisabled} onClick={model.saveCount}>Review slot reduction</button>
+        </div>
+      </fieldset>}
+      {review && reviewMessage && !page.loading && excess === 0 && <p className="field-error small">{reviewMessage}</p>}
+      {dirtyLabels.length > 0 && review && <p className="small muted">Save or discard label edits before changing the count.</p>}
+      {page.loading && !page.loaded && <ol className="rs-list" aria-hidden="true">{Array.from({ length: Math.min(6, role.headcount ?? 1) }, (_, index) => <li key={index} className="rs-row rs-skeleton"><span className="rs-num">{index + 1}</span><span /></li>)}</ol>}
+      {page.loading && <span className="sr-only" role="status" aria-live="polite">Loading slots…</span>}
+      {page.stale && page.loaded && !page.loading && <p className="notice small">These are the last loaded slots. Reload saved slots before editing.</p>}
+      {page.error && <ErrorNotice message={page.error} retry={() => void model.loadPage(page.stale ? null : page.nextCursor, page.stale)} />}
+      {page.slots.length > 0 && !(excess > 0 && complete) && <ol className="rs-list">{page.slots.map((slot, index) => <SlotLabelEditor key={slot.id} slot={slot} number={index + 1} provisional={provisional}
+        canWrite={canWrite && countState !== 'saving' && !page.stale} onSaved={model.labelSaved} onDirtyChange={model.labelDirtyChanged} />)}</ol>}
+      {page.loaded && page.slots.length === 0 && !page.stale && <p className="notice small" role="status">No active slots were returned. Reload the saved role before changing its count.</p>}
+      {page.slots.some(slot => Object.hasOwn(slot, 'presentation_note')) && <details className="slot-notes rs-notes"><summary>Slot presentation notes</summary>{page.slots.map(slot => <PresentationNoteField key={`${slot.id}:${slot.row_version}`} record={slot}
+        path={`/api/v1/slots/${encodeURIComponent(slot.id)}`} label={`Note for ${slot.label || 'unnamed slot'}`} canWrite={canWrite && countState !== 'saving' && !page.stale && !dirtyLabels.includes(`${slot.id}:label`)} onSaved={model.labelSaved} />)}</details>}
+      {(page.nextCursor !== null || page.stale && page.loaded || page.error) && <div className="rs-foot">
+        {page.nextCursor !== null && <button type="button" className="button button-small" disabled={page.loading || page.stale} onClick={() => void model.loadPage(page.nextCursor, false)}>Load more slots (up to 100)</button>}
+        <button type="button" className="button button-quiet button-small" disabled={page.loading || countState === 'saving' || dirtyLabels.length > 0 || review !== null} onClick={() => void model.loadPage(null, true)}>Reload saved slots</button>
+      </div>}
     </fieldset>
     {retirementInput && <CastingRetirementReview<Role> key={JSON.stringify(retirementInput)} workspaceId={role.workspace_id}
       scope={{ kind: 'slots', id: role.id, row_version: retirementInput.row_version, slot_ids: retirementInput.retire_slot_ids ?? [] }}
       scopeLabel="the selected slots and all their casting assignments" confirmLabel="Confirm archive selected slots" cancelLabel="Keep selected slots"
       request={{ path: `/api/v1/roles/${encodeURIComponent(role.id)}/slots/resize`, body: retirementInput }}
-      onSaved={data => countSaved(data, retirementInput)} onCancel={() => setRetirementInput(null)} />}
+      onSaved={data => model.countSaved(data, retirementInput)} onCancel={() => model.setRetirementInput(null)} />}
   </section>;
 }
 
-function SlotLabelEditor({ slot, canWrite, onSaved, onDirtyChange }: { slot: Slot; canWrite: boolean; onSaved: (slot: Slot) => void; onDirtyChange: Props['onDirtyChange'] }) {
+/** One slot row: number, label (saved on Enter or when leaving the field; Escape discards) and a quiet save mark. */
+function SlotLabelEditor({ slot, number, provisional, canWrite, onSaved, onDirtyChange }: { slot: Slot; number: number; provisional: boolean; canWrite: boolean; onSaved: (slot: Slot) => void; onDirtyChange: Props['onDirtyChange'] }) {
   const inputId = useId();
   const [edit, setEdit] = useState<{ label: string; rowVersion: number } | null>(null);
   const [state, setState] = useState<SaveState>('idle');
@@ -219,12 +294,19 @@ function SlotLabelEditor({ slot, canWrite, onSaved, onDirtyChange }: { slot: Slo
     } catch (reason) { if (alive.current) { setError(request.signal.aborted ? 'The request timed out. Retry this same label to confirm the saved result.' : errorMessage(reason)); setState('failed'); } }
     finally { clearTimeout(timeout); pending.current = false; if (controller.current === request) controller.current = null; }
   }
-  return <div className="field slot-label-editor" data-slot-id={slot.id} data-draft-focus={`slot:${slot.id}`} data-draft-field="slot_label"><label htmlFor={inputId}>Label for {slot.label || 'unnamed slot'}</label><input id={inputId} value={edit?.label ?? slot.label} disabled={!canWrite}
-    onChange={event => { const label = event.target.value; setEdit(current => label === slot.label && !pending.current ? null : { label, rowVersion: current?.rowVersion ?? slot.row_version }); if (!pending.current) setState('idle'); setError(''); }}
-    onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void save(); } }} />
-    <div className="button-row"><button type="button" className="button button-small" disabled={!canWrite || !edit || state === 'saving'} onClick={() => void save()}>Save label</button>
-      {edit && <button type="button" className="button button-quiet button-small" disabled={state === 'saving'} onClick={() => { setEdit(null); setError(''); setState('idle'); intent.current = null; }}>Discard label edit</button>}
-      <span className="save-state" role="status" aria-live="polite">{state === 'saving' ? 'Saving label…' : state === 'failed' ? 'Label save failed' : edit ? 'Unsaved label' : state === 'saved' ? 'Label saved' : 'Label up to date'}</span></div>
-    {error && <ErrorNotice message={`The label save could not be confirmed. ${error}`} retry={canWrite && state !== 'saving' ? () => void save() : undefined} />}
-  </div>;
+  function discard() { setEdit(null); setError(''); setState('idle'); intent.current = null; }
+  const mark = state === 'saving' ? 'Saving label…' : state === 'failed' ? 'Label save failed' : edit ? 'Unsaved label' : state === 'saved' ? 'Label saved' : '';
+  return <li className="rs-row field slot-label-editor" data-slot-id={slot.id} data-state={edit && state !== 'saving' && state !== 'failed' ? 'dirty' : state} data-draft-focus={`slot:${slot.id}`} data-draft-field="slot_label">
+    <span className="rs-num" aria-hidden="true">{number}</span>
+    <label className="sr-only" htmlFor={inputId}>Label for {slot.label || 'unnamed slot'}</label>
+    <input id={inputId} className="rs-label" value={edit?.label ?? slot.label} disabled={!canWrite} placeholder="Name this slot" dir="auto" autoComplete="off"
+      onChange={event => { const label = event.target.value; setEdit(current => label === slot.label && !pending.current ? null : { label, rowVersion: current?.rowVersion ?? slot.row_version }); if (!pending.current) setState('idle'); setError(''); }}
+      onBlur={() => { if (edit && state !== 'failed') void save(); }}
+      onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void save(); } if (event.key === 'Escape' && edit) { event.preventDefault(); event.stopPropagation(); discard(); } }} />
+    {provisional && <span className="rs-badge" title="The brief gives no count. This slot keeps the role open.">Provisional</span>}
+    <span className="rs-mark" role="status" aria-live="polite" data-state={state}>{state === 'saved' && !edit && <Icon name="check" />}<span className="sr-only">{mark}</span></span>
+    {state === 'failed' && <span className="rs-row-actions"><button type="button" className="button button-small" onClick={() => void save()}>Save label</button>
+      <button type="button" className="button button-quiet button-small" onClick={discard}>Discard label edit</button></span>}
+    {error && <div className="rs-row-error"><ErrorNotice message={`The label save could not be confirmed. ${error}`} /></div>}
+  </li>;
 }
