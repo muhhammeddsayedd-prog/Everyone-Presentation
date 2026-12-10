@@ -1,12 +1,13 @@
 import { randomUUID, createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { JobEvent, JobEventReceipt, JsonObject, StageLease } from '@eps/jobs';
-import type { RenderSnapshot } from '../../../packages/domain/src/presentation-types.ts';
+import type { FrozenAsset, RenderSnapshot } from '../../../packages/domain/src/presentation-types.ts';
 import { parseRenderSnapshot, manifestFromSnapshot, presentationCanonicalHash, presentationCanonicalJson, reviewFromRenderSnapshot } from '../../../packages/domain/src/presentation.ts';
 import { editorialExpectations, editorialPdfLinksFollowSlides, isEditorialTemplate } from './editorial-template.ts';
 import { CandidateCallbackError, deliverCandidateCallback } from './candidate-callback.ts';
 import type { ReviewStageGateway, ReviewStageScope } from './review-stage-executor.ts';
 import { PresentationAssetError, type PresentationArtifact, type PresentationStageAssets } from './presentation-assets.ts';
+import { mapLimit, PresentationAssetCache, presentationAssetCache, PRESENTATION_IMAGE_READS } from './presentation-asset-cache.ts';
 import { PRESENTATION_RENDERER, PRESENTATION_PDF_LIMITS, PresentationPdfError, preparePresentationAssets, renderPresentationPdf, validatePresentationPdf, presentationVideoHref, type PresentationRenderProof, type PresentationValidationProof } from './presentation-pdf.ts';
 
 const stages = ['prepare_presentation', 'render_presentation', 'validate_presentation', 'publish_presentation'];
@@ -23,7 +24,9 @@ function fail(code: PresentationExecutionError['code']): never { throw new Prese
 export interface PresentationPrepared { schema_version: '1.0'; version_id: string; snapshot_sha256: string; manifest_sha256: string; inventory_sha256: string; template_content_sha256: string; font_hashes: Record<string, string>; renderer_version: typeof PRESENTATION_RENDERER; prepared_at: string }
 export interface PresentationRendered { schema_version: '1.0'; version_id: string; snapshot_sha256: string; manifest_sha256: string; inventory_sha256: string; manifest_asset: PresentationArtifact; pdf_asset: PresentationArtifact; proof: PresentationRenderProof }
 export interface PresentationValidated { schema_version: '1.0'; version_id: string; snapshot_sha256: string; manifest_sha256: string; inventory_sha256: string; manifest_asset: PresentationArtifact; pdf_asset: PresentationArtifact; proof: PresentationValidationProof }
-export interface PresentationStageOptions { assets: PresentationStageAssets; signal?: AbortSignal; heartbeatMs?: number; gatewayTimeoutMs?: number; prepare?: typeof preparePresentationAssets; render?: typeof renderPresentationPdf; validate?: typeof validatePresentationPdf }
+export interface PresentationStageOptions { assets: PresentationStageAssets; signal?: AbortSignal; heartbeatMs?: number; gatewayTimeoutMs?: number; prepare?: typeof preparePresentationAssets; render?: typeof renderPresentationPdf; validate?: typeof validatePresentationPdf;
+  /** c15: verified bytes shared between the stages run by this process (default: the process cache; null: none). */
+  assetCache?: PresentationAssetCache | null }
 function artifact(value: unknown, mime: 'application/json' | 'application/pdf'): PresentationArtifact {
   if (!exact(value, ['asset_id', 'sha256', 'size_bytes', 'mime_type']) || !id(value.asset_id) || !digest(value.sha256) || value.mime_type !== mime || !integer(value.size_bytes, 1, mime === 'application/pdf' ? 67108864 : 8388608)) fail('STAGE_INPUT_INVALID');
   return value as unknown as PresentationArtifact;
@@ -90,7 +93,20 @@ export async function executePresentationStage(supplied: StageLease, gateway: Re
   }
   function beat() { if (stopping) return; timer = setTimeout(() => { pending = publish({ event_type: 'heartbeat' }).then(() => { beat(); }).catch(error => { heartbeatError = error; controller.abort(); }); }, heartbeatMs); }
   async function stop() { stopping = true; clearTimeout(timer); await pending; if (heartbeatError) throw heartbeatError; }
-  async function images() { const result = new Map<string, Uint8Array>(); let total = 0; for (const asset of snapshot.asset_inventory.filter(asset => asset.asset_kind !== 'candidate_video')) { total += asset.byte_size; if (total > PRESENTATION_PDF_LIMITS.imageBytes) throw new PresentationPdfError('PDF_BUDGET_EXCEEDED'); result.set(asset.asset_id, await options.assets.read(scope, asset, signal)); } return result; }
+  // c15: each picture is read once per process for all stages of this render (verified bytes, keyed by id and SHA-256), and
+  // a stage reads its pictures several at a time instead of one after another.
+  const cache = options.assetCache === undefined ? presentationAssetCache : options.assetCache;
+  async function read(asset: FrozenAsset | PresentationArtifact): Promise<Uint8Array> {
+    const key = PresentationAssetCache.key(asset.asset_id, asset.sha256); const hit = cache?.get(key); if (hit) return hit;
+    const bytes = await options.assets.read(scope, asset, signal); cache?.set(key, bytes); return bytes;
+  }
+  function remember(artifact: PresentationArtifact, bytes: Uint8Array) { cache?.set(PresentationAssetCache.key(artifact.asset_id, artifact.sha256), bytes); }
+  async function images() {
+    const list = snapshot.asset_inventory.filter(asset => asset.asset_kind !== 'candidate_video'); let total = 0;
+    for (const asset of list) { total += asset.byte_size; if (total > PRESENTATION_PDF_LIMITS.imageBytes) throw new PresentationPdfError('PDF_BUDGET_EXCEEDED'); }
+    const bytes = await mapLimit(list, PRESENTATION_IMAGE_READS, asset => read(asset));
+    return new Map(list.map((asset, index) => [asset.asset_id, bytes[index]]));
+  }
   if (deadline - 1000 <= Date.now()) fail('LEASE_STALE'); beat(); let result: unknown;
   try {
     const binding = { schema_version: '1.0' as const, version_id: snapshot.version_id, snapshot_sha256: input.snapshot_sha256 as string, manifest_sha256: input.manifest_sha256 as string, inventory_sha256: input.inventory_sha256 as string };
@@ -99,9 +115,11 @@ export async function executePresentationStage(supplied: StageLease, gateway: Re
       const output = await (options.render ?? renderPresentationPdf)(snapshot, await images(), { signal });
       const manifest_asset = await options.assets.write(scope, { purpose: 'presentation_manifest', bytes: manifestBytes, sha256: sha(manifestBytes) }, signal);
       const pdf_asset = await options.assets.write(scope, { purpose: 'presentation_pdf', bytes: output.bytes, sha256: sha(output.bytes) }, signal);
+      // write() read both back from Storage and compared them before completing: validate in this process reuses them.
+      remember(manifest_asset, manifestBytes); remember(pdf_asset, output.bytes);
       result = await rendered({ ...binding, manifest_asset, pdf_asset, proof: output.proof }, input, snapshot);
     } else if (index === 2) {
-      const manifest = await options.assets.read(scope, source!.manifest_asset, signal); const pdf = await options.assets.read(scope, source!.pdf_asset, signal);
+      const manifest = await read(source!.manifest_asset); const pdf = await read(source!.pdf_asset);
       if (!Buffer.from(manifest).equals(Buffer.from(manifestBytes)) || sha(pdf) !== source!.pdf_asset.sha256 || pdf.byteLength !== source!.pdf_asset.size_bytes) fail('STAGE_INPUT_INVALID');
       const proof = await (options.validate ?? validatePresentationPdf)(snapshot, await images(), pdf, { signal }); result = validated({ ...binding, manifest_asset: source!.manifest_asset, pdf_asset: source!.pdf_asset, proof }, input, snapshot, source!);
     } else result = { version_id: snapshot.version_id, manifest_asset_id: source!.manifest_asset.asset_id, pdf_asset_id: source!.pdf_asset.asset_id, pdf_sha256: source!.pdf_asset.sha256, page_count: expectedLayout(snapshot).page_count, template_version: snapshot.template.version, validation_passed: true, overflow_count: 0, renderer_build: PRESENTATION_RENDERER };
