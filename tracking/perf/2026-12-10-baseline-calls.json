@@ -1,0 +1,53 @@
+{
+  "round_ms": 10,
+  "scenario": "6 roles × 5 people",
+  "rows": [
+    {
+      "tool": "project_status",
+      "claude_calls": 1,
+      "internal_calls": 17,
+      "rounds": 8,
+      "ms": 79
+    },
+    {
+      "tool": "find_people ×6 (one per role)",
+      "claude_calls": 6,
+      "internal_calls": 12,
+      "rounds": 10,
+      "ms": 101
+    },
+    {
+      "tool": "contact_sheet (16 people)",
+      "claude_calls": 1,
+      "internal_calls": 33,
+      "rounds": 69,
+      "ms": 690
+    },
+    {
+      "tool": "view_person",
+      "claude_calls": 1,
+      "internal_calls": 5,
+      "rounds": 5,
+      "ms": 51
+    },
+    {
+      "tool": "cast_people (30 moves)",
+      "claude_calls": 1,
+      "internal_calls": 15,
+      "rounds": 12,
+      "ms": 121
+    },
+    {
+      "tool": "set_picture ×30 (one per person)",
+      "claude_calls": 30,
+      "internal_calls": 90,
+      "rounds": 141,
+      "ms": 1411
+    }
+  ],
+  "total_claude_calls": 46,
+  "measured_internal_calls": 172,
+  "measured_rounds": 245,
+  "unmeasured_fixed_calls": 6,
+  "unknown_operations": []
+}
