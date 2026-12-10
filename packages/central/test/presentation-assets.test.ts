@@ -68,3 +68,43 @@ test('m65: an image or PDF read of a version already read in this request does n
   await h.api.getVersionMediaContent(actor, h.version.id, frame, { ...version, id: presentationId(99) });
   assert.equal(h.calls.filter(call => call.path.endsWith('/eps_get_version')).length, before + 1);
 });
+test('c15: an image read is one version-asset call and one Storage download (no separate info request), still hash checked', async () => {
+  const h = await fixture(); const frame = h.snapshot.slides[1].frames[0].asset_id; const version = await h.api.getVersion(actor, h.version.id);
+  const before = h.calls.length; await h.api.getVersionMediaContent(actor, h.version.id, frame, version);
+  const storage = h.calls.slice(before).filter(call => call.path.includes('/storage/'));
+  assert.equal(storage.length, 1); assert.equal(storage.some(call => call.path.includes('/object/info/')), false);
+  const corrupt = await fixture({ corrupt: true }); await assert.rejects(corrupt.api.getVersionMediaContent(actor, corrupt.version.id, frame), code('SOURCE_UNREADABLE'));
+  // The ready PDF link carries the PDF's hash for a direct, checked browser download.
+  const download = await h.api.downloadVersionPdf(actor, h.version.id, version); assert.equal(download.sha256, hash(pdf));
+});
+test('c15 deck cache: private bucket path from the version and a keyed name only; any Storage problem answers null/false', async () => {
+  const { exportCachePath, EXPORT_CACHE_BUCKET } = await import('../src/presentation.ts');
+  const version = presentationId(70); const name = `pptx-c15-1-${'A'.repeat(43)}`;
+  assert.equal(EXPORT_CACHE_BUCKET, 'eps-export-cache'); assert.equal(exportCachePath(version, name), `${version}/${name}.pptx`);
+  for (const bad of ['../x', `pptx-${'A'.repeat(42)}`, 'UPPER-' + 'A'.repeat(43), `a/b-${'A'.repeat(43)}`]) assert.equal(exportCachePath(version, bad), null, bad);
+  assert.equal(exportCachePath('not-a-uuid', name), null);
+  const stored = new Map<string, Uint8Array>(); const seen: string[] = []; let down = false;
+  const client = createBearerUserClient({ url: origin, publishableKey: 'sb_publishable_synthetic', accessToken: 'synthetic-user-token' }, { fetch: async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input)); seen.push(`${init?.method ?? 'GET'} ${url.pathname}`);
+    if (url.pathname === '/auth/v1/user') return Response.json({ id: actor.principal_id, role: 'authenticated', aud: 'authenticated', is_anonymous: false });
+    if (down) return Response.json({ statusCode: '404', error: 'Bucket not found', message: 'Bucket not found' }, { status: 400 });
+    const key = url.pathname.replace(/^\/storage\/v1\/object\/(?:authenticated\/)?/u, '');
+    if ((init?.method ?? 'GET') === 'POST') {
+      if (stored.has(key)) return Response.json({ statusCode: '409', error: 'Duplicate', message: 'The resource already exists' }, { status: 409 });
+      const body = init?.body; const bytes = body instanceof Uint8Array ? body : body instanceof Blob ? new Uint8Array(await body.arrayBuffer()) : new Uint8Array(await new Response(body as BodyInit).arrayBuffer());
+      stored.set(key, bytes); return Response.json({ Key: key, Id: presentationId(71) });
+    }
+    const hit = stored.get(key); return hit ? new Response(Buffer.from(hit), { headers: { 'content-type': 'application/octet-stream' } }) : Response.json({ statusCode: '404', error: 'not_found', message: 'Object not found' }, { status: 400 });
+  } });
+  const api = await createCentralPresentations(client, { storageOrigin: origin, now: () => now });
+  const deck = new Uint8Array([0x50, 0x4b, 3, 4, 1, 2, 3, 4]);
+  assert.equal(await api.readExportCache!(actor, version, name), null, 'nothing cached yet');
+  assert.equal(await api.writeExportCache!(actor, version, name, deck), true);
+  assert.ok(seen.some(line => line === `POST /storage/v1/object/eps-export-cache/${version}/${name}.pptx`), seen.join('\n'));
+  assert.deepEqual(await api.readExportCache!(actor, version, name), deck);
+  assert.equal(await api.writeExportCache!(actor, version, name, deck), false, 'never overwritten');
+  stored.set(`eps-export-cache/${version}/${name}.pptx`, new Uint8Array([1, 2, 3, 4, 5, 6])); assert.equal(await api.readExportCache!(actor, version, name), null, 'not a zip: ignored');
+  assert.equal(await api.readExportCache!(actor, version, '../escape'), null); assert.equal(await api.writeExportCache!(actor, version, '../escape', deck), false);
+  down = true; assert.equal(await api.readExportCache!(actor, version, name), null); assert.equal(await api.writeExportCache!(actor, version, name, deck), false);
+  await assert.rejects(api.readExportCache!({ principal_id: presentationId(99) }, version, name), code('ACCESS_DENIED'));
+});

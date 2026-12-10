@@ -24,6 +24,8 @@ export const REQUIRED_MIGRATIONS = [
   '20261209100000',
   // Package J: background auto frames (one frame-auto.v1 job per tape, auto_picked frames).
   '20261209110000',
+  // c15 downloads: m72 private cache of built PowerPoint decks (the app works without it; the cache stays off).
+  '20261210120000',
 ] as const;
 
 export interface ServerInfo {
