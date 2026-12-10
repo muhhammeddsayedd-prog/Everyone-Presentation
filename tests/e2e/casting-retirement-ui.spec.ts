@@ -132,8 +132,9 @@ test('role archive names current Main and Shortlist consequences before retiring
 test('slot reduction previews only explicitly selected slots and retains other casting choices', async ({ page }) => {
   const model = await fixture(page); await page.goto(brief);
   await page.getByRole('dialog', { name: 'Brief & sources' }).getByRole('button', { name: /^Roles and individual slots/ }).click();
-  const role = page.locator('.role-editor'); await role.locator('.role-slots-disclosure > summary').click();
+  const role = page.locator('.role-editor');
   await role.getByLabel('Required people', { exact: true }).fill('1');
+  await role.getByRole('button', { name: 'Choose slots to remove', exact: true }).click();
   await role.getByRole('group', { name: 'Choose slots to archive' }).getByRole('checkbox', { name: 'Father 1', exact: true }).check();
   await role.getByRole('button', { name: 'Review slot reduction', exact: true }).click();
   const review = role.getByRole('region', { name: 'Review casting removal' });

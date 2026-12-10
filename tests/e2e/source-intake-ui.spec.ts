@@ -204,7 +204,7 @@ test('controlled completed source is loaded from persisted reads only after dirt
   await chapter(sheet, 'General requirements');
   await expect(page.getByLabel('General instructions', { exact: true })).toHaveValue('Saved extracted requirements');
   await chapter(sheet, 'Roles and individual slots');
-  await page.getByRole('article', { name: 'Extracted Performer requirements', exact: true }).getByText('Individual slots', { exact: true }).click();
+  await page.getByRole('article', { name: 'Extracted Performer requirements', exact: true }).getByRole('tab', { name: /^Slots/ }).click();
   await expect(page.getByLabel('Label for Performer 1', { exact: true })).toHaveValue('Performer 1');
   await expect(page.getByLabel('Label for Performer 2', { exact: true })).toHaveValue('Performer 2');
   expect(model.posts).toHaveLength(1); expect(model.jobMutations).toEqual([]); expect(model.errors).toEqual([]);

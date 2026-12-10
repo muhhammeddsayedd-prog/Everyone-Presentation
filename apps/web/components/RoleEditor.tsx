@@ -1,16 +1,19 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Role, SpecsClarification } from '@eps/domain';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import type { LibraryCandidate, Role, SpecsClarification } from '@eps/domain';
 import { api, errorMessage, mutation } from './api';
 import { ErrorNotice } from './Feedback';
 import { rebaseRoleForm, roleForm, roleNoteFields, rolePatch, type RoleForm } from './specs-form';
 import { RoleCastFilters } from './RoleCastFilters';
 import { hasRoleCastFilters } from '../../../packages/domain/src/role-cast-filters';
-import { RoleSlots } from './RoleSlots';
+import { HeadcountControl, HeadcountPrompt, RoleSlotsPanel, useRoleSlots } from './RoleSlots';
 import { CastingRetirementReview } from './CastingRetirementReview';
+import { CandidatePortrait } from './CandidatePortrait';
 import { Icon } from './Icon';
 import { ActionMenu } from './ui/Menu';
+import { InfoTip } from './ui/InfoTip';
+import { SegmentIndicator } from './motion/SegmentIndicator';
 import { useDraftValue } from './workspace/WorkspaceDraftProvider';
 import { draftKey } from './workspace/draft-review';
 import { PresentationNoteField } from './PresentationNoteField';
@@ -33,18 +36,34 @@ const NOTE_PLACEHOLDER: Partial<Record<NoteKey, string>> = {
 };
 const PRESENTATION_NOTE = 'presentation_note';
 
-/**
- * One role (cycle 13 redesign, owner 2026-12-06): the name and classification are the heading; open questions come
- * first and can be answered in place; Who fits shows only what is set; notes show only what the brief gave, with
- * the rest one "Add a note" away. The role saves itself (800 ms after a change), so there is one save state.
- */
-export function RoleEditor({ role, index, canWrite, onSaved, onArchived, onWorkspaceChanged, onDirtyChange, onReload, onRetired, footer }: {
+type TabKey = 'fits' | 'notes' | 'slots';
+const TABS: { key: TabKey; label: string }[] = [{ key: 'fits', label: 'Who fits' }, { key: 'notes', label: 'On the slides' }, { key: 'slots', label: 'Slots' }];
+const TAB_STORAGE = 'eps.role-sheet.tab.v1';
+/** The last tab used in this browser tab (session only): roles open where the person was working. */
+function storedTab(): TabKey {
+  try { const value = window.sessionStorage.getItem(TAB_STORAGE); return value === 'notes' || value === 'slots' ? value : 'fits'; } catch { return 'fits'; }
+}
+function storeTab(tab: TabKey) { try { window.sessionStorage.setItem(TAB_STORAGE, tab); } catch { /* the choice stays for this editor only */ } }
+
+type Props = {
   role: Role; index?: number; canWrite: boolean; onSaved: (role: Role) => void; onArchived: (id: string) => void;
   onWorkspaceChanged: () => void; onDirtyChange: (id: string, dirty: boolean) => void; onReload: () => void;
   onRetired?: (resourceId: string, label: string) => void;
   /** Extra controls beside the save state (the start step's "Next role"). */
   footer?: ReactNode;
-}) {
+};
+
+/**
+ * One role as a brief card with tabs (c15, owner 2026-12-10: "Brief card + tabs"). The card says what the role is:
+ * its name, classification, how many people (one count control, with one-tap answers when the brief gives none) and
+ * how many people fit, with their faces. Below it three tabs: Who fits (the cast filters), On the slides (the notes
+ * printed as written) and Slots. The role saves itself (800 ms after a change), so there is one save state.
+ */
+export function RoleEditor(props: Props) {
+  return <RoleCard key={`${props.role.workspace_id}:${props.role.id}`} {...props} />;
+}
+
+function RoleCard({ role, index, canWrite, onSaved, onArchived, onWorkspaceChanged, onDirtyChange, onReload, onRetired, footer }: Props) {
   const [form, setForm] = useState<RoleForm>(() => roleForm(role));
   const [previousRole, setPreviousRole] = useState(role);
   // Count confirmation can update clarification markers outside this editor.
@@ -57,15 +76,21 @@ export function RoleEditor({ role, index, canWrite, onSaved, onArchived, onWorks
   const [brief] = useState(() => hasRoleCastFilters(role.cast_filters) ? null : role.requirements);
   const [saving, setSaving] = useState(false); const [error, setError] = useState(''); const [saved, setSaved] = useState(false);
   const [archiveReview, setArchiveReview] = useState(false); const archiving = archiveReview;
+  const [tab, setTabState] = useState<TabKey>(storedTab);
   const menuAnchor = useRef<HTMLDivElement>(null); const archiveCancelFocus = useRef(false);
+  const tabsId = useId();
   const intent = useRef<{ key: string; input: string } | null>(null);
   // Notes once shown stay shown (emptying one while typing must not make it vanish).
   const [added, setAdded] = useState<string[]>(() => roleNoteFields.filter(([field]) => form.requirements[field].trim()).map(([field]) => field)); const focusNote = useRef<string | null>(null);
   const dirty = JSON.stringify(rolePatch(form, role.row_version)) !== JSON.stringify(rolePatch(roleForm(role), role.row_version));
+  const slots = useRoleSlots({ role, canWrite: canWrite && !dirty && !saving && !archiving, onRoleSaved: onSaved, onWorkspaceChanged, onDirtyChange, onRetired });
   useEffect(() => {
     onDirtyChange(role.id, dirty || saving || archiving);
     return () => onDirtyChange(role.id, false);
   }, [role.id, dirty, saving, archiving, onDirtyChange]);
+  // The Slots tab reads the role's slots the first time it is on show.
+  const { ensureLoaded } = slots;
+  useEffect(() => { if (tab === 'slots') ensureLoaded(); }, [tab, ensureLoaded]);
   // The role's slides (headings and Pending requirement pages) follow unsaved edits.
   const draft = rolePatch(form, role.row_version);
   useDraftValue(draftKey.roleName(role.id), draft.name ?? role.name, dirty && draft.name !== role.name);
@@ -108,78 +133,111 @@ export function RoleEditor({ role, index, canWrite, onSaved, onArchived, onWorks
     onRetired?.(role.id, 'role removal'); onArchived(role.id); onWorkspaceChanged();
   }
   function cancelArchive() { archiveCancelFocus.current = true; setArchiveReview(false); }
+  function setTab(next: TabKey, focus = false) {
+    setTabState(next); storeTab(next);
+    if (focus) document.getElementById(`${tabsId}-${next}`)?.focus();
+  }
   function openSlots() {
-    const slots = document.getElementById(`role-slots-${role.id}`) as HTMLDetailsElement | null; if (!slots) return;
-    slots.open = true; slots.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    slots.querySelector('summary')?.focus();
+    setTab('slots');
+    requestAnimationFrame(() => {
+      const panel = document.getElementById(`${tabsId}-slots-panel`); if (!panel) return;
+      panel.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      (panel.querySelector<HTMLElement>('.rs-reduce input, .rs-label') ?? document.getElementById(`${tabsId}-slots`))?.focus({ preventScroll: true });
+    });
+  }
+  function tabKeys(event: KeyboardEvent<HTMLButtonElement>) {
+    const at = TABS.findIndex(item => item.key === tab);
+    const next = event.key === 'ArrowRight' ? (at + 1) % TABS.length : event.key === 'ArrowLeft' ? (at + TABS.length - 1) % TABS.length
+      : event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 : -1;
+    if (next < 0) return;
+    event.preventDefault(); setTab(TABS[next].key, true);
   }
   const label = role.name || 'Unnamed role';
   const locked = !canWrite || archiving;
   const questions = form.clarifications.map((entry, position) => ({ entry, position }));
-  const open = questions.filter(item => !item.entry.resolved); const answered = questions.filter(item => item.entry.resolved);
+  const unstated = role.headcount === null;
+  const open = questions.filter(item => !item.entry.resolved && !(item.entry.field_path === 'headcount' && unstated));
+  const countQuestion = questions.find(item => !item.entry.resolved && item.entry.field_path === 'headcount');
+  const answered = questions.filter(item => item.entry.resolved);
   // Notes on show: what the brief or a person wrote, plus any added here (kept while this editor is open).
   const notesShown = useMemo(() => roleNoteFields.filter(([field]) => form.requirements[field].trim() || added.includes(field)), [form.requirements, added]);
   const hasNoteField = Object.hasOwn(role, 'presentation_note');
   const presentationShown = hasNoteField && (Boolean(role.presentation_note?.trim()) || added.includes(PRESENTATION_NOTE));
   const missingNotes = roleNoteFields.filter(([field]) => !notesShown.some(([shown]) => shown === field));
   const state = error ? 'error' : saving || dirty ? 'pending' : saved ? 'saved' : undefined;
+  const counts: Record<TabKey, number> = { fits: Object.keys(form.cast_filters).length, notes: notesShown.length + (presentationShown ? 1 : 0), slots: role.headcount ?? 1 };
   return <article className="role-editor re" aria-label={`${label} requirements`} data-draft-focus={`role:${role.id}`}>
-    <header className="re-head">
-      {index !== undefined && <span className="re-index" aria-hidden="true">{String(index).padStart(2, '0')}</span>}
-      <div className="re-title">
+    <header className="re-hero">
+      <div className="re-hero-top">
+        {index !== undefined && <span className="re-index" aria-hidden="true">{String(index).padStart(2, '0')}</span>}
         <h3 className="sr-only">{label}</h3>
         <div className="re-name-wrap" data-draft-field="role_name"><label className="sr-only" htmlFor={`role-${role.id}-name`}>Role name</label>
           <input id={`role-${role.id}-name`} className="re-name" value={form.name} readOnly={locked} placeholder="Name this role" dir="auto" autoComplete="off" onChange={event => change({ name: event.target.value })} />
           {!locked && <Icon name="edit" />}</div>
-        <div className="re-meta">
-          <span className="re-class" data-draft-field="role_category"><label className="sr-only" htmlFor={`role-${role.id}-category`}>Classification</label>
-            <input id={`role-${role.id}-category`} value={form.category} readOnly={locked} placeholder="Add classification" dir="auto" autoComplete="off" size={Math.max(form.category ? 6 : 19, form.category.length + 1)} onChange={event => change({ category: event.target.value })} /></span>
-          <button type="button" className="re-count" data-provisional={role.headcount === null ? '' : undefined} onClick={openSlots}>
-            <Icon name="people" />{role.headcount === null ? 'Count not stated' : `${role.headcount} ${role.headcount === 1 ? 'slot' : 'slots'}`}</button>
-        </div>
-      </div>
-      <div className="re-side">
-        {open.length > 0 && <span className="re-flag">{open.length} to answer</span>}
-        {canWrite && <div ref={menuAnchor}><ActionMenu label={`${label} actions`} triggerClassName="icon-button icon-button-small" trigger={<Icon name="more" />} items={[
+        {canWrite && <div className="re-menu" ref={menuAnchor}><ActionMenu label={`${label} actions`} triggerClassName="icon-button icon-button-small" trigger={<Icon name="more" />} items={[
           { label: 'Individual slots', onSelect: openSlots },
           { kind: 'separator' },
           { label: 'Remove role', danger: true, disabled: saving || dirty || archiveReview, onSelect: () => setArchiveReview(true) },
         ]} /></div>}
       </div>
+      <div className="re-meta">
+        <span className="re-class" data-draft-field="role_category"><label className="sr-only" htmlFor={`role-${role.id}-category`}>Classification</label>
+          <input id={`role-${role.id}-category`} value={form.category} readOnly={locked} placeholder="Add classification" dir="auto" autoComplete="off" size={Math.max(form.category ? 4 : 17, form.category.length + 1)} onChange={event => change({ category: event.target.value })} /></span>
+        {unstated && !slots.manual
+          ? <span className="re-unstated"><Icon name="people" />Not stated</span>
+          : <HeadcountControl model={slots} onChooseSlots={openSlots} />}
+        <RoleFit role={role} pending={dirty || saving} onOpen={() => setTab('fits')} />
+      </div>
+      {unstated && !slots.manual && <HeadcountPrompt model={slots} label={label} reason={countQuestion?.entry.reason} />}
+      {slots.countError && <p className="re-count-error" role="alert"><span>The count could not be saved. {slots.countError}</span>
+        <button type="button" className="link-button" disabled={slots.busy && slots.countState !== 'failed'} onClick={slots.retry}>Retry</button></p>}
+      {open.map(({ entry, position }) => <div className="re-prompt re-question" key={`${entry.field_path}/${entry.reason}/${position}`}>
+        <span className="re-prompt-dot" aria-hidden="true" />
+        <div className="re-question-text"><p dir="auto">{entry.reason}</p>
+          {entry.source?.quote && <blockquote dir="auto">“{entry.source.quote}”{entry.source.page !== null && entry.source.page !== undefined && <span className="small muted"> · page {entry.source.page}</span>}</blockquote>}</div>
+        <button type="button" className="re-answer" disabled={locked} onClick={() => resolve(position, true)}><Icon name="check" />Mark answered</button>
+      </div>)}
     </header>
 
-    {open.length > 0 && <section className="re-needs" aria-label={`Questions about ${label}`}>
-      <h4><span className="re-needs-dot" aria-hidden="true" />Needs you</h4>
-      {open.map(({ entry, position }) => entry.field_path === 'headcount' && role.headcount === null
-        ? <HeadcountQuestion key={`${entry.field_path}/${position}`} role={role} disabled={locked || dirty || saving} reason={entry.reason} onSaved={next => { onSaved(next); onWorkspaceChanged(); }} onOther={openSlots} />
-        : <div className="re-question" key={`${entry.field_path}/${entry.reason}/${position}`}>
-          <p dir="auto">{entry.reason}</p>
-          {entry.source?.quote && <blockquote dir="auto">“{entry.source.quote}”{entry.source.page !== null && entry.source.page !== undefined && <span className="small muted"> · page {entry.source.page}</span>}</blockquote>}
-          <div className="re-answers"><button type="button" className="button button-small" disabled={locked} onClick={() => resolve(position, true)}><Icon name="check" />Mark answered</button></div>
-        </div>)}
-    </section>}
+    <div className="re-tabs segmented" role="tablist" aria-label={`${label} details`}>
+      <SegmentIndicator />
+      {TABS.map(item => <button key={item.key} type="button" role="tab" id={`${tabsId}-${item.key}`} aria-selected={tab === item.key} aria-controls={`${tabsId}-${item.key}-panel`}
+        tabIndex={tab === item.key ? 0 : -1} onClick={() => setTab(item.key)} onKeyDown={tabKeys}
+        data-provisional={item.key === 'slots' && unstated || undefined}>
+        <span className="re-tab-label">{item.label}</span>{counts[item.key] > 0 && <span className="re-tab-count">{counts[item.key]}</span>}
+      </button>)}
+    </div>
 
-    <RoleCastFilters value={form.cast_filters} disabled={locked} onChange={cast_filters => change({ cast_filters })} brief={brief}
-      fitSummary={<RoleFitCount role={role} pending={dirty || saving} />} />
+    <div className="re-panel" role="tabpanel" id={`${tabsId}-fits-panel`} aria-labelledby={`${tabsId}-fits`} hidden={tab !== 'fits'}>
+      <RoleCastFilters value={form.cast_filters} disabled={locked} onChange={cast_filters => change({ cast_filters })} brief={brief} />
+    </div>
 
-    <section className="re-notes" aria-labelledby={`role-${role.id}-notes`}>
-      <div className="re-sec-head"><h4 id={`role-${role.id}-notes`}>On the slides</h4><p className="small muted">Printed as written. Notes never decide who fits.</p></div>
-      {notesShown.length === 0 && !presentationShown && <p className="re-empty small">The brief gave no notes for this role. Anything missing prints as “Not provided”.</p>}
-      <div className="re-note-list">
-        {notesShown.map(([field, fieldLabel, multiple]) => <div className="field re-note" key={field} data-draft-field={`requirements.${field}`}>
-          <label htmlFor={`role-${role.id}-${field}`}>{fieldLabel}</label>
-          <textarea id={`role-${role.id}-${field}`} rows={Math.max(1, Math.min(6, form.requirements[field].split('\n').length))} value={form.requirements[field]} readOnly={locked}
-            placeholder={(multiple ? 'One per line · ' : '') + (NOTE_PLACEHOLDER[field] ?? 'Not provided')} dir="auto"
-            onChange={event => { const value = event.target.value; setForm(current => ({ ...current, requirements: { ...current.requirements, [field]: value } })); setSaved(false); }} />
-        </div>)}
-        {presentationShown && <PresentationNoteField record={role} path={`/api/v1/roles/${encodeURIComponent(role.id)}`} label="Presentation note" compact autoFocus={!role.presentation_note && added.includes(PRESENTATION_NOTE)}
-          canWrite={canWrite && !archiving && !dirty && !saving} onSaved={onSaved} />}
-      </div>
-      {!locked && (missingNotes.length > 0 || (hasNoteField && !presentationShown)) && <ActionMenu label="Add a note" align="start" triggerClassName="re-add-note" trigger={<><Icon name="plus" />Add a note</>} items={[
-        ...missingNotes.map(([field, fieldLabel]) => ({ label: fieldLabel, onSelect: () => { setAdded(current => [...current, field]); focusNote.current = field; } })),
-        ...(hasNoteField && !presentationShown ? [{ kind: 'separator' as const }, { label: 'Presentation note', description: 'Highlighted on the role’s last page', onSelect: () => setAdded(current => [...current, PRESENTATION_NOTE]) }] : []),
-      ]} />}
-    </section>
+    <div className="re-panel" role="tabpanel" id={`${tabsId}-notes-panel`} aria-labelledby={`${tabsId}-notes`} hidden={tab !== 'notes'}>
+      <section className="re-notes" aria-label="On the slides">
+        {notesShown.length === 0 && !presentationShown && <p className="re-empty small">The brief gave no notes for this role. Anything missing prints as “Not provided”.</p>}
+        <div className="re-note-list">
+          {notesShown.map(([field, fieldLabel, multiple]) => <div className="field re-note" key={field} data-draft-field={`requirements.${field}`}>
+            <label htmlFor={`role-${role.id}-${field}`}>{fieldLabel}</label>
+            <textarea id={`role-${role.id}-${field}`} rows={Math.max(1, Math.min(6, form.requirements[field].split('\n').length))} value={form.requirements[field]} readOnly={locked}
+              placeholder={(multiple ? 'One per line · ' : '') + (NOTE_PLACEHOLDER[field] ?? 'Not provided')} dir="auto"
+              onChange={event => { const value = event.target.value; setForm(current => ({ ...current, requirements: { ...current.requirements, [field]: value } })); setSaved(false); }} />
+          </div>)}
+          {presentationShown && <PresentationNoteField record={role} path={`/api/v1/roles/${encodeURIComponent(role.id)}`} label="Presentation note" compact autoFocus={!role.presentation_note && added.includes(PRESENTATION_NOTE)}
+            canWrite={canWrite && !archiving && !dirty && !saving} onSaved={onSaved} />}
+        </div>
+        <div className="re-panel-actions">
+          {!locked && (missingNotes.length > 0 || (hasNoteField && !presentationShown)) && <ActionMenu label="Add a note" align="start" triggerClassName="re-add" trigger={<><Icon name="plus" />Add a note</>} items={[
+            ...missingNotes.map(([field, fieldLabel]) => ({ label: fieldLabel, onSelect: () => { setAdded(current => [...current, field]); focusNote.current = field; } })),
+            ...(hasNoteField && !presentationShown ? [{ kind: 'separator' as const }, { label: 'Presentation note', description: 'Highlighted on the role’s last page', onSelect: () => setAdded(current => [...current, PRESENTATION_NOTE]) }] : []),
+          ]} />}
+          <InfoTip size="small" label="About notes on the slides" title="Printed as written" body="Notes print on the role’s slides exactly as written. They never decide who fits: that is the Who fits tab." className="re-tip" />
+        </div>
+      </section>
+    </div>
+
+    <div className="re-panel" role="tabpanel" id={`${tabsId}-slots-panel`} aria-labelledby={`${tabsId}-slots`} hidden={tab !== 'slots'}>
+      <RoleSlotsPanel model={slots} />
+    </div>
 
     {answered.length > 0 && <div className="re-answered"><span className="small muted">Answered</span>{answered.map(({ entry, position }) => <label key={`${entry.field_path}/${entry.reason}/${position}`} className="re-answered-item">
       <input type="checkbox" checked disabled={locked} onChange={event => resolve(position, event.target.checked)} /><span>Clarified: {entry.reason}</span></label>)}</div>}
@@ -187,7 +245,6 @@ export function RoleEditor({ role, index, canWrite, onSaved, onArchived, onWorks
     {archiveReview && <CastingRetirementReview key={`${role.id}:${role.row_version}`} workspaceId={role.workspace_id} scope={{ kind: 'role', id: role.id, row_version: role.row_version }}
       scopeLabel={`the role ${label}, its active slots and all their casting assignments`} confirmLabel="Confirm archive" cancelLabel="Keep role"
       request={{ path: `/api/v1/roles/${encodeURIComponent(role.id)}/archive`, body: { row_version: role.row_version, reason: null } }} onSaved={archiveSaved} onCancel={cancelArchive} />}
-    <RoleSlots role={role} canWrite={canWrite && !dirty && !saving && !archiving} onRoleSaved={onSaved} onWorkspaceChanged={onWorkspaceChanged} onDirtyChange={onDirtyChange} onRetired={onRetired} />
     {error && <><ErrorNotice message={error} /><div className="button-row"><button className="button button-small" disabled={saving || archiving || !dirty} onClick={save}>Retry saving</button><button className="button button-small button-quiet" onClick={onReload}>Reload saved requirements</button></div></>}
     <footer className="re-foot">
       <span className="save-state re-save" data-state={state} role="status" aria-live="polite">{saving ? 'Saving…' : error ? 'Could not save' : dirty ? 'Saving soon…' : saved ? 'Saved' : 'Up to date'}</span>
@@ -196,49 +253,39 @@ export function RoleEditor({ role, index, canWrite, onSaved, onArchived, onWorks
   </article>;
 }
 
-const QUICK_COUNTS = [1, 2, 3, 4];
-/** "How many?" for a role whose brief gives no headcount. Same resize request as the slots count; the server marks the
- * headcount clarification answered. Lowering is never needed here: an unstated count is one provisional slot. */
-function HeadcountQuestion({ role, disabled, reason, onSaved, onOther }: { role: Role; disabled: boolean; reason: string; onSaved: (role: Role) => void; onOther: () => void }) {
-  const [busy, setBusy] = useState<number | null>(null); const [error, setError] = useState('');
-  const intent = useRef<{ count: number; key: string } | null>(null);
-  async function choose(count: number) {
-    if (busy !== null) return;
-    if (intent.current?.count !== count) intent.current = { count, key: crypto.randomUUID() };
-    setBusy(count); setError('');
-    try {
-      const result = await api<Role>(`/api/v1/roles/${encodeURIComponent(role.id)}/slots/resize`, { method: 'POST', signal: AbortSignal.timeout(20_000),
-        headers: { 'Idempotency-Key': intent.current.key }, body: JSON.stringify({ row_version: role.row_version, desired_count: count, retire_slot_ids: [] }) });
-      if (result.data?.id !== role.id || result.data.headcount !== count) throw new Error('The saved count could not be confirmed. Choose it again to retry.');
-      intent.current = null; onSaved(result.data);
-    } catch (reason) { setError(errorMessage(reason)); }
-    finally { setBusy(null); }
-  }
-  return <div className="re-question re-question-count">
-    <p><b>How many {role.name || 'people'}?</b> <span className="muted">{reason}</span></p>
-    <div className="re-answers" role="group" aria-label={`Required people for ${role.name || 'this role'}`}>
-      {QUICK_COUNTS.map(count => <button key={count} type="button" className="re-count-pick" disabled={disabled || busy !== null} aria-label={`${count} ${count === 1 ? 'person' : 'people'}`} onClick={() => void choose(count)}>{busy === count ? '…' : count}</button>)}
-      <button type="button" className="button button-small button-quiet" disabled={disabled || busy !== null} onClick={onOther}>Another number</button>
-    </div>
-    {disabled && !busy && <p className="small muted">Saving the role’s other changes first…</p>}
-    {error && <p className="small" role="alert">{error}</p>}
-  </div>;
-}
-
-/** How many Cast Library people the saved requirements hide (updates after each autosave). */
-function RoleFitCount({ role, pending }: { role: Role; pending: boolean }) {
+interface FitRead { key: string; people: LibraryCandidate[]; more: boolean; hidden: number | null; failed: boolean }
+const FIT_PAGE = 25;
+/** How many Cast Library people fit the saved requirements, with up to five of their faces (updates after each
+ * autosave). The pictures come from the search rows themselves, so the faces cost no extra reads. */
+function RoleFit({ role, pending, onOpen }: { role: Role; pending: boolean; onOpen: () => void }) {
   const filters = JSON.stringify(role.cast_filters ?? {}); const key = `${role.id}:${role.row_version}:${filters}`;
-  const [read, setRead] = useState<{ key: string; hidden: number | null }>({ key: '', hidden: null });
+  const [read, setRead] = useState<FitRead>({ key: '', people: [], more: false, hidden: null, failed: false });
   useEffect(() => {
     if (filters === '{}') return;
     const controller = new AbortController();
-    const params = new URLSearchParams({ workspace_id: role.workspace_id, role_id: role.id, limit: '1' });
-    api<unknown[]>(`/api/v1/candidates?${params}`, { signal: controller.signal })
-      .then(result => setRead({ key, hidden: (result as unknown as { role_filter?: { hidden_count: number | null } }).role_filter?.hidden_count ?? null }))
-      .catch(() => setRead({ key, hidden: null }));
+    const params = new URLSearchParams({ workspace_id: role.workspace_id, role_id: role.id, limit: String(FIT_PAGE) });
+    api<LibraryCandidate[]>(`/api/v1/candidates?${params}`, { signal: controller.signal })
+      .then(result => {
+        const extra = result as unknown as { role_filter?: { hidden_count: number | null }; page?: { next_cursor?: string | null } };
+        setRead({ key, people: Array.isArray(result.data) ? result.data : [], more: Boolean(extra.page?.next_cursor), hidden: extra.role_filter?.hidden_count ?? null, failed: false });
+      })
+      .catch(() => { if (!controller.signal.aborted) setRead({ key, people: [], more: false, hidden: null, failed: true }); });
     return () => controller.abort();
   }, [role.id, role.workspace_id, key, filters]);
-  if (filters === '{}') return null;
-  const hidden = read.key === key ? read.hidden : null;
-  return <p className="rcf-fit small" role="status" aria-live="polite">{pending ? 'Saving… the cast list updates when saved.' : hidden === null ? ' ' : hidden === 0 ? 'Everyone in the Cast Library fits.' : `${hidden} ${hidden === 1 ? 'person' : 'people'} in the Cast Library ${hidden === 1 ? "doesn't" : "don't"} fit and ${hidden === 1 ? 'is' : 'are'} hidden when adding cast.`}</p>;
+  if (filters === '{}') return <button type="button" className="re-fit" data-empty="" onClick={onOpen}><Icon name="check" />Everyone fits</button>;
+  // While a change saves, the last count stays on show (dimmed) instead of blinking out.
+  const current = read.key === key ? read : read.key.startsWith(`${role.id}:`) ? read : null;
+  const settled = read.key === key && !pending;
+  const count = current ? current.people.length : null;
+  const text = current?.failed ? 'Fit unknown' : count === null ? 'Counting…' : count === 0 ? 'Nobody fits yet' : `${count}${current?.more ? '+' : ''} fit`;
+  const hidden = current?.hidden ?? null;
+  const detail = current?.failed ? 'The Cast Library could not be read.' : hidden === null ? '' : hidden === 0 ? 'Everyone in the Cast Library fits.'
+    : `${hidden} ${hidden === 1 ? 'person' : 'people'} in the Cast Library ${hidden === 1 ? "doesn't" : "don't"} fit and ${hidden === 1 ? 'is' : 'are'} hidden when adding cast.`;
+  const faces = current?.people.slice(0, 5) ?? [];
+  return <button type="button" className="re-fit" data-pending={!settled || undefined} data-none={count === 0 || undefined} onClick={onOpen} title={detail || undefined}>
+    {faces.length > 0 && <span className="re-faces" aria-hidden="true">{faces.map((person, at) => <span className="re-face" key={person.id} style={{ '--i': at } as CSSProperties}>
+      <CandidatePortrait candidateId={person.id} name={person.facts.name} hint={{ photo: person.portrait_photo, frameAssetId: person.portrait_frame_asset_id }} /></span>)}</span>}
+    <span className="re-fit-text">{text}</span>
+    <span className="sr-only" role="status" aria-live="polite">{pending ? 'Saving… the cast list updates when saved.' : detail}</span>
+  </button>;
 }

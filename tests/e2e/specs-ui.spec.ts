@@ -102,13 +102,15 @@ test('controlled specs UI preserves supplied text, count clarifications and expl
   await expect.poll(() => model.roles()[0].name).toBe('Server');
   await expect(article.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible();
   expect(model.rolePatches[0].input.requirements?.skills).toEqual(['Tray carrying\nand balancing', '  Supplied wording  ']);
-  await article.locator('.role-slots-disclosure > summary').click();
+  // c15 role sheet: the brief gives no count, so the card asks "How many?"; Other opens the one count stepper.
+  await expect(article.getByRole('group', { name: 'Required people for Server' })).toBeVisible();
+  await article.getByRole('button', { name: 'Other', exact: true }).click();
   await article.getByLabel('Required people', { exact: true }).fill('3');
   const count = article.getByLabel('Required people', { exact: true });
   await article.getByRole('button', { name: 'Increase required people', exact: true }).click(); await expect(count).toHaveValue('4');
   await article.getByRole('button', { name: 'Decrease required people', exact: true }).click(); await expect(count).toHaveValue('3');
   await count.press('ArrowUp'); await expect(count).toHaveValue('4'); await count.press('ArrowDown'); await expect(count).toHaveValue('3');
-  await article.getByRole('button', { name: 'Confirm required count', exact: true }).click();
+  await article.getByRole('button', { name: 'Save required count', exact: true }).click();
   await expect.poll(() => model.roles()[0].headcount).toBe(3);
   await expect(article.getByRole('checkbox', { name: 'Clarified: Headcount is not known. The single slot is provisional.' })).toBeChecked();
   await chapter(sheet, 'General requirements');
@@ -118,6 +120,9 @@ test('controlled specs UI preserves supplied text, count clarifications and expl
   expect(model.rolePatches).toHaveLength(1); // Count confirmation did not reopen its old marker through autosave.
   expect(model.slots().some(slot => slot.id === model.originalSlot && !slot.archived)).toBe(true);
   await article.getByLabel('Required people', { exact: true }).fill('2');
+  // A lower count asks which slots to archive, in the Slots tab.
+  await article.getByRole('button', { name: 'Choose slots to remove', exact: true }).click();
+  await expect(article.getByRole('tab', { name: /^Slots/ })).toHaveAttribute('aria-selected', 'true');
   await expect(article.getByRole('button', { name: 'Review slot reduction' })).toBeDisabled();
   await article.getByRole('group', { name: 'Choose slots to archive' }).getByRole('checkbox', { name: 'Waiter 1', exact: true }).check();
   await article.getByRole('button', { name: 'Review slot reduction' }).click();
@@ -133,7 +138,6 @@ test('controlled specs UI preserves supplied text, count clarifications and expl
   await chapter(sheet, 'General requirements');
   await expect(page.getByLabel('General instructions', { exact: true })).toHaveValue('تعليمات الإنتاج\nKeep the supplied wording.');
   await chapter(sheet, 'Roles and individual slots');
-  await article.locator('.role-slots-disclosure > summary').click();
   await expect(article.getByLabel('Required people', { exact: true })).toBeEnabled();
   for (const width of [1440, 1024, 768, 320]) {
     await page.setViewportSize({ width, height: 900 });
