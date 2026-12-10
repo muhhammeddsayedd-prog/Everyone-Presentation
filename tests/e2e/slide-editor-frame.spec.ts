@@ -66,6 +66,20 @@ test('a person without a pinned picture is framed in place on the frame the slid
   expect(model.errors).toEqual([]);
 });
 
+// Owner 2026-12-10: double-clicking a person on the slide opens Frame & picture straight away (move, zoom, Replace).
+test('double-clicking a person opens Frame & picture with Replace in the frame bar', async ({ page }) => {
+  const model = await studio(page, { pictures: true }); await page.goto(cast);
+  await page.getByRole('navigation', { name: 'Slides' }).getByRole('button', { name: /Father/ }).first().click();
+  await card(page, NAMES[0]).dblclick();
+  await expect(frameWindow(page)).toBeVisible();
+  await expect(frameBar(page).getByRole('button', { name: 'Replace' })).toBeEnabled();
+  await drag(page, -40, -30);
+  await expect.poll(() => pictureWrites(model).length).toBe(1);
+  await frameBar(page).getByRole('button', { name: 'Done' }).click();
+  await expect(frameWindow(page)).toHaveCount(0);
+  expect(model.errors).toEqual([]);
+});
+
 test('Escape saves and closes; zoom out stops at the whole picture; Auto clears a crop by hand', async ({ page }) => {
   const model = await studio(page, { pictures: true }); model.pool[0].portrait_crop = { focal_x: 0.2, focal_y: 0.3, zoom: 2 };
   await page.goto(cast); await openFraming(page);
