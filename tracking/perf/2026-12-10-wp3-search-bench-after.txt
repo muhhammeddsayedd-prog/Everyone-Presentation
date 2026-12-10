@@ -1,0 +1,179 @@
+Pager usage is off.
+=== 1 ranked q=ahmed (full plan)
+                                                         QUERY PLAN                                                          
+-----------------------------------------------------------------------------------------------------------------------------
+ Function Scan on cast_library_ranked  (cost=0.25..10.25 rows=1000 width=18) (actual time=123.976..124.100 rows=643 loops=1)
+   Buffers: shared hit=1291
+ Planning Time: 0.054 ms
+ Execution Time: 124.205 ms
+(4 rows)
+
+=== 2 ranked q=Mohamed Hassan
+                             QUERY PLAN                              
+---------------------------------------------------------------------
+ Aggregate (actual rows=1 loops=1)
+   Buffers: shared hit=1292
+   ->  Function Scan on cast_library_ranked (actual rows=26 loops=1)
+         Buffers: shared hit=1292
+ Planning Time: 0.049 ms
+ Execution Time: 146.571 ms
+(6 rows)
+
+                             QUERY PLAN                              
+---------------------------------------------------------------------
+ Aggregate (actual rows=1 loops=1)
+   Buffers: shared hit=1292
+   ->  Function Scan on cast_library_ranked (actual rows=26 loops=1)
+         Buffers: shared hit=1292
+ Planning Time: 0.054 ms
+ Execution Time: 97.885 ms
+(6 rows)
+
+=== 3 ranked q=zzqq (no match: tier-5 path for everyone)
+                              QUERY PLAN                              
+----------------------------------------------------------------------
+ Aggregate (actual rows=1 loops=1)
+   ->  Function Scan on cast_library_ranked (actual rows=333 loops=1)
+ Planning Time: 0.068 ms
+ Execution Time: 70.710 ms
+(4 rows)
+
+                              QUERY PLAN                              
+----------------------------------------------------------------------
+ Aggregate (actual rows=1 loops=1)
+   ->  Function Scan on cast_library_ranked (actual rows=333 loops=1)
+ Planning Time: 0.051 ms
+ Execution Time: 67.645 ms
+(4 rows)
+
+=== 4 ranked no q
+                              QUERY PLAN                               
+-----------------------------------------------------------------------
+ Aggregate (actual rows=1 loops=1)
+   ->  Function Scan on cast_library_ranked (actual rows=7000 loops=1)
+ Planning Time: 0.042 ms
+ Execution Time: 27.119 ms
+(4 rows)
+
+                              QUERY PLAN                               
+-----------------------------------------------------------------------
+ Aggregate (actual rows=1 loops=1)
+   ->  Function Scan on cast_library_ranked (actual rows=7000 loops=1)
+ Planning Time: 0.068 ms
+ Execution Time: 28.489 ms
+(4 rows)
+
+=== 5 role fit scan (gender female, age 25-35)
+                                                                                                              QUERY PLAN                                                                                                              
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=3901.65..3901.66 rows=1 width=8) (actual time=207.541..207.542 rows=1 loops=1)
+   Buffers: shared hit=358 dirtied=19
+   ->  Seq Scan on candidate_fit_values v  (cost=0.00..3898.61 rows=1215 width=0) (actual time=3.811..207.343 rows=269 loops=1)
+         Filter: (eps.role_fit_quick(vals, '{"age": {"max": 35, "min": 25}, "gender": ["female"]}'::jsonb) AND ((eps.role_cast_fit(vals, '{"age": {"max": 35, "min": 25}, "gender": ["female"]}'::jsonb) ->> 'fits'::text))::boolean)
+         Rows Removed by Filter: 6731
+         Buffers: shared hit=358 dirtied=19
+ Planning:
+   Buffers: shared hit=21
+ Planning Time: 0.167 ms
+ Execution Time: 207.574 ms
+(10 rows)
+
+                                                                                                              QUERY PLAN                                                                                                              
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual rows=1 loops=1)
+   ->  Seq Scan on candidate_fit_values v (actual rows=269 loops=1)
+         Filter: (eps.role_fit_quick(vals, '{"age": {"max": 35, "min": 25}, "gender": ["female"]}'::jsonb) AND ((eps.role_cast_fit(vals, '{"age": {"max": 35, "min": 25}, "gender": ["female"]}'::jsonb) ->> 'fits'::text))::boolean)
+         Rows Removed by Filter: 6731
+ Planning Time: 0.072 ms
+ Execution Time: 235.834 ms
+(6 rows)
+
+=== 5b role fit scan with languages (value field)
+                                                                                                                                       QUERY PLAN                                                                                                                                       
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual rows=1 loops=1)
+   ->  Seq Scan on candidate_fit_values v (actual rows=94 loops=1)
+         Filter: (eps.role_fit_quick(vals, '{"age": {"max": 35, "min": 25}, "gender": ["female"], "languages": ["Arabic"]}'::jsonb) AND ((eps.role_cast_fit(vals, '{"age": {"max": 35, "min": 25}, "gender": ["female"], "languages": ["Arabic"]}'::jsonb) ->> 'fits'::text))::boolean)
+         Rows Removed by Filter: 6906
+ Planning Time: 0.098 ms
+ Execution Time: 387.337 ms
+(6 rows)
+
+=== 6 hidden_count second pass: cast_library_matches(no q)
+                               QUERY PLAN                               
+------------------------------------------------------------------------
+ Aggregate (actual rows=1 loops=1)
+   ->  Function Scan on cast_library_matches (actual rows=7000 loops=1)
+ Planning Time: 0.042 ms
+ Execution Time: 38.797 ms
+(4 rows)
+
+=== 7 exact_age_only subquery
+                                                         QUERY PLAN                                                         
+----------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual rows=1 loops=1)
+   ->  Seq Scan on candidate_fit_values v (actual rows=2800 loops=1)
+         Filter: (eps.search_age_exact(vals) AND ((eps.search_age_reliability(vals) ->> 'age_kind'::text) = 'exact'::text))
+         Rows Removed by Filter: 4200
+ Planning Time: 0.104 ms
+ Execution Time: 236.531 ms
+(6 rows)
+
+=== 8 full public.eps_search_candidates as an internal user
+BEGIN
+                                 set_config                                 
+----------------------------------------------------------------------------
+ {"sub" : "5eed0000-0000-4000-8000-000000000001", "role" : "authenticated"}
+(1 row)
+
+              set_config              
+--------------------------------------
+ 5eed0000-0000-4000-8000-000000000001
+(1 row)
+
+Timing is on.
+Time: 334.356 ms
+Time: 284.210 ms
+--- q=ahmed limit 25 (warm)
+ jsonb_array_length 
+--------------------
+                 25
+(1 row)
+
+Time: 245.985 ms
+--- no q limit 25 (warm)
+ jsonb_array_length 
+--------------------
+                 25
+(1 row)
+
+Time: 270.084 ms
+ jsonb_array_length 
+--------------------
+                 25
+(1 row)
+
+Time: 221.640 ms
+--- q=zzqq
+ jsonb_array_length 
+--------------------
+                 25
+(1 row)
+
+Time: 257.734 ms
+--- q=Mohamed Hassan limit 50
+ jsonb_array_length 
+--------------------
+                 26
+(1 row)
+
+Time: 282.021 ms
+--- city+gender filters, no q
+ jsonb_array_length 
+--------------------
+                 25
+(1 row)
+
+Time: 655.055 ms
+Timing is off.
+ROLLBACK
