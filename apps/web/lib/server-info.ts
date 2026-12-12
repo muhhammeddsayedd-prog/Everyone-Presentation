@@ -28,6 +28,8 @@ export const REQUIRED_MIGRATIONS = [
   '20261210100000',
   // Cycle 15: m71 template 1.4.7 (position labels in the Final lane only, short smaller names).
   '20261210110000',
+  // m73 frame zero: the 0:00 frame of the newest tape is the main picture (library, defaults, default project rows).
+  '20261212100000',
 ] as const;
 
 export interface ServerInfo {
