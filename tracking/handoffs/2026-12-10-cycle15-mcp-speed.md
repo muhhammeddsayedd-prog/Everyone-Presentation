@@ -49,15 +49,22 @@ after `20261212110000` (the owner tool refuses a step whose `previous` is not th
 - WP9: the live n8n hop was not measured (live read-only query refused by the auto-mode guard); `N8N_ROUTING` stays unset
   (n8n) until measured. Measure: `delivered_at - (lease_expires_at - 90 s)` per kind on eps.outbox_events.
 
-## Release
-- Live dry run script: `Mostafa Database/migration/04-import/dryrun-c15-speed.mjs` (both migrations, one transaction,
-  rolled back; worker role 12 → 12, PUBLIC 0, search identical for 13 queries, duplicate flag identical for 500 people).
-- Owner tool steps to add: `c15_search` (20261212100000, previous = live latest) and `c15_cast` (20261212110000,
-  previous 20261212100000), sha256-pinned.
-- Order: migrations (safe for the current web and worker) → worker (native image changes: video-native.ts) → web
-  previews → production web → owner uploads the skills zips and reconnects the claude.ai connector.
+## Release (2026-12-12)
+- **Live DB: DONE.** Dry run `Mostafa Database/migration/04-import/dryrun-c15-speed.mjs` (rolled back) on live data:
+  before latest 20261210100000 / 119; worker role 12 → 12, PUBLIC 0 → 0; 13 searches (incl. Arabic, no-q 6 839 rows)
+  identical in ids, tiers and order; duplicate flag identical for the newest 500 (52 flagged); search migration 85 s,
+  cast migration 11 s. Owner tool (backup `apply-migration.mjs.bak-2026-12-12-c15speed`) steps `c15_search` → **120**,
+  `c15_cast` → **121, latest 20261212110000**. Read-back (`postcheck-c14-wave1.mjs`): worker 12, public 0, default
+  1.4.6, 6 856 name keys; `notify pgrst` sent. m71/m72 (owner-review) must now be renumbered after 20261212110000.
+- **Web: BLOCKED.** Staged `.local/m07-pilot/web-source-2026-12-12T14-31-49-258Z-1321a53f` (receipt
+  `tracking/evidence/m07/controlled-pilot/2026-12-12T14-31-49-258Z-1321a53f-web-source.json`, 786 files, 0 private hits,
+  private copies deleted). `vercel deploy` → "Not authorized": the CLI is logged in as `mohamedabdelrahman-1037`, not the
+  team that owns everyone-presentation-pilot. Needs the owner to `vercel login` / `vercel switch` to that account.
+  Then: slides (`APP_BASE_URL`/MCP overrides, client f35e9c7f…), staging (client 423a9ddf…), production (no overrides).
+- **Worker: NOT RELEASED** (same Vercel login for VCR + daemon deploy; also C: has ~5 GB free, earlier builds hung
+  when C: was full). Native image must be rebuilt (video-native.ts changed).
+- **Git:** commits e75bfbce and b2495ebc are local; `git push` was refused by the auto-mode guard.
+- Nothing else depends on order: the live DB changes are invisible to the current web and worker.
 
 ## Containers
-- `eps-c15-search` (+ image `eps-c15-search:tmp`): throwaway copy with the 7k synthetic seed and both migrations.
-  Originals of the patched functions are saved in `public.c15_orig` there (scratchpad `revert-fast.sql` restores them).
-  Delete with `docker rm -f eps-c15-search && docker rmi eps-c15-search:tmp` when no longer needed.
+- `eps-c15-search` and its image were deleted after the live apply.
