@@ -19,7 +19,9 @@ export interface StageWorkOrder {
 /** Construct only after the adapter has verified its authenticated narrow LOGIN.
  * No user JWT, SET ROLE, public endpoint or connection target comes from a job. */
 export interface StageRuntimeGateway {
-  claimOutbox(limit: number, signal?: AbortSignal): Promise<unknown>;
+  /** lane 'interactive' (cycle 15): only work a person waits on (no bulk scans, appearance or automatic frame runs).
+   * A database without the c15 claim patch ignores it and offers everything, as before. */
+  claimOutbox(limit: number, signal?: AbortSignal, lane?: 'interactive'): Promise<unknown>;
   finishOutbox(id: string, leaseToken: string, accepted: boolean, signal?: AbortSignal): Promise<unknown>;
   claim(input: StageClaim, signal?: AbortSignal): Promise<StageLease>;
   getInput(scope: { job_id: string; attempt_id: string; lease_token: string }, signal: AbortSignal): Promise<unknown>;

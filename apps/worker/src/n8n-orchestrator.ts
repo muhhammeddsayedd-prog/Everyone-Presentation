@@ -70,3 +70,20 @@ export class N8nSpecsOrchestrator implements SpecsStageRouter {
     finally { clearTimeout(timer); signal?.removeEventListener('abort', abort); signal?.removeEventListener('abort', callerAbort); }
   }
 }
+
+/** Cycle 15 (owner-approved n8n bypass, WP9): the same bound work order the n8n workflows return, made in-process.
+ * The n8n step only routes a stage to its handler; skipping it saves one HTTPS round trip per stage. Used only when
+ * N8N_ROUTING=direct; the work order is checked by the same validator, and the execution id names the bypass. */
+export class DirectStageRouter implements SpecsStageRouter {
+  async route(envelope: StageReadyEnvelope): Promise<StageWorkOrder> {
+    const scope = structuredClone(envelope); validateStageReadyEnvelope(scope);
+    return validateSpecsWorkOrder({ schema_version: '1.0', event_id: scope.event_id, job_id: scope.job_id, kind: scope.kind, stage: scope.stage,
+      input_hash: scope.input_hash, correlation_id: scope.correlation_id, workflow_execution_id: `direct:${scope.event_id}`, handler: handlers[scope.stage as keyof typeof handlers] }, scope);
+  }
+}
+/** N8N_ROUTING: unset or 'n8n' routes through n8n (default); 'direct' uses DirectStageRouter. Anything else is refused. */
+export function n8nRoutingMode(value: string | undefined): 'n8n' | 'direct' {
+  if (value === undefined || value === '' || value === 'n8n') return 'n8n';
+  if (value === 'direct') return 'direct';
+  throw new SpecsOrchestrationError('N8N_RUNTIME_CONFIGURATION_REQUIRED');
+}

@@ -53,6 +53,10 @@ export function native(command: 'ffmpeg' | 'ffprobe', args: string[], signal: Ab
     if (signal.aborted) cancel();
   });
 }
+/** Input seek for one requested frame: 2 s early, timestamps kept relative to the start of the file. */
+export function frameSeekArgs(requestedMs: number): string[] {
+  return ['-ss', (Math.max(0, requestedMs - 2000) / 1000).toFixed(3), '-copyts', '-start_at_zero'];
+}
 export const inputArgs = ['-nostdin', '-hide_banner', '-threads', '1', '-filter_threads', '1', '-protocol_whitelist', 'file,pipe', '-format_whitelist', 'mov,matroska,webm'];
 export async function fileBytes(file: string, limit: number): Promise<Uint8Array> { const info = await stat(file); if (!info.isFile() || info.size > limit || !info.size) bad('VIDEO_OUTPUT_LIMIT'); return readFile(file); }
 export function jpegSize(bytes: Uint8Array): { width: number; height: number } {
@@ -101,7 +105,10 @@ export async function prepareVideoNative(input: VideoInput, signal?: AbortSignal
       for (const [index, requested] of [...options.timestampsMs].sort((a, b) => a - b).entries()) {
         try {
           const file = path.join(directory, `requested-${index}.jpg`);
-          const decoded = await native('ffmpeg', [...inputArgs, '-i', original, '-an', '-vf', `select=gte(t\\,${requested / 1000}),showinfo,scale=${geometry.width}:${geometry.height},setsar=1`, '-fps_mode', 'vfr', '-frames:v', '1', '-q:v', '3', '-fs', String(VIDEO_LIMITS.maximumFrameBytes), file], combined);
+          // Cycle 15: seek to 2 s before the request first (-copyts -start_at_zero keep t and pts_time measured from the
+          // start of the file, as without seeking), so a frame late in a tape no longer decodes everything before it.
+          // Same frame and timestamp as decoding from the start (tools/c15-frame-seek-check.sh, tests/worker/frame-seek.test.ts).
+          const decoded = await native('ffmpeg', [...inputArgs, ...frameSeekArgs(requested), '-i', original, '-an', '-vf', `select=gte(t\\,${requested / 1000}),showinfo,scale=${geometry.width}:${geometry.height},setsar=1`, '-fps_mode', 'vfr', '-frames:v', '1', '-q:v', '3', '-fs', String(VIDEO_LIMITS.maximumFrameBytes), file], combined);
           const stamp = /\bn:\s*\d+\s+pts:\s*[-\d]+\s+pts_time:([\d.e+-]+)/u.exec(decoded.stderr);
           if (!stamp) { warnings.push('FRAME_TIMESTAMP_UNAVAILABLE'); continue; }
           await frame(file, Math.round(Number(stamp[1]) * 1000), requested);

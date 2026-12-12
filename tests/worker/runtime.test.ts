@@ -155,6 +155,17 @@ test('two claim loops run two stages at once; only one loop recovers; the gatewa
     sleep: async () => { if (served >= 2 && running === 0) controller.abort(); await new Promise(resolve => setTimeout(resolve, 1)); } });
   assert.equal(peak, 2); assert.equal(recovered, 1); assert.equal(closed, 1);
 });
+// Cycle 15: with two loops, loop 0 claims only interactive work (the claim lane); loop 1 claims everything. One loop, or
+// interactiveLane: false, never names a lane.
+test('loop 0 claims the interactive lane, the other loop everything; one loop never names a lane (cycle 15)', async () => {
+  for (const [concurrency, interactiveLane, expected] of [[2, undefined, ['interactive', 'any']], [2, false, ['any']], [1, undefined, ['any']]] as const) {
+    const f = fixture(); const controller = new AbortController(); const lanes = new Set<string>(); let claims = 0;
+    f.gateway.claimOutbox = async (_limit, _signal, lane) => { lanes.add(lane ?? 'any'); claims++; return { leases: [] }; };
+    await runSpecsWorker(f.gateway, f.router, { openAI: options, signal: controller.signal, concurrency, interactiveLane,
+      sleep: async () => { if (claims >= 6) controller.abort(); await new Promise(resolve => setTimeout(resolve, 1)); } });
+    assert.deepEqual([...lanes].sort(), [...expected].sort(), `concurrency ${concurrency}, interactiveLane ${String(interactiveLane)}`);
+  }
+});
 test('worker concurrency is bounded', async () => {
   const f = fixture();
   for (const concurrency of [0, 5, 1.5]) await assert.rejects(runSpecsWorker(f.gateway, f.router, { openAI: options, concurrency }));

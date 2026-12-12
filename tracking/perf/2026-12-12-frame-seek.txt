@@ -1,0 +1,14 @@
+Cycle 15 WP7 — manual frame cut: seek 2 s early (-ss before -i, -copyts -start_at_zero) vs decoding from the start.
+Local ffmpeg 9.0.2 (gyan.dev build), Windows laptop; synthetic clips only.
+
+Clips:
+  ffmpeg -f lavfi -i testsrc2=size=640x360:rate=30 -t 60 -c:v libx264 -g 250 -pix_fmt yuv420p a.mp4
+  ffmpeg -f lavfi -i testsrc2=size=640x360:rate=25 -t 40 -c:v libx264 -g 300 -pix_fmt yuv420p -output_ts_offset 0.7 b.mp4   (start_time 0.7)
+  ffmpeg -f lavfi -i testsrc2=size=480x270:rate=24 -t 30 -c:v libvpx-vp9 -b:v 300k -g 200 -deadline realtime c.webm
+  ffmpeg -f lavfi -i "testsrc2=size=640x360:rate=30,setpts='PTS+if(gt(N,300),0.37/TB,0)'" -t 40 -c:v libx264 -g 400 -fps_mode vfr d.mp4   (timestamp jump)
+Requests (ms): 0 33 1234 7999 8000 8334 10000 12345 25000 29950 30500 39000 59000 on each clip (52 cases).
+
+Result (tools/c15-frame-seek-check.sh):
+  -ss -copyts (no -start_at_zero): 12 differences, all on b.mp4 (t measured from 0.7 s) -> rejected
+  -ss -copyts -start_at_zero:      0 differences (same pts_time, same JPEG sha256 in all 52 cases)
+  wall time for all 52 cuts: 34.8 s decoding from the start -> 19.7 s seeking first (later requests gain most)

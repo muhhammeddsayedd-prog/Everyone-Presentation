@@ -30,7 +30,7 @@ function fixture() {
       queries.push({ text, values });
       if (queryHook) await queryHook(text);
       if (text.includes(' as allowed')) return { rows: [{ allowed,function_operations:text.includes('select count(*)=11')?11:text.includes('select count(*)=7')?7:text.includes('count(*)=3')?10:6 }] };
-      if (text.startsWith('select eps.')) { if (failure) throw failure; return { rows: [{ value: response }] }; }
+      if (text.startsWith('select eps.') || text.startsWith('with lane ')) { if (failure) throw failure; return { rows: [{ value: response }] }; }
       return { rows: [] };
     }, release: destroy => { released.push(destroy === true); },
   };
@@ -218,6 +218,12 @@ test('six operations use fixed extended-query parameters with no private SQL int
   for (const call of calls) { assert.ok(call.text.includes('$1')); assert.equal(call.text.includes(lease.lease_token), false);
     assert.equal(call.text.includes('synthetic-private'), false); }
   assert.deepEqual(calls[1].values, [job, attempt, lease.lease_token]);
+  // Cycle 15: the interactive lane is a transaction-local setting in the same statement, with the same bound limit.
+  f.setResponse({ leases: [] }); await gateway.claimOutbox(1, undefined, 'interactive');
+  const laneQuery = f.queries.find(query => query.text.startsWith('with lane '))!;
+  assert.equal(laneQuery.text, "with lane as materialized (select set_config('eps.claim_lane','interactive',true) as value) select eps.claim_job_outbox($1::integer) as value from lane");
+  assert.deepEqual(laneQuery.values, [1]);
+  await assert.rejects(gateway.claimOutbox(1, undefined, 'bulk' as never));
   await gateway.close();
 });
 

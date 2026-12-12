@@ -308,8 +308,13 @@ export async function createSpecsRuntimeGateway(supplied: SpecsRuntimeConfig, de
     candidateFiles:candidateAssets,
     appearanceFiles:appearanceAssets,
     presentationFiles:presentationAssets,
-    async claimOutbox(limit: number, signal?: AbortSignal) {
-      integer(limit); const row = response(await execute('select eps.claim_job_outbox($1::integer) as value', [limit], signal), ['leases']);
+    async claimOutbox(limit: number, signal?: AbortSignal, lane?: 'interactive') {
+      integer(limit); if (lane !== undefined && lane !== 'interactive') fail('RUNTIME_REQUEST_INVALID');
+      // Cycle 15: the lane travels as a transaction-local setting read by eps.claim_job_outbox (the function set, and so
+      // the role check, stays the same). The CTE is evaluated before the claim in the same statement.
+      const row = response(await execute(lane === 'interactive'
+        ? "with lane as materialized (select set_config('eps.claim_lane','interactive',true) as value) select eps.claim_job_outbox($1::integer) as value from lane"
+        : 'select eps.claim_job_outbox($1::integer) as value', [limit], signal), ['leases']);
       if (!Array.isArray(row.leases) || row.leases.length > limit) fail('RUNTIME_RESPONSE_INVALID', 503, 'unknown');
       for (const entry of row.leases) {
         const item = response(entry, ['id', 'lease_token', 'lease_expires_at', 'envelope']);

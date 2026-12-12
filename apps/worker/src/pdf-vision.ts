@@ -7,6 +7,15 @@ import { rasterPdfPages } from './pdf-raster.ts';
 import { DOCUMENT_LIMITS, DocumentPreparationError, mapParagraphs, normalizeSourceText, type PreparedDocument } from './types.ts';
 export interface PdfVisionOptions { imageId: string; openAI: OpenAIMediaConfig; signal?: AbortSignal; onMetadata?: (metadata: PdfOCRMetadata & { rasterizer_version: string }) => void;
   inspect?: typeof inspectPdfTextIsolated; raster?: typeof rasterPdfPages; read?: typeof readPdfPage; imageCoverage?: typeof rasterPdfPages; }
+export const PDF_VISION_PARALLEL = 4;
+/** Runs at most `limit` at once and answers in input order; the first failure is thrown once the started ones settle. */
+async function inOrder<T, R>(items: readonly T[], limit: number, run: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length); let next = 0; let failed: { error: unknown } | undefined;
+  const lane = async () => { while (!failed && next < items.length) { const at = next++; try { results[at] = await run(items[at]); } catch (error) { failed ??= { error }; } } };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
+  if (failed) throw failed.error;
+  return results;
+}
 export function pdfPageNeedsVision(text: string, imageCoverage: number): boolean { return !text.trim() || imageCoverage >= 0.65 || imageCoverage >= 0.35 && text.trim().length <= 300; }
 /** Ordinary text PDFs preserve the existing preparation path. Only missing pages
  * enter native raster + original-language vision reading. No image is persisted
@@ -29,9 +38,14 @@ export async function preparePdfWithVision(bytes: Uint8Array, sourceAssetId: str
   const rendered = await (options.raster ?? rasterPdfPages)(bytes, sourceAssetId, missing, { imageId: options.imageId, signal: options.signal });
   if (rendered.source_sha256 !== inspected.source_sha256 || rendered.source_asset_id !== sourceAssetId || rendered.pages.length !== missing.length) throw new DocumentPreparationError('DOCUMENT_RASTER_FAILED', 'Scanned pages did not match the source PDF.');
   const pages = inspected.pages.map(page => ({ ...page })); const warnings = [`Vision-read PDF pages: ${missing.join(', ')}. Check the source for recognition errors.`];
+  for (const [index, page] of rendered.pages.entries()) if (page.page !== missing[index]) throw new DocumentPreparationError('DOCUMENT_RASTER_FAILED', 'A scanned page was outside the requested source mapping.');
+  // Cycle 15: up to PDF_VISION_PARALLEL pages are read at once (each its own request, same detail and prompt); the
+  // results are applied in page order below, so text, warnings and metadata are as before.
+  const read = options.read ?? readPdfPage;
+  const results = await inOrder(rendered.pages, PDF_VISION_PARALLEL, page => read({ source_asset_id: sourceAssetId, source_sha256: inspected.source_sha256, page: page.page,
+    image_sha256: page.sha256, bytes: page.bytes }, options.openAI, options.signal));
   for (const [index, page] of rendered.pages.entries()) {
-    if (page.page !== missing[index]) throw new DocumentPreparationError('DOCUMENT_RASTER_FAILED', 'A scanned page was outside the requested source mapping.');
-    const result = await (options.read ?? readPdfPage)({ source_asset_id: sourceAssetId, source_sha256: inspected.source_sha256, page: page.page, image_sha256: page.sha256, bytes: page.bytes }, options.openAI, options.signal);
+    const result = results[index];
     const target = pages.find(item => item.page === page.page)!; const originalText = target.text; target.text = normalizeSourceText(result.text).trim();
     if (originalText && !target.text.includes(originalText)) target.text = `${originalText}\n\n${target.text}`.trim();
     for (const uncertainty of result.uncertainties) if (warnings.length < 200) warnings.push(`Page ${page.page}: ${uncertainty}`);

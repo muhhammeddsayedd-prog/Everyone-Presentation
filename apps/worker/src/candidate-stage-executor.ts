@@ -229,16 +229,25 @@ export async function executeCandidateStage(lease: StageLease, gateway: Candidat
         if (profileVersion) result.profile_extraction = await candidateProfileExtraction(null, options.extraction, signal, options.extractProfile);
       }
       else { const reference = asset(input.transcript_asset); if (reference.mime_type !== 'application/json') fail('STAGE_INPUT_INVALID'); operation = 'read_transcript'; const original = transcript(await checkedRead(options.assets, scope, reference, signal), source.asset_id, englishVersion !== null);
-        try { operation = 'extract_facts'; const output = await (options.extract ?? extractCandidate)({ ...original, input_hash: lease.input.input_hash as string }, options.extraction, undefined, signal); result = { source_asset_id: source.asset_id, ...output } as unknown as JsonObject; }
-        catch (error) {
+        // Cycle 15: the three readings of the transcript (facts, English version, profile) only read the transcript, so
+        // they run together; results and errors are taken in the old order, so the outcome and the failing operation
+        // are as before.
+        const [factsRun, englishRun, profileRun] = await Promise.allSettled([
+          (options.extract ?? extractCandidate)({ ...original, input_hash: lease.input.input_hash as string }, options.extraction, undefined, signal),
+          englishVersion ? candidateEnglishTranscript({ source_asset_id: source.asset_id, original_text: original.original_text! },
+            { configuration: options.extraction, allowPartial: input.allow_partial_extraction === true, signal, normalize: options.normalizeEnglish }) : Promise.resolve(null),
+          profileVersion ? candidateProfileExtraction({ ...original, input_hash: lease.input.input_hash as string }, options.extraction, signal, options.extractProfile) : Promise.resolve(null)]);
+        operation = 'extract_facts';
+        if (factsRun.status === 'fulfilled') result = { source_asset_id: source.asset_id, ...factsRun.value } as unknown as JsonObject;
+        else {
+          const error = factsRun.reason;
           const providerCodes = ['AI_REFUSAL', 'AI_RESULT_INVALID', 'AI_EVIDENCE_INVALID', 'AI_EVIDENCE_MISSING', 'AI_SOURCE_MISMATCH', 'AI_RESPONSE_INVALID', 'AI_RESPONSE_NOT_COMPLETE', 'AI_OUTPUT_UNEXPECTED', 'OPENAI_ACCESS_DENIED', 'OPENAI_QUOTA_EXCEEDED', 'OPENAI_RATE_LIMITED', 'OPENAI_TIMEOUT', 'OPENAI_UNAVAILABLE', 'OPENAI_REQUEST_REJECTED'];
           if (error instanceof IntegrationError && providerCodes.includes(error.code) && (!error.retryable || input.allow_partial_extraction === true))
             result = { source_asset_id: source.asset_id, result: null, manual_profile_required: true, missing_extraction_reason: 'CANDIDATE_EXTRACTION_FAILED', provider_error_code: error.code, metadata: null };
           else throw error;
         }
-        if (englishVersion) { operation = 'normalize_transcript'; result.english_transcript = await candidateEnglishTranscript({ source_asset_id: source.asset_id, original_text: original.original_text! },
-          { configuration: options.extraction, allowPartial: input.allow_partial_extraction === true, signal, normalize: options.normalizeEnglish }) as unknown as JsonObject; }
-        if (profileVersion) { operation = 'extract_profile'; result.profile_extraction = await candidateProfileExtraction({ ...original, input_hash: lease.input.input_hash as string }, options.extraction, signal, options.extractProfile); }
+        if (englishVersion) { operation = 'normalize_transcript'; if (englishRun.status === 'rejected') throw englishRun.reason; result.english_transcript = englishRun.value as unknown as JsonObject; }
+        if (profileVersion) { operation = 'extract_profile'; if (profileRun.status === 'rejected') throw profileRun.reason; result.profile_extraction = profileRun.value as JsonObject; }
       }
       schema = englishVersion ? 'candidate-extraction-stage.v2' : 'candidate-extraction-stage.v1';
     } else if (lease.stage === 'select_frames') {

@@ -111,3 +111,16 @@ test('callable scan opt-in adds English without changing old/null configuration 
   const current = await scanCandidateVideo(video, { ...config, english_transcript_version: '1.0' }, options);
   assert.notEqual(current.input_hash, old.input_hash); assert.deepEqual(current.english_transcript, english()); assert.equal(calls, 1);
 });
+
+// Cycle 15: facts and the English version are read from the transcript at the same time; the result is unchanged.
+test('facts and English normalization run at the same time and give the same v2 result', async () => {
+  const state = setup(); let running = 0; let peak = 0;
+  const overlap = async <T>(value: () => Promise<T>): Promise<T> => { running++; peak = Math.max(peak, running); await new Promise(resolve => setTimeout(resolve, 20)); running--; return await value(); };
+  const extract = state.options.extract!; const normalize = state.options.normalizeEnglish!;
+  state.options.extract = (...args: Parameters<typeof extract>) => overlap(() => extract(...args));
+  state.options.normalizeEnglish = (...args: Parameters<typeof normalize>) => overlap(() => normalize(...args));
+  await executeCandidateStage(state.active, state.gateway, state.options);
+  const terminal = state.events.at(-1)!;
+  assert.equal(peak, 2, 'both requests were in flight together');
+  assert.equal(terminal.result_schema, 'candidate-extraction-stage.v2'); assert.deepEqual(terminal.result!.english_transcript, english()); assert.deepEqual(terminal.result!.result, facts);
+});

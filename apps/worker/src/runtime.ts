@@ -26,7 +26,7 @@ function safeCode(error: unknown): string {
 }
 const unknown = (error: unknown) => !object(error) || error.outcome !== 'known';
 function invalid(): never { throw new Error('WORKER_CONTRACT_INVALID'); }
-interface RuntimeOptions { openAI: OpenAISpecsConfig; signal?: AbortSignal; execute?: typeof executeSpecsStage; gatewayTimeoutMs?: number; files?: SpecsExecutionOptions['files']; vision?: SpecsExecutionOptions['vision']; onSpecsDiagnostic?: SpecsExecutionOptions['onDiagnostic']; candidate?: Omit<CandidateStageOptions, 'signal'>; executeCandidate?: typeof executeCandidateStage; frames?: Omit<FrameStageOptions, 'signal'>; executeFrames?: typeof executeFrameStage; review?: Omit<ReviewStageOptions, 'signal'>; executeReview?: typeof executeReviewStage; fit?: Omit<ReviewFitStageOptions, 'signal'>; executeFit?: typeof executeReviewFitStage; presentation?: Omit<PresentationStageOptions, 'signal'>; executePresentation?: typeof executePresentationStage; presentationExport?: Omit<PresentationExportOptions,'signal'>; executePresentationExport?: typeof executePresentationExportStage; appearance?: Omit<AppearanceStageOptions, 'signal'>; executeAppearance?: typeof executeAppearanceStage; framing?: Omit<FramingStageOptions, 'signal'>; executeFraming?: typeof executeFramingStage }
+interface RuntimeOptions { openAI: OpenAISpecsConfig; signal?: AbortSignal; claimLane?: 'interactive'; execute?: typeof executeSpecsStage; gatewayTimeoutMs?: number; files?: SpecsExecutionOptions['files']; vision?: SpecsExecutionOptions['vision']; onSpecsDiagnostic?: SpecsExecutionOptions['onDiagnostic']; candidate?: Omit<CandidateStageOptions, 'signal'>; executeCandidate?: typeof executeCandidateStage; frames?: Omit<FrameStageOptions, 'signal'>; executeFrames?: typeof executeFrameStage; review?: Omit<ReviewStageOptions, 'signal'>; executeReview?: typeof executeReviewStage; fit?: Omit<ReviewFitStageOptions, 'signal'>; executeFit?: typeof executeReviewFitStage; presentation?: Omit<PresentationStageOptions, 'signal'>; executePresentation?: typeof executePresentationStage; presentationExport?: Omit<PresentationExportOptions,'signal'>; executePresentationExport?: typeof executePresentationExportStage; appearance?: Omit<AppearanceStageOptions, 'signal'>; executeAppearance?: typeof executeAppearanceStage; framing?: Omit<FramingStageOptions, 'signal'>; executeFraming?: typeof executeFramingStage }
 /** Public storage configuration is opt-in, fixed-target and separate from the
  * protected five-field database/webhook configuration. No ambient JWT fallback. */
 export function specsWorkerFilesConfiguration(environment: Record<string, string | undefined>): { storageOrigin: string; publishableKey: string } | undefined {
@@ -54,7 +54,7 @@ export async function processNextSpecsStage(gateway: StageRuntimeGateway, router
   let claimAttempted = false; let finishAttempted = false; let acknowledged = false;
   try {
     if (options.signal?.aborted) return { event: 'idle' };
-    const batch = await bounded(signal => gateway.claimOutbox(1, signal), options);
+    const batch = await bounded(signal => options.claimLane ? gateway.claimOutbox(1, signal, options.claimLane) : gateway.claimOutbox(1, signal), options);
     if (!object(batch) || !exact(batch, ['leases']) || !Array.isArray(batch.leases) || batch.leases.length > 1) invalid();
     if (batch.leases.length === 0) return { event: 'idle' };
     const row = batch.leases[0];
@@ -128,6 +128,9 @@ export interface SpecsWorkerOptions extends RuntimeOptions {
   /** Independent claim loops in this process (1–4, default 1). SQL leases already make each stage single-owner, so a
    * long stage (a two-minute specs reading) no longer holds every other job in the queue (cycle 13). */
   concurrency?: number;
+  /** Cycle 15: with more than one loop, loop 0 claims only interactive work (breakdowns, renders, exports, fit checks,
+   * single frames and framing), so a bulk scan backlog never holds a person waiting. false keeps every loop on 'any'. */
+  interactiveLane?: boolean;
   /** Offline scheduler seam only, not an arbitrary runtime command. */
   sleep?: (milliseconds: number, signal?: AbortSignal) => Promise<void>;
   clock?: () => number;
@@ -151,6 +154,8 @@ export async function runSpecsWorker(gateway: StageRuntimeGateway, router: Specs
   const stop = new AbortController();
   const forward = () => stop.abort(); options.signal?.addEventListener('abort', forward, { once: true }); if (options.signal?.aborted) stop.abort();
   const laneOptions: SpecsWorkerOptions = { ...options, signal: stop.signal };
+  const interactiveOptions: SpecsWorkerOptions = { ...laneOptions, claimLane: 'interactive' };
+  const reserved = lanes > 1 && options.interactiveLane !== false;
   const loop = async (lane: number) => { while (!stop.signal.aborted) {
     // Recovery is periodic housekeeping; only the first loop runs it.
     if (lane === 0 && clock() >= recoverAt) {
@@ -160,7 +165,7 @@ export async function runSpecsWorker(gateway: StageRuntimeGateway, router: Specs
       } catch (error) { notify({ event: 'recovery_unconfirmed', code: safeCode(error), ...specsRuntimeFailureDiagnostics(error) }); }
       recoverAt = clock() + recovery;
     }
-    const result = await processNextSpecsStage(gateway, router, laneOptions); if (result.event !== 'idle') notify(result);
+    const result = await processNextSpecsStage(gateway, router, reserved && lane === 0 ? interactiveOptions : laneOptions); if (result.event !== 'idle') notify(result);
     if (result.event !== 'stage_callback_committed') await (options.sleep ?? delay)(poll, stop.signal);
   } };
   try { await Promise.all(Array.from({ length: lanes }, (_value, lane) => loop(lane).catch(error => { stop.abort(); throw error; }))); }

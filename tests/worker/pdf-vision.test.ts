@@ -25,3 +25,23 @@ test('dominant scanned body with short digital header requires vision; tiny logo
   assert.equal(pdfPageNeedsVision('Digital header only', 0.8), true); assert.equal(pdfPageNeedsVision('Digital header only', 0.4), true);
   assert.equal(pdfPageNeedsVision('Ordinary text '.repeat(80), 0.05), false); assert.equal(pdfPageNeedsVision('Ordinary text '.repeat(80), 0.8), true);
 });
+// Cycle 15: scanned pages are read up to four at once; text, warnings and metadata keep page order.
+test('scanned pages are read four at a time and applied in page order', async () => {
+  const bytes = pdf(['', '', '', '', '', '']); const checksum = createHash('sha256').update(bytes).digest('hex');
+  const image = new Uint8Array([0xff, 0xd8, 0xff, 2]); const imageHash = createHash('sha256').update(image).digest('hex');
+  let running = 0; let peak = 0; const order: number[] = [];
+  const value = await preparePdfWithVision(bytes, asset, { ...config,
+    imageCoverage: async (input: Uint8Array, sourceId: string) => ({ source_asset_id: sourceId, source_sha256: createHash('sha256').update(input).digest('hex'), rasterizer_version: 'synthetic', pages: [],
+      page_images: [1, 2, 3, 4, 5, 6].map(page => ({ page, image_coverage: 1 })) }),
+    raster: async (_source, _asset, pages) => ({ source_asset_id: asset, source_sha256: checksum, rasterizer_version: 'synthetic-raster',
+      pages: pages.map(page => ({ page, sha256: imageHash, width: 100, height: 100, bytes: image })) }) as never,
+    read: async input => {
+      running++; peak = Math.max(peak, running);
+      await new Promise(resolve => setTimeout(resolve, (7 - input.page) * 5)); // later pages answer first
+      running--; order.push(input.page);
+      return { text: `Page ${input.page} text`, uncertainties: [`unclear ${input.page}`], metadata: { provider: 'openai', sdk_version: 'x', requested_model: 'm', resolved_model: 'm', response_id: `r${input.page}`, request_id: null } as never };
+    } });
+  assert.equal(peak, 4); assert.notDeepEqual(order, [1, 2, 3, 4, 5, 6], 'answers arrive out of order');
+  assert.deepEqual(value.paragraphs.map(paragraph => paragraph.page), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(value.warnings.slice(1), [1, 2, 3, 4, 5, 6].map(page => `Page ${page}: unclear ${page}`));
+});

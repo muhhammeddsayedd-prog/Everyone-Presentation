@@ -3,7 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createSpecsRuntimeGateway, readSpecsRuntimeConfig, specsRuntimeFailureDiagnostics, type SpecsRuntimeFailureDiagnostics } from '@eps/central/specs-runtime';
 import { openAISpecsConfigFromEnv, boundedStreamingSpecsConfigFromEnv, openAIMediaConfigFromEnv } from '@eps/integrations';
-import { N8nSpecsOrchestrator } from './n8n-orchestrator.ts';
+import { DirectStageRouter, N8nSpecsOrchestrator, n8nRoutingMode } from './n8n-orchestrator.ts';
 import { runSpecsWorker, specsWorkerFilesConfiguration } from './runtime.ts';
 import { createCandidateStageAssets } from './candidate-assets.ts';
 import type { CandidateStageOptions } from './candidate-stage-executor.ts';
@@ -151,6 +151,9 @@ export async function verifySpecsWorkerStartup(environment: Readonly<Record<stri
       if (!port || typeof port.getAssetAccess !== 'function') { await gateway.close(); throw { code: 'FRAMING_RUNTIME_CONFIGURATION_INVALID' }; }
       framing = { files: port, imageId: environment.EPS_PORTRAIT_IMAGE_ID! };
     }
+    // Cycle 15 (WP9): N8N_ROUTING=direct routes every stage in-process (the n8n configuration above is still checked,
+    // so switching back is only an environment change).
+    if (n8nRoutingMode(environment.N8N_ROUTING) === 'direct') router = new DirectStageRouter();
     return { openAI, router, fileConfiguration, gateway, candidate, frames, vision, review, fit, presentation, presentationExport, appearance, framing };
   } catch (error) {
     throw new SpecsWorkerStartupError(checkpoint, startupCode(error), filesRequested, attempts, specsRuntimeFailureDiagnostics(error));
@@ -172,7 +175,7 @@ export async function startSpecsWorker(options: { signal?: AbortSignal } = {}): 
   const message = (value: unknown) => { if (value && typeof value === 'object' && Object.keys(value).length === 1
     && 'type' in value && value.type === 'shutdown') stop(); };
   process.once('SIGINT', stop); process.once('SIGTERM', stop); process.once('disconnect', stop); process.on('message', message);
-  process.stdout.write(JSON.stringify({ event: 'specs_worker_started', authentication: 'narrow_database_login', orchestration: 'n8n_required' }) + '\n');
+  process.stdout.write(JSON.stringify({ event: 'specs_worker_started', authentication: 'narrow_database_login', orchestration: n8nRoutingMode(process.env.N8N_ROUTING) === 'direct' ? 'direct' : 'n8n_required' }) + '\n');
   try { await runSpecsWorker(gateway, router, { openAI, signal: controller.signal, concurrency: SPECS_WORKER_CONCURRENCY, review, fit, presentation, presentationExport, framing,
     appearance: appearance ? { ...appearance, onMetadata: value => process.stdout.write(JSON.stringify({ event: 'appearance_analysis_metadata', ...value }) + '\n') } : undefined,
     onSpecsDiagnostic: value => process.stdout.write(JSON.stringify({ event: 'specs_stage_processing_failed', ...value }) + '\n'),
