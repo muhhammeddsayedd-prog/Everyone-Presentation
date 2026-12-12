@@ -55,6 +55,12 @@ function world() {
         people: rows.map(({ index, row }) => ({ index, candidate_id: 'c', workspace_candidate_id: row.workspace_candidate_id, assignment_id: row.id, outcome: 'created', added_to_presentation: false })),
         removed_assignment_ids: [], demoted_assignment_ids: [], assignments: rows.map(({ row }) => ({ ...row, workspace_id: W, presentation_notes: null, internal_notes: null, slide_wording: {}, sort_order: 0, archived: false })) };
     },
+    // Cycle 15: every slot in one call; each group is one cast_slot_bulk (own transaction in the database).
+    cast_slots_bulk: input => {
+      const body = input.body as { groups: { body: Record<string, unknown>; idempotency_key: string }[] };
+      return { workspace_id: input.workspace_id, groups: body.groups.map((group, index) => ({ index, status: 'ok',
+        result: handlers.cast_slot_bulk({ workspace_id: input.workspace_id, idempotency_key: group.idempotency_key, body: group.body }) })) };
+    },
     update_workspace_candidate: input => { const row = pool.find(item => item.id === input.workspace_candidate_id); if (row) row.row_version++; return { row_version: row?.row_version ?? 1 }; },
   };
   return handlers;

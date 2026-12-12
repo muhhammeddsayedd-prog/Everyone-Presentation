@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { slotsBulkFrom } from './slots-bulk-fake.ts';
 import { assertOperationInput } from './journey-contract.ts';
 import assert from 'node:assert/strict';
 import { DomainError } from '@eps/domain';
@@ -25,7 +26,7 @@ function fake(handlers: Record<string, Handler>, extra: Partial<JourneyContext> 
   const call: OperationCall = async (name, input = {}) => {
     calls.push({ name, input });
     assertOperationInput(name, input); // EPS-02: every internal call must match the schema of the operation it names
-    const handler = handlers[name];
+    const handler = handlers[name] ?? (name === 'cast_slots_bulk' && handlers.cast_slot_bulk ? slotsBulkFrom(handlers.cast_slot_bulk as never, single => calls.push({ name: 'cast_slot_bulk', input: single })) : undefined);
     if (!handler) throw new Error(`unexpected operation ${name}`);
     const value = handler(input) as { data?: unknown };
     return (value && typeof value === 'object' && 'data' in value ? value : { data: value, page: { next_cursor: null } }) as never;

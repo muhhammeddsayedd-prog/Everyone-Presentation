@@ -1,5 +1,6 @@
 // Regression tests for the 2026-12-06 MCP bug report (EPS-02, EPS-07, EPS-10).
 import test from 'node:test';
+import { slotsBulkFrom } from './slots-bulk-fake.ts';
 import assert from 'node:assert/strict';
 import type { JourneyContext, OperationCall } from '../../apps/web/lib/journey/context.ts';
 import { adjustRoles } from '../../apps/web/lib/journey/writes-setup.ts';
@@ -15,7 +16,7 @@ function fake(handlers: Record<string, Handler>) {
   const call: OperationCall = async (name, input = {}) => {
     calls.push({ name, input });
     assertOperationInput(name, input);
-    const handler = handlers[name];
+    const handler = handlers[name] ?? (name === 'cast_slots_bulk' && handlers.cast_slot_bulk ? slotsBulkFrom(handlers.cast_slot_bulk as never, single => calls.push({ name: 'cast_slot_bulk', input: single })) : undefined);
     if (!handler) throw new Error(`unexpected operation ${name}`);
     const value = handler(input) as { data?: unknown };
     return (value && typeof value === 'object' && 'data' in value ? value : { data: value, page: { next_cursor: null } }) as never;

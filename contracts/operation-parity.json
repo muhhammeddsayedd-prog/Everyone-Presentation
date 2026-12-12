@@ -1525,6 +1525,21 @@
           "http_source": "apps/web/lib/project-availability-http.ts"
         }
       ]
+    },
+    {
+      "id": "casting-bulk-slots",
+      "label": "Bulk casting: many slots in one call, each its own transaction (cycle 15)",
+      "ui_sources": [
+        "apps/web/lib/casting-http.ts"
+      ],
+      "operations": [
+        {
+          "operation": "cast_slots_bulk",
+          "domain_symbol": "castSlotsBulk",
+          "domain_source": "packages/central/src/casting.ts",
+          "http_source": "apps/web/lib/casting-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { slotsBulkFrom } from './slots-bulk-fake.ts';
 import test from 'node:test';
 import { DomainError } from '@eps/domain';
 import { assertOperationInput } from './journey-contract.ts';
@@ -14,7 +15,7 @@ function fake(handlers: Record<string, Handler>) {
   const call: OperationCall = async (name, input = {}) => {
     calls.push({ name, input });
     assertOperationInput(name, input);
-    const handler = handlers[name]; if (!handler) throw new Error(`unexpected operation ${name}`);
+    const handler = handlers[name] ?? (name === 'cast_slots_bulk' && handlers.cast_slot_bulk ? slotsBulkFrom(handlers.cast_slot_bulk as never, single => calls.push({ name: 'cast_slot_bulk', input: single })) : undefined); if (!handler) throw new Error(`unexpected operation ${name}`);
     const value = handler(input) as { data?: unknown };
     return (value && typeof value === 'object' && 'data' in value ? value : { data: value, page: { next_cursor: null } }) as never;
   };

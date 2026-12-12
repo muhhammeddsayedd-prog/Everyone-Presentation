@@ -4,7 +4,7 @@ import type { Slot } from '../../domain/src/specs-types.ts';
 import { parseAssignmentCreate, parseAssignmentListOptions, parseAssignmentPatch, parseAssignmentRemove,
   parseCastingMutationContext, parseCastingReorderWorkspace, parseMainUndo, parseSetSlotMain, parseSlideWording } from '../../domain/src/casting.ts';
 import { castingRequestMaximumBytes, inCastingOutput, type Assignment, type CastingMutationContext, type CastingOperations, type SetSlotMainResult } from '../../domain/src/casting-types.ts';
-import { parseAssignmentNotesBulk, parseCastSlotBulk, type AssignmentNotesBulkResult, type CastSlotBulkResult } from '../../domain/src/casting-bulk.ts';
+import { parseAssignmentNotesBulk, parseCastSlotBulk, parseCastSlotsBulk, type AssignmentNotesBulkResult, type CastSlotBulkResult, type CastSlotsBulkGroupResult } from '../../domain/src/casting-bulk.ts';
 import { verifyCentralUser } from './client.ts';
 import { centralRpcError } from './errors.ts';
 import { workspaceDto } from './dto.ts';
@@ -201,6 +201,34 @@ export async function createCentralCasting(client: SupabaseClient): Promise<Cast
     async castSlotBulk(actor, workspaceId, supplied, metadata) {
       actorRequired(actor); identifier(workspaceId); const input = parseCastSlotBulk(supplied); const context = mutationContext(metadata);
       return castSlotDto(await bulkRpc(actor, 'eps_cast_slot_bulk', { p_input: { workspace_id: workspaceId, ...input }, p_idempotency_key: context.idempotencyKey }, context), workspaceId);
+    },
+    async castSlotsBulk(actor, workspaceId, supplied, metadata) {
+      actorRequired(actor); identifier(workspaceId); const input = parseCastSlotsBulk(supplied); const context = mutationContext(metadata);
+      const args = { p_input: { workspace_id: workspaceId, stop_on_error: input.stop_on_error ?? true, groups: input.groups.map(group => ({ input: group.body, idempotency_key: group.idempotency_key })) } };
+      let data: unknown;
+      try {
+        let request = client.rpc('eps_cast_slots_bulk', args);
+        if (context.requestId) request = request.setHeader('X-EPS-Request-ID', context.requestId);
+        if (context.clientType) request = request.setHeader('X-EPS-Client-Type', context.clientType);
+        const answer = await request;
+        // Before migration 20261212110000 the function does not exist: callers fall back to one slot per call.
+        if (answer.error && (answer.error as { code?: string }).code === 'PGRST202') throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Casting many slots in one call is not available yet.', 503);
+        if (answer.error) throw castingBulkError(answer.error) ?? centralRpcError(answer.error);
+        data = answer.data;
+      } catch (error) { if (error instanceof DomainError) throw error; throw new DomainError('DEPENDENCY_UNAVAILABLE', 'Central casting is temporarily unavailable.', 503, {}, true); }
+      const row = exact(data, ['workspace_id', 'groups']);
+      const groups = list(row.groups, 30);
+      if (row.workspace_id !== workspaceId || groups.length !== input.groups.length) failed();
+      return { workspace_id: workspaceId, groups: groups.map((value, index): CastSlotsBulkGroupResult => {
+        const item = value && typeof value === 'object' ? value as Record<string, unknown> : failed();
+        if (item.index !== index) failed();
+        if (item.status === 'ok') return { index, status: 'ok', result: castSlotDto(exact(item, ['index', 'status', 'result']).result, workspaceId) };
+        if (item.status === 'skipped') { exact(item, ['index', 'status']); return { index, status: 'skipped' }; }
+        if (item.status !== 'error') failed();
+        const raw = exact(item, ['index', 'status', 'error']).error as Record<string, unknown>;
+        const mapped = castingBulkError(raw) ?? centralRpcError(raw);
+        return { index, status: 'error', error: { code: mapped.code, message: mapped.message, status: mapped.status, details: mapped.details } };
+      }) };
     },
     async setAssignmentNotesBulk(actor, workspaceId, supplied, metadata) {
       actorRequired(actor); identifier(workspaceId); const input = parseAssignmentNotesBulk(supplied); const context = mutationContext(metadata);

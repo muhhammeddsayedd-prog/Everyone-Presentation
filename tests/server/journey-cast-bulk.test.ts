@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { slotsBulkFrom } from './slots-bulk-fake.ts';
 import assert from 'node:assert/strict';
 import { DomainError } from '@eps/domain';
 import { assertOperationInput } from './journey-contract.ts';
@@ -19,7 +20,7 @@ function fake(handlers: Record<string, Handler>) {
   const call: OperationCall = async (name, input = {}) => {
     calls.push({ name, input });
     assertOperationInput(name, input); // every internal call must match the schema of the operation it names
-    const handler = handlers[name];
+    const handler = handlers[name] ?? (name === 'cast_slots_bulk' && handlers.cast_slot_bulk ? slotsBulkFrom(handlers.cast_slot_bulk as never, single => calls.push({ name: 'cast_slot_bulk', input: single })) : undefined);
     if (!handler) throw new Error(`unexpected operation ${name}`);
     const value = handler(input) as { data?: unknown };
     return (value && typeof value === 'object' && 'data' in value ? value : { data: value, page: { next_cursor: null } }) as never;
@@ -76,7 +77,7 @@ test('cast_slot changes nothing when people do not fit, names them, and offers t
   assert.deepEqual(again.map(person => person.override_requirements === true), [false, true, false, true]);
 });
 
-test('cast_people reads the presentation once and writes one bulk call per slot (not 6-12 calls per move)', async () => {
+test('cast_people reads the presentation once and writes every slot in one call, one transaction per slot (not 6-12 calls per move)', async () => {
   const assignments = [{ id: 'old', slot_id: 's1', workspace_candidate_id: 'wc1', position: 'main', shortlist_included: true, row_version: 2 }];
   const run = fake({ list_assignments: () => assignments, list_workspace_candidates: () => [{ id: 'wc1', candidate_id: 'c1', row_version: 1 }],
     list_slots: input => input.role_id === 'r2' ? [{ id: 's3', role_id: 'r2', label: 'Son 1', row_version: 1, archived: false }, { id: 's4', role_id: 'r2', label: 'Son 2', row_version: 1, archived: false }] : [],
@@ -89,9 +90,10 @@ test('cast_people reads the presentation once and writes one bulk call per slot 
     { remove: true, assignment_id: 'old' },
   ];
   const result = await castPeople(run.ctx, W, { moves }, KEY);
-  assert.equal(run.count('cast_slot_bulk'), 3, 'one call per slot: s1, s3, s4');
+  assert.equal(run.count('cast_slot_bulk'), 3, 'one slot write each: s1, s3, s4');
+  assert.equal(run.count('cast_slots_bulk'), 1, 'cycle 15: the three slots go in one call');
   assert.equal(run.count('list_assignments'), 1); assert.equal(run.count('list_workspace_candidates'), 1); assert.equal(run.count('list_slots'), 1);
-  assert.equal(run.calls.length, 7, '3 reads + 3 slot writes + 1 lane count, for 15 moves');
+  assert.equal(run.calls.filter(row => row.name !== 'cast_slot_bulk').length, 5, '3 reads + 1 call for every slot + 1 lane count, for 15 moves');
   for (const forbidden of ['create_assignment', 'update_assignment', 'set_slot_main', 'remove_assignment', 'add_workspace_candidate']) assert.equal(run.count(forbidden), 0, forbidden);
   const s1 = run.find('cast_slot_bulk').find(row => (row.input.body as { slot_id: string }).slot_id === 's1')!.input.body as { people: Person[]; remove_assignment_ids: string[] };
   assert.equal(s1.people.length, 10); assert.deepEqual(s1.remove_assignment_ids, ['old']);
@@ -194,6 +196,14 @@ test('the bulk routes reach the casting service with the acting user and the key
   assert.deepEqual(calls, [['castSlotBulk', actor, 'w', slot, context], ['setAssignmentNotesBulk', actor, 'w', { notes: [{ assignment_id: 'a', internal_notes: null }] }, context]]);
   await assert.rejects(handleCastingRequest(request('workspaces/w/assignment-batches', slot), ['workspaces', 'w', 'assignment-batches'], actor, {} as CastingOperations, context), { code: 'FEATURE_NOT_IMPLEMENTED' });
   await assert.rejects(handleCastingRequest(request('workspaces/w/assignment-batches', { ...slot, forged: true }), ['workspaces', 'w', 'assignment-batches'], actor, service, context), DomainError);
+  // Cycle 15: many slots in one call.
+  const many = { groups: [{ body: slot, idempotency_key: 'slot-group-key-0001' }], stop_on_error: false };
+  const batch = { castSlotsBulk: async (...args: unknown[]) => { (calls as unknown[][]).push(['castSlotsBulk', ...args]); return {}; } } as unknown as CastingOperations;
+  assert.equal(isCastingRoute(['workspaces', 'w', 'slot-batches']), true);
+  await handleCastingRequest(request('workspaces/w/slot-batches', many), ['workspaces', 'w', 'slot-batches'], actor, batch, context);
+  assert.deepEqual((calls as unknown[][]).at(-1), ['castSlotsBulk', actor, 'w', many, context] as unknown[]);
+  await assert.rejects(handleCastingRequest(request('workspaces/w/slot-batches', many), ['workspaces', 'w', 'slot-batches'], actor, {} as CastingOperations, context), { code: 'FEATURE_NOT_IMPLEMENTED' });
+  await assert.rejects(handleCastingRequest(request('workspaces/w/slot-batches', { groups: [] }), ['workspaces', 'w', 'slot-batches'], actor, batch, context), DomainError);
 });
 
 // Package I (Add to role): add_only places people only where they are not yet, and reports each person on its own.
@@ -277,4 +287,30 @@ test('cast_people add_only refuses removals and a non-boolean flag before anythi
   await assert.rejects(castPeople(run.ctx, W, { add_only: true, moves: [{ remove: true, assignment_id: 'a' }] }, KEY), /add_only places people/u);
   await assert.rejects(castPeople(run.ctx, W, { add_only: 'yes', moves: [{ candidate_id: 'a', slot_id: 's1' }] }, KEY), /add_only must be true or false/u);
   assert.equal(run.calls.length, 0);
+});
+
+// Cycle 15: before the database has eps_cast_slots_bulk the operation answers FEATURE_NOT_IMPLEMENTED and the slots go one
+// call each, exactly as in cycle 14 (same step keys, so a retry after the migration replays the same slot writes).
+test('cast_people falls back to one call per slot when casting many slots at once is not available yet', async () => {
+  const keys: string[] = [];
+  const single = slotBulk();
+  const run = fake({ list_assignments: () => [], list_workspace_candidates: () => [], cast_slot_bulk: input => { keys.push(input.idempotency_key as string); return single(input); },
+    cast_slots_bulk: () => { throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Casting many slots in one call is not available yet.', 503); }, get_workspace_summary: summary });
+  const result = await castPeople(run.ctx, W, { moves: [{ candidate_id: 'a1', slot_id: 's1' }, { candidate_id: 'a2', slot_id: 's2' }] }, KEY);
+  assert.deepEqual(result.results.map(row => row.status), ['placed', 'placed']);
+  assert.equal(run.count('cast_slots_bulk'), 1); assert.equal(run.count('cast_slot_bulk'), 2);
+  // The same per-slot keys the batch sends.
+  const batch = fake({ list_assignments: () => [], list_workspace_candidates: () => [], cast_slot_bulk: slotBulk(), get_workspace_summary: summary });
+  await castPeople(batch.ctx, W, { moves: [{ candidate_id: 'a1', slot_id: 's1' }, { candidate_id: 'a2', slot_id: 's2' }] }, KEY);
+  assert.deepEqual(batch.find('cast_slots_bulk')[0].input.body && (batch.find('cast_slots_bulk')[0].input.body as { groups: { idempotency_key: string }[] }).groups.map(group => group.idempotency_key), keys);
+});
+
+test('cast_people without add_only: a refused slot ends the call after the earlier slots, and later slots are not written', async () => {
+  const single = slotBulk();
+  const run = fake({ list_assignments: () => [], list_workspace_candidates: () => [], get_workspace_summary: summary,
+    cast_slot_bulk: input => { if ((input.body as { slot_id: string }).slot_id === 's2') throw new DomainError('STALE_RESOURCE_VERSION', 'The slot changed.', 409); return single(input); } });
+  await assert.rejects(castPeople(run.ctx, W, { moves: [{ candidate_id: 'a1', slot_id: 's1' }, { candidate_id: 'a2', slot_id: 's2' }, { candidate_id: 'a3', slot_id: 's3' }] }, KEY),
+    { code: 'STALE_RESOURCE_VERSION' });
+  assert.deepEqual(run.find('cast_slot_bulk').map(row => (row.input.body as { slot_id: string }).slot_id), ['s1', 's2'], 's3 is skipped after the refusal');
+  assert.equal((run.find('cast_slots_bulk')[0].input.body as { stop_on_error: boolean }).stop_on_error, true);
 });

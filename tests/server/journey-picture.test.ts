@@ -1,5 +1,6 @@
 // Cycle 14 (picture): set_picture zoom and head_to_chest, view_person framing. Synthetic data only.
 import test from 'node:test';
+import { slotsBulkFrom } from './slots-bulk-fake.ts';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import type { JourneyContext, OperationCall } from '../../apps/web/lib/journey/context.ts';
@@ -17,7 +18,7 @@ function fake(handlers: Record<string, Handler>, images?: JourneyContext['images
   const call: OperationCall = async (name, input = {}) => {
     calls.push({ name, input });
     assertOperationInput(name, input);
-    const handler = handlers[name];
+    const handler = handlers[name] ?? (name === 'cast_slots_bulk' && handlers.cast_slot_bulk ? slotsBulkFrom(handlers.cast_slot_bulk as never, single => calls.push({ name: 'cast_slot_bulk', input: single })) : undefined);
     if (!handler) throw new Error(`unexpected operation ${name}`);
     const value = handler(input) as { data?: unknown };
     return (value && typeof value === 'object' && 'data' in value ? value : { data: value, page: { next_cursor: null } }) as never;

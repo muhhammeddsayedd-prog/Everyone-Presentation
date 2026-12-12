@@ -25,7 +25,8 @@ export const REQUIRED_MIGRATIONS = [
   // Package J: background auto frames (one frame-auto.v1 job per tape, auto_picked frames).
   '20261209110000',
   // Cycle 15 (WP3): faster Cast Library search, same results (stored fact text, keys joined once).
-  '20261210120000',
+  '20261212100000',
+  '20261212110000',
 ] as const;
 
 export interface ServerInfo {

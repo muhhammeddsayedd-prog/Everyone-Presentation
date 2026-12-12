@@ -70,7 +70,9 @@ const IMPLEMENTED = new Set(['get_capabilities','list_projects','list_clients','
   'list_workspace_uploads','suggest_media_repairs','apply_media_repairs','get_candidate_role_fits','get_cast_filter_options']);
 const CASTING_TOOLS = new Set(['list_assignments','create_assignment','update_assignment','set_slot_main','undo_slot_main','remove_assignment',
   // Bulk casting (cycle 14, m66).
-  'cast_slot_bulk','set_assignment_notes_bulk']);
+  'cast_slot_bulk','set_assignment_notes_bulk',
+  // Many slots in one call (cycle 15).
+  'cast_slots_bulk']);
 const REVIEW_TOOLS = new Set(['list_presentation_series','create_presentation_series','get_presentation_series','update_presentation_series','get_workspace_review','create_ai_suggestion','get_ai_suggestion','request_workspace_review_fit','request_portrait_framing','get_casting_retirement','undo_casting_retirement']);
 // package_presentation stays an in-app HTTP route (Download dialog); MCP clients get the export operation instead.
 const PRESENTATION_TOOLS = new Set(['list_versions', 'generate_version', 'get_version', 'download_version_pdf', 'download_version_pptx', 'play_version_media']);

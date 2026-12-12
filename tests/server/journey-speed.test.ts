@@ -1,5 +1,6 @@
 // Cycle 15 (WP2): fewer Claude round-trips. Synthetic data only.
 import test from 'node:test';
+import { slotsBulkFrom } from './slots-bulk-fake.ts';
 import assert from 'node:assert/strict';
 import type { JourneyContext, OperationCall } from '../../apps/web/lib/journey/context.ts';
 import { findPeople, findPeopleForRoles, findPeopleQuery } from '../../apps/web/lib/journey/people.ts';
@@ -14,7 +15,7 @@ function fake(handlers: Record<string, Handler>, extra: Partial<JourneyContext> 
   const call: OperationCall = async (name, input = {}) => {
     calls.push({ name, input });
     assertOperationInput(name, input);
-    const handler = handlers[name];
+    const handler = handlers[name] ?? (name === 'cast_slots_bulk' && handlers.cast_slot_bulk ? slotsBulkFrom(handlers.cast_slot_bulk as never, single => calls.push({ name: 'cast_slot_bulk', input: single })) : undefined);
     if (!handler) throw new Error(`unexpected operation ${name}`);
     const value = handler(input) as { data?: unknown };
     return (value && typeof value === 'object' && 'data' in value ? value : { data: value, page: { next_cursor: null } }) as never;

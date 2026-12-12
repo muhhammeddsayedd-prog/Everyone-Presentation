@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "3bd8b6c41b2604d9e3ef2a2020015ab2ba3231bf30959d4962c68288190af29a",
+  "x-source-sha256": "8ce7ee85a972f52650598d38d6fb65befa3623b9c11bd61ad7f06b4c6d9fdbc5",
   "$defs": {
     "Id": {
       "type": "string",
@@ -18419,6 +18419,125 @@
         "people"
       ],
       "description": "Each requested person as they are now (availability null = cleared)."
+    },
+    "CastSlotsBulkGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/CastSlotBulk",
+          "description": "One slot, exactly as cast_slot_bulk takes it."
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 200,
+          "description": "This slot's own key: the same key and body returns the first result, also through cast_slot_bulk."
+        }
+      },
+      "required": [
+        "body",
+        "idempotency_key"
+      ],
+      "description": "One slot of the batch."
+    },
+    "CastSlotsBulk": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "groups": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 30,
+          "items": {
+            "$ref": "#/$defs/CastSlotsBulkGroup"
+          },
+          "description": "Up to 30 slots, written in this order."
+        },
+        "stop_on_error": {
+          "type": "boolean",
+          "default": true,
+          "description": "true: the first refused slot (other than people who do not fit the role) stops the later slots, which answer skipped. false: every slot is tried."
+        }
+      },
+      "required": [
+        "groups"
+      ],
+      "description": "Many slots in one call. Each slot is its own transaction: a refused slot changes nothing of its own; the others are written."
+    },
+    "CastSlotsBulkGroupError": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "status": {
+          "type": "integer",
+          "minimum": 400,
+          "maximum": 599
+        },
+        "details": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "status",
+        "details"
+      ]
+    },
+    "CastSlotsBulkGroupResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ok",
+            "error",
+            "skipped"
+          ]
+        },
+        "result": {
+          "$ref": "#/$defs/CastSlotBulkResult"
+        },
+        "error": {
+          "$ref": "#/$defs/CastSlotsBulkGroupError"
+        }
+      },
+      "required": [
+        "index",
+        "status"
+      ],
+      "description": "ok with the slot result, error with the refusal (ROLE_REQUIREMENTS_NOT_MET names the people by index in details.people), or skipped."
+    },
+    "CastSlotsBulkResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "workspace_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CastSlotsBulkGroupResult"
+          }
+        }
+      },
+      "required": [
+        "workspace_id",
+        "groups"
+      ]
     }
   }
 }

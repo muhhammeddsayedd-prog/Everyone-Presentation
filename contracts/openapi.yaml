@@ -18046,8 +18046,8 @@ paths:
           - names
           - none
           default: ids
-        description: 'Who is on each slide (slots[].cast: assignment_id, candidate_id, lane, position, picture_chosen). ids costs nothing extra; names
-          adds each person''s name (one read per person, up to 60); none leaves it out.'
+        description: 'Who is on each slide (slots[].cast: assignment_id, candidate_id, lane, position, picture_chosen). ids costs nothing extra;
+          names adds each person''s name (one read per person, up to 60); none leaves it out.'
       description: 'Where a project stands in one read: roles with their slots (slot_id, label, open, Mains) and open questions from the brief,
         people per lane (Selection ⊇ Shortlist ⊇ Final; counts keyed pool, picked, final), live client links with feedback counts, and running
         jobs, plus suggested next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable
@@ -18187,8 +18187,8 @@ paths:
             $ref: '#/components/schemas/Id'
           minItems: 1
           maxItems: 6
-        description: 'Several roles in one call (comma-separated): each role is searched on its own, with its own fit. Answers roles: [{role_id, role,
-          people, next_cursor, hidden_count}]. Not with role_id or cursor.'
+        description: 'Several roles in one call (comma-separated): each role is searched on its own, with its own fit. Answers roles: [{role_id,
+          role, people, next_cursor, hidden_count}]. Not with role_id or cursor.'
       - name: cursor
         in: query
         required: false
@@ -19026,14 +19026,11 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CastPeopleInput'
-      description: 'Place people in roles and lanes in one batch (Selection ⊇ Shortlist ⊇ Final). Each move puts a person in a role or, better,
-        a slot (slot ids are in project_status) with a lane and a position: pool keeps them in the Selection lane only (it takes them out of the
-        Shortlist and Final), picked puts them on the Shortlist, final puts them in Final as Main or Backup (Option is refused; with no position
-        they become Main when the slot has none, else Backup). A slot may have several Mains; nobody is moved to Backup. A person is on a slide
-        once: someone already on that slide is reported, the rest are still placed. remove: true with assignment_id takes a casting choice out
-        (ask first). The moves are written slot by slot, one transaction per slot; for a whole role or slot with notes, cast_slot is simpler.
-        Answers the new lane counts. With add_only: true nobody already on a slide is changed (they are reported as already_on_slide), and a slide
-        that cannot be saved is reported as failed on its own moves while the rest are placed.'
+      description: 'Place people in roles and lanes in one batch (Shortlist ⊇ Selection ⊇ Final). Each move puts a person in a role or, better,
+        a slot (slot ids are in project_status) with a lane and a position: shortlist keeps them on the Shortlist only (it unpicks them from Selection
+        and Final), selection picks them, final picks them as Main or Backup (Option is refused). Main replaces the slot''s Main, who becomes
+        Backup. remove: true with assignment_id takes a casting choice out (ask first). All slides are written in one call, one transaction per
+        slide; for a whole role or slot with notes, cast_slot is simpler. Answers the new lane counts.'
   /workspaces/{workspace_id}/picture:
     put:
       operationId: set_picture
@@ -21712,6 +21709,101 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ProjectAvailabilitySet'
+  /workspaces/{workspace_id}/slot-batches:
+    post:
+      operationId: cast_slots_bulk
+      summary: Cast many slots
+      tags:
+      - workspaces
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CastSlotsBulkResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.write AND cast.read
+      x-mcp-exposed: true
+      x-shared-service-operation: castSlotsBulk
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CastSlotsBulk'
+      description: 'Up to 30 slots in one call. Each slot is exactly one cast_slot_bulk (same rules, its own transaction and idempotency key)
+        and is answered on its own: ok with the slot result, error with the refusal, or skipped after an earlier refusal when stop_on_error is
+        true. People who do not fit the role (ROLE_REQUIREMENTS_NOT_MET) never stop the later slots.'
 components:
   securitySchemes:
     InternalBearer:
@@ -32613,13 +32705,13 @@ components:
           - library
           description: 'The person''s library picture: their cover photo, else their first photo, else the first frame of a tape. No ids needed.'
         crop:
-          description: 'How the picture is framed in its portrait frame. ''auto'' (default): framed automatically from the detected face (head and
-            shoulders). ''head_to_chest'': computed now from this picture''s detected face, showing head to chest (if the face is not detected yet
-            the result says so; then use a manual crop). Or a manual crop {focal_x, focal_y, zoom}: zoom 1 = the whole picture fits the frame (as
-            much as the frame''s shape allows), 2 = twice as close, up to 4; focal_x/focal_y (0-1) choose which part is shown, like CSS object-position:
-            0 = left/top edge, 0.5 = centre, 1 = right/bottom edge. Example: {focal_x: 0.5, focal_y: 0.25, zoom: 1.8} is a closer crop centred left-right
-            and high on the picture. The same crop is drawn by the slide editor, the PDF and PowerPoint. Send crop without a picture to reframe the
-            picture already chosen.'
+          description: 'How the picture is framed in its portrait frame. ''auto'' (default): framed automatically from the detected face (head
+            and shoulders). ''head_to_chest'': computed now from this picture''s detected face, showing head to chest (if the face is not detected
+            yet the result says so; then use a manual crop). Or a manual crop {focal_x, focal_y, zoom}: zoom 1 = the whole picture fits the frame
+            (as much as the frame''s shape allows), 2 = twice as close, up to 4; focal_x/focal_y (0-1) choose which part is shown, like CSS object-position:
+            0 = left/top edge, 0.5 = centre, 1 = right/bottom edge. Example: {focal_x: 0.5, focal_y: 0.25, zoom: 1.8} is a closer crop centred
+            left-right and high on the picture. The same crop is drawn by the slide editor, the PDF and PowerPoint. Send crop without a picture
+            to reframe the picture already chosen.'
           anyOf:
           - type: string
             enum:
@@ -32671,15 +32763,16 @@ components:
                 type: string
                 enum:
                 - library
-                description: 'The person''s library picture: their cover photo, else their first photo, else the first frame of a tape. No ids needed.'
+                description: 'The person''s library picture: their cover photo, else their first photo, else the first frame of a tape. No ids
+                  needed.'
               crop:
-                description: 'How the picture is framed in its portrait frame. ''auto'' (default): framed automatically from the detected face (head
-                  and shoulders). ''head_to_chest'': computed now from this picture''s detected face, showing head to chest (if the face is not detected
-                  yet the result says so; then use a manual crop). Or a manual crop {focal_x, focal_y, zoom}: zoom 1 = the whole picture fits the
-                  frame (as much as the frame''s shape allows), 2 = twice as close, up to 4; focal_x/focal_y (0-1) choose which part is shown, like
-                  CSS object-position: 0 = left/top edge, 0.5 = centre, 1 = right/bottom edge. Example: {focal_x: 0.5, focal_y: 0.25, zoom: 1.8} is
-                  a closer crop centred left-right and high on the picture. The same crop is drawn by the slide editor, the PDF and PowerPoint. Send
-                  crop without a picture to reframe the picture already chosen.'
+                description: 'How the picture is framed in its portrait frame. ''auto'' (default): framed automatically from the detected face
+                  (head and shoulders). ''head_to_chest'': computed now from this picture''s detected face, showing head to chest (if the face
+                  is not detected yet the result says so; then use a manual crop). Or a manual crop {focal_x, focal_y, zoom}: zoom 1 = the whole
+                  picture fits the frame (as much as the frame''s shape allows), 2 = twice as close, up to 4; focal_x/focal_y (0-1) choose which
+                  part is shown, like CSS object-position: 0 = left/top edge, 0.5 = centre, 1 = right/bottom edge. Example: {focal_x: 0.5, focal_y:
+                  0.25, zoom: 1.8} is a closer crop centred left-right and high on the picture. The same crop is drawn by the slide editor, the
+                  PDF and PowerPoint. Send crop without a picture to reframe the picture already chosen.'
                 anyOf:
                 - type: string
                   enum:
@@ -32788,8 +32881,8 @@ components:
           - final
           - shortlist
           - selection
-          description: 'Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work with
-            their old meaning: shortlist = everyone (pool), selection = picked.'
+          description: 'Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work
+            with their old meaning: shortlist = everyone (pool), selection = picked.'
         link_id:
           $ref: '#/components/schemas/Id'
         label:
@@ -32903,9 +32996,9 @@ components:
           - final
           - shortlist
           - selection
-          description: 'Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work with
-            their old meaning: shortlist = everyone (pool), selection = picked. Leave it out for the most advanced lane that has people (Final, then
-            the Shortlist, then the Selection).'
+          description: 'Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work
+            with their old meaning: shortlist = everyone (pool), selection = picked. Leave it out for the most advanced lane that has people (Final,
+            then the Shortlist, then the Selection).'
         format:
           type: string
           enum:
@@ -33874,4 +33967,93 @@ components:
       - status
       - people
       description: Each requested person as they are now (availability null = cleared).
+    CastSlotsBulkGroup:
+      type: object
+      additionalProperties: false
+      properties:
+        body:
+          $ref: '#/components/schemas/CastSlotBulk'
+          description: One slot, exactly as cast_slot_bulk takes it.
+        idempotency_key:
+          type: string
+          minLength: 16
+          maxLength: 200
+          description: 'This slot''s own key: the same key and body returns the first result, also through cast_slot_bulk.'
+      required:
+      - body
+      - idempotency_key
+      description: One slot of the batch.
+    CastSlotsBulk:
+      type: object
+      additionalProperties: false
+      properties:
+        groups:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            $ref: '#/components/schemas/CastSlotsBulkGroup'
+          description: Up to 30 slots, written in this order.
+        stop_on_error:
+          type: boolean
+          default: true
+          description: 'true: the first refused slot (other than people who do not fit the role) stops the later slots, which answer skipped.
+            false: every slot is tried.'
+      required:
+      - groups
+      description: 'Many slots in one call. Each slot is its own transaction: a refused slot changes nothing of its own; the others are written.'
+    CastSlotsBulkGroupError:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        details:
+          type: object
+      required:
+      - code
+      - message
+      - status
+      - details
+    CastSlotsBulkGroupResult:
+      type: object
+      additionalProperties: false
+      properties:
+        index:
+          type: integer
+          minimum: 0
+        status:
+          type: string
+          enum:
+          - ok
+          - error
+          - skipped
+        result:
+          $ref: '#/components/schemas/CastSlotBulkResult'
+        error:
+          $ref: '#/components/schemas/CastSlotsBulkGroupError'
+      required:
+      - index
+      - status
+      description: ok with the slot result, error with the refusal (ROLE_REQUIREMENTS_NOT_MET names the people by index in details.people), or
+        skipped.
+    CastSlotsBulkResult:
+      type: object
+      additionalProperties: false
+      properties:
+        workspace_id:
+          $ref: '#/components/schemas/Id'
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/CastSlotsBulkGroupResult'
+      required:
+      - workspace_id
+      - groups
 x-contract-status: implementation specification; verify with generated routes and contract tests

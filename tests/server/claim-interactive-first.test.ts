@@ -34,3 +34,13 @@ test('m62 is pinned to the live body and keeps owner and grants', () => {
   assert.match(sql, /for update skip locked/u);
   assert.doesNotMatch(sql.replace(/--[^\n]*/gu, ''), /\bto\s+public\b/iu);
 });
+
+// Cycle 15 (20261212110000): the claim is patched in place so a loop that set eps.claim_lane=interactive takes only
+// work a person waits on; the body stays m62's otherwise (pinned by md5 in the migration), so the order above holds.
+test('the c15 claim lane leaves bulk scans, appearance and automatic frame runs to the other loop', () => {
+  const sql = readFileSync(path.join(dir, '20261212110000_c15_cast_lanes_fit.sql'), 'utf8').replace(/\r/gu, '');
+  assert.match(sql, /'9dd9bdd05cf2b217120e1798126da745'/u, 'pinned to the m62 body');
+  assert.match(sql, /current_setting\(''eps\.claim_lane'',true\)/u);
+  assert.match(sql, /not\(j\.kind in\(''candidate_scan'',''candidate_appearance''\)\s+or j\.kind=''frame_extract'' and j\.input#>>''\{configuration,implementation_version\}''=''frame-auto\.v1''\)/u);
+  assert.doesNotMatch(sql, /create (or replace )?function eps\.claim_job_outbox/u, 'no new claim signature: the worker role keeps its function set');
+});

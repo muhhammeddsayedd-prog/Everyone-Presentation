@@ -147,3 +147,32 @@ test('malformed parent results and mutation metadata stop before a write; remova
     h.set(value); await assert.rejects(h.api.removeAssignment(actor, assignmentId, { row_version: 1 }, trace), code('CENTRAL_RESPONSE_INVALID'));
   }
 });
+
+// Cycle 15: many slots in one call. Each group is one eps_cast_slot_bulk in the database; the answer is mapped per group.
+test('castSlotsBulk sends every slot with its own key in one RPC and maps each slot answer or refusal', async () => {
+  const h = await fixture();
+  const slotResult = { slot: slotDto, changed: true, people: [{ index: 0, candidate_id: role, workspace_candidate_id: pool, assignment_id: assignmentId, outcome: 'created', added_to_presentation: true }],
+    removed_assignment_ids: [], demoted_assignment_ids: [], assignments: [assignment()] };
+  h.set({ workspace_id: workspace, groups: [
+    { index: 0, status: 'ok', result: slotResult },
+    { index: 1, status: 'error', error: { code: 'P0001', message: 'ROLE_REQUIREMENTS_NOT_MET', details: JSON.stringify({ message: 'Does not fit: gender.', status: 409, people: [0] }), hint: null } },
+    { index: 2, status: 'skipped' }] });
+  const input = { groups: [{ body: { slot_id: slot, people: [{ candidate_id: role }] }, idempotency_key: 'slot-key-0000000001' },
+    { body: { slot_id: slot, people: [{ candidate_id: role }] }, idempotency_key: 'slot-key-0000000002' },
+    { body: { slot_id: slot, people: [{ candidate_id: role }] }, idempotency_key: 'slot-key-0000000003' }], stop_on_error: false };
+  const result = await h.api.castSlotsBulk!(actor, workspace, input, trace);
+  assert.deepEqual(h.calls.map(value => value.name), ['eps_cast_slots_bulk']);
+  assert.deepEqual(h.calls[0].args, { p_input: { workspace_id: workspace, stop_on_error: false, groups: input.groups.map(group => ({ input: group.body, idempotency_key: group.idempotency_key })) } });
+  assert.equal(h.calls[0].headers.get('X-EPS-Request-ID'), trace.requestId);
+  assert.equal(result.groups[0].status, 'ok'); assert.equal(result.groups[0].result?.people[0].assignment_id, assignmentId);
+  assert.deepEqual(result.groups[1].error, { code: 'ROLE_REQUIREMENTS_NOT_MET', message: 'Does not fit: gender.', status: 409, details: { people: [0] } });
+  assert.deepEqual(result.groups[2], { index: 2, status: 'skipped' });
+  // A group answer of another shape, or the wrong number of groups, is refused as a contract break.
+  h.set({ workspace_id: workspace, groups: [{ index: 0, status: 'ok', result: slotResult, extra: 1 }, { index: 1, status: 'skipped' }, { index: 2, status: 'skipped' }] });
+  await assert.rejects(h.api.castSlotsBulk!(actor, workspace, input, trace), code('CENTRAL_RESPONSE_INVALID'));
+  h.set({ workspace_id: workspace, groups: [{ index: 0, status: 'skipped' }] });
+  await assert.rejects(h.api.castSlotsBulk!(actor, workspace, input, trace), code('CENTRAL_RESPONSE_INVALID'));
+  // Before the migration the function is missing: FEATURE_NOT_IMPLEMENTED, so callers send one slot per call.
+  h.error({ code: 'PGRST202', message: 'Could not find the function public.eps_cast_slots_bulk(p_input) in the schema cache', details: null, hint: null });
+  await assert.rejects(h.api.castSlotsBulk!(actor, workspace, input, trace), code('FEATURE_NOT_IMPLEMENTED'));
+});

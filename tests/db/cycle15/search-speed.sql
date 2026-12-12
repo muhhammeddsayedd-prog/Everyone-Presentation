@@ -1,4 +1,4 @@
--- Cycle 15 (WP3, 20261210120000_c15_search_speed): the stored fact text stays current through the triggers, the matcher
+-- Cycle 15 (WP3, 20261212100000_c15_search_speed): the stored fact text stays current through the triggers, the matcher
 -- finds the same people with the same tiers when a row has no stored text or no name keys (restore without triggers),
 -- and the policies keep their meaning. Disposable replica only, after the migration. Synthetic people only; rolled
 -- back; the last line is one JSON result.

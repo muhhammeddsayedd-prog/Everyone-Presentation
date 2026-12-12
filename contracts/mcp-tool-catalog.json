@@ -49335,7 +49335,7 @@
       "name": "cast_people",
       "title": "Cast people",
       "toolset": "journey",
-      "description": "Place people in roles and lanes in one batch (Selection ⊇ Shortlist ⊇ Final). Each move puts a person in a role or, better, a slot (slot ids are in project_status) with a lane and a position: pool keeps them in the Selection lane only (it takes them out of the Shortlist and Final), picked puts them on the Shortlist, final puts them in Final as Main or Backup (Option is refused; with no position they become Main when the slot has none, else Backup). A slot may have several Mains; nobody is moved to Backup. A person is on a slide once: someone already on that slide is reported, the rest are still placed. remove: true with assignment_id takes a casting choice out (ask first). The moves are written slot by slot, one transaction per slot; for a whole role or slot with notes, cast_slot is simpler. Answers the new lane counts. With add_only: true nobody already on a slide is changed (they are reported as already_on_slide), and a slide that cannot be saved is reported as failed on its own moves while the rest are placed.",
+      "description": "Place people in roles and lanes in one batch (Shortlist ⊇ Selection ⊇ Final). Each move puts a person in a role or, better, a slot (slot ids are in project_status) with a lane and a position: shortlist keeps them on the Shortlist only (it unpicks them from Selection and Final), selection picks them, final picks them as Main or Backup (Option is refused). Main replaces the slot's Main, who becomes Backup. remove: true with assignment_id takes a casting choice out (ask first). All slides are written in one call, one transaction per slide; for a whole role or slot with notes, cast_slot is simpler. Answers the new lane counts.",
       "operationId": "cast_people",
       "http": {
         "method": "POST",
@@ -57124,6 +57124,612 @@
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "cast_slots_bulk",
+      "title": "Cast many slots",
+      "description": "Up to 30 slots in one call. Each slot is exactly one cast_slot_bulk (same rules, its own transaction and idempotency key) and is answered on its own: ok with the slot result, error with the refusal, or skipped after an earlier refusal when stop_on_error is true. People who do not fit the role (ROLE_REQUIREMENTS_NOT_MET) never stop the later slots.",
+      "operationId": "cast_slots_bulk",
+      "http": {
+        "method": "POST",
+        "path": "/workspaces/{workspace_id}/slot-batches"
+      },
+      "capability": "workspaces.write AND cast.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "body": {
+            "$ref": "#/$defs/CastSlotsBulk"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "Reuse it to retry the same change safely (each slot also carries its own key)."
+          }
+        },
+        "required": [
+          "workspace_id",
+          "body",
+          "idempotency_key"
+        ],
+        "$defs": {
+          "CastSlotBulk": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "slot_id": {
+                "$ref": "#/$defs/Id",
+                "description": "The slot (slot ids are in project_status)."
+              },
+              "role_id": {
+                "$ref": "#/$defs/Id",
+                "description": "Instead of slot_id: the role. Its slot is chosen: where these people already are, then a slot without a Main when a Main is asked, then an empty slot, then the first slot."
+              },
+              "people": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "$ref": "#/$defs/CastSlotPerson"
+                },
+                "description": "Up to 50 people, each listed once."
+              },
+              "lane": {
+                "type": "string",
+                "enum": [
+                  "pool",
+                  "picked",
+                  "final",
+                  "shortlist",
+                  "selection"
+                ],
+                "description": "Lane for every listed person who has no lane of their own. Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work with their old meaning: shortlist = everyone (pool), selection = picked."
+              },
+              "replace": {
+                "type": "boolean",
+                "default": false,
+                "description": "true: take out every casting choice in this slot that is not listed (ask first). People stay in the library and the presentation."
+              },
+              "remove_assignment_ids": {
+                "type": "array",
+                "maxItems": 200,
+                "items": {
+                  "$ref": "#/$defs/Id"
+                },
+                "description": "Casting choices in this slot to take out (ask first)."
+              },
+              "expected_slot_row_version": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Optional: the slot row_version you read; a newer one refuses with STALE_RESOURCE_VERSION."
+              }
+            },
+            "description": "A whole slot in one transaction: it all applies or nothing does."
+          },
+          "CastSlotPerson": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "candidate_id": {
+                "$ref": "#/$defs/Id",
+                "description": "The person in the library. Someone not yet in the presentation is added to it."
+              },
+              "workspace_candidate_id": {
+                "$ref": "#/$defs/Id",
+                "description": "Instead of candidate_id: the person in this presentation."
+              },
+              "position": {
+                "type": "string",
+                "enum": [
+                  "option",
+                  "main",
+                  "backup"
+                ],
+                "description": "main or backup puts the person in Final (any number of Mains; nobody is moved to Backup). Leave out to keep it (new people start as option; entering Final they become Main when the slot has none, else Backup)."
+              },
+              "lane": {
+                "type": "string",
+                "enum": [
+                  "pool",
+                  "picked",
+                  "final",
+                  "shortlist",
+                  "selection"
+                ],
+                "description": "pool (the Selection lane only), picked (the Shortlist) or final (Main or Backup). Leave out to keep it (new people start in the Selection lane). Lane: pool = everyone cast (the Selection lane), picked = the Shortlist lane, final = Final. The older ids still work with their old meaning: shortlist = everyone (pool), selection = picked."
+              },
+              "sort_order": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Order in the slot (0 first). Leave out to keep it; new people go last."
+              },
+              "presentation_notes": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Note shown on the slide: trimmed; blank or null clears it. Leave out to keep it."
+              },
+              "internal_notes": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Private team note, never shown to the client: trimmed; blank or null clears it. Leave out to keep it."
+              },
+              "override_requirements": {
+                "type": "boolean",
+                "description": "Only after the person agreed: place them although they do not fit the role requirements."
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Optional: their casting choice's row_version you read; a newer one refuses with STALE_RESOURCE_VERSION."
+              }
+            },
+            "description": "One person in a slot. Give candidate_id or workspace_candidate_id."
+          },
+          "CastSlotsBulk": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "groups": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 30,
+                "items": {
+                  "$ref": "#/$defs/CastSlotsBulkGroup"
+                },
+                "description": "Up to 30 slots, written in this order."
+              },
+              "stop_on_error": {
+                "type": "boolean",
+                "default": true,
+                "description": "true: the first refused slot (other than people who do not fit the role) stops the later slots, which answer skipped. false: every slot is tried."
+              }
+            },
+            "required": [
+              "groups"
+            ],
+            "description": "Many slots in one call. Each slot is its own transaction: a refused slot changes nothing of its own; the others are written."
+          },
+          "CastSlotsBulkGroup": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "body": {
+                "$ref": "#/$defs/CastSlotBulk",
+                "description": "One slot, exactly as cast_slot_bulk takes it."
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 16,
+                "maxLength": 200,
+                "description": "This slot's own key: the same key and body returns the first result, also through cast_slot_bulk."
+              }
+            },
+            "required": [
+              "body",
+              "idempotency_key"
+            ],
+            "description": "One slot of the batch."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/CastSlotsBulkResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Assignment": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "workspace_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "slot_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "workspace_candidate_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "position": {
+                "$ref": "#/$defs/Position"
+              },
+              "shortlist_included": {
+                "description": "Picked: in the Shortlist lane (historical column name). Every active assignment is in the Selection lane; Final holds final_included assignments.",
+                "type": "boolean"
+              },
+              "final_included": {
+                "description": "In the Final lane (m69d). Implies shortlist_included. Main/Backup are shown and set only in Final, and a slot may have any number of Mains. Entering Final keeps a remembered Main/Backup, else Main when the slot has none, else Backup.",
+                "type": "boolean"
+              },
+              "presentation_notes": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "internal_notes": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "slide_wording": {
+                "$ref": "#/$defs/SlideWording"
+              },
+              "sort_order": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "row_version": {
+                "$ref": "#/$defs/RowVersion"
+              },
+              "archived": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "workspace_id",
+              "slot_id",
+              "workspace_candidate_id",
+              "position",
+              "shortlist_included",
+              "final_included",
+              "presentation_notes",
+              "internal_notes",
+              "slide_wording",
+              "sort_order",
+              "row_version",
+              "archived"
+            ]
+          },
+          "CastSlotBulkResult": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "slot": {
+                "$ref": "#/$defs/Slot"
+              },
+              "changed": {
+                "type": "boolean"
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/CastSlotOutcome"
+                }
+              },
+              "removed_assignment_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Id"
+                }
+              },
+              "demoted_assignment_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Id"
+                }
+              },
+              "assignments": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Assignment"
+                },
+                "description": "Every active casting choice in the slot now, in order."
+              }
+            },
+            "required": [
+              "slot",
+              "changed",
+              "people",
+              "removed_assignment_ids",
+              "demoted_assignment_ids",
+              "assignments"
+            ],
+            "description": "The slot after the change: what happened to each listed person (by index), who was taken out or moved to Backup."
+          },
+          "CastSlotOutcome": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "candidate_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "workspace_candidate_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "assignment_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "created",
+                  "updated",
+                  "unchanged"
+                ]
+              },
+              "added_to_presentation": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "index",
+              "candidate_id",
+              "workspace_candidate_id",
+              "assignment_id",
+              "outcome",
+              "added_to_presentation"
+            ]
+          },
+          "CastSlotsBulkGroupError": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "status": {
+                "type": "integer",
+                "minimum": 400,
+                "maximum": 599
+              },
+              "details": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "status",
+              "details"
+            ]
+          },
+          "CastSlotsBulkGroupResult": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "error",
+                  "skipped"
+                ]
+              },
+              "result": {
+                "$ref": "#/$defs/CastSlotBulkResult"
+              },
+              "error": {
+                "$ref": "#/$defs/CastSlotsBulkGroupError"
+              }
+            },
+            "required": [
+              "index",
+              "status"
+            ],
+            "description": "ok with the slot result, error with the refusal (ROLE_REQUIREMENTS_NOT_MET names the people by index in details.people), or skipped."
+          },
+          "CastSlotsBulkResult": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "workspace_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "groups": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/CastSlotsBulkGroupResult"
+                }
+              }
+            },
+            "required": [
+              "workspace_id",
+              "groups"
+            ]
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "NullableText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "Position": {
+            "type": "string",
+            "enum": [
+              "option",
+              "backup",
+              "main"
+            ]
+          },
+          "RowVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optimistic version from the last read of the mutated resource; stale write returns 409."
+          },
+          "SlideWording": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name_or_id": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "age_or_range": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "height_measurements": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "languages_accents": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "skills_experience": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "city": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "previous_projects_roles": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "classification": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "availability": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "presentation_notes": {
+                "$ref": "#/$defs/NullableText"
+              }
+            },
+            "required": []
+          },
+          "Slot": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "role_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "label": {
+                "type": "string"
+              },
+              "sort_order": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "row_version": {
+                "$ref": "#/$defs/RowVersion"
+              },
+              "archived": {
+                "type": "boolean"
+              },
+              "presentation_note": {
+                "description": "Highlighted note printed on the page with this slot's last person (template 1.4.0).",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "hidden": {
+                "type": "boolean",
+                "description": "Hidden slide (m49): kept in the editor, left out of every generated version. Change it with set_slides_hidden."
+              }
+            },
+            "required": [
+              "id",
+              "role_id",
+              "label",
+              "sort_order",
+              "row_version",
+              "archived"
+            ]
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       }

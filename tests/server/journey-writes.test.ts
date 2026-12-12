@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { slotsBulkFrom } from './slots-bulk-fake.ts';
 import { assertOperationInput } from './journey-contract.ts';
 import assert from 'node:assert/strict';
 import { DomainError } from '@eps/domain';
@@ -15,7 +16,7 @@ function fake(handlers: Record<string, Handler>) {
   const call: OperationCall = async (name, input = {}) => {
     calls.push({ name, input });
     assertOperationInput(name, input); // EPS-02: every internal call must match the schema of the operation it names
-    const handler = handlers[name];
+    const handler = handlers[name] ?? (name === 'cast_slots_bulk' && handlers.cast_slot_bulk ? slotsBulkFrom(handlers.cast_slot_bulk as never, single => calls.push({ name: 'cast_slot_bulk', input: single })) : undefined);
     if (!handler) throw new Error(`unexpected operation ${name}`);
     const value = handler(input) as { data?: unknown };
     return (value && typeof value === 'object' && 'data' in value ? value : { data: value, page: { next_cursor: null } }) as never;
@@ -116,7 +117,7 @@ test('cast_people adds a library person to the project, places them in the Selec
   const { ctx, calls } = fake(handlers);
   const result = await castPeople(ctx, W, { moves: [{ candidate_id: 'c2', role_id: 'r1', lane: 'selection', position: 'main' }, { remove: true, assignment_id: 'old' }] }, KEY);
   assert.deepEqual(calls.find(row => row.name === 'cast_slot_bulk')!.input.body, { slot_id: 'sl1', people: [{ candidate_id: 'c2', lane: 'selection', position: 'main' }], remove_assignment_ids: ['old'] });
-  assert.deepEqual(calls.map(row => row.name).sort(), ['cast_slot_bulk', 'get_workspace_summary', 'list_assignments', 'list_slots', 'list_workspace_candidates']);
+  assert.deepEqual(calls.map(row => row.name).sort(), ['cast_slot_bulk', 'cast_slots_bulk', 'get_workspace_summary', 'list_assignments', 'list_slots', 'list_workspace_candidates']);
   assert.deepEqual(result.results.map(row => row.status), ['placed', 'removed']);
   assert.equal(result.results[0].lane, 'final'); assert.equal(result.results[0].position, 'main');
   await assert.rejects(castPeople(ctx, W, { moves: [{ candidate_id: 'c2' }] }, KEY), { code: 'VALIDATION_FAILED' });

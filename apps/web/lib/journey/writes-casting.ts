@@ -11,6 +11,8 @@ interface PoolRow { id: string; candidate_id: string; row_version: number }
 interface Slot { id: string; role_id: string; label: string; row_version: number; archived: boolean }
 interface Assignment { id: string; slot_id: string; workspace_candidate_id: string; position: 'main' | 'backup' | 'option'; shortlist_included: boolean; final_included: boolean; row_version: number }
 interface Summary { assignment_count: LaneCounts }
+type SlotResult = Extract<Awaited<ReturnType<typeof castSlotOnce>>, { ok: true }>['result'];
+interface SlotsResult { groups: { index: number; status: 'ok' | 'error' | 'skipped'; result?: SlotResult; error?: { code: string; message: string; status: number; details: Record<string, unknown> } }[] }
 type Position = Assignment['position'];
 interface Placement { index: number; candidate_id?: string; workspace_candidate_id?: string; slot_id?: string; role_id?: string; lane?: Lane; position?: Position; override?: boolean }
 interface SlotGroup { slot_id: string; role_id?: string; people: { key: string; entry: Record<string, unknown>; moves: number[] }[]; removes: { assignment_id: string; move: number }[] }
@@ -104,34 +106,52 @@ export async function castPeople(ctx: JourneyContext, workspaceId: string, body:
     entry.moves.push(plan.index);
   }
   const confirm = (moveIndexes: number[], reason: string) => { for (const move of moveIndexes) results.push({ move, status: 'needs_confirmation', reason }); };
-  for (const target of groups.values()) {
-    if (!target.people.length && !target.removes.length) continue;
-    const send = async (people: SlotGroup['people'], step: (string | number)[]) => castSlotOnce(ctx, workspaceId, { slot_id: target.slot_id, ...(target.role_id ? { role_id: target.role_id } : {}), people: people.map(item => item.entry),
-      ...(target.removes.length ? { remove_assignment_ids: target.removes.map(item => item.assignment_id) } : {}) }, stepKey(key, 'slot', target.slot_id, ...step));
-    let people = target.people;
-    let outcome: Awaited<ReturnType<typeof send>>;
-    try {
-      outcome = await send(people, []);
-      if (!outcome.ok) {
-        // The people who do not fit wait for a confirmation; the rest of the slot is still applied, in one call.
-        const reason = `${outcome.reason} Send override_requirements: true on this move to cast them anyway.`;
-        const unfit = new Set(outcome.unfit.length ? outcome.unfit : people.map((_, index) => index));
-        confirm(people.filter((_, index) => unfit.has(index)).flatMap(item => item.moves), reason);
-        people = people.filter((_, index) => !unfit.has(index));
-        if (!people.length && !target.removes.length) continue;
-        outcome = await send(people, ['without', ...[...unfit].sort((a, b) => a - b)]);
-        if (!outcome.ok) { confirm(people.flatMap(item => item.moves), `${outcome.reason} Send override_requirements: true on this move to cast them anyway.`); continue; }
+  // Cycle 15: every slot of a round goes in ONE call (cast_slots_bulk: each slot still its own transaction and step key,
+  // so a retry replays slot by slot exactly as before). Round 1 sends every slot; round 2 sends again, without the
+  // people who do not fit, the slots that came back with a requirements refusal. Before the database has
+  // cast_slots_bulk (FEATURE_NOT_IMPLEMENTED) the slots go one call each, as in cycle 14.
+  type Send = { target: SlotGroup; people: SlotGroup['people']; step: (string | number)[] };
+  type Outcome = Awaited<ReturnType<typeof castSlotOnce>> | { skipped: true } | { error: unknown };
+  const bodyOf = (send: Send) => ({ slot_id: send.target.slot_id, ...(send.target.role_id ? { role_id: send.target.role_id } : {}), people: send.people.map(item => item.entry),
+    ...(send.target.removes.length ? { remove_assignment_ids: send.target.removes.map(item => item.assignment_id) } : {}) });
+  const slotKey = (send: Send) => stepKey(key, 'slot', send.target.slot_id, ...send.step);
+  let together = true; let rounds = 0;
+  const round = async (sends: Send[]): Promise<Outcome[]> => {
+    if (!sends.length) return [];
+    rounds++;
+    if (together) {
+      try {
+        const answer = (await ctx.call<SlotsResult>('cast_slots_bulk', { workspace_id: workspaceId, idempotency_key: stepKey(key, 'slots', rounds),
+          body: { stop_on_error: !addOnly, groups: sends.map(send => ({ body: bodyOf(send), idempotency_key: slotKey(send) })) } })).data;
+        return answer.groups.map((group): Outcome => {
+          if (group.status === 'ok' && group.result) return { ok: true, result: group.result };
+          if (group.status === 'skipped' || !group.error) return { skipped: true };
+          if (group.error.code === 'ROLE_REQUIREMENTS_NOT_MET') {
+            const people = Array.isArray(group.error.details?.people) ? (group.error.details.people as unknown[]).filter((item): item is number => Number.isSafeInteger(item)) : [];
+            return { ok: false, unfit: people, reason: group.error.message };
+          }
+          return { error: new DomainError(group.error.code, group.error.message, group.error.status, group.error.details) };
+        });
+      } catch (error) {
+        if (!(error instanceof DomainError && error.code === 'FEATURE_NOT_IMPLEMENTED')) throw error;
+        together = false;
       }
-    } catch (error) {
-      // add_only: this slot's people are reported as failed (nothing of this slot was written: one transaction per
-      // slot) and the other slots go ahead. Without add_only the error ends the call as before.
-      if (!addOnly) throw error;
-      const code = error instanceof DomainError ? error.code : 'DEPENDENCY_UNAVAILABLE';
-      const reason = error instanceof DomainError ? error.message : 'This slide could not be saved. Try again.';
-      for (const move of people.flatMap(item => item.moves)) results.push({ move, status: 'failed', slot_id: target.slot_id, code, reason });
-      continue;
     }
-    const result = outcome.result;
+    const outcomes: Outcome[] = [];
+    for (const send of sends) {
+      try { outcomes.push(await castSlotOnce(ctx, workspaceId, bodyOf(send), slotKey(send))); }
+      catch (error) { if (!addOnly) throw error; outcomes.push({ error }); }
+    }
+    return outcomes;
+  };
+  const failSlot = (people: SlotGroup['people'], slotId: string, error: unknown) => {
+    // add_only: this slot's people are reported as failed (nothing of this slot was written: one transaction per
+    // slot) and the other slots go ahead. Without add_only the error ends the call as before.
+    const code = error instanceof DomainError ? error.code : 'DEPENDENCY_UNAVAILABLE';
+    const reason = error instanceof DomainError ? error.message : 'This slide could not be saved. Try again.';
+    for (const move of people.flatMap(item => item.moves)) results.push({ move, status: 'failed', slot_id: slotId, code, reason });
+  };
+  const record = (people: SlotGroup['people'], target: SlotGroup, result: SlotResult) => {
     for (const [index, item] of people.entries()) {
       const row = result.people.find(entry => entry.index === index);
       const assignment = result.assignments.find(entry => entry.id === row?.assignment_id);
@@ -143,7 +163,29 @@ export async function castPeople(ctx: JourneyContext, workspaceId: string, body:
           already_on_slide: already, lane: assignment ? laneOf(assignment) : null, position: assignment?.final_included ? assignment.position : null });
     }
     for (const removal of target.removes) results.push({ move: removal.move, status: 'removed', assignment_id: removal.assignment_id });
+  };
+  const first: Send[] = [...groups.values()].filter(target => target.people.length || target.removes.length).map(target => ({ target, people: target.people, step: [] }));
+  const again: Send[] = []; let stopped: unknown;
+  for (const [index, outcome] of (await round(first)).entries()) {
+    const send = first[index];
+    if ('skipped' in outcome) continue;
+    if ('error' in outcome) { if (!addOnly) { stopped ??= outcome.error; continue; } failSlot(send.people, send.target.slot_id, outcome.error); continue; }
+    if (outcome.ok) { record(send.people, send.target, outcome.result); continue; }
+    // The people who do not fit wait for a confirmation; the rest of the slot is still applied.
+    const reason = `${outcome.reason} Send override_requirements: true on this move to cast them anyway.`;
+    const unfit = new Set(outcome.unfit.length ? outcome.unfit : send.people.map((_, at) => at));
+    confirm(send.people.filter((_, at) => unfit.has(at)).flatMap(item => item.moves), reason);
+    const rest = send.people.filter((_, at) => !unfit.has(at));
+    if (rest.length || send.target.removes.length) again.push({ target: send.target, people: rest, step: ['without', ...[...unfit].sort((a, b) => a - b)] });
   }
+  for (const [index, outcome] of (await round(again)).entries()) {
+    const send = again[index];
+    if ('skipped' in outcome) continue;
+    if ('error' in outcome) { if (!addOnly) { stopped ??= outcome.error; continue; } failSlot(send.people, send.target.slot_id, outcome.error); continue; }
+    if (outcome.ok) record(send.people, send.target, outcome.result);
+    else confirm(send.people.flatMap(item => item.moves), `${outcome.reason} Send override_requirements: true on this move to cast them anyway.`);
+  }
+  if (stopped !== undefined) throw stopped;
   results.sort((a, b) => (a.move as number) - (b.move as number));
   const summary = (await ctx.call<Summary>('get_workspace_summary', { workspace_id: workspaceId })).data;
   const done = results.filter(row => row.status === 'placed' || row.status === 'removed').length;

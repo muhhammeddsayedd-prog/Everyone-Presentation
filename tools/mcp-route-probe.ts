@@ -42,6 +42,7 @@ export const INPUT_OVERRIDES: Record<string, Record<string, unknown>> = {
   // Bulk casting (cycle 14, m66). cast_people checks every move before its first read.
   cast_people: { workspace_id: ID, body: { moves: [{ candidate_id: ID, slot_id: OTHER_ID, lane: 'selection' }] }, idempotency_key: 'k'.repeat(20) },
   cast_slot_bulk: { body: { slot_id: OTHER_ID, people: [{ candidate_id: ID, position: 'main', presentation_notes: 'Note' }] } },
+  cast_slots_bulk: { body: { groups: [{ body: { slot_id: OTHER_ID, people: [{ candidate_id: ID, position: 'main' }] }, idempotency_key: 'probe-slot-key-0001' }] } },
   set_assignment_notes_bulk: { body: { notes: [{ assignment_id: OTHER_ID, presentation_notes: 'Note' }] } },
   cast_slot: { workspace_id: ID, body: { slot_id: OTHER_ID, people: [{ candidate_id: ID, position: 'main' }] }, idempotency_key: 'k'.repeat(20) },
   set_notes: { workspace_id: ID, body: { notes: [{ assignment_id: OTHER_ID, internal_notes: 'Team note' }] }, idempotency_key: 'k'.repeat(20) },

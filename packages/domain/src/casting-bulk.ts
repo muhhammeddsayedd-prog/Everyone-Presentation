@@ -84,6 +84,28 @@ export function parseCastSlotBulk(value: unknown): CastSlotBulk {
   return bounded(result);
 }
 
+/** Cycle 15: many slots in one call (public.eps_cast_slots_bulk). Each group is one cast_slot_bulk with its own key. */
+export const CAST_SLOTS_MAX_GROUPS = 30;
+export interface CastSlotsBulkGroup { body: CastSlotBulk; idempotency_key: string }
+export interface CastSlotsBulk { groups: CastSlotsBulkGroup[]; stop_on_error?: boolean }
+export interface CastSlotsBulkGroupError { code: string; message: string; status: number; details: Record<string, unknown> }
+export interface CastSlotsBulkGroupResult { index: number; status: 'ok' | 'error' | 'skipped'; result?: CastSlotBulkResult; error?: CastSlotsBulkGroupError }
+export interface CastSlotsBulkResult { workspace_id: string; groups: CastSlotsBulkGroupResult[] }
+
+export function parseCastSlotsBulk(value: unknown): CastSlotsBulk {
+  const input = object(value, 'body', ['groups', 'stop_on_error']);
+  if (!Array.isArray(input.groups) || input.groups.length < 1 || input.groups.length > CAST_SLOTS_MAX_GROUPS) invalid(`groups must list 1 to ${CAST_SLOTS_MAX_GROUPS} slots.`);
+  const groups = input.groups.map((entry, index) => {
+    const row = object(entry, `groups[${index}]`, ['body', 'idempotency_key']);
+    if (typeof row.idempotency_key !== 'string' || row.idempotency_key.length < 16 || row.idempotency_key.length > 200) invalid(`groups[${index}].idempotency_key must be 16 to 200 characters.`);
+    return { body: parseCastSlotBulk(row.body), idempotency_key: row.idempotency_key };
+  });
+  const result: CastSlotsBulk = { groups };
+  if (input.stop_on_error !== undefined) { if (typeof input.stop_on_error !== 'boolean') invalid('stop_on_error must be true or false.'); result.stop_on_error = input.stop_on_error; }
+  if (new TextEncoder().encode(JSON.stringify(result)).byteLength > 4 * castingBulkMaximumBytes) invalid('The request is larger than 4 MB.');
+  return result;
+}
+
 export function parseAssignmentNotesBulk(value: unknown): AssignmentNotesBulk {
   const input = object(value, 'body', ['notes']);
   if (!Array.isArray(input.notes) || input.notes.length < 1 || input.notes.length > NOTES_BULK_MAX) invalid(`notes must be a list of 1 to ${NOTES_BULK_MAX} entries.`);

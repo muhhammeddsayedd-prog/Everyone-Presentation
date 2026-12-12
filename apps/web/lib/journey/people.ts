@@ -222,10 +222,11 @@ export async function contactSheet(ctx: JourneyContext, input: { workspace_id?: 
     if (input.candidate_ids.length > 16) invalid('A contact sheet holds up to 16 people.');
     const pool = input.workspace_id ? await optional(listAll<PoolRow>(ctx.call, 'list_workspace_candidates', { workspace_id: input.workspace_id }, 1000)) : null;
     const framing = await framingFor(ctx, input.workspace_id, input.candidate_ids.map(id => pool?.find(row => row.candidate_id === id)));
-    entries = await mapLimit(input.candidate_ids, 4, async id => {
-      const candidate = (await ctx.call<Candidate>('get_candidate', { candidate_id: id })).data;
-      return { title: personName(candidate.facts), detail: { candidate_id: id, age: candidate.facts.age_or_range ?? 'Not provided' },
-        picture: await pictureOf(ctx, id, pool?.find(row => row.candidate_id === id), framing) };
+    // Cycle 15: the person and their picture are read together, 8 people at a time (read-only calls).
+    entries = await mapLimit(input.candidate_ids, 8, async id => {
+      const [candidate, picture] = await Promise.all([ctx.call<Candidate>('get_candidate', { candidate_id: id }).then(result => result.data),
+        pictureOf(ctx, id, pool?.find(row => row.candidate_id === id), framing)]);
+      return { title: personName(candidate.facts), detail: { candidate_id: id, age: candidate.facts.age_or_range ?? 'Not provided' }, picture };
     });
     total = entries.length; title = 'People';
   } else {
@@ -243,19 +244,20 @@ export async function contactSheet(ctx: JourneyContext, input: { workspace_id?: 
     const rows = assignments.filter(row => slots.has(row.slot_id));
     total = rows.length;
     const framing = await framingFor(ctx, input.workspace_id, rows.slice(0, 16).map(row => pool.find(item => item.id === row.workspace_candidate_id)));
-    entries = await mapLimit(rows.slice(0, 16), 4, async row => {
+    entries = await mapLimit(rows.slice(0, 16), 8, async row => {
       const poolRow = pool.find(item => item.id === row.workspace_candidate_id);
-      const candidate = poolRow ? (await ctx.call<Candidate>('get_candidate', { candidate_id: poolRow.candidate_id })).data : null;
+      const [candidate, picture] = poolRow ? await Promise.all([ctx.call<Candidate>('get_candidate', { candidate_id: poolRow.candidate_id }).then(result => result.data),
+        pictureOf(ctx, poolRow.candidate_id, poolRow, framing)]) : [null, null];
       const place = slots.get(row.slot_id)!;
       return { title: candidate ? personName(candidate.facts) : 'Not provided', detail: { candidate_id: poolRow?.candidate_id ?? null, assignment_id: row.id,
         role: place.role.name, role_id: place.role.id, slot: place.slot.label, slot_id: place.slot.id, position: row.final_included ? row.position : null, in_shortlist: row.shortlist_included, in_final: row.final_included },
-        picture: poolRow ? await pictureOf(ctx, poolRow.candidate_id, poolRow, framing) : null };
+        picture };
     });
     title = `${LANE_NAME[lane]}${input.role_id ? `: ${chosenRoles[0].name}` : ''}`;
   }
   if (!entries.length) return { summary: `${title}: nobody to show.`, title, legend: [], shown: 0, total, image: null, next_actions: [] as NextAction[] };
   const numbered: Entry[] = entries.map((entry, index) => ({ ...entry, label: index + 1 }));
-  const bytes = await mapLimit(numbered, 4, entry => bytesOf(ctx, entry.picture));
+  const bytes = await mapLimit(numbered, 8, entry => bytesOf(ctx, entry.picture));
   const image = await drawSheet(numbered.map((entry, index) => ({ label: entry.label, bytes: bytes[index], crop: entry.picture?.crop ?? null })));
   const legend: Record<string, unknown>[] = numbered.map((entry, index) => ({ number: entry.label, title: entry.title, has_picture: Boolean(bytes[index]), ...entry.detail }));
   const next_actions: NextAction[] = legend.filter(row => typeof row.candidate_id === 'string').slice(0, 1)
