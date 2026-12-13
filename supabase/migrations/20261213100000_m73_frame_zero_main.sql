@@ -1,4 +1,4 @@
--- m73 (2026-12-12): the 0:00 frame of a person's newest tape is their main picture. Additive, forward-only.
+-- m73 (2026-12-13): the 0:00 frame of a person's newest tape is their main picture. Additive, forward-only.
 --
 -- Owner decision 2026-12-10: every library person's main picture (library, profile, new project rows, slides) is the
 -- very first frame (0:00) of their newest tape; people without a tape keep their archive cover photo. Existing project
@@ -22,7 +22,7 @@
 --     manual crop. Rows that are hand-framed, intentionally empty, unset (they follow the default) or show any other
 --     photo/frame are never touched. Face framing for switched rows runs when the project is next opened (m29).
 --  6. Everything runs as the new nologin role eps_frame_zero_owner with narrow policies (as m29's eps_framing_owner).
--- Patched bodies are pinned by md5 of the live source (2026-12-12, history 119). A second run is refused.
+-- Patched bodies are pinned by md5 of the live source (2026-12-13, history 121; unchanged since 119). A second run is refused.
 set local search_path='';set local lock_timeout='5s';set local statement_timeout='120s';
 
 do $m73_target$begin

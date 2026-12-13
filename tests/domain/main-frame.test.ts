@@ -25,6 +25,6 @@ test('library hint shows the frame before the archive photo', () => {
 });
 
 test('m73 is a required migration and its database test exists', () => {
-  assert.match(readFileSync('apps/web/lib/server-info.ts', 'utf8'), /'20261212100000'/);
+  assert.match(readFileSync('apps/web/lib/server-info.ts', 'utf8'), /'20261213100000'/);
   assert.match(readFileSync('tests/db/m73-frame-zero.sql', 'utf8'), /M73_FRAME_ZERO_TESTS_PASSED/);
 });
