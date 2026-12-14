@@ -209,6 +209,8 @@ test('a second PowerPoint build of the same version for the same user reuses the
 
 /** A nine-person slot (two rows) in one lane, as a ready version and its editable PowerPoint slide XML. */
 async function slotPptx(template: 'fixedGridTemplate' | 'finalLabelsTemplate', output: 'shortlist' | 'selection' | 'final') {
+  // Each lane reuses the fixture's version id; a real version id names one immutable deck, so clear the build cache.
+  clearPptxCache();
   const fixtures = await import('../fixtures/reference-review.ts'); const { referenceSnapshot } = await import('../fixtures/reference-snapshot.ts');
   const people = Array.from({ length: 9 }, (_, n) => ({ position: (n === 0 ? 'main' : n === 8 ? 'backup' : 'option') as 'main' | 'option' | 'backup', portrait: 'frame' as const, name: `Given${'ABCDEFGHI'[n]} Middle Family${'ABCDEFGHI'[n]}` }));
   const review = fixtures.referenceReview([{ name: 'Lead', slots: [people] }], { template: fixtures[template], logo: true, output });
