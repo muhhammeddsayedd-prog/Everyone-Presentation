@@ -23,3 +23,6 @@ supabase/.branches/
 
 # Package H responsive screenshot baselines are machine-specific (win32) and large; regenerate locally
 tests/responsive/__screenshots__/
+
+# c17 cast cleanup review files and raw test sets (personal data; never commit)
+tmp/

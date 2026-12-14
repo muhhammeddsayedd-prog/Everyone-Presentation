@@ -1,0 +1,233 @@
+# Floward NY deck (14 Dec 2026): 230 deck names with human-checked ids. Ids and 8-char id prefixes only; no library data.
+# class: matched | none (not in library) | ambiguous. dup = same-person duplicate profiles; namesake = different person; options = ambiguous candidates.
+deck_name	expected_id	class	dup_prefixes	namesake_prefixes	option_prefixes
+Abdelrahman Mohamed	98e413ea-96a4-6e0b-5080-ae557053fa0c	matched	46cebf1d		
+Ahmed Karabigy	7306a582-2e04-c682-8e32-6852fb8786b1	matched			
+Mourad Ragab	90e063c7-599e-ee4f-d89d-c84c9dbb7421	matched			
+Omar Abdelaziz	6d254471-b653-d582-576b-ee5446ad4cd6	matched			
+Youssef Nehad	5066273b-c535-fe0c-18c3-1bb0059852e9	matched			
+Seif Elzahlaan	16381aff-ae4d-d461-ccb5-05f80b9a1aac	matched			
+Sherif Shaker	3a1415c2-3fed-e1dc-aa05-bef1c5a1cfad	matched			
+Ahmed Safwat Abdelaziz	f7a93715-2d75-cf0c-a53c-3bfebcac1829	matched			
+Khaled Mohamed Nasr	588dff04-e869-a782-a7b3-0d03fcaf0c4b	matched			
+Zeyad Aly Adel	1c5d4226-4823-cb37-6876-3f6c53f8ce7e	matched			
+Lya Kordi		none			
+Malak Negm	61c4429c-3bdd-b047-f303-534e323e6b64	matched			
+Salma El Kordy	23aa7bde-337f-e5ba-cabb-21f6a719f25c	matched			
+Shorouk Farid	f9483d96-fbd8-db84-f414-fba9acc28378	matched			
+Shorouk Zoghby	fb100732-b827-a6b3-5a22-a0588591b5f5	matched	9aeeae63		
+Jano Abo El Magd	5621d1db-fd8a-5473-d4c4-7c106cb1ace7	matched	0cb02702		
+Asma El Sayed	fe61ebc5-77d8-8d0a-85a9-3c1d094f7388	matched			
+Jassant El Deeb	be0c5b5d-6f9e-baf4-d9c7-9752fed6f6e1	matched			
+Nour Hathoot	00abb1c4-5386-c9f6-7c0b-36a6bbdd50fa	matched			
+Farah Akmal		none			
+Mai Essam	5e702562-441b-6e49-d286-f4cdf1f0f314	matched			
+Ingy Ahmed Omar	7c70fcc0-d92f-bc74-b86e-d032ddaab5a4	matched			
+Rania El Henshy		none			
+Ahmed El Saeed Farouk	eb4a243e-3638-4450-c524-dce069def5ef	matched			
+Boody Rizk Ali	8faaf868-49fe-0ecd-93a8-04b57074bc75	matched			
+Tawfik Wahba	62a73353-eac8-1f06-88b2-d4c006595d6c	matched			
+Sherif Abadir	cb8701a6-30ce-7afe-4e80-45c6b4b3f9f4	matched			
+Emad Abdelhamid	f88f0ed7-4113-95c2-cc46-441a6c84c42f	matched			
+اشرف عزب	de442525-7df9-79e8-c6e6-2e6a874426e0	matched			
+ثروت حجازي	7bec4018-e097-484e-ffbf-ff8e40d7f219	matched			
+حمدي محمد احمد		none			
+Sandy Rashad	79fe5bbc-dfa0-f740-d940-2f18520e743b	matched			
+Sahar Teera		none			
+Azza Farouk	f055cfeb-8f66-5d90-c296-557de0366f17	matched	ffa378bc		
+Amal Hammam	1fb7907c-233f-ab46-4655-8426ba8eb8c8	matched			
+حمود عبد المعاطي احمد		none			
+سمير حسين حسن		none			
+عبدالحليم عاطف عمار	b6a6cd5f-b2d0-b6a8-0b1b-5c13e9f00ee6	matched			
+وليد سامي صادق		none			
+حنان محمد عبد الفتاح	0562cfcc-cd76-b7a2-e863-19ef8d988747	matched			
+رشا صوفيان		none			
+نهاد روشدي بهيج	31c81c93-5ffa-ba45-a15a-59a973dbf444	matched			
+وسام شوقي علي	d0b0cff6-4496-3496-4424-7793107bcb9b	matched			
+مني الشامي		none			
+جيهان سعد يوسف	9ee519c3-03c8-e6e0-19a8-e7cb566d5157	matched			
+Dahab Tamer	d657241a-e495-447a-a5f2-1e1d60f297a4	matched			
+Habiba Mohamed	67b62454-8d2e-a0a0-d206-2a02615cc278	matched			
+Amira El Tabakh	b0813ca8-05c1-7cc9-7925-b4bad8d6716a	matched			
+Amira Taher		none			
+Olivia Adel		none			
+Maya Khaled Heikal	987b2900-42e6-ad0f-e643-0266830fe58e	matched			
+Maryam Bassem Youssef	561f0289-b2c1-9042-47b8-9d1f7b4c8880	matched			
+Menna Allah Nour	cd1f0b59-45d2-7a97-d58d-f4cd0ebd5b84	matched			
+Nada Badawy	16aba33b-8dfd-2a6d-525d-5c8ad30e0f65	matched	ce1045e5		
+Shema Reda	cfaab219-cf57-62df-dfd4-169eafba0899	matched			
+Fatima Ashraf	8a3e721b-a5f1-f186-b634-05ea65b017bb	matched			
+Mirat Taher Kabeel	879d6452-a5e1-dc80-2051-a872395da274	matched	6b88b219		
+روان بسيوني	f60072ea-6104-5041-1cfe-df0e3dc1d6b8	matched	eb9df152		
+غدير محمد	bbfe9e28-cdd8-20cc-6226-8f6c23845440	matched			
+جنا حازم	fdfed665-7e42-3f64-cb60-4db8f28169a0	matched			
+عهد المنسي	0292b501-8e88-42da-81ce-75993f94cad0	matched			
+هاجر احمد	dba0ffc9-597a-db1f-2655-7a0d0ff9cab0	matched			
+امينة كارم محمود	f4b0bc3f-21da-f6db-eb3e-5eecc98418b4	matched			
+اسراء الهلالي	bc374c72-fca1-a30a-451e-76588e634012	matched			
+مارينا ايمن	7ad5e8ad-ed23-b6d4-51e9-b80b9267c3d4	matched			
+موهرة سامي	1191689f-b511-421c-f5d2-f9823873cf4d	matched			
+رنا احمد		none			
+وسام اشرف	7dd90d43-2c90-f0db-76ec-e574f6fc42a4	matched			
+Ahmed Shawi		none			
+Karim Nader		none			
+Marwan Tarek		none			
+Tyler Harmey		none			
+Emad Eldin Nasr El Sayed		none			
+Mohamed Ali Dahab	19a19f7c-05f3-61d4-e358-20a60770e038	matched			
+Fekry El Dahan	b7caecea-df72-db9a-9646-3bdae9b33a60	matched			
+Bahey El Din		none			
+Ramy Mohamed Ehsan	810642f0-51e5-3e85-1a63-ec5ca3cc8895	matched			
+مروان السيد		none			
+مودي		none			
+عمرو خالد	b4ddcaf2-cf28-f21f-8f66-aa59d411b329	matched			
+يحيي زكريا	5d610805-6a52-c9a8-e2eb-8efa205944e3	matched	51782482		
+احمد ناجح	e132df32-dc8b-4d9f-bdea-1a27e8f14ad6	matched			
+احمد ايمن		none			
+بلال احمد	8e0eb709-7feb-e2bc-5200-a6f24318a386	matched			
+Ghada Sayed		ambiguous			b22fb17b,7867779f
+Inas Omar Ghorab		none			
+Nadia Greish	6a2a0911-187f-71bd-b823-89a17e649888	matched			
+Perta Badr Saad	c34faeec-3957-aab1-747d-cd7318fbb9b2	matched			
+سهير خليل		ambiguous			9c39881a,8bf2681c
+Ibrahim Mohamed Abdellatif	4eb80cca-0980-e34f-5222-8a841b5dacee	matched	686f5464		
+Fateen Fouad	9f5a1c31-88de-a5d1-0d36-658746547a15	matched			
+Mohamed Bahieldeen	6b372ab4-aea6-3599-0b05-d8eea2630daf	matched			
+Nazem Ahmed Bakir	13f07dfe-16a2-9c4f-41ff-dc9226cb5d46	matched			
+Ahmed Mohamed Hassan		none			
+حمدي السيد احمد	e7c4c432-dd93-722f-bbce-fe04b28cbe4a	matched			
+محمد محمود عبدالحي		none			
+سعيد مصطفي الشيخ	fac5231b-c447-de17-e53e-0baafdbca4d1	matched			
+Osama Mohamed Emad	88c1b2ab-28bb-c5a8-e7ca-e99ea4a4ae1d	matched			
+Asser Emad		ambiguous			febc99a9,33bc4dc9,ad3a952b
+Hamza Mohamed		ambiguous			
+Zeineldeen Kamal		none			
+Zein Mohamed Fawzy	bfcd18cd-ecf1-2bdf-bac7-3c71c1755a14	matched	dd14fe7d		
+Selim Moamen Sultan		none			
+Selim Moataz	92107e0f-cd9d-0dfb-69b9-d1e5b9d51d06	matched			
+Mourad Mohamed		ambiguous			b1bbee48,85137090
+Haron Ahmed El Nabrawy		none			
+Ahmed Ashraf Hassan		none			
+Ahmed El Essawy	1d59a37c-da25-ea3e-6d6d-9b52384952bf	matched			
+Hamza Farouk	f230e495-0dd2-7ab0-b939-853dea567c4f	matched			
+Seif Hesham	e947879a-5521-e64c-0329-e8f02e3842b3	matched	42155309		
+احمد اسامة فاروق		none			
+اوليفر روبير بشره		none			
+اياد علي ماهر		none			
+جوفاني مينا رضا		none			
+كريم عمرو سعيد		none			
+محمد عادل شهدي		none			
+Ouly Mina Edward		none			
+Tamara Abdel Hay		none			
+Tia Hussein	f245345d-8e75-d3c6-3a7c-3262cef9120d	matched			
+Joly Ahmed	2bb5db32-abb6-beb2-6789-762c44989b80	matched			
+Refana Amr		none			
+Rojan Mahmoud		none			
+Rofan Ahmed		none			
+Celina Nabil	30e63659-e5b0-9539-4518-f91e00d25b2c	matched			
+Layan Ahmed Tammam		none			
+Lina Hossam Moussa		none			
+Asia Amr	b2fcff7c-5643-200a-efc8-e2aaf6578ff6	matched	b569b796		
+Taleya Amgad		none			
+Julia Ahmed	9b8f0ae3-9321-5d2c-2259-a0420c86b07d	matched			
+Farida El Baramawy		none			
+Farida Ahmed Kamel		none			
+Fayrouz Ahmed Bassiouny		none			
+Adham Sameh	08358df6-1977-dcbd-45c2-08b3b4da4630	matched			
+Ali El Gendy		ambiguous			4e59ae2a,057bdb29
+Danial Akmal	1f5fdbff-e3c5-bcae-af20-fcc6d295037c	matched			
+Gamal Khaled	9e6951b4-d662-ab37-d4d6-1e151fd11b40	matched			
+Ibrahim Taher	b0f8fd1c-445a-3efd-c8a4-0054b1f3cf6d	matched			
+Mohamed Ahmed	5e5266df-343a-4451-3dfd-9265f5730ee6	matched			
+Mohamed Sabry	8e98a22e-947d-72b5-7c9b-ad55d830340d	matched			
+Abanob Soliman	60f3df3f-6175-e9a4-c360-226cd0270727	matched			
+Abdelrahman Hassan	a76a8bca-d8ea-e774-5372-5f2f823c5cb7	matched			
+Mahmoud Saad	f21a9407-21ca-2d41-4260-edd9c91124e5	matched			
+Nasser Nayef		none			
+Aly Saeed		none			
+Ahmed Ibrahim El Sherif	261b89cc-e7cd-095e-529d-cfb8f9de9cbc	matched			
+Rana Abdallah Nasser	e06d7cea-b38c-6656-ce0a-0b30d04bad56	matched			
+Afnan El Kossaby		none			
+Thanaa El Harby		none			
+Ahmed Khalifa Nael	55b99647-77a4-1c3b-8c69-3d7e5d8bd3b0	matched			
+Adel El Bahdaly	80c1f3c5-e8c2-87bb-7f24-576c2f62cdbb	matched	2174fdc4		
+Mohamed El Gendy		none			
+Hany El Mogy		ambiguous			250aa422
+احمد حماد	04e553e3-e622-89ec-ded2-204aa98b2d43	matched			
+وليد ابو زيد	6ea48f06-bde5-90dd-cc8f-20f9c9c905fc	matched	456cab96		
+محمد صلاح جاد	8444ee52-d0e7-aa03-8762-c70c1379f9f2	matched			
+اشرف احمد الطحلاوي	9690a1cf-52f9-f2b4-be80-7befd9e4cc24	matched			
+حسن محمود حسن محمد	aaee191d-ad65-6a61-ec0e-f3344ebe4934	matched			
+Amany Sabry Dawoud	b3d3c7fe-4e77-47ca-7530-51e6e92549e0	matched			
+Amany Fawzy		ambiguous			124bb389,b3571a67
+Amira Ahmed Eid		none			
+Teriza Malak Atallah	eae96788-8ee9-2b5b-bc31-ec699fb0f470	matched	2c2e6124		
+Amira Eid		none			
+Dalia Ahmed Ageiba	0c433616-3770-64b9-6aa8-0c30e0013b87	matched			
+Dalia Nabil		none			
+Fatma Mohamed Aly	6f135393-2de3-25d4-c625-ab25b64d1fbd	matched			
+Heba Salama Sayed	468a06ff-ca77-f36d-eba0-6e2c2b73a9cf	matched			
+هالة الحلبي	1b635831-64d4-4e97-c0f1-37a7063669be	matched			
+الهام واصف	aa78f84f-cd48-1f2d-2de4-b05786b0b23f	matched			
+Jodana Taher	b9896d8c-cd62-8e38-ed7b-ac3a797299d4	matched			
+Soha El Sharkawy		none			
+Eman Kamel		none			
+Enas Omar	a1fcf007-16fd-0366-af20-e5551d7bddde	matched			
+سها خليل الحلواني	73fdee86-2a5e-69b1-37ef-54d0d82cda82	matched	614ae8db		
+امل احمد عبدالستار	65a6fdd9-4760-21cc-0baa-1e3d76b2bfb1	matched			
+كالا ايهاب	ee43da38-b8d0-b120-7220-4bc1952275e4	matched			
+العنود	54e5e91f-1bec-edc8-182e-70f2d42ecc6e	matched			
+اسماء محمد		none			
+سلمي نزار كمال	6848f0e7-744e-273e-1bb1-8e21ccfa3b97	matched	19aa6e72		
+تقي عماد	18c81ced-dd56-8334-2351-d96cc3dc6190	matched			
+مريم صقر	97510be3-99f8-64a6-d7f6-e63b8e2cc031	matched			
+شهد F		none			
+نور عبدالفتاح		none			
+MARIAM EMO	fff53522-b0a7-5b12-efaf-448a612e9906	matched			
+Ibrahim El Gamal	da043d83-f608-7d7a-8540-984ea5aad0e7	matched			
+Ahmed Ibrahim Gad	6fef7ba3-f306-dca9-28d4-eaf2f0c66541	matched			
+Ahmed Ashraf Fathy	dcb3563b-59b1-6937-57c3-ef8d3b38eccb	matched		597273fa	
+Ahmed Khaled Mohamed	2b1b3f79-b477-590d-69ad-e19026a735ae	matched			
+Ahmed Tarek Abdelazim	2aa93494-1bd9-4da8-363e-bb04e2acb66d	matched			
+Ahmed Mohamed Zaky	af9cdb61-820b-b3ca-0da1-42c13e2211f7	matched	495f1773		
+Abdelrahman Rahmy		none			
+Alaa Ahmed Mostafa		none			
+Fady Shaheer		ambiguous			8b546061,2d311b65,97c6e279
+اسلام محمد	73c81280-1d10-bd49-e308-bd4fef4e9c3e	matched			
+زياد توفيق	a080435b-d9a7-2857-4c6e-3797094bc805	matched			
+عبدالرحمن ناصر	93415040-74b1-317b-bcec-e5caad30723d	matched			
+Youssef Abaidy		none			
+يوسف عبادي		none			
+عبدالرحمن محمد سليمان	9238081c-9a65-5baa-859e-4a7dbc934512	matched	25e7851b		
+محمد رمضان		ambiguous			eb20b3ec
+ابو العلا علاء الدين عطا الله	f45a44af-5977-5fdc-137b-161b3ad1e59a	matched			
+خالد عادل اسماعيل		none			
+Ahmed Hassan Abdelmoniem	504c42ed-25b0-9d05-0ee6-280636c3c789	matched			
+Elsayed Salah		none			
+Raouf Mohamed Amin		none			
+Hesham Zekry	000db089-4348-6cdd-ef0c-a5ed701acf1c	matched			
+سمير الشاذلي	c3274870-beb8-4efc-844b-9eef7c7b05b1	matched			
+نادر علي عمار	6476cab4-d635-0db7-b88a-b3a7c708d67f	matched			
+Ebtissam Abdelfadeel	90d93b97-3ab9-f6d9-a416-72ffb7542652	matched	2d729a2c,aa091e62		
+Eglal Mahmoud Eid	7f491112-a9b7-a8e5-7e93-ba0bd354cfa0	matched			
+Nadia Sheeha	ab6f1286-bd84-eb55-cd43-67120fdce28c	matched			
+Hanaa Farid	213fa25a-4a2c-0440-36d2-7b1c0524734d	matched			
+Ibraheem Mohamed Fawzy		none			
+Joey Fady Farag		none			
+Kayan Fathy Farag		none			
+Asser Kareem		ambiguous			af9832bc,64bd23c9
+Ellen Shady Mohsen		none			
+Farida Kamel		none			
+Farida Mohamed		ambiguous			
+Layla Hanafy		none			
+Makka Mohamed Gamal	3c2bb4d4-8296-a99f-dcd4-a010472f3749	matched			
+Thalia Essam	c8691bf8-27f2-a7ff-bf9f-33ae3e0bc4b0	matched			
+Thalia Wagdy		none			
+Asia Amr Ahmed	b2fcff7c-5643-200a-efc8-e2aaf6578ff6	matched			
+Body Rezk	8faaf868-49fe-0ecd-93a8-04b57074bc75	matched			
+Emad Abdelhamid Moussa	f88f0ed7-4113-95c2-cc46-441a6c84c42f	matched			
+Amina Karem	f4b0bc3f-21da-f6db-eb3e-5eecc98418b4	matched			
+Eslam Mohamed	c2b748dd-e877-c0f7-d740-4895a1150bf7	matched	73c81280		
+Mohamed Saddek	acf4eba9-180b-e633-9be2-a48fa0887317	matched			
+Sayed Abdelghany	ad21b53b-9b5f-10ca-2ce0-948c6c1c880f	matched			
+Mahmoud Sultan	c6e3d124-4218-932b-e3bb-fc1a6f52f67e	matched			
