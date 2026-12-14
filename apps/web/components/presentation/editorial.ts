@@ -8,6 +8,7 @@ import framedRegistry from '../../../../packages/templates/versions/1.4.3/regist
 import gridRegistry from '../../../../packages/templates/versions/1.4.4/registry.json';
 import copiesRegistry from '../../../../packages/templates/versions/1.4.5/registry.json';
 import fixedGridRegistry from '../../../../packages/templates/versions/1.4.6/registry.json';
+import finalLabelsRegistry from '../../../../packages/templates/versions/1.4.7/registry.json';
 import { composeCastingDeck as composeEditorial } from '../../../../packages/templates/versions/1.2.0/compose-casting';
 import { composeCastingDeck as composeSlots } from '../../../../packages/templates/versions/1.3.0/compose-casting';
 import { composeCastingDeck as composeReference } from '../../../../packages/templates/versions/1.4.0/compose-casting';
@@ -17,6 +18,7 @@ import { composeCastingDeck as composeFramed } from '../../../../packages/templa
 import { composeCastingDeck as composeGrid } from '../../../../packages/templates/versions/1.4.4/compose-casting';
 import { composeCastingDeck as composeCopies } from '../../../../packages/templates/versions/1.4.5/compose-casting';
 import { composeCastingDeck as composeFixedGrid } from '../../../../packages/templates/versions/1.4.6/compose-casting';
+import { composeCastingDeck as composeFinalLabels } from '../../../../packages/templates/versions/1.4.7/compose-casting';
 import type { Deck, EditorialTemplate } from '../EditorialSlide';
 
 type DeckInput = Pick<WorkspaceReview, 'cover' | 'slides' | 'output_type' | 'presentation'>;
@@ -34,6 +36,7 @@ const TEMPLATES: { registry: typeof editorialRegistry; version: EditorialTemplat
   { registry: gridRegistry, version: '1.4.4', rolePortraits: true, compose: (review, options) => composeGrid(review, options) as unknown as Deck },
   { registry: copiesRegistry, version: '1.4.5', rolePortraits: true, compose: (review, options) => composeCopies(review, options) as unknown as Deck },
   { registry: fixedGridRegistry, version: '1.4.6', rolePortraits: true, compose: (review, options) => composeFixedGrid(review, options) as unknown as Deck },
+  { registry: finalLabelsRegistry, version: '1.4.7', rolePortraits: true, compose: (review, options) => composeFinalLabels(review, options) as unknown as Deck },
 ];
 /** The editorial template matching a saved identity exactly (key, version and content hash), if any. */
 export function editorialTemplateOf(identity: { key?: string; version?: string; content_sha256?: string } | null | undefined) {

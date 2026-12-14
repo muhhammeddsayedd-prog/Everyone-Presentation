@@ -15,7 +15,8 @@ export interface Options { failPatchOnce?: boolean; /** Brief document uploads a
   /** Frame & picture: the first person has a pinned frame with a found face, a video with frames and an archive photo. 'fail' makes frame extraction fail; 'stale' stops the first extraction for input (INPUT_CHANGED), as a newer frame of the same video can. */ pictures?: boolean | 'fail' | 'stale';
   /** Slide management (copies): Kids gets a second slot (Kid 2) and a third role Mother is added, so the deck has four cast slides. */ slides?: boolean;
   /** Package J: the first person's video gets an auto-frames run that finishes on the third read and adds two Auto frames. */ autoFrames?: boolean;
-  /** Package K: project person id -> saved availability status. */ availability?: Record<string, string> }
+  /** Package K: project person id -> saved availability status. */ availability?: Record<string, string>;
+  /** c15 role sheet: role id -> fields laid over the synthetic role (headcount, category, requirements, clarifications…). */ roles?: Record<string, Record<string, unknown>> }
 type Filters = Record<string, unknown>;
 /** The m38 matching rule for the two facts this model has (gender, age). A fact that is not given does not fit. */
 function modelFit(person: { stated_gender: string | null; age_or_range: string | null }, filters: Filters) {
@@ -42,6 +43,9 @@ export async function studio(page: Page, options: Options = {}) {
     roles.push({ id: R3, workspace_id: W, name: 'Mother', headcount: 1, category: null, requirements: requirements() as Record<string, unknown>, clarifications: [], sort_order: 2, row_version: 1, archived: false, cast_filters: {} as Filters });
     slots.push({ id: S4, role_id: R2, label: 'Kid 2', sort_order: 1, row_version: 1, archived: false, hidden: false }, { id: S3, role_id: R3, label: 'Mother', sort_order: 0, row_version: 1, archived: false, hidden: false });
   }
+  for (const role of roles) { const over = options.roles?.[role.id]; if (!over) continue;
+    const { requirements: wording, ...rest } = over; Object.assign(role, rest);
+    if (wording) role.requirements = { ...role.requirements, ...(wording as Record<string, unknown>) }; }
   // m41 copies: workspace-wide groups of slot slides (title null = automatic "Copy N").
   const copies: { id: string; title: string | null; subtitle: string | null; slot_ids: string[]; row_version: number; archived: boolean }[] = [];
   const activeSlot = (slotId: string) => slots.some(slot => slot.id === slotId && !slot.archived && !roles.find(role => role.id === slot.role_id)?.archived);
@@ -267,6 +271,10 @@ export async function studio(page: Page, options: Options = {}) {
       const retired = slots.filter(slot => input.retire_slot_ids?.includes(slot.id)); for (const slot of retired) slot.archived = true;
       const retiredRows = rows.filter(row => !row.archived && retired.some(slot => slot.id === row.slot_id)); for (const row of retiredRows) row.archived = true;
       retirements.set(role.id, { event: id(next++), slots: retired.map(slot => slot.id), rows: retiredRows.map(row => row.id), role: false, headcount: role.headcount, undone: false });
+      // Growing adds numbered slots; the first stated count answers the brief's headcount question (as the server does).
+      const active = slots.filter(slot => slot.role_id === role.id && !slot.archived);
+      for (let n = active.length; n < input.desired_count; n++) slots.push({ id: id(next++), role_id: role.id, label: `${role.name} ${n + 1}`, sort_order: n, row_version: 1, archived: false, hidden: false });
+      role.clarifications = (role.clarifications as { field_path: string; resolved: boolean }[]).map(item => item.field_path === 'headcount' ? { ...item, resolved: true } : item) as never;
       role.headcount = input.desired_count; role.row_version++; bump(); return ok(role); }
     if (method === 'POST' && /^\/api\/v1\/roles\/[^/]+\/archive$/u.test(path)) { const role = roles.find(item => path.includes(item.id))!; role.archived = true;
       const retired = slots.filter(slot => slot.role_id === role.id && !slot.archived); const retiredRows = rows.filter(row => !row.archived && retired.some(slot => slot.id === row.slot_id)); for (const row of retiredRows) row.archived = true;

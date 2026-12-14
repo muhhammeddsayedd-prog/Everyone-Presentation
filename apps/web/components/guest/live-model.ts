@@ -93,7 +93,16 @@ export function guestDeckReview(version: ExternalPresentationVersion, assets: Re
       position: item.position, fields: item.fields ?? empty, requirements: item.requirements, video_asset_id: item.video_asset_id,
       frames: item.frame_asset_ids.map(id => ({ asset_id: id, source_asset_id: item.video_asset_id ?? '', timestamp_ms: 0, width: assets[id]?.width ?? 1920, height: assets[id]?.height ?? 1080, sha256: '' })) } as unknown as ReviewSlide;
   });
-  return { cover: version.cover, output_type: version.output_type, slides, ...(version.presentation ? { presentation: version.presentation } : {}) };
+  return { cover: version.cover, output_type: version.output_type, slides, ...(version.presentation ? { presentation: guestCopies(version.presentation, slides) } : {}) };
+}
+/** 1.4.5+ copies reach guests with masked slot ids (m70): 'slot-N' is the slot of captured slide N (the cover is 0).
+ * Each becomes that slide's slot here, so the composer prints the Copy title pages and pulls the slots together
+ * exactly as the PDF does. A key that names no slot is dropped, then a copy left empty (it would print nothing). */
+function guestCopies(presentation: NonNullable<ExternalPresentationVersion['presentation']>, slides: readonly { slot_id: string | null }[]) {
+  if (!presentation.copies) return presentation;
+  const slotOf = (key: string) => { const match = /^slot-([1-9][0-9]{0,4})$/u.exec(key); return match ? slides[Number(match[1]) - 1]?.slot_id ?? null : null; };
+  const copies = presentation.copies.map(copy => ({ ...copy, slot_ids: [...new Set(copy.slot_ids.map(slotOf).filter((slot): slot is string => slot !== null))] })).filter(copy => copy.slot_ids.length);
+  return { ...presentation, copies };
 }
 
 /** Swipe: a mostly horizontal move far enough, or a short quick flick. Left = next, right = previous. */

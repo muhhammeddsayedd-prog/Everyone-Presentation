@@ -3,6 +3,7 @@ import test from 'node:test';
 import { buildTargets, gridGeometryOf, nextCellPlan, type PersonTarget, type RawHit } from '../../apps/web/components/slide-editor/hit-map.ts';
 import { GRID_PAGE_CAPACITY, slotGrid } from '../../packages/templates/versions/1.4.4/layouts.ts';
 import { GRID_PAGE_CAPACITY as FIXED_CAPACITY, slotGrid as fixedGrid } from '../../packages/templates/versions/1.4.6/layouts.ts';
+import { GRID_PAGE_CAPACITY as FINAL_LABELS_CAPACITY, slotGrid as finalLabelsGrid } from '../../packages/templates/versions/1.4.7/layouts.ts';
 import { referenceReview } from '../fixtures/reference-review.ts';
 
 // Synthetic page measurements (stage pixels) for a slot slide with two people; synthetic review only.
@@ -91,4 +92,26 @@ test('1.4.6 (work package E): the "+" previews the fixed-gap grid, twelve a page
     assert.deepEqual(plan.ghost, { x, y, w, h }, `ghost for ${count}`); assert.equal(plan.newRow, count === 4, `new row (${count})`);
   }
   const full = nextCellPlan(drawnFixed(12), STAGE, '1.4.6')!; assert.equal(full.ghost, null); assert.equal(full.full, true);
+});
+
+test('1.4.7 (owner 2026-12-10): the "+" previews the lane grid, larger unlabelled cards outside Final, labelled cards in Final', () => {
+  for (const lane of ['shortlist', 'selection', null, undefined]) assert.equal(gridGeometryOf('1.4.7', lane), '1.4.7', String(lane));
+  assert.equal(gridGeometryOf('1.4.7', 'final'), '1.4.7-final'); assert.equal(gridGeometryOf('1.4.6', 'final'), '1.4.6');
+  for (const labels of [false, true]) {
+    const geometry = labels ? '1.4.7-final' : '1.4.7';
+    const drawnGrid = (count: number): PersonTarget[] => finalLabelsGrid(count, { labels }).cells.map((cell, n) => {
+      const [x, y, w, h] = cell.portrait.map(value => value * K);
+      return { source: n + 1, slide: review.slides[0], card: { x, y, w, h }, photo: { x, y, w, h }, name: null, details: null, label: null };
+    });
+    for (let count = 1; count < FINAL_LABELS_CAPACITY; count += 1) {
+      const plan = nextCellPlan(drawnGrid(count), STAGE, geometry)!; const next = finalLabelsGrid(count + 1, { labels });
+      const [x, y, w, h] = next.cells[count].portrait.map(value => value * K);
+      assert.deepEqual(plan.ghost, { x, y, w, h }, `ghost for ${count} (labels ${labels})`); assert.equal(plan.newRow, count === 4, `new row (${count})`);
+      assert.deepEqual(plan.moves, next.cells.slice(0, count).map(cell => { const [mx, my, mw, mh] = cell.portrait.map(value => value * K); return { x: mx, y: my, w: mw, h: mh }; }));
+    }
+    const full = nextCellPlan(drawnGrid(12), STAGE, geometry)!; assert.equal(full.ghost, null); assert.equal(full.full, true);
+  }
+  // Without labels the previewed card is the larger one.
+  assert.ok(nextCellPlan([], STAGE, '1.4.7') === null);
+  assert.ok(finalLabelsGrid(2, { labels: false }).cells[1].portrait[3] > finalLabelsGrid(2, { labels: true }).cells[1].portrait[3]);
 });

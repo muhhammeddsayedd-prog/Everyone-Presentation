@@ -8,7 +8,7 @@ import AxeBuilder from '@axe-core/playwright';
 // shows unsaved edits at once, a change made elsewhere appears when the draft revision moves, a failed read is
 // reported and recovers, an unreadable profile pauses instead of inventing facts, the pages print only what the
 // template prints, logos and portrait framing, axe and phone width. The editor draws the current template whatever the
-// earlier series or Studio default (EDITOR_TEMPLATE, 1.4.6 since 3e95e6fa).
+// earlier series or Studio default (EDITOR_TEMPLATE, 1.4.7 since cycle 15; 1.4.6 since 3e95e6fa).
 test.use({ actionTimeout: 10000 });
 const id = (n: number) => `99200000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const P = id(1), W = id(2), R1 = id(3), R2 = id(4), S1 = id(5), S2 = id(6), PL1 = id(7), PL2 = id(8), C1 = id(9), C2 = id(10), M1 = id(11), F1 = id(12), F2 = id(13), V1 = id(14), A1 = id(15), A2 = id(16), SER11 = id(17), SER12 = id(18);
@@ -167,11 +167,11 @@ test('a failed draft read reports the problem and recovers on retry; an unreadab
   const paused = await workspace(page, { failProfile: 1 }); await page.goto(lane);
   await expect(page.getByText(/Slides paused\. A profile on this draft could not be read\./u).first()).toBeVisible();
   // Nothing is drawn for the unreadable person: no invented name or "Not provided" stands in for them.
-  await expect(page.locator('.ef-slide').getByText('Synthetic Actor Two')).toHaveCount(0);
+  await expect(page.locator('.ef-slide').getByText(/Synthetic (?:Actor )?Two/u)).toHaveCount(0);
   await page.getByRole('button', { name: /^(Try again|Reload slides)$/u }).first().click();
   await expect(strip(page)).toHaveCount(4);
   await strip(page).filter({ hasText: 'Father' }).first().click();
-  await expect(slide(page).locator('[data-fit-field="presentation.caption_name"]')).toHaveText(['Synthetic Actor One', 'Synthetic Actor Two']);
+  await expect(slide(page).locator('[data-fit-field="presentation.caption_name"]')).toHaveText(['Synthetic One', 'Synthetic Two']);
   expect(paused.errors).toEqual([]);
 });
 
@@ -253,12 +253,13 @@ test('a remote change to another record appears on its slide while an unsaved ed
   expect(model.slotWrites).toEqual([]); expect(model.errors).toEqual([]);
 });
 
+// 1.4.7 (owner 2026-12-10): the slide prints the short name, first + last word ("Synthetic Actor One" -> "Synthetic One").
 test('a slot page prints only each person\'s name under the portrait (m61), never other facts or notes kept in the app', async ({ page }) => {
   const model = await workspace(page); await page.goto(lane);
   await strip(page).filter({ hasText: 'Father' }).first().click();
   const shown = slide(page);
   await expect(shown).toHaveAttribute('data-layout', 'cast_slot_grid');
-  await expect(shown.locator('[data-fit-field="presentation.caption_name"]')).toHaveText(['Synthetic Actor One', 'Synthetic Actor Two']);
+  await expect(shown.locator('[data-fit-field="presentation.caption_name"]')).toHaveText(['Synthetic One', 'Synthetic Two']);
   await expect(shown.locator('[data-fit-field="presentation.caption_details"]')).toHaveCount(0);
   for (const absent of ['Cairo', 'Commercials', 'Arabic', 'Not provided', 'Saved note', '182 cm']) await expect(shown.getByText(absent)).toHaveCount(0);
   expect(model.errors).toEqual([]);

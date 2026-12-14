@@ -39,14 +39,19 @@ export function readSlotPage(roleId: string, response: { data: unknown; page?: u
   const additions: Slot[] = data.map(value => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) fail();
     const slot = value as Record<string, unknown>;
-    if (Object.keys(slot).some(key => !['id', 'role_id', 'label', 'sort_order', 'row_version', 'archived'].includes(key))
+    // presentation_note (1.4.0) and hidden (m49) are optional on the public slot; both are kept when given.
+    if (Object.keys(slot).some(key => !['id', 'role_id', 'label', 'sort_order', 'row_version', 'archived', 'presentation_note', 'hidden'].includes(key))
+      || 'presentation_note' in slot && !(slot.presentation_note === null || typeof slot.presentation_note === 'string')
+      || 'hidden' in slot && typeof slot.hidden !== 'boolean'
       || typeof slot.id !== 'string' || slot.id.length < 1 || slot.id.length > 200 || ids.has(slot.id)
       || slot.role_id !== roleId || typeof slot.label !== 'string' || slot.archived !== false
       || typeof slot.row_version !== 'number' || !Number.isSafeInteger(slot.row_version) || slot.row_version < 1
       || typeof slot.sort_order !== 'number' || !Number.isSafeInteger(slot.sort_order) || slot.sort_order < 0) fail();
     ids.add(slot.id as string);
     return { id: slot.id as string, role_id: roleId, label: slot.label as string,
-      sort_order: slot.sort_order as number, row_version: slot.row_version as number, archived: false };
+      sort_order: slot.sort_order as number, row_version: slot.row_version as number, archived: false as const,
+      ...('presentation_note' in slot ? { presentation_note: slot.presentation_note as string | null } : {}),
+      ...('hidden' in slot ? { hidden: slot.hidden as boolean } : {}) };
   });
   return { slots: [...previous, ...additions], nextCursor: page.next_cursor as string | null };
 }

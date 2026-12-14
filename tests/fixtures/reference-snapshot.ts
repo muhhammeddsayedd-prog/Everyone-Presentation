@@ -5,6 +5,9 @@ import captionedRegistry from '../../packages/templates/versions/1.4.1/registry.
 import agencyRegistry from '../../packages/templates/versions/1.4.2/registry.json';
 import framedRegistry from '../../packages/templates/versions/1.4.3/registry.json';
 import gridRegistry from '../../packages/templates/versions/1.4.4/registry.json';
+import copiesRegistry from '../../packages/templates/versions/1.4.5/registry.json';
+import fixedGridRegistry from '../../packages/templates/versions/1.4.6/registry.json';
+import finalLabelsRegistry from '../../packages/templates/versions/1.4.7/registry.json';
 import type { FrozenAsset, FrozenSlide, RenderSnapshot } from '../../packages/domain/src/presentation-types.ts';
 import type { WorkspaceReview } from '../../packages/domain/src/review-types.ts';
 import { refId } from './reference-review.ts';
@@ -35,7 +38,7 @@ function syntheticLogo() {
 
 /** Freezes a synthetic 1.4.0, 1.4.1, 1.4.2, 1.4.3 or 1.4.4 review (tests/fixtures/reference-review.ts) into a render snapshot with real image bytes. */
 export function referenceSnapshot(review: WorkspaceReview, versionNo = 3) {
-  const registry = review.template.version === '1.4.4' ? gridRegistry : review.template.version === '1.4.3' ? framedRegistry : review.template.version === '1.4.2' ? agencyRegistry : review.template.version === '1.4.1' ? captionedRegistry : referenceRegistry;
+  const registry = review.template.version === '1.4.7' ? finalLabelsRegistry : review.template.version === '1.4.6' ? fixedGridRegistry : review.template.version === '1.4.5' ? copiesRegistry : review.template.version === '1.4.4' ? gridRegistry : review.template.version === '1.4.3' ? framedRegistry : review.template.version === '1.4.2' ? agencyRegistry : review.template.version === '1.4.1' ? captionedRegistry : referenceRegistry;
   const images = new Map<string, Uint8Array>(); const inventory: FrozenAsset[] = []; const slides: FrozenSlide[] = [];
   const version = refId(20001); const logo = review.cover.logo_asset_id;
   const add = (asset: FrozenAsset, bytes?: Uint8Array) => { if (inventory.some(item => item.asset_id === asset.asset_id)) return; inventory.push(asset); if (bytes) images.set(asset.asset_id, bytes); };

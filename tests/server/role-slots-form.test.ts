@@ -39,6 +39,12 @@ test('slot pagination rejects foreign, repeated, archived and nonadvancing data'
   assert.throws(() => readSlotPage(role.id, { data: [slots[0]], page: { next_cursor: 'next' } }, [], 'next'));
   assert.throws(() => readSlotPage(role.id, { data: [], page: { next_cursor: 'more' } }, [], null));
   assert.throws(() => readSlotPage(role.id, { data: [slots[0]], page: { next_cursor: null } }, [slots[0]], null));
+  // The live slot list carries the presentation note (1.4.0) and the hidden flag (m49); both are kept, and checked.
+  const rich = readSlotPage(role.id, { data: [{ ...slots[0], presentation_note: 'Note', hidden: true }, { ...slots[1], presentation_note: null }], page: { next_cursor: null } }, [], null);
+  assert.deepEqual(rich.slots.map(slot => [slot.presentation_note, slot.hidden]), [['Note', true], [null, undefined]]);
+  for (const extra of [{ presentation_note: 3 }, { hidden: 'yes' }, { surprise: true }]) {
+    assert.throws(() => readSlotPage(role.id, { data: [{ ...slots[0], ...extra }], page: { next_cursor: null } }, [], null));
+  }
 });
 
 test('retries retain the frozen payload, revision and key; changed intent gets a new key', () => {

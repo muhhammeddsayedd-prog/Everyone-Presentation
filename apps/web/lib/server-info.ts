@@ -24,6 +24,10 @@ export const REQUIRED_MIGRATIONS = [
   '20261209100000',
   // Package J: background auto frames (one frame-auto.v1 job per tape, auto_picked frames).
   '20261209110000',
+  // Cycle 15: m70 guest copies (1.4.5+ guest presentations carry masked copies; review links work again).
+  '20261210100000',
+  // Cycle 15: m71 template 1.4.7 (position labels in the Final lane only, short smaller names).
+  '20261210110000',
   // Cycle 15 (WP3): faster Cast Library search, same results (stored fact text, keys joined once).
   '20261212100000',
   '20261212110000',

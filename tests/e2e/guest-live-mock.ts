@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { livePresentationDto } from '../../packages/domain/src/guest';
 import type { LivePresentation } from '../../packages/domain/src/guest-types';
 import type { Availability, GuestPerson, PersonComment } from '../../packages/domain/src/person-feedback';
 
@@ -36,7 +37,9 @@ export async function routeGuest(page: Page, state: GuestMock) {
       if (/^\s*production\s*$/iu.test(body.display_name)) return route.fulfill({ status: 422, json: { error: { code: 'GUEST_NAME_RESERVED', message: 'Choose another name: this one belongs to the Everyone team.' } } });
       state.displayName = body.display_name; return ok(access());
     }
-    if (path === '/api/v1/review/live') return ok(state.live);
+    // The payload goes through the real guest parser first, as the server does: a fixture that drifts from the
+    // service contract fails here instead of hiding a 503 (cycle 15, m70).
+    if (path === '/api/v1/review/live') return ok(state.live ? livePresentationDto(state.live) : null);
     const feedback = /^\/api\/v1\/review\/snapshots\/([^/]+)\/people-feedback$/u.exec(path);
     if (feedback) return ok({ snapshot_id: feedback[1], comments: state.comments, people: people(), page: { next_cursor: null } });
     const action = /^\/api\/v1\/review\/snapshots\/([^/]+)\/people\/([^/]+)\/(reaction|comments|availability)$/u.exec(path);

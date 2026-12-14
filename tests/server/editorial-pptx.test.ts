@@ -206,3 +206,41 @@ test('a second PowerPoint build of the same version for the same user reuses the
   const other = await versionPptx({ principal_id: 'someone-else' } as unknown as Actor, version.id, counted, 'https://studio.example.invalid');
   assert.notEqual(other.bytes, first.bytes, 'another user is never served from the first user build');
 });
+
+/** A nine-person slot (two rows) in one lane, as a ready version and its editable PowerPoint slide XML. */
+async function slotPptx(template: 'fixedGridTemplate' | 'finalLabelsTemplate', output: 'shortlist' | 'selection' | 'final') {
+  const fixtures = await import('../fixtures/reference-review.ts'); const { referenceSnapshot } = await import('../fixtures/reference-snapshot.ts');
+  const people = Array.from({ length: 9 }, (_, n) => ({ position: (n === 0 ? 'main' : n === 8 ? 'backup' : 'option') as 'main' | 'option' | 'backup', portrait: 'frame' as const, name: `Given${'ABCDEFGHI'[n]} Middle Family${'ABCDEFGHI'[n]}` }));
+  const review = fixtures.referenceReview([{ name: 'Lead', slots: [people] }], { template: fixtures[template], logo: true, output });
+  for (const slide of review.presentation!.slides) if (slide.portrait) slide.portrait = { ...slide.portrait, framing: 'manual', zoom: 1000 };
+  const { snapshot, images } = referenceSnapshot(review, 2); const version = { ...presentationVersionFixture(snapshot), status: 'ready' as const };
+  const mimes = new Map(snapshot.asset_inventory.map(asset => [asset.asset_id, asset.mime_type]));
+  const built = await versionPptx(actor, version.id, service(version, images, mimes), 'https://studio.example.invalid');
+  const files = unzipSync(built.bytes); const slides = Object.keys(files).filter(name => /^ppt\/slides\/slide\d+\.xml$/u.test(name));
+  return { built, slides, xml: slides.map(name => strFromU8(files[name])).join('') };
+}
+const runText = (xml: string, text: string) => new RegExp(`<a:rPr[^>]*sz="([0-9]+)"[^>]*>(?:(?!</a:r>).)*<a:t>${text}</a:t>`, 'su').exec(xml)?.[1] ?? null;
+
+test('editable PowerPoint for template 1.4.6: every person labelled with their position, full names at 12 pt on two rows', async () => {
+  for (const output of ['shortlist', 'final'] as const) {
+    const { built, slides, xml } = await slotPptx('fixedGridTemplate', output);
+    assert.equal(built.template_version, '1.4.6'); assert.equal(slides.length, 3, 'cover, one slot page with nine people, closing');
+    assert.ok(xml.includes('<a:t>Main</a:t>') && xml.includes('<a:t>Option</a:t>') && xml.includes('<a:t>Backup</a:t>'), `1.4.6 labels every lane (${output})`);
+    for (const n of 'ABCDEFGHI') { assert.ok(xml.includes(`descr="Given${n} Middle Family${n}, presentation picture"`)); assert.ok(xml.includes(`<a:t>Given${n} Middle Family${n}</a:t>`), `full name ${n}`); }
+    assert.equal(runText(xml, 'GivenA Middle FamilyA'), '1200');
+  }
+});
+
+test('editable PowerPoint for template 1.4.7: labels only in Final, short names at 10.5 pt on two rows, full names in the picture description', async () => {
+  for (const output of ['shortlist', 'selection', 'final'] as const) {
+    const { built, slides, xml } = await slotPptx('finalLabelsTemplate', output);
+    assert.equal(built.template_version, '1.4.7'); assert.equal(slides.length, 3, 'cover, one slot page with nine people, closing');
+    const labels = (xml.match(/<a:t>(?:Main|Option|Backup)<\/a:t>/gu) ?? []).length;
+    assert.equal(labels, output === 'final' ? 9 : 0, `labels in ${output}`);
+    for (const n of 'ABCDEFGHI') {
+      assert.ok(xml.includes(`descr="Given${n} Middle Family${n}, presentation picture"`), `full name kept in the description (${n})`);
+      assert.ok(xml.includes(`<a:t>Given${n} Family${n}</a:t>`), `short name ${n}`); assert.ok(!xml.includes(`<a:t>Given${n} Middle Family${n}</a:t>`));
+    }
+    assert.equal(runText(xml, 'GivenA FamilyA'), '1050');
+  }
+});

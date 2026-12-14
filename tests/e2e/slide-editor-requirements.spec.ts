@@ -47,7 +47,9 @@ test('requirements are edited from the picker with dropdowns and chips, and the 
   await expect(person(picker, 0)).toBeVisible();
   await picker.getByRole('button', { name: 'Set requirements' }).click();
   const sheet = page.getByRole('dialog', { name: /Role · Kids/ });
-  await expect(sheet.getByRole('heading', { name: 'Who fits this role' })).toBeVisible();
+  // c15 role sheet: a brief card over three tabs; Who fits opens first.
+  await expect(sheet.getByRole('tab', { name: /^Who fits/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(sheet.getByRole('region', { name: 'Who fits this role' })).toBeVisible();
   await page.screenshot({ path: 'test-results/c13-role-sheet.png' });
   // No free-text requirement boxes for who fits: gender is chips, age is a number range.
   await sheet.getByRole('group', { name: 'Gender' }).getByRole('button', { name: 'Female' }).click();
@@ -73,4 +75,43 @@ test('the Library tab asks the server for people who fit the role', async ({ pag
   await expect(person(picker, 2)).toBeVisible(); await expect(person(picker, 0)).toHaveCount(0);
   await expect(picker.getByRole('button', { name: 'Show everyone (2 hidden)' })).toBeVisible();
   expect(searches.some(url => url.includes(`role_id=${R2}`))).toBe(true);
+});
+
+// c15 role sheet (owner 2026-12-10, "Brief card + tabs"): one count control, one-tap answers when the brief gives no
+// count, a live fit count and three keyboard tabs. Synthetic role wording only.
+test('the role brief card answers How many in one tap, counts who fits and keeps its tabs keyboard-friendly', async ({ page }) => {
+  const model = await studio(page, { roles: { [R2]: { name: 'Mother of the Groom', category: 'Main', headcount: null,
+    clarifications: [{ field_path: 'headcount', reason: 'Headcount is not known. The single slot is provisional.', resolved: false, source: null }],
+    requirements: { age_range: '30-40', appearance_performance: 'GCC lookalike' } } } });
+  await page.goto(cast); await openSlot(page, /Kid/);
+  await page.getByRole('button', { name: 'Add person to Kid 1' }).click();
+  await page.getByRole('dialog', { name: 'Add person to Kid 1' }).getByRole('button', { name: /^(Set|Edit) requirements$/ }).click();
+  const sheet = page.getByRole('dialog', { name: /Role · Mother of the Groom/ });
+  const card = sheet.getByRole('article', { name: 'Mother of the Groom requirements' });
+  // The count is said once ("Not stated"), with four one-tap answers; no stepper until a count exists.
+  await expect(card.getByText('Not stated', { exact: true })).toHaveCount(1);
+  await expect(card.getByLabel('Required people', { exact: true })).toHaveCount(0);
+  await expect(card.getByText(/Count not (stated|provided)/)).toHaveCount(0);
+  await card.getByRole('group', { name: 'Required people for Mother of the Groom' }).getByRole('button', { name: '3 people' }).click();
+  await expect.poll(() => model.writes.find(write => write.path.endsWith('/slots/resize'))?.body).toMatchObject({ desired_count: 3, retire_slot_ids: [] });
+  await expect(card.getByLabel('Required people', { exact: true })).toHaveValue('3');
+  await expect(card.getByRole('group', { name: /^Required people for/ })).toHaveCount(0);
+  // The brief's age is a one-tap suggestion; once used and saved, the card counts who fits and shows their faces.
+  await expect(card.getByRole('button', { name: 'Everyone fits' })).toBeVisible();
+  await card.getByRole('button', { name: 'Use Age 30–40 from the brief' }).click();
+  await expect(card.getByRole('button', { name: '3 fit' })).toBeVisible();
+  await expect(card.locator('.re-face')).toHaveCount(3);
+  // Tabs: arrows move between them, and the choice is remembered when the sheet opens again.
+  const fits = card.getByRole('tab', { name: /^Who fits/ });
+  await fits.focus(); await page.keyboard.press('ArrowRight');
+  await expect(card.getByRole('tab', { name: /^On the slides/ })).toBeFocused();
+  await expect(card.getByLabel('Appearance and performance', { exact: true })).toHaveValue('GCC lookalike');
+  await page.keyboard.press('End');
+  await expect(card.getByRole('tab', { name: /^Slots/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(card.getByLabel('Label for Kid 1', { exact: true })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Add person to Kid 1' }).click();
+  await page.getByRole('dialog', { name: 'Add person to Kid 1' }).getByRole('button', { name: /^(Set|Edit) requirements$/ }).click();
+  await expect(page.getByRole('dialog', { name: /Role · / }).getByRole('tab', { name: /^Slots/ })).toHaveAttribute('aria-selected', 'true');
+  expect(model.errors).toEqual([]);
 });

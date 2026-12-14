@@ -33,7 +33,7 @@ import { useWorkspaceSheets } from './sheets/WorkspaceSheets';
 import { DRAG_TYPE, type LayerContext, type RailDrop } from './SlideEditor';
 
 type Position = 'main' | 'option' | 'backup';
-export const CAST_SHORTCUTS = [{ keys: 'Enter', does: 'Open the selected person’s actions' }, { keys: 'M  ·  B', does: 'In Final: make the selected person Main or Backup' },
+export const CAST_SHORTCUTS = [{ keys: 'Enter', does: 'Open the selected person’s actions' }, { keys: 'Double-click', does: 'Frame & picture: move, zoom or replace the person’s picture' }, { keys: 'M  ·  B', does: 'In Final: make the selected person Main or Backup' },
   { keys: 'S', does: 'Star: one lane up (Selection → Shortlist → Final), again to take back' }, { keys: 'Alt ←  ·  Alt →', does: 'Move the person earlier / later on the slide' }, { keys: 'Delete', does: 'Take the person out of this presentation (asks first on the Shortlist)' }, { keys: 'Esc', does: 'Close the actions' }];
 const WORD: Record<Position, string> = { main: 'Main', option: 'Option', backup: 'Backup' };
 const encode = encodeURIComponent;
@@ -116,7 +116,7 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
   const chosen = people.find(target => target.slide.assignment_id === selected) ?? null;
   // "+" only on the slot's last page: earlier pages are full (eighteen people, twelve from 1.4.6) and continue there.
   const lastPage = layer.deck.pages.filter(item => slotOf(item) === slot.id).at(-1)?.key === page.key;
-  const plan = !targets.pending && lastPage ? nextCellPlan(people, stage, gridGeometryOf(layer.deck.template)) : null;
+  const plan = !targets.pending && lastPage ? nextCellPlan(people, stage, gridGeometryOf(layer.deck.template, layer.deck.review.output_type)) : null;
   const anchor: Rect | null = targets.pending ?? (plan ? plan.ghost ?? { x: plan.circle.x - 16, y: plan.circle.y - 16, w: 32, h: 32 } : null);
   const slotOrder = source.assignments.filter(item => item.slot_id === slot.id).sort((a, b) => a.sort_order - b.sort_order).map(item => item.id);
   function reorder(dragged: string, before: string) {
@@ -186,6 +186,8 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
       return <button key={target.source} type="button" className="se-hit se-card" style={box(target.card)} aria-label={`${label}. Open actions`} aria-pressed={selected === id}
         data-drop={dragOver === id || undefined} draggable={editable && Boolean(assignment)}
         onClick={() => { setSelected(selected === id ? null : id); setPicking(false); setMoving(null); setTool(null); setFraming(null); }} onKeyDown={event => keys(event, target)}
+        // Double-click goes straight to Frame & picture (owner 2026-12-10), the same as the toolbar's crop button.
+        onDoubleClick={() => { if (!id || !assignment || !editable || commands.busy) return; setSelected(id); setPicking(false); startFraming(target); }}
         onDragStart={(event: DragEvent) => { if (!assignment) return; event.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ assignmentId: assignment.id, slotId: slot.id })); event.dataTransfer.effectAllowed = 'move'; setSelected(null); }}
         onDragOver={(event: DragEvent) => { if (!event.dataTransfer.types.includes(DRAG_TYPE) || !id) return; event.preventDefault(); setDragOver(id); }}
         onDragLeave={() => setDragOver(null)}

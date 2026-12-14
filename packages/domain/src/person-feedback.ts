@@ -1,6 +1,6 @@
 /** Cycle 12: feedback anchored to people (Like / Dislike, threaded comments, availability) on live review links. */
 import { DomainError, type Page } from './types.ts';
-import { guestIdentifier, guestInteger, guestRecord, guestResponseInvalid, guestText, guestTimestamp } from './guest.ts';
+import { guestIdentifier, guestInteger, guestProjected, guestRecord, guestResponseInvalid, guestText, guestTimestamp } from './guest.ts';
 
 export type GuestReaction = 'like' | 'dislike';
 export type AvailabilityStatus = 'requested' | 'available' | 'not_available' | 'checking';
@@ -38,7 +38,7 @@ export interface AvailabilityAnswer { assignment_id: string; status: Exclude<Ava
 export interface ReviewLinkHold { held: boolean; row_version: number }
 
 function invalid(): never { throw new DomainError('VALIDATION_FAILED', 'Review data does not match the supported contract.', 400); }
-function projected<T>(action: () => T): T { try { return action(); } catch { return guestResponseInvalid(); } }
+const projected = <T>(response: string, action: () => T): T => guestProjected(response, action);
 const isKey = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{32}$/u.test(value);
 export function parsePersonKey(value: unknown): string { if (!isKey(value)) invalid(); return value; }
 const count = (value: unknown) => guestInteger(value, 0);
@@ -110,7 +110,7 @@ function staffAvailability(value: unknown): StaffAvailability {
   return { ...availabilityDto(rest), request_count: guestInteger(request_count, 1), answered_by: nullableText(answered_by, 200) };
 }
 export function guestPersonDto(value: unknown): GuestPerson {
-  return projected(() => {
+  return projected('guestPersonDto', () => {
     const row = guestRecord(value, ['person_key', 'my_reaction', 'likes', 'dislikes', 'comment_count', 'availability']);
     if (row.my_reaction !== null && row.my_reaction !== 'like' && row.my_reaction !== 'dislike') invalid();
     return { person_key: parsePersonKey(row.person_key), my_reaction: row.my_reaction as GuestReaction | null, likes: count(row.likes), dislikes: count(row.dislikes),
@@ -121,7 +121,7 @@ export function guestPeopleDto(value: unknown): GuestPerson[] {
   const people = list(value, 1000).map(guestPersonDto); if (new Set(people.map(person => person.person_key)).size !== people.length) guestResponseInvalid(); return people;
 }
 export function personCommentDto(value: unknown): PersonComment {
-  return projected(() => {
+  return projected('personCommentDto', () => {
     const row = guestRecord(value, ['id', 'person_key', 'snapshot_id', 'parent_comment_id', 'author_display_name', 'company', 'from_team', 'own', 'body', 'row_version', 'created_at', 'updated_at']);
     return { id: guestIdentifier(row.id), person_key: parsePersonKey(row.person_key), snapshot_id: guestIdentifier(row.snapshot_id), parent_comment_id: nullableId(row.parent_comment_id),
       author_display_name: guestText(row.author_display_name, 200, true), company: nullableText(row.company, 160), from_team: bool(row.from_team), own: bool(row.own),
@@ -129,17 +129,17 @@ export function personCommentDto(value: unknown): PersonComment {
   });
 }
 export function personFeedbackPageDto(value: unknown): PersonFeedbackPage {
-  return projected(() => {
+  return projected('personFeedbackPageDto', () => {
     const row = guestRecord(value, ['snapshot_id', 'comments', 'people', 'page']);
     const comments = list(row.comments, 200).map(personCommentDto); if (new Set(comments.map(item => item.id)).size !== comments.length) invalid();
     return { snapshot_id: guestIdentifier(row.snapshot_id), comments, people: guestPeopleDto(row.people), page: page(row.page) };
   });
 }
 export function availabilityResultDto(value: unknown): AvailabilityResult {
-  return projected(() => { const row = guestRecord(value, ['person_key', 'availability']); return { person_key: parsePersonKey(row.person_key), availability: availabilityDto(row.availability) }; });
+  return projected('availabilityResultDto', () => { const row = guestRecord(value, ['person_key', 'availability']); return { person_key: parsePersonKey(row.person_key), availability: availabilityDto(row.availability) }; });
 }
 export function staffPersonCommentDto(value: unknown): StaffPersonComment {
-  return projected(() => {
+  return projected('staffPersonCommentDto', () => {
     const row = guestRecord(value, ['id', 'assignment_id', 'snapshot_id', 'snapshot_kind', 'version_no', 'from_earlier_snapshot', 'parent_comment_id', 'author_display_name', 'company', 'from_team', 'own',
       'visibility', 'link_id', 'link_label', 'body', 'resolved', 'row_version', 'created_at', 'updated_at'],
       ['id', 'assignment_id', 'snapshot_id', 'parent_comment_id', 'author_display_name', 'from_team', 'own', 'visibility', 'link_id', 'body', 'resolved', 'row_version', 'created_at', 'updated_at']);
@@ -164,15 +164,15 @@ function staffPerson(value: unknown): StaffPerson {
     availability: row.availability === null ? null : staffAvailability(row.availability) };
 }
 export function staffPersonFeedbackDto(value: unknown): StaffPersonFeedback {
-  return projected(() => {
+  return projected('staffPersonFeedbackDto', () => {
     const row = guestRecord(value, ['series_id', 'latest_snapshot_id', 'comments', 'people', 'page']);
     const comments = list(row.comments, 200).map(staffPersonCommentDto); if (new Set(comments.map(item => item.id)).size !== comments.length) invalid();
     return { series_id: guestIdentifier(row.series_id), latest_snapshot_id: nullableId(row.latest_snapshot_id), comments, people: list(row.people, 2000).map(staffPerson), page: page(row.page) };
   });
 }
 export function staffPickResultDto(value: unknown): StaffPickSet {
-  return projected(() => { const row = guestRecord(value, ['assignment_id', 'value']); if (row.value !== null && row.value !== 'like' && row.value !== 'dislike') invalid(); return { assignment_id: guestIdentifier(row.assignment_id), value: row.value as GuestReaction | null }; });
+  return projected('staffPickResultDto', () => { const row = guestRecord(value, ['assignment_id', 'value']); if (row.value !== null && row.value !== 'like' && row.value !== 'dislike') invalid(); return { assignment_id: guestIdentifier(row.assignment_id), value: row.value as GuestReaction | null }; });
 }
 export function availabilityAnswerDto(value: unknown): { assignment_id: string; availability: StaffAvailability } {
-  return projected(() => { const row = guestRecord(value, ['assignment_id', 'availability']); return { assignment_id: guestIdentifier(row.assignment_id), availability: staffAvailability(row.availability) }; });
+  return projected('availabilityAnswerDto', () => { const row = guestRecord(value, ['assignment_id', 'availability']); return { assignment_id: guestIdentifier(row.assignment_id), availability: staffAvailability(row.availability) }; });
 }

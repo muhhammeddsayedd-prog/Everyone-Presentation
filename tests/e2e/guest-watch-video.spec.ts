@@ -11,7 +11,8 @@ const peopleList = (page: Page) => page.getByRole('list', { name: 'People on thi
 /** A shortlist where Synthetic Lina has no introduction video; playback grants and video bytes are counted. */
 async function open(page: Page) {
   const live = live145();
-  live.slides = live.slides.map(slide => slide.person_key === personKey(2) ? { ...slide, video_asset_id: null } : slide);
+  // No video means no video frames either (the guest contract refuses frames without their video); her pinned portrait still shows.
+  live.slides = live.slides.map(slide => slide.person_key === personKey(2) ? { ...slide, video_asset_id: null, frame_asset_ids: [] } : slide);
   const state = guestMock(live), grants: string[] = [], plays: string[] = [];
   state.before = async (route, path) => {
     const grant = /^\/api\/v1\/review\/versions\/([^/]+)\/media\/([^/]+)$/u.exec(path);

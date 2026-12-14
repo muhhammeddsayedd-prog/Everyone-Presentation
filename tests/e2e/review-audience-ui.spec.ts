@@ -72,8 +72,8 @@ test('a lane whose series has an internal audience offers no guest link and poin
   expect(model.errors).toEqual([]);
 });
 
-// The template offered for new series is 1.4.6 since package E (3e95e6fa, owner decision 2026-12-07); earlier saved defaults stay selectable.
-test('Settings saves the default review audience and offers template 1.4.6', async ({ page }) => {
+// The template offered for new series is 1.4.7 since cycle 15 (owner request 2026-12-10; 1.4.6 since package E); earlier saved defaults stay selectable.
+test('Settings saves the default review audience and offers template 1.4.7', async ({ page }) => {
   const patches: Record<string, unknown>[] = []; let saved: Record<string, unknown> = { template_version: '1.3.0', default_timezone: 'Africa/Cairo', default_review_expiry_days: 30, models: {}, row_version: 1, default_audience_preset_id: null };
   await page.route('**/api/**', async route => {
     const request = route.request(), path = new URL(request.url()).pathname;
@@ -86,17 +86,17 @@ test('Settings saves the default review audience and offers template 1.4.6', asy
   });
   await page.goto('/settings');
   await expect(page.getByLabel('Default review audience')).toHaveValue('');
-  await expect(page.getByText('The saved default is an earlier template. Choose Everyone Film Editorial 1.4.6 and save.')).toBeVisible();
-  await expect(page.getByLabel('Default presentation template').locator('option')).toHaveText(['Everyone Film Editorial 1.3.0 (earlier template)', 'Everyone Film Editorial 1.4.6']);
-  await page.getByLabel('Default presentation template').selectOption('1.4.6');
+  await expect(page.getByText('The saved default is an earlier template. Choose Everyone Film Editorial 1.4.7 and save.')).toBeVisible();
+  await expect(page.getByLabel('Default presentation template').locator('option')).toHaveText(['Everyone Film Editorial 1.3.0 (earlier template)', 'Everyone Film Editorial 1.4.7']);
+  await page.getByLabel('Default presentation template').selectOption('1.4.7');
   await page.getByLabel('Default review audience').selectOption(client.id);
   await page.getByRole('button', { name: 'Save defaults', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Studio defaults saved.' })).toBeVisible();
-  expect(patches).toEqual([{ row_version: 1, default_timezone: 'Africa/Cairo', template_version: '1.4.6', default_audience_preset_id: client.id }]);
+  expect(patches).toEqual([{ row_version: 1, default_timezone: 'Africa/Cairo', template_version: '1.4.7', default_audience_preset_id: client.id }]);
   await expect(page.getByLabel('Default review audience')).toHaveValue(client.id);
 });
 
-test('a saved 1.4.2 default stays selectable with the earlier-template warning; Settings offers 1.4.6 as the only new template', async ({ page }) => {
+test('a saved 1.4.2 default stays selectable with the earlier-template warning; Settings offers 1.4.7 as the only new template', async ({ page }) => {
   const patches: Record<string, unknown>[] = []; let saved: Record<string, unknown> = { template_version: '1.4.2', default_timezone: 'Africa/Cairo', default_review_expiry_days: 30, models: {}, row_version: 1, default_audience_preset_id: client.id };
   await page.route('**/api/**', async route => {
     const request = route.request(), path = new URL(request.url()).pathname;
@@ -110,13 +110,13 @@ test('a saved 1.4.2 default stays selectable with the earlier-template warning; 
   await page.goto('/settings');
   const select = page.getByLabel('Default presentation template');
   await expect(select).toHaveValue('1.4.2');
-  await expect(select.locator('option')).toHaveText(['Everyone Film Editorial 1.4.2', 'Everyone Film Editorial 1.4.6']);
-  await expect(page.getByText('The saved default is an earlier template. Choose Everyone Film Editorial 1.4.6 and save.')).toBeVisible();
-  await expect(page.getByText(/each person's name, age and height under their portrait/u)).toBeVisible();
-  await select.selectOption('1.4.6');
+  await expect(select.locator('option')).toHaveText(['Everyone Film Editorial 1.4.2', 'Everyone Film Editorial 1.4.7']);
+  await expect(page.getByText('The saved default is an earlier template. Choose Everyone Film Editorial 1.4.7 and save.')).toBeVisible();
+  await expect(page.getByText(/each person's first and last name and age under their portrait/u)).toBeVisible();
+  await select.selectOption('1.4.7');
   await page.getByRole('button', { name: 'Save defaults', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Studio defaults saved.' })).toBeVisible();
   // Only the template changes; the saved default audience is kept.
-  expect(patches).toEqual([{ row_version: 1, default_timezone: 'Africa/Cairo', template_version: '1.4.6' }]);
+  expect(patches).toEqual([{ row_version: 1, default_timezone: 'Africa/Cairo', template_version: '1.4.7' }]);
   await expect(page.getByText('The saved default is an earlier template.', { exact: false })).toHaveCount(0);
 });
