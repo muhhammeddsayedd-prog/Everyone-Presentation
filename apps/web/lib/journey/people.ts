@@ -2,6 +2,7 @@ import { contactSheet as drawSheet, fitImage, type EncodedImage } from './images
 import { invalid, LANE_NAME, listAll, parseLane, listUnpaged, mapLimit, optional, personName, type JourneyContext, type Lane, type NextAction } from './context';
 import { pictureFraming, readFraming, type FramingSource } from './picture';
 import { autoFramesActive, type AutoFramesResult } from '../../../../packages/domain/src/auto-frames';
+import { mainFrameOf } from '../../../../packages/domain/src/main-frame';
 
 interface Facts { name: string | null; age_or_range: string | null; stated_gender: string | null; city: string | null; languages: string[];
   height_measurements?: string | null; skills_experience?: string | null; classification?: string | null }
@@ -145,10 +146,13 @@ async function pictureOf(ctx: JourneyContext, candidateId: string, pool?: PoolRo
     const framed = pictureFraming(pool, framing);
     return { kind: pool.portrait_source, asset_id: pool.portrait_asset_id, crop: framed.crop, framing: framed.framing, framing_note: framed.framing_note };
   }
+  // m73: the 0:00 frame of the newest tape first, then the archive cover photo, then any frame.
+  const media = known ? known.media : await optional(listAll<Media>(ctx.call, 'get_candidate_media', { candidate_id: candidateId }, 10));
+  const zero = mainFrameOf(media);
+  if (zero) return { kind: 'frame', asset_id: zero };
   const photos = known ? known.photos : await optional(listUnpaged<Photo>(ctx.call, 'list_candidate_photos', { candidate_id: candidateId }, 20));
   const photo = photos?.find(row => row.cover) ?? photos?.[0];
   if (photo) return { kind: 'photo', asset_id: photo.thumb_asset_id || photo.asset_id };
-  const media = known ? known.media : await optional(listAll<Media>(ctx.call, 'get_candidate_media', { candidate_id: candidateId }, 10));
   const frame = media?.flatMap(row => row.available_frames)[0];
   return frame ? { kind: 'frame', asset_id: frame.asset_id } : null;
 }

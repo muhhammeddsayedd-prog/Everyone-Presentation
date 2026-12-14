@@ -31,6 +31,10 @@ export const REQUIRED_MIGRATIONS = [
   // Cycle 15 (WP3): faster Cast Library search, same results (stored fact text, keys joined once).
   '20261212100000',
   '20261212110000',
+  // m73 frame zero: the 0:00 frame of the newest tape is the main picture (library, defaults, default project rows).
+  '20261213100000',
+  // m76: the 0:00 frame is each tape's first chosen frame.
+  '20261214120000',
 ] as const;
 
 export interface ServerInfo {
