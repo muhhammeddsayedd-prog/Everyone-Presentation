@@ -118,7 +118,9 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
   const [openError, setOpenError] = useState('');
   const error = openError || listError;
   async function open(project: FolderItem) {
-    if (plannedPresentation(project.presentation_type)) { router.push(`/projects/${project.id}`); return; }
+    // Planned modules, and an external person's project with no workspace yet (whether they may start one depends on
+    // their role, which the overview reads), open the project overview instead of creating a workspace here.
+    if (plannedPresentation(project.presentation_type) || (guest && !project.casting_workspace_id)) { router.push(`/projects/${project.id}`); return; }
     setOpening(project.id); setOpenError('');
     try {
       const workspace = project.casting_workspace_id ? (await api<Workspace>(`/api/v1/workspaces/${project.casting_workspace_id}`)).data : (await api<Workspace>('/api/v1/workspaces', mutation('POST', { project_id: project.id, initial_output: 'selection' }))).data;
@@ -134,10 +136,11 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
   const all = [...visible, ...elsewhere];
   const selected = detailsOpen ? all.find(project => project.id === selectedId) ?? visible[0] ?? null : null;
   const canCreate = actor.capabilities?.includes('workspaces.write') ?? true;
+  const guest = actor.kind === 'external';
   const canCreateProject = actor.capabilities?.includes('projects.read') === true && actor.capabilities.includes('projects.write');
   const counts: Record<Filter, number> = { all: merged.length, started: merged.filter(project => project.casting_workspace_id).length, not_started: merged.filter(project => !project.casting_workspace_id).length };
   const visit = (project: FolderItem) => router.push(`/projects/${encodeURIComponent(project.id)}`);
-  const blocked = (project: FolderItem) => opening !== null || (!plannedPresentation(project.presentation_type) && !project.casting_workspace_id && !canCreate);
+  const blocked = (project: FolderItem) => opening !== null || (!plannedPresentation(project.presentation_type) && !guest && !project.casting_workspace_id && !canCreate);
   const lastWorkspace = recent[0];
   const lastProject = lastWorkspace ? merged.find(project => project.id === lastWorkspace.projectId) : undefined;
   // The last opened project's folder is green unless the team chose a colour for it.
@@ -329,7 +332,7 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
         ...(item.casting_workspace_id ? [{ key: 'open', icon: 'board' as const, label: 'Resume casting', onSelect: () => void open(item), disabled: blocked(item) ? 'Opening is not available now' : false as const }] : []),
         { key: 'details', icon: 'info', label: 'Show details', onSelect: () => { setSelectedId(item.id); setDetailsOpen(true); } },
         { key: 'share', icon: 'share', label: 'Share latest presentation', onSelect: () => ready && setDialog({ kind: 'share', seriesId: ready.id }), disabled: ready ? false : 'No ready presentation yet' },
-        { key: 'invite', icon: 'user-plus', label: 'Invite people', onSelect: () => setDialog({ kind: 'members', item }) },
+        { key: 'invite', icon: guest ? 'people' : 'user-plus', label: guest ? 'People with access' : 'Invite people', onSelect: () => setDialog({ kind: 'members', item }) },
         { key: 'color', icon: 'image', label: 'Folder colour', onSelect: color(null), disabled: item.folder.archived ? 'Restore it first' : editWhy, split: true },
         { key: 'pin', icon: 'pin', label: item.folder.pinned ? 'Unpin' : 'Pin to the top', pressed: item.folder.pinned, disabled: item.folder.archived ? 'Restore it first' : editWhy,
           onSelect: () => void save(item, { pinned: !item.folder.pinned }, { message: item.folder.pinned ? `${item.name} unpinned.` : `${item.name} pinned to the top.`, undo: { pinned: item.folder.pinned } }) },
@@ -369,7 +372,7 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
         { key: 'open-group', icon: 'arrow', label: 'Open group', onSelect: () => router.push(`/projects?group=${encodeURIComponent(group.id)}`), disabled: group.archived ? 'Restore it first' : false },
         { key: 'rename', icon: 'edit', label: 'Rename group…', onSelect: () => setDialog({ kind: 'rename-group', group }), disabled: writeWhy || (group.archived ? 'Restore it first' : false) },
         // m69g: access on the folder flows down to every workspace in it; central SQL decides who may invite.
-        { key: 'invite-folder', icon: 'user-plus', label: 'Invite people…', onSelect: () => setDialog({ kind: 'folder-access', group }), disabled: group.archived ? 'Restore it first' : false },
+        { key: 'invite-folder', icon: guest ? 'people' : 'user-plus', label: guest ? 'People with access…' : 'Invite people…', onSelect: () => setDialog({ kind: 'folder-access', group }), disabled: group.archived ? 'Restore it first' : false },
         { key: 'color', icon: 'image', label: 'Group colour', onSelect: color(null), disabled: writeWhy || (group.archived ? 'Restore it first' : false), split: true },
         { key: 'earlier', icon: 'chevron-left', label: 'Move earlier', onSelect: () => { const n = shownGroups[index - 1]; if (n) void saveGroup(group, { before_id: n.id }, `${group.name} moved.`); }, disabled: writeWhy || (index <= 0 || group.archived ? 'Already first' : false) },
         { key: 'later', icon: 'chevron-right', label: 'Move later', onSelect: () => { const n = shownGroups[index + 1]; if (n) void saveGroup(group, { after_id: n.id }, `${group.name} moved.`); }, disabled: writeWhy || (index === shownGroups.length - 1 || group.archived ? 'Already last' : false) },
@@ -429,7 +432,7 @@ export function ProjectList({ actor, onDirtyChange }: { actor: Actor; onDirtyCha
       </Link>}
       <nav className="jump-to" aria-label="Jump to">
         <p className="jump-to-title" aria-hidden="true">Jump to</p>
-        <Link className="quick-action" href="/library"><span className="quick-action-icon"><Icon name="library" /></span><span><strong>Library</strong><span>Cast and other reusable material</span></span></Link>
+        {!guest && <Link className="quick-action" href="/library"><span className="quick-action-icon"><Icon name="library" /></span><span><strong>Library</strong><span>Cast and other reusable material</span></span></Link>}
         <Link className="quick-action" href="/presentations"><span className="quick-action-icon"><Icon name="slides" /></span><span><strong>Presentations</strong><span>Saved versions and review links</span></span></Link>
       </nav>
     </div>

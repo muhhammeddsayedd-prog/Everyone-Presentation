@@ -203,7 +203,7 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
     const mode = LANE_TITLE[lane]; const done = () => close();
     switch (entry.kind) {
       case 'people': return <SideSheet place={place} mode={mode} icon="people" title="People in this project" description="Upload, choose from the Cast Library or add someone manually. Placing people happens on the slides." onClose={done}>
-        <WorkspaceCandidatesView workspaceId={workspaceId} projectId={project.id} actor={actor} storageOrigin={storageOrigin} onDirtyChange={() => undefined} onWorkspaceChanged={workspaceChanged} onOpenProfile={openProfile} />
+        <WorkspaceCandidatesView workspaceId={workspaceId} projectId={project.id} actor={actor} storageOrigin={storageOrigin} onDirtyChange={() => undefined} onWorkspaceChanged={workspaceChanged} onOpenProfile={openProfile} canWrite={canWrite} />
       </SideSheet>;
       case 'brief': return <SideSheet place={place} mode={mode} icon="file" title="Brief & sources" description="The brief, source documents, general instructions, roles and scenes. Changes show on the slides." onClose={done}>
         <SpecsView workspaceId={workspaceId} projectId={project.id} canWrite={canWrite} uploadPurposes={actor.upload_purposes ?? []} storageOrigin={storageOrigin} onDirtyChange={setBriefDirty} onWorkspaceChanged={workspaceChanged} inSheet />
@@ -231,14 +231,14 @@ function WorkspaceEditorBody({ lane, base, project, workspace, actor, storageOri
     <SlideEditor modeLabel={LANE_TITLE[lane]} heading={project.name} drop={drop} hint={hint} shortcuts={CAST_SHORTCUTS} center={lanes} tools={barMenus}
       badge={page => { const comments = current ? pageComments(current, page) : 0; return comments ? `${comments} comment${comments === 1 ? '' : 's'}` : page.kind === 'pending' ? 'Open' : undefined; }}
       aside={({ page, pages, goTo, collapsed, toggle }) => <CastSide
-        place={tabs => <PeopleTray page={page} pages={pages} goTo={goTo} context={context} onPeople={() => openSheet('people')} collapsed={collapsed} onToggle={toggle} tabs={tabs} />}
+        place={tabs => <PeopleTray page={page} pages={pages} goTo={goTo} context={context} library={actor.kind !== 'external'} onPeople={() => openSheet('people')} collapsed={collapsed} onToggle={toggle} tabs={tabs} />}
         cast={tabs => <ProjectCastPanel workspaceId={workspaceId} lane={lane} project={project} actor={actor} canWrite={canWrite} pages={pages} currentKey={page?.key ?? null} goTo={goTo}
           collapsed={collapsed} onToggle={toggle} tabs={tabs} onProfile={openProfile} onPeople={() => openSheet('people')} />} />}
       railFooter={canWrite ? (collapsed: boolean) => <div className="se-rail-actions" data-collapsed={collapsed || undefined}>
         <button type="button" className="se-rail-action" aria-label={collapsed ? 'Add a role' : undefined} title="Add a role" onClick={() => setAddingRole(true)}><Icon name="plus" />{!collapsed && 'Role'}</button></div> : undefined}
       layer={layer => <>
         {layer.page.kind === 'cover' && <CoverLayer key={`c:${lane}`} layer={layer} workspaceId={workspaceId} project={project} logos={logos} placed={{ agency: Boolean(workspace.agency_logo_asset_id), client: Boolean(workspace.logo_asset_id) }} onProjectSaved={onProjectSaved} />}
-        <CastLayer key={`${lane}:${slotOf(layer.page) ?? layer.page.key}`} layer={layer} context={context} onProfile={openProfile} onPeople={() => openSheet('people')} tools={tools} />
+        <CastLayer key={`${lane}:${slotOf(layer.page) ?? layer.page.key}`} layer={layer} context={context} library={actor.kind !== 'external'} onProfile={openProfile} onPeople={() => openSheet('people')} tools={tools} />
         <PresentationLayer key={`p:${lane}:${layer.page.key}`} layer={layer} workspaceId={workspaceId} />
         <SpecsLayer key={`s:${lane}:${layer.page.key}`} layer={layer} workspaceId={workspaceId} onDetails={openRole} band={false} />
         <StartLayer layer={layer} onAddRole={() => setAddingRole(true)} onBrief={() => openSheet('brief')} onPeople={() => openSheet('people')} onRole={openRole} />

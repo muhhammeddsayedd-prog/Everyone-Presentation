@@ -92,7 +92,9 @@ export function useCastDrop(context: CastingContext, fit: FitState): RailDrop {
 
 /** The people on a slot slide as cards with their actions, plus an edit-only "+" card. Which actions a card offers
  * follows the lane: the star moves people one lane up (Selection → Shortlist → Final); Shortlist and Final take people out of themselves. */
-export function CastLayer({ layer, context, onProfile, onPeople, tools }: { layer: LayerContext; context: CastingContext; onProfile: (candidateId: string) => void; onPeople: () => void; tools?: (target: PersonTarget, assignment: Assignment) => CardTool[] }) {
+/** `library` = false for people outside the company: they choose only from people already in the project (the Cast
+ * Library is team-only), so the "+" picker has no Cast Library tab and the copy does not send them there. */
+export function CastLayer({ layer, context, library = true, onProfile, onPeople, tools }: { layer: LayerContext; context: CastingContext; library?: boolean; onProfile: (candidateId: string) => void; onPeople: () => void; tools?: (target: PersonTarget, assignment: Assignment) => CardTool[] }) {
   const draft = useWorkspaceDraft()!; const commands = useCommands(); const confirm = useConfirm(); const fit = useFit();
   const source = draft.source!; const { page, targets, stage } = layer;
   const [selected, setSelected] = useState<string | null>(null); const [picking, setPicking] = useState(false); const [moving, setMoving] = useState<string | null>(null);
@@ -206,7 +208,7 @@ export function CastLayer({ layer, context, onProfile, onPeople, tools }: { laye
       {openTool.render(() => setTool(null))}
     </Popover>}
     {picking && anchor && <Popover anchor={anchor} bounds={stage} label={`Add person to ${slot.label}`} onClose={() => setPicking(false)} width={420} className="se-popover-fill">
-      <PeoplePicker context={context} roleId={slot.role_id} slotId={slot.id} slotLabel={slot.label} pages={layer.deck.pages} onDone={adding => { if (adding) setAwaiting(people.length); setPicking(false); }} onPeople={onPeople} />
+      <PeoplePicker context={context} library={library} roleId={slot.role_id} slotId={slot.id} slotLabel={slot.label} pages={layer.deck.pages} onDone={adding => { if (adding) setAwaiting(people.length); setPicking(false); }} onPeople={onPeople} />
     </Popover>}
     {chosen && framable && framedPicture && chosen.photo && <FrameMode key={`${framable.id}:${framedPicture.asset_id}`} photo={chosen.photo} stage={stage} pool={framable} picture={framedPicture} name={name(chosen)}
       onDone={() => setFraming(null)} onReplace={() => requestReplace(framing!, true)} />}
@@ -265,7 +267,7 @@ function MovePicker({ deck, assignment, name, fromLabel, fromRole, context, onDo
 
 /** The people picker of the "+" card: people already in the project, or anyone in the Cast Library (added to the project
  * as they are placed). Uploads and project details open the People sheet. */
-function PeoplePicker({ context, roleId, slotId, slotLabel, pages, onDone, onPeople }: { context: CastingContext; roleId: string; slotId: string; slotLabel: string; pages: readonly StagePage[]; onDone: (adding?: boolean) => void; onPeople: () => void }) {
+function PeoplePicker({ context, library, roleId, slotId, slotLabel, pages, onDone, onPeople }: { context: CastingContext; library: boolean; roleId: string; slotId: string; slotLabel: string; pages: readonly StagePage[]; onDone: (adding?: boolean) => void; onPeople: () => void }) {
   const draft = useWorkspaceDraft()!; const commands = useCommands(); const confirm = useConfirm(); const fit = useFit(); const source = draft.source!;
   const lane = context.output;
   // In Final, Option means "let the slot decide": Main when it has none, else Backup.
@@ -304,7 +306,7 @@ function PeoplePicker({ context, roleId, slotId, slotLabel, pages, onDone, onPeo
   return <div className="se-pop-body se-picker"><h3>Add to {slotLabel}</h3>
     <div className="se-picker-top">
       <div className="segmented" role="tablist" aria-label="Where to find people"><button type="button" role="tab" aria-selected={tab === 'project'} aria-pressed={tab === 'project'} onClick={() => setTab('project')}>In project <span className="segment-count">{filtered ? shown.length : source.pool.length}</span></button>
-        <button type="button" role="tab" aria-selected={tab === 'library'} aria-pressed={tab === 'library'} onClick={() => setTab('library')}>Cast Library</button></div>
+        {library && <button type="button" role="tab" aria-selected={tab === 'library'} aria-pressed={tab === 'library'} onClick={() => setTab('library')}>Cast Library</button>}</div>
       <button type="button" className="icon-button se-picker-icon" aria-expanded={searchOpen} data-active={(!searchOpen && searching) || undefined}
         aria-label={searchOpen ? 'Close search' : searching ? `Search: “${query.trim()}” (open to change)` : 'Search'} title={searchOpen ? 'Close search' : searching ? `Search: “${query.trim()}”` : 'Search'}
         onClick={() => searchOpen ? closeSearch(true) : setSearchOpen(true)}><Icon name={searchOpen ? 'close' : 'search'} />{!searchOpen && searching && <span className="se-picker-dot" aria-hidden="true" />}</button>
@@ -336,9 +338,9 @@ function PeoplePicker({ context, roleId, slotId, slotLabel, pages, onDone, onPeo
         <PickerName candidateId={item.candidate_id} name={profile?.facts.name ?? null} castingId={profile?.facts.casting_id ?? null} detail={view.fits === false ? view.reason : personDetails(profile?.facts) || ' '}
           extra={where ? <span className="se-presence" data-here={here || undefined}>{where}</span> : null} />
         <FitBadge view={view} /><span className="se-add">{here ? 'Added' : 'Add'}</span></button></li>; })}
-      {!checking && !pool.length && <li className="small muted se-picker-empty">{hidden.length ? `Nobody in the project fits ${role?.name ?? 'this role'} yet. Search the Cast Library, or show everyone.` : source.pool.length ? 'Everyone in the project is already on this slide, or no name matches.' : 'Nobody is in the project yet. Search the Cast Library or upload.'}</li>}</ul>
+      {!checking && !pool.length && <li className="small muted se-picker-empty">{hidden.length ? `Nobody in the project fits ${role?.name ?? 'this role'} yet. ${library ? 'Search the Cast Library, or show everyone.' : 'Show everyone, or upload more people.'}` : source.pool.length ? 'Everyone in the project is already on this slide, or no name matches.' : library ? 'Nobody is in the project yet. Search the Cast Library or upload.' : 'Nobody is in the project yet. Upload people or add them manually.'}</li>}</ul>
       {filtered && hidden.length > 0 && <HiddenToggle hidden={hidden.length} showAll={showAll} onToggle={() => setShowAll(!showAll)} />}</>
-      : <LibraryResults query={query} context={context} role={role} slotId={slotId} slotLabel={slotLabel} position={position} presence={presence} onDone={onDone} />}</CastSearchTerm>
+      : library && <LibraryResults query={query} context={context} role={role} slotId={slotId} slotLabel={slotLabel} position={position} presence={presence} onDone={onDone} />}</CastSearchTerm>
     </div>
   </div>;
 }
@@ -431,7 +433,7 @@ function LibraryResults({ query, context, role, slotId, slotLabel, position, pre
  * "Add here" places them on the current slot as Option; any card can also be dragged onto the slide or onto a slide in
  * the strip. Collapsing it gives the slide the whole height. */
 /** `tabs` (package N extension point): drawn in place of the "People" title while open, to switch to the project cast panel. */
-export function PeopleTray({ page, pages = [], goTo, context, onPeople, collapsed, onToggle, tabs }: { page: StagePage | null; pages?: readonly StagePage[]; goTo?: (key: string) => void; context: CastingContext; onPeople: () => void; collapsed: boolean; onToggle: () => void; tabs?: ReactNode }) {
+export function PeopleTray({ page, pages = [], goTo, context, library = true, onPeople, collapsed, onToggle, tabs }: { page: StagePage | null; pages?: readonly StagePage[]; goTo?: (key: string) => void; context: CastingContext; library?: boolean; onPeople: () => void; collapsed: boolean; onToggle: () => void; tabs?: ReactNode }) {
   const draft = useWorkspaceDraft()!; const commands = useCommands(); const confirm = useConfirm(); const fit = useFit(); const source = draft.source!;
   const open = !collapsed; const [everyone, setEveryone] = useState(false); const [showAll, setShowAll] = useState(false);
   // Off a slot slide (cover, closing, scene divider) "Add to…" lists the deck's slots instead of a dead button.
@@ -490,10 +492,10 @@ export function PeopleTray({ page, pages = [], goTo, context, onPeople, collapse
             <span className="se-person"><b>{target.slot.label || target.role?.name || 'Slot'}</b><span className="small muted">{here ? 'Already here' : people ? `${people} ${people === 1 ? 'person' : 'people'}` : 'Open'}</span></span>
             <FitBadge view={slotView} /></button></li>; })}</ul>}
       </li>; })}
-      {!people.length && <li className="se-tray-empty small muted">{hidden.length ? `Nobody here fits ${role?.name ?? 'this role'}. Add people who fit from the Cast Library, or show everyone.` : everyone ? 'Everyone in the project is on this slide.' : 'Everyone in the project is on a slide. Upload or add more from the Cast Library.'}</li>}</ul>}
+      {!people.length && <li className="se-tray-empty small muted">{hidden.length ? `Nobody here fits ${role?.name ?? 'this role'}. ${library ? 'Add people who fit from the Cast Library, or show everyone.' : 'Show everyone, or upload people who fit.'}` : everyone ? 'Everyone in the project is on this slide.' : library ? 'Everyone in the project is on a slide. Upload or add more from the Cast Library.' : 'Everyone in the project is on a slide. Upload or add more people.'}</li>}</ul>}
     {open && <footer className="se-tray-foot">
       {slot && <button type="button" className="se-rail-action" onClick={() => fit.openRequirements(slot.role_id)}><Icon name="edit" />Requirements</button>}
-      <button type="button" className="se-rail-action" onClick={onPeople}><Icon name="upload" />Upload or add from Library</button></footer>}
+      <button type="button" className="se-rail-action" onClick={onPeople}><Icon name="upload" />{library ? 'Upload or add from Library' : 'Upload or add people'}</button></footer>}
   </section>;
 }
 

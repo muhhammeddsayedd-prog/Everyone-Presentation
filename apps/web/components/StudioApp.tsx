@@ -128,7 +128,7 @@ function StudioShell() {
     {actor && <AutoFramesWatcher />}
     <a className="skip-link" href="#main-content">Skip to content</a>
     <AppFrame layout={isWorkspace && actor ? 'workspace' : 'page'} setSlot={setTopSlot} setStepSlot={setStepSlot}
-      top={<TopBar pathname={pathname} go={go} nav={actor ? <IconRail pathname={pathname} guest={actor.kind === 'external'} /> : null} recent={actor ? recent : []} help={actor ? <HelpMenu recent={recent} /> : null}
+      top={<TopBar pathname={pathname} go={go} nav={actor ? <IconRail pathname={pathname} guest={actor.kind === 'external'} /> : null} recent={actor ? recent : []} help={actor ? <HelpMenu recent={recent} guest={actor.kind === 'external'} /> : null}
         session={actor ? { name: shown, email: actor.email ?? null, photoUrl: actor.photo_url ?? null, guest: actor.kind === 'external', initials: initials(shown), signOutLabel: central ? 'Sign out' : 'Sign out of development session', onSignOut: signOut } : null} />}>
       <main ref={mainRef} id="main-content" className="main-content" data-scope={scopeLabel} tabIndex={-1}>{loading || signingOut ? <Loading label="Opening Presentation Studio…" /> : error ? <ErrorNotice message={error} retry={() => setRefresh(value => value + 1)} /> : !actor ? (central ? null : <SessionGate actors={session?.actors ?? []} onSignedIn={setSession} />) : <Route pathname={pathname} segments={segments} isWorkspace={isWorkspace} central={central} actor={actor} storageOrigin={session?.storage_origin} onDirtyChange={dirtyChanged} onProfileChanged={() => setRefresh(value => value + 1)} />}</main>
     </AppFrame>

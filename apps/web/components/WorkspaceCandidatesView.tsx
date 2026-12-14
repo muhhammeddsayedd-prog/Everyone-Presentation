@@ -34,24 +34,29 @@ import { draftKey } from './workspace/draft-review';
 import { Drawer } from './ui/Overlay';
 import { useUnsavedChanges, useUnsavedEditor } from './ui/UnsavedChanges';
 import { CastLibraryFacets } from './library/CastLibraryFacets';
+import { useProjectCanWrite } from './members/project-access';
 
 type Tab='project'|'library';
 type Props={workspaceId:string;projectId:string;actor:Actor;storageOrigin?:string;onDirtyChange:(dirty:boolean)=>void;onWorkspaceChanged:()=>void;
   /** Opens a person's profile in a stacked side sheet (the slide editor's Profile sheet). */
-  onOpenProfile?:(candidateId:string)=>void};
+  onOpenProfile?:(candidateId:string)=>void;
+  /** Edit rights decided by the caller (the workspace's role-aware rule); read here from the person's role when absent. */
+  canWrite?:boolean};
 /** The page was opened straight into the Library (`?mode=library`, or from a role or scene). */
 function opensLibrary():boolean{
   if(typeof window==='undefined')return false;
   const params=new URLSearchParams(window.location.search);return params.get('mode')==='library'||params.has('role_id')||params.has('scene_id');
 }
 
-export function WorkspaceCandidatesView({workspaceId,actor,storageOrigin,onDirtyChange,onWorkspaceChanged,onOpenProfile}:Props){
+export function WorkspaceCandidatesView({workspaceId,projectId,actor,storageOrigin,onDirtyChange,onWorkspaceChanged,onOpenProfile,canWrite:canWriteProp}:Props){
+  // People outside the company see only this project's people: the Cast Library and the pages around it are team-only.
+  const guest=actor.kind==='external';const roleWrite=useProjectCanWrite(actor,canWriteProp===undefined?projectId:null);
   const draft=useWorkspaceDraft();const confirm=useConfirm();const router=useRouter();
   const {confirmLeave}=useUnsavedChanges();
-  const [items,setItems]=useState<WorkspaceCandidate[]>([]);const [readRevision,setReadRevision]=useState(0);const [next,setNext]=useState<string|null>(null);const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [initial]=useState(()=>({library:opensLibrary()}));const [tab,setTab]=useState<Tab>(initial.library?'library':'project');const [openId,setOpenId]=useState<string|null>(null);const [dirty,setDirty]=useState<Record<string,boolean>>({});
+  const [items,setItems]=useState<WorkspaceCandidate[]>([]);const [readRevision,setReadRevision]=useState(0);const [next,setNext]=useState<string|null>(null);const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [initial]=useState(()=>({library:opensLibrary()}));const [tab,setTab]=useState<Tab>(initial.library&&!guest?'library':'project');const [openId,setOpenId]=useState<string|null>(null);const [dirty,setDirty]=useState<Record<string,boolean>>({});
   const [reads]=useState(createLatestReadRequests);
   const [retirement,setRetirement]=useState<string|null>(null);const [undoLocked,setUndoLocked]=useState(false);
-  const [libraryOpened,setLibraryOpened]=useState(initial.library);const [manualOpen,setManualOpen]=useState(false);const [libraryRefresh,setLibraryRefresh]=useState(0);
+  const [libraryOpened,setLibraryOpened]=useState(initial.library&&!guest);const [manualOpen,setManualOpen]=useState(false);const [libraryRefresh,setLibraryRefresh]=useState(0);
   // Server-derived membership, patched locally after an add/removal so cards change without a reload.
   const [membership,setMembership]=useState<Record<string,string|null>>({});
   // "Upload new candidates" opens the file chooser; the transfer queue and the server rows live in the Uploads popup,
@@ -80,7 +85,7 @@ export function WorkspaceCandidatesView({workspaceId,actor,storageOrigin,onDirty
   const anyDirty=Object.values(dirty).some(Boolean);
   function retryRead(){if(anyDirty){setError('Save or discard your open edits before reloading project candidates.');return;}void load();}
   const uploadMaximum=actor.upload_maximum_bytes;
-  const canWrite=!!actor.capabilities?.includes('workspaces.write');
+  const canWrite=canWriteProp??roleWrite;
   const canUpload=actor.upload_purposes?.includes('candidate_video')&&canWrite;
   const validUploadMaximum=typeof uploadMaximum==='number'&&Number.isSafeInteger(uploadMaximum)&&uploadMaximum>0&&uploadMaximum<=256*1024*1024;
   function saved(nextItem:WorkspaceCandidate){setItems(current=>current.some(item=>item.id===nextItem.id)?current.map(item=>item.id===nextItem.id?nextItem:item):[nextItem,...current]);onWorkspaceChanged();}
@@ -101,7 +106,7 @@ export function WorkspaceCandidatesView({workspaceId,actor,storageOrigin,onDirty
   const sheets=useWorkspaceSheets();
   useEffect(()=>{const added=(event:Event)=>{const detail=(event as CustomEvent<WorkspaceCandidateAdded>).detail;if(detail?.workspace_id!==workspaceId)return;libraryAdded(detail);setLibraryRefresh(value=>value+1);};
     window.addEventListener(MANUAL_ADDED_EVENT,added);return()=>window.removeEventListener(MANUAL_ADDED_EVENT,added);},[libraryAdded,workspaceId]);
-  const openProfile=useCallback((candidateId:string)=>{if(onOpenProfile)onOpenProfile(candidateId);else router.push(`/library/cast/${candidateId}`);},[onOpenProfile,router]);
+  const openProfile=useCallback((candidateId:string)=>{if(onOpenProfile)onOpenProfile(candidateId);else if(!guest)router.push(`/library/cast/${candidateId}`);},[onOpenProfile,router,guest]);
   /** The Library card's "−": removes the membership. Asks first only when the person is on a slide; Undo follows. */
   const removeMember=useCallback(async(candidate:{id:string;name:string},memberId:string):Promise<boolean>=>{
     let row:WorkspaceCandidate|undefined=itemsRef.current.find(item=>item.id===memberId)??draft?.source?.pool.find(item=>item.id===memberId);
@@ -118,7 +123,7 @@ export function WorkspaceCandidatesView({workspaceId,actor,storageOrigin,onDirty
   const header=<div className="cast-panel-actions" aria-label="People in this project">
     {canUpload&&<button type="button" className="cast-panel-action is-primary" onClick={openUpload}><Icon name="upload"/>Upload new candidates</button>}
     <div className="cast-panel-tabs" role="tablist" aria-label="Candidate sources">
-      {canWrite&&<button {...tabProps('library')}><Icon name="people"/>Choose from Library</button>}
+      {canWrite&&!guest&&<button {...tabProps('library')}><Icon name="people"/>Choose from Library</button>}
       <button {...tabProps('project')}><Icon name="check"/>In this project <span className="count">{items.length}{next?'+':''}</span></button>
     </div>
     {canCreate&&<button type="button" className="cast-panel-action" aria-haspopup="dialog" aria-expanded={manualOpen} onClick={()=>{if(sheets)sheets.open({kind:'manual'});else setManualOpen(true);}}><Icon name="plus"/>Add manually</button>}
@@ -136,13 +141,13 @@ export function WorkspaceCandidatesView({workspaceId,actor,storageOrigin,onDirty
     {error&&<ErrorNotice message={error} retry={retryRead}/>}
     <div id="candidates-panel-project" role="tabpanel" aria-labelledby="candidates-tab-project" hidden={tab!=='project'}>
       {canWrite&&<MediaRepairPanel workspaceId={workspaceId} revision={repairRevision} onApplied={result=>{setItems(current=>current.map(item=>result.applied.find(row=>row.id===item.id)??item));if(result.applied.length)onWorkspaceChanged();}}/>}
-      {loading&&!items.length?<Loading label="Opening project candidates…"/>:!items.length&&!error?<div className="empty-state"><Icon name="people"/><h2>No candidates in this project</h2><p>Upload introduction videos, choose people from the Cast Library or add someone manually. Missing information is permitted.</p></div>
+      {loading&&!items.length?<Loading label="Opening project candidates…"/>:!items.length&&!error?<div className="empty-state"><Icon name="people"/><h2>No candidates in this project</h2><p>{guest?(canWrite?'Upload introduction videos or add someone manually. Missing information is permitted.':'People added to this project appear here.'):'Upload introduction videos, choose people from the Cast Library or add someone manually. Missing information is permitted.'}</p></div>
         :<><div className="candidate-list-head" aria-hidden="true"><span>Candidate</span><span>Project frames</span><span>Availability</span><span>Attention</span><span/></div><RevealList as="div" className="project-candidate-list">{items.map(item=><ProjectCandidate key={`${actor.id}/${item.id}/${item.row_version}/${readRevision}`} item={item} actor={actor} storageOrigin={storageOrigin} canWrite={canWrite} processing={processing.has(item.candidate_id)} open={openId===item.id} onOpenChange={value=>setOpenId(value?item.id:null)} onSaved={saved} onRemoved={removed} onDirtyChange={dirtyChanged} onTapeQueued={()=>setUploadToken(value=>value+1)}/>)}</RevealList></>}
       {next&&<div className="load-more"><button className="button" disabled={loading} onClick={()=>void load(next)}>Load more candidates</button></div>}
-      <p className="section-note cast-panel-note"><Icon name="info"/><span>Shared facts live in the Cast Library. This list holds project choices only: introduction, frames, presentation picture, availability and internal notes.</span><Link className="text-button small" href="/processing">Open Processing</Link></p>
+      <p className="section-note cast-panel-note"><Icon name="info"/><span>{guest?"This list holds this project's choices: introduction, frames, presentation picture, availability and notes.":'Shared facts live in the Cast Library. This list holds project choices only: introduction, frames, presentation picture, availability and internal notes.'}</span>{!guest&&<Link className="text-button small" href="/processing">Open Processing</Link>}</p>
     </div>
     {/* Kept mounted once opened so search, filters, loaded pages and scroll survive switching back. */}
-    <div id="candidates-panel-library" role="tabpanel" aria-labelledby="candidates-tab-library" hidden={tab!=='library'}>{libraryOpened&&<CastLibraryView actor={actor} workspaceId={workspaceId} onDirtyChange={libraryDirty} onAdded={libraryAdded} membershipOverrides={membership} renderFacets={facets=><CastLibraryFacets {...facets}/>}
+    <div id="candidates-panel-library" role="tabpanel" aria-labelledby="candidates-tab-library" hidden={tab!=='library'}>{libraryOpened&&!guest&&<CastLibraryView actor={actor} workspaceId={workspaceId} onDirtyChange={libraryDirty} onAdded={libraryAdded} membershipOverrides={membership} renderFacets={facets=><CastLibraryFacets {...facets}/>}
       onOpenProfile={openProfile} onRemove={removeMember} refreshToken={libraryRefresh}/>}</div>
     {manualOpen&&<ManualCandidateSheet workspaceId={workspaceId} actor={actor} onClose={()=>setManualOpen(false)} onAdded={added=>{libraryAdded(added);setLibraryRefresh(value=>value+1);}}/>}
   </fieldset></section>;
@@ -230,7 +235,7 @@ function ProjectCandidate({item,actor,storageOrigin,canWrite,processing,open,onO
       <button type="button" className="button button-small" aria-haspopup="dialog" aria-expanded={open} onClick={()=>onOpenChange(true)} aria-label={`Edit project material for ${name}`}><span className="candidate-row-edit-label">Edit</span><Icon name="chevron-right"/></button>
     </div>
     {open&&<Drawer inline wide title={name} description={<>{reviewed?'Reviewed':'Unreviewed'}{cardCastingId(candidate?.facts.casting_id??null)?` · ${cardCastingId(candidate?.facts.casting_id??null)}`:''} · Project material for this workspace only</>} onClose={requestClose} busy={locked} closeLabel={`Close ${name}`}
-      footer={<>{canWrite&&<button type="button" className="button button-danger-quiet" disabled={busy||dirty||supportBusy||sourceBusy||removeReview} onClick={()=>setRemoveReview(true)}>Remove from project</button>}<Link className="button button-quiet" href={`/library/cast/${item.candidate_id}`}>Open shared profile<Icon name="external"/></Link><span className="grow"/>{dirty&&<><button type="button" className="button" disabled={busy} onClick={discard}>Discard project edits</button><button className="button button-primary" form={formId} disabled={busy}>{busy?'Saving…':'Save project choices'}</button></>}</>}>
+      footer={<>{canWrite&&<button type="button" className="button button-danger-quiet" disabled={busy||dirty||supportBusy||sourceBusy||removeReview} onClick={()=>setRemoveReview(true)}>Remove from project</button>}{actor.kind!=='external'&&<Link className="button button-quiet" href={`/library/cast/${item.candidate_id}`}>Open shared profile<Icon name="external"/></Link>}<span className="grow"/>{dirty&&<><button type="button" className="button" disabled={busy} onClick={discard}>Discard project edits</button><button className="button button-primary" form={formId} disabled={busy}>{busy?'Saving…':'Save project choices'}</button></>}</>}>
       {error&&<ErrorNotice message={error}/>}
       <form id={formId} onSubmit={save} className="stack-lg"><fieldset className="stack-lg" disabled={!canWrite||busy||supportBusy||sourceBusy||removeReview}>
         <section className="stack" aria-labelledby={`${formId}-picture`}><h3 id={`${formId}-picture`} className="eyebrow">Presentation picture</h3>

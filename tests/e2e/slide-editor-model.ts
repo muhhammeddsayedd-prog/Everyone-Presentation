@@ -16,7 +16,9 @@ export interface Options { failPatchOnce?: boolean; /** Brief document uploads a
   /** Slide management (copies): Kids gets a second slot (Kid 2) and a third role Mother is added, so the deck has four cast slides. */ slides?: boolean;
   /** Package J: the first person's video gets an auto-frames run that finishes on the third read and adds two Auto frames. */ autoFrames?: boolean;
   /** Package K: project person id -> saved availability status. */ availability?: Record<string, string>;
-  /** c15 role sheet: role id -> fields laid over the synthetic role (headcount, category, requirements, clarifications…). */ roles?: Record<string, Record<string, unknown>> }
+  /** c15 role sheet: role id -> fields laid over the synthetic role (headcount, category, requirements, clarifications…). */ roles?: Record<string, Record<string, unknown>>;
+  /** c16: the signed-in person is outside the company (kind external, m47 guest capabilities) with this project role. The
+   * Cast Library answers 403 LIBRARY_UNAVAILABLE, as central does, and a viewer's writes are refused. */ external?: 'viewer' | 'editor' }
 type Filters = Record<string, unknown>;
 /** The m38 matching rule for the two facts this model has (gender, age). A fact that is not given does not fit. */
 function modelFit(person: { stated_gender: string | null; age_or_range: string | null }, filters: Filters) {
@@ -67,6 +69,8 @@ export async function studio(page: Page, options: Options = {}) {
   const introduction = () => ({ id: PIC.media, candidate_id: CAND[0], source_asset_id: PIC.video, preview_asset_id: null, transcript_asset_id: null, original_transcript: null, languages: ['ar'], available_frames: frames, selected_frame_asset_ids: [], processing_issues: [], row_version: 1 });
   let jobPolls = 0; let extractAt: number | null = null; let extractRequests = 0; let autoReads = 0; const AUTO_JOB = id(91);
   page.on('pageerror', error => errors.push(error.message));
+  /** c16: requests the central API would refuse for an external person (Library reads, a viewer's writes). */
+  const refused: string[] = [];
   const live = () => rows.filter(row => !row.archived);
   const retirements = new Map<string, { event: string; slots: string[]; rows: string[]; role: boolean; headcount: number | null; undone: boolean }>();
   const bump = (slotId?: string) => { revision++; workspaceRow++; const slot = slots.find(item => item.id === slotId); if (slot) slot.row_version++; };
@@ -88,8 +92,16 @@ export async function studio(page: Page, options: Options = {}) {
     // The real API refuses page sizes above 100 (casting-http/review-http/candidates-http).
     const limit = url.searchParams.get('limit'); if (limit !== null && (!/^[1-9][0-9]*$/u.test(limit) || Number(limit) > 100)) return route.fulfill({ status: 400, json: { request_id: 'synthetic-c11', error: { code: 'VALIDATION_ERROR', message: 'Use bounded resource identifiers and supported cursor/limit parameters.', details: {}, retryable: false } } });
     if (method !== 'GET') writes.push({ method, path, body: body(), key: request.headers()['idempotency-key'] ?? null });
+    if (options.external) {
+      if (path === '/api/session') return ok({ mode: 'supabase', actor: { id: 'synthetic-c16-guest', name: 'guest@example.invalid', kind: 'external',
+        capabilities: ['projects.read', 'workspaces.read', 'workspaces.write', 'cast.read', 'cast.upload', 'cast.write', 'presentations.generate', 'review_links.manage'], upload_purposes: [] }, actors: [] });
+      if (method === 'GET' && path === `/api/v1/projects/${P}/access`) return ok({ project_id: P, status: 'active', project_name: projectName, role: options.external, expires_at: null, inviter: { id: id(95), name: 'Synthetic Producer' } });
+      if (path === '/api/v1/candidates' || path.startsWith('/api/v1/library')) { refused.push(`${method} ${path}`); return fail(403, 'LIBRARY_UNAVAILABLE'); }
+      if (path === '/api/v1/settings') return fail(403, 'CAPABILITY_REQUIRED'); // team settings; the draft falls back quietly
+      if (options.external === 'viewer' && method !== 'GET') { refused.push(`${method} ${path}`); return fail(404, 'RESOURCE_NOT_FOUND'); }
+    }
     if (path === '/api/session') return ok({ mode: 'supabase', actor: { id: 'synthetic-c11-producer', name: 'Synthetic Producer', capabilities: options.readOnly ? ['projects.read', 'workspaces.read', 'cast.read'] : ['projects.read', 'workspaces.read', 'workspaces.write', 'cast.read', 'cast.write'], upload_purposes: [...options.uploadDelayMs !== undefined ? ['client_logo'] : [], ...options.briefUpload ? ['specs'] : []] }, ...options.briefUpload ? { storage_origin: 'http://127.0.0.1' } : {}, actors: [] });
-    if (method === 'GET' && path === `/api/v1/projects/${P}`) return ok({ id: P, name: projectName, client_id: null, client_name: 'Synthetic Client', client_logo_asset_id: options.clientLogo ? id(72) : null, row_version: 1, client_row_version: 1, casting_workspace_id: W, can_edit: !options.readOnly, presentation_type: 'casting' });
+    if (method === 'GET' && path === `/api/v1/projects/${P}`) return ok({ id: P, name: projectName, client_id: null, client_name: 'Synthetic Client', client_logo_asset_id: options.clientLogo ? id(72) : null, row_version: 1, client_row_version: 1, casting_workspace_id: W, can_edit: !options.readOnly && !options.external, presentation_type: 'casting' });
     const workspaceDto = () => ({ id: W, project_id: P, module: 'casting', title: 'Synthetic', active_output: activeOutput, row_version: workspaceRow, draft_revision: revision, has_unpublished_changes: true, logo_asset_id: logos.client, agency_logo_asset_id: logos.agency, logo_placement: placement, created_at: stamp, updated_at: stamp });
     if (method === 'GET' && path === `/api/v1/workspaces/${W}`) return ok(workspaceDto());
     if (method === 'PATCH' && path === `/api/v1/workspaces/${W}`) { const input = body(); if (input.row_version !== workspaceRow) return fail(409, 'STALE_RESOURCE_VERSION');
@@ -335,6 +347,6 @@ export async function studio(page: Page, options: Options = {}) {
     }
     return fail(404, 'NOT_FOUND');
   });
-  return { availability, writes, errors, live, rows, bump, pool, frames, PIC, roles, slots, copies, comments, candidateFacts, reviewed, project: () => projectName, coverNote: () => coverNote, laneNote: (output: string) => created[output]?.note ?? null, activeOutput: () => activeOutput };
+  return { availability, writes, errors, refused, live, rows, bump, pool, frames, PIC, roles, slots, copies, comments, candidateFacts, reviewed, project: () => projectName, coverNote: () => coverNote, laneNote: (output: string) => created[output]?.note ?? null, activeOutput: () => activeOutput };
 }
 

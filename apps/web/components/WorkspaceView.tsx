@@ -16,6 +16,7 @@ import { CommandProvider } from './slide-editor/commands';
 import { WorkspaceEditor } from './slide-editor/WorkspaceEditor';
 import { isLane, type Lane } from './workspace/lanes';
 import { useFocusProject } from './claude-prompts/prompt-focus';
+import { useProjectCanWrite } from './members/project-access';
 
 // Owner decision 2026-12-02: the workspace has no steps. Its address names one of the three presentations
 // (/projects/P/casting/W/shortlist | selection | final). The former step addresses open the user's last presentation.
@@ -71,15 +72,19 @@ function WorkspaceScope({ projectId, workspaceId, step, actor, storageOrigin, on
   useFocusProject(project, workspace?.id);
   const draftProject = useMemo(() => ({ name: project?.name ?? '', client_name: project?.client_name ?? null }), [project?.name, project?.client_name]);
   useEffect(() => { if (project && workspace) rememberWorkspace({ href: `${base}/${lane ?? lastLane}`, projectId, workspaceId, name: project.name }); }, [project, workspace, projectId, workspaceId, base, lane, lastLane]);
+  // Edit rights follow the person's role: an external viewer holds workspaces.write like every guest, but the central
+  // database writes only for editors and managers, so a viewer gets the read-only workspace.
+  const roleWrite = useProjectCanWrite(actor, projectId);
+  const writeRef = useRef(roleWrite); useEffect(() => { writeRef.current = roleWrite; }, [roleWrite]);
   /** Remembers the lane as the user's last one (a per-user preference; failures only mean the next visit opens elsewhere). */
   const laneChosen = useCallback((next: Lane) => {
     setWorkspace(current => {
-      if (!current || current.active_output === next || !actor.capabilities?.includes('workspaces.write')) return current;
+      if (!current || current.active_output === next || !writeRef.current) return current;
       void api<Workspace>(`/api/v1/workspaces/${current.id}`, mutation('PATCH', { row_version: current.row_version, active_output: next }))
         .then(result => setWorkspace(now => now && now.row_version <= result.data.row_version ? result.data : now)).catch(() => undefined);
       return current;
     });
-  }, [actor.capabilities]);
+  }, []);
   async function projectSaved(next: Project) {
     setProject(next); draftRefresh.current?.();
     setWorkspace((await api<Workspace>(`/api/v1/workspaces/${workspaceId}`)).data);
@@ -87,7 +92,7 @@ function WorkspaceScope({ projectId, workspaceId, step, actor, storageOrigin, on
   if (loading) return <Loading />;
   if (!workspace || !project) return <ErrorNotice message={error || 'Workspace unavailable.'} retry={reloadData} />;
   if (former) return <Loading label="Opening the presentation…" />;
-  const canWrite = actor.capabilities?.includes('workspaces.write') ?? project.can_edit;
+  const canWrite = actor.capabilities ? roleWrite : project.can_edit;
   const canUpload = canWrite && (actor.upload_purposes?.includes('client_logo') ?? false);
   // The header band is gone (owner 2026-12-04): one breadcrumb line. The client crumb opens the projects of that
   // client and is plain text when the project has none; the project name is this page.

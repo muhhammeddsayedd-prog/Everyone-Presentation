@@ -14,12 +14,13 @@ import { ClaudePromptsPanel } from '../claude-prompts/ClaudePromptsPanel';
 const isWorkspace = (pathname: string) => /^\/projects\/[^/]+\/casting\/[^/]+\/[^/]+$/u.test(pathname);
 
 /** The ? in the top bar: replay the welcome guide or any tutorial, or start the guides over. */
-export function HelpMenu({ recent }: { recent: RecentWorkspace[] }) {
+/** `guest`: people outside the company have no Cast Library, so its tutorial is not offered. */
+export function HelpMenu({ recent, guest = false }: { recent: RecentWorkspace[]; guest?: boolean }) {
   const { status, value, openWelcome, startTour, update, openPrompts } = useOnboarding();
   const pathname = usePathname();
   const router = useRouter();
   const done = (id: keyof typeof TOURS) => Boolean(value?.tours?.[id]);
-  const tours: MenuItem[] = TOUR_IDS.map(id => {
+  const tours: MenuItem[] = TOUR_IDS.filter(id => !guest || TOURS[id].where !== 'library').map(id => {
     const tour = TOURS[id];
     const here = tour.where === 'library' ? pathname === '/library/cast' : isWorkspace(pathname);
     const target = tour.where === 'library' ? '/library/cast' : recent[0]?.href;

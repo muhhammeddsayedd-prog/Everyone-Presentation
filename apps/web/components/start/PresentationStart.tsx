@@ -19,6 +19,7 @@ import { LANE_TITLE, type Lane } from '../workspace/lanes';
 import { ease, seconds } from '../motion/presets';
 import { openQuestions } from '../role-review/RoleReview';
 import type { Role } from '@eps/domain';
+import { useProjectCanWrite } from '../members/project-access';
 
 /* Start steps for a new Cast Presentation (owner 2026-12-06). Instead of an empty workspace the producer first chooses
  * how to build it:
@@ -57,7 +58,8 @@ export function PresentationStart({ projectId, actor, storageOrigin }: { project
   const [busy, setBusy] = useState<Method | null>(null);
   const [waiting, setWaiting] = useState(0);
   const rolesRead = useCallback((roles: Role[]) => setWaiting(roles.filter(role => openQuestions(role) > 0).length), []);
-  const canWrite = actor.capabilities?.includes('workspaces.write') === true;
+  // Role-aware: an external viewer cannot start or change the presentation (the central database refuses it).
+  const canWrite = useProjectCanWrite(actor, projectId);
   const base = `/projects/${encodeURIComponent(projectId)}`;
   const href = useCallback((next: Step, nextLane: Lane = lane) => `${base}/start?step=${next}${nextLane !== 'selection' ? `&lane=${nextLane}` : ''}`, [base, lane]);
 

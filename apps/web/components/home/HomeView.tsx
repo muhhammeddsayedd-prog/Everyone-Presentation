@@ -56,7 +56,7 @@ export function HomeView({ actor }: { actor: Actor }) {
   return <div className="home-page">
     <HomeHero actor={actor} overview={data} resume={recent[0] ?? null} />
     {error && !data && <ErrorNotice message={error} retry={reload} />}
-    {showChecklist && <GettingStarted overview={data} recentCount={recent.length} />}
+    {showChecklist && <GettingStarted overview={data} recentCount={recent.length} guest={actor.kind === 'external'} />}
     <div className="home-grid home-grid-top">
       <NeedsYou overview={data} />
       <Pulse overview={data} />

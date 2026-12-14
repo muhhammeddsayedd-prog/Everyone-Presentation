@@ -29,7 +29,7 @@ export function checklistItems(overview: HomeOverview | null, recentCount: numbe
   };
 }
 
-export function GettingStarted({ overview, recentCount }: { overview: HomeOverview | null; recentCount: number }) {
+export function GettingStarted({ overview, recentCount, guest = false }: { overview: HomeOverview | null; recentCount: number; guest?: boolean }) {
   const { value, update, startTour } = useOnboarding();
   const router = useRouter();
   const state = checklistItems(overview, recentCount, value?.tours ?? {});
@@ -37,7 +37,7 @@ export function GettingStarted({ overview, recentCount }: { overview: HomeOvervi
   const items: Item[] = [
     { key: 'open', title: 'Open a project', text: 'Pick a central project and start its casting workspace.', done: state.open, href: '/projects', actionLabel: 'Projects' },
     { key: 'roles', title: 'Add roles from the brief', text: 'Upload the specs; roles and slots are drafted for you to check.', done: state.roles, href: workspace, actionLabel: 'Open workspace' },
-    { key: 'cast', title: 'Place people on a role', text: 'Upload audition videos or choose people from the Cast Library.', done: state.cast, href: workspace, actionLabel: 'Add people' },
+    { key: 'cast', title: 'Place people on a role', text: guest ? 'Upload audition videos or choose people already in the project.' : 'Upload audition videos or choose people from the Cast Library.', done: state.cast, href: workspace, actionLabel: 'Add people' },
     { key: 'generate', title: 'Generate a presentation', text: 'Save a version and download it as PDF or PowerPoint.', done: state.generate, href: workspace, actionLabel: 'Generate' },
     { key: 'share', title: 'Share a guest review link', text: 'Send the client a link; their feedback comes back here.', done: state.share, href: workspace, actionLabel: 'Share' },
     { key: 'tour', title: 'Take the workspace tour', text: 'Two minutes on the slide editor, the lanes and sharing.', done: state.tour, actionLabel: 'Start tour',

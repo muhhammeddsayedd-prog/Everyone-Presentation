@@ -22,6 +22,7 @@ import { useToast } from './ui/Toast';
 import { StudioDateTime } from './StudioTimeZone';
 import { laneTitle } from './workspace/lanes';
 import { useFocusProject } from './claude-prompts/prompt-focus';
+import { useProjectCanWrite } from './members/project-access';
 import { EditableText } from './overview/EditableText';
 import { OverviewPresentationCard } from './overview/OverviewPresentationCard';
 
@@ -85,6 +86,8 @@ export function ProjectOverview({ projectId, actor, onDirtyChange }: { projectId
   }, [loaded, still]);
 
   const team = useProjectTeam(project?.id);
+  // Role-aware: an external viewer cannot start the cast presentation (the central database refuses the write).
+  const canStart = useProjectCanWrite(actor, projectId);
   const save = useCallback(async (patch: Record<string, unknown>) => {
     if (!project) return;
     const result = await api<Project>(`/api/v1/projects/${encodeURIComponent(project.id)}`, mutation('PATCH', { row_version: project.row_version, ...patch }));
@@ -93,7 +96,6 @@ export function ProjectOverview({ projectId, actor, onDirtyChange }: { projectId
 
   if (!project) return error ? <ErrorNotice message={error} retry={() => setRefresh(value => value + 1)} /> : <Loading label="Loading project…" />;
   const planned = plannedPresentation(project.presentation_type), typeLabel = presentationTypeLabel(project.presentation_type);
-  const canStart = actor.capabilities?.includes('workspaces.write') === true;
   const started = Boolean(project.casting_workspace_id);
   // A project without a casting workspace has no presentations yet.
   const listed = started ? series : [];
