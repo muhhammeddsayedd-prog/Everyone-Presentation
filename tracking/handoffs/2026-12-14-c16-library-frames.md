@@ -43,3 +43,27 @@ full audit of the library.
    query above; re-run the two backfill scripts if anything is left without a 0:00 job.
 2. Production web: ship de008179's web part on top of the prod commit (cycle15/mcp-speed) when the owner says so.
 3. 2 people with no material and the 479 photo-only people keep their archive photo (nothing to extract).
+
+## Later the same day: people without a tape
+
+- The owner first asked to remove the 481 people with no tape, then to restore the 479 who have photos and fix their
+  pictures. The 2 people with no photo and no tape stay archived.
+  - Scripts: `04-import/archive-c16-notape.mjs` and `restore-c16-notape.mjs`.
+  - Audit request ids: `library-no-tape-2026-12-14` and `library-no-tape-restore-2026-12-14`.
+  - Id list: `.local/data-review/library-audit-2026-12/archived-no-tape-2026-12-14.json`.
+- Main picture problem: the cover was always archive photo #1. Many were full-body or distant shots, group photos,
+  collages or screenshots.
+- How the new covers were chosen:
+  - Every photo was scored with the YuNet face detector (one face, head-and-shoulders size, portrait shape). The
+    scoring ran locally on thumbnails, which were deleted afterwards.
+  - Every switch was then checked on a contact sheet. 4 bad picks were reverted (gloves over the face, a sideways
+    selfie, a very dark shot, a painted face).
+  - For the 62 people with only full-body or distant photos, picks were made by hand from their own photos.
+- Applied with `covers-c16-notape.mjs`:
+  - 230 covers changed (old and new ids in `.local/data-review/library-audit-2026-12/cover-changes-2026-12-14.json`
+    for undo).
+  - 14 project rows that showed the old cover and had no crop now show the new one. Audit id
+    `library-covers-2026-12-14`.
+- Result: all 479 have a ready cover with a thumbnail. `cast_default_media` returns the new cover for all 230.
+- About 60 people have only full-body or distant photos. Their picture is the best of those, but a real close-up
+  needs new material.
