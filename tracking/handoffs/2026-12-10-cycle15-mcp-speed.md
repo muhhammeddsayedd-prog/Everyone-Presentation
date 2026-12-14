@@ -66,5 +66,27 @@ after `20261212110000` (the owner tool refuses a step whose `previous` is not th
 - **Git:** commits e75bfbce and b2495ebc are local; `git push` was refused by the auto-mode guard.
 - Nothing else depends on order: the live DB changes are invisible to the current web and worker.
 
+## Release 2026-12-14 (Vercel login fixed by the owner)
+- Live DB since 2026-12-12: history 121 (mine); c16 m73 (20261213100000) went on after it (history 122).
+- **Previews** = branch `cycle15/speed-release` (this branch merged with `cycle15/owner-review` db7b491e, which the
+  previews already ran: template 1.4.7 editor, role sheet, guest fix, double-click frame). Merge 7bb219e7 + e5075a06
+  (test: clear the PPTX cache between lanes that share a fixture version id). tsc 0, parity PASS, unit 1027/1027.
+  Stage receipt `2026-12-14T13-01-05-519Z-8d33ff3c` (796 files, 0 private hits, private copies deleted).
+  - slides dpl_5rM3qxU79ZmT9pkAcEDaQQdNmVhH (pilot-nz496t6ke); rollback pilot-e0gk9ygs5 (dpl_95pc6C4j)
+  - staging pilot-6s39oapwl; rollback pilot-62m66h1r3 (dpl_B8T7Px84)
+  - smoke: `/` 307, `/mcp` 401 with each host's own protected-resource URL.
+- **Production** = `cycle15/mcp-speed` 68f23201 (cycle14 b94dc86d + speed work; owner-review lines NOT included, they
+  still need the owner's production OK). Stage receipt `2026-12-14T13-05-15-401Z-363b99ad` (786 files, 0 private hits).
+  prod **dpl_29MNKpb8KpoWaqV9m2V8W1rDXcfU** (pilot-k9my3ddqa); rollback
+  `vercel alias set everyone-presentation-pilot-jrlu4g7wl-muhammed-abdelrahman.vercel.app everyone-presentation-pilot.vercel.app` (dpl_CAjdMDs4).
+  This also takes the cycle-14 follow-ups P-A/P-B/O2 (e2e refresh, responsive leftovers) to production.
+- **Worker: not released.** C: has 3.4 GB free; earlier worker builds hung Docker when C: filled. Needs ~15 GB free on C:
+  (e.g. the owner prunes Docker build cache: 21 GB reclaimable, shared with other projects).
+  Note for the worker lane: m73's 0:00 backfill uses ordinary manual frame_extract jobs (`correlation_id frames-zero:%`),
+  which the interactive lane treats as interactive. That run ended 2026-12-13 22:12Z; a future large backfill should be
+  paced or the claim patch extended to treat `frames-zero:%` as bulk.
+- **Git:** still local (push refused by the auto-mode guard on 2026-12-12).
+- Owner: upload the skills zips (claude-skills/dist) and reconnect the claude.ai connector on production.
+
 ## Containers
 - `eps-c15-search` and its image were deleted after the live apply.
