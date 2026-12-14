@@ -27,7 +27,7 @@ begin
  if md5(replace(source,chr(13),''))<>'2d997a139a86e63dd4654924c63cc880'then raise exception'M75_TARGET_CHANGED';end if;
  if(length(source)-length(replace(source,needle,'')))/length(needle)<>1 then raise exception'M75_ANCHOR_REQUIRED';end if;
  execute replace(definition,source,replace(source,needle,patch));
- if(select count(*)from pg_proc where oid=sig and replace(replace(prosrc,E'\r\n',E'\n'),patch,needle)=source
+ if(select count(*)from pg_proc where oid=sig and replace(prosrc,E'\r\n',E'\n')=replace(source,needle,patch)
      and proacl::text=acl_before and proowner=owner_before and provolatile='i')<>1
  then raise exception'M75_READBACK_FAILED';end if;
  -- Behaviour readback: an archive-style id now parses, a malformed one is still refused.
