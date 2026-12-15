@@ -1,7 +1,7 @@
 # 2026-12-15 — c17 cast search fix (Part A done)
 
 Branch `c17/cast-search-fix` in worktree `C:\Everyone\EPS-c17-cast-search`, from `c16/library-frames-preview` @ c7212709.
-Local commits only. Nothing pushed, deployed or applied live.
+Local commits only, nothing pushed. Migrations m77a–m80 are not applied live. On 2026-12-15 c17/cast-search-fix @ cf52c6af was deployed to the slides preview only, as dpl_GgvE6FjMpiDU98Q71jPNGFH87Yv7 (everyone-presentation-pilot-3822anmtl). The migrations are missing live, so batch reads answer 501 and the browser reads people one by one. The rollback is `vercel alias set everyone-presentation-pilot-rof3vm1i5-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app` (dpl_ciutSfvk). Smoke check: /sign-in returned 200. Still to do: the owner signs in and confirms that photos load through signed links and that project pages list their people.
 
 ## Done (Part A)
 
