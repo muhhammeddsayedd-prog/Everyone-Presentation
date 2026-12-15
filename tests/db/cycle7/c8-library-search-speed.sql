@@ -18,9 +18,21 @@ create function pg_temp.as_user(p_user uuid,p_sql text) returns jsonb language p
  return r;
 end$$;
 -- The original duplicate expression (eps.cast_candidate_dto before m24), as the reference.
-create function pg_temp.duplicate_reference(c eps.candidates) returns boolean language sql as $$
- select c.duplicate_resolution is null and exists(select 1 from eps.candidates other where other.id<>c.id and other.archived_at is null and other.merged_into_candidate_id is null
-  and (nullif(lower(c.facts->>'name'),'')=lower(other.facts->>'name') or lower(c.source_casting_id)=lower(other.casting_id)))$$;
+-- c17 (m77): when the duplicate groups exist, the reference is their rule (same folded name, gender and an overlapping
+-- age band, or the same supplied casting ID), read from the name keys.
+create function pg_temp.duplicate_reference(c eps.candidates) returns boolean language plpgsql as $$declare r boolean;begin
+ if c.duplicate_resolution is not null then return false;end if;
+ if to_regclass('eps.candidate_duplicate_edges') is null then
+  return exists(select 1 from eps.candidates other where other.id<>c.id and other.archived_at is null and other.merged_into_candidate_id is null
+   and (nullif(lower(c.facts->>'name'),'')=lower(other.facts->>'name') or lower(c.source_casting_id)=lower(other.casting_id)));
+ end if;
+ execute $r$select exists(select 1 from eps.candidate_name_keys kx join eps.candidate_name_keys ko on ko.candidate_id<>kx.candidate_id
+   cross join lateral unnest(kx.group_keys) g where kx.candidate_id=$1 and kx.active and ko.active and g=any(ko.group_keys)
+   and(left(g,2)='c|' or(not kx.keep_apart and not ko.keep_apart and kx.bands&&ko.bands))
+   and(select count(*) from eps.candidate_name_keys k3 where k3.active and g=any(k3.group_keys) and(left(g,2)='c|' or not k3.keep_apart)) between 2 and 12)$r$
+  into r using c.id;
+ return r;
+end$$;
 
 insert into auth.users(id,instance_id,aud,role,email)values
  ('c8000000-0000-4000-8000-000000000001','00000000-0000-0000-0000-000000000000','authenticated','authenticated','c8-reader@example.invalid'),
@@ -65,10 +77,15 @@ do $test$declare search jsonb;rows_ok uuid[];rows_new uuid[];page jsonb;listed u
   loop
    page:=pg_temp.as_user('c8000000-0000-4000-8000-000000000001',format('select public.eps_search_candidates(%L::jsonb)',search||case when cursor is null then '{}'::jsonb else jsonb_build_object('cursor',cursor) end));
    listed:=listed||array(select (x->>'id')::uuid from jsonb_array_elements(page->'data') x where x->>'id' like 'c8000000-%');
+   -- c17 (m77): with q, one row per duplicate group; the group's other profiles are listed on that row.
+   listed:=listed||array(select (o->>'id')::uuid from jsonb_array_elements(page->'data') x cross join jsonb_array_elements(coalesce(x->'other_profiles','[]')) o);
    cursor:=page->'page'->>'next_cursor';exit when cursor is null;
   end loop;
   select coalesce(array_agg(c.id order by c.created_at desc,c.id desc),'{}') into expected from eps.candidates c
    where c.casting_id like 'C8-SYN-%' and c.archived_at is null and c.merged_into_candidate_id is null and eps.cast_library_row_ok(c,search-'limit');
+  -- c17 (m77): with q the order is tier, then score, then newest, so the sets are compared.
+  if search?'q' and to_regclass('eps.candidate_duplicate_edges') is not null then
+   listed:=array(select x from unnest(listed) x order by x);expected:=array(select x from unnest(expected) x order by x);end if;
   perform pg_temp.ok('search:'||search::text,listed=expected,jsonb_build_object('listed',cardinality(listed),'expected',cardinality(expected)));
  end loop;
  -- 3. Facet totals: the people the predicate accepts.
@@ -78,10 +95,12 @@ do $test$declare search jsonb;rows_ok uuid[];rows_new uuid[];page jsonb;listed u
  -- 4. Duplicate flag: the person read and the Library rows carry the original expression's answer.
  perform pg_temp.ok('duplicate_flag',not exists(select 1 from eps.candidates c where c.casting_id like 'C8-SYN-%' and c.archived_at is null
   and (pg_temp.as_user('c8000000-0000-4000-8000-000000000001',format('select public.eps_get_candidate(%L::uuid)',c.id))->>'possible_duplicate')::boolean is distinct from pg_temp.duplicate_reference(c)));
- perform pg_temp.ok('duplicate_flag_seen',(select count(*) filter(where pg_temp.duplicate_reference(c)) from eps.candidates c where c.casting_id like 'C8-SYN-%' and c.archived_at is null)>=8);
+ perform pg_temp.ok('duplicate_flag_seen',(select count(*) filter(where pg_temp.duplicate_reference(c)) from eps.candidates c where c.casting_id like 'C8-SYN-%' and c.archived_at is null)
+  >=case when to_regclass('eps.candidate_duplicate_edges') is null then 8 else 2 end);
  page:=pg_temp.as_user('c8000000-0000-4000-8000-000000000001',$q$select public.eps_search_candidates('{"q":"shared","limit":100}'::jsonb)$q$);
  perform pg_temp.ok('duplicate_flag_library',not exists(select 1 from jsonb_array_elements(page->'data') x join eps.candidates c on c.id=(x->>'id')::uuid
-  where (x->>'possible_duplicate')::boolean is distinct from pg_temp.duplicate_reference(c)) and jsonb_array_length(page->'data')>=7);
+  where (x->>'possible_duplicate')::boolean is distinct from pg_temp.duplicate_reference(c))
+  and jsonb_array_length(page->'data')>=case when to_regclass('eps.candidate_duplicate_edges') is null then 7 else 2 end,page);
  -- 5. Authority: no capability, no result; the helpers are never callable by users.
  begin perform pg_temp.as_user('c8000000-0000-4000-8000-000000000002',$q$select public.eps_search_candidates('{"q":"person"}'::jsonb)$q$);
   raise exception 'C8_OUTSIDER_SEARCHED';exception when others then if sqlerrm='C8_OUTSIDER_SEARCHED' then raise;end if;end;

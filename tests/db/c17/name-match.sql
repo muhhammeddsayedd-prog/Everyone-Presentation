@@ -102,6 +102,14 @@ create temp table c17_cases as select $cases${
   [
    "يوسف",
    "يوسف"
+  ],
+  [
+   "133",
+   "133"
+  ],
+  [
+   "Mohammed",
+   "muhamid"
   ]
  ],
  "words": [
@@ -672,6 +680,19 @@ do $test$declare fx jsonb;item jsonb;r record;w record;page jsonb;rows jsonb;cur
  perform pg_temp.ok('edges:gender',not exists(select 1 from eps.candidate_duplicate_edges where a='c1720000-0000-4000-8000-000000000001' and b='c1720000-0000-4000-8000-000000000003'));
  perform pg_temp.ok('edges:casting-id',exists(select 1 from eps.candidate_duplicate_edges where a='c1720000-0000-4000-8000-000000000008' and b='c1720000-0000-4000-8000-000000000009'));
  perform pg_temp.ok('edges:keep-new',not exists(select 1 from eps.candidate_duplicate_edges where a in('c1720000-0000-4000-8000-000000000006','c1720000-0000-4000-8000-000000000007')));
+ -- 2b. possible_duplicate and the duplicate list use the same groups.
+ perform pg_temp.ok('dup:flag',eps.cast_duplicate_exists('c1720000-0000-4000-8000-000000000001',null,null));
+ perform pg_temp.ok('dup:namesake-no-flag',not eps.cast_duplicate_exists('c1720000-0000-4000-8000-000000000003',null,null));
+ perform pg_temp.ok('dup:kept-apart-no-flag',not eps.cast_duplicate_exists('c1720000-0000-4000-8000-000000000006',null,null));
+ perform pg_temp.ok('dup:unique-no-flag',not eps.cast_duplicate_exists('c1720000-0000-4000-8000-000000000004',null,null));
+ rows:=pg_temp.as_user('c1710000-0000-4000-8000-0000000000aa','select public.eps_find_candidate_duplicates(''c1720000-0000-4000-8000-000000000001'')');
+ perform pg_temp.ok('dup:list-name',jsonb_array_length(rows)=1 and rows->0->>'candidate_id'='c1720000-0000-4000-8000-000000000002'
+  and rows->0->'match_reasons'->>0 like 'Same name, gender and age band%',rows);
+ rows:=pg_temp.as_user('c1710000-0000-4000-8000-0000000000aa','select public.eps_find_candidate_duplicates(''c1720000-0000-4000-8000-000000000008'')');
+ perform pg_temp.ok('dup:list-casting-id',jsonb_array_length(rows)=1 and rows->0->>'candidate_id'='c1720000-0000-4000-8000-000000000009'
+  and rows->0->'match_reasons'->>0 like 'Same supplied casting ID%',rows);
+ rows:=pg_temp.as_user('c1710000-0000-4000-8000-0000000000aa','select public.eps_find_candidate_duplicates(''c1720000-0000-4000-8000-000000000003'')');
+ perform pg_temp.ok('dup:list-namesake-empty',rows='[]'::jsonb,rows);
 
  -- 3. One row per person; a namesake of another gender stays its own row and keeps the result at "check".
  page:=pg_temp.search('{"q":"Zorvan Kelthis","limit":10}');rows:=page->'data';

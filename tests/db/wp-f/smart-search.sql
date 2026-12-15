@@ -2141,6 +2141,14 @@ create temp table wpf_fixture as select $fixture${
    [
     "يوسف",
     "يوسف"
+   ],
+   [
+    "133",
+    "133"
+   ],
+   [
+    "Mohammed",
+    "muhamid"
    ]
   ],
   "words": [

@@ -285,10 +285,10 @@ export function nameMatchBare(token: string): string {
 }
 
 export function nameMatchFold(token: string): string {
-  if (isArabic(token)) return token.replace(/[ةىئؤ]/gu, c => ({ 'ة': 'ه', 'ى': 'ي', 'ئ': 'ي', 'ؤ': 'و' })[c]!).replace(/(.)\1+/gu, '$1');
+  if (isArabic(token)) return token.replace(/[ةىئؤ]/gu, c => ({ 'ة': 'ه', 'ى': 'ي', 'ئ': 'ي', 'ؤ': 'و' })[c]!).replace(/([^0-9٠-٩])\1+/gu, '$1');
   let k = token;
   for (const [from, to] of [['ou', 'u'], ['oo', 'u'], ['ee', 'i'], ['ei', 'i'], ['ie', 'i'], ['aa', 'a'], ['ph', 'f'], ['q', 'k'], ['ck', 'k']]) k = k.split(from).join(to);
-  k = k.replace(/[eoy]/gu, c => ({ e: 'i', o: 'u', y: 'i' })[c]!).replace(/(.)\1+/gu, '$1');
+  k = k.replace(/[eoy]/gu, c => ({ e: 'i', o: 'u', y: 'i' })[c]!).replace(/([^0-9٠-٩])\1+/gu, '$1');
   if (k.length > 3 && k.endsWith('h')) k = k.slice(0, -1);
   return k;
 }

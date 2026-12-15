@@ -31,10 +31,13 @@
 --      is stored only in the other script sounds the same on every word (two or more words); check when score >= 0.45;
 --      not_found otherwise. Without q nothing changes. The cursor (v3) carries tier, order and score; v2 cursors still
 --      resume. The call gets its own statement_timeout (15 s), as the m65 export calls do.
+--   6. Duplicates use the same groups everywhere: possible_duplicate (eps.cast_duplicate_exists) is true when the profile
+--      has a probable-duplicate edge, and eps_find_candidate_duplicates lists the profile's whole group, with why.
 -- Access is unchanged: require_capability('cast.read') and library_require_internal() in eps_search_candidates, RLS on
 -- every table read (the new edges table is read by the cast owner and written by the appearance owner only).
 -- Rollback: a forward fix that re-creates the m76 bodies of public.eps_search_candidates (md5 742737452a1177abe070836eec36b8da),
--- eps.cast_library_matches (f7fdf842e0d41e0ccd5938e4cddbb063) and eps.name_search_refresh (7348612783b52fd9e87646999a06f0a5),
+-- eps.cast_library_matches (f7fdf842e0d41e0ccd5938e4cddbb063), eps.name_search_refresh (7348612783b52fd9e87646999a06f0a5),
+-- eps.cast_duplicate_exists (a6e9e19635838f50b9ce8edc44cef5a6) and public.eps_find_candidate_duplicates (6d57d9056a2a94c50eb674da1edc03f3),
 -- then drops the m77 trigger, functions, table and columns (all additive).
 -- Applies after m76 (20261214120000); m77a (pg_trgm) is optional.
 set local search_path='';set local lock_timeout='5s';set local statement_timeout='20min';
@@ -49,6 +52,10 @@ do $m77_target$begin
  then raise exception 'M77_MATCHES_CHANGED';end if;
  if (select md5(replace(prosrc,chr(13),'')) from pg_proc where oid='eps.name_search_refresh(uuid)'::regprocedure)<>'7348612783b52fd9e87646999a06f0a5'
  then raise exception 'M77_REFRESH_CHANGED';end if;
+ if (select md5(replace(prosrc,chr(13),'')) from pg_proc where oid='eps.cast_duplicate_exists(uuid,text,text)'::regprocedure)<>'a6e9e19635838f50b9ce8edc44cef5a6'
+ then raise exception 'M77_DUP_EXISTS_CHANGED';end if;
+ if (select md5(replace(prosrc,chr(13),'')) from pg_proc where oid='public.eps_find_candidate_duplicates(uuid)'::regprocedure)<>'6d57d9056a2a94c50eb674da1edc03f3'
+ then raise exception 'M77_FIND_DUPLICATES_CHANGED';end if;
  if (select pg_get_userbyid(proowner) from pg_proc where oid='public.eps_search_candidates(jsonb)'::regprocedure)<>'eps_cast_owner'
   or (select pg_get_userbyid(proowner) from pg_proc where oid='eps.cast_library_ranked(jsonb)'::regprocedure)<>'eps_appearance_owner'
  then raise exception 'M77_OWNER_CHANGED';end if;
@@ -60,11 +67,11 @@ create function eps.name_match_fold(p_token text) returns text
 language plpgsql immutable parallel safe set search_path='' as $$
 declare k text:=coalesce(p_token,'');begin
  if k~'[ء-ي]' then
-  return regexp_replace(translate(k,'ةىئؤ','هييو'),'(.)\1+','\1','g');
+  return regexp_replace(translate(k,'ةىئؤ','هييو'),'([^0-9٠-٩])\1+','\1','g');
  end if;
  -- Egyptian transliteration: e~i, o~u, y~i, doubled letters; never one consonant for another (ph f, q k, ck k only).
  k:=replace(replace(replace(replace(replace(replace(replace(replace(replace(k,'ou','u'),'oo','u'),'ee','i'),'ei','i'),'ie','i'),'aa','a'),'ph','f'),'q','k'),'ck','k');
- k:=regexp_replace(translate(k,'eoy','iui'),'(.)\1+','\1','g');
+ k:=regexp_replace(translate(k,'eoy','iui'),'([^0-9٠-٩])\1+','\1','g');  -- doubled letters only: 133 stays 133
  if length(k)>3 and right(k,1)='h' then k:=left(k,-1);end if;
  return k;
 end$$;
@@ -582,6 +589,31 @@ declare key text; maximum integer; cur record; fingerprint text; ws uuid; result
    (last_row->>2)::double precision,(last_row->>3)::timestamptz,(last_row->>4)::uuid,fingerprint) end))||extra;
 end $$;
 
+-- 6b. Duplicates: the same groups as the search. An edge joins two active profiles (not kept apart) with the same folded
+-- name, the same gender and an overlapping age band, or the same supplied casting ID (see section 3). Signature,
+-- owner and grants are unchanged; p_name and p_source_casting_id are no longer needed (the edges already hold them).
+create or replace function eps.cast_duplicate_exists(p_id uuid,p_name text,p_source_casting_id text) returns boolean
+language sql stable security definer set search_path='' as $$
+ select exists(select 1 from eps.candidate_duplicate_edges e where e.a=p_id)
+$$;
+
+create or replace function public.eps_find_candidate_duplicates(p_candidate_id uuid) returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare candidate eps.candidates;begin
+ perform eps.require_capability('cast.read');select * into candidate from eps.candidates where id=p_candidate_id;
+ if not found then perform eps.fail('RESOURCE_NOT_FOUND','Library profile not found.',404);end if;
+ if candidate.archived_at is not null or candidate.merged_into_candidate_id is not null then return '[]'::jsonb;end if;
+ -- The whole group (edges both ways, so a walk from the profile reaches everyone linked through others too).
+ return coalesce((with recursive grp(id) as (select p_candidate_id union select e.b from eps.candidate_duplicate_edges e join grp on e.a=grp.id)
+  select jsonb_agg(jsonb_build_object('candidate_id',other.id,'display_name',other.facts->'name','match_reasons',
+    coalesce((select jsonb_agg(distinct case when left(e.key,2)='c|' then 'Same supplied casting ID; explicit identity choice required'
+       else 'Same name, gender and age band; explicit identity choice required' end)
+     from eps.candidate_duplicate_edges e where e.a=p_candidate_id and e.b=other.id),
+     jsonb_build_array('Matches another profile in this group; explicit identity choice required'))) order by other.id)
+  from grp join eps.candidates other on other.id=grp.id
+  where other.id<>p_candidate_id and other.archived_at is null and other.merged_into_candidate_id is null),'[]'::jsonb);
+end $$;
+
 -- 7. Owners, grants, time budget (the owners get CREATE on eps only for the ownership change).
 grant create on schema eps to eps_appearance_owner,eps_cast_owner;
 do $m77_owner$declare r text;begin
@@ -612,6 +644,9 @@ do $m77_check$begin
   or (select pg_get_userbyid(proowner) from pg_proc where oid='eps.cast_library_matches(jsonb)'::regprocedure)<>'eps_appearance_owner'
   or (select pg_get_userbyid(proowner) from pg_proc where oid='eps.name_search_refresh(uuid)'::regprocedure)<>'eps_appearance_owner'
  then raise exception 'M77_OWNER_LOST';end if;
+ if (select pg_get_userbyid(proowner) from pg_proc where oid='eps.cast_duplicate_exists(uuid,text,text)'::regprocedure)<>'eps_appearance_owner'
+  or (select pg_get_userbyid(proowner) from pg_proc where oid='public.eps_find_candidate_duplicates(uuid)'::regprocedure)<>'eps_cast_owner'
+ then raise exception 'M77_DUP_OWNER_LOST';end if;
  if not exists(select 1 from pg_proc where oid='public.eps_search_candidates(jsonb)'::regprocedure and exists(select 1 from unnest(proconfig) c where c like 'statement_timeout=%'))
  then raise exception 'M77_BUDGET_NOT_SET';end if;
  if has_table_privilege('authenticated','eps.candidate_duplicate_edges','select') then raise exception 'M77_TABLE_GRANTS';end if;

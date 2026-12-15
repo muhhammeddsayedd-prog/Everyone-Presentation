@@ -129,6 +129,7 @@ end$f$;
 
 -- 8b. Possible duplicate: stored values follow inserts and changes; the check answers like the old rule.
 do $d$declare a uuid:='c15c0000-0000-4000-8000-0000000000c1';b uuid:='c15c0000-0000-4000-8000-0000000000c2';begin
+ if to_regclass('eps.candidate_duplicate_edges') is not null then return;end if;  -- c17 (m77) rule: 8c
  perform pg_temp.ok('dup_none',not eps.cast_duplicate_exists(a,'C15C Person 1','C15C-1'));
  update eps.candidates set facts=facts||'{"name":"C15C PERSON 1"}'::jsonb where id=b;
  perform pg_temp.ok('dup_name_follows',(select dup_name from eps.candidate_search_projection where candidate_id=b)='c15c person 1'
@@ -139,6 +140,27 @@ do $d$declare a uuid:='c15c0000-0000-4000-8000-0000000000c1';b uuid:='c15c0000-0
  perform pg_temp.ok('dup_same_as_rule',not exists(select 1 from eps.candidates x where x.archived_at is null and x.merged_into_candidate_id is null
   and eps.cast_duplicate_exists(x.id,x.facts->>'name',x.casting_id)is distinct from exists(select 1 from eps.candidates o where o.id<>x.id and o.archived_at is null
    and o.merged_into_candidate_id is null and(nullif(lower(x.facts->>'name'),'')=lower(o.facts->>'name')or lower(x.casting_id)=lower(o.casting_id)))));
+end$d$;
+
+-- 8c. c17 (m77): possible duplicate = the search's duplicate groups (same folded name, gender and an overlapping age
+-- band, or the same supplied casting ID); the reference below reads the name keys, not the edges.
+do $d$declare a uuid:='c15c0000-0000-4000-8000-0000000000c1';b uuid:='c15c0000-0000-4000-8000-0000000000c2';c uuid:='c15c0000-0000-4000-8000-0000000000c3';begin
+ if to_regclass('eps.candidate_duplicate_edges') is null then return;end if;
+ update eps.candidates set facts=facts||'{"age_or_range":"Age 25-34"}'::jsonb where id in(a,b);
+ perform pg_temp.ok('dup_none',not eps.cast_duplicate_exists(a,null,null));
+ update eps.candidates set facts=facts||'{"name":"C15C PERSON 1"}'::jsonb where id=b;
+ perform pg_temp.ok('dup_name_follows',eps.cast_duplicate_exists(a,null,null)and eps.cast_duplicate_exists(b,null,null));
+ update eps.candidates set facts=facts||'{"age_or_range":"Age 45-54"}'::jsonb where id=b;
+ perform pg_temp.ok('dup_band_apart',not eps.cast_duplicate_exists(a,null,null));
+ update eps.candidates set source_casting_id=case when id=a then 'C15C-SRC-1' else 'c15c-src-1' end where id in(a,c);
+ perform pg_temp.ok('dup_casting_id',eps.cast_duplicate_exists(a,null,null)and eps.cast_duplicate_exists(c,null,null));
+ update eps.candidates set archived_at=now() where id=c;
+ perform pg_temp.ok('dup_archived_ignored',not eps.cast_duplicate_exists(a,null,null));
+ perform pg_temp.ok('dup_same_as_rule',not exists(select 1 from eps.candidates x where x.archived_at is null and x.merged_into_candidate_id is null
+  and eps.cast_duplicate_exists(x.id,null,null) is distinct from exists(select 1 from eps.candidate_name_keys kx join eps.candidate_name_keys ko on ko.candidate_id<>kx.candidate_id
+   cross join lateral unnest(kx.group_keys) g where kx.candidate_id=x.id and kx.active and ko.active and g=any(ko.group_keys)
+   and(left(g,2)='c|' or(not kx.keep_apart and not ko.keep_apart and kx.bands&&ko.bands))
+   and(select count(*) from eps.candidate_name_keys k3 where k3.active and g=any(k3.group_keys) and(left(g,2)='c|' or not k3.keep_apart)) between 2 and 12)));
 end$d$;
 
 -- 9. Claim lane: with eps.claim_lane=interactive only work a person waits on is offered; without it, everything.
