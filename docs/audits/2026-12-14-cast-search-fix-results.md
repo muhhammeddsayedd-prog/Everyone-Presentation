@@ -198,6 +198,32 @@ sits in another):
 duplicate edges (row_version and updated_at aside). The undo also refused, and changed nothing, when one profile had
 been edited after the merge.
 
-**Live apply: not done.** It waits for the owner's explicit yes, with the batch list (`tmp/cast-cleanup/merge/batches.csv`).
-Each batch is about 8 s and is its own transaction. Rollback is that batch's undo file.
+**Live apply (2026-12-15, owner's yes, recorded under his @everyone.film staff account):**
+1. A rehearsal of batch 1 on live ended in a rollback: 50 linked, 0 skipped, 24 s, nothing kept.
+2. All 6 batches were applied: 269 linked, 0 skipped, 12–21 s each.
+3. **12 groups were wrong (28 links).** In each, a group tape shared by two different people chained a cluster of
+   names onto another person's profile (for example "Seif Hisham Anwar" into "Maya Thabet"). The review file had
+   classed them "certain". The rerun accuracy check exposed it.
+4. With the owner's OK, batches 6 → 2 were undone, newest first; all 219 links were restored.
+   - The undo now compares row content and ignores row_version/updated_at. A later batch's undo bumps those without
+     changing anything else.
+   - Undo files now carry only the rows the merge changed, because the database API rejects files over ~3 MB.
+5. The 191 correct links from batches 2–6 were re-applied as batches 7–10 (50, 50, 50, 41; 0 skipped, ~17 s each).
+   - The wrong pairs are listed in `tmp/cast-cleanup/merge/wrong-links.csv`.
+   - The same-name sub-groups inside them (for example three "Doris Ghali/Ghaly" profiles) are left for review.
+6. **Live result:** 258 linked profiles (17 before + 50 + 191); 6,596 active profiles.
+   - Rollback per batch: `tmp/cast-cleanup/merge/undo-01.sql`, `undo-07.sql` to `undo-10.sql`, run newest first.
+   - Before/after state: `result-NN.json`.
+
+**D4, the accuracy check after the merges** (a replica in the same state; the check now follows links):
+- Right person first: 138/145 (95.2%).
+- Confidently wrong: 0.
+- Confident: 70/145.
+- The gate passes.
+- Three names rank lower than before: Amal Hammam, يحيي زكريا, وليد ابو زيد. Linking keeps the newer profile's spelling
+  (newest wins for facts staff did not type), so the kept profile lost the searched spelling. The names/aliases
+  review can restore it.
+
+**Rule fix still to do:** in the dry run, a shared file must never join profiles whose names differ. Those groups go
+to "check".
 

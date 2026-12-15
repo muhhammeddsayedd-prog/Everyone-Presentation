@@ -133,10 +133,22 @@ commit;
 `;
 }
 
+export function changedRows(before, after) {
+  const outB = {}; const outA = {};
+  for (const [table, key] of STATE_TABLES) {
+    const b = new Map((before[table] ?? []).map(r => [r[key], r])); const a = new Map((after[table] ?? []).map(r => [r[key], r]));
+    const keys = [...new Set([...b.keys(), ...a.keys()])].filter(k => JSON.stringify(b.get(k)) !== JSON.stringify(a.get(k)));
+    outB[table] = keys.filter(k => b.has(k)).map(k => b.get(k)); outA[table] = keys.filter(k => a.has(k)).map(k => a.get(k));
+  }
+  return { before: outB, after: outA };
+}
+
 export function undoSql(result) {
-  const { batch, run, merged, before, after } = result;
+  const { batch, run, merged } = result; let { before, after } = result;
   if (!Array.isArray(merged) || !before || !after) throw new Error('result file must be the JSON row the apply returned');
   const ids = [...new Set(merged.flatMap(p => [p.source, p.target]))];
+  // Only rows the merge changed (or removed/added) matter to the undo; unchanged rows are left out to keep the file small.
+  ({ before, after } = changedRows(before, after));
   for (const id of ids) if (!UUID.test(id)) throw new Error(`bad id ${id}`);
   const tables = JSON.stringify(STATE_TABLES.map(([table, key]) => ({ table, key })));
   return `-- c17 Part D undo of merge batch ${batch} (run ${run}): ${merged.length} links. Restores every row the links changed to
@@ -155,12 +167,13 @@ do ${dollar('c17_undo', `declare spec jsonb;tab text;keycol text;cols text;sets 
  if current_user<>'postgres' then raise exception 'C17_UNDO_ROLE:%',current_user;end if;
  people:=array(select jsonb_array_elements_text(current_setting('c17.ids')::jsonb)::uuid);
  spaces:=array(select distinct (r->>'workspace_id')::uuid from jsonb_array_elements(before->'workspace_candidates') r);
- -- 1. Every row the merge left must still be exactly as the merge left it.
+ -- 1. Every row the merge left must still hold what the merge left (row_version/updated_at may have moved: a later
+ -- batch's undo bumps them without changing content).
  for spec in select value from jsonb_array_elements(current_setting('c17.tables')::jsonb) loop
   tab:=spec->>'table';keycol:=spec->>'key';
   execute format('lock table eps.%I in share row exclusive mode',tab);
   execute format('select coalesce(jsonb_agg(jsonb_build_object(''table'',%L,''key'',a->>%L)),''[]'') from jsonb_array_elements($1) a
-   left join eps.%I t on t.%I=(a->>%L)::uuid where to_jsonb(t) is distinct from a',tab,keycol,tab,keycol,keycol)
+   left join eps.%I t on t.%I=(a->>%L)::uuid where t is null or to_jsonb(t)-''row_version''-''updated_at'' is distinct from a-''row_version''-''updated_at''',tab,keycol,tab,keycol,keycol)
    into spec using after->tab;
   conflicts:=conflicts||spec;
  end loop;
@@ -204,7 +217,7 @@ function main() {
       ...batches.flatMap(b => b.pairs.map(p => [b.batch, p.group, p.class, p.source, p.source_name, p.target, p.target_name]))]));
     console.log(JSON.stringify({ batches: batches.length, links: batches.reduce((n, b) => n + b.pairs.length, 0), sizes: batches.map(b => b.pairs.length) }));
   } else if (command === 'apply') {
-    const batches = JSON.parse(readFileSync(new URL('batches.json', OUT), 'utf8'));
+    const batches = JSON.parse(readFileSync(new URL(arg('from') ?? 'batches.json', OUT), 'utf8'));
     const batch = batches.find(b => b.batch === Number(arg('batch')));
     if (!batch) throw new Error('unknown --batch');
     const file = new URL(`apply-${pad(batch.batch)}.sql`, OUT);

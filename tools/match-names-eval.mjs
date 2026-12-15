@@ -72,8 +72,12 @@ if (results.length !== fixture.length) throw new Error(`Expected ${fixture.lengt
 
 // A row "is" the expected person when its id, or any profile folded into its duplicate group, is the expected id or a
 // listed same-person duplicate.
+// After Part D merges, an expected profile may now be linked into another one: that profile is the same person.
+const linked = new Map(docker('exec', container, 'psql', '-U', 'supabase_admin', '-d', 'postgres', '-q', '-At', '-F', ',', '-c',
+  'select id, merged_into_candidate_id from eps.candidates where merged_into_candidate_id is not null').split('\n').filter(Boolean).map(line => line.split(',')));
 const ids = row => [row.id, ...(Array.isArray(row.other) ? row.other.map(o => (typeof o === 'string' ? o : o.id)) : [])];
-const isPerson = (row, f) => row && ids(row).some(id => [f.expected, ...f.dups].some(p => p && id.startsWith(p)));
+const people = f => [f.expected, ...f.dups].filter(Boolean).flatMap(prefix => [prefix, ...[...linked].filter(([source]) => source.startsWith(prefix)).map(([, target]) => target)]);
+const isPerson = (row, f) => row && ids(row).some(id => people(f).some(p => id.startsWith(p)));
 const hasConfidence = results.some(r => r.rows.some(row => row.match && row.match.confidence));
 const rules = hasConfidence
   ? { confidence: (r) => r.rows[0]?.match?.confidence === 'matched' }
