@@ -38,6 +38,8 @@ export const REQUIRED_MIGRATIONS = [
   // c17: m77a pg_trgm (better spelling recall), m77 scored cast search with confidence and duplicate groups.
   '20261215100000',
   '20261215110000',
+  // c17: m78 Cast Library speed (page rows at once, facet counts in one pass, same responses).
+  '20261215120000',
 ] as const;
 
 export interface ServerInfo {

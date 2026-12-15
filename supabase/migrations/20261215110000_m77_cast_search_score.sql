@@ -534,14 +534,16 @@ declare key text; maximum integer; cur record; fingerprint text; ws uuid; result
  grp as materialized (select comp.seed id,(array_agg(comp.node order by comp.node))[1] gid,array_agg(comp.node order by comp.node) members from comp group by comp.seed),
  ranked_rows as materialized (
   select act.*,coalesce(grp.gid,act.id) gid,coalesce(grp.members,array[act.id]) members,
-   row_number() over(partition by coalesce(grp.gid,act.id) order by act.tier,act.tier_order,act.score desc,act.created_at desc,act.id desc) best_n
+   row_number() over(partition by coalesce(grp.gid,act.id) order by act.tier,act.tier_order,act.score desc,act.created_at desc,act.id desc) best_n,
+   bool_or(act.blind) over(partition by coalesce(grp.gid,act.id)) group_blind
   from act left join grp on grp.id=act.id),
  grouped as materialized (
-  select b.gid,b.tier,b.tier_order,b.score,b.reason,b.missing,b.confident,b.members,rep.id rep_id,rep.created_at rep_created,
-   exists(select 1 from ranked_rows x where x.gid=b.gid and x.blind) blind
+  -- A one-person group is its own representative; only groups of two or more pick one (reviewed, most tapes, newest).
+  select b.gid,b.tier,b.tier_order,b.score,b.reason,b.missing,b.confident,b.members,coalesce(rep.id,b.id) rep_id,coalesce(rep.created_at,b.created_at) rep_created,
+   b.group_blind blind
   from ranked_rows b
-  cross join lateral(select r.id,r.created_at from ranked_rows r join eps.candidates c on c.id=r.id where r.gid=b.gid
-   order by eps.cast_is_reviewed(c) desc,(select count(*) from eps.candidate_media m where m.candidate_id=r.id and m.duplicate_of_media_id is null) desc,r.created_at desc,r.id desc limit 1) rep
+  left join lateral(select r.id,r.created_at from ranked_rows r join eps.candidates c on c.id=r.id where cardinality(b.members)>1 and r.gid=b.gid
+   order by eps.cast_is_reviewed(c) desc,(select count(*) from eps.candidate_media m where m.candidate_id=r.id and m.duplicate_of_media_id is null) desc,r.created_at desc,r.id desc limit 1) rep on true
   where b.best_n=1),
  ordered as materialized (select g.*,row_number() over(order by g.tier,g.tier_order,g.score desc,g.rep_created desc,g.rep_id desc) pos from grouped g),
  top as (select o.* from ordered o where o.pos=1),
