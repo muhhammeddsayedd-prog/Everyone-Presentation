@@ -77,8 +77,9 @@ async function flush(kind: Kind) {
       }
       for (const [id, wait] of part) { if (found.has(id)) wait.resolve(structuredClone(found.get(id))); else wait.reject(notFound()); }
     } catch (reason) {
-      // A server without the batch routes (older deployment) answers 400/404/405: read these people one by one instead.
-      if (reason instanceof ApiError && [400, 404, 405].includes(reason.status)) await singly(kind, part);
+      // A server without the batch routes (older deployment) answers 400/404/405, and one whose database lacks m80 answers
+      // 501: read these people one by one instead.
+      if (reason instanceof ApiError && [400, 404, 405, 501].includes(reason.status)) await singly(kind, part);
       else for (const [, wait] of part) wait.reject(reason);
     }
   }));

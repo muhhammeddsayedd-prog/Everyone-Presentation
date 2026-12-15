@@ -228,6 +228,14 @@ function batchResult(value: unknown, input: CandidateBatchSearch): { data: Candi
   }) };
 }
 /** c17 (m80): a list of 1-100 profile ids (repeats read once). */
+/** c17: a database without the c17 migration answers "function not found" (PostgREST PGRST202). Say so as 501, so the
+ * browser falls back to one-by-one reads and Claude is told the feature is not installed yet, instead of a retryable 503. */
+async function notYet<T>(migration: string, call: Promise<T>): Promise<T> {
+  try { return await call; } catch (error) {
+    if (error instanceof DomainError && error.details?.database_code === 'PGRST202') throw new DomainError('FEATURE_NOT_IMPLEMENTED', `This needs database migration ${migration}, which is not installed yet.`, 501);
+    throw error;
+  }
+}
 function batchIds(ids: unknown): string[] {
   if (!Array.isArray(ids) || ids.length < 1 || ids.length > 100 || !ids.every(isId)) invalid();
   return [...new Set(ids as string[])];
@@ -307,23 +315,23 @@ export async function createCentralCandidates(client: SupabaseClient) {
       if (input.workspace_id) settings.workspace_id = input.workspace_id;
       if (input.role_id) settings.role_id = input.role_id;
       if (input.max_options) settings.max_options = input.max_options;
-      return rpc(actor, 'eps_search_candidates_batch', { p_names: input.names, p_options: settings }, value => batchResult(value, input));
+      return notYet('m79', rpc(actor, 'eps_search_candidates_batch', { p_names: input.names, p_options: settings }, value => batchResult(value, input)));
     },
     /** c17 (m80): up to 100 profiles in one call (Library rows, in the order given); ids that do not exist come back in missing. */
     async getCandidates(actor: Actor, ids: string[]): Promise<{ data: LibraryCandidate[]; missing: string[] }> {
       const list = batchIds(ids);
-      return rpc(actor, 'eps_get_candidates', { p_ids: list }, value => {
+      return notYet('m80', rpc(actor, 'eps_get_candidates', { p_ids: list }, value => {
         const body = exact(value, ['data', 'missing']);
         if (!Array.isArray(body.data) || !Array.isArray(body.missing) || !body.missing.every(isId)) failed();
         const data = (body.data as unknown[]).map(libraryDto); const missing = [...body.missing as string[]];
         batchCovers(list, [...data.map(row => row.id), ...missing]);
         return { data, missing };
-      });
+      }));
     },
     /** c17 (m80): the videos of up to 100 profiles in one call, each list exactly as getCandidateMedia lists it. */
     async getCandidatesMedia(actor: Actor, ids: string[]): Promise<{ data: { candidate_id: string; media: CandidateMedia[] }[]; missing: string[] }> {
       const list = batchIds(ids);
-      return rpc(actor, 'eps_get_candidates_media', { p_ids: list }, value => {
+      return notYet('m80', rpc(actor, 'eps_get_candidates_media', { p_ids: list }, value => {
         const body = exact(value, ['data', 'missing']);
         if (!Array.isArray(body.data) || !Array.isArray(body.missing) || !body.missing.every(isId)) failed();
         const data = (body.data as unknown[]).map(item => {
@@ -336,7 +344,7 @@ export async function createCentralCandidates(client: SupabaseClient) {
         const missing = [...body.missing as string[]];
         batchCovers(list, [...data.map(row => row.candidate_id), ...missing]);
         return { data, missing };
-      });
+      }));
     },
     /** m38: how up to 100 people fit every open role of a project. */
     async candidateRoleFits(actor: Actor, workspaceId: string, candidateIds: string[]): Promise<CandidateRoleFits[]> {

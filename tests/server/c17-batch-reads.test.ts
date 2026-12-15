@@ -50,7 +50,9 @@ test('the central reads send one RPC and check every id comes back once, as a ro
   const fetcher: typeof fetch = async (supplied, init) => {
     const url = new URL(typeof supplied === 'string' ? supplied : supplied instanceof URL ? supplied.href : supplied.url);
     if (url.pathname === '/auth/v1/user') return Response.json({ id: principal, role: 'authenticated', is_anonymous: false });
-    sent.push({ name: url.pathname.split('/').at(-1), ...JSON.parse(String(init?.body)) }); return Response.json(answer);
+    sent.push({ name: url.pathname.split('/').at(-1), ...JSON.parse(String(init?.body)) });
+    if (answer === 'missing-function') return Response.json({ code: 'PGRST202', message: 'Could not find the function', details: null, hint: null }, { status: 404 });
+    return Response.json(answer);
   };
   const service = await createCentralCandidates(createBearerUserClient({ url: 'https://synthetic-cast.example.invalid', publishableKey: 'sb_publishable_synthetic-cast', accessToken: token }, { fetch: fetcher }));
   answer = { data: [row(1)], missing: [id(2)] };
@@ -63,6 +65,11 @@ test('the central reads send one RPC and check every id comes back once, as a ro
   }
   await assert.rejects(service.getCandidates(actor, []), DomainError);
   await assert.rejects(service.getCandidates(actor, Array.from({ length: 101 }, (_, n) => id(n))), DomainError);
+  // A database without m80 (function not found): 501, so the browser reads one by one instead of failing.
+  answer = 'missing-function';
+  for (const read of [() => service.getCandidates(actor, [id(1)]), () => service.getCandidatesMedia(actor, [id(1)])]) {
+    await assert.rejects(read(), (error: unknown) => error instanceof DomainError && error.status === 501 && error.code === 'FEATURE_NOT_IMPLEMENTED');
+  }
 });
 
 test('the client batcher: one call per 100 people asked for together, shared answers for 30 s, cleared by any change', async () => {
@@ -107,7 +114,7 @@ test('the client batcher falls back to one-by-one reads for odd ids and for a se
   const seen: string[] = []; const original = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input), 'http://127.0.0.1'); seen.push(url.pathname + (url.search ? '?' : ''));
-    if (url.pathname === '/api/v1/candidates' || url.pathname === '/api/v1/candidate-media') return Response.json({ error: { code: 'RESOURCE_NOT_FOUND', message: 'No such operation.' } }, { status: 404 });
+    if (url.pathname === '/api/v1/candidates' || url.pathname === '/api/v1/candidate-media') return Response.json({ error: { code: url.pathname.endsWith('media') ? 'FEATURE_NOT_IMPLEMENTED' : 'RESOURCE_NOT_FOUND', message: 'No such operation.' } }, { status: url.pathname.endsWith('media') ? 501 : 404 });
     const one = /^\/api\/v1\/candidates\/([^/]+)$/u.exec(url.pathname);
     if (one) return Response.json({ request_id: 'r', data: { ...row(1), id: decodeURIComponent(one[1]) } });
     return Response.json({ request_id: 'r', data: [], page: { next_cursor: null } });
