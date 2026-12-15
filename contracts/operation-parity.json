@@ -1894,6 +1894,15 @@
       "sources": [
         "apps/web/lib/user-profile-http.ts"
       ]
+    },
+    "search_candidates_batch": {
+      "implementation": "reached_through_search_candidates_and_find_people_names",
+      "reason": "c17: the list-of-names HTTP route (POST, JSON body for up to 100 names). MCP callers pass names to search_candidates or find_people, which call the same shared searchCandidatesBatch; no new MCP tool by owner decision.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/candidates-http.ts",
+        "packages/central/src/candidates.ts"
+      ]
     }
   },
   "ui_exceptions": [

@@ -2,11 +2,13 @@ import { createHash } from 'node:crypto';
 import { DomainError } from './types.ts';
 import type { SourceReference } from './specs-types.ts';
 import { parseFacetFilters } from './appearance.ts';
-import type { CandidateConfirmation, CandidateCreate, CandidateExtraction, CandidateFacts, CandidateMedia, CandidateMembershipOutcome, CandidateScanOutcome,
+import type { CandidateBatchName, CandidateBatchSearch, CandidateConfirmation, CandidateCreate, CandidateExtraction, CandidateFacts, CandidateMedia, CandidateMembershipOutcome, CandidateScanOutcome,
   CandidatePatch, CandidateSearch, CandidateSearchMatch, CandidateSource, DuplicateResolution,
   FrameSelection, MediaRepairApply, PortraitCrop, StoredCandidate, WorkspaceCandidate, WorkspaceCandidateCreate, WorkspaceCandidatePatch,
   WorkspaceCandidatePicture } from './candidate-types.ts';
 export type * from './candidate-types.ts';
+/** c17 (m79): names per list search call (POST /candidates/search-batch, MCP names). */
+export const CANDIDATE_BATCH_MAX = 100;
 /** Server-recorded candidate scan outcomes (job candidate_result and upload rows). */
 export const CANDIDATE_SCAN_OUTCOMES: readonly CandidateScanOutcome[] = ['created', 'tape_added', 'tape_rescanned'];
 export const CANDIDATE_MEMBERSHIP_OUTCOMES: readonly CandidateMembershipOutcome[] = ['added', 'already_member', 'not_requested'];
@@ -74,6 +76,30 @@ export function parseCandidateSearch(value: unknown): CandidateSearch {
   if (Object.hasOwn(item, 'exact_age_only')) result.exact_age_only = boolean(item.exact_age_only);
   if (Object.hasOwn(item, 'age_reliability')) result.age_reliability = boolean(item.age_reliability);
   if ((result.role_id || result.fits_any_role) && !result.workspace_id) invalid();
+  return result;
+}
+/** c17 (m79): a list search. More than CANDIDATE_BATCH_MAX names is 413 (split the list), not a validation error. */
+export function parseCandidateBatchSearch(value: unknown): CandidateBatchSearch {
+  const item = object(value, ['names', 'workspace_id', 'role_id', 'max_options'], ['names']);
+  if (!Array.isArray(item.names) || item.names.length === 0) invalid();
+  const list = item.names as unknown[];
+  if (list.length > CANDIDATE_BATCH_MAX) throw new DomainError('PAYLOAD_TOO_LARGE', `At most ${CANDIDATE_BATCH_MAX} names per call. Split the list.`, 413, { maximum: CANDIDATE_BATCH_MAX, received: list.length });
+  const names = list.map(entry => {
+    if (typeof entry === 'string') { const name = text(entry, 200); if (!name) invalid(); return name; }
+    const row = object(entry, ['ref', 'name', 'gender', 'age', 'casting_id', 'role_id'], ['name']);
+    const result: CandidateBatchName = { name: text(row.name, 200) };
+    if (!result.name) invalid();
+    if (Object.hasOwn(row, 'ref')) { if (typeof row.ref === 'number' && Number.isFinite(row.ref)) result.ref = row.ref; else result.ref = text(row.ref, 200); }
+    if (Object.hasOwn(row, 'age')) { if (typeof row.age === 'number' && Number.isInteger(row.age) && row.age >= 0 && row.age <= 120) result.age = row.age; else result.age = text(row.age, 100); }
+    for (const key of ['gender', 'casting_id'] as const) if (Object.hasOwn(row, key)) { const hint = text(row[key], key === 'gender' ? 40 : 200); if (hint) result[key] = hint; }
+    if (Object.hasOwn(row, 'role_id')) result.role_id = id(row.role_id);
+    return result;
+  });
+  const result: CandidateBatchSearch = { names };
+  if (Object.hasOwn(item, 'workspace_id')) result.workspace_id = id(item.workspace_id);
+  if (Object.hasOwn(item, 'role_id')) result.role_id = id(item.role_id);
+  if (Object.hasOwn(item, 'max_options')) { const count = integer(item.max_options); if (count > 3) invalid(); result.max_options = count; }
+  if ((result.role_id || names.some(name => typeof name !== 'string' && name.role_id)) && !result.workspace_id) invalid();
   return result;
 }
 export function parseFrameSelection(value: unknown): FrameSelection {

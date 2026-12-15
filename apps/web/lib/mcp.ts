@@ -227,7 +227,7 @@ function operationRequest(name: string, supplied: unknown) {
   const url = new URL(`http://127.0.0.1/api/v1${path}`);
   for (const [key,value] of Object.entries(input)) {
     // Empty values mean 'not given' everywhere (some handlers rejected cursor= while others ignored it).
-    if (!parameters.has(key) && !['body','idempotency_key'].includes(key) && value !== undefined && value !== '') url.searchParams.set(key, value !== null && typeof value === 'object' && !Array.isArray(value) ? JSON.stringify(value) : String(value)); // a facets object travels as JSON; lists stay comma-separated
+    if (!parameters.has(key) && !['body','idempotency_key'].includes(key) && value !== undefined && value !== '') url.searchParams.set(key, value !== null && typeof value === 'object' && (!Array.isArray(value) || key === 'names') ? JSON.stringify(value) : String(value)); // a facets object and a names list (c17) travel as JSON; other lists stay comma-separated
   }
   const headers = { 'Content-Type': 'application/json' };
   const request = new Request(url, { method: entry.http.method, headers,

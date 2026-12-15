@@ -36,6 +36,17 @@ Use slot IDs whenever a role has more than one slot.
 3. For a shortlist of suggestions, give each person a one-line reason drawn **only from their returned facts** (age, city, languages, skills, tapes, reviewed). Don't add anyone until the person chooses.
 4. Open one person in full with `view_person { candidate_id, workspace_id }`: facts with sources, tapes, frames and the current picture.
 
+## Find a list of names (a client deck, a cast sheet)
+
+1. `find_people { workspace_id, names: [...≤100] }`. Each name is a string or `{ name, gender?, age?, casting_id? }`. Add `role_id` to keep only people who pass that role's filters. Send 100 names per call: a 230-name deck takes 3 calls.
+2. The answer is `names[{ref, name, confidence, options, excluded, hints_ignored}]`, one block per name, in the order you sent them.
+   - `matched`: cast the first option.
+   - `check`: show the options to the person, or compare them with `contact_sheet`, before casting. The answer's next action already holds those ids.
+   - `not_found`: leave the slot empty. Never pick the nearest name.
+   - Hints only rule people out. `excluded` says who was ruled out and why (`excluded_by`). A hint the library can't read is listed in `hints_ignored`.
+   - `other_profiles` are probable duplicates of the same person. Cast the option shown, not the duplicates.
+3. Then place everyone in one `cast_people` call (≤30 moves per call).
+
 ## Place people: cast_people
 
 Send one batch of up to 30 moves. One call can cover every role; don't send one call per role or per person:

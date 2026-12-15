@@ -2,7 +2,7 @@ import { DomainError } from '@eps/domain';
 import { failure, json, LARGE_JSON_BYTES, readJson } from './http';
 import type { JourneyContext } from './journey/context';
 import { findProject, projectStatus, type RosterMode } from './journey/projects';
-import { contactSheet, findPeople, findPeopleForRoles, viewPerson } from './journey/people';
+import { contactSheet, findPeople, findPeopleByNames, findPeopleForRoles, viewPerson } from './journey/people';
 import { reviewDigest } from './journey/feedback';
 import { waitForJob } from './journey/jobs';
 import { addPerson, adjustRoles, startPresentation } from './journey/writes-setup';
@@ -82,6 +82,13 @@ export async function handleJourneyRequest(request: Request, s: string[], contex
     if (s[0] === 'journey') { const q = query(url, ['q', 'limit', 'archived', 'label']); return json(await findProject(context, { q: q.text('q'), limit: q.int('limit'), archived: q.bool('archived'), label: q.text('label', 20) }), requestId); }
     if (s[0] === 'projects') { const q = query(url, ['roster']); return json(await projectStatus(context, { project_id: s[1], roster: q.text('roster', 10) as RosterMode | undefined }), requestId); }
     if (s[0] === 'workspaces' && s[2] === 'people') {
+      // c17: a list of names (JSON, 1-100) instead of q: one block per name. Only role_id and max_options combine with it.
+      if (url.searchParams.has('names')) {
+        const q = query(url, ['names', 'role_id', 'max_options']);
+        let names: unknown;
+        try { names = JSON.parse(q.text('names', 100_000) ?? ''); } catch { throw new DomainError('VALIDATION_FAILED', 'names must be a JSON list of names.', 400); }
+        return json(await findPeopleByNames(context, { workspace_id: s[1], names, role_id: q.id('role_id'), max_options: q.int('max_options') }), requestId);
+      }
       const q = query(url, ['role_id', 'role_ids', 'q', 'fits_role', 'age_or_range', 'exact_age_only', 'limit', 'cursor', 'gender', 'language', 'skill', 'city', 'review_status']);
       // Cycle 15: paging, more filters, and several roles in one call (role_ids).
       const input = { workspace_id: s[1], role_id: q.id('role_id'), q: q.text('q'), fits_role: q.bool('fits_role'), age_or_range: q.text('age_or_range', 100),

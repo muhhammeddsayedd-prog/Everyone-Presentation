@@ -118,6 +118,24 @@ export async function findPeople(ctx: JourneyContext, input: Omit<FindPeopleInpu
     people, next_cursor, hidden_count, next_actions };
 }
 
+/** c17 (m79): a list of names in one call (1-100): one block per name with its best people and how sure the match is.
+ * matched = cast the first option; check = show a person the options (or contact_sheet); not_found = leave the slot empty. */
+export async function findPeopleByNames(ctx: JourneyContext, input: { workspace_id: string; names: unknown; role_id?: string; max_options?: number }) {
+  const result = await ctx.call<NameBlock[]>('search_candidates', { names: input.names, workspace_id: input.workspace_id,
+    ...(input.role_id ? { role_id: input.role_id } : {}), ...(input.max_options !== undefined ? { max_options: input.max_options } : {}) }) as unknown as { data: NameBlock[] };
+  const blocks = result.data;
+  const count = (level: NameBlock['confidence']) => blocks.filter(block => block.confidence === level).length;
+  const toCheck = [...new Set(blocks.filter(block => block.confidence === 'check').flatMap(block => block.options.map(option => option.candidate_id)))];
+  const next_actions: NextAction[] = [];
+  if (toCheck.length) next_actions.push({ tool: 'contact_sheet', arguments: { workspace_id: input.workspace_id, candidate_ids: toCheck.slice(0, 16) },
+    why: 'Compare the faces of the names to check before casting them (or show the options to a person).' });
+  const excluded = blocks.filter(block => block.excluded.length).length;
+  return { summary: `${blocks.length} ${blocks.length === 1 ? 'name' : 'names'}: ${count('matched')} matched (safe to cast), ${count('check')} to check with a person, `
+      + `${count('not_found')} not found (leave those empty).${excluded ? ` Hints ruled people out for ${excluded} ${excluded === 1 ? 'name' : 'names'} (see excluded).` : ''}`,
+    people: [], names: blocks, next_actions };
+}
+interface NameBlock { ref: string | number | null; name: string; confidence: 'matched' | 'check' | 'not_found'; options: { candidate_id: string }[]; excluded: { candidate_id: string }[]; hints_ignored: string[] }
+
 /** Cycle 15 (A4b): the people for several roles in one call; each role is its own search, with its own fit. */
 export async function findPeopleForRoles(ctx: JourneyContext, input: FindPeopleInput) {
   const ids = [...new Set(input.role_ids)];

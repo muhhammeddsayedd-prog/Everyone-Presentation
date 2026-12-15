@@ -1845,27 +1845,30 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties: false
-                properties:
-                  request_id:
-                    type: string
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/LibraryCandidate'
-                  page:
-                    $ref: '#/components/schemas/Page'
-                  warnings:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Warning'
-                  role_filter:
-                    $ref: '#/components/schemas/RoleFilterSummary'
-                required:
-                - request_id
-                - data
-                - page
+                anyOf:
+                - type: object
+                  additionalProperties: false
+                  properties:
+                    request_id:
+                      type: string
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/LibraryCandidate'
+                    page:
+                      $ref: '#/components/schemas/Page'
+                    warnings:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/Warning'
+                    role_filter:
+                      $ref: '#/components/schemas/RoleFilterSummary'
+                  required:
+                  - request_id
+                  - data
+                  - page
+                - $ref: '#/components/schemas/CandidateBatchResponse'
+                description: The library page; with names, one block per name (CandidateBatchResponse).
         '400':
           description: Malformed input
           content:
@@ -2012,6 +2015,27 @@ paths:
         description: Rows carry age_kind, age_span and possible_minor (how reliable each age is).
       - *id002
       - *id003
+      - name: names
+        in: query
+        required: false
+        description: 'c17: a JSON-encoded list of names (see CandidateBatchName), instead of q. names (1-100, instead of q): a list of names,
+          each a string or {name, gender?, age?, casting_id?} (ref echoes back; role_id per name with workspace_id). One call answers one block
+          per name, in the order given: {ref, name, confidence, options (the best people, as the single search ranks them, each with match and
+          other_profiles), excluded (people a hint ruled out, each with excluded_by), hints_ignored}. Hints only rule people out (wrong gender,
+          an age that does not overlap, a different casting ID, failing the role filters); a hint the library cannot read is ignored. confidence:
+          matched = cast the first option; check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave
+          the slot empty. More than 100 names: split the list.'
+        schema:
+          type: string
+          maxLength: 100000
+      - name: max_options
+        in: query
+        required: false
+        description: 'c17, with names: people per name (1-3).'
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 3
       description: 'Newest added to the app first (creation time, then id). The cursor is opaque and versioned; a cursor from an older list or
         other filters fails with INVALID_CURSOR. With workspace_id (a project you can read) each row reports your project membership.
 
@@ -18235,6 +18259,27 @@ paths:
           - reviewed
           - unreviewed
         description: Only people whose facts were (or were not) confirmed.
+      - name: names
+        in: query
+        required: false
+        description: 'c17: a JSON-encoded list of names (see CandidateBatchName), instead of q. names (1-100, instead of q): a list of names,
+          each a string or {name, gender?, age?, casting_id?} (ref echoes back; role_id per name with workspace_id). One call answers one block
+          per name, in the order given: {ref, name, confidence, options (the best people, as the single search ranks them, each with match and
+          other_profiles), excluded (people a hint ruled out, each with excluded_by), hints_ignored}. Hints only rule people out (wrong gender,
+          an age that does not overlap, a different casting ID, failing the role filters); a hint the library cannot read is ignored. confidence:
+          matched = cast the first option; check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave
+          the slot empty. More than 100 names: split the list.'
+        schema:
+          type: string
+          maxLength: 100000
+      - name: max_options
+        in: query
+        required: false
+        description: 'c17, with names: people per name (1-3).'
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 3
       description: 'Search the cast library for a presentation, optionally for one role: by default only people who fit the role''s filters, with
         what is missing or unknown. Each person shows how reliable their age is ("34 (exact)", "25–34 (range)") and is flagged possible_minor
         when they may be under 18. Filter with age_or_range and exact_age_only. Then compare faces with contact_sheet or open one with view_person.'
@@ -21804,6 +21849,74 @@ paths:
       description: 'Up to 30 slots in one call. Each slot is exactly one cast_slot_bulk (same rules, its own transaction and idempotency key)
         and is answered on its own: ok with the slot result, error with the refusal, or skipped after an earlier refusal when stop_on_error is
         true. People who do not fit the role (ROLE_REQUIREMENTS_NOT_MET) never stop the later slots.'
+  /candidates/search-batch:
+    post:
+      operationId: search_candidates_batch
+      summary: Search the cast library for a list of names (up to 100) in one call
+      description: 'c17 (m79). names (1-100, instead of q): a list of names, each a string or {name, gender?, age?, casting_id?} (ref echoes back;
+        role_id per name with workspace_id). One call answers one block per name, in the order given: {ref, name, confidence, options (the best
+        people, as the single search ranks them, each with match and other_profiles), excluded (people a hint ruled out, each with excluded_by),
+        hints_ignored}. Hints only rule people out (wrong gender, an age that does not overlap, a different casting ID, failing the role filters);
+        a hint the library cannot read is ignored. confidence: matched = cast the first option; check = show the options to a person (or decide
+        with contact_sheet) before casting; not_found = leave the slot empty. More than 100 names: split the list. Claude reaches this through
+        search_candidates / find_people names.'
+      x-mcp-exposed: false
+      x-capability: cast.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateBatchSearch'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateBatchResponse'
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Workspace or role not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: 'More than 100 names: split the list'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Central data operation unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     InternalBearer:
@@ -32261,6 +32374,11 @@ components:
           type: array
           items:
             type: object
+        names:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateBatchResult'
+          description: 'c17, with names: one block per name, in the order given (people is then empty).'
       required:
       - summary
       - next_actions
@@ -34121,4 +34239,226 @@ components:
       - reason
       - duplicate_group
       - confidence
+    CandidateBatchName:
+      description: 'c17: one name of a list search: the name alone, or the name with hints that only rule people out.'
+      anyOf:
+      - type: string
+        minLength: 1
+        maxLength: 200
+      - type: object
+        additionalProperties: false
+        required:
+        - name
+        properties:
+          ref:
+            anyOf:
+            - type: string
+              maxLength: 200
+            - type: number
+            description: Your own reference, echoed back.
+          name:
+            type: string
+            minLength: 1
+            maxLength: 200
+          gender:
+            type: string
+            maxLength: 40
+            description: male/female (man, woman, boy, girl, ذكر, أنثى ...).
+          age:
+            anyOf:
+            - type: integer
+              minimum: 0
+              maximum: 120
+            - type: string
+              maxLength: 100
+            description: 'An age or band: 28, "25-34", "65+", "child", "teen".'
+          casting_id:
+            type: string
+            maxLength: 200
+            description: The supplied casting ID; people with a different one are ruled out.
+          role_id:
+            $ref: '#/components/schemas/Id'
+            description: Only people who pass this role's filters (needs workspace_id).
+    CandidateBatchSearch:
+      type: object
+      additionalProperties: false
+      required:
+      - names
+      description: 'c17: up to 100 names in one call. names (1-100, instead of q): a list of names, each a string or {name, gender?, age?, casting_id?}
+        (ref echoes back; role_id per name with workspace_id). One call answers one block per name, in the order given: {ref, name, confidence,
+        options (the best people, as the single search ranks them, each with match and other_profiles), excluded (people a hint ruled out, each
+        with excluded_by), hints_ignored}. Hints only rule people out (wrong gender, an age that does not overlap, a different casting ID, failing
+        the role filters); a hint the library cannot read is ignored. confidence: matched = cast the first option; check = show the options to
+        a person (or decide with contact_sheet) before casting; not_found = leave the slot empty. More than 100 names: split the list.'
+      properties:
+        names:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/CandidateBatchName'
+        workspace_id:
+          $ref: '#/components/schemas/Id'
+        role_id:
+          $ref: '#/components/schemas/Id'
+          description: 'With workspace_id: only people who pass this role''s filters, for every name.'
+        max_options:
+          type: integer
+          minimum: 1
+          maximum: 3
+          default: 3
+          description: People per name (duplicate profiles count once).
+    CandidateBatchOption:
+      type: object
+      additionalProperties: false
+      description: 'c17: one person for a name (the representative of their duplicate profiles) with compact card fields.'
+      required:
+      - candidate_id
+      - name
+      - name_ar
+      - gender
+      - age_band
+      - tape_count
+      - thumbnail_asset_id
+      - portrait_photo
+      - portrait_frame_asset_id
+      - match
+      - other_profiles
+      properties:
+        candidate_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+        name_ar:
+          anyOf:
+          - type: string
+          - type: 'null'
+        gender:
+          anyOf:
+          - type: string
+          - type: 'null'
+        age_band:
+          anyOf:
+          - type: string
+          - type: 'null'
+        tape_count:
+          type: integer
+          minimum: 0
+        thumbnail_asset_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+          description: The picture to show (chosen frame, else profile photo thumbnail).
+        portrait_photo:
+          anyOf:
+          - type: object
+            additionalProperties: false
+            required:
+            - photo_id
+            - asset_id
+            - thumb_asset_id
+            properties:
+              photo_id:
+                $ref: '#/components/schemas/Id'
+              asset_id:
+                $ref: '#/components/schemas/Id'
+              thumb_asset_id:
+                $ref: '#/components/schemas/Id'
+          - type: 'null'
+        portrait_frame_asset_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        match:
+          $ref: '#/components/schemas/NameMatch'
+        other_profiles:
+          type: array
+          maxItems: 50
+          description: 'c17, name searches: other profiles that are probably the same person (same name, gender and age band, or the same supplied
+            casting ID), shown as this one row. Open a profile to merge them (resolve_duplicate).'
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              id:
+                $ref: '#/components/schemas/Id'
+              name:
+                anyOf:
+                - type: string
+                - type: 'null'
+            required:
+            - id
+            - name
+        excluded_by:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum:
+            - gender
+            - age
+            - casting_id
+            - role
+          description: 'Only on excluded people: which hints ruled them out.'
+    CandidateBatchResult:
+      type: object
+      additionalProperties: false
+      description: 'c17: the answer for one name. match.confidence: matched = safe to cast without a person checking (every typed word matched
+        strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet)
+        before casting; not_found = leave the slot empty, do not pick the nearest name.'
+      required:
+      - ref
+      - name
+      - confidence
+      - options
+      - excluded
+      - hints_ignored
+      properties:
+        ref:
+          anyOf:
+          - type: string
+          - type: number
+          - type: 'null'
+        name:
+          type: string
+        confidence:
+          type: string
+          enum:
+          - matched
+          - check
+          - not_found
+          description: The first option's confidence (not_found when there is none).
+        options:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/CandidateBatchOption'
+        excluded:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/CandidateBatchOption'
+        hints_ignored:
+          type: array
+          items:
+            type: string
+            enum:
+            - gender
+            - age
+          description: Hints that could not be read, so they ruled nobody out.
+    CandidateBatchResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - request_id
+      - data
+      properties:
+        request_id:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateBatchResult'
 x-contract-status: implementation specification; verify with generated routes and contract tests

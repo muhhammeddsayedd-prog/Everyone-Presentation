@@ -1,6 +1,6 @@
 # Studio operations (every atomic operation)
 
-Generated from `contracts/mcp-tool-catalog.json` and `contracts/openapi.yaml` by `tools/build_claude_skills_reference.py`. 169 operations. Do not edit by hand.
+Generated from `contracts/mcp-tool-catalog.json` and `contracts/openapi.yaml` by `tools/build_claude_skills_reference.py`. 170 operations. Do not edit by hand.
 
 How to read a row:
 
@@ -46,6 +46,7 @@ How to read a row:
 | `apply_media_repairs` | run_operation | workspaces.write AND cast.read | — | `workspace_id`, `idempotency_key`, `body.items` | Apply suggested presentation media to listed legacy rows |
 | `archive_audience_preset` | run_operation | settings.manage | destructive | `preset_id`, `idempotency_key`, `body.row_version` | Archive preset for future selection while preserving series snapshots |
 | `cast_slot_bulk` | run_operation | workspaces.write AND cast.read | destructive | `workspace_id`, `idempotency_key` | A whole slot in one transaction: up to 50 people with position, lane, order and notes. |
+| `cast_slots_bulk` | run_operation | workspaces.write AND cast.read | destructive | `workspace_id`, `idempotency_key`, `body.groups` | Up to 30 slots in one call. |
 | `create_assignment` | run_operation | workspaces.write | — | `workspace_id`, `idempotency_key`, `body.slot_id`, `body.workspace_candidate_id`, `body.expected_slot_row_version` | Assign candidate to slot as Option (Selection lane), optionally picked for the Shortlist. |
 | `create_audience_preset` | run_operation | settings.manage | — | `idempotency_key`, `body.label`, `body.scope`, `body.settings` | Create audience preset |
 | `create_project` | run_operation | projects.read AND projects.write | — | `idempotency_key`, `body.name`, `body.presentation_type` | Create a real central project and initial presentation intent |

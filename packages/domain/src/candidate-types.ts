@@ -41,6 +41,23 @@ export interface CandidateSearch extends ListOptions {
   /** m67: rows carry age_kind, age_span and possible_minor. */
   age_reliability?: boolean;
 }
+/** c17 (m79): one name of a list search; hints (gender, age, casting_id, role_id) only rule people out. */
+export interface CandidateBatchName { ref?: string | number; name: string; gender?: string; age?: string | number; casting_id?: string; role_id?: string }
+/** c17 (m79): a list of up to 100 names in one call (POST /candidates/search-batch, MCP names). */
+export interface CandidateBatchSearch { names: (string | CandidateBatchName)[]; workspace_id?: string; role_id?: string; max_options?: number }
+/** c17 (m79): one person for a name: the duplicate group's representative with compact card fields. */
+export interface CandidateBatchOption {
+  candidate_id: string; name: string | null; name_ar: string | null; gender: string | null; age_band: string | null; tape_count: number;
+  thumbnail_asset_id: string | null; portrait_photo: { photo_id: string; asset_id: string; thumb_asset_id: string } | null; portrait_frame_asset_id: string | null;
+  match: import('./name-search.ts').NameMatch; other_profiles: { id: string; name: string | null }[];
+  /** Only on excluded people: which hints ruled them out. */
+  excluded_by?: ('gender' | 'age' | 'casting_id' | 'role')[];
+}
+/** c17 (m79): the answer for one name, in the order the names were given. */
+export interface CandidateBatchResult {
+  ref: string | number | null; name: string; confidence: import('./name-search.ts').NameMatchConfidence;
+  options: CandidateBatchOption[]; excluded: CandidateBatchOption[]; hints_ignored: ('gender' | 'age')[];
+}
 /** m67: how a person's age is known. exact = date of birth, stated age or one number; range = a supplied band; playing_age = only playing-age options. */
 export type AgeKind = 'exact' | 'range' | 'playing_age' | 'unknown';
 export interface CandidateExtraction {

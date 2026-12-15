@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { CANDIDATE_MEMBERSHIP_OUTCOMES, CANDIDATE_SCAN_OUTCOMES, DomainError, candidateEnglishFields, parseCandidateConfirmation, parseCandidateCreate, parseCandidateFacts, parseCandidatePatch,
+import { CANDIDATE_MEMBERSHIP_OUTCOMES, CANDIDATE_SCAN_OUTCOMES, DomainError, parseCandidateBatchSearch, candidateEnglishFields, parseCandidateConfirmation, parseCandidateCreate, parseCandidateFacts, parseCandidatePatch,
   parseCandidateSearch, parseDuplicateResolution, parseFrameSelection, parseRoleFit, type RoleFit, parseMediaRepairApply, parseWorkspaceCandidateCreate, parseWorkspaceCandidatePatch,
-  type Actor, type Candidate, type CandidateConfirmation, type CandidateMembershipOutcome, type CandidateScanOutcome, type CandidateCreate, type CandidateFrame, type CandidateMedia,
+  type Actor, type Candidate, type CandidateBatchOption, type CandidateBatchResult, type CandidateBatchSearch, type CandidateConfirmation, type CandidateMembershipOutcome, type CandidateScanOutcome, type CandidateCreate, type CandidateFrame, type CandidateMedia,
   type CandidatePatch, type CandidateSearch, type CandidateUploadRow, type DuplicateMatch, type DuplicateResolution, type FrameSelection,
   type LibraryCandidate, type MediaRepairApply, type MediaRepairResult, type MediaRepairSuggestion,
   type MutationContext, type NameMatch, type Page, type WorkspaceCandidate, type WorkspaceCandidateAdded, type WorkspaceCandidateCreate, type WorkspaceCandidatePatch } from '@eps/domain';
@@ -197,6 +197,36 @@ function pageDto<T extends { id: string }>(value: unknown, maximum: number, pars
   const data = (row.data as unknown[]).map(parser); if (new Set(data.map(item => item.id)).size !== data.length) failed();
   return { data, page: { next_cursor: page.next_cursor as string | null } };
 }
+/** c17 (m79): one person of a list search answer (an option, or a person a hint ruled out). */
+function batchOption(value: unknown, excluded: boolean): CandidateBatchOption {
+  const row = exact(value, ['candidate_id', 'name', 'name_ar', 'gender', 'age_band', 'tape_count', 'thumbnail_asset_id', 'portrait_photo', 'portrait_frame_asset_id', 'match', 'other_profiles'],
+    excluded ? ['excluded_by'] : []);
+  if (!isId(row.candidate_id) || ![row.name, row.name_ar, row.gender, row.age_band].every(isNullableText) || !(typeof row.tape_count === 'number' && Number.isSafeInteger(row.tape_count) && row.tape_count >= 0)
+    || !(row.thumbnail_asset_id === null || isId(row.thumbnail_asset_id)) || !(row.portrait_frame_asset_id === null || isId(row.portrait_frame_asset_id))) failed();
+  if (row.portrait_photo !== null) { const photo = exact(row.portrait_photo, ['photo_id', 'asset_id', 'thumb_asset_id']); if (![photo.photo_id, photo.asset_id, photo.thumb_asset_id].every(isId)) failed(); }
+  const fields = nameMatchFields(row);
+  if (!fields.match || !fields.other_profiles) failed();
+  if (excluded && !(Array.isArray(row.excluded_by) && row.excluded_by.length > 0 && row.excluded_by.every(item => ['gender', 'age', 'casting_id', 'role'].includes(item as string)))) failed();
+  return structuredClone({ ...row, ...fields }) as unknown as CandidateBatchOption;
+}
+/** c17 (m79): the list search answer: one block per name, in the order given. */
+function batchResult(value: unknown, input: CandidateBatchSearch): { data: CandidateBatchResult[] } {
+  const body = exact(value, ['data']);
+  if (!Array.isArray(body.data) || body.data.length !== input.names.length) failed();
+  const most = input.max_options ?? 3;
+  return { data: (body.data as unknown[]).map((item, index) => {
+    const block = exact(item, ['ref', 'name', 'confidence', 'options', 'excluded', 'hints_ignored']);
+    const given = input.names[index];
+    if (block.name !== (typeof given === 'string' ? given : given.name) || !MATCH_CONFIDENCE.includes(block.confidence as string)
+      || !(block.ref === null || typeof block.ref === 'string' || typeof block.ref === 'number')
+      || !Array.isArray(block.options) || block.options.length > most || !Array.isArray(block.excluded) || block.excluded.length > 3
+      || !Array.isArray(block.hints_ignored) || !block.hints_ignored.every(item => item === 'gender' || item === 'age')) failed();
+    const options = (block.options as unknown[]).map(option => batchOption(option, false));
+    if ((options[0]?.match.confidence ?? 'not_found') !== block.confidence) failed();
+    return { ref: block.ref as string | number | null, name: block.name as string, confidence: block.confidence as CandidateBatchResult['confidence'],
+      options, excluded: (block.excluded as unknown[]).map(option => batchOption(option, true)), hints_ignored: block.hints_ignored as CandidateBatchResult['hints_ignored'] };
+  }) };
+}
 function versionInput(value: unknown): CandidateVersionInput {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !['row_version','reason'].includes(key)) || !isVersion((value as Record<string, unknown>).row_version)) invalid();
   const input=value as CandidateVersionInput;
@@ -260,6 +290,15 @@ export async function createCentralCandidates(client: SupabaseClient) {
         }
         return result;
       });
+    },
+    /** c17 (m79): up to 100 names in one call; per name the best people (as the single search ranks them) with match and card fields. */
+    async searchCandidatesBatch(actor: Actor, options: CandidateBatchSearch): Promise<{ data: CandidateBatchResult[] }> {
+      const input = parseCandidateBatchSearch(options);
+      const settings: Record<string, unknown> = {};
+      if (input.workspace_id) settings.workspace_id = input.workspace_id;
+      if (input.role_id) settings.role_id = input.role_id;
+      if (input.max_options) settings.max_options = input.max_options;
+      return rpc(actor, 'eps_search_candidates_batch', { p_names: input.names, p_options: settings }, value => batchResult(value, input));
     },
     /** m38: how up to 100 people fit every open role of a project. */
     async candidateRoleFits(actor: Actor, workspaceId: string, candidateIds: string[]): Promise<CandidateRoleFits[]> {

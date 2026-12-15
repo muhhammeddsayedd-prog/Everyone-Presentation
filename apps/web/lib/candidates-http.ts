@@ -1,4 +1,4 @@
-import { DomainError, type Actor, type CandidateCreate, type CandidatePatch, type CandidateConfirmation,
+import { CANDIDATE_BATCH_MAX, DomainError, type Actor, type CandidateBatchSearch, type CandidateCreate, type CandidatePatch, type CandidateConfirmation,
   type CandidateSearch, type DuplicateResolution, type FrameSelection, type MutationContext,
   type MediaRepairApply, type WorkspaceCandidateCreate, type WorkspaceCandidatePatch } from '@eps/domain';
 import type { getCandidatesService } from './candidates';
@@ -41,6 +41,20 @@ export async function handleCandidatesRequest(request: Request, s: string[], act
   const method = request.method; const url = new URL(request.url);
   const body = async <T,>(schema: string) => validateContract<T>(schema, await readJson(request));
   const paged = (value: { data: unknown; page: unknown }) => Response.json({ request_id: context.requestId, ...value }, { headers: NO_STORE });
+  // c17 (m79): a list of up to 100 names in one call; more is 413 (split the list), before the schema check. POST takes a JSON
+  // body; GET /candidates?names=<JSON list> is the same search (MCP search_candidates / find_people names travel that way).
+  const batch = async (raw: unknown) => {
+    const names = raw && typeof raw === 'object' ? (raw as { names?: unknown }).names : undefined;
+    if (Array.isArray(names) && names.length > CANDIDATE_BATCH_MAX)
+      throw new DomainError('PAYLOAD_TOO_LARGE', `At most ${CANDIDATE_BATCH_MAX} names per call. Split the list.`, 413, { maximum: CANDIDATE_BATCH_MAX, received: names.length });
+    const result = await service.searchCandidatesBatch(actor, validateContract<CandidateBatchSearch>('CandidateBatchSearch', raw));
+    return Response.json({ request_id: context.requestId, ...result }, { headers: NO_STORE });
+  };
+  if (s[0] === 'candidates' && s.length === 2 && s[1] === 'search-batch' && method === 'POST') {
+    if (url.search) invalid();
+    return batch(await readJson(request, 256 * 1024));
+  }
+  if (s[0] === 'candidates' && s.length === 1 && method === 'GET' && url.searchParams.has('names')) return batch(batchQuery(url));
   if (s[0] === 'candidates' && s.length === 1 && method === 'GET') return paged(await service.searchCandidates(actor, search(url, true)));
   // m38: how up to 100 people fit every open role of a project (?candidate_ids=a,b,…).
   if (s[0] === 'workspaces' && s[2] === 'role-fits' && method === 'GET') {
@@ -83,4 +97,19 @@ export async function handleCandidatesRequest(request: Request, s: string[], act
     if (s.length === 3 && s[2] === 'remove' && method === 'POST') return json(await service.removeWorkspaceCandidate(actor, s[1], await body<{row_version:number}>('ArchiveRequest'), context), context.requestId);
   }
   throw new DomainError('RESOURCE_NOT_FOUND', 'This candidate operation is unavailable.', 404);
+}
+
+/** c17: GET /candidates?names=<JSON list>&workspace_id&role_id&max_options as the list search body (nothing else may be combined). */
+function batchQuery(url: URL): Record<string, unknown> {
+  const keys = [...url.searchParams.keys()];
+  if (keys.length !== new Set(keys).size || keys.some(key => !['names', 'workspace_id', 'role_id', 'max_options'].includes(key))) invalid();
+  const text = url.searchParams.get('names') ?? '';
+  if (text.length > 100_000) invalid();
+  let names: unknown;
+  try { names = JSON.parse(text); } catch { invalid(); }
+  const raw: Record<string, unknown> = { names };
+  for (const key of ['workspace_id', 'role_id'] as const) { const value = url.searchParams.get(key); if (value) raw[key] = value; }
+  const most = url.searchParams.get('max_options');
+  if (most) { if (!/^[0-9]{1,2}$/u.test(most)) invalid(); raw.max_options = Number(most); }
+  return raw;
 }

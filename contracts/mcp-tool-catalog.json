@@ -7152,7 +7152,7 @@
     {
       "name": "search_candidates",
       "title": "Search candidates",
-      "description": "Search shared cast library by supplied profile attributes. Role filters (m38): with workspace_id and role_id only people who fit that role are returned (each row has role_fit); with fits_any_role only people who fit at least one open role (each row has fitting_role_ids). A person whose profile lacks a filtered value does not fit. show_all keeps everyone, labelled. role_filter.hidden_count counts the people hidden on the first page. Name searches (q) answer one row per person: probable duplicate profiles fold into other_profiles, and each row has match {tier, score, reason, duplicate_group, confidence}. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name.",
+      "description": "Search shared cast library by supplied profile attributes. Role filters (m38): with workspace_id and role_id only people who fit that role are returned (each row has role_fit); with fits_any_role only people who fit at least one open role (each row has fitting_role_ids). A person whose profile lacks a filtered value does not fit. show_all keeps everyone, labelled. role_filter.hidden_count counts the people hidden on the first page. Name searches (q) answer one row per person: probable duplicate profiles fold into other_profiles, and each row has match {tier, score, reason, duplicate_group, confidence}. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name. names (1-100, instead of q): a list of names, each a string or {name, gender?, age?, casting_id?} (ref echoes back; role_id per name with workspace_id). One call answers one block per name, in the order given: {ref, name, confidence, options (the best people, as the single search ranks them, each with match and other_profiles), excluded (people a hint ruled out, each with excluded_by), hints_ignored}. Hints only rule people out (wrong gender, an age that does not overlap, a different casting ID, failing the role filters); a hint the library cannot read is ignored. confidence: matched = cast the first option; check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty. More than 100 names: split the list.",
       "operationId": "search_candidates",
       "http": {
         "method": "GET",
@@ -7257,6 +7257,21 @@
           "age_reliability": {
             "type": "boolean",
             "description": "Rows carry age_kind, age_span and possible_minor (how reliable each age is)."
+          },
+          "names": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/$defs/CandidateBatchName"
+            },
+            "description": "names (1-100, instead of q): a list of names, each a string or {name, gender?, age?, casting_id?} (ref echoes back; role_id per name with workspace_id). One call answers one block per name, in the order given: {ref, name, confidence, options (the best people, as the single search ranks them, each with match and other_profiles), excluded (people a hint ruled out, each with excluded_by), hints_ignored}. Hints only rule people out (wrong gender, an age that does not overlap, a different casting ID, failing the role filters); a hint the library cannot read is ignored. confidence: matched = cast the first option; check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty. More than 100 names: split the list."
+          },
+          "max_options": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3,
+            "description": "With names: people per name (default 3)."
           }
         },
         "required": [],
@@ -7266,40 +7281,112 @@
             "minLength": 1,
             "maxLength": 200,
             "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "CandidateBatchName": {
+            "description": "c17: one name of a list search: the name alone, or the name with hints that only rule people out.",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "ref": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "description": "Your own reference, echoed back."
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "gender": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "description": "male/female (man, woman, boy, girl, ذكر, أنثى ...)."
+                  },
+                  "age": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 120
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      }
+                    ],
+                    "description": "An age or band: 28, \"25-34\", \"65+\", \"child\", \"teen\"."
+                  },
+                  "casting_id": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The supplied casting ID; people with a different one are ruled out."
+                  },
+                  "role_id": {
+                    "$ref": "#/$defs/Id",
+                    "description": "Only people who pass this role's filters (needs workspace_id)."
+                  }
+                }
+              }
+            ]
           }
         }
       },
       "outputSchema": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "request_id": {
-            "type": "string"
+        "anyOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "request_id": {
+                "type": "string"
+              },
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/LibraryCandidate"
+                }
+              },
+              "page": {
+                "$ref": "#/$defs/Page"
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Warning"
+                }
+              },
+              "role_filter": {
+                "$ref": "#/$defs/RoleFilterSummary"
+              }
+            },
+            "required": [
+              "request_id",
+              "data",
+              "page"
+            ]
           },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/LibraryCandidate"
-            }
-          },
-          "page": {
-            "$ref": "#/$defs/Page"
-          },
-          "warnings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/Warning"
-            }
-          },
-          "role_filter": {
-            "$ref": "#/$defs/RoleFilterSummary"
+          {
+            "$ref": "#/$defs/CandidateBatchResponse"
           }
-        },
-        "required": [
-          "request_id",
-          "data",
-          "page"
         ],
+        "description": "The library page; with names, one block per name (CandidateBatchResponse).",
         "$defs": {
           "CandidateFacts": {
             "type": "object",
@@ -7875,6 +7962,250 @@
               "duplicate_group",
               "confidence"
             ]
+          },
+          "CandidateBatchResponse": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "request_id",
+              "data"
+            ],
+            "properties": {
+              "request_id": {
+                "type": "string"
+              },
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/CandidateBatchResult"
+                }
+              }
+            }
+          },
+          "CandidateBatchResult": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "c17: the answer for one name. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name.",
+            "required": [
+              "ref",
+              "name",
+              "confidence",
+              "options",
+              "excluded",
+              "hints_ignored"
+            ],
+            "properties": {
+              "ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "confidence": {
+                "type": "string",
+                "enum": [
+                  "matched",
+                  "check",
+                  "not_found"
+                ],
+                "description": "The first option's confidence (not_found when there is none)."
+              },
+              "options": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                  "$ref": "#/$defs/CandidateBatchOption"
+                }
+              },
+              "excluded": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                  "$ref": "#/$defs/CandidateBatchOption"
+                }
+              },
+              "hints_ignored": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "gender",
+                    "age"
+                  ]
+                },
+                "description": "Hints that could not be read, so they ruled nobody out."
+              }
+            }
+          },
+          "CandidateBatchOption": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "c17: one person for a name (the representative of their duplicate profiles) with compact card fields.",
+            "required": [
+              "candidate_id",
+              "name",
+              "name_ar",
+              "gender",
+              "age_band",
+              "tape_count",
+              "thumbnail_asset_id",
+              "portrait_photo",
+              "portrait_frame_asset_id",
+              "match",
+              "other_profiles"
+            ],
+            "properties": {
+              "candidate_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "name_ar": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "gender": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "age_band": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "tape_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "thumbnail_asset_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The picture to show (chosen frame, else profile photo thumbnail)."
+              },
+              "portrait_photo": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "photo_id",
+                      "asset_id",
+                      "thumb_asset_id"
+                    ],
+                    "properties": {
+                      "photo_id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "asset_id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "thumb_asset_id": {
+                        "$ref": "#/$defs/Id"
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "portrait_frame_asset_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "match": {
+                "$ref": "#/$defs/NameMatch"
+              },
+              "other_profiles": {
+                "type": "array",
+                "maxItems": 50,
+                "description": "c17, name searches: other profiles that are probably the same person (same name, gender and age band, or the same supplied casting ID), shown as this one row. Open a profile to merge them (resolve_duplicate).",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/Id"
+                    },
+                    "name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                }
+              },
+              "excluded_by": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "gender",
+                    "age",
+                    "casting_id",
+                    "role"
+                  ]
+                },
+                "description": "Only on excluded people: which hints ruled them out."
+              }
+            }
           }
         }
       },
@@ -36974,7 +37305,8 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {},
-        "required": []
+        "required": [],
+        "$defs": {}
       },
       "outputSchema": {
         "type": "object",
@@ -37499,7 +37831,8 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {},
-        "required": []
+        "required": [],
+        "$defs": {}
       },
       "outputSchema": {
         "type": "object",
@@ -47577,7 +47910,7 @@
       "name": "find_people",
       "title": "Find people for a role",
       "toolset": "journey",
-      "description": "Search the cast library for a presentation: for one role (role_id; by default only people who fit the role's filters, with what is missing or unknown) or several roles at once (role_ids, up to 6). Filter by age_or_range, exact_age_only, gender, language, skill, city and review_status; page with cursor (next_cursor). hidden_count says how many matched but not the role's filters. Each person shows how reliable their age is (\"34 (exact)\", \"25–34 (range)\"), possible_minor when they may be under 18, and in_project (with workspace_candidate_id) when they are already in this presentation. Then compare faces with contact_sheet or open one with view_person. Name searches (q) answer one row per person: probable duplicate profiles fold into other_profiles, and each row has match {tier, score, reason, duplicate_group, confidence}. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name.",
+      "description": "Search the cast library for a presentation: for one role (role_id; by default only people who fit the role's filters, with what is missing or unknown) or several roles at once (role_ids, up to 6). Filter by age_or_range, exact_age_only, gender, language, skill, city and review_status; page with cursor (next_cursor). hidden_count says how many matched but not the role's filters. Each person shows how reliable their age is (\"34 (exact)\", \"25–34 (range)\"), possible_minor when they may be under 18, and in_project (with workspace_candidate_id) when they are already in this presentation. Then compare faces with contact_sheet or open one with view_person. Name searches (q) answer one row per person: probable duplicate profiles fold into other_profiles, and each row has match {tier, score, reason, duplicate_group, confidence}. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name. names (1-100, instead of q): a list of names, each a string or {name, gender?, age?, casting_id?} (ref echoes back; role_id per name with workspace_id). One call answers one block per name, in the order given: {ref, name, confidence, options (the best people, as the single search ranks them, each with match and other_profiles), excluded (people a hint ruled out, each with excluded_by), hints_ignored}. Hints only rule people out (wrong gender, an age that does not overlap, a different casting ID, failing the role filters); a hint the library cannot read is ignored. confidence: matched = cast the first option; check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty. More than 100 names: split the list.",
       "operationId": "find_people",
       "http": {
         "method": "GET",
@@ -47662,6 +47995,21 @@
               "unreviewed"
             ],
             "description": "Only people whose facts were (or were not) confirmed."
+          },
+          "names": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/$defs/CandidateBatchName"
+            },
+            "description": "names (1-100, instead of q): a list of names, each a string or {name, gender?, age?, casting_id?} (ref echoes back; role_id per name with workspace_id). One call answers one block per name, in the order given: {ref, name, confidence, options (the best people, as the single search ranks them, each with match and other_profiles), excluded (people a hint ruled out, each with excluded_by), hints_ignored}. Hints only rule people out (wrong gender, an age that does not overlap, a different casting ID, failing the role filters); a hint the library cannot read is ignored. confidence: matched = cast the first option; check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty. More than 100 names: split the list."
+          },
+          "max_options": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3,
+            "description": "With names: people per name (default 3)."
           }
         },
         "required": [
@@ -47673,6 +48021,70 @@
             "minLength": 1,
             "maxLength": 200,
             "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "CandidateBatchName": {
+            "description": "c17: one name of a list search: the name alone, or the name with hints that only rule people out.",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "ref": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "description": "Your own reference, echoed back."
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "gender": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "description": "male/female (man, woman, boy, girl, ذكر, أنثى ...)."
+                  },
+                  "age": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 120
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      }
+                    ],
+                    "description": "An age or band: 28, \"25-34\", \"65+\", \"child\", \"teen\"."
+                  },
+                  "casting_id": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The supplied casting ID; people with a different one are ruled out."
+                  },
+                  "role_id": {
+                    "$ref": "#/$defs/Id",
+                    "description": "Only people who pass this role's filters (needs workspace_id)."
+                  }
+                }
+              }
+            ]
           }
         }
       },
@@ -47717,6 +48129,13 @@
                 "items": {
                   "type": "object"
                 }
+              },
+              "names": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/CandidateBatchResult"
+                },
+                "description": "c17, with names: one block per name, in the order given (people is then empty)."
               }
             },
             "required": [
@@ -47777,6 +48196,288 @@
               "code",
               "message",
               "entity_id"
+            ]
+          },
+          "CandidateBatchResult": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "c17: the answer for one name. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name.",
+            "required": [
+              "ref",
+              "name",
+              "confidence",
+              "options",
+              "excluded",
+              "hints_ignored"
+            ],
+            "properties": {
+              "ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "confidence": {
+                "type": "string",
+                "enum": [
+                  "matched",
+                  "check",
+                  "not_found"
+                ],
+                "description": "The first option's confidence (not_found when there is none)."
+              },
+              "options": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                  "$ref": "#/$defs/CandidateBatchOption"
+                }
+              },
+              "excluded": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                  "$ref": "#/$defs/CandidateBatchOption"
+                }
+              },
+              "hints_ignored": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "gender",
+                    "age"
+                  ]
+                },
+                "description": "Hints that could not be read, so they ruled nobody out."
+              }
+            }
+          },
+          "CandidateBatchOption": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "c17: one person for a name (the representative of their duplicate profiles) with compact card fields.",
+            "required": [
+              "candidate_id",
+              "name",
+              "name_ar",
+              "gender",
+              "age_band",
+              "tape_count",
+              "thumbnail_asset_id",
+              "portrait_photo",
+              "portrait_frame_asset_id",
+              "match",
+              "other_profiles"
+            ],
+            "properties": {
+              "candidate_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "name_ar": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "gender": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "age_band": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "tape_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "thumbnail_asset_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The picture to show (chosen frame, else profile photo thumbnail)."
+              },
+              "portrait_photo": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "photo_id",
+                      "asset_id",
+                      "thumb_asset_id"
+                    ],
+                    "properties": {
+                      "photo_id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "asset_id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "thumb_asset_id": {
+                        "$ref": "#/$defs/Id"
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "portrait_frame_asset_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "match": {
+                "$ref": "#/$defs/NameMatch"
+              },
+              "other_profiles": {
+                "type": "array",
+                "maxItems": 50,
+                "description": "c17, name searches: other profiles that are probably the same person (same name, gender and age band, or the same supplied casting ID), shown as this one row. Open a profile to merge them (resolve_duplicate).",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/Id"
+                    },
+                    "name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                }
+              },
+              "excluded_by": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "gender",
+                    "age",
+                    "casting_id",
+                    "role"
+                  ]
+                },
+                "description": "Only on excluded people: which hints ruled them out."
+              }
+            }
+          },
+          "NameMatch": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "c17: how a name search matched this row. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name.",
+            "properties": {
+              "tier": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5,
+                "description": "0 exact, 1 starts with, 2 contains, 3 every typed word found (spelling / Arabic / sounds like), 4 sounds like with a word missing, 5 other profile text."
+              },
+              "score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Name similarity, 1 = the exact full name."
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "exact",
+                  "alias",
+                  "spelling",
+                  "arabic",
+                  "sounds_like",
+                  "casting_id",
+                  "text"
+                ]
+              },
+              "duplicate_group": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Set when other_profiles lists probable duplicates of this person."
+              },
+              "confidence": {
+                "type": "string",
+                "enum": [
+                  "matched",
+                  "check",
+                  "not_found"
+                ]
+              }
+            },
+            "required": [
+              "tier",
+              "score",
+              "reason",
+              "duplicate_group",
+              "confidence"
             ]
           }
         }
@@ -57915,6 +58616,10 @@
     {
       "operation_id": "get_my_profile_photo_content",
       "reason": "Binary companion of get_my_profile; image bytes for the signed-in browser"
+    },
+    {
+      "operation_id": "search_candidates_batch",
+      "reason": "HTTP companion of search_candidates / find_people names (no new MCP tool, owner decision c17)."
     }
   ]
 }
