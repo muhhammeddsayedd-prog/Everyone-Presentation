@@ -67,11 +67,14 @@ for (const members of [...groups.values()].sort((x, y) => fold(x[0].name).locale
   const start = duplicateRows.length;
   for (const p of members) {
     const evidence = evidenceFor(p.id);
-    const files = evidence.filter(w => w.startsWith('same tape') || w.startsWith('same photo'));
-    const named = evidence.some(w => w.startsWith('same name') || w.startsWith('same supplied') || w.startsWith('listed as'));
+    // Only the direct link to the kept profile counts. A chain through a third profile (for example a group tape shared
+    // with someone else) once joined different people, and 28 such links had to be undone on live (2026-12-15).
+    const direct = [...(links.get(p.id < keep.id ? `${p.id}|${keep.id}` : `${keep.id}|${p.id}`) ?? [])];
+    const files = direct.filter(w => w.startsWith('same tape') || w.startsWith('same photo'));
+    const named = direct.some(w => w.startsWith('same name') || w.startsWith('same supplied') || w.startsWith('listed as'));
     const sameName = fold(p.name) === fold(keep.name);
-    // certain: the same file and the same (folded) name, or a shared file plus another identity signal. likely: name rule only.
-    // check: a shared file but a different name, or someone earlier marked "Different person".
+    // certain: a direct shared file plus the same (folded) name or another direct identity signal. likely: a direct name
+    // rule only. check: anything else (a different name, only a chain, or someone earlier marked "Different person").
     let cls = files.length && (sameName || named) ? 'certain' : named ? 'likely' : 'check';
     if (kept.size) cls = 'check';
     const isKeep = p.id === keep.id;
