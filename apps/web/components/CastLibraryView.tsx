@@ -270,7 +270,7 @@ function PageCard({ candidate, layout }: { candidate: LibraryCandidate; layout: 
       {candidate.talent_type && <span className="cast-card-type small muted">{TALENT_TYPE[candidate.talent_type] ?? candidate.talent_type}</span>}
       <h3><button type="button" className="cast-card-name" dir="auto" aria-label={`Open profile: ${name}`} onClick={event => { event.stopPropagation(); open(); }}><MatchedText text={name} field="name" match={match} /></button>{candidate.review_status === 'reviewed' && <span className="reviewed-mark" title="Reviewed facts"><Icon name="check" /></span>}</h3>
       {candidate.name_ar && <p className="cast-card-name-ar" dir="rtl" lang="ar"><MatchedText text={candidate.name_ar} field="name_ar" match={match} /></p>}
-      {match && match.tier >= 3 && <MatchReason match={match} person={person} />}<CastSearchBadge candidateId={candidate.id} />
+      <MatchReason match={match} person={person} quiet /><CastSearchBadge candidateId={candidate.id} />
       {(lines.primary || castingId) && <p className="small muted cast-card-facts" dir="auto">{[...(lines.primary ? lines.primary.split(' · ') : []), castingId].filter(Boolean)
         .map((fact, index) => <Fragment key={index}>{index > 0 && ' · '}<span className="cast-card-fact">{fact}</span></Fragment>)}</p>}
       {lines.secondary && <p className="small cast-card-facts" dir="auto">{lines.secondary}</p>}
@@ -307,5 +307,5 @@ function CastDetailCard({ candidate }: { candidate: LibraryCandidate }) {
 
 /** The fields the smart search matches on (package F), for the highlight. */
 function searchPerson(candidate: LibraryCandidate) {
-  return { name: candidate.facts.name, name_ar: candidate.name_ar, casting_id: candidate.facts.casting_id };
+  return { id: candidate.id, name: candidate.facts.name, name_ar: candidate.name_ar, casting_id: candidate.facts.casting_id, match: candidate.match, other_profiles: candidate.other_profiles };
 }

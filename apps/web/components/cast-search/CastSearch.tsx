@@ -5,7 +5,8 @@
  * matched with the same rules (@eps/domain name-search) and gives other packages one place to add to each result. */
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 // The name-search module directly: the @eps/domain index also exports server storage (node:fs), which a client bundle cannot load.
-import { explainNameMatch, type NameMatchExplanation } from '../../../../packages/domain/src/name-search';
+import { explainNameMatch, type NameMatch, type NameMatchExplanation } from '../../../../packages/domain/src/name-search';
+import Link from 'next/link';
 import type { Envelope } from '../api';
 import { createSearchCache } from '../../lib/cast-search-cache';
 
@@ -22,7 +23,14 @@ export function CastSearchTerm({ term, children }: { term: string; children: Rea
   return <TermContext.Provider value={term}>{children}</TermContext.Provider>;
 }
 
-export type CastSearchPerson = { name: string | null; name_ar?: string | null; casting_id?: string | null };
+/** `id`, `match` and `other_profiles` come with Cast Library search rows (c17): how the database ranked the row and the
+ * person's other profiles (one row per duplicate group). */
+export type CastSearchPerson = { name: string | null; name_ar?: string | null; casting_id?: string | null;
+  id?: string; match?: NameMatch | null; other_profiles?: readonly { id: string; name: string | null }[] };
+
+/** c17: the database's reason, in the words the UI uses. Exact and text matches need no note. */
+export const MATCH_REASON_LABEL: Partial<Record<NameMatch['reason'], string>> = {
+  spelling: 'Similar spelling', sounds_like: 'Sounds like', arabic: 'Arabic name', alias: 'Other spelling', casting_id: 'Casting ID' };
 
 /** Why `person` matched the current term (null without a term, or when only other profile text matched). */
 export function useCastSearchMatch(person: CastSearchPerson): NameMatchExplanation | null {
@@ -45,13 +53,31 @@ export function MatchedText({ text, field, match }: { text: string; field: NameM
 }
 
 /** A quiet note for matches the user may not recognise at a glance: by sound, by a near spelling, by the Arabic name
- * or by casting ID. Exact and starts-with matches are already obvious from the highlight. */
-export function MatchReason({ match, person }: { match: NameMatchExplanation | null; person: CastSearchPerson }) {
-  if (!match) return null;
-  const shown = match.field === 'name_ar' ? person.name_ar : match.field === 'casting_id' ? person.casting_id : null;
-  if (match.tier < 3 && !shown) return null;
-  const text = match.tier >= 3 ? `${match.label}${shown ? ` · ${shown}` : ''}` : `Matched ${match.field === 'casting_id' ? 'casting ID' : 'Arabic name'} · ${shown}`;
-  return <span className="cast-search-reason small muted" dir="auto" title={text}>{text}</span>;
+ * or by casting ID. Exact and starts-with matches are already obvious from the highlight. With a Library search row
+ * (c17) the database's reason is used, so every list says the same thing in the same order, and a person with more
+ * than one profile shows "2 profiles", which opens the profile's "Same person?" section. `quiet` hides the
+ * field-only note on cards that already show the Arabic name and casting ID; `link` is off inside a button. */
+export function MatchReason({ match, person, quiet = false, link = true }: { match: NameMatchExplanation | null; person: CastSearchPerson; quiet?: boolean; link?: boolean }) {
+  const term = useContext(TermContext);
+  const server = term && person.match ? person.match : null;
+  const others = server ? person.other_profiles?.length ?? 0 : 0;
+  const shown = match?.field === 'name_ar' ? person.name_ar : match?.field === 'casting_id' ? person.casting_id : null;
+  let text: string | null = null;
+  if (server) {
+    const label = MATCH_REASON_LABEL[server.reason];
+    text = label ? `${label}${shown && (server.reason === 'arabic' || server.reason === 'casting_id') ? ` · ${shown}` : ''}` : null;
+  } else if (match && (match.tier >= 3 || (shown && !quiet))) {
+    text = match.tier >= 3 ? `${match.label}${shown ? ` · ${shown}` : ''}` : `Matched ${match.field === 'casting_id' ? 'casting ID' : 'Arabic name'} · ${shown}`;
+  }
+  if (!text && !others) return null;
+  const profiles = others ? `${others + 1} profiles` : null;
+  const profilesTip = others ? `Probably the same person: ${person.other_profiles!.map(row => row.name ?? 'Name not provided').join(', ')}. Open the profile to merge or keep them apart.` : '';
+  return <span className="cast-search-reason small muted" dir="auto" title={[text, profiles && profilesTip].filter(Boolean).join(' · ')}>
+    {text}{text && profiles ? ' · ' : ''}
+    {profiles && (link && person.id
+      ? <Link className="cast-search-profiles" href={`/library/cast/${encodeURIComponent(person.id)}#same-person`} onClick={event => event.stopPropagation()}>{profiles}</Link>
+      : <span className="cast-search-profiles">{profiles}</span>)}
+  </span>;
 }
 
 /** Extension point for package D (and later ones): render something on every cast search result, for example

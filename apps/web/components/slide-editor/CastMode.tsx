@@ -421,7 +421,7 @@ function LibraryResults({ query, context, role, slotId, slotLabel, position, pre
     <button type="button" className="se-list-item" data-nofit={view.fits === false || undefined} data-here={here || undefined} disabled={commands.busy || here} aria-disabled={here || undefined}
       title={here ? `${candidate.facts.name ?? 'This person'} is already on this slide. A person is on a slide once; add them to another slide instead.` : undefined} onClick={() => { if (!here) void place(candidate); }}>
       <span className="se-avatar"><CandidatePortrait candidateId={candidate.id} name={candidate.facts.name} hint={{ photo: candidate.portrait_photo, frameAssetId: candidate.portrait_frame_asset_id }} /></span>
-      <PickerName candidateId={candidate.id} name={candidate.facts.name} nameAr={candidate.name_ar} fallback="Unnamed person" castingId={candidate.facts.casting_id} detail={view.fits === false ? view.reason : [personDetails(candidate.facts), candidate.membership && !where ? 'In project' : ''].filter(Boolean).join(' · ') || ' '}
+      <PickerName candidateId={candidate.id} name={candidate.facts.name} nameAr={candidate.name_ar} found={candidate} fallback="Unnamed person" castingId={candidate.facts.casting_id} detail={view.fits === false ? view.reason : [personDetails(candidate.facts), candidate.membership && !where ? 'In project' : ''].filter(Boolean).join(' · ') || ' '}
         extra={where ? <span className="se-presence" data-here={here || undefined}>{where}</span> : null} />
       <FitBadge view={view} /><span className="se-add">{here ? 'Added' : 'Add'}</span></button></li>; })}
     {state === 'idle' && !items.length && <li className="small muted">{filtered && !showAll ? `No one in the Cast Library fits ${role?.name ?? 'this role'}${query.trim() ? ' with that name' : ''}.` : 'No one matches. Try another name or casting ID.'}</li>}
@@ -502,9 +502,11 @@ export function PeopleTray({ page, pages = [], goTo, context, library = true, on
 
 /** A picker row's name with the matched part marked, why it matched (by sound, Arabic name, casting ID) and the
  * cast search badge slot (package F; package D adds "In this presentation"). */
-function PickerName({ candidateId, name, nameAr = null, castingId, detail, fallback = 'Loading…', extra = null }: { candidateId: string; name: string | null; nameAr?: string | null; castingId: string | null; detail: string; fallback?: string; extra?: ReactNode }) {
-  const person = useMemo(() => ({ name, name_ar: nameAr, casting_id: castingId }), [name, nameAr, castingId]);
+function PickerName({ candidateId, name, nameAr = null, castingId, detail, fallback = 'Loading…', extra = null, found }: { candidateId: string; name: string | null; nameAr?: string | null; castingId: string | null; detail: string; fallback?: string; extra?: ReactNode;
+  found?: Pick<LibraryCandidate, 'match' | 'other_profiles'> }) {
+  // c17: a Library search row carries the database's reason and the person's other profiles (same labels as the Library).
+  const person = useMemo(() => ({ id: candidateId, name, name_ar: nameAr, casting_id: castingId, match: found?.match, other_profiles: found?.other_profiles }), [candidateId, name, nameAr, castingId, found?.match, found?.other_profiles]);
   const match = useCastSearchMatch(person);
   return <span className="se-person"><b dir="auto">{name ? <MatchedText text={name} field="name" match={match} /> : fallback}</b>
-    <MatchReason match={match} person={person} /><CastSearchBadge candidateId={candidateId} /><span className="small muted">{detail}</span>{extra}</span>;
+    <MatchReason match={match} person={person} link={false} /><CastSearchBadge candidateId={candidateId} /><span className="small muted">{detail}</span>{extra}</span>;
 }

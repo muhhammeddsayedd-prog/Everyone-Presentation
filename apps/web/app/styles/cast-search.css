@@ -5,4 +5,8 @@
     background: color-mix(in srgb, var(--color-accent) 24%, transparent); box-shadow: 0 1px 0 color-mix(in srgb, var(--color-accent) 70%, transparent); }
   .cast-search-reason { display: block; overflow: hidden; text-overflow: ellipsis; text-wrap-mode: nowrap; color: var(--color-text-muted); }
   .se-person .cast-search-reason { line-height: 1.3; }
+  /* c17: "2 profiles" (one row per duplicate group) opens the profile's Same person? section. */
+  .cast-search-profiles { color: var(--color-text); font-weight: var(--weight-medium); }
+  a.cast-search-profiles { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; }
+  a.cast-search-profiles:hover { text-decoration-color: currentColor; }
 }
