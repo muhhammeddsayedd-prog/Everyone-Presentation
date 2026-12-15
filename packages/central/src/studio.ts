@@ -323,6 +323,8 @@ export async function createCentralStudio(client: SupabaseClient, options: Centr
     },
     async getMediaContent(actor: Actor, id: string): Promise<{ bytes: Buffer; mimeType: string }> { return (await storageFor(actor, id, true)).getMediaContent(actor, id); },
     async playMedia(actor:Actor,id:string) { checkActor(actor);return candidate?candidate.playMedia(actor,id):centralStoragePending(); },
+    /** c17 (C6): signed Storage links for up to 100 video frames (cast.read per asset). */
+    async signMediaFrames(actor: Actor, ids: readonly string[]) { checkActor(actor); return candidate ? candidate.signFrames(actor, ids) : centralStoragePending(); },
   };
 }
 export type CentralStudio = Awaited<ReturnType<typeof createCentralStudio>>;

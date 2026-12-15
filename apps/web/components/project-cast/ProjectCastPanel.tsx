@@ -21,6 +21,7 @@ import { availabilitySummary, type ProjectAvailability } from '../../../../packa
 import type { WorkspaceCandidate } from '../../../../packages/domain/src/candidate-types';
 import { flashPerson } from './CastFlash';
 import { NO_FILTER, arrangeCast, projectCast, slideCountLabel, type CastFilter, type CastRow, type CastSort, type SlideUse } from './cast-usage';
+import { SignedImg } from '../SignedImg';
 
 const encode = encodeURIComponent;
 /** Chips shown before "+N more" (a person on many slides of a long presentation). */
@@ -128,7 +129,7 @@ function CastPersonRow({ item, currentKey, canWrite, canAdd, availability, onJum
   const picture = poolPicture(pool); const label = name ?? 'Loading…';
   const chips = more ? row.slides : row.slides.slice(0, CHIP_LIMIT);
   return <li className="pc-row" data-unused={!row.slides.length || undefined}>
-    <span className="se-tray-picture pc-picture">{picture ? <img src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : <CandidatePortrait candidateId={row.candidateId} name={name} />}</span>
+    <span className="se-tray-picture pc-picture">{picture ? <SignedImg src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : <CandidatePortrait candidateId={row.candidateId} name={name} />}</span>
     <div className="pc-main">
       <div className="pc-top">
         <button type="button" className="pc-name" dir="auto" title={`Open ${label}’s profile`} onClick={onProfile}>{name ? <MatchedText text={name} field="name" match={match} /> : label}</button>

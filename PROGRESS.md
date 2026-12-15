@@ -4,6 +4,8 @@
 - Status: implemented_local. Nothing pushed, deployed or applied live. New migrations m79 (batch name search) and m80 (batch profile/video reads), replica only.
 - B: find_people / search_candidates take `names` (≤100); POST /candidates/search-batch. 230-name deck = 3 calls (≤3.6 s), same answers as single search.
 - C: project pages read people 100 at a time (142-person project: 270 calls → 4); photos cached for a year (private, immutable). C2/C3 not built (no 429 in either HAR). C6 signed URLs need owner OK.
+- C6: pictures load through 6-hour signed Storage links (POST /media/sign, SignedImg), fallback to /content. Not deployed.
+- D LIVE 2026-12-15: 269 links applied as the owner; 28 were wrong (group tapes chained different people) and were undone; 191 re-applied. Live: 258 linked profiles. Dry-run rule fixed (direct links only).
 - D: review files in tmp/cast-cleanup/ (git-ignored). Owner approved the 269 certain + likely duplicate links. tools/c17-merge-batches.mjs: 6 batches, before/after state per batch, undo tested on the replica (identical restore, refuses after later edits). Live apply waits for the owner's yes. Names/aliases files not approved.
 - Results: docs/audits/2026-12-14-cast-search-fix-results.md.
 

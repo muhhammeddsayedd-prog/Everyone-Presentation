@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { api, errorMessage, mutation } from '../api';
 import { Icon } from '../Icon';
+import { SignedImg } from '../SignedImg';
 
 /** The person's introduction, shown large above the frames on the profile (owner 2026-12-06).
  *
@@ -49,7 +50,7 @@ export function ProfileVideo({ assetId, posterAssetId, label }: { assetId: strin
   const busy = loading;
   return <div className="profile-video" data-started={started || undefined} data-playing={playing || undefined}>
     <div className="profile-video-stage">
-      {posterAssetId && !started && <img className="profile-video-poster" src={`/api/v1/media/${encodeURIComponent(posterAssetId)}/content`} alt="" aria-hidden="true" />}
+      {posterAssetId && !started && <SignedImg className="profile-video-poster" src={`/api/v1/media/${encodeURIComponent(posterAssetId)}/content`} alt="" aria-hidden="true" />}
       {url && <video ref={video} className="profile-video-media" src={url} playsInline preload="auto"
         onLoadedMetadata={event => {
           const element = event.currentTarget; setDuration(element.duration);

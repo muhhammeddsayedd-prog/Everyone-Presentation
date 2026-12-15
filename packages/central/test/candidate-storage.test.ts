@@ -24,6 +24,9 @@ async function harness(options: { foreignSign?: boolean; frameStream?: () => Rea
     const url = new URL(input instanceof Request ? input.url : String(input)); requests.push({ method: init?.method ?? 'GET', path: url.pathname, headers: new Headers(init?.headers), body: init?.body }); assert.equal(init?.redirect, 'error');
     if (url.pathname === '/auth/v1/user') return Response.json({ id: principal, role: 'authenticated', aud: 'authenticated', is_anonymous: false });
     if (url.pathname.startsWith('/storage/v1/object/upload/sign/')) return Response.json({ url: options.foreignSign ? 'https://untrusted.invalid/object?token=private-value' : `/object/upload/sign/eps-candidate-assets/${originalKey}?token=synthetic-upload-token` });
+    // c17 (C6): one bulk signing call (createSignedUrls) for many frames.
+    if (url.pathname === '/storage/v1/object/sign/eps-candidate-outputs' && init?.method === 'POST') { const body = JSON.parse(String(init.body)) as { paths: string[]; expiresIn: number }; assert.equal(body.expiresIn, 21600);
+      return Response.json(body.paths.map(path => ({ error: null, path, signedURL: options.foreignSign ? 'https://untrusted.invalid/object?token=x' : `/object/sign/eps-candidate-outputs/${path}?token=synthetic-frame-token` }))); }
     if (url.pathname.startsWith('/storage/v1/object/sign/')) return Response.json({ signedURL: options.foreignSign ? 'https://untrusted.invalid/object?token=private-value' : `/object/sign/eps-candidate-assets/${originalKey}?token=synthetic-playback-token` });
     if(url.pathname===`/storage/v1/object/info/eps-candidate-assets/${originalKey}`)return options.originalInfo===null?Response.json({message:'Not found',statusCode:'404'},{status:404}):Response.json({id:video,name:originalKey,bucket_id:'eps-candidate-assets',version:'synthetic',size:options.originalInfo?.size??original.size_bytes,content_type:options.originalInfo?.mime??original.mime_type});
     if (url.pathname === `/storage/v1/object/info/eps-candidate-outputs/${frameKey}`) return Response.json({ id: frame, name: frameKey, bucket_id: 'eps-candidate-outputs', version: 'synthetic', size: jpeg.length, content_type: options.mime ?? 'image/jpeg' });
@@ -108,4 +111,19 @@ test('unfinished or mismatched stored video is never queued after an uncertain f
  for(const options of [{originalInfo:null},{originalInfo:{size:1,mime:'video/mp4'}},{originalInfo:{size:12345,mime:'text/html'}}]){
   const state=await harness(options);await assert.rejects(state.adapter.completeUpload(actor,upload,{actual_size_bytes:12345,start_processing:true}),code(options.originalInfo===null?'UPLOAD_INCOMPLETE':'SOURCE_UNREADABLE'));assert.equal(state.completes(),0);assert.equal(state.requests.some(r=>r.path===`/storage/v1/object/eps-candidate-assets/${originalKey}`),false);
  }
+});
+
+test('c17 C6: frames are signed in one Storage call after the per-asset access check; others come back missing', async () => {
+  const state = await harness(); const before = state.requests.length;
+  const signed = await state.adapter.signFrames(actor, [frame, frame, video]);
+  assert.deepEqual(signed.missing, [video]); assert.equal(signed.data.length, 1);
+  assert.equal(signed.data[0].asset_id, frame); assert.equal(signed.data[0].url, `${origin}/storage/v1/object/sign/eps-candidate-outputs/jobs/${job}/attempts/${attempt}/${frame}.jpg?token=synthetic-frame-token`);
+  assert.equal(Date.parse(signed.data[0].expires_at), now + 21600000);
+  assert.equal(state.requests.slice(before).filter(request => request.path.startsWith('/storage/v1/object/sign/')).length, 1);
+  assert.equal(state.requests.slice(before).some(request => request.path.startsWith('/storage/v1/object/eps-candidate-outputs/')), false, 'no download');
+  await assert.rejects(state.adapter.signFrames(actor, []), code('INVALID_REQUEST'));
+  await assert.rejects(state.adapter.signFrames(actor, Array.from({ length: 101 }, () => frame)), code('INVALID_REQUEST'));
+  await assert.rejects(state.adapter.signFrames({ principal_id: workspace }, [frame]), code('ACCESS_DENIED'));
+  const foreign = await harness({ foreignSign: true }); await assert.rejects(foreign.adapter.signFrames(actor, [frame]), code('CENTRAL_RESPONSE_INVALID'));
+  state.revoke(); assert.deepEqual(await state.adapter.signFrames(actor, [frame]), { data: [], missing: [frame] });
 });

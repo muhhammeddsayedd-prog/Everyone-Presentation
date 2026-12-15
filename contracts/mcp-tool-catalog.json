@@ -58640,6 +58640,10 @@
     {
       "operation_id": "list_candidates_media",
       "reason": "UI batch companion of get_candidate_media for project pages (c17 C1); Claude reads videos with view_person."
+    },
+    {
+      "operation_id": "sign_media_images",
+      "reason": "Browser picture loading only (c17 C6): signed Storage links for <img>; Claude reads pictures with contact_sheet and view_person."
     }
   ]
 }

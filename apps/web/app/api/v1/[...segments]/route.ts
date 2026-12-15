@@ -18,7 +18,7 @@ import { handleScenesRequest, isScenesRoute } from '../../../../lib/scenes-http'
 import { getScenesService } from '../../../../lib/scenes';
 import { getCandidatesService } from '../../../../lib/candidates';
 import { handleCandidatesRequest, isCandidatesRoute } from '../../../../lib/candidates-http';
-import { handleMediaPlaybackRequest, isMediaPlaybackRoute } from '../../../../lib/media-http';
+import { handleMediaPlaybackRequest, handleMediaSignRequest, isMediaPlaybackRoute, isMediaSignRoute } from '../../../../lib/media-http';
 import { handleCastingRequest, isCastingRoute } from '../../../../lib/casting-http';
 import { getCastingService } from '../../../../lib/casting';
 import { handleReviewRequest, isReviewRoute } from '../../../../lib/review-http';
@@ -169,6 +169,11 @@ async function dispatch(request: Request, context: Context) {
       }
     }
     if (s[0] === 'media') {
+      if (isMediaSignRoute(s)) {
+        if (!('signMediaFrames' in studio)) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Picture signing needs the central storage connection.', 503);
+        return await handleMediaSignRequest(request, actor, { frames: (who, ids) => studio.signMediaFrames(who, ids),
+          photos: async (who, ids) => (await getCandidatesService()).signCandidatePhotos(who, ids) }, requestId);
+      }
       if (s.length === 2 && method === 'GET') return json(await studio.getMedia(actor, s[1]), requestId);
       if (isMediaPlaybackRoute(s) && 'playMedia' in studio) return await handleMediaPlaybackRequest(request, s, actor, studio, requestId);
       if (s.length === 3 && s[2] === 'content' && method === 'GET') {

@@ -146,18 +146,39 @@ The live history guard expects m77a next after `20261214120000` (m76).
 **Not built:**
 - **C2** (6 photos at a time plus a retry on 429): neither HAR shows a 429.
 - **C3** (separate media rate limit): same reason.
-- **The photo route itself is still ~1 s a photo on the server.** It signs in, reads the capabilities, reads the asset,
-  reads the storage info, then downloads and checks the sha256. The storage-info-before-download order is a tested
-  security check, so it stays. The real fix is **C6, signed storage URLs**, which needs the owner's OK.
+- **The photo route was ~1 s a photo on the server**: sign-in, capabilities, the asset read, storage info, download,
+  sha256. Built as C6 (owner OK, 2026-12-15), below.
 - **Follow-ups seen in the HAR:** 36 per-role `/roles/:id/slots` calls and 14 `portrait-framing` POSTs on project open.
 
+**C6, signed picture links (owner OK 2026-12-15; no migration):**
+- `POST /api/v1/media/sign` takes `{frames, photos}`, 1–100 ids in all, and returns 6-hour signed Storage links.
+- Each id is authorized as the caller through the same central reads as the `/content` routes (cast.read). Ids the
+  caller cannot see come back under `missing`. One Storage call per bucket signs them all, and the links must point at
+  this project's Storage.
+- `SignedImg` replaces `<img>` for frames and archive photos: cards, project pictures, the slide editor pool and tray,
+  profile video posters and appearance thumbnails.
+  - Pictures shown together are signed in one call.
+  - Links are kept in the tab (sessionStorage) until 30 minutes before they expire, and cleared on sign-out.
+  - Fallback to the `/content` URL when the route is missing (older server) or a signed link fails to load.
+- **Trade-offs:**
+  - A signed link works for anyone holding it until it expires (6 h max), like video playback links.
+  - Pictures loaded through signed links skip the server's per-request sha256/JPEG check. Storage serves the file the
+    worker wrote and verified. The `/content` routes, which Claude, guests, PDF and PowerPoint use, keep the check.
+- Logos and supporting files still use their `/content` routes.
+- **Not verified yet:** real signed links in a browser against live Storage. The e2e mocks do not answer the signing
+  route, so they exercise the fallback. This needs a preview deployment.
+
 **Tests:**
+- `tests/server/c17-signed-images.test.ts`: the handler (limits, missing, no-store) and the browser signer (one call
+  per 100, kept, fallback).
+- Central: `signFrames` and `signCandidatePhotos` sign in one Storage call, never download, and refuse foreign links,
+  extra parameters, other actors and assets that are not ready.
 - `tests/db/c17/batch-reads.sql`: 25 checks, passing on the snapshot replica, the no-trgm replica and the empty
   base. Batch rows equal the single reads.
 - Reads of 100 random people: profiles 270–490 ms, videos 88–118 ms.
 - `tests/server/c17-batch-reads.test.ts`: 5 tests.
-- Unit tests: 1047/1047.
-- Playwright: the 28 affected specs (139 tests) all pass. The first run had 7 failures: a server answering `?ids=` with a plain Library page was read as "not found". Fixed: such answers fall back to one-by-one reads.
+- Unit tests: 1049/1049; central 239/239; contracts 13/13; parity PASS.
+- Playwright: the 28 affected specs (139 tests) all pass, with C6 in place as well. The first run had 7 failures: a server answering `?ids=` with a plain Library page was read as "not found". Fixed: such answers fall back to one-by-one reads.
 
 ## Part D — data cleanup
 

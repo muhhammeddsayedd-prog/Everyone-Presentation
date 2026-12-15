@@ -6,6 +6,7 @@ import { ErrorNotice } from '../Feedback';
 import { Icon } from '../Icon';
 import { InfoTip } from '../ui/InfoTip';
 import { APPEARANCE_STYLES as styles } from './appearance-styles';
+import { SignedImg } from '../SignedImg';
 
 /** Candidate profile panel: visible-appearance suggestions per photo/frame, kept apart from supplied information.
  * Only confirmed or corrected values are searchable; suggestions wait for a person with cast.review. */
@@ -87,7 +88,7 @@ function MediaGroup({ media, view, canReview, busy, onReview }: { media: Observa
   if (!media.observations.some(visible)) return null;
   return <article style={styles.media} aria-label={`${CATEGORY[media.media_category]}, ${context}`}>
     <div style={styles.mediaHead}>
-      <img style={styles.thumb} src={thumb} alt={`${context} used for these suggestions`} loading="lazy" />
+      <SignedImg style={styles.thumb} src={thumb} alt={`${context} used for these suggestions`} loading="lazy" />
       <div><div className="title-with-tip"><h3>{CATEGORY[media.media_category]}</h3><InfoTip size="small" label="About this image" body="Hair, facial hair, glasses and build belong to this image; other images may differ." /></div><p className="small muted">{context} · added {new Date(media.media_added_at).toLocaleDateString()} · analysed {new Date(media.analyzed_at).toLocaleDateString()}</p>
         {media.quality_note && <p className="small">{media.quality_note}</p>}</div>
     </div>

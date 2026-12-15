@@ -4,6 +4,10 @@ import { DomainError, type Actor, type CompleteUpload, type MediaAsset, type Mut
 import { verifyCentralUser } from './client.ts';
 import {candidateTusSession} from './tus-upload-session.ts';
 const MAXIMUM = 256 * 1024 * 1024; const FRAME_MAXIMUM = 2 * 1024 * 1024;
+/** c17 (C6): signed picture links last 6 hours; the browser re-signs well before that. */
+export const SIGN_SECONDS = 6 * 3600; export const SIGN_MAXIMUM = 100;
+export interface SignedImage { asset_id: string; url: string; expires_at: string }
+export interface SignedImages { data: SignedImage[]; missing: string[] }
 const UUID_PATTERN = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}'; const UUID = new RegExp(`^${UUID_PATTERN}$`, 'u');
 const FORMATS = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/x-matroska': 'mkv' } as const;
 export type CandidateUploadInput = Omit<UploadSessionCreate, 'purpose' | 'workspace_id'> & { purpose: 'candidate_video'; workspace_id: string };
@@ -140,6 +144,33 @@ export async function createCandidateStorageAdapter(options: CandidateStorageOpt
         const bytes = Buffer.concat(chunks); if (size !== item.asset.size_bytes || createHash('sha256').update(bytes).digest('hex') !== item.asset.sha256 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) throw new DomainError('SOURCE_UNREADABLE', 'The stored frame failed its integrity or type check.', 422);
         return { bytes, mimeType: item.asset.mime_type };
       } finally { clearTimeout(timer); controller.abort(); if (reader) { void reader.cancel().catch(() => undefined); reader.releaseLock(); } }
+    }),
+    /** c17 (C6): short-lived signed Storage links for up to 100 video frames, so a page's pictures load straight from
+     * Storage in parallel instead of each passing through this server. Each asset is authorized by the same RPC as
+     * getMediaContent (the caller's own session, cast.read); one Storage call signs them all. An asset the caller cannot
+     * see, or that is not a ready JPEG frame within the preview limit, is listed under `missing`. */
+    signFrames: (acting: Actor, assetIds: readonly string[]) => safe(async (): Promise<SignedImages> => {
+      actor(acting);
+      if (!Array.isArray(assetIds) || assetIds.length < 1 || assetIds.length > SIGN_MAXIMUM || assetIds.some(value => !id(value))) throw new DomainError('INVALID_REQUEST', `Provide 1-${SIGN_MAXIMUM} frame identifiers.`, 400);
+      const unique = [...new Set(assetIds)]; const found: Awaited<ReturnType<typeof media>>[] = []; const missing: string[] = [];
+      for (let n = 0; n < unique.length; n += 10) await Promise.all(unique.slice(n, n + 10).map(async assetId => {
+        try {
+          const item = await media(acting, assetId);
+          if (item.asset.purpose !== 'candidate_frame' || item.asset.mime_type !== 'image/jpeg' || item.asset.size_bytes > FRAME_MAXIMUM) missing.push(assetId); else found.push(item);
+        } catch (error) { if (error instanceof DomainError && [403, 404].includes(error.status)) missing.push(assetId); else throw error; }
+      }));
+      const started = now(); const data: SignedImage[] = [];
+      for (const bucket of [...new Set(found.map(item => item.bucket))]) {
+        const items = found.filter(item => item.bucket === bucket);
+        const signed = await options.client.storage.from(bucket).createSignedUrls(items.map(item => item.object_key), SIGN_SECONDS);
+        if (signed.error || !Array.isArray(signed.data)) throw storageError(signed.error);
+        for (const item of items) {
+          const entry = signed.data.find(row => row.path === item.object_key);
+          if (!entry || entry.error || !entry.signedUrl) { missing.push(item.asset.id); continue; }
+          data.push({ asset_id: item.asset.id, url: signedURL(entry.signedUrl, bucket, item.object_key, false).href, expires_at: new Date(started + SIGN_SECONDS * 1000).toISOString() });
+        }
+      }
+      return { data, missing };
     }),
   };
 }

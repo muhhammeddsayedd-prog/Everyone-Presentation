@@ -207,6 +207,34 @@ api['paths']['/candidate-media'] = plain({'get': {
         '429': ERR('Rate limit; inspect Retry-After'), '503': ERR('Central data operation unavailable'),
     },
 }})
+# C6: signed Storage links for up to 100 frames/photos (pictures load straight from Storage).
+schemas['SignedImage'] = plain({
+    'type': 'object', 'additionalProperties': False, 'required': ['kind', 'asset_id', 'url', 'expires_at'],
+    'description': 'c17 (C6): a short-lived signed Storage link for one picture.',
+    'properties': {'kind': {'type': 'string', 'enum': ['frame', 'photo']}, 'asset_id': R('Id'),
+                   'url': {'type': 'string', 'format': 'uri', 'maxLength': 4096}, 'expires_at': {'type': 'string', 'format': 'date-time'}}})
+api['paths']['/media/sign'] = plain({'post': {
+    'operationId': 'sign_media_images',
+    'summary': 'Signed links for up to 100 pictures in one call',
+    'description': 'c17 (C6). The app shows video frames and archive photos through short-lived (6 hour) signed Storage links '
+                   'instead of streaming each one through this server. Each id is authorized as the caller, exactly as '
+                   'GET /media/{id}/content and GET /candidate-photos/{id}/content are (cast.read); ids the caller cannot see '
+                   'come back under missing.',
+    'x-mcp-exposed': False, 'x-capability': 'cast.read',
+    'requestBody': {'required': True, 'content': {'application/json': {'schema': {
+        'type': 'object', 'additionalProperties': False,
+        'description': '1-100 ids in all.',
+        'properties': {'frames': {'type': 'array', 'maxItems': 100, 'items': R('Id')}, 'photos': {'type': 'array', 'maxItems': 100, 'items': R('Id')}}}}}},
+    'responses': {
+        '200': {'description': 'Successful operation', 'content': {'application/json': {'schema': {
+            'type': 'object', 'additionalProperties': False, 'required': ['request_id', 'data', 'missing'],
+            'properties': {'request_id': {'type': 'string'}, 'data': {'type': 'array', 'items': R('SignedImage')},
+                           'missing': {'type': 'array', 'items': {'type': 'object', 'additionalProperties': False, 'required': ['kind', 'asset_id'],
+                                       'properties': {'kind': {'type': 'string', 'enum': ['frame', 'photo']}, 'asset_id': R('Id')}}}}}}}},
+        '400': ERR('Malformed input'), '401': ERR('Authentication missing or invalid'), '403': ERR('Required capability or scope absent'),
+        '429': ERR('Rate limit; inspect Retry-After'), '503': ERR('Central storage unavailable'),
+    },
+}})
 write_source(path, yaml.safe_dump(api, sort_keys=False, allow_unicode=True, width=140))
 
 # MCP catalog ---------------------------------------------------------------------------------------------------------
@@ -282,6 +310,9 @@ excluded = catalog['excluded_operations']
 if not any(row['operation_id'] == 'list_candidates_media' for row in excluded):
     excluded.append({'operation_id': 'list_candidates_media',
                      'reason': 'UI batch companion of get_candidate_media for project pages (c17 C1); Claude reads videos with view_person.'})
+if not any(row['operation_id'] == 'sign_media_images' for row in excluded):
+    excluded.append({'operation_id': 'sign_media_images',
+                     'reason': 'Browser picture loading only (c17 C6): signed Storage links for <img>; Claude reads pictures with contact_sheet and view_person.'})
 if not any(row['operation_id'] == 'search_candidates_batch' for row in excluded):
     excluded.append({'operation_id': 'search_candidates_batch',
                      'reason': 'HTTP companion of search_candidates / find_people names (no new MCP tool, owner decision c17).'})
@@ -304,6 +335,13 @@ parity['excluded_operations']['list_candidates_media'] = {
               'shared central read as get_candidate_media (cast.read); Claude reads a person\'s videos with view_person.',
     'introduced_m07': False,
     'sources': ['apps/web/lib/candidates-http.ts', 'packages/central/src/candidates.ts'],
+}
+parity['excluded_operations']['sign_media_images'] = {
+    'implementation': 'ui_image_loading_companion',
+    'reason': 'c17 C6: the browser shows frames and archive photos through short-lived signed Storage links, authorized per id '
+              'by the same central reads as the /content routes. Claude sees pictures through contact_sheet and view_person.',
+    'introduced_m07': False,
+    'sources': ['apps/web/lib/media-http.ts', 'packages/central/src/candidate-storage.ts', 'packages/central/src/candidate-photos.ts'],
 }
 write_source(path, json.dumps(parity, indent=2, ensure_ascii=False) + '\n')
 print('c17 parity updated')

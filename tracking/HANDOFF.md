@@ -2,7 +2,7 @@
 
 ## Latest — 2026-12-15 c17 cast search fix, Parts B–D (c17/cast-search-fix, local only)
 
-Lists of names now go through the existing tools in up to 100 names a call (m79). Project pages read their people 100 at a time instead of one by one (m80 + client batcher), and photos are cached for a year. The 269 owner-approved duplicate links have batch, before-state and undo scripts, tested on the replica. No live apply yet: that needs Muhammed's explicit yes. Details: [handoff](handoffs/2026-12-15-c17-cast-search.md).
+Lists of names now go through the existing tools in up to 100 names a call (m79). Project pages read their people 100 at a time instead of one by one (m80 + client batcher), and photos are cached for a year. Live data: 241 duplicate links applied under Muhammed's account (28 wrong links from shared group tapes were undone; undo files kept per batch). Pictures can load through signed Storage links (C6, not deployed). No migration or web deploy is live. Details: [handoff](handoffs/2026-12-15-c17-cast-search.md).
 
 ## Latest — 2026-12-15 c17 cast search fix, Part A (c17/cast-search-fix, local only)
 

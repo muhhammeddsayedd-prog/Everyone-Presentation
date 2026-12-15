@@ -1912,6 +1912,16 @@
         "apps/web/lib/candidates-http.ts",
         "packages/central/src/candidates.ts"
       ]
+    },
+    "sign_media_images": {
+      "implementation": "ui_image_loading_companion",
+      "reason": "c17 C6: the browser shows frames and archive photos through short-lived signed Storage links, authorized per id by the same central reads as the /content routes. Claude sees pictures through contact_sheet and view_person.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/media-http.ts",
+        "packages/central/src/candidate-storage.ts",
+        "packages/central/src/candidate-photos.ts"
+      ]
     }
   },
   "ui_exceptions": [

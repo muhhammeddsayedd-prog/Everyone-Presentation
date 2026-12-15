@@ -22000,6 +22000,99 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /media/sign:
+    post:
+      operationId: sign_media_images
+      summary: Signed links for up to 100 pictures in one call
+      description: c17 (C6). The app shows video frames and archive photos through short-lived (6 hour) signed Storage links instead of streaming
+        each one through this server. Each id is authorized as the caller, exactly as GET /media/{id}/content and GET /candidate-photos/{id}/content
+        are (cast.read); ids the caller cannot see come back under missing.
+      x-mcp-exposed: false
+      x-capability: cast.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              description: 1-100 ids in all.
+              properties:
+                frames:
+                  type: array
+                  maxItems: 100
+                  items:
+                    $ref: '#/components/schemas/Id'
+                photos:
+                  type: array
+                  maxItems: 100
+                  items:
+                    $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - request_id
+                - data
+                - missing
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SignedImage'
+                  missing:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - kind
+                      - asset_id
+                      properties:
+                        kind:
+                          type: string
+                          enum:
+                          - frame
+                          - photo
+                        asset_id:
+                          $ref: '#/components/schemas/Id'
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Central storage unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     InternalBearer:
@@ -34558,4 +34651,28 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CandidateMedia'
+    SignedImage:
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      - asset_id
+      - url
+      - expires_at
+      description: 'c17 (C6): a short-lived signed Storage link for one picture.'
+      properties:
+        kind:
+          type: string
+          enum:
+          - frame
+          - photo
+        asset_id:
+          $ref: '#/components/schemas/Id'
+        url:
+          type: string
+          format: uri
+          maxLength: 4096
+        expires_at:
+          type: string
+          format: date-time
 x-contract-status: implementation specification; verify with generated routes and contract tests

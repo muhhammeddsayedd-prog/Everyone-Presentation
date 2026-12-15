@@ -42,6 +42,7 @@ import { GlobalSheets } from './slide-editor/sheets/GlobalSheets';
 import { syncServerPreferences } from './theme/theme-sync';
 import { JobCenterProvider } from './jobs/JobCenter';
 import { AutoFramesWatcher } from './auto-frames/AutoFramesWatcher';
+import { forgetAllSigned } from './SignedImg';
 
 const globalEmpty: Record<string, { title: string; body: string; icon: IconName }> = {
   '/presentations': { title: 'No presentations generated', body: 'Presentation versions and real PDF generation are pending M05. Open a project to prepare its casting workspace.', icon: 'slides' },
@@ -100,6 +101,7 @@ function StudioShell() {
   }, [dirty, confirmLeave, hasUnsavedChanges, router]);
   async function signOut() {
     if (!await confirmLeave()) return;
+    forgetAllSigned(); // c17 (C6): signed picture links kept in this tab go with the session
     setSigningOut(true);
     try {
       await api('/api/session', mutation('DELETE')); setDirty(false); sessionRead.current = null;

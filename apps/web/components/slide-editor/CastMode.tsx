@@ -31,6 +31,7 @@ import { Popover } from './Popover';
 import { ReplacePicture } from './ReplacePicture';
 import { useWorkspaceSheets } from './sheets/WorkspaceSheets';
 import { DRAG_TYPE, type LayerContext, type RailDrop } from './SlideEditor';
+import { SignedImg } from '../SignedImg';
 
 type Position = 'main' | 'option' | 'backup';
 export const CAST_SHORTCUTS = [{ keys: 'Enter', does: 'Open the selected person’s actions' }, { keys: 'Double-click', does: 'Frame & picture: move, zoom or replace the person’s picture' }, { keys: 'M  ·  B', does: 'In Final: make the selected person Main or Backup' },
@@ -326,7 +327,7 @@ function PeoplePicker({ context, library, roleId, slotId, slotLabel, pages, onDo
       <p className="se-band-label">{lane === 'final' ? 'On this slide, not yet in Final' : 'On this slide, not yet on the Shortlist'}</p>
       <ul className="se-list se-people">{waiting.map(row => { const pool = source.pool.find(item => item.id === row.workspace_candidate_id); const picture = pool ? poolPicture(pool) : null; const label = poolName(row.workspace_candidate_id);
         return <li key={row.id}><button type="button" className="se-list-item" disabled={commands.busy || !commands.canWrite} onClick={() => { onDone(true); void commands.run(bringIntoLane(context, roleId, row, lane === 'final' && position !== 'option' ? position : null, label, lane === 'final' ? 'final' : 'selection')); }}>
-          <span className="se-avatar">{picture ? <img src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : pool ? <CandidatePortrait candidateId={pool.candidate_id} name={label} /> : null}</span>
+          <span className="se-avatar">{picture ? <SignedImg src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : pool ? <CandidatePortrait candidateId={pool.candidate_id} name={label} /> : null}</span>
           <span className="se-person"><b>{label}</b><span className="small muted">{row.shortlist_included ? 'On the Shortlist' : 'In the Selection'}</span></span>
           <span className="se-add">{lane === 'final' ? 'Push to Final' : 'Add to Shortlist'}</span></button></li>; })}</ul>
     </section>}
@@ -335,7 +336,7 @@ function PeoplePicker({ context, library, roleId, slotId, slotLabel, pages, onDo
       <button type="button" className="se-list-item" data-nofit={view.fits === false || undefined} data-here={here || undefined} disabled={commands.busy || here} aria-disabled={here || undefined}
         title={here ? `${profile?.facts.name ?? 'This person'} is already on this slide. A person is on a slide once; add them to another slide instead.` : undefined}
         onClick={() => { if (!here) void add(item.id, profile?.facts.name ?? 'This person', view); }}>
-        <span className="se-avatar">{picture ? <img src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : <CandidatePortrait candidateId={item.candidate_id} name={profile?.facts.name ?? null} />}</span>
+        <span className="se-avatar">{picture ? <SignedImg src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : <CandidatePortrait candidateId={item.candidate_id} name={profile?.facts.name ?? null} />}</span>
         <PickerName candidateId={item.candidate_id} name={profile?.facts.name ?? null} castingId={profile?.facts.casting_id ?? null} detail={view.fits === false ? view.reason : personDetails(profile?.facts) || ' '}
           extra={where ? <span className="se-presence" data-here={here || undefined}>{where}</span> : null} />
         <FitBadge view={view} /><span className="se-add">{here ? 'Added' : 'Add'}</span></button></li>; })}
@@ -476,7 +477,7 @@ export function PeopleTray({ page, pages = [], goTo, context, library = true, on
       {slot && filtered && <p className="se-tray-fit small muted">{showAll ? 'Everyone' : 'People who fit'} <b>{role?.name}</b>{hidden.length > 0 && <> · <button type="button" className="link-button" onClick={() => setShowAll(!showAll)}>{showAll ? 'only people who fit' : `show ${hidden.length} who don’t`}</button></>}</p>}</>}
     {open && <ul className="se-tray-list">{people.map(({ item, profile, view }) => { const name = profile?.facts.name ?? 'Loading…'; const picture = poolPicture(item);
       return <li key={item.id} className="se-tray-card" data-nofit={view.fits === false || undefined} draggable={commands.canWrite} onDragStart={(event: DragEvent) => { event.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ poolId: item.id, name })); event.dataTransfer.effectAllowed = 'copy'; }}>
-        <span className="se-tray-picture">{picture ? <img src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : <CandidatePortrait candidateId={item.candidate_id} name={profile?.facts.name ?? null} />}</span>
+        <span className="se-tray-picture">{picture ? <SignedImg src={`/api/v1/media/${encode(picture)}/content`} alt="" loading="lazy" /> : <CandidatePortrait candidateId={item.candidate_id} name={profile?.facts.name ?? null} />}</span>
         <span className="se-tray-name" title={name}>{name}<AvailabilityDot item={availability.items.get(item.id)} className="se-tray-avail" /></span>
         <span className="se-tray-meta">{[profile?.facts.age_or_range, profile?.facts.city].filter(Boolean).join(' · ') || ' '}</span>
         <FitBadge view={view} />

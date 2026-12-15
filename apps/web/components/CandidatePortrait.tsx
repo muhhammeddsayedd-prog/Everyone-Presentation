@@ -5,6 +5,7 @@ import { api } from './api';
 import { loadCandidateMedia } from './candidate-batch';
 import type { CandidateMedia } from '@eps/domain';
 import { mainFrameOf } from '../../../packages/domain/src/main-frame';
+import { SignedImg } from './SignedImg';
 
 interface CandidatePhoto { id: string; cover: boolean; asset_id: string; thumb_asset_id: string }
 
@@ -57,6 +58,6 @@ export function CandidatePortrait({ candidateId, name, size = 'thumb', hint }: {
   const shown = hinted !== undefined ? hinted : source;
   return <span ref={ref} className="library-portrait" data-loaded={loaded ? '' : undefined}>
     <span className="library-portrait-initial" aria-hidden="true">{name?.trim().slice(0, 1).toUpperCase() || '?'}</span>
-    {shown && !failed && <img src={shown} alt="" loading="lazy" decoding="async" onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />}
+    {shown && !failed && <SignedImg src={shown} alt="" loading="lazy" decoding="async" onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />}
   </span>;
 }

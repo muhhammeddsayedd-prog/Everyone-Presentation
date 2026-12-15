@@ -1,5 +1,5 @@
 import { DomainError } from '@eps/domain';
-import { createCentralCandidates, createCentralCandidateFilters, createCentralFrameExtraction, createCentralCandidateSupport, createCentralCandidatePhotos, createCentralAutoFrames } from '@eps/central';
+import { createCentralCandidates, createCentralCandidateFilters, createCentralFrameExtraction, createCentralCandidateSupport, createCentralCandidatePhotos, createCentralAutoFrames, readCentralConfig } from '@eps/central';
 import { getCentralClient } from './central-client';
 import { readRuntimeConfig } from './config';
 
@@ -21,5 +21,7 @@ export async function getCandidatesService() {
     return (await createCentralCandidatePhotos(client)).listCandidatePhotos(...args);
   }, async getCandidatePhotoContent(...args: Parameters<Awaited<ReturnType<typeof createCentralCandidatePhotos>>['getCandidatePhotoContent']>) {
     return (await createCentralCandidatePhotos(client)).getCandidatePhotoContent(...args);
+  }, async signCandidatePhotos(actor: Parameters<Awaited<ReturnType<typeof createCentralCandidatePhotos>>['signCandidatePhotos']>[0], ids: readonly string[]) {
+    return (await createCentralCandidatePhotos(client)).signCandidatePhotos(actor, ids, readCentralConfig().url);
   } };
 }

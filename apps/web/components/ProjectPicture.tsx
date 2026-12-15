@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { PortraitCrop, PortraitSource, WorkspaceCandidate } from '@eps/domain';
 import { Icon, type IconName } from './Icon';
 import { PORTRAIT_FOCAL } from '../../../packages/templates/versions/1.4.0/layouts';
+import { SignedImg } from './SignedImg';
 
 export function pictureUrl(assetId: string, source: PortraitSource) {
   return source === 'photo' ? `/api/v1/candidate-photos/${encodeURIComponent(assetId)}/content` : `/api/v1/media/${encodeURIComponent(assetId)}/content`;
@@ -34,7 +35,7 @@ export function ProjectPicture({ item, processing = false }: { item: Picture; pr
     : asset ? null : item.media_selection_state === 'intentionally_empty' ? { label: 'No picture (intentional)', short: 'None', icon: 'minus', tone: 'outline' } : { label: 'No presentation picture', short: 'Missing', icon: 'image', tone: 'warn' };
   return <span className="project-picture">
     <span className="candidate-portrait" aria-hidden="true">{asset && source && !broken
-      ? <img key={attempt} src={pictureUrl(asset, source)} alt="" loading="lazy" decoding="async" style={{ objectFit: 'cover', objectPosition: cropPosition(item.portrait_crop) }} onError={() => setFailed(attempt)} />
+      ? <SignedImg key={attempt} src={pictureUrl(asset, source)} alt="" loading="lazy" decoding="async" style={{ objectFit: 'cover', objectPosition: cropPosition(item.portrait_crop) }} onError={() => setFailed(attempt)} />
       : <Icon name={broken && !processing ? 'alert' : 'people'} />}</span>
     {state && <span className={`badge badge-${state.tone} project-picture-state`} title={state.label}><Icon name={state.icon} /><span className="project-picture-label" data-short={state.short}>{state.label}</span></span>}
   </span>;
