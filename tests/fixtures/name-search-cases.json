@@ -2039,5 +2039,605 @@
     "castingId": "eps 202"
    }
   }
- ]
+ ],
+ "scores": {
+  "fold": [
+   [
+    "ahmeed",
+    "ahmid"
+   ],
+   [
+    "eslam",
+    "islam"
+   ],
+   [
+    "hossameldin",
+    "husamildin"
+   ],
+   [
+    "islam",
+    "islam"
+   ],
+   [
+    "mohamed",
+    "muhamid"
+   ],
+   [
+    "mohammed",
+    "muhamid"
+   ],
+   [
+    "mostafa",
+    "mustafa"
+   ],
+   [
+    "moustafa",
+    "mustafa"
+   ],
+   [
+    "muhammad",
+    "muhamad"
+   ],
+   [
+    "noha",
+    "nuha"
+   ],
+   [
+    "philip",
+    "filip"
+   ],
+   [
+    "qadry",
+    "kadri"
+   ],
+   [
+    "sherif",
+    "shirif"
+   ],
+   [
+    "youssef",
+    "iusif"
+   ],
+   [
+    "yusuf",
+    "iusuf"
+   ],
+   [
+    "فاطمة",
+    "فاطمه"
+   ],
+   [
+    "مُحَمَّد",
+    "محمد"
+   ],
+   [
+    "مصطفى",
+    "مصطفي"
+   ],
+   [
+    "هبه",
+    "هبه"
+   ],
+   [
+    "يوسف",
+    "يوسف"
+   ]
+  ],
+  "words": [
+   [
+    "ahmed",
+    "ahmad",
+    0.855,
+    "spelling",
+    true
+   ],
+   [
+    "ahmed",
+    "احمد",
+    0.6,
+    "sounds",
+    false
+   ],
+   [
+    "elsayed",
+    "sayed",
+    1.0,
+    "exact",
+    true
+   ],
+   [
+    "hassan",
+    "hasan",
+    0.95,
+    "spelling",
+    true
+   ],
+   [
+    "hossam",
+    "hussam",
+    0.95,
+    "spelling",
+    true
+   ],
+   [
+    "hossam",
+    "حسام",
+    0.6,
+    "sounds",
+    false
+   ],
+   [
+    "islam",
+    "اسلام",
+    0.6,
+    "sounds",
+    false
+   ],
+   [
+    "karim",
+    "kareem",
+    0.95,
+    "spelling",
+    true
+   ],
+   [
+    "m",
+    "mohamed",
+    0.4,
+    "initial",
+    false
+   ],
+   [
+    "mo",
+    "mona",
+    0.4,
+    "initial",
+    false
+   ],
+   [
+    "moh",
+    "mohamed",
+    0.8,
+    "prefix",
+    false
+   ],
+   [
+    "mohamed",
+    "mahmoud",
+    0.6,
+    "spelling",
+    false
+   ],
+   [
+    "mohamed",
+    "muhammad",
+    0.882143,
+    "spelling",
+    true
+   ],
+   [
+    "mohamed",
+    "محمد",
+    0.6,
+    "sounds",
+    false
+   ],
+   [
+    "mostafa",
+    "moustafa",
+    0.95,
+    "spelling",
+    true
+   ],
+   [
+    "nour",
+    "noura",
+    0.8,
+    "prefix",
+    false
+   ],
+   [
+    "nour",
+    "نور",
+    0.6,
+    "sounds",
+    false
+   ],
+   [
+    "omar",
+    "amr",
+    0.0,
+    null,
+    false
+   ],
+   [
+    "salah",
+    "محمد",
+    0.0,
+    null,
+    false
+   ],
+   [
+    "sherif",
+    "ashraf",
+    0.0,
+    null,
+    false
+   ],
+   [
+    "tyler",
+    "taylor",
+    0.633333,
+    "spelling",
+    false
+   ],
+   [
+    "youssef",
+    "yusuf",
+    0.855,
+    "spelling",
+    true
+   ],
+   [
+    "احمد",
+    "حامد",
+    0.0,
+    null,
+    false
+   ],
+   [
+    "عبدالله",
+    "عبدالله",
+    1.0,
+    "exact",
+    true
+   ],
+   [
+    "محمد",
+    "محمود",
+    0.68,
+    "spelling",
+    false
+   ],
+   [
+    "مصطفي",
+    "مصطفى",
+    1.0,
+    "exact",
+    true
+   ],
+   [
+    "ميدو",
+    "مودي",
+    0.6,
+    "spelling",
+    false
+   ],
+   [
+    "نور",
+    "نورا",
+    0.8,
+    "prefix",
+    false
+   ],
+   [
+    "يوسف",
+    "يوسف",
+    1.0,
+    "exact",
+    true
+   ]
+  ],
+  "people": [
+   {
+    "q": "Abdel Rahman Nasser",
+    "name": "Abdelrahman Naser",
+    "score": 0.952717,
+    "prefix": true,
+    "reason": "spelling",
+    "strong": true,
+    "missing": 0,
+    "name_ar": "عبدالرحمن ناصر",
+    "variant": "en",
+    "in_order": true,
+    "exact_full": false,
+    "first_strong": true
+   },
+   {
+    "q": "Ahmed",
+    "name": "Ahmed Ahmed",
+    "score": 0.98,
+    "prefix": true,
+    "reason": "exact",
+    "strong": true,
+    "missing": 0,
+    "name_ar": null,
+    "variant": "en",
+    "in_order": true,
+    "exact_full": false,
+    "first_strong": true
+   },
+   {
+    "q": "Ahmed Ahmed",
+    "name": "Ahmed Ali",
+    "score": 0.571667,
+    "prefix": false,
+    "reason": null,
+    "strong": false,
+    "missing": 1,
+    "name_ar": null,
+    "variant": "en",
+    "in_order": false,
+    "exact_full": false,
+    "first_strong": true
+   },
+   {
+    "q": "Ali Hassan",
+    "name": "Hassan Ali",
+    "score": 0.65,
+    "prefix": false,
+    "reason": "exact",
+    "strong": true,
+    "missing": 0,
+    "name_ar": null,
+    "variant": "en",
+    "in_order": false,
+    "exact_full": false,
+    "first_strong": false
+   },
+   {
+    "q": "Elsayed Ali",
+    "name": "Sayed Ali",
+    "score": 1.0,
+    "prefix": true,
+    "reason": "exact",
+    "strong": true,
+    "missing": 0,
+    "name_ar": null,
+    "variant": "en",
+    "in_order": true,
+    "exact_full": true,
+    "first_strong": true
+   },
+   {
+    "q": "Hana Mostafa",
+    "name": "Hanaa Moustafa Kamel",
+    "score": 0.876667,
+    "prefix": true,
+    "reason": "spelling",
+    "strong": true,
+    "missing": 0,
+    "name_ar": "هناء مصطفى كامل",
+    "variant": "en",
+    "in_order": true,
+    "exact_full": false,
+    "first_strong": true
+   },
+   {
+    "q": "Karim",
+    "name": "Kareem Adel",
+    "score": 0.855,
+    "prefix": true,
+    "reason": "spelling",
+    "strong": true,
+    "missing": 0,
+    "name_ar": null,
+    "variant": "en",
+    "in_order": true,
+    "exact_full": false,
+    "first_strong": true
+   },
+   {
+    "q": "M Salah",
+    "name": "Mohamed Salah",
+    "score": 0.631667,
+    "prefix": true,
+    "reason": "exact",
+    "strong": false,
+    "missing": 0,
+    "name_ar": null,
+    "variant": "en",
+    "in_order": true,
+    "exact_full": false,
+    "first_strong": false
+   },
+   {
+    "q": "Mahmoud Salah",
+    "name": "Mohamed Salah",
+    "score": 0.723333,
+    "prefix": true,
+    "reason": "spelling",
+    "strong": false,
+    "missing": 0,
+    "name_ar": null,
+    "variant": "en",
+    "in_order": true,
+    "exact_full": false,
+    "first_strong": false
+   },
+   {
+    "q": "Mohamed Salah",
+    "name": "Mohamed Salah",
+    "score": 1.0,
+    "prefix": true,
+    "reason": "exact",
+    "strong": true,
+    "missing": 0,
+    "name_ar": "محمد صلاح",
+    "variant": "en",
+    "in_order": true,
+    "exact_full": true,
+    "first_strong": true
+   },
+   {
+    "q": "Mohamed Salah",
+    "name": "Mohamed Salah Ali",
+    "score": 0.957778,
+    "prefix": true,
+    "reason": "exact",
+    "strong": true,
+    "missing": 0,
+    "name_ar": null,
+    "variant": "en",
+    "in_order": true,
+    "exact_full": false,
+    "first_strong": true
+   },
+   {
+    "q": "Mona Ahmed Hassan",
+    "name": "Mona Hassan",
+    "score": 0.716667,
+    "prefix": false,
+    "reason": null,
+    "strong": false,
+    "missing": 1,
+    "name_ar": null,
+    "variant": "en",
+    "in_order": false,
+    "exact_full": false,
+    "first_strong": true
+   },
+   {
+    "q": "Mona Hassan",
+    "name": "Mona Ahmed Hassan",
+    "score": 0.916667,
+    "prefix": false,
+    "reason": "exact",
+    "strong": true,
+    "missing": 0,
+    "name_ar": null,
+    "variant": "en",
+    "in_order": true,
+    "exact_full": false,
+    "first_strong": true
+   },
+   {
+    "q": "Muhammad Salah",
+    "name": "Mohamed Salah",
+    "score": 0.87622,
+    "prefix": true,
+    "reason": "spelling",
+    "strong": true,
+    "missing": 0,
+    "name_ar": null,
+    "variant": "en",
+    "in_order": true,
+    "exact_full": false,
+    "first_strong": true
+   },
+   {
+    "q": "Nour El Din",
+    "name": "Noureldin Samy",
+    "score": 0.428571,
+    "prefix": false,
+    "reason": null,
+    "strong": false,
+    "missing": 1,
+    "name_ar": null,
+    "variant": "en",
+    "in_order": false,
+    "exact_full": false,
+    "first_strong": false
+   },
+   {
+    "q": "Salah Mohamed",
+    "name": "Mohamed Salah",
+    "score": 0.65,
+    "prefix": false,
+    "reason": "exact",
+    "strong": true,
+    "missing": 0,
+    "name_ar": null,
+    "variant": "en",
+    "in_order": false,
+    "exact_full": false,
+    "first_strong": false
+   },
+   {
+    "q": "Sara",
+    "name": "Sarah Nabil",
+    "score": 0.865769,
+    "prefix": true,
+    "reason": "spelling",
+    "strong": true,
+    "missing": 0,
+    "name_ar": "ساره نبيل",
+    "variant": "en",
+    "in_order": true,
+    "exact_full": false,
+    "first_strong": true
+   },
+   {
+    "q": "Tyler Harvey",
+    "name": "Taylor Harvey",
+    "score": 0.749605,
+    "prefix": true,
+    "reason": "spelling",
+    "strong": false,
+    "missing": 0,
+    "name_ar": null,
+    "variant": "en",
+    "in_order": true,
+    "exact_full": false,
+    "first_strong": false
+   },
+   {
+    "q": "Youssef Ali",
+    "name": "Yusuf Ali",
+    "score": 0.853287,
+    "prefix": true,
+    "reason": "spelling",
+    "strong": true,
+    "missing": 0,
+    "name_ar": null,
+    "variant": "en",
+    "in_order": true,
+    "exact_full": false,
+    "first_strong": true
+   },
+   {
+    "q": "محمد صلاح",
+    "name": "Mohamed Salah",
+    "score": 1.0,
+    "prefix": true,
+    "reason": "arabic",
+    "strong": true,
+    "missing": 0,
+    "name_ar": "محمد صلاح",
+    "variant": "ar",
+    "in_order": true,
+    "exact_full": true,
+    "first_strong": true
+   },
+   {
+    "q": "محمد صلاح",
+    "name": "Mohamed Salah",
+    "score": 0.54,
+    "prefix": true,
+    "reason": "sounds_like",
+    "strong": false,
+    "missing": 0,
+    "name_ar": null,
+    "variant": "en",
+    "in_order": true,
+    "exact_full": false,
+    "first_strong": false
+   },
+   {
+    "q": "نور",
+    "name": null,
+    "score": 0.73,
+    "prefix": true,
+    "reason": "arabic",
+    "strong": false,
+    "missing": 0,
+    "name_ar": "نورا علي",
+    "variant": "ar",
+    "in_order": true,
+    "exact_full": false,
+    "first_strong": false
+   }
+  ],
+  "$comment": "c17 (m77): scored name match. eps.name_match_* = nameMatch* in packages/domain/src/name-search.ts. Synthetic names only. Scores rounded to 6 places."
+ }
 }

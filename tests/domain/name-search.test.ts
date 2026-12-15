@@ -2,13 +2,19 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
-  explainNameMatch, nameKeys, nameMatchTier, nameQuery, nameSkeleton, nameTokens, normaliseName, typoQueryKeys, typoStoredKeys,
+  explainNameMatch, nameKeys, nameMatchBare, nameMatchFold, nameMatchPerson, nameMatchTier, nameMatchWord, nameQuery, nameSkeleton, nameTokens,
+  normaliseName, typoQueryKeys, typoStoredKeys,
 } from '../../packages/domain/src/name-search.ts';
 
 type Person = { id: number; name: string; name_ar: string | null; casting_id: string };
 const cases = JSON.parse(readFileSync(new URL('../fixtures/name-search-cases.json', import.meta.url), 'utf8')) as {
   normalise: [string, string][]; tokens: [string, string[]][]; skeletons: [string, string[]][]; people: Person[];
   tiers: { q: string; tiers: Record<string, number | null> }[]; keys: { person: number; keys: ReturnType<typeof nameKeys> }[];
+  scores: {
+    fold: [string, string][]; words: [string, string, number, string | null, boolean][];
+    people: { q: string; name: string | null; name_ar: string | null; variant: string; score: number; missing: number; strong: boolean; first_strong: boolean;
+      in_order: boolean; prefix: boolean; exact_full: boolean; reason: string | null }[];
+  };
 };
 
 test('shared fixture: normalisation, words and sound keys (the SQL test reads the same cases)', () => {
@@ -89,4 +95,34 @@ test('the SQL parity test embeds exactly this fixture', () => {
   const embedded = /\$fixture\$([\s\S]*?)\$fixture\$/u.exec(sql)?.[1];
   assert.ok(embedded, 'fixture block missing');
   assert.deepEqual(JSON.parse(embedded), cases);
+});
+
+test('c17 scored match: fold, word similarity and person score equal the database (shared "scores" cases)', () => {
+  const close = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+  for (const [input, expected] of cases.scores.fold) assert.equal(nameMatchFold(nameMatchBare(normaliseName(input))), expected, input);
+  for (const [a, b, sim, kind, strong] of cases.scores.words) {
+    const got = nameMatchWord(normaliseName(a), normaliseName(b));
+    assert.ok(close(got.sim, sim) && got.kind === kind && got.strong === strong, `${a}/${b}: ${JSON.stringify(got)}`);
+  }
+  for (const c of cases.scores.people) {
+    const got = nameMatchPerson(c.q, { name: c.name, name_ar: c.name_ar })!;
+    const want = { variant: c.variant, missing: c.missing, strong: c.strong, firstStrong: c.first_strong, inOrder: c.in_order, prefix: c.prefix, exactFull: c.exact_full, reason: c.reason };
+    const have = { variant: got.variant, missing: got.missing, strong: got.strong, firstStrong: got.firstStrong, inOrder: got.inOrder, prefix: got.prefix, exactFull: got.exactFull, reason: got.reason };
+    assert.deepEqual(have, want, `${c.q} / ${c.name ?? c.name_ar}`);
+    assert.ok(close(got.score, c.score), `${c.q} / ${c.name ?? c.name_ar}: ${got.score} vs ${c.score}`);
+  }
+});
+
+test('c17 scored match: Mohamed and Mahmoud stay apart; spellings of one name stay together', () => {
+  assert.equal(nameMatchWord('mohamed', 'mahmoud').strong, false);
+  assert.equal(nameMatchWord('mohamed', 'muhammad').strong, true);
+  assert.equal(nameMatchWord('ashraf', 'sherif').sim < 0.7, true);
+  assert.equal(nameMatchPerson('Salah Mohamed', { name: 'Mohamed Salah' })!.inOrder, false);
+});
+
+test('the c17 SQL test embeds exactly the "scores" cases', () => {
+  const sql = readFileSync(new URL('../db/c17/name-match.sql', import.meta.url), 'utf8');
+  const embedded = /\$cases\$([\s\S]*?)\$cases\$/u.exec(sql)?.[1];
+  assert.ok(embedded, 'cases block missing');
+  assert.deepEqual(JSON.parse(embedded), cases.scores);
 });

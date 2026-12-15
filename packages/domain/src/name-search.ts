@@ -256,3 +256,172 @@ function highlightRanges(original: string, query: NameQuery, tier: NameMatchTier
   }
   return out;
 }
+
+/* ── c17: scored name match (migration m77, eps.name_match_*) ────────────────────────────────────────────────────────
+ * The database scores every name match 0–1 and says how sure it is; these functions are the same rules, checked
+ * against the database on the shared cases (name-search-cases.json "scores").
+ *
+ *  1. nameMatchFold: a same-script spelling fold. Latin: ou/oo → u, ee/ei/ie → i, aa → a, ph → f, q → k, ck → k, then
+ *     e → i, o → u, y → i, doubled letters once, a final h dropped (4+ letters). Arabic: ة → ه, ى ئ → ي, ؤ → و, doubled
+ *     letters once. Never one consonant for another, so Mohamed and Mahmoud stay apart.
+ *  2. nameMatchWord(typed, stored): 1 exact (also without al-/el-/ال), 0.95 same fold, 0.95·r when the vowel-weighted
+ *     edit similarity r ≥ 0.88 (strong); 0.8 when the stored word starts with the typed word (3+ letters); 0.8·r when
+ *     r ≥ 0.7; 0.4 for a 1–2 letter initial; 0.6 across scripts when the consonant keys are equal (sounds like).
+ *  3. nameMatchAlign: typed words against a name's words — 0.55 × best pairs (any order) + 0.2 × pairs in order
+ *     + 0.15 × the first typed word against the first name word + 0.1 × trigram overlap, minus 0.02 per extra name word
+ *     (at most 0.08), 0.03 per skipped word between matches, 0.1 when every word matched but out of order; 1 for the
+ *     exact full name.
+ *  4. A result is "matched" (safe to use without a person checking) only when every typed word matched strongly, in
+ *     order from the first name word, with score ≥ 0.85, and no other person matching every word scores within 0.24
+ *     (see public.eps_search_candidates); "check" when the score is ≥ 0.45; otherwise "not_found". */
+
+const ARABIC_LETTER = /[ء-ي]/u;
+const isArabic = (text: string) => ARABIC_LETTER.test(text);
+
+export function nameMatchBare(token: string): string {
+  if (/^(?:al|el)[a-z]{4,}$/u.test(token)) return token.slice(2);
+  if (/^ال[ء-ي]{3,}$/u.test(token)) return token.slice(2);
+  return token;
+}
+
+export function nameMatchFold(token: string): string {
+  if (isArabic(token)) return token.replace(/[ةىئؤ]/gu, c => ({ 'ة': 'ه', 'ى': 'ي', 'ئ': 'ي', 'ؤ': 'و' })[c]!).replace(/(.)\1+/gu, '$1');
+  let k = token;
+  for (const [from, to] of [['ou', 'u'], ['oo', 'u'], ['ee', 'i'], ['ei', 'i'], ['ie', 'i'], ['aa', 'a'], ['ph', 'f'], ['q', 'k'], ['ck', 'k']]) k = k.split(from).join(to);
+  k = k.replace(/[eoy]/gu, c => ({ e: 'i', o: 'u', y: 'i' })[c]!).replace(/(.)\1+/gu, '$1');
+  if (k.length > 3 && k.endsWith('h')) k = k.slice(0, -1);
+  return k;
+}
+
+/** Edit cost: vowel substitution 0.5, vowel insert/delete 0.75, anything else 1 (vowels a i u after the fold; ا و ي). */
+export function nameMatchWlev(a: string, b: string): number {
+  if (a === b) return 0;
+  const vowels = isArabic(a) || isArabic(b) ? 'اوي' : 'aiu';
+  const A = [...a]; const B = [...b];
+  const ins = B.map(c => (vowels.includes(c) ? 0.75 : 1));
+  let prev = [0]; for (let j = 0; j < B.length; j++) prev.push(prev[j] + ins[j]);
+  for (const ca of A) {
+    const del = vowels.includes(ca) ? 0.75 : 1;
+    const cur = [prev[0] + del];
+    for (let j = 1; j <= B.length; j++) {
+      const sub = ca === B[j - 1] ? 0 : del === 0.75 && ins[j - 1] === 0.75 ? 0.5 : 1;
+      cur.push(Math.min(prev[j - 1] + sub, prev[j] + del, cur[j - 1] + ins[j - 1]));
+    }
+    prev = cur;
+  }
+  return prev[B.length];
+}
+
+export type NameWordKind = 'exact' | 'spelling' | 'prefix' | 'initial' | 'sounds';
+export interface NameWordMatch { sim: number; kind: NameWordKind | null; strong: boolean }
+
+/** A typed word against a stored word (both from nameTokens); consonant keys are used only across scripts. */
+export function nameMatchWord(a: string, b: string, skA: string | null = nameSkeleton(a), skB: string | null = nameSkeleton(b)): NameWordMatch {
+  const none: NameWordMatch = { sim: 0, kind: null, strong: false };
+  if (!a || !b) return none;
+  if (a === b || nameMatchBare(a) === nameMatchBare(b)) return { sim: 1, kind: 'exact', strong: true };
+  if (isArabic(a) !== isArabic(b)) return skA && skA === skB && skA.length >= 2 ? { sim: 0.6, kind: 'sounds', strong: false } : none;
+  const ka = nameMatchFold(nameMatchBare(a)); const kb = nameMatchFold(nameMatchBare(b));
+  if (ka === kb) return { sim: 0.95, kind: 'spelling', strong: true };
+  if ([...a].length <= 2) return b.startsWith(a) ? { sim: 0.4, kind: 'initial', strong: false } : none;
+  const la = [...ka].length; const lb = [...kb].length; const lmax = Math.max(la, lb);
+  // Each letter of length difference costs at least 0.75: a gap this large can never reach 0.7 (integer test, as in SQL).
+  const r = Math.abs(la - lb) * 75 > 30 * lmax ? 0 : 1 - nameMatchWlev(ka, kb) / lmax;
+  if (r >= 0.88) return { sim: 0.95 * r, kind: 'spelling', strong: true };
+  if ([...a].length >= 3 && b.startsWith(a)) return { sim: 0.8, kind: 'prefix', strong: false };
+  if (r >= 0.7) return { sim: 0.8 * r, kind: 'spelling', strong: false };
+  return none;
+}
+
+/** Trigram set as pg_trgm builds it for a normalised name: each word padded "  w ". */
+export function nameMatchTrigrams(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const word of text.split(' ')) {
+    if (!word) continue;
+    const w = [...`  ${word} `];
+    for (let i = 0; i + 3 <= w.length; i++) out.add(w.slice(i, i + 3).join(''));
+  }
+  return out;
+}
+
+export function nameMatchJaccard(a: Set<string>, b: Set<string>): number {
+  if (!a.size || !b.size) return 0;
+  let common = 0; for (const t of a) if (b.has(t)) common++;
+  return common / (a.size + b.size - common);
+}
+
+export interface NameAlignment {
+  score: number; missing: number; strong: boolean; firstStrong: boolean; inOrder: boolean; prefix: boolean; exactFull: boolean; usedKinds: NameWordKind[];
+}
+
+/** n typed words against m name words; cells[i][j] = nameMatchWord(typed i, name word j). */
+export function nameMatchAlign(cells: NameWordMatch[][], tri: number, same: boolean): NameAlignment {
+  const n = cells.length; const m = n ? cells[0].length : 0;
+  const out: NameAlignment = { score: 0, missing: n, strong: false, firstStrong: false, inOrder: false, prefix: false, exactFull: false, usedKinds: [] };
+  if (!n || !m) return out;
+  const d = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) d[i][j] = Math.max(d[i - 1][j], d[i][j - 1], d[i - 1][j - 1] + cells[i - 1][j - 1].sim);
+  const ordered = d[n][m] / n;
+  // Greedy best pairs: highest similarity first; ties in reading order (earlier typed word, then earlier name word).
+  const ui = new Array<boolean>(n).fill(false); const uj = new Array<boolean>(m).fill(false); const used = new Array<number>(n).fill(-1);
+  let total = 0; let count = 0;
+  for (;;) {
+    let best = 0; let bi = -1; let bj = -1;
+    for (let i = 0; i < n; i++) {
+      if (ui[i]) continue;
+      for (let j = 0; j < m; j++) {
+        if (uj[j]) continue;
+        const s = cells[i][j].sim;
+        if (s > best) { best = s; bi = i; bj = j; }
+      }
+    }
+    if (bi < 0) break;
+    ui[bi] = true; uj[bj] = true; used[bi] = bj; total += best; count++;
+    const kind = cells[bi][bj].kind; if (kind && !out.usedKinds.includes(kind)) out.usedKinds.push(kind);
+  }
+  out.missing = n - count; const extra = m - count; let gaps = 0;
+  if (out.missing === 0) {
+    out.strong = used.every((j, i) => cells[i][j].strong);
+    out.inOrder = used.every((j, i) => i === n - 1 || j < used[i + 1]);
+    out.prefix = out.inOrder && used.every((j, i) => j === i);
+    if (out.inOrder) gaps = used[n - 1] - used[0] + 1 - n;
+    out.exactFull = out.prefix && m === n && used.every((_, i) => cells[i][i].kind === 'exact');
+  }
+  out.firstStrong = cells[0][0].strong;
+  let score = 0.55 * total / n + 0.2 * ordered + 0.15 * cells[0][0].sim + 0.10 * tri - Math.min(0.08, 0.02 * extra) - 0.03 * gaps - (out.missing === 0 && !out.inOrder ? 0.1 : 0);
+  if (out.exactFull || same) { score = 1; out.exactFull = true; }
+  out.score = Math.max(0, Math.min(1, score));
+  return out;
+}
+
+export type NameMatchReason = 'exact' | 'alias' | 'spelling' | 'arabic' | 'sounds_like' | 'casting_id' | 'text';
+export type NameMatchConfidence = 'matched' | 'check' | 'not_found';
+/** The match object every name-search result carries (public.eps_search_candidates, find_people, search-batch). */
+export interface NameMatch { tier: number; score: number; reason: NameMatchReason; duplicate_group: string | null; confidence: NameMatchConfidence }
+
+export interface NamePersonScore extends NameAlignment { variant: 'en' | 'ar'; reason: NameMatchReason | null }
+
+/** Best alignment of a typed name against a person's name and Arabic name (English wins a tie), with the reason the
+ *  database gives when every typed word matched. */
+export function nameMatchPerson(q: string, person: { name: string | null; name_ar?: string | null }): NamePersonScore | null {
+  const qText = normaliseName(q); const typed = nameTokens(qText); if (!typed.length) return null;
+  const qTri = nameMatchTrigrams(qText); const typedSk = typed.map(nameSkeleton);
+  let best: NamePersonScore | null = null;
+  for (const [variant, value] of [['en', person.name ?? null], ['ar', person.name_ar ?? null]] as const) {
+    const text = normaliseName(value); const words = nameTokens(text); if (!words.length) continue;
+    const wordSk = words.map(nameSkeleton);
+    const cells = typed.map((t, i) => words.map((w, j) => nameMatchWord(t, w, typedSk[i], wordSk[j])));
+    const a = nameMatchAlign(cells, nameMatchJaccard(qTri, nameMatchTrigrams(text)), qText === text);
+    if (!best || a.score > best.score) {
+      const reason: NameMatchReason | null = a.missing > 0 ? null : variant === 'ar' && isArabic(qText) ? 'arabic'
+        : a.usedKinds.includes('sounds') ? 'sounds_like' : a.usedKinds.includes('spelling') ? 'spelling' : 'exact';
+      best = { ...a, variant, reason };
+    }
+  }
+  return best;
+}
+
+/** Whether a scored result may be "matched" on its own merits (competitors are checked in the database). */
+export function nameMatchConfidentAlone(a: NameAlignment, tier: number): boolean {
+  return tier < 5 && a.strong && a.firstStrong && (a.exactFull || a.prefix) && a.score >= 0.85;
+}

@@ -10,6 +10,9 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import console from 'node:console';
+import process from 'node:process';
+import { URL } from 'node:url';
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : fallback; };
@@ -69,7 +72,7 @@ if (results.length !== fixture.length) throw new Error(`Expected ${fixture.lengt
 
 // A row "is" the expected person when its id, or any profile folded into its duplicate group, is the expected id or a
 // listed same-person duplicate.
-const ids = row => [row.id, ...(Array.isArray(row.other) ? row.other : [])];
+const ids = row => [row.id, ...(Array.isArray(row.other) ? row.other.map(o => (typeof o === 'string' ? o : o.id)) : [])];
 const isPerson = (row, f) => row && ids(row).some(id => [f.expected, ...f.dups].some(p => p && id.startsWith(p)));
 const hasConfidence = results.some(r => r.rows.some(row => row.match && row.match.confidence));
 const rules = hasConfidence
