@@ -40,6 +40,7 @@
     "test:worker": "node tools/run-tests.mjs tests/worker/*.test.ts",
     "test:db": "node tools/test-db.mjs",
     "test:search-accuracy": "node tools/match-names-eval.mjs --container eps-c17-m77 --label gate --gate",
+    "test:search-batch": "node tools/match-names-batch-eval.mjs --container eps-c17-m77 --concurrency 12 --gate",
     "test:db:m02": "node tools/test-m02-local.mjs",
     "test:db:specs": "node tools/test-m02-specs-local.mjs",
     "test:db:replay-scope": "node tools/test-m01-replay-scope.mjs fixed",
