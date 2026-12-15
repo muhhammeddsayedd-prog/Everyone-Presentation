@@ -1,5 +1,12 @@
 # Everyone Presentation Studio - current English-output rollout
 
+## c17 — Cast search fix, Parts B–D (2026-12-15, same branch, local only)
+- Status: implemented_local. Nothing pushed, deployed or applied live. New migrations m79 (batch name search) and m80 (batch profile/video reads), replica only.
+- B: find_people / search_candidates take `names` (≤100); POST /candidates/search-batch. 230-name deck = 3 calls (≤3.6 s), same answers as single search.
+- C: project pages read people 100 at a time (142-person project: 270 calls → 4); photos cached for a year (private, immutable). C2/C3 not built (no 429 in either HAR). C6 signed URLs need owner OK.
+- D: review files in tmp/cast-cleanup/ (git-ignored). Owner approved the 269 certain + likely duplicate links. tools/c17-merge-batches.mjs: 6 batches, before/after state per batch, undo tested on the replica (identical restore, refuses after later edits). Live apply waits for the owner's yes. Names/aliases files not approved.
+- Results: docs/audits/2026-12-14-cast-search-fix-results.md.
+
 ## c17 — Cast search fix, Part A (2026-12-15, branch c17/cast-search-fix off c16/library-frames-preview c7212709, local only)
 - Status: implemented_local (committed, not pushed, no live migration). Migrations m77a (pg_trgm, optional), m77 (scored search, confidence, duplicate groups), m78 (Library speed) tested on a local replica only.
 - Accuracy on the 230-name deck: right group first 136 → 141 of 145; confident 44 → 69, confident-wrong 0 (gate `npm run test:search-accuracy`). Without pg_trgm: 140 first, 78 confident, 0 wrong.

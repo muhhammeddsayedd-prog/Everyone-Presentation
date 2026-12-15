@@ -5,7 +5,8 @@ Branch `c17/cast-search-fix` (from `c16/library-frames-preview` @ c7212709). Fol
 local Docker replica (m76 schema plus a name-only snapshot of the live cast: 6,856 profiles; tapes, photos and
 attributes as counts only, no personal details).
 
-Status: **Part A built and tested on the replica.** Parts B–D to follow.
+Status: **Parts A, B and C (C1, C4) built and tested on the replica; Part D merge tooling tested on the replica.**
+Nothing is pushed, deployed or applied live.
 
 ## Part A — the search
 
@@ -108,3 +109,95 @@ Not changed (a later candidate): many other policies call `has_capability(...)` 
 | m78 | ~25 s (includes the readback) | Forward fix: restore the m77 bodies (md5 in the header), the old policy and settings; drop the two new functions. |
 
 The live history guard expects m77a next after `20261214120000` (m76).
+| m79 | ~24 s | Drop `eps_search_candidates_batch` and its helpers (nothing else calls them). |
+| m80 | < 1 s | Drop `eps_get_candidates`, `eps_get_candidates_media` and `eps.cast_batch_ids` (new, read-only). |
+
+## Part B — a list of names on the existing tools
+
+- **m79** `eps_search_candidates_batch(names, options)`: up to 100 names, set-based, at most 3 groups per name.
+  Hints (gender, age, casting id, role) only exclude, and say why. Keeps `cast.read`, the internal-library check, RLS and
+  its own time budget.
+- **HTTP**: `POST /api/v1/candidates/search-batch` and `GET /candidates?names=<JSON>`. Answers 413 above 100 names.
+- **MCP**: `find_people` and `search_candidates` take `names`. Each name comes back as matched (safe to cast), check
+  (show a person or a contact sheet) or not found (leave it empty). The casting skill has a "Find a list of names"
+  section.
+- **B4 on the replica**: the 230-name deck takes 3 calls (3.4 s, 3.6 s, 1.1 s). All 230 answers equal the single
+  search. 12 parallel batch calls gave no time-outs (57014). `tests/db/c17/search-batch.sql`: 57 checks.
+
+## Part C — Library and project loading
+
+**What the HARs showed** (slides preview, signed in; only paths, status codes and timings were read):
+- Library opened on its own: 59 requests, no 429. The list and facet calls each waited about 3 s on the server;
+  21 photos took about 1.1 s each; photos appeared about 4.4 s after opening.
+- A 142-person project page: 550 requests over 88 s, no 429. `WorkspaceDraftProvider` made
+  142 `GET /candidates/:id` and 128 `GET /candidates/:id/media` (8 at a time, seconds 7–19). Then 142 photos started
+  at once (median 3.3 s, max 7 s). This is the request burst the audit saw.
+
+**Built:**
+- **C1, m80 + client batcher.** `GET /candidates?ids=` and `GET /candidate-media?candidate_ids=` (1–100 ids, the same
+  access check, `missing` lists unknown ids). The browser's `candidate-batch.ts` sends the ids asked for at the same
+  moment together, keeps answers for 30 s, and clears them on any change. On a server without the routes it falls back
+  to one-by-one reads. Project pages, the casting board, the slide editor pool, profile labels, Claude prompts, upload
+  status and the portrait all use it. A 142-person project now makes 2 profile calls and 2 video calls instead of 270.
+- **C4.** Photo and frame responses are cached `private, max-age=31536000, immutable` (asset ids never change
+  content). Repeat views and other pages make no photo requests. Trade-off: a browser keeps a picture it has already
+  shown after access to it is removed. It is private to that browser and never shared.
+
+**Not built:**
+- **C2** (6 photos at a time plus a retry on 429): neither HAR shows a 429.
+- **C3** (separate media rate limit): same reason.
+- **The photo route itself is still ~1 s a photo on the server.** It signs in, reads the capabilities, reads the asset,
+  reads the storage info, then downloads and checks the sha256. The storage-info-before-download order is a tested
+  security check, so it stays. The real fix is **C6, signed storage URLs**, which needs the owner's OK.
+- **Follow-ups seen in the HAR:** 36 per-role `/roles/:id/slots` calls and 14 `portrait-framing` POSTs on project open.
+
+**Tests:**
+- `tests/db/c17/batch-reads.sql`: 25 checks, passing on the snapshot replica, the no-trgm replica and the empty
+  base. Batch rows equal the single reads.
+- Reads of 100 random people: profiles 270–490 ms, videos 88–118 ms.
+- `tests/server/c17-batch-reads.test.ts`: 5 tests.
+- Unit tests: 1047/1047.
+- Playwright: the 28 affected specs (139 tests) all pass. The first run had 7 failures: a server answering `?ids=` with a plain Library page was read as "not found". Fixed: such answers fall back to one-by-one reads.
+
+## Part D — data cleanup
+
+Review files are in `tmp/cast-cleanup/` (git-ignored; candidate id plus name only), from
+`tools/c17-cleanup-dry-run.mjs`:
+- **Duplicates:** 277 groups; 19 certain links, 250 likely, 95 for a person to check.
+- **Names:** 944 `name_ar` fields that only copy the English name, 84 with another Latin spelling (alias first),
+  77 casing/spacing fixes, 44 to check.
+- **Aliases:** 46 per-person aliases, 31 optional, 10 global word pairs.
+
+**Owner decision (2026-12-15):** approve all certain + likely duplicate links (269). The names and aliases files are
+not approved yet.
+
+**Merge tooling** (`tools/c17-merge-batches.mjs`, tested by `development/c17/merge-undo-test.sh`):
+- `plan` splits the 269 links into 6 batches (50, 48, 50, 50, 50, 21) and never splits a group.
+- `apply` writes one transaction per batch. Each pair goes through the normal "Link to this profile" action
+  (`eps_resolve_candidate_duplicate` → `cast_link_duplicate`) as an acting staff user. A pair that is already
+  linked or archived, or that fails, is skipped and reported. The single JSON row it returns holds the before and
+  after state of every row a link can change: profiles, tapes, photos, labels, profile values, support files,
+  project picks, assignments and slots. That row is the before-state file.
+- `undo` restores those rows to their before values, moving row_version forward. It refuses to change anything if
+  one of those rows changed again after the merge, and it never deletes a row. There is no unlink function in the
+  app, so this is the undo.
+
+**Replica results** (snapshot replica plus a synthetic project where a duplicate pair shares a slot and a third person
+sits in another):
+
+| Batch | Links | Apply | Undo | After undo | Re-apply |
+|---|---|---|---|---|---|
+| 1 | 50 | 6.9 s | 6.6 s | identical | 50 linked |
+| 2 | 48 | 7.7 s | 7.1 s | identical | 48 linked |
+| 3 | 50 | 6.5 s | 6.7 s | identical | 50 linked |
+| 4 | 50 | 7.5 s | 7.9 s | identical | 50 linked |
+| 5 | 50 | 7.6 s | 7.2 s | identical | 50 linked |
+| 6 | 21 | 3.3 s | 3.4 s | identical | 21 linked |
+
+"Identical" means every row of those people and their projects matches the before state, including search keys and
+duplicate edges (row_version and updated_at aside). The undo also refused, and changed nothing, when one profile had
+been edited after the merge.
+
+**Live apply: not done.** It waits for the owner's explicit yes, with the batch list (`tmp/cast-cleanup/merge/batches.csv`).
+Each batch is about 8 s and is its own transaction. Rollback is that batch's undo file.
+

@@ -1,5 +1,9 @@
 # Everyone Presentation Studio - current English-output handoff
 
+## Latest — 2026-12-15 c17 cast search fix, Parts B–D (c17/cast-search-fix, local only)
+
+Lists of names now go through the existing tools in up to 100 names a call (m79). Project pages read their people 100 at a time instead of one by one (m80 + client batcher), and photos are cached for a year. The 269 owner-approved duplicate links have batch, before-state and undo scripts, tested on the replica. No live apply yet: that needs Muhammed's explicit yes. Details: [handoff](handoffs/2026-12-15-c17-cast-search.md).
+
 ## Latest — 2026-12-15 c17 cast search fix, Part A (c17/cast-search-fix, local only)
 
 The Cast Library search now scores names, says how sure it is (matched / check / not_found), folds probable duplicate profiles into one row ("2 profiles"), and the Library page loads about twice as fast, with facet counts about four times as fast. On the 230-name deck: right person first 141/145 (was 136), confident 69 (was 44), confidently wrong 0. Three migrations (m77a pg_trgm, m77, m78) are tested on a local replica only; none is applied live. Details: [handoff](handoffs/2026-12-15-c17-cast-search.md).

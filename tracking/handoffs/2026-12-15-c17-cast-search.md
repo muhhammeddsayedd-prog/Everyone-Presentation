@@ -28,25 +28,29 @@ Results and numbers: `docs/audits/2026-12-14-cast-search-fix-results.md`.
   - `eps-c17-m77`: snapshot, m77a + m77 + m78.
   - `eps-c17-notrgm`: snapshot, m77 + m78, without pg_trgm.
   - `eps-c17-clean`: empty, all three.
-  - `eps-c17-base76`: empty m76.
-  - `eps-c17-search-replica`: snapshot m76, the baseline.
+    - `eps-c17-merge`: snapshot + m77a–m80 with the 269 links applied (test copy).
 - **Database tests** run as supabase_admin:
   `docker exec -i -u postgres <c> psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q < tests/db/...`.
 - **Accuracy gate:** `npm run test:search-accuracy` (container `eps-c17-m77`).
 - **After editing m77**, run `python development/c17/build-m78-search.py` and refresh m78's md5 pin of the m77 search
   body.
 
+## Parts B–D (later on 2026-12-15)
+
+- **B:** m79 `eps_search_candidates_batch`; POST `/candidates/search-batch`; `names` on find_people / search_candidates. Committed f61e64e3 and 8dd12870.
+- **C:** m80 `eps_get_candidates` / `eps_get_candidates_media` (≤100 ids). `apps/web/components/candidate-batch.ts` coalesces per-person reads. It falls back to single reads when the server's answer has no `missing` list: the e2e mocks answer `?ids=` with a plain Library page. Photo responses are `private, max-age=31536000, immutable`.
+- **D:** `tools/c17-cleanup-dry-run.mjs` writes the review files. `tools/c17-merge-batches.mjs plan | apply | undo` covers the 269 approved links. Test it with `development/c17/merge-undo-test.sh <container> <batch>` on a fresh replica (`eps-c17-merge` was used; it now holds all 269 links applied).
+- **Live merge recipe** (only after Muhammed's yes):
+  1. `node tools/c17-merge-batches.mjs apply --batch N --actor <staff user id> --run <date-id>`.
+  2. Run `apply-NN.sql` against live as postgres and save its one output row as `tmp/cast-cleanup/merge/result-NN.json`.
+  3. Undo, if needed: `undo --result result-NN.json`, then run `undo-NN.sql`.
+  4. Rerun the A6 gate (D4) afterwards.
+
 ## Next exact action
 
-1. Muhammed reviews the Part A results (check-in 3 of the plan).
-2. Part B: build m79 `eps_search_candidates_batch`, set-based, up to 100 names, top 3 groups per name, with
-   `excluded_by` for hints. It needs a cheaper scoring core than the single search: "mohamed" spends about 310 ms
-   aligning. Then `POST /api/v1/candidates/search-batch` and the MCP `names` argument. Target: 230 names in 3 calls of
-   under 5 s each.
-3. Part C waits on the HAR of `/library/cast` (L1).
-4. Part D: dry-run review files in `tmp/cast-cleanup/`. Known items so far:
-   - dba0ffc9 and 7dd90d43 have Latin text in `name_ar`;
-   - 2c58ef3c / 8faaf868 and 839f3385 / 7dd90d43 are probably the same people.
+1. Muhammed: yes or no for the live merge batches (and which staff user acts). Yes or no for C6 signed photo URLs. Review names-review.csv and aliases-review.csv.
+2. Releasing the migrations m77a, m77, m78, m79 and m80 needs his explicit yes. The list, times and rollbacks are in the results doc.
+3. Follow-ups: per-role slots calls and portrait-framing POSTs on project open.
 
 ## Cleanup at the very end
 
