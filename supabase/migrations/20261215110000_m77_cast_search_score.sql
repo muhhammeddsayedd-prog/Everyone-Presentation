@@ -554,8 +554,9 @@ declare key text; maximum integer; cur record; fingerprint text; ws uuid; result
      'match',jsonb_build_object('tier',page.tier,'score',round(page.score::numeric,3),'reason',page.reason,
       'duplicate_group',case when cardinality(page.members)>1 then page.gid end,
       'confidence',case when page.pos=1 and top_ok.ok then 'matched' when page.tier<5 and page.score>=0.45 then 'check' else 'not_found' end),
-     'other_profiles',coalesce((select jsonb_agg(jsonb_build_object('id',o.id,'name',o.facts->'name') order by o.id) from eps.candidates o
-      where o.id=any(page.members) and o.id<>page.rep_id and o.archived_at is null and o.merged_into_candidate_id is null),'[]'::jsonb))
+     'other_profiles',coalesce((select jsonb_agg(jsonb_build_object('id',o.id,'name',o.name) order by o.id) from (select c.id,c.facts->'name' as name
+      from eps.candidates c where c.id=any(page.members) and c.id<>page.rep_id and c.archived_at is null and c.merged_into_candidate_id is null
+      order by c.id limit 50) o),'[]'::jsonb))
     else '{}'::jsonb end
    ||case when p_search?'role_id' then jsonb_build_object('role_fit',eps.role_cast_fit((select f.vals from eps.candidate_fit_values f where f.candidate_id=page.rep_id),role_filters)) else '{}'::jsonb end
    ||case when any_roles is not null then jsonb_build_object('fitting_role_ids',coalesce((select jsonb_agg(r->'id') from jsonb_array_elements(any_roles) r

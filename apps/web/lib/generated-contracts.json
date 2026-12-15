@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "8ce7ee85a972f52650598d38d6fb65befa3623b9c11bd61ad7f06b4c6d9fdbc5",
+  "x-source-sha256": "7893f16aa4be1983fa4bc3be909c45f3db9f09bfe667e9b3d20fe359ef42a7a8",
   "$defs": {
     "Id": {
       "type": "string",
@@ -7386,6 +7386,37 @@
         "possible_minor": {
           "type": "boolean",
           "description": "m67, when asked: the youngest age in age_span is under 18."
+        },
+        "match": {
+          "$ref": "#/$defs/NameMatch"
+        },
+        "other_profiles": {
+          "type": "array",
+          "maxItems": 50,
+          "description": "c17, name searches: other profiles that are probably the same person (same name, gender and age band, or the same supplied casting ID), shown as this one row. Open a profile to merge them (resolve_duplicate).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          }
         }
       },
       "required": [
@@ -18537,6 +18568,63 @@
       "required": [
         "workspace_id",
         "groups"
+      ]
+    },
+    "NameMatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "c17: how a name search matched this row. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name.",
+      "properties": {
+        "tier": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "description": "0 exact, 1 starts with, 2 contains, 3 every typed word found (spelling / Arabic / sounds like), 4 sounds like with a word missing, 5 other profile text."
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Name similarity, 1 = the exact full name."
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "exact",
+            "alias",
+            "spelling",
+            "arabic",
+            "sounds_like",
+            "casting_id",
+            "text"
+          ]
+        },
+        "duplicate_group": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set when other_profiles lists probable duplicates of this person."
+        },
+        "confidence": {
+          "type": "string",
+          "enum": [
+            "matched",
+            "check",
+            "not_found"
+          ]
+        }
+      },
+      "required": [
+        "tier",
+        "score",
+        "reason",
+        "duplicate_group",
+        "confidence"
       ]
     }
   }

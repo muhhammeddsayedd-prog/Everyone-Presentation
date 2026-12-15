@@ -4,7 +4,7 @@ import { CANDIDATE_MEMBERSHIP_OUTCOMES, CANDIDATE_SCAN_OUTCOMES, DomainError, ca
   type Actor, type Candidate, type CandidateConfirmation, type CandidateMembershipOutcome, type CandidateScanOutcome, type CandidateCreate, type CandidateFrame, type CandidateMedia,
   type CandidatePatch, type CandidateSearch, type CandidateUploadRow, type DuplicateMatch, type DuplicateResolution, type FrameSelection,
   type LibraryCandidate, type MediaRepairApply, type MediaRepairResult, type MediaRepairSuggestion,
-  type MutationContext, type Page, type WorkspaceCandidate, type WorkspaceCandidateAdded, type WorkspaceCandidateCreate, type WorkspaceCandidatePatch } from '@eps/domain';
+  type MutationContext, type NameMatch, type Page, type WorkspaceCandidate, type WorkspaceCandidateAdded, type WorkspaceCandidateCreate, type WorkspaceCandidatePatch } from '@eps/domain';
 import { verifyCentralUser } from './client.ts';
 import { centralRpcError } from './errors.ts';
 import { candidateListPage, parseCandidateListOptions, type CandidateListOptions } from './candidate-list.ts';
@@ -53,13 +53,13 @@ function cropOk(value: unknown): boolean {
 /** Library search row: the profile plus card fields. */
 function libraryDto(value: unknown): LibraryCandidate {
   const extras = ['name_ar', 'talent_type', 'tape_count', 'portrait_photo', 'portrait_frame_asset_id', 'processing', 'membership'];
-  const fitKeys = ['role_fit', 'fitting_role_ids', 'age_kind', 'age_span', 'possible_minor'];
+  const fitKeys = ['role_fit', 'fitting_role_ids', 'age_kind', 'age_span', 'possible_minor', 'match', 'other_profiles'];
   const row = exact(value, ['id', 'facts', 'review_status', 'reviewed_at', 'reviewed_by', 'search_match', 'possible_duplicate', 'merged_into_candidate_id', 'archived', 'row_version', 'created_at', 'updated_at', ...extras], fitKeys);
   const base = candidateDto(Object.fromEntries(Object.entries(row).filter(([key]) => !extras.includes(key) && !fitKeys.includes(key))));
   const fit: Pick<LibraryCandidate, 'role_fit' | 'fitting_role_ids'> = {};
   if (Object.hasOwn(row, 'role_fit')) fit.role_fit = response(() => parseRoleFit(row.role_fit));
   if (Object.hasOwn(row, 'fitting_role_ids')) { if (!Array.isArray(row.fitting_role_ids) || !row.fitting_role_ids.every(isId)) failed(); fit.fitting_role_ids = [...row.fitting_role_ids as string[]]; }
-  Object.assign(fit, ageReliability(row));
+  Object.assign(fit, ageReliability(row), nameMatchFields(row));
   if (!isNullableText(row.name_ar) || !(row.talent_type === null || ['talent', 'real_family', 'group'].includes(row.talent_type as string))
     || typeof row.tape_count !== 'number' || !Number.isSafeInteger(row.tape_count) || row.tape_count < 0
     || !(row.portrait_frame_asset_id === null || isId(row.portrait_frame_asset_id)) || typeof row.processing !== 'boolean') failed();
@@ -67,6 +67,29 @@ function libraryDto(value: unknown): LibraryCandidate {
   if (row.membership !== null) { const member = exact(row.membership, ['workspace_candidate_id', 'state']); if (!isId(member.workspace_candidate_id) || member.state !== 'in_project') failed(); }
   return { ...base, name_ar: row.name_ar, talent_type: row.talent_type, tape_count: row.tape_count, portrait_photo: structuredClone(row.portrait_photo),
     portrait_frame_asset_id: row.portrait_frame_asset_id, processing: row.processing, membership: structuredClone(row.membership), ...fit } as LibraryCandidate;
+}
+const MATCH_REASONS = ['exact', 'alias', 'spelling', 'arabic', 'sounds_like', 'casting_id', 'text'];
+const MATCH_CONFIDENCE = ['matched', 'check', 'not_found'];
+/** c17: name searches add match (how the row matched, how sure) and other_profiles (probable duplicates shown as this row). */
+function nameMatchFields(row: Record<string, unknown>): Pick<LibraryCandidate, 'match' | 'other_profiles'> {
+  const out: Pick<LibraryCandidate, 'match' | 'other_profiles'> = {};
+  if (Object.hasOwn(row, 'match')) {
+    const m = exact(row.match, ['tier', 'score', 'reason', 'duplicate_group', 'confidence']);
+    if (typeof m.tier !== 'number' || !Number.isInteger(m.tier) || m.tier < 0 || m.tier > 5 || !fractionOk(m.score)
+      || !MATCH_REASONS.includes(m.reason as string) || !MATCH_CONFIDENCE.includes(m.confidence as string)
+      || !(m.duplicate_group === null || isId(m.duplicate_group))) failed();
+    out.match = { tier: m.tier as number, score: m.score as number, reason: m.reason as NameMatch['reason'], duplicate_group: m.duplicate_group as string | null,
+      confidence: m.confidence as NameMatch['confidence'] };
+  }
+  if (Object.hasOwn(row, 'other_profiles')) {
+    if (!Array.isArray(row.other_profiles) || row.other_profiles.length > 50) failed();
+    out.other_profiles = (row.other_profiles as unknown[]).map(item => {
+      const o = exact(item, ['id', 'name']);
+      if (!isId(o.id) || !isNullableText(o.name)) failed();
+      return { id: o.id as string, name: o.name as string | null };
+    });
+  }
+  return out;
 }
 const AGE_KINDS = ['exact', 'range', 'playing_age', 'unknown'];
 const ageYears = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 130;

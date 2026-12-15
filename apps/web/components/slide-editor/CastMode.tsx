@@ -283,10 +283,11 @@ function PeoplePicker({ context, library, roleId, slotId, slotLabel, pages, onDo
   const poolName = (poolId: string) => { const pool = source.pool.find(item => item.id === poolId); return (pool && profiles[pool.candidate_id]?.facts.name) || 'This person'; };
   // Package F: the same smart match as the Cast Library (Arabic or English, partial, by sound, one typo), best first.
   // Package D: people already on this slide stay listed, disabled, as "Added".
+  // c17 (A3): the Arabic name counts too when the profile carries it (library rows do; single reads not yet).
   const typed = useMemo(() => nameQuery(query), [query]);
   const matching = source.pool.map(item => {
     const profile = profiles[item.candidate_id] ?? null;
-    const tier = typed.text ? nameMatchTier(typed, nameKeys(profile?.facts.name ?? null, null, profile?.facts.casting_id ?? null)) : 0;
+    const tier = typed.text ? nameMatchTier(typed, nameKeys(profile?.facts.name ?? null, (profile as { name_ar?: string | null } | null)?.name_ar ?? null, profile?.facts.casting_id ?? null)) : 0;
     return { item, profile, view: fitView(fit.fits, item.candidate_id, role), tier };
   }).filter(entry => entry.tier !== null)
     .sort((a, b) => (a.tier ?? 0) - (b.tier ?? 0) || (a.profile?.facts.name ?? '').localeCompare(b.profile?.facts.name ?? ''));

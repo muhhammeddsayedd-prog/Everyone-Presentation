@@ -7152,7 +7152,7 @@
     {
       "name": "search_candidates",
       "title": "Search candidates",
-      "description": "Search shared cast library by supplied profile attributes. Role filters (m38): with workspace_id and role_id only people who fit that role are returned (each row has role_fit); with fits_any_role only people who fit at least one open role (each row has fitting_role_ids). A person whose profile lacks a filtered value does not fit. show_all keeps everyone, labelled. role_filter.hidden_count counts the people hidden on the first page.",
+      "description": "Search shared cast library by supplied profile attributes. Role filters (m38): with workspace_id and role_id only people who fit that role are returned (each row has role_fit); with fits_any_role only people who fit at least one open role (each row has fitting_role_ids). A person whose profile lacks a filtered value does not fit. show_all keeps everyone, labelled. role_filter.hidden_count counts the people hidden on the first page. Name searches (q) answer one row per person: probable duplicate profiles fold into other_profiles, and each row has match {tier, score, reason, duplicate_group, confidence}. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name.",
       "operationId": "search_candidates",
       "http": {
         "method": "GET",
@@ -7599,6 +7599,37 @@
               "possible_minor": {
                 "type": "boolean",
                 "description": "m67, when asked: the youngest age in age_span is under 18."
+              },
+              "match": {
+                "$ref": "#/$defs/NameMatch"
+              },
+              "other_profiles": {
+                "type": "array",
+                "maxItems": 50,
+                "description": "c17, name searches: other profiles that are probably the same person (same name, gender and age band, or the same supplied casting ID), shown as this one row. Open a profile to merge them (resolve_duplicate).",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/Id"
+                    },
+                    "name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                }
               }
             },
             "required": [
@@ -7786,6 +7817,63 @@
               "code",
               "message",
               "entity_id"
+            ]
+          },
+          "NameMatch": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "c17: how a name search matched this row. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name.",
+            "properties": {
+              "tier": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5,
+                "description": "0 exact, 1 starts with, 2 contains, 3 every typed word found (spelling / Arabic / sounds like), 4 sounds like with a word missing, 5 other profile text."
+              },
+              "score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Name similarity, 1 = the exact full name."
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "exact",
+                  "alias",
+                  "spelling",
+                  "arabic",
+                  "sounds_like",
+                  "casting_id",
+                  "text"
+                ]
+              },
+              "duplicate_group": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Set when other_profiles lists probable duplicates of this person."
+              },
+              "confidence": {
+                "type": "string",
+                "enum": [
+                  "matched",
+                  "check",
+                  "not_found"
+                ]
+              }
+            },
+            "required": [
+              "tier",
+              "score",
+              "reason",
+              "duplicate_group",
+              "confidence"
             ]
           }
         }
@@ -47489,7 +47577,7 @@
       "name": "find_people",
       "title": "Find people for a role",
       "toolset": "journey",
-      "description": "Search the cast library for a presentation: for one role (role_id; by default only people who fit the role's filters, with what is missing or unknown) or several roles at once (role_ids, up to 6). Filter by age_or_range, exact_age_only, gender, language, skill, city and review_status; page with cursor (next_cursor). hidden_count says how many matched but not the role's filters. Each person shows how reliable their age is (\"34 (exact)\", \"25–34 (range)\"), possible_minor when they may be under 18, and in_project (with workspace_candidate_id) when they are already in this presentation. Then compare faces with contact_sheet or open one with view_person.",
+      "description": "Search the cast library for a presentation: for one role (role_id; by default only people who fit the role's filters, with what is missing or unknown) or several roles at once (role_ids, up to 6). Filter by age_or_range, exact_age_only, gender, language, skill, city and review_status; page with cursor (next_cursor). hidden_count says how many matched but not the role's filters. Each person shows how reliable their age is (\"34 (exact)\", \"25–34 (range)\"), possible_minor when they may be under 18, and in_project (with workspace_candidate_id) when they are already in this presentation. Then compare faces with contact_sheet or open one with view_person. Name searches (q) answer one row per person: probable duplicate profiles fold into other_profiles, and each row has match {tier, score, reason, duplicate_group, confidence}. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name.",
       "operationId": "find_people",
       "http": {
         "method": "GET",

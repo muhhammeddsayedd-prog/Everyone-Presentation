@@ -35,6 +35,9 @@ export const REQUIRED_MIGRATIONS = [
   '20261213100000',
   // m76: the 0:00 frame is each tape's first chosen frame.
   '20261214120000',
+  // c17: m77a pg_trgm (better spelling recall), m77 scored cast search with confidence and duplicate groups.
+  '20261215100000',
+  '20261215110000',
 ] as const;
 
 export interface ServerInfo {

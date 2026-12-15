@@ -8,7 +8,10 @@ interface Facts { name: string | null; age_or_range: string | null; stated_gende
   height_measurements?: string | null; skills_experience?: string | null; classification?: string | null }
 interface SearchRow { id: string; facts: Facts; tape_count?: number; portrait_photo?: { asset_id: string; thumb_asset_id: string } | null;
   portrait_frame_asset_id?: string | null; membership?: unknown; role_fit?: { fits: boolean; failed: string[]; unknown: string[] } | null; review_status: string;
-  age_kind?: AgeKind; age_span?: [number, number] | null; possible_minor?: boolean }
+  age_kind?: AgeKind; age_span?: [number, number] | null; possible_minor?: boolean;
+  // c17: how well a name search matched (only when q is given) and the person's other profiles (duplicate group).
+  match?: { tier: number; score: number; reason: string; duplicate_group: string | null; confidence: 'matched' | 'check' | 'not_found' };
+  other_profiles?: { id: string; name: string | null }[] }
 type AgeKind = 'exact' | 'range' | 'playing_age' | 'unknown';
 interface Candidate { id: string; facts: Facts; review_status: string; possible_duplicate: boolean; row_version: number }
 interface Photo { id: string; position: number; cover: boolean; asset_id: string; thumb_asset_id: string }
@@ -80,7 +83,9 @@ async function searchOnce(ctx: JourneyContext, input: Omit<FindPeopleInput, 'rol
       // Cycle 15: already in this presentation (cast_people can use the workspace_candidate_id directly).
       in_project: Boolean(member?.workspace_candidate_id), ...(member?.workspace_candidate_id ? { workspace_candidate_id: member.workspace_candidate_id } : {}),
       ...(row.role_fit && !unfiltered ? { role_fit: { fits: row.role_fit.fits, missing: row.role_fit.failed, unknown: row.role_fit.unknown } } : {}),
-      ...(row.role_fit && unfiltered ? { role_fit: 'no filters set' } : {}) };
+      ...(row.role_fit && unfiltered ? { role_fit: 'no filters set' } : {}),
+      ...(row.match ? { match: { confidence: row.match.confidence, reason: row.match.reason, score: row.match.score } } : {}),
+      ...(row.other_profiles?.length ? { other_profiles: row.other_profiles.map(other => ({ candidate_id: other.id, name: other.name ?? 'Not provided' })) } : {}) };
   });
   return { people, unfiltered, next_cursor: result.page?.next_cursor ?? null, hidden_count: result.role_filter?.hidden_count ?? null };
 }

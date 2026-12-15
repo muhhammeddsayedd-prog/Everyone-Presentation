@@ -104,6 +104,10 @@ export interface LibraryCandidate extends Candidate {
   fitting_role_ids?: string[];
   /** m67: present when the search asked age_reliability or exact_age_only. age_span is [min,max] years (null when unknown). */
   age_kind?: AgeKind; age_span?: [number, number] | null; possible_minor?: boolean;
+  /** c17: present on name searches (q): how the row matched and how sure the match is. */
+  match?: import('./name-search.ts').NameMatch;
+  /** c17: present on name searches: other profiles that are probably the same person, shown as this one row. */
+  other_profiles?: { id: string; name: string | null }[];
 }
 /** What a candidate scan's save step did, recorded by the server. null = unknown (older job) or not finished. */
 export type CandidateScanOutcome = 'created' | 'tape_added' | 'tape_rescanned';
