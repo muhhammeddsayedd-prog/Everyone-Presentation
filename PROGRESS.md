@@ -1,5 +1,12 @@
 # Everyone Presentation Studio - current English-output rollout
 
+## c17 — Cast search fix, Part A (2026-12-15, branch c17/cast-search-fix off c16/library-frames-preview c7212709, local only)
+- Status: implemented_local (committed, not pushed, no live migration). Migrations m77a (pg_trgm, optional), m77 (scored search, confidence, duplicate groups), m78 (Library speed) tested on a local replica only.
+- Accuracy on the 230-name deck: right group first 136 → 141 of 145; confident 44 → 69, confident-wrong 0 (gate `npm run test:search-accuracy`). Without pg_trgm: 140 first, 78 confident, 0 wrong.
+- Speed (replica, reader): Library page 0.76 → 0.36 s, facets 1.5 → 0.39 s, search eval mean 260 → 211 ms.
+- Results: docs/audits/2026-12-14-cast-search-fix-results.md. Handoff: tracking/handoffs/2026-12-15-c17-cast-search.md.
+- Next: owner reviews Part A; then Part B (list of names), Part C (needs a HAR of /library/cast), Part D (dry-run review files).
+
 ## Cycle 13 — MCP/API audit, fixes and Claude skills (2026-12-06, branch cycle13/claude-skills off cycle13/mcp-journey 67b5833a, local only)
 - Status: implemented_local (committed, not pushed, not deployed). Full audit docs/MCP_API_AUDIT.md (27 findings: 17 fixed, 9 deferred with reasons, 1 unconfirmed). Claude skills in claude-skills/ (8 skills; zips in claude-skills/dist/).
 - Fixes (journey layer, error mapping, descriptions; no migrations): invite_people returns invite_url; cast_people demotes a Main correctly and refuses Option in Final; project_status lists slots and live links honestly; permanent SQL errors no longer look retryable; schema errors name the field; adjust_roles always previews removals; export key follows the draft; next_actions use read_operation and reply_to_client; stale prompts and upload-link wording.

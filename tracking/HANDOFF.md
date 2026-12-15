@@ -1,5 +1,9 @@
 # Everyone Presentation Studio - current English-output handoff
 
+## Latest — 2026-12-15 c17 cast search fix, Part A (c17/cast-search-fix, local only)
+
+The Cast Library search now scores names, says how sure it is (matched / check / not_found), folds probable duplicate profiles into one row ("2 profiles"), and the Library page loads about twice as fast, with facet counts about four times as fast. On the 230-name deck: right person first 141/145 (was 136), confident 69 (was 44), confidently wrong 0. Three migrations (m77a pg_trgm, m77, m78) are tested on a local replica only; none is applied live. Details: [handoff](handoffs/2026-12-15-c17-cast-search.md).
+
 ## Latest — 2026-12-08 Package O2 responsive leftovers (wp/o2-responsive-leftovers, local only)
 
 Phone touch targets (44px) and phone sheets through responsive.css; profile column at 1024, Arabic names in Needs you now, overview "Resume casting" on the first screen at 768/1024; presentation-start literal colours 35 → 31 (baseline 33 → 31). Issue log 22 minor → 5 minor (0 blocker, 0 major): left are the on-slide edit hotspots and the tour coach mark. Responsive suite 290 passed; unit 992/992; touched e2e 95 passed / 7 failed, all 7 on the base list. Not pushed, not deployed. Details: [handoff](handoffs/2026-12-08-wp-o2-responsive-leftovers.md).

@@ -680,3 +680,10 @@ Plan: `docs/MCP_SPEED_PLAN.md`. The owner answered the 12 open questions in §9:
 - The timing harness may create a synthetic project on staging, labelled "zz-perf" and archived afterwards.
 - `view_person` starts auto frames only for people in the project who have no frames yet.
 Deploys, live migrations, worker releases and skills republishing still each need the owner's go-ahead at release time.
+
+## 2026-12-15 c17 — Cast search fix (owner decisions)
+- Base c16/library-frames-preview; branch c17/cast-search-fix. Extension: pg_trgm only (no unaccent); the search must work without it.
+- Test database: local Docker replica with a name-only snapshot of the live cast (kept in .local/, deleted at the end).
+- Confidence rule: keep 0 confident-wrong; gate = 0 wrong and ≥ 95% right group first. The confident share (47.6%) is reported against the old 30%, not held to 70%.
+- Duplicate groups: same folded name + same gender + overlapping age band, or same supplied casting ID; "Different person" profiles never group. possible_duplicate and the duplicate list use the same rule (more profiles flagged: 470 vs 332 on the snapshot, mostly spelling variants).
+- Facet counts are made fast by counting in one pass (same results), not by a cache: a cache needs pg_cron or a write from a read call and can go stale.
