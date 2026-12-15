@@ -6,6 +6,7 @@ import type { Candidate, WorkspaceCandidate } from '../../../packages/domain/src
 import type { Role, Slot } from '../../../packages/domain/src/specs-types.ts';
 import type { Assignment, CastingOutput, MainUndo, SetSlotMainResult } from '../../../packages/domain/src/casting-types.ts';
 import { api, ApiError, errorMessage, mutation, type Actor, type Envelope, type Workspace } from './api';
+import { readCandidates } from './candidate-batch';
 import { ErrorNotice, Loading } from './Feedback';
 import { CandidateFrameImage } from './CandidateFrameImage';
 import { CandidatePortrait } from './CandidatePortrait';
@@ -109,12 +110,13 @@ function CastingBoardScope({ workspaceId, projectId, actor, initialOutput = 'sel
         && Object.entries(item.revisions).every(([id, revision]) => assignments.some(row => row.id === id && row.row_version === revision)))));
       if (canReadLibrary) {
         const ids = [...new Set(pool.map(item => item.candidate_id))]; let unavailable = false; setProfilesPending(true);
-        for (let index = 0; index < ids.length && current() && !deadline.aborted; index += 8) {
-          const batch = ids.slice(index, index + 8); const values = await Promise.allSettled(batch.map(id => api<Candidate>(`/api/v1/candidates/${encode(id)}`, { signal })));
+        // c17 (C1): up to 100 people per call (was one request per person, eight at a time).
+        if (ids.length && current() && !deadline.aborted) {
+          const read = await readCandidates(ids, { signal, fresh: true }).catch(() => null);
           if (!current()) return;
-          const found: Record<string, Candidate> = {};
-          values.forEach((result, position) => { if (result.status === 'fulfilled' && result.value.data.id === batch[position]) found[batch[position]] = result.value.data; else unavailable = true; });
-          setProfiles(old => { const next = { ...old }; for (const id of batch) delete next[id]; return { ...next, ...found }; });
+          if (!read || read.missing.length) unavailable = true;
+          const found: Record<string, Candidate> = read?.found ?? {};
+          setProfiles(old => { const next = { ...old }; for (const id of ids) delete next[id]; return { ...next, ...found }; });
         }
         if (current()) { setProfileWarning(unavailable || deadline.aborted); setProfilesPending(false); }
       }

@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import type { Candidate } from '@eps/domain';
-import { api } from '../../api';
+import { loadCandidate } from '../../candidate-batch';
 import { useSheets } from './WorkspaceSheets';
 import { labelSheet } from './sheet-store';
 
@@ -11,8 +10,9 @@ export function ProfileLabel({ candidateId, entryKey }: { candidateId: string; e
   const sheets = useSheets();
   useEffect(() => {
     const controller = new AbortController();
-    api<Candidate>(`/api/v1/candidates/${encodeURIComponent(candidateId)}`, { signal: controller.signal })
-      .then(result => { const name = result.data?.facts?.name; if (name) sheets?.store.set(state => labelSheet(state, entryKey, name)); }).catch(() => undefined);
+    // c17 (C1): panels restored together read their names in one call.
+    loadCandidate(candidateId, { signal: controller.signal })
+      .then(result => { const name = result?.facts?.name; if (name) sheets?.store.set(state => labelSheet(state, entryKey, name)); }).catch(() => undefined);
     return () => controller.abort();
   }, [candidateId, entryKey, sheets]);
   return null;

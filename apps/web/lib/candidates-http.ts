@@ -8,7 +8,7 @@ import type { FrameExtractionInput,CandidateSupportArchive } from '@eps/domain';
 
 export type CandidatesOperations = Awaited<ReturnType<typeof getCandidatesService>>;
 export function isCandidatesRoute(s: string[]) {
-  return s[0] === 'candidates' || s[0] === 'candidate-media' && s.length === 3 && s[2] === 'frames'
+  return s[0] === 'candidates' || s[0] === 'candidate-media' && s.length === 3 && s[2] === 'frames' || s[0] === 'candidate-media' && s.length === 1
     || s[0] === 'workspace-candidates' || s[0] === 'workspaces' && s.length === 3 && ['candidates', 'candidate-uploads', 'media-repairs', 'role-fits'].includes(s[2])
     || s[0] === 'cast-filter-options' && s.length === 1
     || s[0] === 'roles' && s.length === 3 && s[2] === 'candidate-filters'
@@ -55,6 +55,15 @@ export async function handleCandidatesRequest(request: Request, s: string[], act
     return batch(await readJson(request, 256 * 1024));
   }
   if (s[0] === 'candidates' && s.length === 1 && method === 'GET' && url.searchParams.has('names')) return batch(batchQuery(url));
+  // c17 (m80): many profiles, or their videos, in one call (?ids= / ?candidate_ids=, up to 100, comma-separated).
+  if (s[0] === 'candidates' && s.length === 1 && method === 'GET' && url.searchParams.has('ids')) {
+    const result = await service.getCandidates(actor, idList(url, 'ids'));
+    return Response.json({ request_id: context.requestId, data: result.data, page: { next_cursor: null }, missing: result.missing }, { headers: NO_STORE });
+  }
+  if (s[0] === 'candidate-media' && s.length === 1 && method === 'GET') {
+    const result = await service.getCandidatesMedia(actor, idList(url, 'candidate_ids'));
+    return Response.json({ request_id: context.requestId, ...result }, { headers: NO_STORE });
+  }
   if (s[0] === 'candidates' && s.length === 1 && method === 'GET') return paged(await service.searchCandidates(actor, search(url, true)));
   // m38: how up to 100 people fit every open role of a project (?candidate_ids=a,b,…).
   if (s[0] === 'workspaces' && s[2] === 'role-fits' && method === 'GET') {
@@ -75,7 +84,7 @@ export async function handleCandidatesRequest(request: Request, s: string[], act
   if (s[0] === 'workspaces' && s[2] === 'media-repairs' && method === 'POST') return json(await service.applyMediaRepairs(actor, s[1], await body<MediaRepairApply>('MediaRepairApply'), context), context.requestId);
   if (s[0] === 'candidates' && s.length === 3 && s[2] === 'photos' && method === 'GET') return paged(await service.listCandidatePhotos(actor, s[1]));
   // Archive photos never change once stored, so a viewer's browser may keep them for a day.
-  if (s[0] === 'candidate-photos' && method === 'GET') { const photo = await service.getCandidatePhotoContent(actor, s[1]); return new Response(new Uint8Array(photo.bytes), { headers: { 'Cache-Control': 'private, max-age=86400', 'Content-Type': photo.mimeType, 'X-Content-Type-Options': 'nosniff' } }); }
+  if (s[0] === 'candidate-photos' && method === 'GET') { const photo = await service.getCandidatePhotoContent(actor, s[1]); return new Response(new Uint8Array(photo.bytes), { headers: { 'Cache-Control': 'private, max-age=31536000, immutable', 'Content-Type': photo.mimeType, 'X-Content-Type-Options': 'nosniff' } }); }
   if (s[0] === 'roles' && method === 'GET') return json(await service.suggestCandidateFilters(actor, s[1]), context.requestId);
   if (s[0] === 'candidate-support' && method === 'POST') return json(await service.archiveCandidateSupport(actor,s[1],await body<CandidateSupportArchive>('CandidateSupportArchive'),context),context.requestId);
   // Package J: start (or read) the background auto-frames run for each of this person's tapes. Idempotent, no body.
@@ -112,4 +121,13 @@ function batchQuery(url: URL): Record<string, unknown> {
   const most = url.searchParams.get('max_options');
   if (most) { if (!/^[0-9]{1,2}$/u.test(most)) invalid(); raw.max_options = Number(most); }
   return raw;
+}
+
+/** c17 (m80): ?key=a,b,c (1-100 ids) and nothing else. */
+function idList(url: URL, key: string): string[] {
+  const keys = [...url.searchParams.keys()];
+  if (keys.length !== 1 || keys[0] !== key) invalid();
+  const ids = (url.searchParams.get(key) ?? '').split(',').map(item => item.trim()).filter(Boolean);
+  if (ids.length < 1 || ids.length > 100 || ids.some(item => item.length > 64)) invalid(key, 'give 1 to 100 comma-separated profile ids.');
+  return ids;
 }

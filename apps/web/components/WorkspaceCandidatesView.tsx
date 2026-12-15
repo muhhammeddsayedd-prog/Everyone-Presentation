@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Candidate, CandidateMedia, CandidateUploadRow, MediaRepairResult, MediaRepairSuggestion, MediaSelectionState, PortraitCrop, PortraitSource, WorkspaceCandidate, WorkspaceCandidateAdded } from '@eps/domain';
 import { api, errorMessage, mutation, type Actor } from './api';
+import { loadCandidate } from './candidate-batch';
 import { ErrorNotice, Loading } from './Feedback';
 import { CastLibraryView } from './CastLibraryView';
 import { CandidateProcessingIssues } from './CandidateProcessingIssues';
@@ -162,7 +163,7 @@ function MediaRepairPanel({workspaceId,revision,onApplied}:{workspaceId:string;r
   const fixable=rows.filter(row=>row.reason==='default_available');const empty=rows.length-fixable.length;
   const requested=useRef(new Set<string>());
   useEffect(()=>{const missing=rows.filter(row=>row.reason==='default_available').slice(0,50).filter(row=>!requested.current.has(row.candidate_id));if(!missing.length)return;for(const row of missing)requested.current.add(row.candidate_id);
-    Promise.all(missing.map(row=>api<Candidate>(`/api/v1/candidates/${encodeURIComponent(row.candidate_id)}`).then(result=>[row.candidate_id,result.data.facts.name??'Name not provided'] as const).catch(()=>[row.candidate_id,'Name unavailable'] as const)))
+    Promise.all(missing.map(row=>loadCandidate(row.candidate_id).then(result=>[row.candidate_id,result.facts.name??'Name not provided'] as const).catch(()=>[row.candidate_id,'Name unavailable'] as const)))
       .then(entries=>setNames(value=>({...value,...Object.fromEntries(entries)})));},[rows]);
   if(!fixable.length&&!notice)return null;
   const selected=fixable.filter(row=>chosen.has(row.workspace_candidate_id));

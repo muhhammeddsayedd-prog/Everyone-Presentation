@@ -170,11 +170,43 @@ for route in ('/candidates', '/workspaces/{workspace_id}/people'):
     for parameter in (NAMES_PARAM, MAX_PARAM):
         if parameter['name'] not in names:
             operation['parameters'].append(plain(parameter))
+# C1 (m80): many profiles (GET /candidates?ids=) and their videos (GET /candidate-media?candidate_ids=) in one call.
+IDS_PARAM = {'name': 'ids', 'in': 'query', 'required': False,
+             'description': 'c17 (m80): up to 100 comma-separated profile ids, alone (no other parameter). Answers their Library rows in '
+                            'the order given; ids that do not exist are listed in missing. Archived and merged profiles are included.',
+             'schema': {'type': 'string', 'maxLength': 4000}}
+candidates_get = api['paths']['/candidates']['get']
+if 'ids' not in [parameter.get('name') for parameter in candidates_get['parameters']]:
+    candidates_get['parameters'].append(plain(IDS_PARAM))
 list_ok = api['paths']['/candidates']['get']['responses']['200']['content']['application/json']
 if 'anyOf' not in list_ok['schema']:
     list_ok['schema'] = {'anyOf': [list_ok['schema'], R('CandidateBatchResponse')],
                          'description': 'The library page; with names, one block per name (CandidateBatchResponse).'}
 list_ok['schema'] = plain(list_ok['schema'])
+list_ok['schema']['anyOf'][0]['properties']['missing'] = plain({'type': 'array', 'items': R('Id'),
+    'description': 'c17 (m80), with ids: the ids that do not exist.'})
+list_ok['schema'] = plain(list_ok['schema'])
+schemas['CandidateMediaBatch'] = plain({
+    'type': 'object', 'additionalProperties': False, 'required': ['candidate_id', 'media'],
+    'description': 'c17 (m80): one profile\'s videos, exactly as GET /candidates/{candidate_id}/media lists them.',
+    'properties': {'candidate_id': R('Id'), 'media': {'type': 'array', 'items': R('CandidateMedia')}}})
+api['paths']['/candidate-media'] = plain({'get': {
+    'operationId': 'list_candidates_media',
+    'summary': 'The videos of up to 100 profiles in one call',
+    'description': 'c17 (m80). The project pages read the people on a draft this way instead of one request per person. '
+                   'Same access as get_candidate_media (cast.read).',
+    'x-mcp-exposed': False, 'x-capability': 'cast.read',
+    'parameters': [{'name': 'candidate_ids', 'in': 'query', 'required': True,
+                    'description': 'Up to 100 comma-separated profile ids, alone (no other parameter).', 'schema': {'type': 'string', 'maxLength': 4000}}],
+    'responses': {
+        '200': {'description': 'Successful operation', 'content': {'application/json': {'schema': {
+            'type': 'object', 'additionalProperties': False, 'required': ['request_id', 'data', 'missing'],
+            'properties': {'request_id': {'type': 'string'}, 'data': {'type': 'array', 'items': R('CandidateMediaBatch')},
+                           'missing': {'type': 'array', 'items': R('Id'), 'description': 'The ids that do not exist.'}}}}}},
+        '400': ERR('Malformed input'), '401': ERR('Authentication missing or invalid'), '403': ERR('Required capability or scope absent'),
+        '429': ERR('Rate limit; inspect Retry-After'), '503': ERR('Central data operation unavailable'),
+    },
+}})
 write_source(path, yaml.safe_dump(api, sort_keys=False, allow_unicode=True, width=140))
 
 # MCP catalog ---------------------------------------------------------------------------------------------------------
@@ -234,6 +266,10 @@ for tool in catalog['tools']:
         properties = tool['inputSchema']['properties']
         properties['names'] = plain(NAMES_INPUT)
         properties['max_options'] = plain(MAX_INPUT)
+        if tool['name'] == 'search_candidates':
+            properties['ids'] = plain({'type': 'array', 'minItems': 1, 'maxItems': 100, 'items': {'$ref': '#/$defs/Id'},
+                                       'description': 'c17 (m80): read up to 100 known profiles in one call (alone, no other input). '
+                                                      'Ids that do not exist come back in missing.'})
         if NAMES_NOTE not in tool['description']:
             tool['description'] = tool['description'].rstrip() + NAMES_NOTE
     if tool['name'] == 'search_candidates':
@@ -243,6 +279,9 @@ for tool in catalog['tools']:
         if side in tool:
             close_defs(tool[side])
 excluded = catalog['excluded_operations']
+if not any(row['operation_id'] == 'list_candidates_media' for row in excluded):
+    excluded.append({'operation_id': 'list_candidates_media',
+                     'reason': 'UI batch companion of get_candidate_media for project pages (c17 C1); Claude reads videos with view_person.'})
 if not any(row['operation_id'] == 'search_candidates_batch' for row in excluded):
     excluded.append({'operation_id': 'search_candidates_batch',
                      'reason': 'HTTP companion of search_candidates / find_people names (no new MCP tool, owner decision c17).'})
@@ -256,6 +295,13 @@ parity['excluded_operations']['search_candidates_batch'] = {
     'implementation': 'reached_through_search_candidates_and_find_people_names',
     'reason': 'c17: the list-of-names HTTP route (POST, JSON body for up to 100 names). MCP callers pass names to search_candidates '
               'or find_people, which call the same shared searchCandidatesBatch; no new MCP tool by owner decision.',
+    'introduced_m07': False,
+    'sources': ['apps/web/lib/candidates-http.ts', 'packages/central/src/candidates.ts'],
+}
+parity['excluded_operations']['list_candidates_media'] = {
+    'implementation': 'ui_batch_read_companion',
+    'reason': 'c17 C1: project pages read the videos of up to 100 people in one call instead of one request per person. Same '
+              'shared central read as get_candidate_media (cast.read); Claude reads a person\'s videos with view_person.',
     'introduced_m07': False,
     'sources': ['apps/web/lib/candidates-http.ts', 'packages/central/src/candidates.ts'],
 }

@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Candidate, CandidateUploadRow } from '@eps/domain';
+import type { CandidateUploadRow } from '@eps/domain';
 import { api, errorMessage } from './api';
+import { loadCandidate } from './candidate-batch';
 import { Icon } from './Icon';
 import { m as motion } from 'motion/react';
 import { RevealList } from './motion/Reveal';
@@ -57,7 +58,7 @@ export function CandidateUploadStatus({ workspaceId, refreshToken, canRetry, pre
     const wanted = rows.filter(row => row.state === 'ready' && row.candidate_id && (row.candidate_outcome === 'tape_added' || row.candidate_outcome === 'tape_rescanned') && !namesAsked.current.has(row.candidate_id));
     for (const row of wanted) {
       const id = row.candidate_id!; namesAsked.current.add(id);
-      api<Candidate>(`/api/v1/candidates/${encodeURIComponent(id)}`).then(result => setNames(current => ({ ...current, [id]: result.data.facts?.name ?? null }))).catch(() => undefined);
+      loadCandidate(id).then(result => setNames(current => ({ ...current, [id]: result.facts?.name ?? null }))).catch(() => undefined);
     }
   }, [rows]);
   const publish = useCallback((next: CandidateUploadRow[]) => {

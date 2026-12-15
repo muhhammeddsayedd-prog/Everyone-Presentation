@@ -5,6 +5,7 @@ import type { Candidate, WorkspaceCandidate } from '../../../../packages/domain/
 import type { Role } from '../../../../packages/domain/src/specs-types';
 import { hasRoleCastFilters, roleFitReason, type RoleFit } from '../../../../packages/domain/src/role-cast-filters';
 import { api } from '../api';
+import { readCandidates } from '../candidate-batch';
 
 /** How people fit the roles of a project, from the server's single matching rule (m38 eps.role_cast_fit): structured
  * role requirements only; a person whose profile does not give a filtered fact does not fit. Read in batches of 100
@@ -57,11 +58,8 @@ export function usePoolProfiles(pool: readonly WorkspaceCandidate[], known: Reco
   const missing = useMemo(() => pool.filter(item => !merged[item.candidate_id]).map(item => item.candidate_id), [pool, merged]);
   useEffect(() => {
     if (!missing.length) return; let live = true;
-    void (async () => { for (let n = 0; n < missing.length && live; n += 8) {
-      const batch = missing.slice(n, n + 8); const found = await Promise.allSettled(batch.map(id => api<Candidate>(`/api/v1/candidates/${encodeURIComponent(id)}`)));
-      if (!live) return; const add: Record<string, Candidate> = {}; found.forEach((result, at) => { if (result.status === 'fulfilled') add[batch[at]] = result.value.data; });
-      setProfiles(current => ({ ...current, ...add }));
-    } })();
+    // c17 (C1): up to 100 people per call.
+    void readCandidates(missing).then(read => { if (live) setProfiles(current => ({ ...current, ...read.found })); }).catch(() => undefined);
     return () => { live = false; };
   }, [missing]);
   return merged;

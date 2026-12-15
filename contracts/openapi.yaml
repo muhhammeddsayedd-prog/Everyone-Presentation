@@ -1863,6 +1863,11 @@ paths:
                         $ref: '#/components/schemas/Warning'
                     role_filter:
                       $ref: '#/components/schemas/RoleFilterSummary'
+                    missing:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/Id'
+                      description: 'c17 (m80), with ids: the ids that do not exist.'
                   required:
                   - request_id
                   - data
@@ -2036,6 +2041,14 @@ paths:
           type: integer
           minimum: 1
           maximum: 3
+      - name: ids
+        in: query
+        required: false
+        description: 'c17 (m80): up to 100 comma-separated profile ids, alone (no other parameter). Answers their Library rows in the order given;
+          ids that do not exist are listed in missing. Archived and merged profiles are included.'
+        schema:
+          type: string
+          maxLength: 4000
       description: 'Newest added to the app first (creation time, then id). The cursor is opaque and versioned; a cursor from an older list or
         other filters fails with INVALID_CURSOR. With workspace_id (a project you can read) each row reports your project membership.
 
@@ -21917,6 +21930,76 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /candidate-media:
+    get:
+      operationId: list_candidates_media
+      summary: The videos of up to 100 profiles in one call
+      description: c17 (m80). The project pages read the people on a draft this way instead of one request per person. Same access as get_candidate_media
+        (cast.read).
+      x-mcp-exposed: false
+      x-capability: cast.read
+      parameters:
+      - name: candidate_ids
+        in: query
+        required: true
+        description: Up to 100 comma-separated profile ids, alone (no other parameter).
+        schema:
+          type: string
+          maxLength: 4000
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - request_id
+                - data
+                - missing
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CandidateMediaBatch'
+                  missing:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Id'
+                    description: The ids that do not exist.
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Central data operation unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     InternalBearer:
@@ -34461,4 +34544,18 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CandidateBatchResult'
+    CandidateMediaBatch:
+      type: object
+      additionalProperties: false
+      required:
+      - candidate_id
+      - media
+      description: 'c17 (m80): one profile''s videos, exactly as GET /candidates/{candidate_id}/media lists them.'
+      properties:
+        candidate_id:
+          $ref: '#/components/schemas/Id'
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateMedia'
 x-contract-status: implementation specification; verify with generated routes and contract tests

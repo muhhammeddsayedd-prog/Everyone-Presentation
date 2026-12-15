@@ -42,6 +42,8 @@ export const REQUIRED_MIGRATIONS = [
   '20261215120000',
   // c17: m79 a list of names in one call (eps_search_candidates_batch).
   '20261215130000',
+  // c17: m80 many profiles and their videos in one call (eps_get_candidates, eps_get_candidates_media).
+  '20261215140000',
 ] as const;
 
 export interface ServerInfo {

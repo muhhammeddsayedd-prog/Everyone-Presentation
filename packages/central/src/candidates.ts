@@ -227,6 +227,15 @@ function batchResult(value: unknown, input: CandidateBatchSearch): { data: Candi
       options, excluded: (block.excluded as unknown[]).map(option => batchOption(option, true)), hints_ignored: block.hints_ignored as CandidateBatchResult['hints_ignored'] };
   }) };
 }
+/** c17 (m80): a list of 1-100 profile ids (repeats read once). */
+function batchIds(ids: unknown): string[] {
+  if (!Array.isArray(ids) || ids.length < 1 || ids.length > 100 || !ids.every(isId)) invalid();
+  return [...new Set(ids as string[])];
+}
+/** Every id asked for comes back once, as a row or as missing, and nothing else does. */
+function batchCovers(asked: string[], answered: string[]) {
+  if (answered.length !== asked.length || new Set(answered).size !== answered.length || answered.some(id => !asked.includes(id))) failed();
+}
 function versionInput(value: unknown): CandidateVersionInput {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !['row_version','reason'].includes(key)) || !isVersion((value as Record<string, unknown>).row_version)) invalid();
   const input=value as CandidateVersionInput;
@@ -299,6 +308,35 @@ export async function createCentralCandidates(client: SupabaseClient) {
       if (input.role_id) settings.role_id = input.role_id;
       if (input.max_options) settings.max_options = input.max_options;
       return rpc(actor, 'eps_search_candidates_batch', { p_names: input.names, p_options: settings }, value => batchResult(value, input));
+    },
+    /** c17 (m80): up to 100 profiles in one call (Library rows, in the order given); ids that do not exist come back in missing. */
+    async getCandidates(actor: Actor, ids: string[]): Promise<{ data: LibraryCandidate[]; missing: string[] }> {
+      const list = batchIds(ids);
+      return rpc(actor, 'eps_get_candidates', { p_ids: list }, value => {
+        const body = exact(value, ['data', 'missing']);
+        if (!Array.isArray(body.data) || !Array.isArray(body.missing) || !body.missing.every(isId)) failed();
+        const data = (body.data as unknown[]).map(libraryDto); const missing = [...body.missing as string[]];
+        batchCovers(list, [...data.map(row => row.id), ...missing]);
+        return { data, missing };
+      });
+    },
+    /** c17 (m80): the videos of up to 100 profiles in one call, each list exactly as getCandidateMedia lists it. */
+    async getCandidatesMedia(actor: Actor, ids: string[]): Promise<{ data: { candidate_id: string; media: CandidateMedia[] }[]; missing: string[] }> {
+      const list = batchIds(ids);
+      return rpc(actor, 'eps_get_candidates_media', { p_ids: list }, value => {
+        const body = exact(value, ['data', 'missing']);
+        if (!Array.isArray(body.data) || !Array.isArray(body.missing) || !body.missing.every(isId)) failed();
+        const data = (body.data as unknown[]).map(item => {
+          const row = exact(item, ['candidate_id', 'media']);
+          if (!isId(row.candidate_id) || !Array.isArray(row.media)) failed();
+          const media = (row.media as unknown[]).map(mediaDto);
+          if (media.some(entry => entry.candidate_id !== row.candidate_id)) failed();
+          return { candidate_id: row.candidate_id as string, media };
+        });
+        const missing = [...body.missing as string[]];
+        batchCovers(list, [...data.map(row => row.candidate_id), ...missing]);
+        return { data, missing };
+      });
     },
     /** m38: how up to 100 people fit every open role of a project. */
     async candidateRoleFits(actor: Actor, workspaceId: string, candidateIds: string[]): Promise<CandidateRoleFits[]> {

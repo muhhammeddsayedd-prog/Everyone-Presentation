@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api';
-import { readCandidateMedia } from './candidate-pages';
+import { loadCandidateMedia } from './candidate-batch';
+import type { CandidateMedia } from '@eps/domain';
 import { mainFrameOf } from '../../../packages/domain/src/main-frame';
 
 interface CandidatePhoto { id: string; cover: boolean; asset_id: string; thumb_asset_id: string }
@@ -29,9 +30,9 @@ export function CandidatePortrait({ candidateId, name, size = 'thumb', hint }: {
     const node = ref.current; if (!node || hinted !== undefined) return;
     const controller = new AbortController();
     async function read() {
-      let media: Awaited<ReturnType<typeof readCandidateMedia>> | null = null;
+      let media: { data: CandidateMedia[] } | null = null;
       try {
-        media = await readCandidateMedia(candidateId, { signal: controller.signal });
+        media = { data: await loadCandidateMedia(candidateId, { signal: controller.signal }) }; // c17 (C1): cards read together
         const zero = mainFrameOf(media.data);
         if (zero) { setSource(`/api/v1/media/${encodeURIComponent(zero)}/content`); return; }
       } catch { if (controller.signal.aborted) return; /* no tape read path or no access: try the archive photo */ }
@@ -41,7 +42,7 @@ export function CandidatePortrait({ candidateId, name, size = 'thumb', hint }: {
         if (photo) { setSource(`/api/v1/candidate-photos/${encodeURIComponent(size === 'large' ? photo.asset_id : photo.thumb_asset_id)}/content`); return; }
       } catch { if (controller.signal.aborted) return; /* no photo read path or no access: try a video frame */ }
       try {
-        const result = media ?? await readCandidateMedia(candidateId, { signal: controller.signal });
+        const result = media ?? { data: await loadCandidateMedia(candidateId, { signal: controller.signal }) };
         const frame = result.data.map(media => media.selected_frame_asset_ids[0] ?? media.available_frames[0]?.asset_id).find(Boolean);
         if (frame) setSource(`/api/v1/media/${encodeURIComponent(frame)}/content`);
       } catch { /* the initial stays */ }

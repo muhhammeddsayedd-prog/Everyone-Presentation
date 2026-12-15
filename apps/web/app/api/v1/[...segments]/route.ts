@@ -66,10 +66,11 @@ const apiRateLimit = createRateLimiter({ perMinute: 1200, label: 'Studio API' })
 type Context = { params: Promise<{ segments: string[] }> };
 
 /** Frame and logo images are immutable per asset id (a new picture is a new asset), so the signed-in browser may keep
- * them for an hour instead of re-reading each one through Auth, two RPCs and Storage on every screen. `private` keeps
+ * them (c17 C4: for a year, immutable) instead of re-reading each one through Auth, two RPCs and Storage on every screen. `private` keeps
  * them out of shared caches; every other media type (documents, transcripts) stays no-store. Same policy as
- * /candidate-photos/:id/content, with a shorter lifetime. */
-const MEDIA_IMAGE_CACHE = { 'Cache-Control': 'private, max-age=3600', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff' };
+ * /candidate-photos/:id/content. */
+// c17 (C4): an asset id always names the same bytes (sha256-checked), so the browser keeps the picture for a year.
+const MEDIA_IMAGE_CACHE = { 'Cache-Control': 'private, max-age=31536000, immutable', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff' };
 function mediaContentHeaders(mimeType: string) { return /^image\/(?:jpeg|png|webp)$/u.test(mimeType) ? MEDIA_IMAGE_CACHE : NO_STORE; }
 
 function foundationListQuery(url: URL): ListOptions {

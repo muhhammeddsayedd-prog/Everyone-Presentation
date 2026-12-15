@@ -8,7 +8,7 @@ import type { PresentationSeries } from '../../../../packages/domain/src/review-
 import type { CopyList, PresentationCopy } from '../../../../packages/domain/src/copies-types';
 import type { Role, Slot } from '../../../../packages/domain/src/specs-types';
 import { api, ApiError, errorMessage, type Envelope, type Workspace } from '../api';
-import { readCandidateMedia } from '../candidate-pages';
+import { readCandidates, readCandidatesMedia } from '../candidate-batch';
 import { toPresentationScenes, type DraftFocus, type DraftOverlay, type DraftSource, type ListedScene } from './draft-review';
 
 /** One selection shared by the panel and the stage. `from` says who chose it, so each side only follows the other. */
@@ -66,15 +66,6 @@ async function readCopies(base: string, signal: AbortSignal): Promise<Presentati
     return undefined;
   }
 }
-async function batched<T>(ids: string[], size: number, read: (id: string) => Promise<T>) {
-  const found: Record<string, T> = {}; let missing = 0;
-  for (let index = 0; index < ids.length; index += size) {
-    const batch = ids.slice(index, index + size); const values = await Promise.allSettled(batch.map(read));
-    values.forEach((value, n) => { if (value.status === 'fulfilled') found[batch[n]] = value.value; else missing++; });
-  }
-  return { found, missing };
-}
-
 interface Props {
   enabled: boolean; workspaceId: string; projectId: string; canReadProfiles: boolean;
   project: { name: string; client_name: string | null }; workspace: Workspace; children: ReactNode;
@@ -147,8 +138,9 @@ export function WorkspaceDraftProvider({ enabled, workspaceId, projectId, canRea
       const mediaIds = [...new Set(people.filter(row => row.selected_candidate_media_id).map(row => row.candidate_id))].filter(id => full || !media.current.has(id));
       // Profiles and introductions are independent: read both sets together (each still eight at a time).
       const [profileResult, mediaResult] = await Promise.all([
-        canReadProfiles && profileIds.length ? batched(profileIds, 8, async id => { const value = (await api<Candidate>(`/api/v1/candidates/${encode(id)}`, { signal })).data; if (value.id !== id) throw new Error('mismatch'); return value; }) : null,
-        mediaIds.length ? batched(mediaIds, 8, async id => (await readCandidateMedia(id, { signal })).data) : null]);
+        // c17 (C1): up to 100 people per call (was one request per person, eight at a time).
+        canReadProfiles && profileIds.length ? readCandidates(profileIds, { signal, fresh: full }).then(read => ({ found: read.found, missing: read.missing.length })) : null,
+        mediaIds.length ? readCandidatesMedia(mediaIds, { signal, fresh: full }).then(read => ({ found: read.found, missing: read.missing.length })) : null]);
       let missing = 0;
       if (profileResult) { for (const [id, value] of Object.entries(profileResult.found)) profiles.current.set(id, value); missing += profileResult.missing; }
       if (mediaResult) { for (const [id, value] of Object.entries(mediaResult.found)) media.current.set(id, value); missing += mediaResult.missing; }

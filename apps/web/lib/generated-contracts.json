@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "69666c0a0f8ec5d9d4f00ef37f076dd06903ab6983440cb8fb93ddfcf1c0bd3e",
+  "x-source-sha256": "fde16e2d8e864490368d306cef5db2c47c8624f4ae3ef4f5de11c29881217201",
   "$defs": {
     "Id": {
       "type": "string",
@@ -18970,6 +18970,26 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/CandidateBatchResult"
+          }
+        }
+      }
+    },
+    "CandidateMediaBatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidate_id",
+        "media"
+      ],
+      "description": "c17 (m80): one profile's videos, exactly as GET /candidates/{candidate_id}/media lists them.",
+      "properties": {
+        "candidate_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "media": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CandidateMedia"
           }
         }
       }

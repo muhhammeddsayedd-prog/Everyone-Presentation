@@ -18,6 +18,9 @@ const SHARED_READ = /^\/api\/v1\/candidates\/[0-9a-f-]{36}(?:\/(?:media|photos)(
 const SHARED_READ_MS = 2000;
 type Read = { status: number; ok: boolean; body: unknown };
 const sharedReads = new Map<string, { settledAt: number | null; read: Promise<Read> }>();
+/** c17: other read caches (candidate-batch) register here; every change sent through `api` clears them too. */
+export const writeListeners = new Set<() => void>();
+const clearReads = () => { sharedReads.clear(); for (const listener of writeListeners) listener(); };
 
 function waitFor<T>(promise: Promise<T>, signal?: AbortSignal | null): Promise<T> {
   if (!signal) return promise;
@@ -44,7 +47,7 @@ function sharedRead(path: string, init: RequestInit): Promise<Read> {
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<Envelope<T>> {
   const reading = (init.method ?? 'GET').toUpperCase() === 'GET' && init.body == null;
-  if (!reading) sharedReads.clear();
+  if (!reading) clearReads();
   let result: { error?: { code?: string; message?: string }; request_id?: string }; let status: number; let ok: boolean;
   if (reading && SHARED_READ.test(path)) {
     const read = await sharedRead(path, init); status = read.status; ok = read.ok; result = structuredClone(read.body) as typeof result;
@@ -52,7 +55,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<Enve
     try {
       const response = await fetch(path, { ...init, cache: 'no-store', headers: { ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers } });
       status = response.status; ok = response.ok; result = await response.json();
-    } finally { if (!reading) sharedReads.clear(); }
+    } finally { if (!reading) clearReads(); }
   }
   if (!ok) throw new ApiError(status, result.error?.code ?? 'request_failed', result.error?.message ?? 'The request could not be completed. Please try again.', result.request_id);
   return result as Envelope<T>;

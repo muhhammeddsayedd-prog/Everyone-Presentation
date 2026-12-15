@@ -7272,6 +7272,15 @@
             "minimum": 1,
             "maximum": 3,
             "description": "With names: people per name (default 3)."
+          },
+          "ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/$defs/Id"
+            },
+            "description": "c17 (m80): read up to 100 known profiles in one call (alone, no other input). Ids that do not exist come back in missing."
           }
         },
         "required": [],
@@ -7374,6 +7383,13 @@
               },
               "role_filter": {
                 "$ref": "#/$defs/RoleFilterSummary"
+              },
+              "missing": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Id"
+                },
+                "description": "c17 (m80), with ids: the ids that do not exist."
               }
             },
             "required": [
@@ -58620,6 +58636,10 @@
     {
       "operation_id": "search_candidates_batch",
       "reason": "HTTP companion of search_candidates / find_people names (no new MCP tool, owner decision c17)."
+    },
+    {
+      "operation_id": "list_candidates_media",
+      "reason": "UI batch companion of get_candidate_media for project pages (c17 C1); Claude reads videos with view_person."
     }
   ]
 }

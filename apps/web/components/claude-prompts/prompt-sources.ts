@@ -1,6 +1,7 @@
 'use client';
 
 import { api, type Project } from '../api';
+import { loadCandidate } from '../candidate-batch';
 
 /* Where the smart blanks get their choices (cycle 13). Every read is one the user can already make in the Studio, with
  * their own permissions; nothing new is exposed. Reads start only when the popup needs them and are cached for the
@@ -51,13 +52,13 @@ export function listRoles(workspaceId: string): Promise<RoleChoice[]> {
 type PoolRow = { id: string; candidate_id: string };
 type AssignmentRow = { slot_id: string; workspace_candidate_id: string; position: string; archived: boolean };
 type SlotRow = { id: string; archived: boolean };
-type CandidateRow = { id: string; facts: { name: string | null } };
 const PEOPLE_LIMIT = 60;
 function readPool(workspaceId: string) { return cached(`pool:${workspaceId}`, () => pages<PoolRow>(`/api/v1/workspaces/${encode(workspaceId)}/candidates`)); }
 function readAssignments(workspaceId: string) { return cached(`assignments:${workspaceId}`, () => pages<AssignmentRow>(`/api/v1/workspaces/${encode(workspaceId)}/assignments?limit=100`)); }
 function readSlots(roleId: string) { return cached(`slots:${roleId}`, () => pages<SlotRow>(`/api/v1/roles/${encode(roleId)}/slots?limit=100`)); }
 function readName(candidateId: string) {
-  return cached(`name:${candidateId}`, async () => (await api<CandidateRow>(`/api/v1/candidates/${encode(candidateId)}`, { signal: AbortSignal.timeout(20000) })).data.facts?.name?.trim() || null);
+  // c17 (C1): names asked for together travel in one call.
+  return cached(`name:${candidateId}`, async () => (await loadCandidate(candidateId, { signal: AbortSignal.timeout(20000) })).facts?.name?.trim() || null);
 }
 /** People in the project, the ones on `roleId` first (with Main / Backup / Option). Names are read 8 at a time, up to 60;
  * a person whose name cannot be read is left out rather than shown nameless. */

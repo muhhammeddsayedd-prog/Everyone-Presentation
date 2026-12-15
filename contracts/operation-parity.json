@@ -1903,6 +1903,15 @@
         "apps/web/lib/candidates-http.ts",
         "packages/central/src/candidates.ts"
       ]
+    },
+    "list_candidates_media": {
+      "implementation": "ui_batch_read_companion",
+      "reason": "c17 C1: project pages read the videos of up to 100 people in one call instead of one request per person. Same shared central read as get_candidate_media (cast.read); Claude reads a person's videos with view_person.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/candidates-http.ts",
+        "packages/central/src/candidates.ts"
+      ]
     }
   },
   "ui_exceptions": [
