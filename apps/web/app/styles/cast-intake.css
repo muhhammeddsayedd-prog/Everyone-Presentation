@@ -36,6 +36,9 @@
   .cast-intake-problems li { display: flex; gap: 6px; align-items: flex-start; }
   .cast-intake-skipped ul { max-height: 240px; overflow: auto; }
   .cast-intake-foot { align-items: center; justify-content: space-between; gap: 10px; }
+  /* The upload button names its counts; on a phone it wraps instead of running off the sheet. */
+  .cast-intake-foot { flex-wrap: wrap; }
+  .cast-intake-foot .button { max-width: 100%; white-space: normal; text-align: start; height: auto; min-height: 44px; }
   @media (width < 600px) {
     .cast-intake-row { grid-template-columns: 44px minmax(0, 1fr); gap: 10px; }
     .cast-intake-cover { width: 44px; height: 56px; }

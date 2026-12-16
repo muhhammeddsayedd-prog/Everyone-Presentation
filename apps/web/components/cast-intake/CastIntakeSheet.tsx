@@ -107,7 +107,8 @@ export function CastIntakeSheet({ actor, workspaceId, storageOrigin, onClose, on
   }, [result]);
   const labelBar = useMemo(() => {
     const seen = new Map<string, { label: IntakeLabel; people: number }>();
-    for (const row of result?.people ?? []) for (const label of row.labels) {
+    // Labels only fill facts of new profiles, so only people who may become new are counted.
+    for (const row of result?.people ?? []) if (row.verdict !== 'known') for (const label of row.labels) {
       const key = labelKey(label); const entry = seen.get(key) ?? { label, people: 0 }; entry.people++; seen.set(key, entry);
     }
     return [...seen.entries()];
@@ -151,7 +152,7 @@ export function CastIntakeSheet({ actor, workspaceId, storageOrigin, onClose, on
           <span className="badge badge-ok">{counts.known} in the library</span>
           <span className="badge">{counts.new} new</span>
           {counts.check > 0 && <span className="badge badge-warn">{counts.check} to check</span>}
-          <span className="badge badge-outline">{counts.already_there} files already there</span>
+          <span className="badge badge-outline">{plural(counts.already_there, 'file')} already there</span>
           {counts.repeats > 0 && <span className="badge badge-outline">{counts.repeats} repeats in the folder</span>}
           {(counts.skipped + tooLong.size) > 0 && <span className="badge badge-outline">{counts.skipped + tooLong.size} skipped</span>}
         </div>
@@ -229,6 +230,7 @@ function SendList({ statuses, started }: { statuses: ItemStatus[]; started: Cast
   const done = statuses.filter(s => s.state === 'done' || s.state === 'already').length;
   return <div className="cast-intake-send stack">
     <progress max={statuses.length || 1} value={done} aria-label="Files sent" />
+    {statuses.length > 0 && <p className="small">{done} of {plural(statuses.length, 'file')} sent</p>}
     {started.length > 0 && <p className="small">{plural(started.filter(r => r.created).length, 'new profile')} made · {plural(started.filter(r => r.project === 'added').length, 'person', 'people')} added to the project{started.some(r => r.project === 'with_tape') ? ` · ${started.filter(r => r.project === 'with_tape').length} join when their tape is processed` : ''}</p>}
     {working.length > 0 && <ul className="small muted">{working.slice(0, 8).map(s => <li key={s.path}>Sending {s.path.split('/').at(-1)}</li>)}</ul>}
     {refused.length > 0 && <ul className="small cast-intake-problems">{refused.map(row => <li key={row.ref}><Icon name="alert" /> {row.ref.split('/').at(-1)}: {row.error?.message ?? 'Not added to the project.'}</li>)}</ul>}
