@@ -64,3 +64,5 @@ Some operations change shared records, reach real people, cost money, or cannot 
 | Scenes | `list_scenes`, `create_scene`, `link_scene_occurrence`… (scenes never add slots or change casting) |
 | Who's on the project | `read_operation list_project_members { project_id }` |
 | What this person may do | `read_operation get_capabilities` |
+| How long the calls on a project took (per tool and per agent: calls, failures by code, p50/p95, total time, first/last call) | `read_operation tool_call_report { workspace_id, from?, to? }` (ISO times; default the last 24 hours, at most 31 days; calls are kept 30 days). Agents are the `X-EPS-Agent` label, or `session-<8 hex>` without one. |
+| When roles, slides or placements were made | `list_roles`, `list_slots` and `list_assignments` rows carry `created_at` (UTC) |

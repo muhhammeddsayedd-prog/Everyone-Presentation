@@ -30,6 +30,8 @@ The skills need the **Everyone Presentation Studio** connector. Setup is in `doc
 
 Claude Code can also send `X-EPS-Toolset: full` to see all 173 tools directly (`docs/HOSTED_MCP_CONNECTION.md`). The skills work with both toolsets.
 
+**Agent label (optional).** A team of agents can name itself per connection with the header `X-EPS-Agent: matcher` (or the call's `_meta` `{"eps/agent": "matcher"}`). The label is lower-cased and kept only if it is 1 to 32 of `a-z 0-9 _ -`; anything else is dropped. Without a label, calls are told apart by their MCP session. Every MCP call is timed (tool, duration, result code, project; never arguments or names, kept 30 days) and `read_operation tool_call_report { workspace_id, from?, to? }` returns calls, failures by code and p50/p95 per tool and per agent.
+
 ## Keep them in sync with the app
 
 The tool and operation names in the skills are checked against the contracts.

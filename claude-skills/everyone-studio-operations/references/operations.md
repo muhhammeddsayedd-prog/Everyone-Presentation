@@ -1,6 +1,6 @@
 # Studio operations (every atomic operation)
 
-Generated from `contracts/mcp-tool-catalog.json` and `contracts/openapi.yaml` by `tools/build_claude_skills_reference.py`. 170 operations. Do not edit by hand.
+Generated from `contracts/mcp-tool-catalog.json` and `contracts/openapi.yaml` by `tools/build_claude_skills_reference.py`. 171 operations. Do not edit by hand.
 
 How to read a row:
 
@@ -66,6 +66,7 @@ How to read a row:
 | `set_assignment_notes_bulk` | run_operation | workspaces.write | — | `workspace_id`, `idempotency_key`, `body.notes` | Presentation and internal notes for up to 200 casting choices of one presentation, in one transaction: all are saved or none is. |
 | `submit_specs` | run_operation | workspaces.write | — | `workspace_id`, `idempotency_key` | Submit initial specs source for extraction |
 | `suggest_media_repairs` | read_operation | workspaces.read AND cast.read | — | `workspace_id` | Suggest presentation media for legacy project rows |
+| `tool_call_report` | read_operation | workspaces.read | — | `workspace_id` | Report MCP call timing per tool and per agent. |
 | `update_audience_preset` | run_operation | settings.manage | — | `preset_id`, `body.row_version` | Update preset for future series; old series scope frozen |
 | `update_settings` | run_operation | settings.manage | — | `idempotency_key`, `body.row_version` | Update allowed app settings (timezone, template for new series, default review audience) without exposing credentials |
 | `update_specs` | run_operation | workspaces.write | — | `workspace_id`, `body.row_version` | Correct instructions and clarification state |

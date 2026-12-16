@@ -6,6 +6,8 @@ claude.ai sees these 26 tools:
 
 Claude Code may also see the full list when the connection sends `X-EPS-Toolset: full`. Any tool can be called by name in either toolset.
 
+An agent can label its calls with the header `X-EPS-Agent: <label>` (1 to 32 of `a-z 0-9 _ -`, e.g. `matcher`, `builder`, `qa`, `lead`). The label only groups timing in `tool_call_report`; it never changes what a call may do.
+
 Every journey result has:
 - `summary`: one or two sentences you can relay;
 - `next_actions`: `[{tool, arguments, why}]`.
