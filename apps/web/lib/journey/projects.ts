@@ -78,7 +78,7 @@ const slotWord = (n: number) => `${n} open slot${n === 1 ? '' : 's'}`;
 /** The answer's fixed part; the rest depends on the view (catalog ProjectStatusResult is open). */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export interface ProjectStatusAnswer { summary: string; view: StatusView; studio_url: string | null; next_actions: NextAction[];
-  roles: any[]; lanes: any[]; active_jobs: any[]; slides?: any[]; jobs?: Record<string, any[]>; [field: string]: any }
+  roles: any[]; lanes: any[]; active_jobs: any[]; slides?: any[]; jobs?: Record<string, any>; [field: string]: any }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 export async function projectStatus(ctx: JourneyContext, input: { project_id: string; roster?: RosterMode; view?: string }): Promise<ProjectStatusAnswer> {
   const roster: RosterMode = input.roster ?? 'ids';
@@ -116,19 +116,59 @@ const workspaceView = (workspace: Workspace) => ({ id: workspace.id, title: work
 const countsOf = (summary: Summary) => ({ people_in_project: summary.project_candidate_count, unreviewed_people: summary.unreviewed_candidate_count, open_slots: summary.open_slot_count,
   roles_with_open_questions: summary.roles_needing_clarification });
 const laneTotals = (summary: Summary) => LANES.map((lane: Lane) => ({ lane: laneId(lane), people: lane === 'final' ? summary.assignment_count.final : summary.assignment_count[lane] }));
-/** Queued and running work only (two reads of one page each); failed jobs are in view full. */
+type JobState = 'queued' | 'retrying' | 'running' | 'stalled' | 'waiting_for_input';
+const JOB_STATES: readonly JobState[] = ['queued', 'retrying', 'running', 'stalled', 'waiting_for_input'];
+interface JobCount { kind: string; state: JobState; count: number }
+interface JobCounts { workspace_id: string; total: number; counts: JobCount[]; examples: Job[] }
+/** Views counts and slides show at most this many jobs (active_jobs); the rest are counted. */
+export const STATUS_JOB_EXAMPLES = 5;
+const LIST_PAGE = 50;
+/** c19 (S3b): views counts and slides: the workspace's queued, running and waiting jobs counted by kind and state, with up
+ * to 5 examples, from one grouped read (m86). Without m86: one page each of queued and running jobs (list_jobs), counted the
+ * same way (complete false when a page was full). Failed jobs are in view full. */
 async function activeWork(ctx: JourneyContext, workspaceId: string, now: number) {
+  const counted = await optional(ctx.call<JobCounts>('get_workspace_job_counts', { workspace_id: workspaceId }).then(result => result.data));
+  if (counted) {
+    const examples = counted.examples;
+    const report = jobReport({ queued: examples.filter(job => job.status === 'queued'), running: examples.filter(job => job.status === 'running'),
+      waiting: examples.filter(job => job.status === 'waiting_for_input'), failed: [] }, now);
+    const order = new Map(examples.map((job, index) => [job.id, index]));
+    return jobCountsReport(counted.counts, true, [...report.active].sort((a, b) => order.get(a.job_id)! - order.get(b.job_id)!));
+  }
   const [queued, running] = await Promise.all([
-    optional(listAll<Job>(ctx.call, 'list_jobs', { workspace_id: workspaceId, status: 'queued' }, 50)),
-    optional(listAll<Job>(ctx.call, 'list_jobs', { workspace_id: workspaceId, status: 'running' }, 50)),
+    optional(listAll<Job>(ctx.call, 'list_jobs', { workspace_id: workspaceId, status: 'queued' }, LIST_PAGE)),
+    optional(listAll<Job>(ctx.call, 'list_jobs', { workspace_id: workspaceId, status: 'running' }, LIST_PAGE)),
   ]);
-  return jobReport({ queued, running, waiting: [], failed: [] }, now);
+  const report = jobReport({ queued, running, waiting: [], failed: [] }, now);
+  const byKind = new Map<string, JobCount>();
+  for (const job of report.active) {
+    const key = `${job.kind}/${job.state}`;
+    const entry = byKind.get(key) ?? { kind: job.kind, state: job.state as JobState, count: 0 };
+    entry.count += 1; byKind.set(key, entry);
+  }
+  const counts = [...byKind.values()].sort((a, b) => b.count - a.count || a.kind.localeCompare(b.kind) || a.state.localeCompare(b.state));
+  const complete = queued !== null && running !== null && queued.length < LIST_PAGE && running.length < LIST_PAGE;
+  // Running and stalled first, as the grouped read orders its examples.
+  const order = (state: string) => state === 'running' || state === 'stalled' ? 0 : state === 'waiting_for_input' ? 1 : 2;
+  return jobCountsReport(counts, complete, [...report.active].sort((a, b) => order(a.state) - order(b.state)));
 }
-const waitActions = (work: ReturnType<typeof jobReport>): NextAction[] => work.active.filter(row => row.state !== 'stalled').slice(0, 2)
+/** The jobs part of views counts and slides: jobs = { total, complete, by_state, by_kind }, active = at most 5 examples. */
+export function jobCountsReport(counts: JobCount[], complete: boolean, examples: ReturnType<typeof jobReport>['active']) {
+  const total = counts.reduce((sum, row) => sum + row.count, 0);
+  const by_state = Object.fromEntries(JOB_STATES.map(state => [state, counts.filter(row => row.state === state).reduce((sum, row) => sum + row.count, 0)])) as Record<JobState, number>;
+  const label: Record<JobState, string> = { queued: 'queued', retrying: 'retrying', running: 'running', stalled: 'stalled', waiting_for_input: 'waiting for input' };
+  const parts = JOB_STATES.filter(state => by_state[state] > 0).map(state => {
+    const kinds = counts.filter(row => row.state === state).map(row => `${words(row.kind)} ${row.count}`);
+    return `${complete ? '' : 'at least '}${by_state[state]} ${label[state]} (${kinds.join(', ')})`;
+  });
+  return { active: examples.slice(0, STATUS_JOB_EXAMPLES), groups: { total, complete, by_state, by_kind: counts },
+    line: parts.length ? `Jobs: ${parts.join('; ')}.` : '' };
+}
+const waitActions = (work: { active: ReturnType<typeof jobReport>['active'] }): NextAction[] => work.active.filter(row => row.state !== 'stalled').slice(0, 2)
   .map(job => ({ tool: 'wait_for_job', arguments: { job_id: job.job_id }, why: `Follow the ${job.kind.replaceAll('_', ' ')} in progress.` }));
 
-/** view counts: get_project, get_workspace, get_workspace_summary, get_workspace_role_counts (one grouped read) and the
- * queued/running jobs; nothing per role or per person. */
+/** view counts: get_project, get_workspace, get_workspace_summary, get_workspace_role_counts (one grouped read) and
+ * get_workspace_job_counts (one grouped read); nothing per role, per person or per job. */
 async function statusCounts(ctx: JourneyContext, project: Project, base: Base, workspace: Workspace, summary: Summary, sized: string | null) {
   const now = (ctx.now ?? Date.now)();
   const [counted, work] = await Promise.all([

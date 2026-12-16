@@ -11277,6 +11277,97 @@ paths:
         flag, and its people in slide order: assignment_id, candidate_id, workspace_candidate_id, name (cast.read only; names_readable says which),
         lane, position (Final only), picture_chosen, picture_state, portrait_source and framed. Same access as get_workspace_summary. No mutation
         or provider call. c19 (m82).'
+  /workspaces/{workspace_id}/job-counts:
+    get:
+      operationId: get_workspace_job_counts
+      summary: Count the workspace's active jobs by kind and state
+      tags:
+      - workspaces
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/WorkspaceJobCounts'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: operations.read OR owning workspace read OR own frame read
+      x-mcp-exposed: true
+      x-shared-service-operation: get_workspace_job_counts
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+      description: 'The workspace''s active jobs counted in one grouped read: queued, running and waiting jobs this person may read (exactly what
+        list_jobs would page through) per kind and state (queued, retrying after an error, running, stalled past its lease, waiting_for_input),
+        total, and up to 5 examples as Job records (running first). Use it instead of paging list_jobs to see how much work is waiting; follow
+        one job with wait_for_job. Same access as list_jobs. No mutation or provider call. c19 (m86).'
   /versions/{version_id}/feedback/summary:
     get:
       operationId: get_feedback_summary
@@ -18284,7 +18375,8 @@ paths:
         false means you may not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled,
         waiting for input) and failed jobs of the last 24 hours are grouped by kind and reason. view: counts (default above 60 people) answers
         roles with slot and people counts; view: slides lists every slide with its people in order (name, lane, picture) in one read; view: full
-        is the complete answer. Every view has studio_url, the project''s link in the Studio.'
+        is the complete answer. Every view has studio_url, the project''s link in the Studio. Views counts and slides count jobs by kind and state
+        (jobs) and show at most 5 in active_jobs.'
   /workspaces/{workspace_id}/people:
     get:
       operationId: find_people
@@ -26847,6 +26939,57 @@ components:
         english_sha256:
         - english_text
         - english_status
+    WorkspaceJobCounts:
+      type: object
+      additionalProperties: false
+      required:
+      - workspace_id
+      - total
+      - counts
+      - examples
+      description: 'c19 (m86): the workspace''s queued, running and waiting jobs this person may read (the jobs list_jobs would page through),
+        counted by kind and state in one grouped read, with up to 5 examples.'
+      properties:
+        workspace_id:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+        total:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: All counted jobs (the sum of counts).
+        counts:
+          type: array
+          description: Per kind and state, largest first. retrying = queued again after an error; stalled = running past its stage lease.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - kind
+            - state
+            - count
+            properties:
+              kind:
+                type: string
+              state:
+                type: string
+                enum:
+                - queued
+                - retrying
+                - running
+                - stalled
+                - waiting_for_input
+              count:
+                type: integer
+                minimum: 1
+                maximum: 9007199254740991
+        examples:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/Job'
+          description: 'Up to 5 jobs as list_jobs answers them: running first, then waiting for input, then the oldest queued.'
     WorkspaceRoleCounts:
       type: object
       additionalProperties: false
@@ -33248,11 +33391,14 @@ components:
           type: array
           items:
             type: object
+          description: 'Jobs in progress (job_id, kind, status, state, stage, progress, note). View full: every queued, running, stalled and waiting
+            job read; views counts and slides: at most 5 examples (running first), the rest are counted in jobs.'
         jobs:
           type: object
-          description: 'Work in progress by state: queued, retrying (queued again after an error; note says "retrying after <reason>"), running,
-            stalled (running with no word from the worker for 5 minutes) and waiting_for_input. Each job has job_id, kind, state, stage, progress,
-            note.'
+          description: 'view full: work in progress by state: queued, retrying (queued again after an error; note says "retrying after <reason>"),
+            running, stalled (running with no word from the worker for 5 minutes) and waiting_for_input; each job has job_id, kind, state, stage,
+            progress, note. Views counts and slides: counts only: total, complete (false when counted from a full page of list_jobs), by_state
+            (queued, retrying, running, stalled, waiting_for_input) and by_kind (kind, state, count); the jobs themselves are not listed.'
         failed_last_24h:
           type: object
           description: 'Jobs that failed in the last 24 hours: total, by_kind (count and reasons with counts) and latest (up to 5, with reason,

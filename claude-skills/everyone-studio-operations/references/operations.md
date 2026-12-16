@@ -1,6 +1,6 @@
 # Studio operations (every atomic operation)
 
-Generated from `contracts/mcp-tool-catalog.json` and `contracts/openapi.yaml` by `tools/build_claude_skills_reference.py`. 175 operations. Do not edit by hand.
+Generated from `contracts/mcp-tool-catalog.json` and `contracts/openapi.yaml` by `tools/build_claude_skills_reference.py`. 176 operations. Do not edit by hand.
 
 How to read a row:
 
@@ -56,6 +56,7 @@ How to read a row:
 | `get_settings` | read_operation | settings.manage | — | — | Read nonsecret runtime settings and active template |
 | `get_specs` | read_operation | workspaces.read | — | `workspace_id` | Read source and initial extracted specs |
 | `get_workspace` | read_operation | workspaces.read | — | `workspace_id` | Read working casting workspace |
+| `get_workspace_job_counts` | read_operation | operations.read OR owning workspace read OR own frame read | — | `workspace_id` | The workspace's active jobs counted in one grouped read: queued, running and waiting jobs this person may read (exactly what list_jobs would page through) per kind and state (queued, retrying after an error, running, stalled past its lease, waiting_for_input)… |
 | `get_workspace_review` | read_operation | workspaces.read | — | `workspace_id`, `series_id` | Get missing facts, Pending slots, text overflow and generation readiness |
 | `get_workspace_role_counts` | read_operation | workspaces.read | — | `workspace_id` | Per active role, in casting order, its slot and people counts from one grouped read: headcount, open questions from the brief, active, open and hidden slots, people per lane (pool = every active assignment, picked = the Shortlist, final = Final) and Final Mai… |
 | `get_workspace_slide_roster` | read_operation | workspaces.read | — | `workspace_id` | Every slide with the people on it, from one read: each active slide (slot) in casting order with its role, label and hidden flag, and its people in slide order: assignment_id, candidate_id, workspace_candidate_id, name (cast.read only; names_readable says whi… |

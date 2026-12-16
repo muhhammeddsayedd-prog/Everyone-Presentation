@@ -304,6 +304,10 @@ export function createStudio(options: StudioOptions) {
       void _actor; void _id;
       throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'The slide roster requires the central business connection.', 503);
     },
+    async getWorkspaceJobCounts(_actor: Actor, _id: string): Promise<import('./workspace-summary.ts').WorkspaceJobCounts> {
+      void _actor; void _id;
+      throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Job counts require the central business connection.', 503);
+    },
     async updateWorkspace(actor: Actor, id: string, input: WorkspacePatch, context?: MutationContext) {
       requireCapability(actor, 'workspaces.write'); checkObject(input, ['row_version', 'logo_asset_id', 'agency_logo_asset_id', 'logo_placement', 'active_output']); version(input.row_version);
       if (input.logo_placement !== undefined && !['cover', 'every_slide'].includes(input.logo_placement)) invalid('Unsupported logo placement.');

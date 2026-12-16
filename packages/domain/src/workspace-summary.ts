@@ -141,3 +141,36 @@ export function parseWorkspaceSlideRoster(value: unknown, expectedWorkspaceId?: 
       }) };
   }) };
 }
+
+/** c19 (m86): a workspace's active jobs counted by kind and state, with up to 5 examples (list_jobs' job DTOs). */
+export const JOB_COUNT_STATES = ['queued', 'retrying', 'running', 'stalled', 'waiting_for_input'] as const;
+export type JobCountState = typeof JOB_COUNT_STATES[number];
+export interface WorkspaceJobCount { kind: string; state: JobCountState; count: number }
+export interface WorkspaceJobCounts<Job = object> {
+  workspace_id: string;
+  /** Every queued, running and waiting job of the workspace this person may read (what list_jobs would page through). */
+  total: number;
+  /** Per kind and state, largest first. retrying = queued again after an error; stalled = running past its stage lease. */
+  counts: WorkspaceJobCount[];
+  /** Up to 5: running first, then waiting for input, then the oldest queued. */
+  examples: Job[];
+}
+export interface WorkspaceJobCountOperations {
+  getWorkspaceJobCounts(actor: Actor, workspaceId: string): Promise<WorkspaceJobCounts>;
+}
+/** The database/SDK boundary of eps_workspace_job_counts; each example is checked by parseJob (the job DTO contract). */
+export function parseWorkspaceJobCounts<Job>(value: unknown, expectedWorkspaceId: string | undefined, parseJob: (value: unknown) => Job): WorkspaceJobCounts<Job> {
+  const body = statusObject(value, ['workspace_id', 'total', 'counts', 'examples']);
+  const workspaceId = statusId(body.workspace_id); const total = count(body.total);
+  if (expectedWorkspaceId !== undefined && workspaceId !== expectedWorkspaceId || !Array.isArray(body.counts) || !Array.isArray(body.examples) || body.examples.length > 5) statusInvalid();
+  const counts = body.counts.map(item => {
+    const row = statusObject(item, ['kind', 'state', 'count']);
+    if (typeof row.kind !== 'string' || !/^[a-z][a-z0-9_]{0,63}$/u.test(row.kind)) statusInvalid();
+    const parsed = { kind: row.kind, state: oneOf(row.state, JOB_COUNT_STATES), count: count(row.count) };
+    if (parsed.count < 1) statusInvalid();
+    return parsed;
+  });
+  if (counts.reduce((sum, row) => sum + row.count, 0) !== total || new Set(counts.map(row => `${row.kind}/${row.state}`)).size !== counts.length
+    || body.examples.length > total) statusInvalid();
+  return { workspace_id: workspaceId, total, counts, examples: body.examples.map(parseJob) };
+}

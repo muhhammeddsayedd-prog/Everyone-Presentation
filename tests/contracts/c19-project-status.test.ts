@@ -65,3 +65,40 @@ test('OpenAPI: the view parameter and the m82 reads match the catalog; m82 is a 
   assert.doesNotMatch(migration, /grant execute on function eps\.status_[a-z_]+\([^)]*\)[^;]*to (?:authenticated|anon|service_role|public)/iu);
   assert.match(migration, /create role eps_status_owner nologin noinherit nosuperuser nocreatedb nocreaterole nobypassrls;/u);
 });
+
+test('get_workspace_job_counts (m86): a read-only workspace read with list_jobs access, Job examples, listed and routed; m86 is required', async () => {
+  const entry = tool('get_workspace_job_counts');
+  assert.deepEqual(entry.http, { method: 'GET', path: '/workspaces/{workspace_id}/job-counts' });
+  assert.equal(entry.capability, tool('list_jobs').capability, 'the same access as list_jobs');
+  assert.equal(entry.annotations.readOnlyHint, true);
+  assert.deepEqual(Object.keys(entry.inputSchema.properties), ['workspace_id']);
+  assert.ok(implementedMcpTools({ allServices: true, toolset: 'full' }).some(row => row.name === 'get_workspace_job_counts'));
+  const job = { id: U(9), workspace_id: W, kind: 'frame_extract', status: 'queued', stage: 'extract_frames', attempt: 0, progress_completed: 0, progress_total: null, batch_id: null,
+    input_asset_id: null, resource_id: U(8), error: null, created_at: '2026-12-16T10:00:00Z', updated_at: '2026-12-16T10:00:00Z', row_version: 1 };
+  const counts = { workspace_id: W, total: 6000, counts: [{ kind: 'frame_extract', state: 'queued', count: 6000 }], examples: [job] };
+  assert.ok(validateMcpSuccess('get_workspace_job_counts', { request_id: 'r', data: counts }));
+  assert.throws(() => validateMcpSuccess('get_workspace_job_counts', { request_id: 'r', data: { ...counts, counts: [{ kind: 'frame_extract', state: 'failed', count: 1 }] } }));
+  assert.throws(() => validateMcpSuccess('get_workspace_job_counts', { request_id: 'r', data: { ...counts, examples: Array(6).fill(job) } }));
+  // project_status views counts and slides: jobs are counts, active_jobs at most 5 examples (the full view keeps its lists).
+  const status = tool('project_status');
+  assert.match(status.description, /count jobs by kind and state \(jobs\) and show at most 5 in active_jobs/u);
+  const base = { summary: 'x', next_actions: [], project: {}, workspace: {}, lanes: [], roles: [], view: 'counts', studio_url: null };
+  assert.ok(validateMcpSuccess('project_status', { request_id: 'r', data: { ...base, active_jobs: [{ job_id: U(9) }],
+    jobs: { total: 6000, complete: true, by_state: { queued: 6000, retrying: 0, running: 0, stalled: 0, waiting_for_input: 0 }, by_kind: counts.counts } } }));
+  const api = (await readFile('contracts/openapi.yaml', 'utf8')).replaceAll('\r\n', '\n');
+  const at = api.indexOf('\n  /workspaces/{workspace_id}/job-counts:\n');
+  assert.ok(at > 0);
+  assert.match(api.slice(at, api.indexOf('\n  /', at + 5)), /operationId: get_workspace_job_counts\n[\s\S]*x-capability: operations\.read OR owning workspace read OR own frame read\n {6}x-mcp-exposed: true/u);
+  const info = await readFile('apps/web/lib/server-info.ts', 'utf8');
+  assert.match(info, /'20261216230000',\n(?: *\/\/.*\n)+ *'20261217100000',/u, 'm86 after m85, in version order');
+  const migration = (await readFile('supabase/migrations/20261217100000_m86_status_speed.sql', 'utf8')).replaceAll('\r\n', '\n');
+  assert.match(migration, /md5\(prosrc\)[^\n]*<>'ee67bb53957cd1b261d718c794295c17'/u, 'the summary body it replaces is pinned');
+  assert.match(migration, /perform eps\.require_capability\('workspaces\.read'\);\n perform eps\.review_require\(p_workspace_id, false\);[\s\S]*counted := eps\.status_summary_counts\(p_workspace_id, eps\.has_capability\('cast\.read'\)\);/u,
+    'the summary checks before the inner read; library rows only with cast.read');
+  assert.match(migration, /counted := eps\.status_job_counts\(p_workspace_id, eps\.jobs_can_access\(p_workspace_id,'read'\), case when eps\.has_capability\('cast\.read'\) then auth\.uid\(\) end\);/u,
+    "list_jobs' row rule: other kinds with workspace read access, frame jobs only the caller's own with cast.read");
+  assert.match(migration, /grant execute on function eps\.status_summary_counts\(uuid,boolean\) to eps_review_owner;\ngrant execute on function eps\.status_job_counts\(uuid,boolean,uuid\) to eps_jobs_owner;/u);
+  assert.doesNotMatch(migration, /grant execute on function eps\.status_[a-z_]+\([^)]*\)[^;]*to (?:authenticated|anon|service_role|public)/iu);
+  const statements = migration.split('\n').filter(line => !line.trimStart().startsWith('--')).join('\n');
+  assert.doesNotMatch(statements, /\b(?:create|alter|drop) role\b|\bdrop (?:table|policy|function)\b|\bdelete from\b|\btruncate\b|\bupdate eps\./iu, 'additive: no role, no drops, no data changes');
+});

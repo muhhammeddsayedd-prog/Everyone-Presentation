@@ -60,7 +60,7 @@ Some operations change shared records, reach real people, cost money, or cannot 
 | Saved versions | `read_operation list_versions { series_id }`, `get_version { version_id }` |
 | Duplicates | `read_operation list_duplicate_matches { candidate_id }`, then, after the person decides, `run_operation resolve_duplicate` |
 | Confirm facts | `run_operation confirm_candidate_reviewed { candidate_id, body: { row_version, confirmation_note? } }` (only when the person checked) |
-| Jobs | `read_operation list_jobs { workspace_id, status }`, `get_job`; retry with `run_operation retry_job { job_id, body: { row_version } }` after asking |
+| Jobs | how many, by kind and state: `read_operation get_workspace_job_counts { workspace_id }` (one read, up to 5 examples); each one: `read_operation list_jobs { workspace_id, status }`, `get_job`; retry with `run_operation retry_job { job_id, body: { row_version } }` after asking |
 | Scenes | `list_scenes`, `create_scene`, `link_scene_occurrence`… (scenes never add slots or change casting) |
 | Who's on the project | `read_operation list_project_members { project_id }` |
 | What this person may do | `read_operation get_capabilities` |

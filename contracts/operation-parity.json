@@ -89,6 +89,12 @@
           "http_source": "apps/web/lib/workspace-summary-http.ts"
         },
         {
+          "operation": "get_workspace_job_counts",
+          "domain_symbol": "getWorkspaceJobCounts",
+          "domain_source": "packages/central/src/studio.ts",
+          "http_source": "apps/web/lib/workspace-summary-http.ts"
+        },
+        {
           "operation": "create_project",
           "domain_symbol": "createProject",
           "domain_source": "packages/central/src/studio.ts",

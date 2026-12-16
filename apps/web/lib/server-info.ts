@@ -61,6 +61,9 @@ export const REQUIRED_MIGRATIONS = [
   // c19 (S4): m85 face detection claimed with interactive work; pending pictures name their detecting job.
   // Apply after this web release (its reader accepts the new subject key; the reader before c19 does not).
   '20261216230000',
+  // c19 (S3b): m86 light status: the summary's counts and the active jobs (eps_workspace_job_counts) in one read each.
+  // Either order works: the web falls back to list_jobs without it, and the summary's output does not change.
+  '20261217100000',
 ] as const;
 
 export interface ServerInfo {
