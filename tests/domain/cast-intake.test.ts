@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  decideGroup, dHash, folderLabels, sameTape, groupIntake, hammingDistance, intakeFile, mergeWithinBatch, namesAgree, parseFileName, parseFolderName, tidyName,
+  checkCastFiles, decideGroup, dHash, parseCastIntakeCheck, CastIntakeInputError, folderLabels, sameTape, groupIntake, hammingDistance, intakeFile, mergeWithinBatch, namesAgree, parseFileName, parseFolderName, tidyName,
   type IntakeFileInput,
 } from '../../packages/domain/src/cast-intake.ts';
 
@@ -138,7 +138,7 @@ test('verdicts: file or confident name = known; any doubt = check; nothing = new
   const lamia = get('Hero B2/Hero Women/Lamia Farouk');
   const tape = lamia.files.find(f => f.kind === 'tape')!;
   const photo = lamia.files.find(f => f.kind === 'photo')!;
-  let d = decideGroup(lamia, matched(lamia, 'c-lamia'), [{ path: photo.path, how: 'perceptual', candidate_ids: ['c-lamia'] }],
+  let d = decideGroup(lamia, matched(lamia, 'c-lamia'), [{ ref: photo.path, how: 'perceptual', candidate_ids: ['c-lamia'] }],
     [{ candidate_id: 'c-lamia', duration_ms: 31_000, size_bytes: tape.size * 1.01 }], [{ path: tape.path, duration_ms: 31_200 }]);
   assert.equal(d.verdict, 'known'); assert.equal(d.candidate_id, 'c-lamia'); assert.deepEqual(d.matched_by, ['file', 'name']);
   assert.equal(d.files.find(f => f.path === tape.path)!.verdict, 'already_there');
@@ -154,11 +154,11 @@ test('verdicts: file or confident name = known; any doubt = check; nothing = new
   assert.equal(d.verdict, 'new'); assert.equal(d.candidate_id, null);
 
   // The file says one person, the name another.
-  d = decideGroup(lamia, matched(lamia, 'c-other'), [{ path: tape.path, how: 'sha256', candidate_ids: ['c-lamia'] }], []);
+  d = decideGroup(lamia, matched(lamia, 'c-other'), [{ ref: tape.path, how: 'sha256', candidate_ids: ['c-lamia'] }], []);
   assert.equal(d.verdict, 'check'); assert.deepEqual(d.reasons, ['files_and_name_disagree']); assert.deepEqual(d.alternatives, ['c-lamia', 'c-other']);
 
   // A file several profiles hold (a group tape) never decides.
-  d = decideGroup(lamia, none(lamia), [{ path: tape.path, how: 'sha256', candidate_ids: ['a', 'b'] }], []);
+  d = decideGroup(lamia, none(lamia), [{ ref: tape.path, how: 'sha256', candidate_ids: ['a', 'b'] }], []);
   assert.equal(d.verdict, 'check'); assert.ok(d.reasons.includes('files_on_several_profiles'));
 
   // Uncertain name answers: one likely person / several namesakes.
@@ -170,8 +170,47 @@ test('verdicts: file or confident name = known; any doubt = check; nothing = new
   assert.equal(decideGroup(get('Hero B2/Hero/Mohamed El Sayad'), matched(get('Hero B2/Hero/Mohamed El Sayad'), 'x'), [], []).verdict, 'check');
   const dodo = get('Hero B2/Hero Women/Dodo');
   assert.deepEqual(decideGroup(dodo, matched(dodo, 'x'), [], []).reasons, ['one_word_name']);
-  assert.equal(decideGroup(dodo, matched(dodo, 'x'), [{ path: dodo.files[0]!.path, how: 'perceptual', candidate_ids: ['x'] }], []).verdict, 'known');
+  assert.equal(decideGroup(dodo, matched(dodo, 'x'), [{ ref: dodo.files[0]!.path, how: 'perceptual', candidate_ids: ['x'] }], []).verdict, 'known');
   assert.ok(decideGroup(get('Real/مواليد/شباب/حسام و ياسر.mp4'), [], [], []).reasons.includes('several_names'));
 
   assert.equal(sameTape({ duration_ms: 1000, size_bytes: 100 }, { duration_ms: null, size_bytes: 100 }), false);
+});
+
+test('the whole check: one name search per distinct name, one lookup, people with verdicts and counts', async () => {
+  const sha = (c: string) => c.repeat(64);
+  const files = BATCH.map(f => ({ ...f, size: Math.round(f.size) }));
+  const input = parseCastIntakeCheck({ files: files.map(f => f.path.endsWith('Lamia Farouk/VIDEO-2026-09-06-01-15-24.mp4') ? { ...f, sha256: sha('a') } : f) });
+  const searched: string[] = []; const lookups: number[] = [];
+  const result = await checkCastFiles(input, {
+    async searchNames(names) {
+      searched.push(...names.map(n => n.name));
+      return names.map(n => n.name === 'سلمى عادل' ? { ref: n.ref, confidence: 'matched' as const, options: [{ candidate_id: 'c-salma', name: 'Salma Adel', name_ar: n.name, thumbnail_asset_id: null, tape_count: 1 }] }
+        : { ref: n.ref, confidence: 'not_found' as const, options: [] });
+    },
+    async lookup(list, ids) {
+      lookups.push(list.length);
+      return { hits: list.filter(f => f.sha256 === sha('a')).map(f => ({ ref: f.ref, how: 'sha256' as const, candidate_ids: ['c-lamia'] })),
+        tapes: ids.includes('c-salma') ? [{ candidate_id: 'c-salma', duration_ms: 1, size_bytes: 1 }] : [] };
+    },
+    async people(ids) { return ids.map(id => ({ candidate_id: id, name: 'Lamia F', name_ar: null, thumbnail_asset_id: null, tape_count: 1 })); },
+  });
+  assert.equal(new Set(searched).size, searched.length, 'each distinct name searched once');
+  assert.equal(searched.filter(n => n === 'سلمى عادل').length, 1, 'the same person in two batches is one search');
+  assert.equal(lookups[0], 1, 'only files with a fingerprint are looked up');
+  const lamia = result.people.find(p => p.name === 'Lamia Farouk')!;
+  assert.equal(lamia.verdict, 'known'); assert.equal(lamia.candidate_id, 'c-lamia'); assert.deepEqual(lamia.matched_by, ['file']);
+  assert.equal(result.library['c-lamia']!.name, 'Lamia F');
+  const salma = result.people.find(p => p.name === 'سلمى عادل')!;
+  assert.equal(salma.verdict, 'known'); assert.deepEqual(salma.files.map(f => f.verdict), ['new_tape', 'new_tape']);
+  assert.equal(result.counts.skipped, 2); assert.equal(result.counts.people, result.people.length);
+  assert.equal(result.counts.known + result.counts.new + result.counts.check, result.counts.people);
+});
+
+test('check input is validated: shape, limits, hex, duplicate paths, no escaping the folder', () => {
+  const bad = (body: unknown) => assert.throws(() => parseCastIntakeCheck(body), CastIntakeInputError);
+  bad(null); bad({ files: [] }); bad({ files: [{ path: 'a.mp4', size: 1 }], extra: 1 });
+  bad({ files: [{ path: '../a.mp4', size: 1 }] }); bad({ files: [{ path: 'a.mp4', size: -1 }] });
+  bad({ files: [{ path: 'a.mp4', size: 1, sha256: 'ABC' }] }); bad({ files: [{ path: 'a.mp4', size: 1 }, { path: './a.mp4', size: 2 }] });
+  bad({ files: Array.from({ length: 5001 }, (_, i) => ({ path: `${i}.mp4`, size: 1 })) });
+  assert.equal(parseCastIntakeCheck({ files: [{ path: 'x\\y.mp4', size: 3 }] }).files[0]!.path, 'x/y.mp4');
 });

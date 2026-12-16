@@ -416,7 +416,7 @@ export const PHOTO_SAME_DISTANCE = 6;
 // ---------------------------------------------------------------------------------------------------------------
 
 /** What the library holds for one fingerprint: the active profiles (merged profiles resolved to the kept one) that hold it. */
-export interface FileLookupHit { path: string; how: 'sha256' | 'fingerprint' | 'perceptual'; candidate_ids: string[] }
+export interface FileLookupHit { ref: string; how: 'sha256' | 'fingerprint' | 'perceptual'; candidate_ids: string[] }
 /** A stored tape of a candidate, for the "same tape re-saved" test. */
 export interface StoredTape { candidate_id: string; duration_ms: number | null; size_bytes: number }
 /** The name search answer for one name source of a group (c17 batch search, m79). */
@@ -458,7 +458,7 @@ export function decideGroup(group: MergedGroup, sources: readonly SourceLookup[]
   probes: readonly FileProbe[] = []): GroupDecision {
   const reasons = new Set<CheckReason>();
   const hitsByPath = new Map<string, FileLookupHit[]>();
-  for (const hit of hits) if (hit.candidate_ids.length) hitsByPath.set(hit.path, [...(hitsByPath.get(hit.path) ?? []), hit]);
+  for (const hit of hits) if (hit.candidate_ids.length) hitsByPath.set(hit.ref, [...(hitsByPath.get(hit.ref) ?? []), hit]);
   const fileCandidates = new Set<string>();
   for (const file of group.files) for (const hit of hitsByPath.get(file.path) ?? []) {
     if (hit.candidate_ids.length > 1) reasons.add('files_on_several_profiles');
@@ -501,4 +501,136 @@ export function decideGroup(group: MergedGroup, sources: readonly SourceLookup[]
   ];
   return { ref: group.ref, verdict, candidate_id: verdict === 'known' ? id : null, matched_by: verdict === 'known' ? [...(fileId ? ['file' as const] : []), ...(nameId ? ['name' as const] : [])] : [],
     alternatives: verdict === 'check' ? alternatives.slice(0, 4) : [], reasons: [...reasons], files };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The whole check: listing + fingerprints → people with verdicts (shared by HTTP, MCP and Claude's script)
+// ---------------------------------------------------------------------------------------------------------------
+
+export const CAST_INTAKE_MAX_FILES = 5000;
+const HEX64 = /^[a-f0-9]{64}$/u; const HEX16 = /^[a-f0-9]{16}$/u;
+
+/** One file of a check request: its path inside the dropped folder, its size and whatever fingerprints the client made. */
+export interface CastIntakeFile { path: string; size: number; sha256?: string; quick_fingerprint?: string; perceptual_hash?: string; duration_ms?: number }
+export interface CastIntakeCheckInput { files: CastIntakeFile[]; workspace_id?: string }
+/** A library person as the sorting screen shows them (from the c17 batch search or the batch profile read). */
+export interface CastIntakePerson { candidate_id: string; name: string | null; name_ar: string | null; thumbnail_asset_id: string | null; tape_count: number | null }
+export interface CastIntakePeopleRow extends GroupDecision {
+  layout: IntakeGroup['layout'];
+  name: string | null; name_ar: string | null; name_latin: string | null;
+  sources: NameSource[]; labels: IntakeLabel[]; flags: IntakeGroup['flags'];
+  merged_refs: string[]; similar_refs: string[];
+}
+export interface CastIntakeCheckResult {
+  people: CastIntakePeopleRow[];
+  /** Library people named in people[].candidate_id / alternatives, keyed by id. */
+  library: Record<string, CastIntakePerson>;
+  skipped: { path: string; reason: NonNullable<IntakeFile['skip']> }[];
+  categories: { path: string; labels: IntakeLabel[] }[];
+  counts: { files: number; people: number; known: number; new: number; check: number; new_tapes: number; new_photos: number; already_there: number; repeats: number; skipped: number };
+}
+/** The database calls the check needs (the central service in production, fakes in tests). */
+export interface CastIntakePorts {
+  lookup(files: { ref: string; kind: 'tape' | 'photo'; sha256?: string; quick_fingerprint?: string; perceptual_hash?: string }[], candidateIds: string[]): Promise<{ hits: FileLookupHit[]; tapes: StoredTape[] }>;
+  /** Up to 100 names per call (the c17 batch search). */
+  searchNames(names: { ref: string; name: string }[]): Promise<{ ref: string; confidence: SourceLookup['confidence']; options: CastIntakePerson[] }[]>;
+  /** Card fields for people only found by a file (up to 100 per call); may be absent. */
+  people?(ids: string[]): Promise<CastIntakePerson[]>;
+}
+
+export class CastIntakeInputError extends Error { constructor(message: string) { super(message); this.name = 'CastIntakeInputError'; } }
+
+export function parseCastIntakeCheck(raw: unknown): CastIntakeCheckInput {
+  const fail = (message: string): never => { throw new CastIntakeInputError(message); };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('Send {files: [...]}.');
+  const body = raw as Record<string, unknown>;
+  if (Object.keys(body).some(key => !['files', 'workspace_id'].includes(key))) fail('Only files and workspace_id are accepted.');
+  if (body.workspace_id !== undefined && (typeof body.workspace_id !== 'string' || !/^[0-9a-f-]{36}$/iu.test(body.workspace_id))) fail('workspace_id must be an id.');
+  if (!Array.isArray(body.files) || !body.files.length) fail('files must list at least one file.');
+  const list = body.files as unknown[];
+  if (list.length > CAST_INTAKE_MAX_FILES) fail(`At most ${CAST_INTAKE_MAX_FILES} files per check. Split the folder.`);
+  const seen = new Set<string>();
+  const files = list.map((item, i): CastIntakeFile => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) fail(`files[${i}] must be an object.`);
+    const f = item as Record<string, unknown>;
+    if (Object.keys(f).some(key => !['path', 'size', 'sha256', 'quick_fingerprint', 'perceptual_hash', 'duration_ms'].includes(key))) fail(`files[${i}] has an unknown field.`);
+    if (typeof f.path !== 'string' || !f.path.trim() || f.path.length > 1000 || /[\p{Cc}]/u.test(f.path)) fail(`files[${i}].path must be a relative path.`);
+    let path = ''; try { path = cleanPath(f.path as string); } catch { fail(`files[${i}].path must be a relative path.`); }
+    if (seen.has(path)) fail(`The path ${path} is listed twice.`); seen.add(path);
+    if (!Number.isSafeInteger(f.size) || (f.size as number) < 0) fail(`files[${i}].size must be a whole number of bytes.`);
+    for (const [key, pattern] of [['sha256', HEX64], ['quick_fingerprint', HEX64], ['perceptual_hash', HEX16]] as const) {
+      if (f[key] !== undefined && (typeof f[key] !== 'string' || !pattern.test(f[key] as string))) fail(`files[${i}].${key} must be lower-case hex.`);
+    }
+    if (f.duration_ms !== undefined && (!Number.isSafeInteger(f.duration_ms) || (f.duration_ms as number) < 0)) fail(`files[${i}].duration_ms must be whole milliseconds.`);
+    return { path, size: f.size as number, ...(f.sha256 ? { sha256: f.sha256 as string } : {}), ...(f.quick_fingerprint ? { quick_fingerprint: f.quick_fingerprint as string } : {}),
+      ...(f.perceptual_hash ? { perceptual_hash: f.perceptual_hash as string } : {}), ...(f.duration_ms !== undefined ? { duration_ms: f.duration_ms as number } : {}) };
+  });
+  return { files, ...(body.workspace_id ? { workspace_id: body.workspace_id as string } : {}) };
+}
+
+async function inChunks<T, R>(items: readonly T[], size: number, run: (chunk: T[]) => Promise<R[]>, parallel = 3): Promise<R[]> {
+  const chunks: T[][] = []; for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size));
+  const out: R[][] = new Array(chunks.length); let next = 0;
+  await Promise.all(Array.from({ length: Math.min(parallel, chunks.length) }, async () => { while (next < chunks.length) { const i = next++; out[i] = await run(chunks[i]!); } }));
+  return out.flat();
+}
+
+/** Check a listing against the library. Nothing is written. */
+export async function checkCastFiles(input: CastIntakeCheckInput, ports: CastIntakePorts): Promise<CastIntakeCheckResult> {
+  const listing = groupIntake(input.files.map(f => ({ path: f.path, size: f.size })));
+  const byPath = new Map(input.files.map(f => [cleanPath(f.path), f]));
+  const digests: FileDigest[] = input.files.filter(f => f.sha256).map(f => ({ path: cleanPath(f.path), sha256: f.sha256!, perceptualHash: f.perceptual_hash ?? null }));
+  const groups = mergeWithinBatch(listing.groups, digests);
+
+  // Names: every source of every group, one search per distinct normalised name.
+  const nameRefs = new Map<string, string>(); const searches: { ref: string; name: string }[] = [];
+  for (const group of groups) for (const source of group.sources) {
+    const key = normaliseName(source.text); if (!key || nameRefs.has(key)) continue;
+    const ref = `n${searches.length}`; nameRefs.set(key, ref); searches.push({ ref, name: source.text });
+  }
+  const answers = new Map((await inChunks(searches, 100, chunk => ports.searchNames(chunk))).map(a => [a.ref, a]));
+  const library: Record<string, CastIntakePerson> = {};
+  for (const answer of answers.values()) for (const person of answer.options) library[person.candidate_id] ??= person;
+
+  // Files: everything usable with a fingerprint; tapes of everyone the names point at.
+  const lookupFiles = groups.flatMap(group => group.files).map(file => ({ file, digest: byPath.get(file.path)! }))
+    .filter(({ digest }) => digest.sha256 || digest.quick_fingerprint || digest.perceptual_hash)
+    .map(({ file, digest }) => ({ ref: file.path, kind: file.kind as 'tape' | 'photo',
+      ...(file.kind === 'tape' && digest.sha256 ? { sha256: digest.sha256 } : {}), ...(file.kind === 'tape' && digest.quick_fingerprint ? { quick_fingerprint: digest.quick_fingerprint } : {}),
+      ...(file.kind === 'photo' && digest.perceptual_hash ? { perceptual_hash: digest.perceptual_hash } : {}) }))
+    .filter(f => Object.keys(f).length > 2);
+  const nameIds = [...new Set([...answers.values()].flatMap(a => a.options.map(o => o.candidate_id)))];
+  const first = await ports.lookup(lookupFiles, nameIds.slice(0, 1000));
+  const hits = [...first.hits]; const tapes = [...first.tapes];
+  const fileIds = [...new Set(hits.flatMap(h => h.candidate_ids))];
+  const moreIds = [...nameIds.slice(1000), ...fileIds.filter(id => !nameIds.includes(id))];
+  for (let i = 0; i < moreIds.length; i += 1000) tapes.push(...(await ports.lookup([], moreIds.slice(i, i + 1000))).tapes);
+  const unknown = fileIds.filter(id => !library[id]);
+  if (unknown.length && ports.people) for (const person of await inChunks(unknown, 100, chunk => ports.people!(chunk))) library[person.candidate_id] = person;
+
+  const people: CastIntakePeopleRow[] = groups.map(group => {
+    const sources: SourceLookup[] = group.sources.map(source => {
+      const answer = answers.get(nameRefs.get(normaliseName(source.text)) ?? '');
+      return { source, confidence: answer?.confidence ?? 'not_found', options: (answer?.options ?? []).map(o => ({ candidate_id: o.candidate_id, name: o.name, name_ar: o.name_ar })) };
+    });
+    const probes = group.files.map(f => ({ path: f.path, duration_ms: byPath.get(f.path)?.duration_ms ?? null }));
+    const decision = decideGroup(group, sources, hits, tapes, probes);
+    return { ...decision, layout: group.layout, name: group.name, name_ar: group.nameAr, name_latin: group.nameLatin, sources: group.sources, labels: group.labels,
+      flags: group.flags, merged_refs: group.mergedRefs, similar_refs: group.similarRefs };
+  });
+  const used = new Set(people.flatMap(p => [...(p.candidate_id ? [p.candidate_id] : []), ...p.alternatives]));
+  for (const id of Object.keys(library)) if (!used.has(id)) delete library[id];
+  const fileVerdicts = people.flatMap(p => p.files);
+  return {
+    people, library,
+    skipped: listing.skipped.map(file => ({ path: file.path, reason: file.skip! })),
+    categories: listing.categories,
+    counts: {
+      files: input.files.length, people: people.length,
+      known: people.filter(p => p.verdict === 'known').length, new: people.filter(p => p.verdict === 'new').length, check: people.filter(p => p.verdict === 'check').length,
+      new_tapes: fileVerdicts.filter(f => f.verdict === 'new_tape').length, new_photos: fileVerdicts.filter(f => f.verdict === 'new_photo').length,
+      already_there: fileVerdicts.filter(f => f.verdict === 'already_there').length, repeats: fileVerdicts.filter(f => f.verdict === 'repeat_in_batch').length,
+      skipped: listing.skipped.length,
+    },
+  };
 }
