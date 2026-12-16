@@ -26085,6 +26085,39 @@
                     "type": "null"
                   }
                 ]
+              },
+              "job": {
+                "description": "For a picture still waiting for detection, the queued or running job detecting its face (wait on it with get_job); null when the face is known or nothing is detecting it. Absent from servers before m85.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "queued",
+                          "running"
+                        ]
+                      },
+                      "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "status",
+                      "created_at"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
