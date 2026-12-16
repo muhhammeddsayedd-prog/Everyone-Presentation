@@ -1,4 +1,4 @@
--- c19 (20261217110000_m87_worker_queue): recovery examines only jobs that can need it (running jobs, queued jobs with a
+-- c19 (20261217150000_m87_worker_queue): recovery examines only jobs that can need it (running jobs, queued jobs with a
 -- rejected dispatch), bounded per run, with the same outcomes; database-only finishing stages are claimed ahead of bulk
 -- extraction and the frames-zero backfill stays out of the interactive lane. Disposable replica only, as supabase_admin,
 -- after m87. Synthetic records only (the snapshot's name-only people and tape metadata, no bytes); one transaction,

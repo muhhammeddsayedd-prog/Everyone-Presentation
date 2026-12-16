@@ -16,7 +16,7 @@ group behind thousands of older extract_frames rows, and the c15 interactive lan
 
 ## What
 
-`supabase/migrations/20261217110000_m87_worker_queue.sql` (database-only, additive, run as postgres, refused twice):
+`supabase/migrations/20261217150000_m87_worker_queue.sql` (database-only, additive, run as postgres, refused twice):
 
 1. Recovery examines only jobs that can need it: every **running** job (expired lease, or obsolete while running — as
    before) and **queued jobs with a rejected dispatch** (an outbox row pending/leased with `last_error`, which
@@ -43,7 +43,7 @@ All nine bodies are md5-pinned before (`M87_TARGET_CHANGED`) and after (`M87_NOT
 and `search_path` are re-checked (`M87_ACL_CHANGED`). No function, role or grant is added, so the worker login's executable
 set (checked by the worker at start, `z-compat-runtime`) is unchanged.
 
-`apps/web/lib/server-info.ts`: `'20261217110000'` after m86 in REQUIRED_MIGRATIONS.
+`apps/web/lib/server-info.ts`: `'20261217150000'` after m86 in REQUIRED_MIGRATIONS.
 
 ### Behaviour difference (deliberate, owner's spec)
 
@@ -133,9 +133,9 @@ select to_regclass('eps.outbox_rejected_dispatch') as index_present,
 | recover_candidate_job_stages(integer) | a1cf2554e38235f93904abb0f9dde913 | bfec586278e7610aa717560260ab00e3 |
 | recover_frame_job_stages(integer) | 38a6234cbb0b1c022952d49db96526d3 | 1f1fa96b305767f0ffbe21057088658e |
 
-Migration file sha256: `dea9e2ec5fc7316a61039e8cfa365f582c899d70f5355e6a4b7eb1be049ed36d` (`supabase/migrations/20261217110000_m87_worker_queue.sql`).
-Apply: as postgres, `psql -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261217110000_m87_worker_queue.sql`, then record
-version 20261217110000 in the migration history as for m85/m86. Afterwards the pin query must show the "after" column and
+Migration file sha256: `dea9e2ec5fc7316a61039e8cfa365f582c899d70f5355e6a4b7eb1be049ed36d` (`supabase/migrations/20261217150000_m87_worker_queue.sql`).
+Apply: as postgres, `psql -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261217150000_m87_worker_queue.sql`, then record
+version 20261217150000 in the migration history as for m85/m86. Afterwards the pin query must show the "after" column and
 `index_present = eps.outbox_rejected_dispatch`; the worker log should show `recovery_completed` within one 30 s cycle.
 
 ## Rollback (tested on the replica: restores the nine "before" md5s exactly)

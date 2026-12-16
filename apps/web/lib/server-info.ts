@@ -65,7 +65,7 @@ export const REQUIRED_MIGRATIONS = [
   // c19: m87 worker queue: recovery examines only running jobs and rejected dispatches (bounded, finishes in ms);
   // apply_frames/apply_candidate claimed ahead of bulk extraction; frames-zero backfill out of the interactive lane.
   // Database-only: the worker in production calls the same functions with the same result shapes.
-  '20261217110000',
+  '20261217150000',
 ] as const;
 
 export interface ServerInfo {
