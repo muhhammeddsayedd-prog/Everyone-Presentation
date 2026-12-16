@@ -92,6 +92,7 @@ test('Claude brings in a local folder: ticket, check, decide, start (targets for
   assert.deepEqual(sessions.map(s => [s.candidate_id, s.filename]).sort(), [[K, 'Karim Synthetic.mp4'], [O1, 'Omar Ashraf Synthetic.mp4']].sort(), 'Samir\'s tape is already there');
   assert.ok(sessions.every(s => s.batch_id === list().batch_id && s.purpose === 'candidate_video'));
   assert.deepEqual(photos.map(p => p.candidate_id), [NEW], 'only the prepared photo is reserved');
+  assert.equal(photos[0]!.perceptual_hash, '0f0f0f0f0f0f0f0f', 'the photo keeps its fingerprint, so later checks find it');
   const targets = list().targets as IntakeTarget[];
   assert.equal(targets.find(t => t.path.endsWith('IMG_0002.jpg'))!.status, 'not_prepared');
   assert.equal(targets.find(t => t.path.endsWith('Karim Synthetic.mp4'))!.tus!.upload_url, 'https://storage.example/tus');

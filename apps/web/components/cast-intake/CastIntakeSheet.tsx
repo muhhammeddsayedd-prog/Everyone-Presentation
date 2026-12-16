@@ -90,7 +90,8 @@ export function CastIntakeSheet({ actor, workspaceId, storageOrigin, onClose, on
     try {
       const batchId = await batchIdFor(actor.id, workspaceId, fingerprints.map(f => ({ path: f.path, size: f.size })));
       const digests = new Map(fingerprints.filter(f => f.sha256).map(f => [f.path, f.sha256!]));
-      await runIntake(plan, { batchId, workspaceId, storageOrigin, files, digests, signal: controller.signal,
+      const photoHashes = new Map(fingerprints.filter(f => f.perceptual_hash).map(f => [f.path, f.perceptual_hash!]));
+      await runIntake(plan, { batchId, workspaceId, storageOrigin, files, digests, photoHashes, signal: controller.signal,
         onStatus: status => setStatuses(current => ({ ...current, [status.path]: status })),
         onStarted: rows => setStarted(rows),
         onTapeQueued: (jobId, fileName) => center.trackJob({ jobId, jobKind: 'candidate_scan', title: 'Processing tape', fileName }) });

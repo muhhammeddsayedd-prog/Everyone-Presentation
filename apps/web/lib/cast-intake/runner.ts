@@ -26,6 +26,8 @@ export interface RunOptions {
   files: ReadonlyMap<string, File>;
   /** Whole-file sha256 already made while checking (tapes up to 64 MiB, every photo). */
   digests: ReadonlyMap<string, string>;
+  /** Each photo's perceptual hash made while checking; stored with the photo so later checks find it. */
+  photoHashes?: ReadonlyMap<string, string>;
   onStatus: (status: ItemStatus) => void;
   onStarted?: (rows: CastIntakeStartRow[]) => void;
   /** A tape's scan job (the bell follows it). */
@@ -79,7 +81,8 @@ async function sendPhoto(item: UploadItem, candidateId: string, options: RunOpti
       headers: { 'Idempotency-Key': await fileKey(options.batchId, `${item.path}\u0000${prepared.original.sha256}`, 'photo-reserve') },
       body: JSON.stringify({ workspace_id: options.workspaceId, candidate_id: candidateId, batch_id: options.batchId, filename: sourceKey,
         size_bytes: prepared.original.blob.size, sha256: prepared.original.sha256, width: prepared.original.width, height: prepared.original.height,
-        thumb_size_bytes: prepared.thumb.blob.size, thumb_sha256: prepared.thumb.sha256, thumb_width: prepared.thumb.width, thumb_height: prepared.thumb.height }) })).data;
+        thumb_size_bytes: prepared.thumb.blob.size, thumb_sha256: prepared.thumb.sha256, thumb_width: prepared.thumb.width, thumb_height: prepared.thumb.height,
+        ...(options.photoHashes?.get(item.path) ? { perceptual_hash: options.photoHashes.get(item.path) } : {}) }) })).data;
   } catch (error) {
     if (error instanceof ApiError && error.code === 'PHOTO_ALREADY_THERE') return { state: 'already', message: 'Already on this profile.' };
     throw error;

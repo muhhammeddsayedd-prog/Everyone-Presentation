@@ -160,7 +160,8 @@ async function reserve(ctx: JourneyContext, intake: IntakePorts, item: UploadIte
   const prepared = listing.photos[item.path];
   if (!prepared) return { ...base, status: 'not_prepared', message: 'The script could not make a JPEG of this photo (it needs ffmpeg).' };
   try {
-    const session = await intake.reservePhoto({ workspace_id: workspaceId, candidate_id: candidateId, batch_id: batchId, filename: item.path.length <= 500 ? item.path : item.path.slice(-500), ...prepared },
+    const session = await intake.reservePhoto({ workspace_id: workspaceId, candidate_id: candidateId, batch_id: batchId, filename: item.path.length <= 500 ? item.path : item.path.slice(-500), ...prepared,
+      ...(file.perceptual_hash ? { perceptual_hash: file.perceptual_hash } : {}) },
       castIntakeKey(batchId, `${item.path}\u0000${prepared.sha256}`, 'photo-reserve'));
     return { ...base, status: session.status === 'open' ? 'open' : session.status === 'completed' ? 'completed' : 'failed', upload_id: session.upload_id, reserved_at: now,
       ...(session.status === 'open' ? { photo: { original_url: session.original.upload_url, thumb_url: session.thumb.upload_url, upload_headers: session.upload_headers } } : {}) };
