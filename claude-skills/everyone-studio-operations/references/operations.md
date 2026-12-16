@@ -1,6 +1,6 @@
 # Studio operations (every atomic operation)
 
-Generated from `contracts/mcp-tool-catalog.json` and `contracts/openapi.yaml` by `tools/build_claude_skills_reference.py`. 170 operations. Do not edit by hand.
+Generated from `contracts/mcp-tool-catalog.json` and `contracts/openapi.yaml` by `tools/build_claude_skills_reference.py`. 171 operations. Do not edit by hand.
 
 How to read a row:
 
@@ -16,6 +16,7 @@ How to read a row:
 | `create_project_group` | run_operation | projects.write | — | `idempotency_key`, `body.name` | Create a group folder. |
 | `get_capabilities` | read_operation | workspaces.read | — | — | Read acting-user capabilities and configured input limits |
 | `get_home_overview` | read_operation | projects.read | — | — | Read the Home dashboard. |
+| `get_my_claude_connection` | read_operation | projects.read | — | — | Read whether the user's Claude is connected. |
 | `get_my_preferences` | read_operation | projects.read | — | — | Read the user's own display preferences. |
 | `get_my_profile` | read_operation | projects.read | — | — | Read the user's own profile. |
 | `get_onboarding` | read_operation | projects.read | — | — | Read the user's guide progress. |

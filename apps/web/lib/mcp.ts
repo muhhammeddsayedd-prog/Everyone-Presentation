@@ -44,10 +44,11 @@ import { handleProfileRequest, isProfileRoute } from './profile-http';
 import type { ProfileOperations } from './profile';
 import { handleHomeRequest, handleOnboardingRequest, handlePromptMemoryRequest, isHomeRoute, isOnboardingRoute, isPromptMemoryRoute } from './home-http';
 import type { HomeOperations } from './home';
-import type { DisplayPreferencesOperations, OnboardingOperations, ProjectFolderOperations, ProjectTeamOperations, PromptMemoryOperations, UserProfileOperations } from '@eps/domain';
+import type { ClaudeConnectionOperations, DisplayPreferencesOperations, OnboardingOperations, ProjectFolderOperations, ProjectTeamOperations, PromptMemoryOperations, UserProfileOperations } from '@eps/domain';
 import { handleUserProfileRequest, isUserProfileRoute } from './user-profile-http';
 import { handleProjectTeamsRequest, isProjectTeamsRoute } from './project-teams-http';
 import { handleDisplayPreferencesRequest, isDisplayPreferencesRoute } from './user-preferences-http';
+import { handleClaudeConnectionRequest, isClaudeConnectionRoute } from './claude-connection-http';
 import { handleCopiesRequest, isCopiesRoute } from './copies-http';
 import { handleProjectAvailabilityRequest, isProjectAvailabilityRoute } from './project-availability-http';
 import { handleProjectFoldersRequest, isProjectFoldersRoute } from './project-folders-http';
@@ -91,6 +92,7 @@ const HOME_TOOLS = new Set(['get_home_overview', 'get_onboarding', 'update_onboa
 const USER_PROFILE_TOOLS = new Set(['get_my_profile', 'update_my_profile', 'set_my_profile_photo']);
 /** The user's own display preferences (cycle 13, m57: light/dark theme). Always advertised; a composition without the service answers FEATURE_NOT_IMPLEMENTED. */
 const PREFERENCE_TOOLS = new Set(['get_my_preferences', 'update_my_preferences']);
+const CLAUDE_CONNECTION_TOOLS = new Set(['get_my_claude_connection']);
 const TEAM_TOOLS = new Set(['list_project_teams', 'get_person_profile']);
 /** Presentation copies (cycle 11, m41). Always advertised; a composition without the central copy service answers FEATURE_NOT_IMPLEMENTED. */
 const COPY_TOOLS = new Set(['list_copies', 'create_copy', 'update_copy', 'set_copy_slots', 'ungroup_copy', 'set_slides_hidden']);
@@ -117,7 +119,7 @@ export const JOURNEY_TOOLS = new Set(['find_project', 'project_status', 'find_pe
   'cast_slot', 'set_notes',
   // Project lifecycle (cycle 14, m68).
   'archive_project', 'label_project']);
-const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || JOURNEY_TOOLS.has(tool.name) || HOME_TOOLS.has(tool.name) || USER_PROFILE_TOOLS.has(tool.name) || PREFERENCE_TOOLS.has(tool.name) || TEAM_TOOLS.has(tool.name) || COPY_TOOLS.has(tool.name) || AVAILABILITY_TOOLS.has(tool.name) || MEMBER_TOOLS.has(tool.name) || ACCESS_TOOLS.has(tool.name) || FOLDER_TOOLS.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
+const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || JOURNEY_TOOLS.has(tool.name) || HOME_TOOLS.has(tool.name) || USER_PROFILE_TOOLS.has(tool.name) || PREFERENCE_TOOLS.has(tool.name) || CLAUDE_CONNECTION_TOOLS.has(tool.name) || TEAM_TOOLS.has(tool.name) || COPY_TOOLS.has(tool.name) || AVAILABILITY_TOOLS.has(tool.name) || MEMBER_TOOLS.has(tool.name) || ACCESS_TOOLS.has(tool.name) || FOLDER_TOOLS.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
 const ajv = new Ajv2020({ allErrors: true, strict: false }); addFormats(ajv);
 // Compiled on first use: compiling every input schema at import slowed each cold start.
 const checks = new Map<string, ValidateFunction>();
@@ -130,7 +132,7 @@ function inputCheck(name: string): ValidateFunction | undefined {
   }
   return check;
 }
-export interface McpServices { studio: Awaited<ReturnType<typeof createCentralStudio>>; specs: SpecsOperations; jobs: JobOperations; candidates: CandidatesOperations; casting?: CastingOperations; review?: ReviewOperations; presentation?: PresentationOperations; sharing?: ReviewLinkOperations; settings?: SettingsOperations; scenes?: ScenesOperations; appearance?: AppearanceOperations; profile?: ProfileOperations; home?: HomeOperations; onboarding?: OnboardingOperations; userProfile?: UserProfileOperations; preferences?: DisplayPreferencesOperations; promptMemory?: PromptMemoryOperations; copies?: CopyOperations; availability?: ProjectAvailabilityOperations; members?: MemberOperations; access?: AccessHandlers; folders?: ProjectFolderOperations; teams?: ProjectTeamOperations }
+export interface McpServices { studio: Awaited<ReturnType<typeof createCentralStudio>>; specs: SpecsOperations; jobs: JobOperations; candidates: CandidatesOperations; casting?: CastingOperations; review?: ReviewOperations; presentation?: PresentationOperations; sharing?: ReviewLinkOperations; settings?: SettingsOperations; scenes?: ScenesOperations; appearance?: AppearanceOperations; profile?: ProfileOperations; home?: HomeOperations; onboarding?: OnboardingOperations; userProfile?: UserProfileOperations; preferences?: DisplayPreferencesOperations; claudeConnection?: ClaudeConnectionOperations; promptMemory?: PromptMemoryOperations; copies?: CopyOperations; availability?: ProjectAvailabilityOperations; members?: MemberOperations; access?: AccessHandlers; folders?: ProjectFolderOperations; teams?: ProjectTeamOperations }
 export interface McpToolCompleted { operation: string; result: Record<string, unknown> }
 export interface McpToolFailed { operation: string; request_id: string; code: string; status: number | null; retryable: boolean; trace_id?: string | null }
 export interface McpAuthority { allowedCapabilities?: readonly string[];
@@ -257,6 +259,10 @@ async function operationResponse(name: string, supplied: unknown, actor: Actor, 
     else if (isDisplayPreferencesRoute(s) || PREFERENCE_TOOLS.has(name)) {
       if (!services.preferences) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Display preferences are not available in this server composition.', 503);
       response = await handleDisplayPreferencesRequest(request, s, actor, services.preferences, context);
+    }
+    else if (isClaudeConnectionRoute(s) || CLAUDE_CONNECTION_TOOLS.has(name)) {
+      if (!services.claudeConnection) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'The Claude connection is not available in this server composition.', 503);
+      response = await handleClaudeConnectionRequest(request, s, actor, services.claudeConnection, context);
     }
     else if (isProjectTeamsRoute(s) || TEAM_TOOLS.has(name)) {
       if (!services.teams) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Project teams are not available in this server composition.', 503);

@@ -44,6 +44,8 @@ export const REQUIRED_MIGRATIONS = [
   '20261215130000',
   // c17: m80 many profiles and their videos in one call (eps_get_candidates, eps_get_candidates_media).
   '20261215140000',
+  // c18: m81 whether the signed-in user's Claude is connected (eps_get_my_claude_connection).
+  '20261216100000',
 ] as const;
 
 export interface ServerInfo {

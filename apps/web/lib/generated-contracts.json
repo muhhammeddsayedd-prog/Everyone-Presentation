@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "5e00a3adba9d78249ff3f0875d94d614369e09b5e162964902d9c3aab35ab839",
+  "x-source-sha256": "ea403ace45538e9989141a2adee747542967efe68917df998f571d5e3200f7e6",
   "$defs": {
     "Id": {
       "type": "string",
@@ -19025,6 +19025,27 @@
           "format": "date-time"
         }
       }
+    },
+    "ClaudeConnection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "connected": {
+          "type": "boolean",
+          "description": "True when the user has at least one live sign-in made through an enabled Studio connector client."
+        },
+        "sessions": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99,
+          "description": "Live connector sessions for this user, capped at 99."
+        }
+      },
+      "required": [
+        "connected",
+        "sessions"
+      ],
+      "description": "Whether the acting user's Claude is connected to the Studio. Read from the user's own sign-in records; guidance only, it never grants anything. Removing the connector in Claude can leave a session live until it expires."
     }
   }
 }

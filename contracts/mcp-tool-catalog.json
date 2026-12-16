@@ -7326,7 +7326,7 @@
                   "gender": {
                     "type": "string",
                     "maxLength": 40,
-                    "description": "male/female (man, woman, boy, girl, ذكر, أنثى ...)."
+                    "description": "male/female (man, woman, boy, girl, \u0630\u0643\u0631, \u0623\u0646\u062b\u0649 ...)."
                   },
                   "age": {
                     "anyOf": [
@@ -47719,7 +47719,7 @@
       "name": "project_status",
       "title": "Project status",
       "toolset": "journey",
-      "description": "Where a project stands in one read: roles with their slots (slot_id, label, open, Mains) and open questions from the brief, people per lane (Selection ⊇ Shortlist ⊇ Final; counts keyed pool, picked, final), live client links with feedback counts, and running jobs, plus suggested next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable false means you may not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled, waiting for input) and failed jobs of the last 24 hours are grouped by kind and reason. Each slot lists who is on it (cast; roster: names adds their names).",
+      "description": "Where a project stands in one read: roles with their slots (slot_id, label, open, Mains) and open questions from the brief, people per lane (Selection \u2287 Shortlist \u2287 Final; counts keyed pool, picked, final), live client links with feedback counts, and running jobs, plus suggested next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable false means you may not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled, waiting for input) and failed jobs of the last 24 hours are grouped by kind and reason. Each slot lists who is on it (cast; roster: names adds their names).",
       "operationId": "project_status",
       "http": {
         "method": "GET",
@@ -47926,7 +47926,7 @@
       "name": "find_people",
       "title": "Find people for a role",
       "toolset": "journey",
-      "description": "Search the cast library for a presentation: for one role (role_id; by default only people who fit the role's filters, with what is missing or unknown) or several roles at once (role_ids, up to 6). Filter by age_or_range, exact_age_only, gender, language, skill, city and review_status; page with cursor (next_cursor). hidden_count says how many matched but not the role's filters. Each person shows how reliable their age is (\"34 (exact)\", \"25–34 (range)\"), possible_minor when they may be under 18, and in_project (with workspace_candidate_id) when they are already in this presentation. Then compare faces with contact_sheet or open one with view_person. Name searches (q) answer one row per person: probable duplicate profiles fold into other_profiles, and each row has match {tier, score, reason, duplicate_group, confidence}. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name. names (1-100, instead of q): a list of names, each a string or {name, gender?, age?, casting_id?} (ref echoes back; role_id per name with workspace_id). One call answers one block per name, in the order given: {ref, name, confidence, options (the best people, as the single search ranks them, each with match and other_profiles), excluded (people a hint ruled out, each with excluded_by), hints_ignored}. Hints only rule people out (wrong gender, an age that does not overlap, a different casting ID, failing the role filters); a hint the library cannot read is ignored. confidence: matched = cast the first option; check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty. More than 100 names: split the list.",
+      "description": "Search the cast library for a presentation: for one role (role_id; by default only people who fit the role's filters, with what is missing or unknown) or several roles at once (role_ids, up to 6). Filter by age_or_range, exact_age_only, gender, language, skill, city and review_status; page with cursor (next_cursor). hidden_count says how many matched but not the role's filters. Each person shows how reliable their age is (\"34 (exact)\", \"25\u201334 (range)\"), possible_minor when they may be under 18, and in_project (with workspace_candidate_id) when they are already in this presentation. Then compare faces with contact_sheet or open one with view_person. Name searches (q) answer one row per person: probable duplicate profiles fold into other_profiles, and each row has match {tier, score, reason, duplicate_group, confidence}. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name. names (1-100, instead of q): a list of names, each a string or {name, gender?, age?, casting_id?} (ref echoes back; role_id per name with workspace_id). One call answers one block per name, in the order given: {ref, name, confidence, options (the best people, as the single search ranks them, each with match and other_profiles), excluded (people a hint ruled out, each with excluded_by), hints_ignored}. Hints only rule people out (wrong gender, an age that does not overlap, a different casting ID, failing the role filters); a hint the library cannot read is ignored. confidence: matched = cast the first option; check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty. More than 100 names: split the list.",
       "operationId": "find_people",
       "http": {
         "method": "GET",
@@ -48073,7 +48073,7 @@
                   "gender": {
                     "type": "string",
                     "maxLength": 40,
-                    "description": "male/female (man, woman, boy, girl, ذكر, أنثى ...)."
+                    "description": "male/female (man, woman, boy, girl, \u0630\u0643\u0631, \u0623\u0646\u062b\u0649 ...)."
                   },
                   "age": {
                     "anyOf": [
@@ -50140,7 +50140,7 @@
       "name": "cast_people",
       "title": "Cast people",
       "toolset": "journey",
-      "description": "Place people in roles and lanes in one batch (Shortlist ⊇ Selection ⊇ Final). Each move puts a person in a role or, better, a slot (slot ids are in project_status) with a lane and a position: shortlist keeps them on the Shortlist only (it unpicks them from Selection and Final), selection picks them, final picks them as Main or Backup (Option is refused). Main replaces the slot's Main, who becomes Backup. remove: true with assignment_id takes a casting choice out (ask first). All slides are written in one call, one transaction per slide; for a whole role or slot with notes, cast_slot is simpler. Answers the new lane counts.",
+      "description": "Place people in roles and lanes in one batch (Shortlist \u2287 Selection \u2287 Final). Each move puts a person in a role or, better, a slot (slot ids are in project_status) with a lane and a position: shortlist keeps them on the Shortlist only (it unpicks them from Selection and Final), selection picks them, final picks them as Main or Backup (Option is refused). Main replaces the slot's Main, who becomes Backup. remove: true with assignment_id takes a casting choice out (ask first). All slides are written in one call, one transaction per slide; for a whole role or slot with notes, cast_slot is simpler. Answers the new lane counts.",
       "operationId": "cast_people",
       "http": {
         "method": "POST",
@@ -58535,6 +58535,107 @@
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_my_claude_connection",
+      "description": "Read whether the user's Claude is connected. Whether the acting user has a live Claude connector session with the Studio (connected, and how many sessions). Own sign-in records only. The welcome guide and the account menu use it to show the Connect Claude steps.",
+      "operationId": "get_my_claude_connection",
+      "http": {
+        "method": "GET",
+        "path": "/me/claude-connection"
+      },
+      "capability": "projects.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "$defs": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/ClaudeConnection"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "ClaudeConnection": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "connected": {
+                "type": "boolean",
+                "description": "True when the user has at least one live sign-in made through an enabled Studio connector client."
+              },
+              "sessions": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 99,
+                "description": "Live connector sessions for this user, capped at 99."
+              }
+            },
+            "required": [
+              "connected",
+              "sessions"
+            ],
+            "description": "Whether the acting user's Claude is connected to the Studio. Read from the user's own sign-in records; guidance only, it never grants anything. Removing the connector in Claude can leave a session live until it expires."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
         "idempotentHint": true,
         "openWorldHint": false
       }
