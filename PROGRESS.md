@@ -1,12 +1,13 @@
 # Everyone Presentation Studio - current English-output rollout
 
-## c18 — Bring in cast: designed sheet + library intake without a project (2026-12-16, c18/intake-release) — BUILT, not applied/deployed
+## c18 — Bring in cast: designed sheet + library intake without a project (2026-12-16, c18/intake-release) — RELEASED to previews
 - Owner: "add our creative design style to the side panel"; "add the new cast to our library directly (doesn't need to be a project); if none are new, the add path is removed — Done or Close". Owner chose real library uploads (tapes + photos + scans with no project).
 - Sheet redesign (CastIntakeSheet.tsx, cast-intake.css): drop stage with three how-it-works cards, step bar, summary hero with number tiles, ready-to-add card, duplicate rows with name chips, upload card; light/dark/phone checked (screenshots in .local/c18-ui, git-ignored). Library: "Add N new people to the library" only when something is new, else only Done. Project mode still uploads by itself. Library button renamed "Bring in cast"; the list reloads after an add.
 - Migration 20261217170000_c18_library_intake (replica only; owner tool step c18_library_intake, previous=20261217160000, sha256 f9b085e0…): the library home = the existing "Mostafa Archive Import" workspace (guard: exactly one active). Uploads without workspace_id go there; upload scope, scan write check and the save step accept it for active internal principals with cast.read+cast.upload (no membership); the save step adds nobody to a project (membership_outcome not_requested); uploader reads own job; library tickets read workspace_id null. md5-pinned edits of 7 functions; worker unchanged.
 - API/MCP: start/tape upload/photo reserve accept no workspace_id; bring_in_cast workspace_id "library"; start rows project "library". Contracts regenerated (350 schemas, 202 tools), parity PASS; skill notes updated.
 - Evidence: new DB test tests/db/c18/cast-intake-library.sql 18/18 on a fresh replica replaying all 18 live migrations after m76 (hashes match the owner tool; image eps-c18-live:h143, container eps-c18-library); a1 upload journey, a1 membership media, m30 auto-merge, c10 video-profile/appearance, c18 lookup/photos/tickets/maybe all pass after it. Unit 1155/1155, e2e cast-intake 3/3, tsc clean.
-- Next: owner yes to apply 20261217170000 live (step c18_library_intake), redeploy slides + staging previews, push.
+- Owner yes: 20261217170000 applied live (step c18_library_intake) → history 144, head 20261217170000 (next previous=20261217170000). Previews from d32a29cb: slides pilot-q42qfp08o (rollback pilot-dryva85uv), staging pilot-368satqnj (rollback pilot-pft2ooqru); smoke sign-in 200, /mcp 401, ticket AUTH_REQUIRED. Branch pushed. Production unchanged.
+- Next: signed-in try on slides (Library page → Bring in cast → Add); production release needs owner yes.
 
 ## c18 — Bring in cast is fully automatic (2026-12-16, c18/cast-intake 674dc883 → c18/intake-release 827a4109) — RELEASED to previews
 - Owner: no "to check" step, nobody sorts or confirms people; the sorting screen disappears completely; face comparison later.

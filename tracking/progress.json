@@ -16960,7 +16960,7 @@
     },
     "library_intake": {
       "date": "2026-12-16",
-      "status": "implemented_unverified",
+      "status": "deployed_previews",
       "migration": "20261217170000_c18_library_intake (replica only; previous 20261217160000)",
       "evidence": [
         "DB cast-intake-library 18/18 on live-equivalent replica",
@@ -16969,7 +16969,16 @@
         "e2e cast-intake 3/3",
         "parity PASS 202 tools"
       ],
-      "next": "Owner yes: apply live, redeploy previews, push"
+      "next": "Signed-in check on slides; production needs owner yes",
+      "live_history": 144,
+      "deploys": {
+        "slides": "pilot-q42qfp08o",
+        "staging": "pilot-368satqnj"
+      },
+      "rollbacks": {
+        "slides": "pilot-dryva85uv",
+        "staging": "pilot-pft2ooqru"
+      }
     }
   }
 }
