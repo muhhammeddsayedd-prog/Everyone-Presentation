@@ -46,7 +46,7 @@ test('EXIF orientation: only a turned or flipped JPEG counts as rotated', async 
 });
 
 const row = (ref: string, verdict: CastIntakePeopleRow['verdict'], extra: Partial<CastIntakePeopleRow> = {}): CastIntakePeopleRow => ({
-  ref, verdict, candidate_id: null, matched_by: [], alternatives: [], reasons: [], files: [], layout: 'person_folder', name: null, name_ar: null, name_latin: null,
+  ref, verdict, candidate_id: null, matched_by: [], maybe_same: [], reasons: [], files: [], layout: 'person_folder', name: null, name_ar: null, name_latin: null,
   sources: [], labels: [], flags: [], merged_refs: [], similar_refs: [], ...extra });
 const K = 'c18c0000-0000-4000-8000-000000000101';
 const female = { kind: 'gender' as const, value: 'female' as const, from: 'Female', on: true };
@@ -57,34 +57,37 @@ const result: CastIntakeCheckResult = {
     row('B/Female/Synthetic Rana', 'new', { name: 'Synthetic Rana', name_latin: 'Synthetic Rana', name_ar: 'رنا تجريبية', labels: [female, kuwait],
       files: [{ path: 'B/Female/Synthetic Rana/r.mp4', kind: 'tape', verdict: 'new_tape' }, { path: 'B/Female/Synthetic Rana/1.jpg', kind: 'photo', verdict: 'new_photo' },
         { path: 'B/Female/Synthetic Rana/1 copy.jpg', kind: 'photo', verdict: 'repeat_in_batch' }] }),
-    row('B/Mariam', 'check', { name: 'Mariam', reasons: ['one_word_name'], alternatives: [K], files: [{ path: 'B/Mariam/m.jpg', kind: 'photo', verdict: 'new_photo' }] }),
+    row('B/Mariam', 'new', { name: 'Mariam', name_latin: 'Mariam', reasons: ['one_word_name'], maybe_same: [K], files: [{ path: 'B/Mariam/m.jpg', kind: 'photo', verdict: 'new_photo' }] }),
+    row('B/Male/#unnamed', 'skip', { layout: 'loose_photos', reasons: ['no_name'], files: [{ path: 'B/Male/x.jpg', kind: 'photo', verdict: 'new_photo' }] }),
+    row('B/Male/WhatsApp Video 2022.mp4', 'new', { layout: 'loose_tape', reasons: ['no_name'], files: [{ path: 'B/Male/WhatsApp Video 2022.mp4', kind: 'tape', verdict: 'new_tape' }] }),
   ],
   library: {}, skipped: [], categories: [{ path: 'B/Female', labels: [female] }, { path: 'B/الكويت', labels: [kuwait] }],
-  counts: { files: 6, people: 3, known: 1, new: 1, check: 1, new_tapes: 1, new_photos: 3, already_there: 1, repeats: 1, skipped: 0 },
+  counts: { files: 8, people: 5, known: 1, new: 3, skipped_people: 1, maybe_same: 1, new_tapes: 2, new_photos: 4, already_there: 1, repeats: 1, skipped: 0 },
 };
 
-test('sorting screen defaults: known to their profile, new created, check waits; gender on, country off', () => {
+test('automatic decisions: known to their profile, new created (linked when unsure, named when no name), skip stays out; gender on, country off', () => {
   const decisions = defaultDecisions(result);
   assert.deepEqual(decisions['B/Known'], { action: 'existing', candidate_id: K });
-  assert.deepEqual(decisions['B/Female/Synthetic Rana'], { action: 'new', name: 'Synthetic Rana', name_ar: 'رنا تجريبية' });
-  assert.deepEqual(decisions['B/Mariam'], { action: 'undecided' });
+  assert.deepEqual(decisions['B/Female/Synthetic Rana'], { action: 'new', name: 'Synthetic Rana', name_ar: 'رنا تجريبية', maybe_same: [] });
+  assert.deepEqual(decisions['B/Mariam'], { action: 'new', name: 'Mariam', name_ar: null, maybe_same: [K] });
+  assert.deepEqual(decisions['B/Male/#unnamed'], { action: 'skip' });
+  assert.deepEqual(decisions['B/Male/WhatsApp Video 2022.mp4'], { action: 'new', name: 'Name not provided (Male/WhatsApp Video 2022)', name_ar: null, maybe_same: [] });
   const labels = defaultLabels(result);
   assert.equal(labels[labelKey(female)], true); assert.equal(labels[labelKey(kuwait)], false);
   const plan = buildPlan(result, decisions, labels);
-  assert.deepEqual(plan.counts, { people: 2, created: 1, existing: 1, tapes: 1, photos: 2, skipped_people: 0, undecided: 1 });
-  assert.deepEqual(plan.people, [
+  assert.deepEqual(plan.counts, { people: 4, created: 3, existing: 1, tapes: 2, photos: 3, skipped_people: 1, maybe_same: 1 });
+  assert.deepEqual(plan.people.slice(0, 3), [
     { ref: 'B/Known', action: 'existing', candidate_id: K, has_tapes: false },
-    { ref: 'B/Female/Synthetic Rana', action: 'new', name: 'Synthetic Rana', name_ar: 'رنا تجريبية', has_tapes: true, gender: 'female' }]);
-  assert.deepEqual(plan.uploads.map(u => u.path), ['B/Known/p.jpg', 'B/Female/Synthetic Rana/r.mp4', 'B/Female/Synthetic Rana/1.jpg']);
+    { ref: 'B/Female/Synthetic Rana', action: 'new', name: 'Synthetic Rana', name_ar: 'رنا تجريبية', has_tapes: true, gender: 'female' },
+    { ref: 'B/Mariam', action: 'new', name: 'Mariam', has_tapes: false, maybe_same: [K] }]);
+  assert.deepEqual(plan.uploads.map(u => u.path), ['B/Known/p.jpg', 'B/Female/Synthetic Rana/r.mp4', 'B/Female/Synthetic Rana/1.jpg', 'B/Mariam/m.jpg', 'B/Male/WhatsApp Video 2022.mp4']);
 });
 
-test('decisions change the plan: check resolved to a person, country turned on, a person skipped, a too-long tape left out', () => {
-  const decisions = { ...defaultDecisions(result), 'B/Mariam': { action: 'existing' as const, candidate_id: K }, 'B/Known': { action: 'skip' as const } };
+test('the plan follows labels and leaves out too-long tapes', () => {
   const labels = { ...defaultLabels(result), [labelKey(kuwait)]: true };
-  const plan = buildPlan(result, decisions, labels, { tooLong: new Set(['B/Female/Synthetic Rana/r.mp4']) });
-  assert.equal(plan.counts.skipped_people, 1); assert.equal(plan.counts.undecided, 0);
+  const plan = buildPlan(result, defaultDecisions(result), labels, { tooLong: new Set(['B/Female/Synthetic Rana/r.mp4']) });
   assert.deepEqual(plan.people.find(p => p.ref === 'B/Female/Synthetic Rana'), { ref: 'B/Female/Synthetic Rana', action: 'new', name: 'Synthetic Rana', name_ar: 'رنا تجريبية', has_tapes: false, gender: 'female', country: 'Kuwait' });
-  assert.deepEqual(plan.uploads.map(u => u.path), ['B/Female/Synthetic Rana/1.jpg', 'B/Mariam/m.jpg']);
+  assert.ok(!plan.uploads.some(u => u.path === 'B/Female/Synthetic Rana/r.mp4'));
 });
 
 test('batch ids are stable for the same folder and differ by person, project or files; keys are bounded', async () => {

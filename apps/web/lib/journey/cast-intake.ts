@@ -1,13 +1,13 @@
 // c18 Bring in cast for Claude (phase 4). Claude Code has the folder; its cast-folder script hands the listing over and
 // sends the bytes with a ticket that acts as nobody. Every step that needs the person runs here, in their own session:
 //   bring_in_cast {step: ticket}  → a ticket and the command to run (script: scan → listing)
-//   check_cast_files {ticket_id}  → who is known / new / to check (the same check as the Bring in cast sheet)
+//   check_cast_files {ticket_id}  → who is known / new / skipped, decided automatically (the same check as the Bring in cast sheet)
 //   bring_in_cast {step: start}   → people created or added, upload targets saved for the script (script: upload)
 //   bring_in_cast {step: finish}  → uploads completed, tapes queued for scanning
 //   cast_intake_status {batch_id} → each tape's scan and each photo
 import { castIntakeKey, type IntakeTicket } from '@eps/central';
 import { DomainError, type CastIntakeCheckResult, type CastIntakeListing, type CastIntakePeopleRow, type CastIntakeStartRow } from '@eps/domain';
-import { batchIdFor, buildPlan, defaultDecisions, defaultLabels, labelKey, type RowDecision, type UploadItem } from '../cast-intake/plan';
+import { batchIdFor, buildPlan, defaultDecisions, defaultLabels, labelKey, newPersonName, type UploadItem } from '../cast-intake/plan';
 import { invalid, mapLimit, type JourneyContext, type NextAction, type UploadTarget } from './context';
 
 export interface IntakePorts {
@@ -57,26 +57,27 @@ function scriptCommand(ctx: JourneyContext, step: 'scan' | 'upload', ticket: str
     : `node claude-skills/everyone-studio-files/scripts/cast-folder.mjs upload "<folder>" --server ${server} --ticket ${ticket}`;
 }
 
-/** One row as Claude sees it: names, the library match or the options, and what is new. */
+/** One row as Claude sees it: names, the library match (or, for a new person, who they may also be), and what is new. */
 function row(result: CastIntakeCheckResult, person: CastIntakePeopleRow, full: boolean) {
   const count = (verdict: string) => person.files.filter(f => f.verdict === verdict).length;
   const who = (id: string) => ({ candidate_id: id, name: result.library[id]?.name ?? null, name_ar: result.library[id]?.name_ar ?? null, tapes: result.library[id]?.tape_count ?? null });
-  return { ref: person.ref, verdict: person.verdict, name: person.name, name_ar: person.name_ar,
+  return { ref: person.ref, verdict: person.verdict, name: person.verdict === 'new' ? newPersonName(person) : person.name, name_ar: person.name_ar,
     ...(person.candidate_id ? { library: who(person.candidate_id) } : {}),
-    ...(full && person.alternatives.length ? { options: person.alternatives.map(who) } : {}),
+    ...(person.maybe_same.length ? { maybe_same: person.maybe_same.map(who) } : {}),
     ...(person.reasons.length ? { reasons: person.reasons } : {}),
     ...(full ? { sources: person.sources.map(s => `${s.kind}: ${s.text}`) } : {}),
     new_tapes: count('new_tape'), new_photos: count('new_photo'), already_there: count('already_there'),
     ...(person.labels.length ? { labels: person.labels.map(l => `${l.kind}=${l.value}${l.on ? '' : ' (off)'}`) } : {}) };
 }
-type Group = 'check' | 'new' | 'known_new' | 'known_nothing';
-const groupOf = (person: CastIntakePeopleRow): Group => person.verdict === 'check' ? 'check' : person.verdict === 'new' ? 'new'
+type Group = 'new' | 'known_new' | 'known_nothing' | 'skipped';
+const GROUPS: Group[] = ['new', 'known_new', 'known_nothing', 'skipped'];
+const groupOf = (person: CastIntakePeopleRow): Group => person.verdict === 'skip' ? 'skipped' : person.verdict === 'new' ? 'new'
   : person.files.some(f => f.verdict === 'new_tape' || f.verdict === 'new_photo') ? 'known_new' : 'known_nothing';
 
 /** Check the handed-over folder against the library. Reads only; the result is kept on the ticket for start. */
 export async function checkCastFiles(ctx: JourneyContext, id: string, body: Record<string, unknown>) {
   const intake = ports(ctx); const tid = ticketId(id);
-  const show = body.show === undefined ? 'default' : typeof body.show === 'string' && ['default', 'check', 'new', 'known_new', 'known_nothing'].includes(body.show) ? body.show : invalid('show is check, new, known_new or known_nothing.');
+  const show = body.show === undefined ? 'default' : typeof body.show === 'string' && ['default', ...GROUPS].includes(body.show) ? body.show : invalid('show is new, known_new, known_nothing or skipped.');
   const offset = body.offset === undefined ? 0 : Number.isSafeInteger(body.offset) && (body.offset as number) >= 0 ? body.offset as number : invalid('offset is a whole number.');
   let ticket = await intake.getTicket(tid);
   if (ticket.status === 'waiting') return { summary: 'The script has not handed over the folder yet. Run the scan command, then call check_cast_files again.', status: 'waiting', ticket_id: tid, next_actions: [] as NextAction[] };
@@ -87,46 +88,24 @@ export async function checkCastFiles(ctx: JourneyContext, id: string, body: Reco
     result = await intake.check({ files: listing.files, workspace_id: ticket.workspace_id });
     ticket = await intake.saveTicket(tid, { status: 'checked', result });
   }
-  const groups: Record<Group, CastIntakePeopleRow[]> = { check: [], new: [], known_new: [], known_nothing: [] };
+  const groups: Record<Group, CastIntakePeopleRow[]> = { new: [], known_new: [], known_nothing: [], skipped: [] };
   for (const person of result.people) groups[groupOf(person)].push(person);
-  const page = (group: Group, size: number) => groups[group].slice(show === group ? offset : 0, (show === group ? offset : 0) + size).map(p => row(result!, p, group === 'check'));
+  const page = (group: Group, size: number) => groups[group].slice(show === group ? offset : 0, (show === group ? offset : 0) + size).map(p => row(result!, p, group !== 'known_nothing'));
   const c = result.counts;
-  const labels = [...new Map(result.people.flatMap(p => p.verdict === 'known' ? [] : p.labels).map(l => [labelKey(l), l])).values()]
+  const labels = [...new Map(result.people.flatMap(p => p.verdict === 'new' ? p.labels : []).map(l => [labelKey(l), l])).values()]
     .map(l => ({ from: l.from, label: `${l.kind}=${l.value}`, suggested: l.on }));
-  const summary = `${plural(c.people, 'person', 'people')} in ${plural(c.files, 'file')}: ${c.known} already in the library, ${c.new} new, ${c.check} to check. `
-    + `${plural(c.new_tapes, 'new tape')} and ${plural(c.new_photos, 'new photo')} would upload; ${plural(c.already_there, 'file')} are already there`
-    + `${c.repeats ? `, ${c.repeats} repeat inside the folder` : ''}${c.skipped ? `, ${c.skipped} skipped` : ''}.`
-    + (c.check ? ' Decide every "check" row (one of its options, new, or skip) before starting.' : '');
-  const sizes: Record<Group, number> = show === 'default' ? { check: 200, new: 100, known_new: 100, known_nothing: 0 } : { check: 0, new: 0, known_new: 0, known_nothing: 0, [show as Group]: 200 };
+  const summary = `${plural(c.people, 'person', 'people')} in ${plural(c.files, 'file')}: ${c.known} already in the library, ${c.new} new`
+    + `${c.maybe_same ? ` (${c.maybe_same} of them may also be someone in the library: they are linked as probable duplicates)` : ''}`
+    + `${c.skipped_people ? `, ${c.skipped_people} skipped (group tapes or unnamed loose photos)` : ''}. `
+    + `${plural(c.new_tapes, 'new tape')} and ${plural(c.new_photos, 'new photo')} will upload; ${plural(c.already_there, 'file')} are already there`
+    + `${c.repeats ? `, ${c.repeats} repeat inside the folder` : ''}${c.skipped ? `, ${c.skipped} files skipped` : ''}. Everything is decided automatically: start when ready.`;
+  const sizes: Record<Group, number> = show === 'default' ? { new: 100, known_new: 100, known_nothing: 0, skipped: 50 } : { new: 0, known_new: 0, known_nothing: 0, skipped: 0, [show as Group]: 200 };
   return { summary, status: 'checked', ticket_id: tid, workspace_id: ticket.workspace_id, counts: c, labels,
-    people: { check: page('check', sizes.check), new: page('new', sizes.new), known_new: page('known_new', sizes.known_new), known_nothing: page('known_nothing', sizes.known_nothing) },
-    totals: { check: groups.check.length, new: groups.new.length, known_new: groups.known_new.length, known_nothing: groups.known_nothing.length },
+    people: { new: page('new', sizes.new), known_new: page('known_new', sizes.known_new), known_nothing: page('known_nothing', sizes.known_nothing), skipped: page('skipped', sizes.skipped) },
+    totals: { new: groups.new.length, known_new: groups.known_new.length, known_nothing: groups.known_nothing.length, skipped: groups.skipped.length },
     skipped: result.skipped.slice(0, 50),
-    next_actions: [{ tool: 'bring_in_cast', arguments: { workspace_id: ticket.workspace_id, body: { step: 'start', ticket_id: tid, decisions: [] } },
-      why: 'Create the new people, add everyone to the project and reserve the uploads. Give a decision for every check row.' }] as NextAction[] };
-}
-
-function decisionsFrom(result: CastIntakeCheckResult, raw: unknown): Record<string, RowDecision> {
-  const decisions = defaultDecisions(result);
-  if (raw === undefined) return decisions;
-  if (!Array.isArray(raw) || raw.length > 5000) invalid('decisions is a list of {ref, action: existing | new | skip, candidate_id?, name?, name_ar?}.');
-  const refs = new Set(result.people.map(p => p.ref));
-  for (const [i, item] of (raw as unknown[]).entries()) {
-    const d = item as Record<string, unknown>;
-    if (!d || typeof d !== 'object' || typeof d.ref !== 'string' || !refs.has(d.ref)) invalid(`decisions[${i}].ref is not a person of this folder (use the ref check_cast_files gave).`);
-    const ref = d.ref as string;
-    if (d.action === 'skip') decisions[ref] = { action: 'skip' };
-    else if (d.action === 'existing') {
-      if (typeof d.candidate_id !== 'string' || !UUID.test(d.candidate_id)) invalid(`decisions[${i}].candidate_id is the library person's id.`);
-      decisions[ref] = { action: 'existing', candidate_id: d.candidate_id as string };
-    } else if (d.action === 'new') {
-      const person = result.people.find(p => p.ref === ref)!;
-      const name = typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 200) : person.name_latin ?? person.name ?? person.name_ar;
-      if (!name) invalid(`decisions[${i}].name is needed: this row has no name.`);
-      decisions[ref] = { action: 'new', name: name!, name_ar: typeof d.name_ar === 'string' && d.name_ar.trim() ? d.name_ar.trim().slice(0, 200) : person.name_ar && person.name_ar !== name ? person.name_ar : null };
-    } else invalid(`decisions[${i}].action is existing, new or skip.`);
-  }
-  return decisions;
+    next_actions: [{ tool: 'bring_in_cast', arguments: { workspace_id: ticket.workspace_id, body: { step: 'start', ticket_id: tid } },
+      why: 'Create the new people (linked to probable duplicates), add everyone to the project and reserve the uploads.' }] as NextAction[] };
 }
 
 function labelsFrom(result: CastIntakeCheckResult, raw: unknown): Record<string, boolean> {
@@ -191,13 +170,9 @@ export async function bringInCast(ctx: JourneyContext, workspaceId: string, body
 
   if (step === 'start') {
     if (ticket.status === 'finished') invalid('This hand-over is finished. Start a new one for more files.');
-    const decisions = decisionsFrom(result!, body.decisions);
+    if (body.decisions !== undefined) invalid('Bring in cast decides every person automatically; send start without decisions.');
     const tooLong = new Set(listing!.files.filter(f => (f.duration_ms ?? 0) > TAPE_MAX_MS).map(f => f.path));
-    const plan = buildPlan(result!, decisions, labelsFrom(result!, body.labels), { tooLong });
-    if (plan.counts.undecided) {
-      const open = result!.people.filter(p => (decisions[p.ref]?.action ?? 'undecided') === 'undecided').map(p => p.ref);
-      invalid(`Decide ${plural(open.length, 'check row')} first (existing with candidate_id, new, or skip): ${open.slice(0, 20).join(' | ')}`);
-    }
+    const plan = buildPlan(result!, defaultDecisions(result!), labelsFrom(result!, body.labels), { tooLong });
     const batchId = ticket.batch_id ?? await batchIdFor(intake.principalId, workspaceId, listing!.files.map(f => ({ path: f.path, size: f.size })));
     const started = plan.people.length ? await intake.start({ workspace_id: workspaceId, batch_id: batchId, people: plan.people }, castIntakeKey(batchId, 'start', 'start')) : { batch_id: batchId, people: [] };
     const ids = new Map(started.people.map(r => [r.ref, r.candidate_id ?? undefined]));
@@ -213,12 +188,13 @@ export async function bringInCast(ctx: JourneyContext, workspaceId: string, body
     const list = [...targets.values()]; const open = list.filter(t => t.status === 'open').length;
     const problems = list.filter(t => ['failed', 'blocked', 'not_prepared'].includes(t.status));
     const more = pending.length > 0;
-    return { summary: `${plural(started.people.filter(r => r.created).length, 'new profile')} made, ${plural(started.people.filter(r => r.project === 'added' || r.project === 'already_member').length, 'person', 'people')} in the project`
+    const linked = started.people.filter(r => (r.linked ?? 0) > 0).length;
+    return { summary: `${plural(started.people.filter(r => r.created).length, 'new profile')} made${linked ? ` (${linked} linked to probable duplicates)` : ''}, ${plural(started.people.filter(r => r.project === 'added' || r.project === 'already_member').length, 'person', 'people')} in the project`
         + `${started.people.some(r => r.project === 'with_tape') ? ` (${started.people.filter(r => r.project === 'with_tape').length} join when their tape is scanned)` : ''}. `
         + `${plural(open, 'file')} ready to send${problems.length ? `, ${plural(problems.length, 'file')} cannot go (see problems)` : ''}.`
         + (more ? ` ${plural(pending.length, 'file')} still to reserve: call bring_in_cast start again with the same body.` : ' Now run the upload command, then call bring_in_cast {step: "finish"}.'),
       status: more ? 'reserving' : 'ready_to_send', ticket_id: tid, batch_id: batchId, more, reserved_now: next,
-      people: started.people.map(r => ({ ref: r.ref, candidate_id: r.candidate_id, created: r.created, project: r.project, ...(r.error ? { error: r.error.message } : {}) })),
+      people: started.people.map(r => ({ ref: r.ref, candidate_id: r.candidate_id, created: r.created, project: r.project, ...(r.linked ? { linked: r.linked } : {}), ...(r.error ? { error: r.error.message } : {}) })),
       problems: problems.slice(0, 50).map(t => ({ path: t.path, status: t.status, message: t.message ?? null })),
       upload_command: more ? null : scriptCommand(ctx, 'upload', '<the ticket>'),
       next_actions: [more ? { tool: 'bring_in_cast', arguments: { workspace_id: workspaceId, body: { ...body } }, why: 'More files to reserve.' }

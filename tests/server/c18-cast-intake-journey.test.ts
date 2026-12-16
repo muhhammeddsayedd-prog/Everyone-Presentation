@@ -24,7 +24,7 @@ const LISTING = parseCastIntakeListing({ version: 1, tool: 'cast-folder/1', file
 
 function fake(options: { incomplete?: Set<string> } = {}) {
   let ticket: IntakeTicket & { listing?: unknown; result?: unknown; targets?: unknown[] } | null = null;
-  const log: string[] = []; const sessions: Record<string, unknown>[] = []; const photos: Record<string, unknown>[] = [];
+  const log: string[] = []; const sessions: Record<string, unknown>[] = []; const photos: Record<string, unknown>[] = []; const starts: unknown[] = [];
   const intake: IntakePorts = {
     principalId: 'c18d0000-0000-4000-8000-0000000000ff',
     async createTicket(workspaceId) {
@@ -44,7 +44,7 @@ function fake(options: { incomplete?: Set<string> } = {}) {
       });
     },
     async start(input) {
-      log.push('start');
+      log.push('start'); starts.push(structuredClone(input.people));
       return { batch_id: (input as { batch_id: string }).batch_id, people: (input.people as { ref: string; action: string; candidate_id?: string; has_tapes: boolean }[])
         .map(p => ({ ref: p.ref, candidate_id: p.action === 'existing' ? p.candidate_id! : NEW, created: p.action === 'new', project: p.has_tapes ? 'with_tape' as const : 'added' as const, error: null })) };
     },
@@ -66,11 +66,11 @@ function fake(options: { incomplete?: Set<string> } = {}) {
     throw new Error(`unexpected ${name}`);
   };
   const ctx: JourneyContext = { call, images: { photo: async () => new Uint8Array(), media: async () => new Uint8Array() }, appOrigin: 'https://studio.example', intake };
-  return { ctx, log, sessions, photos, list: () => ticket!, putListing: () => { ticket = { ...ticket!, status: 'listed', listing: LISTING, files: LISTING.files.length }; } };
+  return { ctx, log, sessions, photos, starts, list: () => ticket!, putListing: () => { ticket = { ...ticket!, status: 'listed', listing: LISTING, files: LISTING.files.length }; } };
 }
 
-test('Claude brings in a local folder: ticket, check, decide, start (targets for the script), finish, status', async () => {
-  const { ctx, log, sessions, photos, list, putListing } = fake({ incomplete: new Set(['upload-2']) });
+test('Claude brings in a local folder: ticket, check, start (automatic, targets for the script), finish, status', async () => {
+  const { ctx, log, sessions, photos, starts, list, putListing } = fake({ incomplete: new Set(['upload-2']) });
   const made = await bringInCast(ctx, W, { step: 'ticket' });
   assert.match(String(made.ticket), /^cit_[A-Za-z0-9_-]{43}$/u);
   assert.match(String(made.scan_command), /cast-folder\.mjs scan "<folder>" --server https:\/\/studio\.example --ticket cit_/u);
@@ -80,16 +80,19 @@ test('Claude brings in a local folder: ticket, check, decide, start (targets for
   putListing();
   const checked = await checkCastFiles(ctx, tid, {});
   assert.equal(checked.status, 'checked'); assert.deepEqual(log, ['check', 'save:checked']);
-  assert.match(String(checked.summary), /^4 people in 5 files: 2 already in the library, 1 new, 1 to check\./u);
-  const people = checked.people as Record<string, { ref: string; options?: { candidate_id: string }[] }[]>;
-  assert.deepEqual(people.check![0]!.options!.map(o => o.candidate_id), [O1, O2]);
+  assert.match(String(checked.summary), /^4 people in 5 files: 2 already in the library, 2 new \(1 of them may also be someone in the library: they are linked as probable duplicates\)\./u);
+  const people = checked.people as Record<string, { ref: string; name: string; maybe_same?: { candidate_id: string }[] }[]>;
+  assert.equal(people.check, undefined, 'nothing asks a person');
+  const omarRow = people.new!.find(p => p.name === 'Omar Ashraf Synthetic')!;
+  assert.deepEqual(omarRow.maybe_same!.map(o => o.candidate_id), [O1, O2]);
   await checkCastFiles(ctx, tid, {}); assert.equal(log.filter(l => l === 'check').length, 1, 'a checked ticket is not checked again');
 
-  await assert.rejects(bringInCast(ctx, W, { step: 'start', ticket_id: tid }), /Decide 1 check row first/u);
-  const omar = people.check![0]!.ref;
-  const started = await bringInCast(ctx, W, { step: 'start', ticket_id: tid, decisions: [{ ref: omar, action: 'existing', candidate_id: O1 }] });
+  await assert.rejects(bringInCast(ctx, W, { step: 'start', ticket_id: tid, decisions: [] }), /automatically/u);
+  const started = await bringInCast(ctx, W, { step: 'start', ticket_id: tid });
   assert.equal(started.status, 'ready_to_send');
-  assert.deepEqual(sessions.map(s => [s.candidate_id, s.filename]).sort(), [[K, 'Karim Synthetic.mp4'], [O1, 'Omar Ashraf Synthetic.mp4']].sort(), 'Samir\'s tape is already there');
+  const omarStart = (starts[0] as { ref: string; action: string; maybe_same?: string[] }[]).find(p => p.ref === omarRow.ref)!;
+  assert.deepEqual([omarStart.action, omarStart.maybe_same], ['new', [O1, O2]], 'unsure: a new person linked to the namesakes');
+  assert.deepEqual(sessions.map(s => [s.candidate_id, s.filename]).sort(), [[K, 'Karim Synthetic.mp4'], [NEW, 'Omar Ashraf Synthetic.mp4']].sort(), 'Samir\'s tape is already there');
   assert.ok(sessions.every(s => s.batch_id === list().batch_id && s.purpose === 'candidate_video'));
   assert.deepEqual(photos.map(p => p.candidate_id), [NEW], 'only the prepared photo is reserved');
   assert.equal(photos[0]!.perceptual_hash, '0f0f0f0f0f0f0f0f', 'the photo keeps its fingerprint, so later checks find it');
@@ -98,7 +101,7 @@ test('Claude brings in a local folder: ticket, check, decide, start (targets for
   assert.equal(targets.find(t => t.path.endsWith('Karim Synthetic.mp4'))!.tus!.upload_url, 'https://storage.example/tus');
 
   // Same body again: nothing new to reserve (links are fresh), and start ran with the same batch.
-  await bringInCast(ctx, W, { step: 'start', ticket_id: tid, decisions: [{ ref: omar, action: 'existing', candidate_id: O1 }] });
+  await bringInCast(ctx, W, { step: 'start', ticket_id: tid });
   assert.equal(sessions.length, 2);
 
   const finished = await bringInCast(ctx, W, { step: 'finish', ticket_id: tid });

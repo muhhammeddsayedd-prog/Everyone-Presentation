@@ -55,27 +55,19 @@ STR = {'type': 'string'}
 ID = R('Id')
 body = lambda props, required=(): {'type': 'object', 'additionalProperties': False, 'properties': props, **({'required': list(required)} if required else {})}
 
-DECISION = body({'ref': {'type': 'string', 'minLength': 1, 'maxLength': 1000, 'description': 'The row ref check_cast_files gave.'},
-                 'action': {'type': 'string', 'enum': ['existing', 'new', 'skip']},
-                 'candidate_id': {**ID, 'description': 'With existing: the library person (one of the row\'s options, or one you found with find_people).'},
-                 'name': {'type': 'string', 'maxLength': 200, 'description': 'With new: the profile name (defaults to the folder or file name).'},
-                 'name_ar': {'type': 'string', 'maxLength': 200}}, ['ref', 'action'])
 LABEL = body({'from': {'type': 'string', 'maxLength': 1000}, 'label': {'type': 'string', 'maxLength': 200}}, ['from', 'label'])
 SCHEMAS = {
-    'CastIntakeDecision': DECISION,
     'BringInCastInput': body({
         'step': {'type': 'string', 'enum': ['ticket', 'start', 'finish', 'cancel'],
                  'description': 'ticket: a hand-over ticket and the scan command. start: create/add people and reserve uploads (repeat while more). '
                                 'finish: complete what the script sent (repeat while more). cancel: close the hand-over.'},
         'ticket_id': ID,
-        'decisions': {'type': 'array', 'maxItems': 5000, 'items': R('CastIntakeDecision'),
-                      'description': 'With start: a decision for every check row; known and new rows default to existing and new (give skip to leave one out).'},
         'labels': {'anyOf': [{'type': 'string', 'enum': ['suggested', 'none']}, {'type': 'array', 'maxItems': 200, 'items': R('CastIntakeLabelChoice')}],
                    'description': 'Folder labels for new people: suggested (gender folders on, country off; the default), none, or the exact list to apply.'},
     }, ['step']),
     'CastIntakeLabelChoice': LABEL,
-    'CheckCastFilesInput': body({'show': {'type': 'string', 'enum': ['default', 'check', 'new', 'known_new', 'known_nothing'],
-                                          'description': 'One group, 200 rows from offset (default: every check row and the first 100 new and known-with-new-material rows).'},
+    'CheckCastFilesInput': body({'show': {'type': 'string', 'enum': ['default', 'new', 'known_new', 'known_nothing', 'skipped'],
+                                          'description': 'One group, 200 rows from offset (default: the first 100 new and known-with-new-material rows and 50 skipped).'},
                                  'offset': {'type': 'integer', 'minimum': 0}}),
     'CastIntakeTicketView': {'type': 'object', 'additionalProperties': True, 'required': ['ticket_id', 'status', 'files', 'expires_at'],
                              'description': 'c18: a folder hand-over as its holder sees it; targets only once the owner has started it.',
@@ -95,15 +87,16 @@ SCHEMAS = {
 }
 
 FLOW = ('Claude Code with a local cast folder: 1) bring_in_cast {step: ticket} gives a ticket and a scan command; run it (it sends names, sizes and '
-        'fingerprints, never files). 2) check_cast_files {ticket_id}: who is known, new or to check. 3) bring_in_cast {step: start} with a decision '
-        'for every check row (repeat while more). 4) run the upload command with the same ticket. 5) bring_in_cast {step: finish} (repeat while more). '
+        'fingerprints, never files). 2) check_cast_files {ticket_id}: who is known, new (with probable duplicates) or skipped, decided '
+        'automatically. 3) bring_in_cast {step: start} (no decisions; repeat while more). 4) run the upload command with the same ticket. 5) bring_in_cast {step: finish} (repeat while more). '
         '6) cast_intake_status {batch_id}. The ticket only hands over the listing and reads upload links; every change runs as the person.')
 OPS = [
     ('bring_in_cast', 'POST', '/workspaces/{workspace_id}/cast-intake', 'workspace_id', 'cast.upload', 'bringInCast', 'BringInCastInput', False, True, 'Bring in cast from a folder',
      'Bring a local cast folder (person folders, tapes named after people, category folders) into a project and the library, uploading only what is new. ' + FLOW),
     ('check_cast_files', 'POST', '/cast-intake-tickets/{ticket_id}/check', 'ticket_id', 'cast.read', 'checkCastFiles', 'CheckCastFilesInput', True, False, 'Check a cast folder',
-     'Check a handed-over cast folder against the library, person by person (known / new / check) and file by file (already there / new). Reads only; '
-     'the result is kept on the ticket for bring_in_cast start. Check rows list their options: compare with view_person or contact_sheet before deciding.'),
+     'Check a handed-over cast folder against the library, person by person (known / new / skipped, decided automatically) and file by file '
+     '(already there / new). Reads only; the result is kept on the ticket for bring_in_cast start. A new person the check was unsure about lists '
+     'maybe_same: they are still made new and linked to those profiles as probable duplicates, so nothing waits for a person.'),
     ('cast_intake_status', 'GET', '/cast-intake-batches/{batch_id}', 'batch_id', 'cast.read', 'castIntakeStatus', None, True, False, 'Cast folder progress',
      'A brought-in batch: each tape\'s scan (people with tapes join the project when it finishes) and the photos added.'),
 ]
@@ -112,6 +105,7 @@ path = ROOT / 'contracts/openapi.yaml'
 api = yaml.safe_load(path.read_text(encoding='utf-8'))
 schemas = api['components']['schemas']
 schemas.update(plain(SCHEMAS))
+schemas.pop('CastIntakeDecision', None)  # start takes no decisions since the intake is automatic
 check_op = api['paths']['/cast-intake/check']['post']
 check_op['operationId'] = 'check_cast_intake'
 check_op['description'] = check_op['description'].replace('the journey tool check_cast_files', 'the journey tool check_cast_files (ticket hand-over)')

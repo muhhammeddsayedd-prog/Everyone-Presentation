@@ -51,6 +51,8 @@ export const REQUIRED_MIGRATIONS = [
   '20261217130000',
   // c18 fix: an unknown ticket reading its targets is RESOURCE_NOT_FOUND (was an empty row).
   '20261217140000',
+  // c18: automatic intake — a new person is linked to the profiles they may also be (eps_cast_intake_link_maybe).
+  '20261217160000',
 ] as const;
 
 export interface ServerInfo {

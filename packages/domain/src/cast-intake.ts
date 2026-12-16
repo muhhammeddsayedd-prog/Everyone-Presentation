@@ -423,8 +423,12 @@ export interface StoredTape { candidate_id: string; duration_ms: number | null; 
 export interface SourceLookup { source: NameSource; confidence: 'matched' | 'check' | 'not_found'; options: { candidate_id: string; name: string | null; name_ar: string | null }[] }
 export interface FileProbe { path: string; duration_ms?: number | null }
 
-export type GroupVerdict = 'known' | 'new' | 'check';
+export type GroupVerdict = 'known' | 'new' | 'skip';
 export type FileVerdict = 'already_there' | 'new_tape' | 'new_photo' | 'repeat_in_batch';
+/**
+ * Why the automatic decision was careful (owner 2026-12-16: no person checks anything). Each one makes the person new
+ * and linked to the likely profiles as "probably the same person", or (several_names, no_name on loose photos) skips them.
+ */
 export type CheckReason = 'several_names' | 'sources_disagree' | 'name_uncertain' | 'namesakes' | 'files_on_several_profiles' | 'files_and_name_disagree'
   | 'no_name' | 'one_word_name';
 export interface GroupDecision {
@@ -434,11 +438,14 @@ export interface GroupDecision {
   candidate_id: string | null;
   /** How a known person was recognised, best first. */
   matched_by: ('file' | 'name')[];
-  /** For check: the profiles worth comparing, best first (at most 4). */
-  alternatives: string[];
+  /** Library profiles this person may also be (best first, at most 4): a new person is linked to them as a probable duplicate. */
+  maybe_same: string[];
   reasons: CheckReason[];
   files: { path: string; kind: IntakeFileKind; verdict: FileVerdict }[];
 }
+
+/** At most this many "probably the same person" links per new person. */
+export const MAYBE_SAME_MAX = 4;
 
 /** A re-saved tape: same length within half a second and size within 2 %. */
 export function sameTape(a: { duration_ms: number | null | undefined; size_bytes: number }, b: { duration_ms: number | null | undefined; size_bytes: number }): boolean {
@@ -447,60 +454,82 @@ export function sameTape(a: { duration_ms: number | null | undefined; size_bytes
 }
 
 /**
- * Decide one group. Rules (owner 2026-12-16: a wrong "known" or a wrong "already there" is the costly mistake, so any
- * doubt goes to check):
- *  - A file the library already holds on exactly one active profile identifies the person.
- *  - A name source the c17 search calls "matched" (its 0-wrong confident rule) identifies the person; "check" offers alternatives.
- *  - File and name evidence must agree; sources that disagree, several names, a file on several profiles, or a one-word
- *    name with only a name match all go to check. No evidence at all with a usable name = a new person.
+ * Decide one group, with no person checking anything (owner 2026-12-16). A wrong merge (someone's material on another
+ * person's profile) is the costly mistake; an extra profile is cheap (it is linked as "probably the same person" and
+ * the library offers Merge / Different person). So:
+ *  - Strong file evidence decides: a tape the library already holds (same bytes or quick fingerprint), or two or more
+ *    photos on the same profile. The bytes are proof; the name is not (the m30 auto-merge would join them anyway).
+ *    Several profiles with strong evidence: the one holding most of the files (the confident name breaks a tie).
+ *  - Otherwise a confident name match (c17 "matched") of the best name source, or of a lesser source that does not
+ *    disagree with it, decides; one photo on that profile agrees with it. A one-word name is never enough.
+ *  - Anything less (likely names, namesakes, one photo, a one-word name, names pointing at different people) makes a
+ *    new person linked to the likely profiles.
+ *  - Several names in one file (a group tape) and unnamed loose photos cannot be given to one person: skipped.
  */
 export function decideGroup(group: MergedGroup, sources: readonly SourceLookup[], hits: readonly FileLookupHit[], tapes: readonly StoredTape[],
   probes: readonly FileProbe[] = []): GroupDecision {
   const reasons = new Set<CheckReason>();
+  const maybe: string[] = [];
+  const offer = (id: string) => { if (!maybe.includes(id)) maybe.push(id); };
   const hitsByPath = new Map<string, FileLookupHit[]>();
   for (const hit of hits) if (hit.candidate_ids.length) hitsByPath.set(hit.ref, [...(hitsByPath.get(hit.ref) ?? []), hit]);
-  const fileCandidates = new Set<string>();
+
+  // File evidence per profile: tapes count as strong, photos as one each (two or more photos = strong).
+  const tapeHits = new Map<string, number>(); const photoHits = new Map<string, number>(); const shared = new Set<string>();
+  const kindOf = new Map(group.files.map(f => [f.path, f.kind]));
   for (const file of group.files) for (const hit of hitsByPath.get(file.path) ?? []) {
-    if (hit.candidate_ids.length > 1) reasons.add('files_on_several_profiles');
-    else fileCandidates.add(hit.candidate_ids[0]!);
+    if (hit.candidate_ids.length > 1) { reasons.add('files_on_several_profiles'); hit.candidate_ids.forEach(id => shared.add(id)); continue; }
+    const id = hit.candidate_ids[0]!; const into = kindOf.get(file.path) === 'tape' && hit.how !== 'perceptual' ? tapeHits : photoHits;
+    into.set(id, (into.get(id) ?? 0) + 1);
   }
-  if (fileCandidates.size > 1) reasons.add('files_on_several_profiles');
+  const fileScore = (id: string) => (tapeHits.get(id) ?? 0) * 100 + (photoHits.get(id) ?? 0);
+  const strong = [...new Set([...tapeHits.keys(), ...[...photoHits].filter(([, n]) => n >= 2).map(([id]) => id)])];
 
-  const matched = sources.filter(s => s.confidence === 'matched' && s.options[0]).map(s => s.options[0]!.candidate_id);
+  // Name evidence: the best source first (sources are sorted best first).
+  const matchedOf = (s: SourceLookup) => s.confidence === 'matched' && s.options[0] ? s.options[0].candidate_id : null;
+  const matched = sources.map(matchedOf).filter((id): id is string => Boolean(id));
+  const best = sources[0] ? matchedOf(sources[0]) : null;
   const nameCandidates = new Set(matched);
-  if (nameCandidates.size > 1) reasons.add('sources_disagree');
+  const disagree = group.flags.includes('sources_disagree') || nameCandidates.size > 1;
+  if (disagree) reasons.add('sources_disagree');
+  const nameId = best ?? (!disagree && nameCandidates.size === 1 ? matched[0]! : null);
   const unsure = sources.filter(s => s.confidence === 'check' && s.options.length);
-  const alternatives: string[] = [];
-  const offer = (id: string) => { if (!alternatives.includes(id)) alternatives.push(id); };
-  [...fileCandidates].forEach(offer); matched.forEach(offer); for (const s of unsure) s.options.forEach(o => offer(o.candidate_id));
 
+  let id: string | null = null; let matchedBy: GroupDecision['matched_by'] = [];
   if (group.flags.includes('several_names')) reasons.add('several_names');
-  if (group.flags.includes('sources_disagree')) reasons.add('sources_disagree');
+  else if (strong.length) {
+    const top = Math.max(...strong.map(fileScore));
+    const tied = strong.filter(c => fileScore(c) === top).sort();
+    id = nameId && tied.includes(nameId) ? nameId : tied[0]!;
+    matchedBy = id === nameId ? ['file', 'name'] : ['file'];
+    if (nameId && nameId !== id) reasons.add('files_and_name_disagree');
+  } else if (nameId && !group.flags.includes('one_word_name')) {
+    id = nameId; matchedBy = ['name'];
+    if ((photoHits.get(nameId) ?? 0) > 0) matchedBy = ['file', 'name'];
+  } else if (!group.name) reasons.add('no_name');
+  else if (nameId) reasons.add('one_word_name');
+  else if (unsure.length) reasons.add(unsure.some(s => s.options.length > 1) ? 'namesakes' : 'name_uncertain');
 
-  const fileId = fileCandidates.size === 1 ? [...fileCandidates][0]! : null;
-  const nameId = nameCandidates.size === 1 ? [...nameCandidates][0]! : null;
-  if (fileId && nameId && fileId !== nameId) reasons.add('files_and_name_disagree');
-  const id = fileId ?? nameId;
-  if (!id) {
-    if (!group.name) reasons.add('no_name');
-    // Only a "check" answer for some source: a likely person exists, so a person decides.
-    if (unsure.length) reasons.add(unsure.some(s => s.options.length > 1) ? 'namesakes' : 'name_uncertain');
-  } else if (!fileId && group.flags.includes('one_word_name')) reasons.add('one_word_name');
+  // The likely profiles a new person is linked to (and, for a known person, nothing: they are on their profile).
+  [...strong].sort((a, b) => fileScore(b) - fileScore(a)).forEach(offer); [...photoHits.keys()].forEach(offer);
+  if (nameId) offer(nameId); matched.forEach(offer); [...shared].sort().forEach(offer);
+  for (const s of unsure) s.options.forEach(o => offer(o.candidate_id));
 
-  const verdict: GroupVerdict = reasons.size ? 'check' : id ? 'known' : 'new';
+  const skip = group.flags.includes('several_names') || (!group.name && group.layout === 'loose_photos');
+  const verdict: GroupVerdict = skip ? 'skip' : id ? 'known' : 'new';
   const theirTapes = id ? tapes.filter(t => t.candidate_id === id) : [];
   const duration = new Map(probes.map(p => [p.path, p.duration_ms ?? null]));
   const files = [
     ...group.files.map(file => {
-      const onThem = id !== null && (hitsByPath.get(file.path) ?? []).some(hit => hit.candidate_ids.length === 1 && hit.candidate_ids[0] === id);
+      const onThem = id !== null && (hitsByPath.get(file.path) ?? []).some(hit => hit.candidate_ids.includes(id!));
       const resaved = id !== null && file.kind === 'tape' && theirTapes.some(t => sameTape(t, { duration_ms: duration.get(file.path), size_bytes: file.size }));
       const fileVerdict: FileVerdict = onThem || resaved ? 'already_there' : file.kind === 'tape' ? 'new_tape' : 'new_photo';
       return { path: file.path, kind: file.kind, verdict: fileVerdict };
     }),
     ...group.repeatPaths.map(path => ({ path, kind: fileKind(path), verdict: 'repeat_in_batch' as const })),
   ];
-  return { ref: group.ref, verdict, candidate_id: verdict === 'known' ? id : null, matched_by: verdict === 'known' ? [...(fileId ? ['file' as const] : []), ...(nameId ? ['name' as const] : [])] : [],
-    alternatives: verdict === 'check' ? alternatives.slice(0, 4) : [], reasons: [...reasons], files };
+  return { ref: group.ref, verdict, candidate_id: verdict === 'known' ? id : null, matched_by: verdict === 'known' ? matchedBy : [],
+    maybe_same: verdict === 'new' ? maybe.slice(0, MAYBE_SAME_MAX) : [], reasons: [...reasons], files };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -523,11 +552,11 @@ export interface CastIntakePeopleRow extends GroupDecision {
 }
 export interface CastIntakeCheckResult {
   people: CastIntakePeopleRow[];
-  /** Library people named in people[].candidate_id / alternatives, keyed by id. */
+  /** Library people named in people[].candidate_id / maybe_same, keyed by id. */
   library: Record<string, CastIntakePerson>;
   skipped: { path: string; reason: NonNullable<IntakeFile['skip']> }[];
   categories: { path: string; labels: IntakeLabel[] }[];
-  counts: { files: number; people: number; known: number; new: number; check: number; new_tapes: number; new_photos: number; already_there: number; repeats: number; skipped: number };
+  counts: { files: number; people: number; known: number; new: number; skipped_people: number; maybe_same: number; new_tapes: number; new_photos: number; already_there: number; repeats: number; skipped: number };
 }
 /** The database calls the check needs (the central service in production, fakes in tests). */
 export interface CastIntakePorts {
@@ -618,7 +647,7 @@ export async function checkCastFiles(input: CastIntakeCheckInput, ports: CastInt
     return { ...decision, layout: group.layout, name: group.name, name_ar: group.nameAr, name_latin: group.nameLatin, sources: group.sources, labels: group.labels,
       flags: group.flags, merged_refs: group.mergedRefs, similar_refs: group.similarRefs };
   });
-  const used = new Set(people.flatMap(p => [...(p.candidate_id ? [p.candidate_id] : []), ...p.alternatives]));
+  const used = new Set(people.flatMap(p => [...(p.candidate_id ? [p.candidate_id] : []), ...p.maybe_same]));
   for (const id of Object.keys(library)) if (!used.has(id)) delete library[id];
   const fileVerdicts = people.flatMap(p => p.files);
   return {
@@ -627,7 +656,8 @@ export async function checkCastFiles(input: CastIntakeCheckInput, ports: CastInt
     categories: listing.categories,
     counts: {
       files: input.files.length, people: people.length,
-      known: people.filter(p => p.verdict === 'known').length, new: people.filter(p => p.verdict === 'new').length, check: people.filter(p => p.verdict === 'check').length,
+      known: people.filter(p => p.verdict === 'known').length, new: people.filter(p => p.verdict === 'new').length,
+      skipped_people: people.filter(p => p.verdict === 'skip').length, maybe_same: people.filter(p => p.maybe_same.length).length,
       new_tapes: fileVerdicts.filter(f => f.verdict === 'new_tape').length, new_photos: fileVerdicts.filter(f => f.verdict === 'new_photo').length,
       already_there: fileVerdicts.filter(f => f.verdict === 'already_there').length, repeats: fileVerdicts.filter(f => f.verdict === 'repeat_in_batch').length,
       skipped: listing.skipped.length,
@@ -636,7 +666,7 @@ export async function checkCastFiles(input: CastIntakeCheckInput, ports: CastInt
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Start: after the sorting screen, create the new people and add everyone without a tape to the project.
+// Start: after the check, create the new people and add everyone without a tape to the project.
 // Tapes and photos then upload one by one with the person's id (tapes: the existing upload; photos: the c18 photo
 // upload). A person with a tape joins the project when that tape's scan finishes, with the tape chosen, exactly as a
 // single upload does; adding them first would pin an empty picture.
@@ -657,6 +687,8 @@ export interface CastIntakeStartPerson {
   country?: string;
   /** This person has tapes to upload in this batch (they join the project when the scan finishes). */
   has_tapes: boolean;
+  /** new: library profiles this person may also be; linked as "probably the same person" (at most 4). */
+  maybe_same?: string[];
 }
 export interface CastIntakeStartInput { workspace_id: string; batch_id: string; people: CastIntakeStartPerson[] }
 export interface CastIntakeStartRow {
@@ -665,6 +697,8 @@ export interface CastIntakeStartRow {
   created: boolean;
   /** added / already_member: now in the project; with_tape: joins when the tape is scanned; refused: see error. */
   project: 'added' | 'already_member' | 'with_tape' | 'refused' | 'not_done';
+  /** new: how many "probably the same person" links were made. */
+  linked?: number;
   error: { code: string; message: string } | null;
 }
 export interface CastIntakeStartPorts {
@@ -672,6 +706,8 @@ export interface CastIntakeStartPorts {
   /** Profile fields of a new person (name_ar, country_of_residence); best effort. */
   setProfile(candidateId: string, rowVersion: number, fields: { name_ar?: string; country_of_residence?: string }, key: string): Promise<void>;
   addToProject(workspaceId: string, candidateId: string, key: string): Promise<{ already_member: boolean }>;
+  /** Link a new profile to the profiles it may also be (probable duplicates); best effort, repeatable. */
+  linkMaybeSame?(candidateId: string, otherIds: string[], batchId: string): Promise<{ linked: number }>;
   /** A stable idempotency key (16-200 characters) for one step of one row of one batch. */
   keyFor(batchId: string, ref: string, step: 'create' | 'profile' | 'add'): string;
 }
@@ -695,7 +731,7 @@ export function parseCastIntakeStart(raw: unknown): CastIntakeStartInput {
   const people = (body.people as unknown[]).map((item, i): CastIntakeStartPerson => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) fail(`people[${i}] must be an object.`);
     const p = item as Record<string, unknown>;
-    if (Object.keys(p).some(key => !['ref', 'action', 'candidate_id', 'name', 'name_ar', 'gender', 'country', 'has_tapes'].includes(key))) fail(`people[${i}] has an unknown field.`);
+    if (Object.keys(p).some(key => !['ref', 'action', 'candidate_id', 'name', 'name_ar', 'gender', 'country', 'has_tapes', 'maybe_same'].includes(key))) fail(`people[${i}] has an unknown field.`);
     const ref = text(p.ref, `people[${i}].ref`, 1000); if (!ref) fail(`people[${i}].ref is required.`);
     if (refs.has(ref!)) fail(`people[${i}].ref is listed twice.`); refs.add(ref!);
     if (typeof p.has_tapes !== 'boolean') fail(`people[${i}].has_tapes must be true or false.`);
@@ -703,7 +739,7 @@ export function parseCastIntakeStart(raw: unknown): CastIntakeStartInput {
     const country = text(p.country, `people[${i}].country`, 200);
     if (p.action === 'existing') {
       if (typeof p.candidate_id !== 'string' || !UUID_RE.test(p.candidate_id)) fail(`people[${i}].candidate_id must be an id.`);
-      if (p.name !== undefined || p.name_ar !== undefined) fail(`people[${i}]: name and name_ar are only for new people.`);
+      if (p.name !== undefined || p.name_ar !== undefined || p.maybe_same !== undefined) fail(`people[${i}]: name, name_ar and maybe_same are only for new people.`);
       return { ref: ref!, action: 'existing', candidate_id: (p.candidate_id as string).toLowerCase(), has_tapes: p.has_tapes as boolean,
         ...(p.gender ? { gender: p.gender as 'male' | 'female' } : {}), ...(country ? { country } : {}) };
     }
@@ -711,7 +747,10 @@ export function parseCastIntakeStart(raw: unknown): CastIntakeStartInput {
     if (p.candidate_id !== undefined) fail(`people[${i}]: a new person has no candidate_id.`);
     const name = text(p.name, `people[${i}].name`, 200); const nameAr = text(p.name_ar, `people[${i}].name_ar`, 500);
     if (!name) fail(`people[${i}].name is required for a new person.`);
-    return { ref: ref!, action: 'new', name: name!, ...(nameAr ? { name_ar: nameAr } : {}), has_tapes: p.has_tapes as boolean,
+    if (p.maybe_same !== undefined && (!Array.isArray(p.maybe_same) || p.maybe_same.length > MAYBE_SAME_MAX || p.maybe_same.some(id => typeof id !== 'string' || !UUID_RE.test(id))))
+      fail(`people[${i}].maybe_same must list at most ${MAYBE_SAME_MAX} profile ids.`);
+    const maybeSame = [...new Set(((p.maybe_same ?? []) as string[]).map(id => id.toLowerCase()))];
+    return { ref: ref!, action: 'new', name: name!, ...(nameAr ? { name_ar: nameAr } : {}), has_tapes: p.has_tapes as boolean, ...(maybeSame.length ? { maybe_same: maybeSame } : {}),
       ...(p.gender ? { gender: p.gender as 'male' | 'female' } : {}), ...(country ? { country } : {}) };
   });
   return { workspace_id: (body.workspace_id as string).toLowerCase(), batch_id: (body.batch_id as string).toLowerCase(), people };
@@ -741,6 +780,10 @@ export async function startCastIntake(input: CastIntakeStartInput, ports: CastIn
         if (Object.keys(fields).length) {
           try { await ports.setProfile(made.candidate_id, made.row_version, fields, ports.keyFor(input.batch_id, person.ref, 'profile')); }
           catch (error) { row.error = stepError(error); }
+        }
+        // A wrong guess stays visible as a probable duplicate (Merge / Different person in the library); never blocks.
+        if (person.maybe_same?.length && ports.linkMaybeSame) {
+          try { row.linked = (await ports.linkMaybeSame(made.candidate_id, person.maybe_same, input.batch_id)).linked; } catch { row.linked = 0; }
         }
       }
       if (person.has_tapes) { row.project = 'with_tape'; return row; }
