@@ -99,3 +99,10 @@ Owner decisions: the profile is required; Claude can be "Later", which leaves a 
 - Smoke, both: `/` 307, `/sign-in` 200, `/mcp` 401 with its own protected-resource URL, `/api/v1/me/claude-connection` 401 when signed out.
 - Production web is unchanged (dpl_G2c1EJA9). Claude's use is noted only through the slides/staging MCP until production gets this code.
 - Still to do: a signed-in check on slides (welcome steps; connect claude.ai with the slides client; the account button turns connected).
+
+## 2026-12-16 later: previews now run c19 + c18 (done by the c19 agent-speed session)
+- c19 merged c18 0be5a825 into `c19/previews-with-c18` 428ef4f5 (worktree C:\Everyone\EPS-c19-agent-speed), because the c19 migrations change list search and the c17/c18 parser would reject the new fields.
+- Slides dpl_7nEaWFra (pilot-rcx7woxol); staging dpl_D5qUtJok (pilot-obl7hb987). The c18-only builds pilot-7q9zqu6dl / pilot-26ff1x9gb are now rollback targets, but only usable before c19's migrations go live.
+- Checked: both aliases point to these builds; 428ef4f5 contains 0be5a825; `mcp-central-session.ts` still notes Claude use after the session check (now c19 retry + 60 s cache).
+- Production web is c19 only (dpl_nqCAX7Zu), **without c18**. Release c18 to production from `c19/previews-with-c18` (or c18 merged with c19/agent-speed), never from c18 alone.
+- c19 migrations follow m81 (previous=20261216100000).

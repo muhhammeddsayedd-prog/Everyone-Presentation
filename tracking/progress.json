@@ -16898,7 +16898,7 @@
     "branch": "c18/welcome-claude",
     "base": "c17/cast-search-fix fbf8d81b",
     "status": "implemented_local",
-    "deployed": "previews: slides dpl_8C8fTueT (rollback pilot-86bamp08x), staging dpl_AYcpcPyq (rollback pilot-5xh9k3yiy); prod unchanged",
+    "deployed": "previews run c19/previews-with-c18 428ef4f5 (slides pilot-rcx7woxol, staging pilot-obl7hb987, by the c19 session); prod web dpl_nqCAX7Zu = c19 only, without c18",
     "pushed": true,
     "migrations": {
       "20261216100000_m81_my_claude_connection": "LIVE 2026-12-16 (step c18_m81, history 131, v2 'record Claude use')"
@@ -16916,6 +16916,7 @@
       "signed-in check on slides"
     ],
     "handoff": "tracking/handoffs/2026-12-16-c18-welcome-claude.md",
-    "next_migration_previous": "20261216100000"
+    "next_migration_previous": "20261216100000",
+    "prod_release_note": "build from c19/previews-with-c18 or merge c19/agent-speed; never deploy c18 alone"
   }
 }
