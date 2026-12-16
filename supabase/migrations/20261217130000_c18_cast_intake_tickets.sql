@@ -19,7 +19,7 @@
 -- Owner: eps_candidate_upload_owner. Its policies on the new table only reach the caller's own tickets, or the one
 --   ticket whose digest the running function put in the transaction setting eps.intake_ticket.
 -- Rollback: drop the five public functions and table eps.cast_intake_tickets (nothing else refers to it).
--- Applies after 20261216110000 (c18 photos).
+-- Applies after 20261217120000 (c18 photos).
 set local search_path='';set local lock_timeout='5s';set local statement_timeout='5min';
 
 do $c18_target$begin

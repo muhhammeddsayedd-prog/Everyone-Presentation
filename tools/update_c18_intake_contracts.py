@@ -134,7 +134,7 @@ api['paths']['/cast-intake/check'] = plain({'post': {
     },
 }})
 
-# Start, batch status and photo uploads (migration 20261216110000). -------------------------------------------------
+# Start, batch status and photo uploads (migration 20261217120000). -------------------------------------------------
 ID = R('Id')
 START_PERSON = {
     'type': 'object', 'additionalProperties': False, 'required': ['ref', 'action', 'has_tapes'],

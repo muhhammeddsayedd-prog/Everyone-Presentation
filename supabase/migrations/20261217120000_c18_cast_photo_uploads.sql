@@ -22,7 +22,7 @@
 --   eps_candidate_photo_user_insert on storage.objects and restore eps_candidate_photos_insert_guard to
 --   with check(bucket_id <> 'eps-candidate-photos'); drop policies photo_upload_*; drop table eps.candidate_photo_uploads
 --   (photos already added stay ordinary candidate_photos rows).
--- Applies after 20261216100000 (c18 lookup).
+-- Applies after 20261217110000 (c18 lookup).
 set local search_path='';set local lock_timeout='5s';set local statement_timeout='5min';
 
 do $c18_target$begin
