@@ -16900,25 +16900,28 @@
     "status": "implemented_local",
     "deployed": false,
     "pushed": false,
-    "part": "Phase 1 server and Phase 2 app built. Phase 3 (links) and Phase 4 (Claude) not started.",
+    "part": "Phase 1 server, Phase 2 app and Phase 4 Claude (ticket + cast-folder script) built. Photo-hash backfill job and Phase 3 (links) not started.",
     "migrations": {
       "20261216100000_c18_cast_intake_lookup": "replica only",
-      "20261216110000_c18_cast_photo_uploads": "replica only"
+      "20261216110000_c18_cast_photo_uploads": "replica only",
+      "20261216120000_c18_cast_intake_tickets": "replica only"
     },
-    "requires": "c17 m77a-m80 applied first (not live)",
+    "requires": "c17 m77a-m80 (live since 2026-12-16)",
     "evidence": {
-      "db_tests": "c18/cast-intake-lookup 19 checks, c18/cast-photo-uploads 33 checks (eps-c18-intake replica)",
-      "unit": "1085/1085 (contracts, server, domain)",
+      "db_tests": "fresh replica eps-c18-fresh (c17 + c18 in order): lookup 19, photo uploads 33, tickets 28 checks pass",
+      "unit": "1090/1090 (contracts, server, domain)",
       "parity": "PASS",
       "real_folder": "CAST - BATCH 3: 589 files, 117 people, 61 known (0 wrong by hand), 25 new, 31 check; read+hash 2.3 s, check 6.7 s",
-      "e2e": "tests/e2e/cast-intake-ui.spec.ts 2/2 (mocked API, real domain check, synthetic folder)"
+      "e2e": "tests/e2e/cast-intake-ui.spec.ts 2/2 (mocked API, real domain check, synthetic folder)",
+      "script": "tests/server/c18-cast-folder-script.test.ts 2/2 (ffmpeg test sources, fake Studio/storage, tus resume)"
     },
-    "next": "Owner decisions above; then Phase 4 Claude tools + cast-folder script, Phase 3 link imports",
-    "commits": "664674f0..693880bb",
+    "next": "photo_hash worker job kind (m29 template); then owner yes for migrations, worker release, web deploy",
+    "commits": "664674f0..65599655",
     "open_decisions": [
-      "How Claude Code cast-folder script reaches the server (recommended: short-lived batch ticket; one more migration)",
-      "Photo perceptual-hash backfill as a worker job kind (worker release)",
       "Library-only intake (no project)"
+    ],
+    "owner_decisions": [
+      "2026-12-16: go ahead with the one-batch ticket for Claude and the photo-fingerprint worker job"
     ]
   }
 }

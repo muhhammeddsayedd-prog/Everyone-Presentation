@@ -1,5 +1,13 @@
 # Everyone Presentation Studio - current English-output rollout
 
+## c18 — Bring in cast, Phase 4 Claude (2026-12-16, same branch, local only)
+- Status: implemented_local. Owner said go ahead (ticket + photo-hash job). Nothing pushed, deployed or applied live.
+- Claude Code brings in a local folder: bring_in_cast {step: ticket} gives a one-batch ticket (cit_…, sha256 digest stored, 12 h, acts as nobody: it can only PUT the listing before the check and GET the reserved targets). claude-skills/everyone-studio-files/scripts/cast-folder.mjs scan/upload (no dependencies; ffprobe/ffmpeg for lengths, upright dHash and the prepared JPEGs; tus resume). check_cast_files and bring_in_cast start/finish/cancel run in the person's own MCP session. cast_intake_status follows a batch.
+- New photos now keep their perceptual hash on reserve (app and Claude); before this fix they were stored without it.
+- Migration 20261216120000_c18_cast_intake_tickets (replica only). Commits f811b7bd, d8d29534, 65599655.
+- Tests: fresh replica (c17 + all three c18 migrations in order) applies cleanly; DB tests lookup 19, photo uploads 33, tickets 28 checks pass there; unit+server+contracts 1090/1090; script tests 2/2 (ffmpeg test sources, fake Studio/storage, resume); e2e cast-intake 2/2; parity PASS (196 tools); tsc/eslint clean; claude skills check ok.
+- Not done: the photo perceptual-hash backfill (worker job kind photo_hash): needs 7 job constraints, the 5 worker-login function branches, a storage grant, a native ffmpeg operation + image, WF02 rebuild/republish and a worker release. Until it ships, library photos uploaded before c18 are matched by name only.
+
 ## c18 — Bring in cast, Phase 2 app (2026-12-16, same branch, local only)
 - Status: implemented_local. Nothing pushed, deployed or applied live.
 - "Bring in a folder" in the project's People sheet and "Check a cast folder" on the Cast Library page open the Bring in cast sheet. It reads a dropped folder on the computer (fingerprints only), checks it, sorts people into Check / New / In the library (new material) / In the library (nothing new), offers folder labels for new people, and uploads only new tapes and photos (3 tapes and 6 photos at a time). Check rows must be decided first. In the Library it only checks (no project to upload into).

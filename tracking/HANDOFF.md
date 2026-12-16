@@ -1,5 +1,9 @@
 # Everyone Presentation Studio - current English-output handoff
 
+## Latest — 2026-12-16 c18 Bring in cast, Phase 4 Claude (c18/cast-intake, local only)
+
+Claude Code can now bring in a cast folder from its work folder: ticket → cast-folder.mjs scan → check_cast_files → bring_in_cast start → cast-folder.mjs upload → bring_in_cast finish. The ticket only moves the listing and reads targets; every library change runs as the person through MCP. Migration 20261216120000 is replica only; c18 needs all three c18 migrations applied live (owner yes) plus a web deploy. Next exact action: build the photo_hash worker job kind (m29 portrait_framing is the template: constraints, kernel functions, worker-login branches, native operation, WF02), then ask the owner to release migrations + worker + web.
+
 ## Latest — 2026-12-16 c18 Bring in cast, Phase 2 app (c18/cast-intake, local only)
 
 The Bring in cast sheet is built: "Bring in a folder" in a project's People sheet and "Check a cast folder" on the Cast Library page. It reads the folder on the computer, checks it against the library, and lets the person decide unclear rows before anything uploads. Then it uploads only new tapes and photos. e2e 2/2, unit 1085/1085, parity PASS. Nothing pushed or live. Next exact action: owner decides how Claude Code's cast-folder script reaches the server (recommended: a short-lived ticket for one batch, which needs one more migration), and whether the photo-hash backfill gets a worker job and release. Then Phase 4 (Claude) and Phase 3 (links).
