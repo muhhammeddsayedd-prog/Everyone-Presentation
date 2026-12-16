@@ -110,6 +110,15 @@ test('portrait framing is a key-free repeatable request whose geometry, counts a
   h.set(framing()); await assert.rejects(h.api.requestPortraitFraming(actor, 'workspace'), code('CENTRAL_RESPONSE_INVALID'));
   h.set({ data: framing(), extra: 1 }); await assert.rejects(h.api.requestPortraitFraming(actor, 'workspace'), code('CENTRAL_RESPONSE_INVALID'));
   h.set({ data: subject({ status: 'none', face: null, eyes: null }) }); await assert.rejects(h.api.requestPortraitFraming(actor, 'workspace'), code('CENTRAL_RESPONSE_INVALID'));
+  // c19 (m85): each subject may name the job detecting it (only a pending picture names one; null otherwise).
+  const job = { id: '50000000-0000-4000-8000-000000000001', status: 'queued', created_at: '2026-12-16T10:40:00.123+00:00' };
+  const withJobs = () => ({ ...framing(), subjects: framing().subjects.map(row => ({ ...row, job: row.status === 'pending' ? job : null })) });
+  h.set({ data: withJobs() }); assert.deepEqual(await h.api.requestPortraitFraming(actor, 'workspace'), withJobs());
+  const jobbed = (patch: Record<string, unknown>, at = 3) => ({ ...withJobs(), subjects: withJobs().subjects.map((row, i) => i === at ? { ...row, ...patch } : row) });
+  for (const bad of [jobbed({ job: { ...job, status: 'succeeded' } }), jobbed({ job: { ...job, id: 'x' } }), jobbed({ job: { ...job, created_at: 'soon' } }),
+    jobbed({ job: { ...job, extra: 1 } }), jobbed({ job: 'id' }), jobbed({ job }, 0)]) {
+    h.set({ data: bad }); await assert.rejects(h.api.requestPortraitFraming(actor, 'workspace'), code('CENTRAL_RESPONSE_INVALID'));
+  }
   const before = h.calls.length;
   await assert.rejects(h.api.requestPortraitFraming({ principal_id: 'forged' }, 'workspace'), code('ACCESS_DENIED'));
   await assert.rejects(h.api.requestPortraitFraming(actor, ' workspace'), code('VALIDATION_FAILED'));

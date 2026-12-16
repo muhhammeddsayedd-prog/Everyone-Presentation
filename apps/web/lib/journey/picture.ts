@@ -33,6 +33,10 @@ export async function readFraming(ctx: JourneyContext, workspaceId: string): Pro
 }
 
 const DEFAULT_CROP: Required<PortraitCrop> = { focal_x: 0.5, focal_y: 0.4, zoom: 1 };
+/** c19 (S4): how long set_picture head_to_chest lets face detection run before it frames the picture by default. */
+export const HEAD_TO_CHEST_WAIT_MS = 60_000;
+/** c19 (S4): the default head-to-chest crop used when the face is not detected in time (a typical tape/portrait). */
+export const HEAD_TO_CHEST_DEFAULT: Required<PortraitCrop> = { focal_x: 0.5, focal_y: 0.32, zoom: 1.6 };
 const fullCrop = (crop: PortraitCrop): Required<PortraitCrop> => ({ focal_x: crop.focal_x, focal_y: crop.focal_y, zoom: crop.zoom ?? 1 });
 
 /** The framing the slide uses for this person's pinned picture, as a crop an agent can read and adjust. */
@@ -106,11 +110,15 @@ export async function setPictures(ctx: JourneyContext, workspaceId: string, body
   });
   const count = (status: string) => results.filter(row => row.status === status).length;
   const pending = results.filter(row => row.status === 'pending' && row.job_id);
-  const others = results.length - count('pinned') - pending.length;
+  // c19 (S4): people whose head_to_chest waits for face detection (their picture is pinned; the crop follows).
+  const detecting = results.filter(row => row.status === 'framing_pending' && row.job_id);
+  const others = results.length - count('pinned') - pending.length - detecting.length;
   const next_actions: NextAction[] = pending.slice(0, 1).map(row => ({ tool: 'wait_for_job', arguments: { job_id: row.job_id! },
     why: 'Frames are still being extracted: wait, then send the same pictures again with the same idempotency_key (the finished ones replay).' }));
-  return { summary: `${count('pinned')} of ${results.length} picture${results.length === 1 ? '' : 's'} set${pending.length ? `, ${pending.length} waiting for a frame` : ''}${others ? `, ${others} not set (see each row)` : ''}.`,
-    status: count('pinned') === results.length ? 'pinned' : pending.length ? 'pending' : 'partial', results, next_actions };
+  if (detecting.length) next_actions.push({ tool: 'wait_for_job', arguments: { job_id: detecting[0].job_id! },
+    why: `Face detection for ${detecting.length === 1 ? 'this picture' : `${detecting.length} pictures (one job shown; each row names its own)`}: then send those people again with crop head_to_chest and a new idempotency_key. After 60 s they are framed with a default crop.` });
+  return { summary: `${count('pinned')} of ${results.length} picture${results.length === 1 ? '' : 's'} set${pending.length ? `, ${pending.length} waiting for a frame` : ''}${detecting.length ? `, ${detecting.length} waiting for face detection (picture set, crop follows)` : ''}${others ? `, ${others} not set (see each row)` : ''}.`,
+    status: count('pinned') === results.length ? 'pinned' : pending.length || detecting.length ? 'pending' : 'partial', results, next_actions };
 }
 
 async function setOnePicture(ctx: JourneyContext, workspaceId: string, body: Record<string, unknown>, idempotencyKey?: string, knownPool?: PoolRow[]) {
@@ -189,16 +197,38 @@ async function setOnePicture(ctx: JourneyContext, workspaceId: string, body: Rec
   const subject = framing?.subjects.find(item => item.asset_id === asset.id);
   const manual: NextAction = { tool: 'set_picture', arguments: { workspace_id: workspaceId, body: { candidate_id: body.candidate_id, crop: { focal_x: 0.5, focal_y: 0.3, zoom: 1.5 } } },
     why: 'Frame it by hand instead (zoom 1 = whole picture, 2 = twice as close; focal 0.5 = centre). Use a new idempotency_key.' };
+  const again: NextAction = { tool: 'set_picture', arguments: { workspace_id: workspaceId, body: { candidate_id: body.candidate_id, crop: 'head_to_chest' } },
+    why: 'Ask again once face detection has finished (new idempotency_key).' };
+  // c19 (S4): a picture still waiting for detection names the job detecting it, so the caller can wait on it; after
+  // HEAD_TO_CHEST_WAIT_MS (or when nothing is detecting it) the picture is framed with a default crop instead of
+  // staying "pending" without end, and a later head_to_chest refines it.
+  if (framing && framing.enabled && (!subject || subject.status === 'pending')) {
+    const job = subject?.job ?? null;
+    const now = (ctx.now ?? Date.now)();
+    const waited = job ? Math.max(0, now - Date.parse(job.created_at)) : null;
+    if (job && waited! < HEAD_TO_CHEST_WAIT_MS) {
+      const kept = changed ? `The ${asset.source} is now this person's picture with automatic framing;` : 'The picture is unchanged;';
+      return { summary: `${kept} head_to_chest needs the detected face and face detection is ${job.status === 'running' ? 'running' : 'queued'} (job ${job.id}). Wait for that job (at most ${Math.ceil((HEAD_TO_CHEST_WAIT_MS - waited!) / 1000)} s more), then send set_picture crop head_to_chest again: after ${HEAD_TO_CHEST_WAIT_MS / 1000} s it is framed with a default crop.`,
+        status: 'framing_pending', job_id: job.id,
+        picture: { kind: asset.source, asset_id: asset.id, crop: changed ? null : person.portrait_crop ?? null, framing: changed ? 'auto' : person.portrait_crop ? 'manual' : 'auto' },
+        next_actions: [{ tool: 'wait_for_job', arguments: { job_id: job.id }, why: 'Face detection for this picture; then call set_picture crop head_to_chest again with a new idempotency_key.' }, again, manual, view] satisfies NextAction[] };
+    }
+    await write(rowVersion, HEAD_TO_CHEST_DEFAULT, 'head_to_chest_default');
+    const why = job ? `face detection has not finished after ${Math.round(waited! / 1000)} s (job ${job.id} is still ${job.status})` : 'nothing is detecting the face of this picture right now';
+    return { summary: `The ${asset.source} is this person's picture, framed by default (focal 0.5/0.32, zoom 1.6) because ${why}. Automatic framing will refine it: once the face is detected, set_picture crop head_to_chest again replaces this default.`,
+      status: 'pinned', job_id: job?.id ?? null,
+      picture: { kind: asset.source, asset_id: asset.id, crop: HEAD_TO_CHEST_DEFAULT, framing: 'manual', preset: 'head_to_chest_default', limits: [] },
+      next_actions: [...(job ? [{ tool: 'wait_for_job', arguments: { job_id: job.id }, why: 'When face detection finishes, send set_picture crop head_to_chest again to refine the default crop.' }] : []), view] satisfies NextAction[] };
+  }
   if (!subject || subject.status !== 'found' || !subject.face) {
     const reason = !framing ? 'the face position could not be read'
       : subject?.status === 'none' ? 'no face was found in this picture'
-      : framing.enabled ? 'face detection has not finished for this picture yet' : 'face detection is switched off';
+      : 'face detection is switched off';
     const kept = changed ? `The ${asset.source} is now this person's picture with automatic framing, but` : 'The picture is unchanged:';
-    const retry = framing?.enabled && subject?.status !== 'none';
-    return { summary: `${kept} head_to_chest needs the detected face and ${reason}. ${retry ? 'Try again in a minute or two, or set' : 'Set'} a manual crop {focal_x, focal_y, zoom}.`,
+    return { summary: `${kept} head_to_chest needs the detected face and ${reason}. Set a manual crop {focal_x, focal_y, zoom}.`,
       status: subject?.status === 'none' ? 'no_face' : 'framing_pending', job_id: null,
       picture: { kind: asset.source, asset_id: asset.id, crop: changed ? null : person.portrait_crop ?? null, framing: changed ? 'auto' : person.portrait_crop ? 'manual' : 'auto' },
-      next_actions: [manual, ...(retry ? [{ tool: 'set_picture', arguments: { workspace_id: workspaceId, body: { candidate_id: body.candidate_id, crop: 'head_to_chest' } }, why: 'Ask again once face detection has finished (new idempotency_key).' }] : []), view] satisfies NextAction[] };
+      next_actions: [manual, view] satisfies NextAction[] };
   }
   const result = framingFromSubject(FRAMING_PRESETS.head_to_chest, subject.face, subject.eyes, subject.width, subject.height);
   await write(rowVersion, result.crop, 'head_to_chest');

@@ -4,7 +4,7 @@ import { recordMcpCall } from '@eps/central';
 import type { McpCallLogEntry } from '@eps/domain';
 import { createMcpHttpHandler, mcpProjectReadReceipt } from '../../lib/mcp-http';
 import { observeMcpAuthorizationStage, mcpAuthorizationErrorCode, type McpAuthorizationTraceOptions, type McpIdentity } from '../../lib/mcp-auth';
-import { createMcpCentralSessionCheck, readMcpServerEnvironment } from '../../lib/mcp-central-session';
+import { cachedMcpSessionCheck, createMcpCentralSessionCheck, readMcpServerEnvironment } from '../../lib/mcp-central-session';
 import { currentActor } from '../../lib/session';
 import { getCentralClient } from '../../lib/central-client';
 import type { McpToolFailed } from '../../lib/mcp';
@@ -48,7 +48,8 @@ function mcpHandler(): Handler {
   const { config, central, runtime: runtimeConfig } = readMcpServerEnvironment();
   handler = createMcpHttpHandler({ config, runtime: runtimeConfig, rateLimit: createRateLimiter({ perMinute: 300, label: 'Claude connector' }),
     verifiedTokenLog: value => console.info('EPS MCP verified token', JSON.stringify(value)),
-    ...(config.mode === 'oauth' && central ? { checkSession: createMcpCentralSessionCheck(central, config.resourceUrl) } : {}),
+    // c19 (S5): a successful session check is remembered for 60 s per token (revocation reaches this instance within 60 s).
+    ...(config.mode === 'oauth' && central ? { checkSession: cachedMcpSessionCheck(createMcpCentralSessionCheck(central, config.resourceUrl)) } : {}),
     localContext: async request => { rememberCallLogClient(request); return { actor: (await currentActor())!, services: await composeServices(traceOf(request)) }; },
     // OAuth never invokes currentActor or obtains identity through a browser fallback.
     oauthContext: async request => { rememberCallLogClient(request); return composeServices(traceOf(request)); },

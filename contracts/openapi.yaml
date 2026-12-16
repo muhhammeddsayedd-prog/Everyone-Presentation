@@ -26794,6 +26794,28 @@ components:
                 minimum: 0
                 maximum: 1000
           - type: 'null'
+        job:
+          description: For a picture still waiting for detection, the queued or running job detecting its face (wait on it with
+            get_job); null when the face is known or nothing is detecting it. Absent from servers before m85.
+          anyOf:
+          - type: object
+            additionalProperties: false
+            properties:
+              id:
+                $ref: '#/components/schemas/Id'
+              status:
+                type: string
+                enum:
+                - queued
+                - running
+              created_at:
+                type: string
+                format: date-time
+            required:
+            - id
+            - status
+            - created_at
+          - type: 'null'
       required:
       - asset_id
       - status
@@ -33132,8 +33154,7 @@ components:
           description: 'The person''s library picture: their cover photo, else their first photo, else the first frame of a tape. No ids needed.'
         crop:
           description: 'How the picture is framed in its portrait frame. ''auto'' (default): framed automatically from the detected face (head
-            and shoulders). ''head_to_chest'': computed now from this picture''s detected face, showing head to chest (if the face is not detected
-            yet the result says so; then use a manual crop). Or a manual crop {focal_x, focal_y, zoom}: zoom 1 = the whole picture fits the frame
+            and shoulders). ''head_to_chest'': computed now from this picture''s detected face, showing head to chest (if the face is not detected yet, the result names the face-detection job_id to wait on; after 60 s without a face the picture is framed with a default crop that a later head_to_chest refines). Or a manual crop {focal_x, focal_y, zoom}: zoom 1 = the whole picture fits the frame
             (as much as the frame''s shape allows), 2 = twice as close, up to 4; focal_x/focal_y (0-1) choose which part is shown, like CSS object-position:
             0 = left/top edge, 0.5 = centre, 1 = right/bottom edge. Example: {focal_x: 0.5, focal_y: 0.25, zoom: 1.8} is a closer crop centred
             left-right and high on the picture. The same crop is drawn by the slide editor, the PDF and PowerPoint. Send crop without a picture
@@ -33193,8 +33214,7 @@ components:
                   needed.'
               crop:
                 description: 'How the picture is framed in its portrait frame. ''auto'' (default): framed automatically from the detected face
-                  (head and shoulders). ''head_to_chest'': computed now from this picture''s detected face, showing head to chest (if the face
-                  is not detected yet the result says so; then use a manual crop). Or a manual crop {focal_x, focal_y, zoom}: zoom 1 = the whole
+                  (head and shoulders). ''head_to_chest'': computed now from this picture''s detected face, showing head to chest (if the face is not detected yet, the result names the face-detection job_id to wait on; after 60 s without a face the picture is framed with a default crop that a later head_to_chest refines). Or a manual crop {focal_x, focal_y, zoom}: zoom 1 = the whole
                   picture fits the frame (as much as the frame''s shape allows), 2 = twice as close, up to 4; focal_x/focal_y (0-1) choose which
                   part is shown, like CSS object-position: 0 = left/top edge, 0.5 = centre, 1 = right/bottom edge. Example: {focal_x: 0.5, focal_y:
                   0.25, zoom: 1.8} is a closer crop centred left-right and high on the picture. The same crop is drawn by the slide editor, the

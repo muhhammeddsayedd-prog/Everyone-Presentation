@@ -50,6 +50,9 @@ export const REQUIRED_MIGRATIONS = [
   '20261215140000',
   // c19 S8: m84 MCP call log (timing per call and agent), tool_call_report, created_at on list reads.
   '20261216220000',
+  // c19 (S4): m85 face detection claimed with interactive work; pending pictures name their detecting job.
+  // Apply after this web release (its reader accepts the new subject key; the reader before c19 does not).
+  '20261216230000',
 ] as const;
 
 export interface ServerInfo {
