@@ -56,3 +56,25 @@ Results and numbers: `docs/audits/2026-12-14-cast-search-fix-results.md`.
 
 - Delete `.local/c17-snapshot/people.json` and `.local/c17-proto`.
 - Remove the images `eps-c17-snapshot:m76` and `eps-c17-base:m76`, and every `eps-c17-*` container.
+
+## 2026-12-16 RELEASED to production (owner's full approval)
+
+- c17 now holds the live m74/m75 migration files (cherry-picked 309ce7ff, 6f3dde8f, f514b3b5; bytes equal the live pins).
+  Gates at f514b3b5: typecheck 0, unit 1049/1049, contracts 13/13.
+- Live DB: m77a, m77, m78, m79, m80 applied with the owner tool steps `c17_m77a` … `c17_m80` (bytes pinned; tool backup
+  `apply-migration.mjs.bak-2026-12-16-c17`). History 130, head 20261215140000. m77 took 11 s. Read-only check: the four new
+  functions exist and pg_trgm is on. m71 (template 1.4.7) is still NOT live, as before.
+- Stage receipt `2026-12-16T12-14-39-563Z-4b13475e` (800 files, 0 private hits; private copies deleted).
+- Production web: dpl_G2c1EJA9o7b9U5TBC7qsmcvFNuHS (pilot-4uyvab0ox). Rollback:
+  `vercel alias set everyone-presentation-pilot-k9my3ddqa-muhammed-abdelrahman.vercel.app everyone-presentation-pilot.vercel.app` (dpl_29MNKpb8).
+  This also takes cycle15/owner-review, c16 frame-zero and the invitee fix to production for the first time.
+- Slides: pilot-86bamp08x (rollback pilot-3822anmtl). Staging: pilot-5xh9k3yiy (rollback pilot-3membaxbf). Both with the
+  per-host MCP and APP_BASE_URL overrides.
+- Smoke: prod `/` 307, `/sign-in` 200, `/mcp` 401 with its own protected-resource URL; slides and staging the same.
+- Live MCP check (claude.ai connector, read only): find_people names on Floward NY – All Selections: "Zeyad Aly Adel" →
+  matched Ziad Ali Adel (spelling), Arabic "اشرف عزب" → matched Ashraf Azab, "Asser Emad" → check (two child profiles),
+  a made-up name → not_found.
+- Duplicates (S6 of the agent-speed plan): of the 24 Floward NY deck people with duplicate profiles, 15 of 25 extra
+  profiles are linked on live; 10 people still have a second profile. Fresh review of remaining groups:
+  `tmp/cast-cleanup/review-2026-12-16/duplicates-review.csv` (67 groups, 190 rows; 7 groups touch the deck; groups with
+  different names joined only by a shared tape moved to check). Waiting for the owner's yes per row.

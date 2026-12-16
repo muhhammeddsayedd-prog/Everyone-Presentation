@@ -33,6 +33,10 @@ export const REQUIRED_MIGRATIONS = [
   '20261212110000',
   // m73 frame zero: the 0:00 frame of the newest tape is the main picture (library, defaults, default project rows).
   '20261213100000',
+  // Cycle 16: m74 guest live media (pictures and videos of live client links pass the Storage policy).
+  '20261214100000',
+  // Cycle 16: m75 casting_uuid accepts every well-formed UUID (archive ids).
+  '20261214110000',
   // m76: the 0:00 frame is each tape's first chosen frame.
   '20261214120000',
   // c17: m77a pg_trgm (better spelling recall), m77 scored cast search with confidence and duplicate groups.
