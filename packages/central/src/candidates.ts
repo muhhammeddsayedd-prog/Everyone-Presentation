@@ -5,6 +5,7 @@ import { CANDIDATE_MEMBERSHIP_OUTCOMES, CANDIDATE_SCAN_OUTCOMES, DomainError, pa
   type CandidatePatch, type CandidateSearch, type CandidateUploadRow, type DuplicateMatch, type DuplicateResolution, type FrameSelection,
   type LibraryCandidate, type MediaRepairApply, type MediaRepairResult, type MediaRepairSuggestion,
   type MutationContext, type NameMatch, type Page, type WorkspaceCandidate, type WorkspaceCandidateAdded, type WorkspaceCandidateCreate, type WorkspaceCandidatePatch } from '@eps/domain';
+import { checkCastFiles, parseCastIntakeCheck, CastIntakeInputError, type CastIntakeCheckResult, type CastIntakePerson, type FileLookupHit, type StoredTape } from '@eps/domain';
 import { verifyCentralUser } from './client.ts';
 import { centralRpcError } from './errors.ts';
 import { createSearchGate } from './search-gate.ts';
@@ -349,6 +350,40 @@ export async function createCentralCandidates(client: SupabaseClient) {
         batchCovers(list, [...data.map(row => row.id), ...missing]);
         return { data, missing };
       }));
+    },
+    /** c18: which files of a batch the library already holds (public.eps_cast_intake_lookup); returns profile ids only. */
+    async castIntakeLookup(actor: Actor, files: unknown[], candidateIds: string[]): Promise<{ hits: FileLookupHit[]; tapes: StoredTape[] }> {
+      return notYet('c18_cast_intake_lookup', rpc(actor, 'eps_cast_intake_lookup', { p_files: files, p_candidate_ids: candidateIds }, value => {
+        const body = exact(value, ['hits', 'tapes']);
+        if (!Array.isArray(body.hits) || !Array.isArray(body.tapes)) failed();
+        const hits = (body.hits as unknown[]).map(item => {
+          const hit = exact(item, ['ref', 'how', 'candidate_ids']);
+          if (typeof hit.ref !== 'string' || !['sha256', 'fingerprint', 'perceptual'].includes(hit.how as string) || !Array.isArray(hit.candidate_ids) || !hit.candidate_ids.every(isId)) failed();
+          return { ref: hit.ref as string, how: hit.how as FileLookupHit['how'], candidate_ids: [...hit.candidate_ids as string[]] };
+        });
+        const tapes = (body.tapes as unknown[]).map(item => {
+          const tape = exact(item, ['candidate_id', 'duration_ms', 'size_bytes']);
+          if (!isId(tape.candidate_id) || !(tape.duration_ms === null || Number.isSafeInteger(tape.duration_ms)) || !Number.isSafeInteger(tape.size_bytes)) failed();
+          return { candidate_id: tape.candidate_id as string, duration_ms: tape.duration_ms as number | null, size_bytes: tape.size_bytes as number };
+        });
+        return { hits, tapes };
+      }));
+    },
+    /** c18 Bring in cast: check a folder listing (paths, sizes, fingerprints) against the library. Nothing is written. */
+    async checkCastIntake(actor: Actor, raw: unknown): Promise<CastIntakeCheckResult> {
+      let input; try { input = parseCastIntakeCheck(raw); } catch (error) {
+        if (error instanceof CastIntakeInputError) throw new DomainError('INVALID_REQUEST', error.message, 400); throw error;
+      }
+      const card = (o: CandidateBatchOption): CastIntakePerson => ({ candidate_id: o.candidate_id, name: o.name, name_ar: o.name_ar,
+        thumbnail_asset_id: o.portrait_photo?.thumb_asset_id ?? o.thumbnail_asset_id ?? null, tape_count: o.tape_count });
+      const row = (c: LibraryCandidate): CastIntakePerson => ({ candidate_id: c.id, name: c.facts.name ?? null, name_ar: c.name_ar,
+        thumbnail_asset_id: c.portrait_photo?.thumb_asset_id ?? null, tape_count: c.tape_count });
+      return checkCastFiles(input, {
+        lookup: (files, ids) => this.castIntakeLookup(actor, files, ids),
+        searchNames: async names => (await this.searchCandidatesBatch(actor, { names: names.map(n => ({ ref: n.ref, name: n.name })), max_options: 3 })).data
+          .map(block => ({ ref: String(block.ref), confidence: block.confidence, options: block.options.map(card) })),
+        people: async ids => (await this.getCandidates(actor, ids)).data.map(row),
+      });
     },
     /** c17 (m80): the videos of up to 100 profiles in one call, each list exactly as getCandidateMedia lists it. */
     async getCandidatesMedia(actor: Actor, ids: string[]): Promise<{ data: { candidate_id: string; media: CandidateMedia[] }[]; missing: string[] }> {

@@ -1594,6 +1594,34 @@
           "http_source": "apps/web/lib/claude-connection-http.ts"
         }
       ]
+    },
+    {
+      "id": "journey-cast-intake",
+      "label": "Bring in cast for Claude (local cast folders: hand-over ticket, check, start, finish, progress)",
+      "ui_sources": [
+        "apps/web/lib/journey-http.ts",
+        "apps/web/components/cast-intake/CastIntakeSheet.tsx"
+      ],
+      "operations": [
+        {
+          "operation": "bring_in_cast",
+          "domain_symbol": "bringInCast",
+          "domain_source": "apps/web/lib/journey/cast-intake.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        },
+        {
+          "operation": "check_cast_files",
+          "domain_symbol": "checkCastFiles",
+          "domain_source": "apps/web/lib/journey/cast-intake.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        },
+        {
+          "operation": "cast_intake_status",
+          "domain_symbol": "castIntakeStatus",
+          "domain_source": "apps/web/lib/journey/cast-intake.ts",
+          "http_source": "apps/web/lib/journey-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {
@@ -1975,6 +2003,94 @@
         "apps/web/lib/media-http.ts",
         "packages/central/src/candidate-storage.ts",
         "packages/central/src/candidate-photos.ts"
+      ]
+    },
+    "start_cast_intake": {
+      "implementation": "journey_tool_bring_in_cast",
+      "reason": "c18: one shared central operation (packages/central/src/cast-intake.ts) used by the browser over HTTP and by Claude through the bring_in_cast journey tool.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/candidates-http.ts",
+        "packages/central/src/cast-intake.ts",
+        "packages/domain/src/cast-intake.ts"
+      ]
+    },
+    "get_cast_intake_status": {
+      "implementation": "journey_tool_cast_intake_status",
+      "reason": "c18: one shared central operation (packages/central/src/cast-intake.ts) used by the browser over HTTP and by Claude through the cast_intake_status journey tool.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/candidates-http.ts",
+        "packages/central/src/cast-intake.ts",
+        "packages/domain/src/cast-intake.ts"
+      ]
+    },
+    "create_photo_upload": {
+      "implementation": "journey_tool_bring_in_cast",
+      "reason": "c18: one shared central operation (packages/central/src/cast-intake.ts) used by the browser over HTTP and by Claude through the bring_in_cast journey tool.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/candidates-http.ts",
+        "packages/central/src/cast-intake.ts",
+        "packages/domain/src/cast-intake.ts"
+      ]
+    },
+    "get_photo_upload": {
+      "implementation": "journey_tool_bring_in_cast",
+      "reason": "c18: one shared central operation (packages/central/src/cast-intake.ts) used by the browser over HTTP and by Claude through the bring_in_cast journey tool.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/candidates-http.ts",
+        "packages/central/src/cast-intake.ts",
+        "packages/domain/src/cast-intake.ts"
+      ]
+    },
+    "complete_photo_upload": {
+      "implementation": "journey_tool_bring_in_cast",
+      "reason": "c18: one shared central operation (packages/central/src/cast-intake.ts) used by the browser over HTTP and by Claude through the bring_in_cast journey tool.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/candidates-http.ts",
+        "packages/central/src/cast-intake.ts",
+        "packages/domain/src/cast-intake.ts"
+      ]
+    },
+    "cancel_photo_upload": {
+      "implementation": "journey_tool_bring_in_cast",
+      "reason": "c18: one shared central operation (packages/central/src/cast-intake.ts) used by the browser over HTTP and by Claude through the bring_in_cast journey tool.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/candidates-http.ts",
+        "packages/central/src/cast-intake.ts",
+        "packages/domain/src/cast-intake.ts"
+      ]
+    },
+    "check_cast_intake": {
+      "implementation": "journey_tool_check_cast_files",
+      "reason": "c18: the folder check is one shared central operation (checkCastIntake). The browser calls it over HTTP; Claude calls it through the check_cast_files journey tool with the listing its cast-folder script makes from a local folder.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/candidates-http.ts",
+        "packages/central/src/candidates.ts",
+        "packages/domain/src/cast-intake.ts"
+      ]
+    },
+    "put_cast_intake_listing": {
+      "implementation": "cast_folder_script_ticket_route",
+      "reason": "c18: Claude's cast-folder script hands over the listing and reads upload links with a ticket that acts as nobody; every change runs in the person's own session through the bring_in_cast and check_cast_files journey tools.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/intake-ticket-http.ts",
+        "packages/central/src/cast-intake.ts"
+      ]
+    },
+    "get_cast_intake_targets": {
+      "implementation": "cast_folder_script_ticket_route",
+      "reason": "c18: Claude's cast-folder script hands over the listing and reads upload links with a ticket that acts as nobody; every change runs in the person's own session through the bring_in_cast and check_cast_files journey tools.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/intake-ticket-http.ts",
+        "packages/central/src/cast-intake.ts"
       ]
     }
   },

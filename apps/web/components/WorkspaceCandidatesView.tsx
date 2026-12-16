@@ -30,6 +30,7 @@ import { useDraftValue, useWorkspaceDraft } from './workspace/WorkspaceDraftProv
 import { useRouter } from 'next/navigation';
 import { useConfirm } from './ui/Confirm';
 import { ManualCandidateSheet } from './ManualCandidateSheet';
+import { CastIntakeSheet } from './cast-intake/CastIntakeSheet';
 import { MANUAL_ADDED_EVENT, useWorkspaceSheets } from './slide-editor/sheets/WorkspaceSheets';
 import { draftKey } from './workspace/draft-review';
 import { Drawer } from './ui/Overlay';
@@ -57,7 +58,7 @@ export function WorkspaceCandidatesView({workspaceId,projectId,actor,storageOrig
   const [items,setItems]=useState<WorkspaceCandidate[]>([]);const [readRevision,setReadRevision]=useState(0);const [next,setNext]=useState<string|null>(null);const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [initial]=useState(()=>({library:opensLibrary()}));const [tab,setTab]=useState<Tab>(initial.library&&!guest?'library':'project');const [openId,setOpenId]=useState<string|null>(null);const [dirty,setDirty]=useState<Record<string,boolean>>({});
   const [reads]=useState(createLatestReadRequests);
   const [retirement,setRetirement]=useState<string|null>(null);const [undoLocked,setUndoLocked]=useState(false);
-  const [libraryOpened,setLibraryOpened]=useState(initial.library&&!guest);const [manualOpen,setManualOpen]=useState(false);const [libraryRefresh,setLibraryRefresh]=useState(0);
+  const [libraryOpened,setLibraryOpened]=useState(initial.library&&!guest);const [manualOpen,setManualOpen]=useState(false);const [intakeOpen,setIntakeOpen]=useState(false);const [libraryRefresh,setLibraryRefresh]=useState(0);
   // Server-derived membership, patched locally after an add/removal so cards change without a reload.
   const [membership,setMembership]=useState<Record<string,string|null>>({});
   // "Upload new candidates" opens the file chooser; the transfer queue and the server rows live in the Uploads popup,
@@ -123,6 +124,8 @@ export function WorkspaceCandidatesView({workspaceId,projectId,actor,storageOrig
   },[draft,workspaceId,confirm,onWorkspaceChanged]);
   const header=<div className="cast-panel-actions" aria-label="People in this project">
     {canUpload&&<button type="button" className="cast-panel-action is-primary" onClick={openUpload}><Icon name="upload"/>Upload new candidates</button>}
+    {/* c18: a whole casting folder, checked against the library first; only new people, tapes and photos upload. */}
+    {canUpload&&!guest&&<button type="button" className="cast-panel-action" aria-haspopup="dialog" aria-expanded={intakeOpen} onClick={()=>setIntakeOpen(true)}><Icon name="user-plus"/>Bring in a folder</button>}
     <div className="cast-panel-tabs" role="tablist" aria-label="Candidate sources">
       {canWrite&&!guest&&<button {...tabProps('library')}><Icon name="people"/>Choose from Library</button>}
       <button {...tabProps('project')}><Icon name="check"/>In this project <span className="count">{items.length}{next?'+':''}</span></button>
@@ -150,6 +153,7 @@ export function WorkspaceCandidatesView({workspaceId,projectId,actor,storageOrig
     {/* Kept mounted once opened so search, filters, loaded pages and scroll survive switching back. */}
     <div id="candidates-panel-library" role="tabpanel" aria-labelledby="candidates-tab-library" hidden={tab!=='library'}>{libraryOpened&&!guest&&<CastLibraryView actor={actor} workspaceId={workspaceId} onDirtyChange={libraryDirty} onAdded={libraryAdded} membershipOverrides={membership} renderFacets={facets=><CastLibraryFacets {...facets}/>}
       onOpenProfile={openProfile} onRemove={removeMember} refreshToken={libraryRefresh}/>}</div>
+    {intakeOpen&&<CastIntakeSheet actor={actor} workspaceId={workspaceId} storageOrigin={storageOrigin} onClose={()=>setIntakeOpen(false)} onFinished={()=>{setUploadToken(value=>value+1);setLibraryRefresh(value=>value+1);void load();onWorkspaceChanged();}}/>}
     {manualOpen&&<ManualCandidateSheet workspaceId={workspaceId} actor={actor} onClose={()=>setManualOpen(false)} onAdded={added=>{libraryAdded(added);setLibraryRefresh(value=>value+1);}}/>}
   </fieldset></section>;
 }

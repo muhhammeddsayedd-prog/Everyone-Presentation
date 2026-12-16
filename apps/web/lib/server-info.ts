@@ -64,6 +64,11 @@ export const REQUIRED_MIGRATIONS = [
   // c19 (S3b): m86 light status: the summary's counts and the active jobs (eps_workspace_job_counts) in one read each.
   // Either order works: the web falls back to list_jobs without it, and the summary's output does not change.
   '20261217100000',
+  // c18: Bring in cast — which batch files the library already holds (eps_cast_intake_lookup, photo hash keys).
+  '20261217110000',
+  '20261217120000',
+  // c18: folder hand-over tickets for Claude's cast-folder script.
+  '20261217130000',
 ] as const;
 
 export interface ServerInfo {

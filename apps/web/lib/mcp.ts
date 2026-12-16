@@ -123,7 +123,9 @@ export const JOURNEY_TOOLS = new Set(['find_project', 'project_status', 'find_pe
   // Bulk casting (cycle 14).
   'cast_slot', 'set_notes',
   // Project lifecycle (cycle 14, m68).
-  'archive_project', 'label_project']);
+  'archive_project', 'label_project',
+  // c18 Bring in cast: Claude Code's local cast folders (ticket + script), the check, and the batch's progress.
+  'bring_in_cast', 'check_cast_files', 'cast_intake_status']);
 const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || JOURNEY_TOOLS.has(tool.name) || HOME_TOOLS.has(tool.name) || USER_PROFILE_TOOLS.has(tool.name) || PREFERENCE_TOOLS.has(tool.name) || CLAUDE_CONNECTION_TOOLS.has(tool.name) || TEAM_TOOLS.has(tool.name) || COPY_TOOLS.has(tool.name) || AVAILABILITY_TOOLS.has(tool.name) || CALL_LOG_TOOLS.has(tool.name) || MEMBER_TOOLS.has(tool.name) || ACCESS_TOOLS.has(tool.name) || FOLDER_TOOLS.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
 const ajv = new Ajv2020({ allErrors: true, strict: false }); addFormats(ajv);
 // Compiled on first use: compiling every input schema at import slowed each cold start.
@@ -459,6 +461,21 @@ export function journeyContext(actor: Actor, services: McpServices, clientType: 
         list: (workspaceId: string, options?: { series_id?: string; limit?: number }) => presentation.listExportAttempts!(actor, workspaceId, options) };
     })(),
     appOrigin: (() => { try { return new URL(readRuntimeConfig().baseUrl).origin; } catch { return undefined; } })(),
+    // c18 Bring in cast: the same shared operations the Bring in cast sheet calls, as this person (the database checks access).
+    intake: (() => {
+      const cast = services.candidates;
+      if (!cast) return undefined;
+      const sub = (idempotencyKey?: string) => ({ requestId: randomUUID(), clientType, ...(idempotencyKey ? { idempotencyKey } : {}) });
+      return { principalId: actor.principal_id,
+        createTicket: (workspaceId: string) => cast.createIntakeTicket(actor, workspaceId),
+        getTicket: (ticketId: string) => cast.getIntakeTicket(actor, ticketId),
+        saveTicket: (ticketId: string, input: Parameters<typeof cast.saveIntakeTicket>[2]) => cast.saveIntakeTicket(actor, ticketId, input),
+        check: (input: { files: unknown[]; workspace_id?: string }) => cast.checkCastIntake(actor, input),
+        start: (input: unknown, key: string) => cast.startCastIntake(actor, input, sub(key)),
+        reservePhoto: (input: unknown, key: string) => cast.reservePhotoUpload(actor, input, sub(key)),
+        completePhoto: (uploadId: string, key: string) => cast.completePhotoUpload(actor, uploadId, sub(key)),
+        status: (batchId: string) => cast.castIntakeStatus(actor, batchId) };
+    })(),
     files: (() => {
       // One import shares one time budget inside the route's 180 s: the download from the link, then the transfer to storage.
       let started: number | undefined;

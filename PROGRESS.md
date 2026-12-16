@@ -1,5 +1,29 @@
 # Everyone Presentation Studio - current English-output rollout
 
+## c18 — Bring in cast, Phase 4 Claude (2026-12-16, same branch, local only)
+- Status: implemented_local. Owner said go ahead (ticket + photo-hash job). Nothing pushed, deployed or applied live.
+- Claude Code brings in a local folder: bring_in_cast {step: ticket} gives a one-batch ticket (cit_…, sha256 digest stored, 12 h, acts as nobody: it can only PUT the listing before the check and GET the reserved targets). claude-skills/everyone-studio-files/scripts/cast-folder.mjs scan/upload (no dependencies; ffprobe/ffmpeg for lengths, upright dHash and the prepared JPEGs; tus resume). check_cast_files and bring_in_cast start/finish/cancel run in the person's own MCP session. cast_intake_status follows a batch.
+- New photos now keep their perceptual hash on reserve (app and Claude); before this fix they were stored without it.
+- Migration 20261216120000_c18_cast_intake_tickets (replica only). Commits f811b7bd, d8d29534, 65599655.
+- Tests: fresh replica (c17 + all three c18 migrations in order) applies cleanly; DB tests lookup 19, photo uploads 33, tickets 28 checks pass there; unit+server+contracts 1090/1090; script tests 2/2 (ffmpeg test sources, fake Studio/storage, resume); e2e cast-intake 2/2; parity PASS (196 tools); tsc/eslint clean; claude skills check ok.
+- Owner decision 2026-12-16: no photo perceptual-hash backfill (option B, as it is). Photos stored before c18 have no fingerprint, so a known person's old photos found again in a folder upload once more as new photos (bounded: the new copies carry fingerprints). Photo-only people with a very different folder name land in Check or New. Tapes, people by name/tape, in-folder repeats and every photo from c18 on are unaffected.
+
+## c18 — Bring in cast, Phase 2 app (2026-12-16, same branch, local only)
+- Status: implemented_local. Nothing pushed, deployed or applied live.
+- "Bring in a folder" in the project's People sheet and "Check a cast folder" on the Cast Library page open the Bring in cast sheet. It reads a dropped folder on the computer (fingerprints only), checks it, sorts people into Check / New / In the library (new material) / In the library (nothing new), offers folder labels for new people, and uploads only new tapes and photos (3 tapes and 6 photos at a time). Check rows must be decided first. In the Library it only checks (no project to upload into).
+- Commits 35e84258..693880bb (sheet, LF line endings restored in files an earlier edit had turned CRLF, e2e).
+- Tests: e2e tests/e2e/cast-intake-ui.spec.ts 2/2 (synthetic folder on disk, real domain check over fake library ports); unit+server+contracts 1085/1085; parity PASS; tsc and eslint clean. Phone width checked by screenshot (footer wraps).
+- Open owner decisions: (1) how Claude Code's cast-folder script reaches the server (a hash list and per-file upload links are too large and too exact to pass through tool calls); (2) the photo perceptual-hash backfill is a new worker job kind and needs a worker release; until then photos of people already in the library are only recognised when uploaded through this feature.
+
+## c18 — Bring in cast, Phase 1 server (2026-12-16, branch c18/cast-intake off c17/cast-search-fix fbf8d81b, local only)
+- Status: implemented_local. Nothing pushed, deployed or applied live. Needs m77a–m80 (c17, not live) first.
+- Check: POST /cast-intake/check groups a dropped folder into people (person folders, loose tapes named after the person, category folders → suggested gender/country labels), folds repeats inside the batch, and answers known / new / check per person and already_there / new_tape / new_photo / repeat per file. Reads only.
+- Migration 20261216100000 (lookup): tape sha256 + quick fingerprint indexes, photo perceptual hash with 28 band-pair keys, eps_cast_intake_lookup. Replica: 19 checks.
+- Migration 20261216110000 (photos): users upload profile photos (JPEG original + thumbnail, reserve → PUT → complete, web re-reads both), storage accepts only an open reservation's objects, eps_cast_intake_status. Replica: 33 checks.
+- POST /cast-intake/start creates new people and adds people without tapes to the project (per-step idempotency keys); people with tapes join when the tape is scanned. Photo routes /candidate-photo-uploads[/{id}[/complete|/cancel]]; GET /cast-intake/{batch_id}.
+- Real BATCH 3 (589 files) against the live-shaped snapshot: 117 people, 61 known (0 wrong, checked by hand), 25 new, 31 check; 9 s end to end. Details in .local/c18-eval (git-ignored).
+- Tests: 1077/1077 contracts+server+domain; parity PASS; tsc and eslint clean.
+- Not built yet: app UI (Phase 2), link imports (Phase 3), Claude journey tools + cast-folder script (Phase 4), quick fingerprints written on tape completion + photo hash backfill (worker), library-only intake (tapes and photos both need a project today).
 ## c18 — Welcome setup + Claude everywhere (2026-12-16, branch c18/welcome-claude off c17/cast-search-fix fbf8d81b, local only)
 - Status: implemented_local, m81 LIVE. m81 (`20261216100000`) was applied live 2026-12-16 (history 131) as v2, which records each Claude connector call; v1 could not apply because live Auth no longer allows policies on auth.sessions. Pushed; previews slides dpl_8C8fTueT + staging dpl_AYcpcPyq; production web unchanged. The next migration needs previous=20261216100000.
 - Welcome guide: You (required profile) → Connect Claude (live status, Later) → tour; later visits ask only for what is missing; guests have no Claude step yet.

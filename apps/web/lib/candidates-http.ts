@@ -11,6 +11,8 @@ export function isCandidatesRoute(s: string[]) {
   return s[0] === 'candidates' || s[0] === 'candidate-media' && s.length === 3 && s[2] === 'frames' || s[0] === 'candidate-media' && s.length === 1
     || s[0] === 'workspace-candidates' || s[0] === 'workspaces' && s.length === 3 && ['candidates', 'candidate-uploads', 'media-repairs', 'role-fits'].includes(s[2])
     || s[0] === 'cast-filter-options' && s.length === 1
+    || s[0] === 'cast-intake' && s.length === 2
+    || s[0] === 'candidate-photo-uploads' && (s.length === 1 || s.length === 2 || s.length === 3 && ['complete', 'cancel'].includes(s[2]))
     || s[0] === 'roles' && s.length === 3 && s[2] === 'candidate-filters'
     || s[0] === 'candidate-support' && s.length === 3 && s[2] === 'archive'
     || s[0] === 'candidate-photos' && s.length === 3 && s[2] === 'content'
@@ -50,6 +52,29 @@ export async function handleCandidatesRequest(request: Request, s: string[], act
     const result = await service.searchCandidatesBatch(actor, validateContract<CandidateBatchSearch>('CandidateBatchSearch', raw));
     return Response.json({ request_id: context.requestId, ...result }, { headers: NO_STORE });
   };
+  // c18 Bring in cast: a dropped folder's listing (paths, sizes, fingerprints; up to 5000 files) checked against the
+  // library before anything uploads. Read only; the domain parser validates the body.
+  if (s[0] === 'cast-intake' && s[1] === 'check' && method === 'POST') {
+    if (url.search) invalid();
+    return Response.json({ request_id: context.requestId, data: await service.checkCastIntake(actor, await readJson(request, 4 * 1024 * 1024)) }, { headers: NO_STORE });
+  }
+  // c18: after the sorting screen, create the new people and add people without tapes to the project (repeatable with
+  // the same batch_id); then each photo is reserved, PUT straight to Storage and completed; a batch's uploads by id.
+  if (s[0] === 'cast-intake' && s[1] === 'start' && method === 'POST') {
+    if (url.search) invalid();
+    return Response.json({ request_id: context.requestId, data: await service.startCastIntake(actor, await readJson(request, 1024 * 1024), context) }, { headers: NO_STORE });
+  }
+  if (s[0] === 'cast-intake' && s[1] !== 'check' && s[1] !== 'start' && method === 'GET') {
+    if (url.search) invalid();
+    return json(await service.castIntakeStatus(actor, s[1]), context.requestId);
+  }
+  if (s[0] === 'candidate-photo-uploads') {
+    if (url.search) invalid();
+    if (s.length === 1 && method === 'POST') return json(await service.reservePhotoUpload(actor, await readJson(request), context), context.requestId, 201);
+    if (s.length === 2 && method === 'GET') return json(await service.getPhotoUpload(actor, s[1]), context.requestId);
+    if (s.length === 3 && s[2] === 'complete' && method === 'POST') return json(await service.completePhotoUpload(actor, s[1], context), context.requestId);
+    if (s.length === 3 && s[2] === 'cancel' && method === 'POST') return json(await service.cancelPhotoUpload(actor, s[1], context), context.requestId);
+  }
   if (s[0] === 'candidates' && s.length === 2 && s[1] === 'search-batch' && method === 'POST') {
     if (url.search) invalid();
     return batch(await readJson(request, 256 * 1024));

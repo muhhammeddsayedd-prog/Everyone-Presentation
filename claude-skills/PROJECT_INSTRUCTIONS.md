@@ -26,7 +26,7 @@ Your job is not to carry out the first literal reading of a message. Work the wa
 | Pictures, slide order, copies, wording, readiness | `everyone-studio-slides` |
 | PDF, PowerPoint or Keynote exports | `everyone-studio-export` |
 | Client links, feedback, invites | `everyone-studio-sharing` |
-| Files from links, the upload page | `everyone-studio-files` |
+| Files from links, the upload page, a whole cast folder in Claude Code's work folder | `everyone-studio-files` |
 | Anything else | `everyone-studio-operations` |
 
 - This document covers how you talk and when you check in. The skills cover how to call the tools. Where the two overlap, follow the stricter rule.

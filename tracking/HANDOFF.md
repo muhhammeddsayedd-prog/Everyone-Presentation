@@ -1,5 +1,16 @@
 # Everyone Presentation Studio - current English-output handoff
 
+## Latest — 2026-12-16 c18 Bring in cast, Phase 4 Claude (c18/cast-intake, local only)
+
+Claude Code can now bring in a cast folder from its work folder: ticket → cast-folder.mjs scan → check_cast_files → bring_in_cast start → cast-folder.mjs upload → bring_in_cast finish. The ticket only moves the listing and reads targets; every library change runs as the person through MCP. Migration 20261216120000 is replica only; c18 needs all three c18 migrations applied live (owner yes) plus a web deploy. Owner decision 2026-12-16: no photo-hash backfill (option B): old archive photos are not fingerprinted and may upload again once for known people. Next exact action: owner yes to release c18 (apply 20261216100000/110000/120000 live, push, web deploy to previews first); Phase 3 link imports and library-only intake remain.
+
+## Latest — 2026-12-16 c18 Bring in cast, Phase 2 app (c18/cast-intake, local only)
+
+The Bring in cast sheet is built: "Bring in a folder" in a project's People sheet and "Check a cast folder" on the Cast Library page. It reads the folder on the computer, checks it against the library, and lets the person decide unclear rows before anything uploads. Then it uploads only new tapes and photos. e2e 2/2, unit 1085/1085, parity PASS. Nothing pushed or live. Next exact action: owner decides how Claude Code's cast-folder script reaches the server (recommended: a short-lived ticket for one batch, which needs one more migration), and whether the photo-hash backfill gets a worker job and release. Then Phase 4 (Claude) and Phase 3 (links).
+
+## Latest — 2026-12-16 c18 Bring in cast, Phase 1 server (c18/cast-intake, local only)
+
+Staff can now check a dropped cast folder against the library before uploading anything, then create the new people and upload photos themselves. Built: check (POST /cast-intake/check), start (POST /cast-intake/start), photo uploads (/candidate-photo-uploads), batch status (GET /cast-intake/{batch_id}); migrations 20261216100000 and 20261216110000, replica only (worktree C:\Everyone\EPS-c18-cast-intake, replicas eps-c18-intake and eps-c18-snapshot). On the real BATCH 3 folder: 117 people, 61 known with 0 wrong, 9 s. Release needs c17 m77a–m80 live first, then these two migrations, each with the owner's yes. Next exact action: Phase 2 UI (CastIntakeDrop, hash worker, CastIntakeSheet, shared upload queue). Open decision: library-only intake (no project) needs tapes and photos to work without a workspace; today both are project-anchored.
 ## Latest — 2026-12-16 c18 welcome setup + Claude (c18/welcome-claude, pushed; slides dpl_8C8fTueT + staging dpl_AYcpcPyq)
 
 New users now confirm their profile, then connect Claude, then see the tour. Connected is the Studio's real answer: m81 is LIVE (history 131; next migration previous=20261216100000) and records each Claude connector call, shown in the welcome guide, Help, the Home checklist, Profile, the project start page and a new animated Claude button in the account menu. The Claude mark replaces the generic sparkle wherever the UI means Claude. Waiting for the owner: production web (notes come only through the previews' MCP until then), a signed-in check on slides, the logo file, and the guest-MCP choice. Details: [handoff](handoffs/2026-12-16-c18-welcome-claude.md).

@@ -16917,5 +16917,37 @@
     ],
     "handoff": "tracking/handoffs/2026-12-16-c18-welcome-claude.md",
     "next_migration_previous": "20261216100000"
+  },
+  "c18_cast_intake": {
+    "date": "2026-12-16",
+    "branch": "c18/cast-intake",
+    "base": "c17/cast-search-fix fbf8d81b",
+    "status": "implemented_local",
+    "deployed": false,
+    "pushed": false,
+    "part": "Phase 1 server, Phase 2 app and Phase 4 Claude (ticket + cast-folder script) built. Phase 3 (links) not started.",
+    "migrations": {
+      "20261216100000_c18_cast_intake_lookup": "replica only",
+      "20261216110000_c18_cast_photo_uploads": "replica only",
+      "20261216120000_c18_cast_intake_tickets": "replica only"
+    },
+    "requires": "c17 m77a-m80 (live since 2026-12-16)",
+    "evidence": {
+      "db_tests": "fresh replica eps-c18-fresh (c17 + c18 in order): lookup 19, photo uploads 33, tickets 28 checks pass",
+      "unit": "1090/1090 (contracts, server, domain)",
+      "parity": "PASS",
+      "real_folder": "CAST - BATCH 3: 589 files, 117 people, 61 known (0 wrong by hand), 25 new, 31 check; read+hash 2.3 s, check 6.7 s",
+      "e2e": "tests/e2e/cast-intake-ui.spec.ts 2/2 (mocked API, real domain check, synthetic folder)",
+      "script": "tests/server/c18-cast-folder-script.test.ts 2/2 (ffmpeg test sources, fake Studio/storage, tus resume)"
+    },
+    "next": "Owner yes to release c18 (3 migrations live, push, web deploy to previews first); Phase 3 link imports",
+    "commits": "664674f0..65599655",
+    "open_decisions": [
+      "Library-only intake (no project)"
+    ],
+    "owner_decisions": [
+      "2026-12-16: go ahead with the one-batch ticket for Claude and the photo-fingerprint worker job",
+      "2026-12-16: no photo perceptual-hash backfill (option B as it is); archive photos may upload again once for known people"
+    ]
   }
 }

@@ -5,9 +5,12 @@
 | `add_person` | changes | workspaces.write AND cast.read | `workspace_id`, `idempotency_key`, `body.facts` |
 | `adjust_roles` | changes | workspaces.write | `workspace_id`, `idempotency_key`, `body.changes` |
 | `archive_project` | changes | projects.write | `project_id`, `idempotency_key` |
+| `bring_in_cast` | changes | cast.upload | `workspace_id`, `idempotency_key`, `body.step` |
 | `bring_in_file` | changes | workspaces.write | `workspace_id`, `idempotency_key`, `body.kind` |
+| `cast_intake_status` | reads | cast.read | `batch_id` |
 | `cast_people` | changes | workspaces.write AND cast.read | `workspace_id`, `idempotency_key`, `body.moves` |
 | `cast_slot` | changes | workspaces.write AND cast.read | `workspace_id`, `idempotency_key` |
+| `check_cast_files` | reads | cast.read | `ticket_id` |
 | `check_export` | reads | workspaces.read | — |
 | `contact_sheet` | reads | workspaces.read OR cast.read | — |
 | `export` | changes | presentations.generate | `workspace_id`, `idempotency_key` |
