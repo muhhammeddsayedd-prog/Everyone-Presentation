@@ -64,6 +64,10 @@ export const REQUIRED_MIGRATIONS = [
   // c19 (S3b): m86 light status: the summary's counts and the active jobs (eps_workspace_job_counts) in one read each.
   // Either order works: the web falls back to list_jobs without it, and the summary's output does not change.
   '20261217100000',
+  // c19: m87 worker queue: recovery examines only running jobs and rejected dispatches (bounded, finishes in ms);
+  // apply_frames/apply_candidate claimed ahead of bulk extraction; frames-zero backfill out of the interactive lane.
+  // Database-only: the worker in production calls the same functions with the same result shapes.
+  '20261217150000',
 ] as const;
 
 export interface ServerInfo {
