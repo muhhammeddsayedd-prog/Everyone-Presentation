@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto';
 import { createMcpHandler, type AuthInfo } from '@modelcontextprotocol/server';
-import { DomainError, type Actor } from '@eps/domain';
-import { createStudioMcpServer, defaultToolset, requireLocalMcpRequest, type McpServices, type McpToolCompleted, type McpToolFailed } from './mcp.ts';
+import { DomainError, sanitizeAgentLabel, type Actor, type McpCallLogEntry } from '@eps/domain';
+import { createStudioMcpServer, defaultToolset, requireLocalMcpRequest, type McpServices, type McpToolCall, type McpToolCompleted, type McpToolFailed } from './mcp.ts';
 import { createMcpResourceGate, loadMcpAuthorizationMetadata, mcpMetadataResponse, verifiedMcpIdentity,
   observeMcpAuthorizationStage, mcpAuthorizationErrorCode, type McpAuthorizationTraceOptions, type McpIdentity, type McpSessionCheck, type McpVerifiedTokenLog } from './mcp-auth.ts';
 import type { McpAuthConfig } from './mcp-auth-config.ts';
@@ -22,6 +23,18 @@ export interface McpHttpDependencies {
   onToolFailed?(identity: McpIdentity | null, event: McpToolFailed): void | Promise<void>;
   /** Per-account message limit (after authentication, before any business call). */
   rateLimit?: RateLimiter;
+  /** c19 S8: one call record per tools/call (eps.mcp_call_log). Called without waiting; must return quickly and never
+   * throw into the call (failures are swallowed). identity is null for the local development transport. */
+  onToolCall?(entry: McpCallLogEntry, identity: McpIdentity | null, request: Request): void | Promise<void>;
+}
+/** The agent label header the Kylon kit sets (X-EPS-Agent: matcher). Without it the session hash separates agents. */
+export const MCP_AGENT_HEADER = 'x-eps-agent';
+const hex = (value: string, length: number) => createHash('sha256').update(value, 'utf8').digest('hex').slice(0, length);
+/** The stored record: hashes of the session and client (never the raw ids or tokens), the agent from the header first. */
+export function mcpCallLogEntry(event: McpToolCall, identity: Pick<McpIdentity, 'sessionId' | 'clientId'> | null, headerAgent: string | null): McpCallLogEntry {
+  return { tool: event.tool, operation: event.operation, started_at: event.started_at, duration_ms: event.duration_ms, result_code: event.result_code,
+    session_hash: identity?.sessionId ? hex(identity.sessionId, 32) : null, client_hash: identity?.clientId ? hex(identity.clientId, 16) : null,
+    agent: sanitizeAgentLabel(headerAgent) ?? event.agent, workspace_id: event.workspace_id, project_id: event.project_id };
 }
 /** Per-exchange observability; the handler itself is built once per process. */
 export interface McpExchangeOptions { authorizationTrace?: McpAuthorizationTraceOptions }
@@ -124,6 +137,7 @@ export function createMcpHttpHandler(dependencies: McpHttpDependencies) {
           // Claude Code and power users can ask for every tool; claude.ai gets the small default.
           toolset: request.headers.get('x-eps-toolset')?.toLowerCase() === 'full' ? 'full' : defaultToolset(),
           ...(onToolCompleted ? { onToolCompleted } : {}),
+          ...(dependencies.onToolCall ? { onToolCall: (event: McpToolCall) => dependencies.onToolCall!(mcpCallLogEntry(event, identity, request.headers.get(MCP_AGENT_HEADER)), identity, request) } : {}),
           ...(dependencies.onToolFailed ? { onToolFailed: (event: McpToolFailed) => dependencies.onToolFailed!(identity, { ...event, trace_id: authorizationTrace?.traceId ?? null }) } : {}) });
       }, { legacy: 'stateless', responseMode: 'auto', maxRequestBodySize: MCP_MAX_REQUEST_BYTES,
         onerror: () => { /* Generic transport logs must not serialize private errors or credentials. */ } });

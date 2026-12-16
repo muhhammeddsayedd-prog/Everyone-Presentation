@@ -176,3 +176,19 @@ test('castSlotsBulk sends every slot with its own key in one RPC and maps each s
   h.error({ code: 'PGRST202', message: 'Could not find the function public.eps_cast_slots_bulk(p_input) in the schema cache', details: null, hint: null });
   await assert.rejects(h.api.castSlotsBulk!(actor, workspace, input, trace), code('FEATURE_NOT_IMPLEMENTED'));
 });
+
+test('c19 S8: list_assignments rows may carry created_at (m84); other reads keep their exact shape', async () => {
+  const h = await fixture();
+  const created = '2026-12-16T08:00:02.500000Z';
+  h.set({ data: [{ ...assignment(), created_at: created }], page: { next_cursor: null } });
+  const listed = await h.api.listAssignments(actor, workspace);
+  assert.equal(listed.data[0].created_at, created);
+  assert.equal(h.calls.at(-1)!.headers.get('X-EPS-Contract'), '2026-12-cycle19-s8');
+  h.set({ data: [assignment()], page: { next_cursor: null } });
+  assert.equal(Object.hasOwn((await h.api.listAssignments(actor, workspace)).data[0], 'created_at'), false);
+  h.set({ data: [{ ...assignment(), created_at: 'yesterday' }], page: { next_cursor: null } });
+  await assert.rejects(h.api.listAssignments(actor, workspace), code('CENTRAL_RESPONSE_INVALID'));
+  // A single-assignment answer with created_at is still refused (only the list carries it).
+  h.set({ ...assignment({ row_version: 2, presentation_notes: 'x' }), created_at: created });
+  await assert.rejects(h.api.updateAssignment(actor, assignmentId, { row_version: 1, presentation_notes: 'x' }, trace), code('CENTRAL_RESPONSE_INVALID'));
+});

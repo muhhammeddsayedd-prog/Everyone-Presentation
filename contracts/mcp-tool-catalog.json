@@ -2908,6 +2908,11 @@
               },
               "cast_filters": {
                 "$ref": "#/$defs/RoleCastFilters"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was made (UTC). On list reads from m84 (c19) on."
               }
             },
             "required": [
@@ -3760,6 +3765,11 @@
               },
               "cast_filters": {
                 "$ref": "#/$defs/RoleCastFilters"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was made (UTC). On list reads from m84 (c19) on."
               }
             },
             "required": [
@@ -5261,6 +5271,11 @@
               },
               "cast_filters": {
                 "$ref": "#/$defs/RoleCastFilters"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was made (UTC). On list reads from m84 (c19) on."
               }
             },
             "required": [
@@ -6126,6 +6141,11 @@
               "hidden": {
                 "type": "boolean",
                 "description": "Hidden slide (m49): kept in the editor, left out of every generated version. Change it with set_slides_hidden."
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was made (UTC). On list reads from m84 (c19) on."
               }
             },
             "required": [
@@ -6371,6 +6391,11 @@
               },
               "cast_filters": {
                 "$ref": "#/$defs/RoleCastFilters"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was made (UTC). On list reads from m84 (c19) on."
               }
             },
             "required": [
@@ -7102,6 +7127,11 @@
               "hidden": {
                 "type": "boolean",
                 "description": "Hidden slide (m49): kept in the editor, left out of every generated version. Change it with set_slides_hidden."
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was made (UTC). On list reads from m84 (c19) on."
               }
             },
             "required": [
@@ -7326,7 +7356,7 @@
                   "gender": {
                     "type": "string",
                     "maxLength": 40,
-                    "description": "male/female (man, woman, boy, girl, ذكر, أنثى ...)."
+                    "description": "male/female (man, woman, boy, girl, \u0630\u0643\u0631, \u0623\u0646\u062b\u0649 ...)."
                   },
                   "age": {
                     "anyOf": [
@@ -13706,6 +13736,11 @@
               },
               "archived": {
                 "type": "boolean"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was made (UTC). On list reads from m84 (c19) on."
               }
             },
             "required": [
@@ -13999,6 +14034,11 @@
               },
               "archived": {
                 "type": "boolean"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was made (UTC). On list reads from m84 (c19) on."
               }
             },
             "required": [
@@ -14442,6 +14482,11 @@
               },
               "archived": {
                 "type": "boolean"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was made (UTC). On list reads from m84 (c19) on."
               }
             },
             "required": [
@@ -14706,6 +14751,11 @@
               },
               "archived": {
                 "type": "boolean"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was made (UTC). On list reads from m84 (c19) on."
               }
             },
             "required": [
@@ -14899,6 +14949,11 @@
               "hidden": {
                 "type": "boolean",
                 "description": "Hidden slide (m49): kept in the editor, left out of every generated version. Change it with set_slides_hidden."
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was made (UTC). On list reads from m84 (c19) on."
               }
             },
             "required": [
@@ -15106,6 +15161,11 @@
               },
               "archived": {
                 "type": "boolean"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was made (UTC). On list reads from m84 (c19) on."
               }
             },
             "required": [
@@ -15299,6 +15359,11 @@
               "hidden": {
                 "type": "boolean",
                 "description": "Hidden slide (m49): kept in the editor, left out of every generated version. Change it with set_slides_hidden."
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was made (UTC). On list reads from m84 (c19) on."
               }
             },
             "required": [
@@ -45602,6 +45667,11 @@
               "hidden": {
                 "type": "boolean",
                 "description": "Hidden slide (m49): kept in the editor, left out of every generated version. Change it with set_slides_hidden."
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was made (UTC). On list reads from m84 (c19) on."
               }
             },
             "required": [
@@ -47719,7 +47789,7 @@
       "name": "project_status",
       "title": "Project status",
       "toolset": "journey",
-      "description": "Where a project stands in one read: roles with their slots (slot_id, label, open, Mains) and open questions from the brief, people per lane (Selection ⊇ Shortlist ⊇ Final; counts keyed pool, picked, final), live client links with feedback counts, and running jobs, plus suggested next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable false means you may not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled, waiting for input) and failed jobs of the last 24 hours are grouped by kind and reason. Each slot lists who is on it (cast; roster: names adds their names).",
+      "description": "Where a project stands in one read: roles with their slots (slot_id, label, open, Mains) and open questions from the brief, people per lane (Selection \u2287 Shortlist \u2287 Final; counts keyed pool, picked, final), live client links with feedback counts, and running jobs, plus suggested next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable false means you may not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled, waiting for input) and failed jobs of the last 24 hours are grouped by kind and reason. Each slot lists who is on it (cast; roster: names adds their names).",
       "operationId": "project_status",
       "http": {
         "method": "GET",
@@ -47926,7 +47996,7 @@
       "name": "find_people",
       "title": "Find people for a role",
       "toolset": "journey",
-      "description": "Search the cast library for a presentation: for one role (role_id; by default only people who fit the role's filters, with what is missing or unknown) or several roles at once (role_ids, up to 6). Filter by age_or_range, exact_age_only, gender, language, skill, city and review_status; page with cursor (next_cursor). hidden_count says how many matched but not the role's filters. Each person shows how reliable their age is (\"34 (exact)\", \"25–34 (range)\"), possible_minor when they may be under 18, and in_project (with workspace_candidate_id) when they are already in this presentation. Then compare faces with contact_sheet or open one with view_person. Name searches (q) answer one row per person: probable duplicate profiles fold into other_profiles, and each row has match {tier, score, reason, duplicate_group, confidence}. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name. names (1-100, instead of q): a list of names, each a string or {name, gender?, age?, casting_id?} (ref echoes back; role_id per name with workspace_id). One call answers one block per name, in the order given: {ref, name, confidence, options (the best people, as the single search ranks them, each with match and other_profiles), excluded (people a hint ruled out, each with excluded_by), hints_ignored}. Hints only rule people out (wrong gender, an age that does not overlap, a different casting ID, failing the role filters); a hint the library cannot read is ignored. confidence: matched = cast the first option; check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty. More than 100 names: split the list.",
+      "description": "Search the cast library for a presentation: for one role (role_id; by default only people who fit the role's filters, with what is missing or unknown) or several roles at once (role_ids, up to 6). Filter by age_or_range, exact_age_only, gender, language, skill, city and review_status; page with cursor (next_cursor). hidden_count says how many matched but not the role's filters. Each person shows how reliable their age is (\"34 (exact)\", \"25\u201334 (range)\"), possible_minor when they may be under 18, and in_project (with workspace_candidate_id) when they are already in this presentation. Then compare faces with contact_sheet or open one with view_person. Name searches (q) answer one row per person: probable duplicate profiles fold into other_profiles, and each row has match {tier, score, reason, duplicate_group, confidence}. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name. names (1-100, instead of q): a list of names, each a string or {name, gender?, age?, casting_id?} (ref echoes back; role_id per name with workspace_id). One call answers one block per name, in the order given: {ref, name, confidence, options (the best people, as the single search ranks them, each with match and other_profiles), excluded (people a hint ruled out, each with excluded_by), hints_ignored}. Hints only rule people out (wrong gender, an age that does not overlap, a different casting ID, failing the role filters); a hint the library cannot read is ignored. confidence: matched = cast the first option; check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty. More than 100 names: split the list.",
       "operationId": "find_people",
       "http": {
         "method": "GET",
@@ -48073,7 +48143,7 @@
                   "gender": {
                     "type": "string",
                     "maxLength": 40,
-                    "description": "male/female (man, woman, boy, girl, ذكر, أنثى ...)."
+                    "description": "male/female (man, woman, boy, girl, \u0630\u0643\u0631, \u0623\u0646\u062b\u0649 ...)."
                   },
                   "age": {
                     "anyOf": [
@@ -50140,7 +50210,7 @@
       "name": "cast_people",
       "title": "Cast people",
       "toolset": "journey",
-      "description": "Place people in roles and lanes in one batch (Shortlist ⊇ Selection ⊇ Final). Each move puts a person in a role or, better, a slot (slot ids are in project_status) with a lane and a position: shortlist keeps them on the Shortlist only (it unpicks them from Selection and Final), selection picks them, final picks them as Main or Backup (Option is refused). Main replaces the slot's Main, who becomes Backup. remove: true with assignment_id takes a casting choice out (ask first). All slides are written in one call, one transaction per slide; for a whole role or slot with notes, cast_slot is simpler. Answers the new lane counts.",
+      "description": "Place people in roles and lanes in one batch (Shortlist \u2287 Selection \u2287 Final). Each move puts a person in a role or, better, a slot (slot ids are in project_status) with a lane and a position: shortlist keeps them on the Shortlist only (it unpicks them from Selection and Final), selection picks them, final picks them as Main or Backup (Option is refused). Main replaces the slot's Main, who becomes Backup. remove: true with assignment_id takes a casting choice out (ask first). All slides are written in one call, one transaction per slide; for a whole role or slot with notes, cast_slot is simpler. Answers the new lane counts.",
       "operationId": "cast_people",
       "http": {
         "method": "POST",
@@ -52697,6 +52767,11 @@
               },
               "archived": {
                 "type": "boolean"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was made (UTC). On list reads from m84 (c19) on."
               }
             },
             "required": [
@@ -52904,6 +52979,11 @@
               "hidden": {
                 "type": "boolean",
                 "description": "Hidden slide (m49): kept in the editor, left out of every generated version. Change it with set_slides_hidden."
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was made (UTC). On list reads from m84 (c19) on."
               }
             },
             "required": [
@@ -53118,6 +53198,11 @@
               },
               "archived": {
                 "type": "boolean"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was made (UTC). On list reads from m84 (c19) on."
               }
             },
             "required": [
@@ -58211,6 +58296,11 @@
               },
               "archived": {
                 "type": "boolean"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was made (UTC). On list reads from m84 (c19) on."
               }
             },
             "required": [
@@ -58492,6 +58582,11 @@
               "hidden": {
                 "type": "boolean",
                 "description": "Hidden slide (m49): kept in the editor, left out of every generated version. Change it with set_slides_hidden."
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was made (UTC). On list reads from m84 (c19) on."
               }
             },
             "required": [
@@ -58535,6 +58630,533 @@
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "tool_call_report",
+      "title": "Call timing report",
+      "description": "Report MCP call timing per tool and per agent. Timing evidence for agent runs on one project: per tool, per agent (X-EPS-Agent label, or the MCP session) and per agent and tool: calls, failures by error code, p50/p95 duration, total time and the first/last call, in a window of at most 31 days (default the last 24 hours). Calls are kept 30 days. Needs read access to the project.",
+      "operationId": "tool_call_report",
+      "http": {
+        "method": "GET",
+        "path": "/workspaces/{workspace_id}/tool-calls"
+      },
+      "capability": "workspaces.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Window start (ISO date-time). Default: 24 hours before to."
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Window end (ISO date-time). Default: now. At most 31 days after from."
+          }
+        },
+        "required": [
+          "workspace_id"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/ToolCallReport"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "ToolCallAgentStats": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "agent": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The X-EPS-Agent label (e.g. matcher); without one, session-<8 hex> of the MCP session; unlabelled for a local call."
+              },
+              "calls": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "failures": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Calls whose result was an error."
+              },
+              "failures_by_code": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "Failed calls per public error code, e.g. {\"DATABASE_BUSY\": 2}."
+              },
+              "p50_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Milliseconds; null when there were no calls."
+              },
+              "p95_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Milliseconds; null when there were no calls."
+              },
+              "total_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Time spent in these calls, summed (wait time)."
+              },
+              "first_call_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "last_call_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "agent",
+              "calls",
+              "failures",
+              "failures_by_code",
+              "p50_ms",
+              "p95_ms",
+              "total_ms",
+              "first_call_at",
+              "last_call_at"
+            ],
+            "description": "One agent."
+          },
+          "ToolCallAgentToolStats": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "agent": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The X-EPS-Agent label (e.g. matcher); without one, session-<8 hex> of the MCP session; unlabelled for a local call."
+              },
+              "tool": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The tool, or for read_operation/run_operation the operation it ran."
+              },
+              "calls": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "failures": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Calls whose result was an error."
+              },
+              "failures_by_code": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "Failed calls per public error code, e.g. {\"DATABASE_BUSY\": 2}."
+              },
+              "p50_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Milliseconds; null when there were no calls."
+              },
+              "p95_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Milliseconds; null when there were no calls."
+              },
+              "total_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Time spent in these calls, summed (wait time)."
+              },
+              "first_call_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "last_call_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "agent",
+              "tool",
+              "calls",
+              "failures",
+              "failures_by_code",
+              "p50_ms",
+              "p95_ms",
+              "total_ms",
+              "first_call_at",
+              "last_call_at"
+            ],
+            "description": "One agent and one tool."
+          },
+          "ToolCallReport": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "workspace_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "from": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "to": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "retention_days": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Calls are kept this many days."
+              },
+              "totals": {
+                "$ref": "#/$defs/ToolCallStats"
+              },
+              "by_tool": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ToolCallToolStats"
+                }
+              },
+              "by_agent": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ToolCallAgentStats"
+                }
+              },
+              "by_agent_tool": {
+                "type": "array",
+                "maxItems": 500,
+                "items": {
+                  "$ref": "#/$defs/ToolCallAgentToolStats"
+                }
+              }
+            },
+            "required": [
+              "workspace_id",
+              "from",
+              "to",
+              "retention_days",
+              "totals",
+              "by_tool",
+              "by_agent",
+              "by_agent_tool"
+            ],
+            "description": "Timing of the MCP calls on this workspace in the window (newest 30 days are kept). Calls of a session that worked on this workspace and named no project are counted too. No arguments, names or people are recorded."
+          },
+          "ToolCallStats": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "calls": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "failures": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Calls whose result was an error."
+              },
+              "failures_by_code": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "Failed calls per public error code, e.g. {\"DATABASE_BUSY\": 2}."
+              },
+              "p50_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Milliseconds; null when there were no calls."
+              },
+              "p95_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Milliseconds; null when there were no calls."
+              },
+              "total_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Time spent in these calls, summed (wait time)."
+              },
+              "first_call_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "last_call_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "calls",
+              "failures",
+              "failures_by_code",
+              "p50_ms",
+              "p95_ms",
+              "total_ms",
+              "first_call_at",
+              "last_call_at"
+            ],
+            "description": "Calls, failures by code, p50/p95 duration, total time, first and last call."
+          },
+          "ToolCallToolStats": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "tool": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The tool, or for read_operation/run_operation the operation it ran."
+              },
+              "calls": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "failures": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Calls whose result was an error."
+              },
+              "failures_by_code": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "Failed calls per public error code, e.g. {\"DATABASE_BUSY\": 2}."
+              },
+              "p50_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Milliseconds; null when there were no calls."
+              },
+              "p95_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Milliseconds; null when there were no calls."
+              },
+              "total_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Time spent in these calls, summed (wait time)."
+              },
+              "first_call_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "last_call_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "tool",
+              "calls",
+              "failures",
+              "failures_by_code",
+              "p50_ms",
+              "p95_ms",
+              "total_ms",
+              "first_call_at",
+              "last_call_at"
+            ],
+            "description": "One tool."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
         "idempotentHint": true,
         "openWorldHint": false
       }

@@ -3,7 +3,7 @@ import Ajv2020 from 'ajv/dist/2020';
 import type { ValidateFunction } from 'ajv';
 import addFormats from 'ajv-formats';
 import { Server, type CallToolResult, type Tool } from '@modelcontextprotocol/server';
-import { DomainError, type Actor, type ProjectCreate, type WorkspaceCreate, type WorkspacePatch, type ProjectPatch,
+import { DomainError, callScopeIds, sanitizeAgentLabel, type Actor, type ProjectCreate, type WorkspaceCreate, type WorkspacePatch, type ProjectPatch,
   type UploadSessionCreate, type CompleteUpload, type AudiencePresetCreate, type AudiencePresetPatch } from '@eps/domain';
 import type { createCentralStudio } from '@eps/central';
 import catalog from '../../../contracts/mcp-tool-catalog.json';
@@ -50,8 +50,9 @@ import { handleProjectTeamsRequest, isProjectTeamsRoute } from './project-teams-
 import { handleDisplayPreferencesRequest, isDisplayPreferencesRoute } from './user-preferences-http';
 import { handleCopiesRequest, isCopiesRoute } from './copies-http';
 import { handleProjectAvailabilityRequest, isProjectAvailabilityRoute } from './project-availability-http';
+import { handleCallLogRequest, isCallLogRoute } from './call-log-http';
 import { handleProjectFoldersRequest, isProjectFoldersRoute } from './project-folders-http';
-import type { CopyOperations, ProjectAvailabilityOperations } from '@eps/domain';
+import type { CallLogOperations, CopyOperations, ProjectAvailabilityOperations } from '@eps/domain';
 import { handleMembersRequest, isMembersRoute } from './members-http';
 import { handleAccessScopeRequest, isAccessScopeRoute, type AccessHandlers } from './access-http';
 import type { MemberOperations } from '@eps/domain';
@@ -96,6 +97,8 @@ const TEAM_TOOLS = new Set(['list_project_teams', 'get_person_profile']);
 const COPY_TOOLS = new Set(['list_copies', 'create_copy', 'update_copy', 'set_copy_slots', 'ungroup_copy', 'set_slides_hidden']);
 /** Project availability (package K). Always advertised; a composition without the service answers FEATURE_NOT_IMPLEMENTED. */
 const AVAILABILITY_TOOLS = new Set(['list_project_availability', 'set_project_availability']);
+/** MCP call timing (c19 S8, m84). Always advertised; a composition without the service answers FEATURE_NOT_IMPLEMENTED. */
+const CALL_LOG_TOOLS = new Set(['tool_call_report']);
 /** Project members and invitations (cycle 12, m47). Always advertised; a composition without the member service answers FEATURE_NOT_IMPLEMENTED. */
 const MEMBER_TOOLS = new Set(['invite_to_project', 'list_project_members', 'update_project_member', 'revoke_project_member', 'revoke_project_invitation',
   'resend_project_invite', 'accept_project_invitation', 'get_my_project_access']);
@@ -117,7 +120,7 @@ export const JOURNEY_TOOLS = new Set(['find_project', 'project_status', 'find_pe
   'cast_slot', 'set_notes',
   // Project lifecycle (cycle 14, m68).
   'archive_project', 'label_project']);
-const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || JOURNEY_TOOLS.has(tool.name) || HOME_TOOLS.has(tool.name) || USER_PROFILE_TOOLS.has(tool.name) || PREFERENCE_TOOLS.has(tool.name) || TEAM_TOOLS.has(tool.name) || COPY_TOOLS.has(tool.name) || AVAILABILITY_TOOLS.has(tool.name) || MEMBER_TOOLS.has(tool.name) || ACCESS_TOOLS.has(tool.name) || FOLDER_TOOLS.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
+const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || JOURNEY_TOOLS.has(tool.name) || HOME_TOOLS.has(tool.name) || USER_PROFILE_TOOLS.has(tool.name) || PREFERENCE_TOOLS.has(tool.name) || TEAM_TOOLS.has(tool.name) || COPY_TOOLS.has(tool.name) || AVAILABILITY_TOOLS.has(tool.name) || CALL_LOG_TOOLS.has(tool.name) || MEMBER_TOOLS.has(tool.name) || ACCESS_TOOLS.has(tool.name) || FOLDER_TOOLS.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
 const ajv = new Ajv2020({ allErrors: true, strict: false }); addFormats(ajv);
 // Compiled on first use: compiling every input schema at import slowed each cold start.
 const checks = new Map<string, ValidateFunction>();
@@ -130,16 +133,51 @@ function inputCheck(name: string): ValidateFunction | undefined {
   }
   return check;
 }
-export interface McpServices { studio: Awaited<ReturnType<typeof createCentralStudio>>; specs: SpecsOperations; jobs: JobOperations; candidates: CandidatesOperations; casting?: CastingOperations; review?: ReviewOperations; presentation?: PresentationOperations; sharing?: ReviewLinkOperations; settings?: SettingsOperations; scenes?: ScenesOperations; appearance?: AppearanceOperations; profile?: ProfileOperations; home?: HomeOperations; onboarding?: OnboardingOperations; userProfile?: UserProfileOperations; preferences?: DisplayPreferencesOperations; promptMemory?: PromptMemoryOperations; copies?: CopyOperations; availability?: ProjectAvailabilityOperations; members?: MemberOperations; access?: AccessHandlers; folders?: ProjectFolderOperations; teams?: ProjectTeamOperations }
+export interface McpServices { studio: Awaited<ReturnType<typeof createCentralStudio>>; specs: SpecsOperations; jobs: JobOperations; candidates: CandidatesOperations; casting?: CastingOperations; review?: ReviewOperations; presentation?: PresentationOperations; sharing?: ReviewLinkOperations; settings?: SettingsOperations; scenes?: ScenesOperations; appearance?: AppearanceOperations; profile?: ProfileOperations; home?: HomeOperations; onboarding?: OnboardingOperations; userProfile?: UserProfileOperations; preferences?: DisplayPreferencesOperations; promptMemory?: PromptMemoryOperations; copies?: CopyOperations; availability?: ProjectAvailabilityOperations; callLog?: CallLogOperations; members?: MemberOperations; access?: AccessHandlers; folders?: ProjectFolderOperations; teams?: ProjectTeamOperations }
 export interface McpToolCompleted { operation: string; result: Record<string, unknown> }
 export interface McpToolFailed { operation: string; request_id: string; code: string; status: number | null; retryable: boolean; trace_id?: string | null }
+/** c19 S8: one record per tools/call. Only fixed fields: no arguments, results, names or credentials. */
+export interface McpToolCall {
+  tool: string; operation: string | null; started_at: string; duration_ms: number; result_code: string;
+  workspace_id: string | null; project_id: string | null;
+  /** From the call's _meta ('eps/agent' or 'agent'), already sanitised; the transport may override it with X-EPS-Agent. */
+  agent: string | null;
+}
 export interface McpAuthority { allowedCapabilities?: readonly string[];
   /** Capabilities the transport already read for this exchange; saves a second lookup per message. */
   currentCapabilities?: { principal_id: string; capabilities: readonly string[] };
   /** Which tools tools/list shows; every tool stays callable by name either way. */
   toolset?: McpToolset;
   onToolCompleted?(event: McpToolCompleted): void | Promise<void>;
-  onToolFailed?(event: McpToolFailed): void | Promise<void> }
+  onToolFailed?(event: McpToolFailed): void | Promise<void>;
+  /** c19 S8: timing per call. Called once per tools/call after the result is ready and never awaited: a slow, failing or
+   * throwing sink cannot change or delay the result. */
+  onToolCall?(event: McpToolCall): void | Promise<void> }
+
+const RESULT_CODE = /^[A-Z][A-Z0-9_]{0,63}$/u;
+/** The public error code of a tool result ('ok' for a success). */
+export function mcpResultCode(result: CallToolResult | undefined): string {
+  if (!result) return 'INTERNAL_ERROR';
+  if (!result.isError) return 'ok';
+  const body = result.structuredContent && typeof result.structuredContent === 'object' ? result.structuredContent as Record<string, unknown> : {};
+  const error = body.error && typeof body.error === 'object' ? body.error as Record<string, unknown> : {};
+  return typeof error.code === 'string' && RESULT_CODE.test(error.code) ? error.code : 'UNKNOWN';
+}
+/** Builds the call record and hands it to the sink without waiting. Never throws. */
+export function observeMcpToolCall(authority: Pick<McpAuthority, 'onToolCall'>, params: { name: string; arguments?: unknown; _meta?: unknown },
+  startedAt: number, elapsedMs: number, resultCode: string): void {
+  if (!authority.onToolCall) return;
+  try {
+    const scope = callScopeIds(params.arguments);
+    const meta = params._meta && typeof params._meta === 'object' ? params._meta as Record<string, unknown> : {};
+    const tool = /^[a-z][a-z0-9_]{0,63}$/u.test(params.name) ? params.name : 'unknown_tool';
+    const event: McpToolCall = { tool, operation: META_TOOL_NAMES.has(tool) && tool !== 'find_operations' ? scope.operation : null,
+      started_at: new Date(startedAt).toISOString(), duration_ms: Math.min(3_600_000, Math.max(0, Math.round(elapsedMs))), result_code: resultCode,
+      workspace_id: scope.workspace_id, project_id: scope.project_id, agent: sanitizeAgentLabel(meta['eps/agent'] ?? meta.agent) };
+    const pending = authority.onToolCall(event);
+    if (pending && typeof (pending as Promise<void>).catch === 'function') (pending as Promise<void>).catch(() => { /* Logging never changes a result. */ });
+  } catch { /* Logging never changes a result. */ }
+}
 
 /** Toolsets: 'default' is the journey tools plus the escape hatch (find/read/run any operation); 'full' lists every tool.
  * A client asks for 'full' with the X-EPS-Toolset: full header. MCP_DEFAULT_TOOLSET=full restores the old default. */
@@ -273,6 +311,10 @@ async function operationResponse(name: string, supplied: unknown, actor: Actor, 
     else if (isProjectAvailabilityRoute(s) || AVAILABILITY_TOOLS.has(name)) {
       if (!services.availability) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Availability is not available in this server composition.', 503);
       response = await handleProjectAvailabilityRequest(request, s, actor, services.availability, context);
+    }
+    else if (isCallLogRoute(s) || CALL_LOG_TOOLS.has(name)) {
+      if (!services.callLog) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'The call report is not available in this server composition.', 503);
+      response = await handleCallLogRequest(request, s, actor, services.callLog, context);
     }
     else if (ACCESS_TOOLS.has(name) || (name === 'accept_project_invitation' && services.access) || (isAccessScopeRoute(s) && !isMembersRoute(s))) {
       if (!services.access) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Folder and presentation access are not available in this server composition.', 503);
@@ -547,6 +589,11 @@ export function createStudioMcpServer(actor: Actor, services: McpServices, autho
       .filter(tool => mcpCapabilityAllowed(entries.find(entry => entry.name === tool.name)!.capability, permitted)).map(advertisedTool)] };
   });
   server.setRequestHandler('tools/call', async request => {
+    const startedAt = Date.now(); const clock = performance.now(); let result: CallToolResult | undefined;
+    try { result = await callTool(request); return result; }
+    finally { observeMcpToolCall(authority, request.params, startedAt, performance.now() - clock, mcpResultCode(result)); }
+  });
+  async function callTool(request: { params: { name: string; arguments?: Record<string, unknown> } }): Promise<CallToolResult> {
     if (META_TOOL_NAMES.has(request.params.name)) {
       try {
         const result = await metaTool(request.params.name, (request.params.arguments ?? {}) as Record<string, unknown>);
@@ -578,6 +625,6 @@ export function createStudioMcpServer(actor: Actor, services: McpServices, autho
       catch { /* Observability must not change a validated operation result. */ }
     }
     return result;
-  });
+  }
   return server;
 }

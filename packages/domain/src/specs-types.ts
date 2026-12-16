@@ -127,6 +127,8 @@ export interface Role {
   presentation_note?: string | null;
   /** Structured requirements that decide which cast fit (m38); absent for clients before cycle 11. */
   cast_filters?: import('./role-cast-filters.ts').RoleCastFilters;
+  /** c19 S8: on list_roles rows only (UTC ISO time). */
+  created_at?: string;
 }
 export interface RolePatch {
   row_version: number;
@@ -139,7 +141,9 @@ export interface RolePatch {
 }
 export interface ResizeSlots { row_version: number; desired_count: number; retire_slot_ids?: string[] }
 /** `hidden` (m49): the slide stays in the editor but every generated version leaves it out (all lanes). Absent = shown. */
-export interface Slot { id: string; role_id: string; label: string; sort_order: number; row_version: number; archived: boolean; presentation_note?: string | null; hidden?: boolean }
+export interface Slot { id: string; role_id: string; label: string; sort_order: number; row_version: number; archived: boolean; presentation_note?: string | null; hidden?: boolean;
+  /** c19 S8: on list_slots rows only (UTC ISO time). */
+  created_at?: string }
 /** A label change, a presentation note change (1.4.0), or both. */
 export interface SlotPatch { row_version: number; label?: string; presentation_note?: string | null }
 

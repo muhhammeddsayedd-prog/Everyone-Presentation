@@ -27,8 +27,13 @@ function exact(value: unknown, fields: readonly string[]): Record<string, unknow
   return value as Record<string, unknown>;
 }
 function checked<T>(parse: () => T): T { try { return parse(); } catch { return failed(); } }
-function assignmentDto(value: unknown): Assignment {
-  const row = exact(value, ['id', 'workspace_id', 'slot_id', 'workspace_candidate_id', 'position', 'shortlist_included', 'final_included', 'presentation_notes', 'internal_notes', 'slide_wording', 'sort_order', 'row_version', 'archived']);
+/** c19 S8 (m84): list_assignments rows carry created_at (UTC, microseconds) for contract 2026-12-cycle19-s8; other reads do not. */
+function assignmentDto(value: unknown): Assignment { return checkedAssignment(value, false); }
+function listedAssignmentDto(value: unknown): Assignment { return checkedAssignment(value, true); }
+function checkedAssignment(value: unknown, allowCreatedAt: boolean): Assignment {
+  const hasCreated = allowCreatedAt && Boolean(value && typeof value === 'object' && Object.hasOwn(value, 'created_at'));
+  const row = exact(value, ['id', 'workspace_id', 'slot_id', 'workspace_candidate_id', 'position', 'shortlist_included', 'final_included', 'presentation_notes', 'internal_notes', 'slide_wording', 'sort_order', 'row_version', 'archived', ...(hasCreated ? ['created_at'] : [])]);
+  if (hasCreated && !(typeof row.created_at === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/u.test(row.created_at))) failed();
   if (![row.id, row.workspace_id, row.slot_id, row.workspace_candidate_id].every(isId) || !version(row.row_version) || !ordinal(row.sort_order)
     || row.position !== 'option' && row.position !== 'main' && row.position !== 'backup'
     || typeof row.shortlist_included !== 'boolean' || typeof row.final_included !== 'boolean' || row.final_included && !row.shortlist_included || typeof row.archived !== 'boolean'
@@ -158,7 +163,7 @@ export async function createCentralCasting(client: SupabaseClient): Promise<Cast
       const page = exact(row.page, ['next_cursor']);
       if (!Array.isArray(row.data) || row.data.length > limit || !(page.next_cursor === null || text(page.next_cursor, 4000) && page.next_cursor.length > 0)
         || page.next_cursor !== null && row.data.length !== limit) failed();
-      const data = row.data.map(assignmentDto);
+      const data = row.data.map(listedAssignmentDto);
       if (new Set(data.map(item => item.id)).size !== data.length || data.some(item => item.workspace_id !== workspaceId || item.archived || input.output_type !== undefined && !inCastingOutput(input.output_type, item))
         || new Set(data.map(item => JSON.stringify([item.slot_id, item.workspace_candidate_id]))).size !== data.length) failed();
       return { data, page: { next_cursor: page.next_cursor as string | null } };

@@ -48,6 +48,8 @@ export const REQUIRED_MIGRATIONS = [
   '20261215130000',
   // c17: m80 many profiles and their videos in one call (eps_get_candidates, eps_get_candidates_media).
   '20261215140000',
+  // c19 S8: m84 MCP call log (timing per call and agent), tool_call_report, created_at on list reads.
+  '20261216220000',
 ] as const;
 
 export interface ServerInfo {

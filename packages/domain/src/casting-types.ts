@@ -49,6 +49,8 @@ export interface Assignment {
   id: string; workspace_id: string; slot_id: string; workspace_candidate_id: string;
   position: AssignmentPosition; shortlist_included: boolean; final_included: boolean; presentation_notes: string | null;
   internal_notes: string | null; slide_wording: SlideWording; sort_order: number; row_version: number; archived: boolean;
+  /** c19 S8: on list_assignments rows only (UTC ISO time the person was placed on the slide). */
+  created_at?: string;
 }
 export interface AssignmentCreate {
   slot_id: string; workspace_candidate_id: string; expected_slot_row_version: number;

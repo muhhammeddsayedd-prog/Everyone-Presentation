@@ -426,3 +426,4 @@ export type { Settings, SettingsPatch, SettingsOperations } from './settings-typ
 export { parseSettingsPatch, settingsDto } from './settings.ts';
 export * from './name-search.ts';
 export * from './project-availability.ts';
+export * from './call-log.ts';

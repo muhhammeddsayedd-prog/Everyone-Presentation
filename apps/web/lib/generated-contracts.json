@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "5e00a3adba9d78249ff3f0875d94d614369e09b5e162964902d9c3aab35ab839",
+  "x-source-sha256": "5702a96b4b2d9477a8765a0f8ed0570e72804b8813e5fcc10817616f518cf6d4",
   "$defs": {
     "Id": {
       "type": "string",
@@ -839,6 +839,11 @@
         },
         "cast_filters": {
           "$ref": "#/$defs/RoleCastFilters"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When it was made (UTC). On list reads from m84 (c19) on."
         }
       },
       "required": [
@@ -1046,6 +1051,11 @@
         "hidden": {
           "type": "boolean",
           "description": "Hidden slide (m49): kept in the editor, left out of every generated version. Change it with set_slides_hidden."
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When it was made (UTC). On list reads from m84 (c19) on."
         }
       },
       "required": [
@@ -2396,6 +2406,11 @@
         },
         "archived": {
           "type": "boolean"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When it was made (UTC). On list reads from m84 (c19) on."
         }
       },
       "required": [
@@ -19025,6 +19040,429 @@
           "format": "date-time"
         }
       }
+    },
+    "ToolCallStats": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failures": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Calls whose result was an error."
+        },
+        "failures_by_code": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "Failed calls per public error code, e.g. {\"DATABASE_BUSY\": 2}."
+        },
+        "p50_ms": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Milliseconds; null when there were no calls."
+        },
+        "p95_ms": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Milliseconds; null when there were no calls."
+        },
+        "total_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Time spent in these calls, summed (wait time)."
+        },
+        "first_call_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_call_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "calls",
+        "failures",
+        "failures_by_code",
+        "p50_ms",
+        "p95_ms",
+        "total_ms",
+        "first_call_at",
+        "last_call_at"
+      ],
+      "description": "Calls, failures by code, p50/p95 duration, total time, first and last call."
+    },
+    "ToolCallToolStats": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tool": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The tool, or for read_operation/run_operation the operation it ran."
+        },
+        "calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failures": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Calls whose result was an error."
+        },
+        "failures_by_code": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "Failed calls per public error code, e.g. {\"DATABASE_BUSY\": 2}."
+        },
+        "p50_ms": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Milliseconds; null when there were no calls."
+        },
+        "p95_ms": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Milliseconds; null when there were no calls."
+        },
+        "total_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Time spent in these calls, summed (wait time)."
+        },
+        "first_call_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_call_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "tool",
+        "calls",
+        "failures",
+        "failures_by_code",
+        "p50_ms",
+        "p95_ms",
+        "total_ms",
+        "first_call_at",
+        "last_call_at"
+      ],
+      "description": "One tool."
+    },
+    "ToolCallAgentStats": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The X-EPS-Agent label (e.g. matcher); without one, session-<8 hex> of the MCP session; unlabelled for a local call."
+        },
+        "calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failures": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Calls whose result was an error."
+        },
+        "failures_by_code": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "Failed calls per public error code, e.g. {\"DATABASE_BUSY\": 2}."
+        },
+        "p50_ms": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Milliseconds; null when there were no calls."
+        },
+        "p95_ms": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Milliseconds; null when there were no calls."
+        },
+        "total_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Time spent in these calls, summed (wait time)."
+        },
+        "first_call_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_call_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "agent",
+        "calls",
+        "failures",
+        "failures_by_code",
+        "p50_ms",
+        "p95_ms",
+        "total_ms",
+        "first_call_at",
+        "last_call_at"
+      ],
+      "description": "One agent."
+    },
+    "ToolCallAgentToolStats": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The X-EPS-Agent label (e.g. matcher); without one, session-<8 hex> of the MCP session; unlabelled for a local call."
+        },
+        "tool": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The tool, or for read_operation/run_operation the operation it ran."
+        },
+        "calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failures": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Calls whose result was an error."
+        },
+        "failures_by_code": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "Failed calls per public error code, e.g. {\"DATABASE_BUSY\": 2}."
+        },
+        "p50_ms": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Milliseconds; null when there were no calls."
+        },
+        "p95_ms": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Milliseconds; null when there were no calls."
+        },
+        "total_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Time spent in these calls, summed (wait time)."
+        },
+        "first_call_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_call_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "agent",
+        "tool",
+        "calls",
+        "failures",
+        "failures_by_code",
+        "p50_ms",
+        "p95_ms",
+        "total_ms",
+        "first_call_at",
+        "last_call_at"
+      ],
+      "description": "One agent and one tool."
+    },
+    "ToolCallReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "workspace_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "from": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "to": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "retention_days": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Calls are kept this many days."
+        },
+        "totals": {
+          "$ref": "#/$defs/ToolCallStats"
+        },
+        "by_tool": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolCallToolStats"
+          }
+        },
+        "by_agent": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolCallAgentStats"
+          }
+        },
+        "by_agent_tool": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "$ref": "#/$defs/ToolCallAgentToolStats"
+          }
+        }
+      },
+      "required": [
+        "workspace_id",
+        "from",
+        "to",
+        "retention_days",
+        "totals",
+        "by_tool",
+        "by_agent",
+        "by_agent_tool"
+      ],
+      "description": "Timing of the MCP calls on this workspace in the window (newest 30 days are kept). Calls of a session that worked on this workspace and named no project are counted too. No arguments, names or people are recorded."
     }
   }
 }

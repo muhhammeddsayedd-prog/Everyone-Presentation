@@ -198,3 +198,20 @@ test('new domain errors retain safe actionable codes and redact provider bodies/
       && value.code === 'DEPENDENCY_UNAVAILABLE' && value.status === 503 && !JSON.stringify(value).includes('private-provider-detail'));
   }
 });
+
+test('c19 S8: list_roles and list_slots rows may carry created_at (m84); a malformed one fails closed', async () => {
+  const created = '2026-12-16T08:00:00.000000Z';
+  const role = { id: 'role', workspace_id: workspace, name: 'Waiter', headcount: null, category: null,
+    requirements: requirements(), clarifications: [], sort_order: 0, row_version: 1, archived: false };
+  const slot = { id: 'slot', role_id: 'role', label: 'Waiter 1', sort_order: 0, row_version: 1, archived: false };
+  const roles = await createCentralSpecs(fixture(() => ({ data: [{ ...role, created_at: created }], page: { next_cursor: null } })).client);
+  assert.equal((await roles.listRoles(actor, workspace)).data[0].created_at, created);
+  const slots = await createCentralSpecs(fixture(() => ({ data: [{ ...slot, created_at: created }], page: { next_cursor: null } })).client);
+  assert.equal((await slots.listSlots(actor, 'role')).data[0].created_at, created);
+  const plain = await createCentralSpecs(fixture(() => ({ data: [role], page: { next_cursor: null } })).client);
+  assert.equal(Object.hasOwn((await plain.listRoles(actor, workspace)).data[0], 'created_at'), false);
+  for (const bad of ['2026-12-16', 'yesterday', null]) {
+    const service = await createCentralSpecs(fixture(() => ({ data: [{ ...role, created_at: bad }], page: { next_cursor: null } })).client);
+    await assert.rejects(service.listRoles(actor, workspace), errorCode('CENTRAL_RESPONSE_INVALID'));
+  }
+});

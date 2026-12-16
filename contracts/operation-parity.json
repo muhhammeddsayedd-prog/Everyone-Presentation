@@ -1540,6 +1540,21 @@
           "http_source": "apps/web/lib/casting-http.ts"
         }
       ]
+    },
+    {
+      "id": "call-timing",
+      "label": "MCP call timing per tool and per agent (c19, for agent run reports; no screen)",
+      "ui_sources": [
+        "apps/web/lib/call-log-http.ts"
+      ],
+      "operations": [
+        {
+          "operation": "tool_call_report",
+          "domain_symbol": "toolCallReport",
+          "domain_source": "packages/central/src/call-log.ts",
+          "http_source": "apps/web/lib/call-log-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {

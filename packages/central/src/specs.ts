@@ -31,6 +31,9 @@ function exact(value: unknown, fields: string[]): Record<string, unknown> {
     || fields.some(field => !Object.hasOwn(value, field))) return fail();
   return value as Record<string, unknown>;
 }
+/** c19 S8 (m84): list_roles and list_slots rows carry created_at (UTC, microseconds) for contract 2026-12-cycle19-s8. */
+const hasCreatedAt = (value: unknown) => Boolean(value && typeof value === 'object' && Object.hasOwn(value, 'created_at'));
+const createdAt = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/u.test(value);
 function checkedResponse<T>(parse: () => T): T { try { return parse(); } catch { return fail(); } }
 function specDto(value: unknown): Spec {
   const row = exact(value, ['id', 'workspace_id', 'source_asset_id', 'source_text', 'normalized_instructions', 'clarifications', 'row_version', 'processing_job_id']);
@@ -43,9 +46,10 @@ function specDto(value: unknown): Spec {
 function roleDto(value: unknown): Role {
   const hasNote = Boolean(value && typeof value === 'object' && Object.hasOwn(value, 'presentation_note'));
   const hasFilters = Boolean(value && typeof value === 'object' && Object.hasOwn(value, 'cast_filters'));
-  const row = exact(value, ['id', 'workspace_id', 'name', 'headcount', 'category', 'requirements', 'clarifications', 'sort_order', 'row_version', 'archived', ...(hasNote ? ['presentation_note'] : []), ...(hasFilters ? ['cast_filters'] : [])]);
+  const hasCreated = hasCreatedAt(value);
+  const row = exact(value, ['id', 'workspace_id', 'name', 'headcount', 'category', 'requirements', 'clarifications', 'sort_order', 'row_version', 'archived', ...(hasNote ? ['presentation_note'] : []), ...(hasFilters ? ['cast_filters'] : []), ...(hasCreated ? ['created_at'] : [])]);
   if (!isId(row.id) || !isId(row.workspace_id) || !(row.headcount === null || nonnegative(row.headcount) && row.headcount > 0)
-    || !nonnegative(row.sort_order) || typeof row.archived !== 'boolean') fail();
+    || !nonnegative(row.sort_order) || typeof row.archived !== 'boolean' || hasCreated && !createdAt(row.created_at)) fail();
   const editable = checkedResponse(() => parseRolePatch({ row_version: row.row_version, name: row.name,
     category: row.category, requirements: row.requirements, clarifications: row.clarifications, ...(hasNote ? { presentation_note: row.presentation_note } : {}),
     ...(hasFilters ? { cast_filters: row.cast_filters } : {}) }));
@@ -54,8 +58,10 @@ function roleDto(value: unknown): Role {
 function slotDto(value: unknown): Slot {
   const hasNote = Boolean(value && typeof value === 'object' && Object.hasOwn(value, 'presentation_note'));
   const hasHidden = Boolean(value && typeof value === 'object' && Object.hasOwn(value, 'hidden'));
-  const row = exact(value, ['id', 'role_id', 'label', 'sort_order', 'row_version', 'archived', ...(hasNote ? ['presentation_note'] : []), ...(hasHidden ? ['hidden'] : [])]);
-  if (!isId(row.id) || !isId(row.role_id) || !nonnegative(row.sort_order) || typeof row.archived !== 'boolean' || hasHidden && typeof row.hidden !== 'boolean') fail();
+  const hasCreated = hasCreatedAt(value);
+  const row = exact(value, ['id', 'role_id', 'label', 'sort_order', 'row_version', 'archived', ...(hasNote ? ['presentation_note'] : []), ...(hasHidden ? ['hidden'] : []), ...(hasCreated ? ['created_at'] : [])]);
+  if (!isId(row.id) || !isId(row.role_id) || !nonnegative(row.sort_order) || typeof row.archived !== 'boolean' || hasHidden && typeof row.hidden !== 'boolean'
+    || hasCreated && !createdAt(row.created_at)) fail();
   const editable = checkedResponse(() => parseSlotPatch({ row_version: row.row_version, label: row.label, ...(hasNote ? { presentation_note: row.presentation_note } : {}) }));
   return { ...row, ...editable } as unknown as Slot;
 }
