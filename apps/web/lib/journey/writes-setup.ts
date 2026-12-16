@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import { invalid, listAll, mapLimit, parseLane, personName, type JourneyContext, type NextAction } from './context';
+import { invalid, listAll, mapLimit, parseLane, personName, studioUrl, type JourneyContext, type NextAction } from './context';
 import { failedWith, object, requireKey, stepKey } from './writes-common';
 import { castSlotOnce } from './cast-bulk';
 
 interface Project { id: string; name: string; casting_workspace_id: string | null }
-interface Workspace { id: string; project_id: string; row_version: number }
+interface Workspace { id: string; project_id: string; row_version: number; active_output?: string }
 interface Specs { id: string; row_version: number; processing_job_id: string | null }
 interface Clarification { field_path: string; reason: string; source: unknown; resolved: boolean }
 interface Role { id: string; name: string; headcount: number | null; row_version: number; archived: boolean; clarifications: Clarification[]; requirements?: Record<string, unknown> | null }
@@ -65,7 +65,9 @@ export async function startPresentation(ctx: JourneyContext, input: Record<strin
   }
   const next_actions: NextAction[] = jobId ? [{ tool: 'wait_for_job', arguments: { job_id: jobId }, why: 'The brief is being read into roles; wait for it.' }]
     : [{ tool: 'project_status', arguments: { project_id: project.id }, why: 'See the new presentation.' }];
-  return { summary: `"${project.name}" is ready${jobId ? ' and the brief is being read into roles' : ''}.`, project_id: project.id, workspace_id: workspace.id, job_id: jobId, next_actions };
+  const link = studioUrl(ctx.appOrigin, project.id, workspace);
+  return { summary: `"${project.name}" is ready${jobId ? ' and the brief is being read into roles' : ''}.${link ? ` Open it in the Studio: ${link}` : ''}`, project_id: project.id, workspace_id: workspace.id, job_id: jobId,
+    studio_url: link, next_actions };
 }
 
 /** A removal preview's fingerprint: the same scope and the same current choices give the same token. */

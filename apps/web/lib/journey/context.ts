@@ -80,6 +80,16 @@ export async function optional<T>(work: Promise<T>): Promise<T | null> {
 }
 
 export function invalid(message: string): never { throw new DomainError('VALIDATION_FAILED', message, 400); }
+/** c19 (S7.4): the absolute Studio link a person opens: the presentation (in the lane it was last left on) when there is one,
+ * else the project page. Built from APP_BASE_URL's origin (ctx.appOrigin), so each environment links to itself; null when
+ * the origin is unknown (never a relative link). */
+export function studioUrl(origin: string | undefined, projectId: string, workspace?: { id: string; active_output?: string | null } | null): string | null {
+  if (!origin || !/^https?:\/\/[^/]+$/u.test(origin)) return null;
+  const project = `${origin}/projects/${encodeURIComponent(projectId)}`;
+  if (!workspace) return project;
+  const lane = isLane(workspace.active_output) ? workspace.active_output : 'shortlist';
+  return `${project}/casting/${encodeURIComponent(workspace.id)}/${lane}`;
+}
 /** Stored lane ids (series output_type), widest first. They never reach people or Claude: see laneId / LANE_NAME. */
 export const LANES = ['shortlist', 'selection', 'final'] as const;
 export type Lane = (typeof LANES)[number];

@@ -80,7 +80,7 @@ export async function handleJourneyRequest(request: Request, s: string[], contex
     if (request.method !== 'GET') throw new DomainError('METHOD_NOT_ALLOWED', 'Journey reads use GET.', 405);
     const url = new URL(request.url);
     if (s[0] === 'journey') { const q = query(url, ['q', 'limit', 'archived', 'label']); return json(await findProject(context, { q: q.text('q'), limit: q.int('limit'), archived: q.bool('archived'), label: q.text('label', 20) }), requestId); }
-    if (s[0] === 'projects') { const q = query(url, ['roster']); return json(await projectStatus(context, { project_id: s[1], roster: q.text('roster', 10) as RosterMode | undefined }), requestId); }
+    if (s[0] === 'projects') { const q = query(url, ['roster', 'view']); return json(await projectStatus(context, { project_id: s[1], roster: q.text('roster', 10) as RosterMode | undefined, view: q.text('view', 10) }), requestId); }
     if (s[0] === 'workspaces' && s[2] === 'people') {
       // c17: a list of names (JSON, 1-100) instead of q: one block per name. Only role_id and max_options combine with it.
       if (url.searchParams.has('names')) {

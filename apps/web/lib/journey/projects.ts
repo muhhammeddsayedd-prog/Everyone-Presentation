@@ -1,7 +1,7 @@
 import { recentExportAttempts } from './export';
 import { laneSeries } from '../../components/workspace/lanes';
-import { DomainError, type PresentationSeries } from '@eps/domain';
-import { invalid, isLane, laneId, laneLine, LANES, listAll, mapLimit, optional, personName, type JourneyContext, type Lane, type LaneCounts, type NextAction } from './context';
+import { DomainError, type PresentationSeries, type WorkspaceRoleCounts, type WorkspaceSlideRoster } from '@eps/domain';
+import { invalid, isLane, laneId, laneLine, LANES, listAll, mapLimit, optional, personName, studioUrl, type JourneyContext, type Lane, type LaneCounts, type NextAction } from './context';
 
 interface Project { id: string; name: string; client_id: string | null; client_name: string | null; casting_workspace_id: string | null; presentation_type?: string; can_edit: boolean }
 interface FolderProject extends Project { folder?: { archived: boolean }; labels?: string[] }
@@ -43,7 +43,9 @@ export async function findProject(ctx: JourneyContext, input: { q?: string; limi
   }
   const rows = projects.map(project => ({ project_id: project.id, name: project.name, client: project.client_name ?? 'Not provided',
     workspace_id: project.casting_workspace_id, started: Boolean(project.casting_workspace_id), can_edit: project.can_edit,
-    archived: project.folder?.archived ?? false, labels: project.labels ?? [] }));
+    archived: project.folder?.archived ?? false, labels: project.labels ?? [],
+    // c19 (S7.4): the project's page in the Studio (it opens the presentation); no extra read per row.
+    studio_url: studioUrl(ctx.appOrigin, project.id) }));
   const next_actions: NextAction[] = input.archived
     ? rows.slice(0, 3).map(row => ({ tool: 'archive_project', arguments: { project_id: row.project_id, body: { restore: true } }, why: `Restore "${row.name}" to Projects (send a new idempotency_key).` }))
     : rows.slice(0, 3).map(row => ({ tool: 'project_status', arguments: { project_id: row.project_id }, why: `See where "${row.name}" stands.` }));
@@ -52,22 +54,144 @@ export async function findProject(ctx: JourneyContext, input: { q?: string; limi
     projects: rows, next_actions };
 }
 
-/** One read of where a project stands: roles and open questions, lane counts, live links and their feedback, running work. */
-export async function projectStatus(ctx: JourneyContext, input: { project_id: string; roster?: RosterMode }) {
+/** c19 (S3): which project_status answer. counts = roles with slot and people counts (a few reads, any size); slides =
+ * every slide with its people in order (one read); full = everything (slot ids, client links and feedback, failed jobs). */
+export type StatusView = 'counts' | 'slides' | 'full';
+/** Above this many people in the project, project_status answers counts unless a view is asked for (full timed out at 149-162). */
+export const STATUS_FULL_MAX_PEOPLE = 60;
+const VIEWS: readonly StatusView[] = ['counts', 'slides', 'full'];
+/** The view to answer: the one asked for, else full up to 60 people and counts above. */
+export function statusView(requested: string | undefined, people: number): { view: StatusView; defaulted: boolean } {
+  if (requested !== undefined) {
+    if (!(VIEWS as readonly string[]).includes(requested)) invalid('view is counts, slides or full.');
+    return { view: requested as StatusView, defaulted: false };
+  }
+  return { view: people > STATUS_FULL_MAX_PEOPLE ? 'counts' : 'full', defaulted: true };
+}
+const MORE = 'Ask project_status with view: "slides" for who is on each slide (in order, with pictures), or view: "full" for slot ids, client links and feedback, and failed jobs.';
+const roleWord = (n: number) => `${n} role${n === 1 ? '' : 's'}`;
+const slotWord = (n: number) => `${n} open slot${n === 1 ? '' : 's'}`;
+
+/** One read of where a project stands. view counts (default above 60 people): roles with slot and people counts; view slides:
+ * every slide with its people; view full (default up to 60 people): roles and slots, lane counts, live links and their feedback,
+ * running and failed work. Every view carries studio_url, the project's link in the Studio. */
+/** The answer's fixed part; the rest depends on the view (catalog ProjectStatusResult is open). */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export interface ProjectStatusAnswer { summary: string; view: StatusView; studio_url: string | null; next_actions: NextAction[];
+  roles: any[]; lanes: any[]; active_jobs: any[]; slides?: any[]; jobs?: Record<string, any[]>; [field: string]: any }
+/* eslint-enable @typescript-eslint/no-explicit-any */
+export async function projectStatus(ctx: JourneyContext, input: { project_id: string; roster?: RosterMode; view?: string }): Promise<ProjectStatusAnswer> {
   const roster: RosterMode = input.roster ?? 'ids';
   if (!['ids', 'names', 'none'].includes(roster)) invalid('roster is ids, names or none.');
+  if (input.view !== undefined) statusView(input.view, 0);
   const project = (await ctx.call<Project>('get_project', { project_id: input.project_id })).data;
   const base = { project: { id: project.id, name: project.name, client: project.client_name ?? 'Not provided', presentation_type: project.presentation_type ?? 'casting', can_edit: project.can_edit } };
   const workspaceId = project.casting_workspace_id;
   if (!workspaceId) {
-    return { summary: `"${project.name}" has no presentation yet.`, ...base, workspace: null, roles: [], counts: null, lanes: [], active_jobs: [], ...(({ groups, failed_last_24h }) => ({ jobs: groups, failed_last_24h }))(jobReport({ queued: [], running: [], waiting: [], failed: [] }, Date.now())),
+    return { summary: `"${project.name}" has no presentation yet.`, view: (input.view ?? 'full') as StatusView, studio_url: studioUrl(ctx.appOrigin, project.id), ...base, workspace: null, roles: [], counts: null, lanes: [], active_jobs: [], ...(({ groups, failed_last_24h }) => ({ jobs: groups, failed_last_24h }))(jobReport({ queued: [], running: [], waiting: [], failed: [] }, Date.now())),
       recent_exports: [], live_links_readable: null,
       next_actions: [{ tool: 'start_presentation', arguments: { body: { project_id: project.id } },
         why: 'Start the presentation for this project (send a new idempotency_key; add brief_text to read the breakdown into roles).' }] satisfies NextAction[] };
   }
-  const [workspace, summary, roles, series, links, queued, running, assignments, pool] = await Promise.all([
+  const [workspace, summary] = await Promise.all([
     ctx.call<Workspace>('get_workspace', { workspace_id: workspaceId }).then(result => result.data),
     ctx.call<Summary>('get_workspace_summary', { workspace_id: workspaceId }).then(result => result.data),
+  ]);
+  const { view, defaulted } = statusView(input.view, summary.project_candidate_count);
+  const sized = defaulted && view === 'counts' ? `Counts only (${summary.project_candidate_count} people). ${MORE}` : null;
+  if (view === 'counts') return statusCounts(ctx, project, base, workspace, summary, sized);
+  if (view === 'slides') {
+    const answer = await statusSlides(ctx, project, base, workspace, summary);
+    if (answer) return answer;
+    // A database without m82: the older reads, people named (up to 60), reshaped into slides.
+    const full = await statusFull(ctx, project, base, workspace, summary, 'names', null);
+    return { ...full, view: 'slides' as const, slides: slidesFromRoles(full.roles), summary: `${full.summary} (Slides from the older reads: names for up to ${ROSTER_NAMES_MAX} people.)` };
+  }
+  return statusFull(ctx, project, base, workspace, summary, roster, null);
+}
+
+type Base = { project: { id: string; name: string; client: string; presentation_type: string; can_edit: boolean } };
+const workspaceView = (workspace: Workspace) => ({ id: workspace.id, title: workspace.title, active_lane: isLane(workspace.active_output) ? laneId(workspace.active_output) : workspace.active_output,
+  row_version: workspace.row_version, draft_revision: workspace.draft_revision, has_unpublished_changes: workspace.has_unpublished_changes });
+const countsOf = (summary: Summary) => ({ people_in_project: summary.project_candidate_count, unreviewed_people: summary.unreviewed_candidate_count, open_slots: summary.open_slot_count,
+  roles_with_open_questions: summary.roles_needing_clarification });
+const laneTotals = (summary: Summary) => LANES.map((lane: Lane) => ({ lane: laneId(lane), people: lane === 'final' ? summary.assignment_count.final : summary.assignment_count[lane] }));
+/** Queued and running work only (two reads of one page each); failed jobs are in view full. */
+async function activeWork(ctx: JourneyContext, workspaceId: string, now: number) {
+  const [queued, running] = await Promise.all([
+    optional(listAll<Job>(ctx.call, 'list_jobs', { workspace_id: workspaceId, status: 'queued' }, 50)),
+    optional(listAll<Job>(ctx.call, 'list_jobs', { workspace_id: workspaceId, status: 'running' }, 50)),
+  ]);
+  return jobReport({ queued, running, waiting: [], failed: [] }, now);
+}
+const waitActions = (work: ReturnType<typeof jobReport>): NextAction[] => work.active.filter(row => row.state !== 'stalled').slice(0, 2)
+  .map(job => ({ tool: 'wait_for_job', arguments: { job_id: job.job_id }, why: `Follow the ${job.kind.replaceAll('_', ' ')} in progress.` }));
+
+/** view counts: get_project, get_workspace, get_workspace_summary, get_workspace_role_counts (one grouped read) and the
+ * queued/running jobs; nothing per role or per person. */
+async function statusCounts(ctx: JourneyContext, project: Project, base: Base, workspace: Workspace, summary: Summary, sized: string | null) {
+  const now = (ctx.now ?? Date.now)();
+  const [counted, work] = await Promise.all([
+    optional(ctx.call<WorkspaceRoleCounts>('get_workspace_role_counts', { workspace_id: workspace.id }).then(result => result.data)),
+    activeWork(ctx, workspace.id, now),
+  ]);
+  // A database without m82: the roles alone (one paged read), without slot or people counts.
+  const roles = counted ? counted.roles.map(role => ({ id: role.role_id, name: role.name, headcount: role.headcount, open_questions: role.open_questions, slots: role.slots,
+    open_slots: role.open_slots, hidden_slots: role.hidden_slots, people: role.people, mains: role.mains }))
+    : (await listAll<Role>(ctx.call, 'list_roles', { workspace_id: workspace.id })).filter(role => !role.archived).map(role => ({ id: role.id, name: role.name, headcount: role.headcount,
+      open_questions: role.clarifications.filter(item => item.resolved !== true).length, slots: null, open_slots: null, hidden_slots: null, people: null, mains: null }));
+  const next_actions: NextAction[] = waitActions(work);
+  const questions = roles.filter(role => role.open_questions > 0);
+  if (questions.length) next_actions.push({ tool: 'read_operation', arguments: { name: 'list_roles', arguments: { workspace_id: workspace.id } }, why: `${roles.length === 1 ? '' : ''}${questions.length} role${questions.length === 1 ? ' has' : 's have'} open questions from the brief.` });
+  const unfilled = roles.find(role => (role.open_slots ?? 0) > 0);
+  if (summary.open_slot_count > 0 && unfilled) next_actions.push({ tool: 'find_people', arguments: { workspace_id: workspace.id, role_id: unfilled.id }, why: `${slotWord(summary.open_slot_count)} still open; "${unfilled.name}" has ${unfilled.open_slots}.` });
+  next_actions.push({ tool: 'project_status', arguments: { project_id: project.id, view: 'slides' }, why: 'See who is on each slide, in order, with their pictures (one read).' });
+  const lines = [`"${project.name}" (${base.project.client}): ${roleWord(roles.length)}, ${slotWord(summary.open_slot_count)}.`, laneLine(summary.assignment_count)];
+  if (questions.length) lines.push(`${roleWord(questions.length)} with open questions.`);
+  if (work.line) lines.push(work.line);
+  lines.push(sized ?? (counted ? MORE : 'This server has no grouped counts yet (migration m82): roles only.'));
+  return { summary: lines.join(' '), view: 'counts' as const, studio_url: studioUrl(ctx.appOrigin, project.id, workspace), ...base, workspace: workspaceView(workspace),
+    roles, counts: countsOf(summary), lanes: laneTotals(summary), active_jobs: work.active, jobs: work.groups, next_actions };
+}
+
+/** view slides: every active slide (slot) in casting order with the people on it, from one read (m82). Null without m82. */
+async function statusSlides(ctx: JourneyContext, project: Project, base: Base, workspace: Workspace, summary: Summary) {
+  const now = (ctx.now ?? Date.now)();
+  const [roster, work] = await Promise.all([
+    optional(ctx.call<WorkspaceSlideRoster>('get_workspace_slide_roster', { workspace_id: workspace.id }).then(result => result.data)),
+    activeWork(ctx, workspace.id, now),
+  ]);
+  if (!roster) return null;
+  const slides = roster.slides.map((slide, index) => ({ slide: index + 1, role_id: slide.role_id, role: slide.role, slot_id: slide.slot_id, label: slide.label, hidden: slide.hidden,
+    people: slide.people.map(person => ({ candidate_id: person.candidate_id, name: roster.names_readable ? person.name ?? 'Not provided' : null, lane: person.lane, position: person.position,
+      picture_chosen: person.picture_chosen, picture_state: person.picture_state, portrait_source: person.portrait_source, framed: person.framed,
+      assignment_id: person.assignment_id, workspace_candidate_id: person.workspace_candidate_id })) }));
+  const roles = [...new Map(slides.map(slide => [slide.role_id, { id: slide.role_id, name: slide.role, slot_ids: slides.filter(row => row.role_id === slide.role_id).map(row => row.slot_id) }])).values()];
+  const people = slides.reduce((sum, slide) => sum + slide.people.length, 0);
+  const noPicture = slides.reduce((sum, slide) => sum + slide.people.filter(person => !person.picture_chosen).length, 0);
+  const next_actions: NextAction[] = waitActions(work);
+  const open = slides.filter(slide => slide.people.length === 0);
+  if (open.length) next_actions.push({ tool: 'find_people', arguments: { workspace_id: workspace.id, role_id: open[0].role_id }, why: `${open.length} slide${open.length === 1 ? ' has' : 's have'} nobody yet ("${open[0].role}", ${open[0].label}).` });
+  const lines = [`"${project.name}" (${base.project.client}): ${slides.length} slide${slides.length === 1 ? '' : 's'} with ${people} people cast, ${open.length} empty.`, laneLine(summary.assignment_count),
+    `${noPicture} without a chosen picture.`];
+  if (!roster.names_readable) lines.push('Names are hidden: your account cannot read the cast library.');
+  if (work.line) lines.push(work.line);
+  return { summary: lines.join(' '), view: 'slides' as const, studio_url: studioUrl(ctx.appOrigin, project.id, workspace), ...base, workspace: workspaceView(workspace),
+    roles, slides, counts: countsOf(summary), lanes: laneTotals(summary), active_jobs: work.active, jobs: work.groups, next_actions };
+}
+
+/** The full view's roles reshaped as slides (the slides view on a database without m82). */
+function slidesFromRoles(roles: Awaited<ReturnType<typeof statusFull>>['roles']) {
+  let index = 0;
+  return roles.flatMap(role => (role.slots ?? []).map(slot => ({ slide: ++index, role_id: role.id, role: role.name, slot_id: slot.slot_id, label: slot.label, hidden: null,
+    people: ('cast' in slot ? slot.cast ?? [] : []).map(person => ({ candidate_id: person.candidate_id, name: 'name' in person ? person.name : null, lane: person.lane, position: person.position,
+      picture_chosen: person.picture_chosen, picture_state: null, portrait_source: null, framed: null, assignment_id: person.assignment_id, workspace_candidate_id: person.workspace_candidate_id })) })));
+}
+
+/** view full: the original project_status (roles with slots one read per role, links, feedback, failed jobs). */
+async function statusFull(ctx: JourneyContext, project: Project, base: Base, workspace: Workspace, summary: Summary, roster: RosterMode, note: string | null) {
+  const workspaceId = workspace.id;
+  const [roles, series, links, queued, running, assignments, pool] = await Promise.all([
     listAll<Role>(ctx.call, 'list_roles', { workspace_id: workspaceId }),
     optional(listAll<PresentationSeries>(ctx.call, 'list_presentation_series', { workspace_id: workspaceId })),
     optional(listAll<Link>(ctx.call, 'list_review_links', { workspace_id: workspaceId })),
@@ -141,7 +265,8 @@ export async function projectStatus(ctx: JourneyContext, input: { project_id: st
   if (work.line) lines.push(work.line);
   const lastExport = exportAttempts[0];
   if (lastExport && ['failed', 'abandoned', 'blocked'].includes(lastExport.status)) lines.push(`Last export: ${lastExport.summary}`);
-  return { summary: lines.join(' '), ...base,
+  if (note) lines.push(note);
+  return { summary: lines.join(' '), view: 'full' as const, studio_url: studioUrl(ctx.appOrigin, project.id, workspace), ...base,
     workspace: { id: workspace.id, title: workspace.title, active_lane: isLane(workspace.active_output) ? laneId(workspace.active_output) : workspace.active_output, row_version: workspace.row_version, draft_revision: workspace.draft_revision,
       has_unpublished_changes: workspace.has_unpublished_changes },
     roles: activeRoles,
