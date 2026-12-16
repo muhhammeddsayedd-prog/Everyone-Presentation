@@ -21,6 +21,8 @@ export interface IntakePorts {
   start(input: { workspace_id?: string; batch_id: string; people: unknown[] }, key: string): Promise<{ batch_id: string; people: CastIntakeStartRow[] }>;
   reservePhoto(input: Record<string, unknown>, key: string): Promise<{ upload_id: string; status: string; original: { upload_url: string | null }; thumb: { upload_url: string | null }; upload_headers: Record<string, string> }>;
   completePhoto(uploadId: string, key: string): Promise<{ status: string; photo_id: string | null }>;
+  /** c18 upload speed: remove the caller's own expired or cancelled photo reservations and their stored files. */
+  cleanLeftovers?(): Promise<{ removed_files: number; forgotten: number }>;
   status(batchId: string): Promise<{ batch_id: string; tapes: { filename: string; status: string; job_id: string | null; job_status: string | null; error_code: string | null; candidate_id: string | null }[];
     photos: { source_key: string; status: string; candidate_id: string }[] }>;
 }
@@ -126,6 +128,7 @@ function labelsFrom(result: CastIntakeCheckResult, raw: unknown): Record<string,
   return out;
 }
 
+const CLOSED = ['expired', 'cancelled'];
 async function reserve(ctx: JourneyContext, intake: IntakePorts, item: UploadItem, candidateId: string | undefined, listing: CastIntakeListing, workspaceId: string | null, batchId: string): Promise<IntakeTarget> {
   const base = { path: item.path, ref: item.ref, kind: item.kind, candidate_id: candidateId ?? null };
   if (!candidateId) return { ...base, status: 'blocked', message: 'This person was not created or added.' };
@@ -135,18 +138,22 @@ async function reserve(ctx: JourneyContext, intake: IntakePorts, item: UploadIte
   if (item.kind === 'tape') {
     const mime = tapeMime(item.path);
     if (!mime) return { ...base, status: 'blocked', message: 'This video type cannot be uploaded.' };
-    const session = (await ctx.call<UploadTarget & { status: string }>('create_upload_session', { idempotency_key: castIntakeKey(batchId, `${item.path}\u0000${file.sha256 ?? file.size}`, 'tape-reserve'),
-      body: { purpose: 'candidate_video', ...(workspaceId ? { workspace_id: workspaceId } : {}), candidate_id: candidateId, batch_id: batchId, filename: storedName(item.path), mime_type: mime, size_bytes: file.size,
-        ...(file.sha256 ? { sha256: file.sha256 } : {}) } })).data;
+    const body = { purpose: 'candidate_video', ...(workspaceId ? { workspace_id: workspaceId } : {}), candidate_id: candidateId, batch_id: batchId, filename: storedName(item.path), mime_type: mime, size_bytes: file.size,
+      ...(file.sha256 ? { sha256: file.sha256 } : {}) };
+    const create = async (key: string) => (await ctx.call<UploadTarget & { status: string; id: string }>('create_upload_session', { idempotency_key: key, body })).data;
+    let session = await create(castIntakeKey(batchId, `${item.path}\u0000${file.sha256 ?? file.size}`, 'tape-reserve'));
+    // A reservation that expired before it was sent is reserved once more (a key derived from it), never left stuck.
+    if (CLOSED.includes(session.status)) session = await create(castIntakeKey(batchId, `${item.path}\u0000${session.id}`, 'tape-reserve-again'));
     return { ...base, status: session.status === 'open' ? 'open' : session.status === 'completed' ? 'completed' : 'failed', upload_id: session.id, reserved_at: now,
       ...(session.status === 'open' ? { tus: { upload_url: session.upload_url, upload_headers: session.upload_headers, upload_metadata: session.upload_metadata, chunk_size: session.chunk_size } } : {}) };
   }
   const prepared = listing.photos[item.path];
   if (!prepared) return { ...base, status: 'not_prepared', message: 'The script could not make a JPEG of this photo (it needs ffmpeg).' };
   try {
-    const session = await intake.reservePhoto({ ...(workspaceId ? { workspace_id: workspaceId } : {}), candidate_id: candidateId, batch_id: batchId, filename: item.path.length <= 500 ? item.path : item.path.slice(-500), ...prepared,
-      ...(file.perceptual_hash ? { perceptual_hash: file.perceptual_hash } : {}) },
-      castIntakeKey(batchId, `${item.path}\u0000${prepared.sha256}`, 'photo-reserve'));
+    const input = { ...(workspaceId ? { workspace_id: workspaceId } : {}), candidate_id: candidateId, batch_id: batchId, filename: item.path.length <= 500 ? item.path : item.path.slice(-500), ...prepared,
+      ...(file.perceptual_hash ? { perceptual_hash: file.perceptual_hash } : {}) };
+    let session = await intake.reservePhoto(input, castIntakeKey(batchId, `${item.path}\u0000${prepared.sha256}`, 'photo-reserve'));
+    if (CLOSED.includes(session.status)) session = await intake.reservePhoto(input, castIntakeKey(batchId, `${item.path}\u0000${prepared.sha256}\u0000${session.upload_id}`, 'photo-reserve-again'));
     return { ...base, status: session.status === 'open' ? 'open' : session.status === 'completed' ? 'completed' : 'failed', upload_id: session.upload_id, reserved_at: now,
       ...(session.status === 'open' ? { photo: { original_url: session.original.upload_url, thumb_url: session.thumb.upload_url, upload_headers: session.upload_headers } } : {}) };
   } catch (error) {
@@ -233,6 +240,8 @@ export async function bringInCast(ctx: JourneyContext, workspace: string, body: 
     const list = [...targets.values()];
     const left = list.filter(t => t.status === 'open' || t.status === 'not_sent');
     const finished = !pending.length && !left.length;
+    // Files of reservations that expired before they were sent are removed (never anything completed or still open).
+    if (finished) await intake.cleanLeftovers?.().catch(() => undefined);
     await intake.saveTicket(tid, { status: finished ? 'finished' : 'started', batch_id: batchId, targets: list });
     const tapes = list.filter(t => t.kind === 'tape' && t.status === 'done'); const photos = list.filter(t => t.kind === 'photo' && t.status === 'done');
     const failed = list.filter(t => t.status === 'failed');

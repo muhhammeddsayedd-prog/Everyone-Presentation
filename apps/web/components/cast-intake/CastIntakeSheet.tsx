@@ -11,7 +11,10 @@ import { SideSheet, type SheetPlace } from '../slide-editor/SideSheet';
 import { commonFolder, filesFromDrop, filesFromList, type PickedFile } from '../../lib/cast-intake/folder';
 import { fingerprintFiles, type Fingerprint } from '../../lib/cast-intake/fingerprint';
 import { batchIdFor, buildPlan, defaultDecisions, defaultLabels, newPersonName, type IntakePlan } from '../../lib/cast-intake/plan';
-import { runIntake, type ItemStatus } from '../../lib/cast-intake/runner';
+import type { ItemStatus } from '../../lib/cast-intake/runner';
+import { fingerprintLibraryPhotos, peopleToFingerprint } from '../../lib/cast-intake/library-fingerprints';
+import { pauseIntakeRun, resumeIntakeRun, startIntakeRun, useIntakeRun } from '../../lib/cast-intake/manager';
+import { canRememberFolders, filesFromHandle, pickFolder, type FolderHandle } from '../../lib/cast-intake/resume-store';
 
 /** The most files one check takes; larger folders are split. */
 const MAX_FILES = 5000;
@@ -20,6 +23,7 @@ type Phase =
   | { step: 'choose' }
   | { step: 'reading'; done: number; total: number }
   | { step: 'checking' }
+  | { step: 'matching'; done: number; total: number }
   | { step: 'checked' }
   | { step: 'sending' }
   | { step: 'paused' }
@@ -40,20 +44,28 @@ export function libraryPlan(plan: IntakePlan): IntakePlan {
  * new and linked to the likely profiles as probable duplicates (Merge / Different person in the library). Nothing is
  * sent before the check except paths, sizes and fingerprints. In a project, uploading starts by itself after the check;
  * in the library (no project) one button adds what is new, and there is no button when nothing is new. */
-export function CastIntakeSheet({ actor, workspaceId, storageOrigin: givenOrigin, onClose, onFinished, place }: {
+export function CastIntakeSheet({ actor, workspaceId, storageOrigin: givenOrigin, onClose, onFinished, place, runId: givenRun, files: givenFiles, handle: givenHandle }: {
   actor: Actor; workspaceId: string | null; storageOrigin?: string; onClose: () => void; onFinished?: () => void; place?: SheetPlace;
+  /** Show a run that is already sending (the uploads dock reopens it). */
+  runId?: string;
+  /** A remembered folder read again after a reload: checked and sent at once. */
+  files?: PickedFile[]; handle?: FolderHandle | null;
 }) {
   const center = useJobCenter();
-  const [phase, setPhase] = useState<Phase>({ step: 'choose' });
-  const [error, setError] = useState('');
+  const [localPhase, setPhase] = useState<Phase>({ step: 'choose' });
+  const [localError, setError] = useState('');
   const [picked, setPicked] = useState<PickedFile[]>([]);
-  const [result, setResult] = useState<CastIntakeCheckResult | null>(null);
-  const [statuses, setStatuses] = useState<Record<string, ItemStatus>>({});
-  const [started, setStarted] = useState<CastIntakeStartRow[]>([]);
+  const [checked, setResult] = useState<CastIntakeCheckResult | null>(null);
+  // c18 upload speed: sending lives in the run manager, so closing this panel does not stop it.
+  const [runId, setRunId] = useState<string | null>(givenRun ?? null);
+  const live = useIntakeRun(runId);
+  const phase: Phase = live ? { step: live.phase } : localPhase;
+  const error = live?.error || localError;
+  const result = live?.result ?? checked;
   const [dragging, setDragging] = useState(false);
   const [sessionOrigin, setSessionOrigin] = useState<string | undefined>();
   const abort = useRef<AbortController | null>(null);
-  const run = useRef<{ plan: IntakePlan; fingerprints: Fingerprint[]; files: Map<string, File>; tooLong: number } | null>(null);
+  const run = useRef<{ plan: IntakePlan; fingerprints: Fingerprint[]; files: Map<string, File>; tooLong: number; handle: FolderHandle | null } | null>(null);
   const folderInput = useRef<HTMLInputElement>(null); const filesInput = useRef<HTMLInputElement>(null);
   useEffect(() => { folderInput.current?.setAttribute('webkitdirectory', ''); }, []);
   useEffect(() => () => abort.current?.abort(), []);
@@ -70,54 +82,82 @@ export function CastIntakeSheet({ actor, workspaceId, storageOrigin: givenOrigin
   const storageOrigin = givenOrigin ?? sessionOrigin;
   const canUpload = Boolean(storageOrigin && mayUpload);
 
-  async function take(list: PickedFile[]) {
+  async function take(list: PickedFile[], handle: FolderHandle | null = null, sendNow = false) {
     setError('');
     if (!list.length) { setError('No files were found in what you chose.'); return; }
     if (list.length > MAX_FILES) { setError(`This folder has ${list.length} files. Bring in at most ${MAX_FILES} at a time: choose its sub-folders one by one.`); return; }
     const controller = new AbortController(); abort.current = controller;
-    setPicked(list); setStatuses({}); setStarted([]); setResult(null); setPhase({ step: 'reading', done: 0, total: list.length });
+    setRunId(null); setPicked(list); setResult(null); setPhase({ step: 'reading', done: 0, total: list.length });
     try {
       const prints = await fingerprintFiles(list, (done, total) => setPhase({ step: 'reading', done, total }), 4, controller.signal);
       setPhase({ step: 'checking' });
-      const checked = (await api<CastIntakeCheckResult>('/api/v1/cast-intake/check', { method: 'POST', signal: controller.signal,
+      const check = async () => (await api<CastIntakeCheckResult>('/api/v1/cast-intake/check', { method: 'POST', signal: controller.signal,
         body: JSON.stringify({ files: prints, ...(workspaceId ? { workspace_id: workspaceId } : {}) }) })).data;
+      let checked = await check();
+      // Photos of people already here are compared with the library's own photos of them; photos stored before
+      // fingerprints existed get theirs first (once), then the check runs again. A failure here only means those
+      // photos are treated as new, as before.
+      const known = mayUpload ? peopleToFingerprint(checked) : [];
+      if (known.length) {
+        try {
+          setPhase({ step: 'matching', done: 0, total: 0 });
+          if (await fingerprintLibraryPhotos(known, (done, total) => setPhase({ step: 'matching', done, total }), controller.signal)) { setPhase({ step: 'checking' }); checked = await check(); }
+        } catch (e) { if (controller.signal.aborted) throw e; }
+      }
       const tooLong = new Set(prints.filter(f => (f.duration_ms ?? 0) > TAPE_MAX_MS).map(f => f.path));
       const full = buildPlan(checked, defaultDecisions(checked), defaultLabels(checked), { tooLong });
       const plan = inLibrary ? libraryPlan(full) : full;
-      run.current = { plan, fingerprints: prints, files: new Map(list.map(p => [p.path, p.file])), tooLong: tooLong.size };
+      run.current = { plan, fingerprints: prints, files: new Map(list.map(p => [p.path, p.file])), tooLong: tooLong.size, handle };
       setResult(checked);
-      // In a project uploading starts by itself; in the library the person presses Add.
-      if (!inLibrary && canUpload && plan.people.length) await send(controller);
+      // In a project uploading starts by itself; in the library the person presses Add (or Resume, for a remembered folder).
+      if ((!inLibrary || sendNow) && canUpload && plan.people.length) await send();
       else setPhase({ step: 'checked' });
     } catch (e) { if (!controller.signal.aborted) { setError(errorMessage(e)); setPhase({ step: 'choose' }); } }
   }
   async function drop(event: DragEvent) {
     event.preventDefault(); setDragging(false);
-    try { await take(await filesFromDrop(event.dataTransfer.items)); } catch (e) { setError(errorMessage(e)); }
+    // The folder handle (Chrome, Edge) must be asked for before the first await, like the entries.
+    const items = event.dataTransfer.items;
+    const asking = items.length === 1 ? (items[0] as DataTransferItem & { getAsFileSystemHandle?: () => Promise<{ kind: string } | null> }).getAsFileSystemHandle?.() : undefined;
+    try {
+      const list = await filesFromDrop(items);
+      const handle = await asking?.catch(() => null);
+      await take(list, handle?.kind === 'directory' ? handle as FolderHandle : null);
+    } catch (e) { setError(errorMessage(e)); }
   }
-  /** Start (or resume: the same folder gives the same batch, and finished steps are not repeated), then upload. */
-  async function send(controller = new AbortController()) {
+  async function chooseFolder() {
+    if (!canRememberFolders()) { folderInput.current?.click(); return; }
+    const handle = await pickFolder(); if (!handle) return;
+    try { await take(await filesFromHandle(handle), handle); } catch (e) { setError(errorMessage(e)); }
+  }
+  // A remembered folder read again after a reload: check it and send what is still missing.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current || !givenFiles?.length || !storageOrigin) return;
+    resumed.current = true; void take(givenFiles, givenHandle ?? null, true);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [givenFiles, storageOrigin]);
+  /** Hand the checked folder to the run manager (the same folder gives the same batch; finished steps are not repeated). */
+  async function send() {
     const current = run.current;
     if (!current || !storageOrigin) return;
-    setError(''); abort.current = controller; setPhase({ step: 'sending' });
+    setError('');
     try {
-      const { plan, fingerprints, files } = current;
+      const { plan, fingerprints, files, tooLong, handle } = current;
       const batchId = await batchIdFor(actor.id, workspaceId, fingerprints.map(f => ({ path: f.path, size: f.size })));
       const digests = new Map(fingerprints.filter(f => f.sha256).map(f => [f.path, f.sha256!]));
       const photoHashes = new Map(fingerprints.filter(f => f.perceptual_hash).map(f => [f.path, f.perceptual_hash!]));
-      await runIntake(plan, { batchId, workspaceId, storageOrigin, files, digests, photoHashes, signal: controller.signal,
-        onStatus: status => setStatuses(state => ({ ...state, [status.path]: status })),
-        onStarted: rows => setStarted(rows),
-        onTapeQueued: (jobId, fileName) => center.trackJob({ jobId, jobKind: 'candidate_scan', title: 'Processing tape', fileName }) });
-      if (controller.signal.aborted) setPhase({ step: 'paused' });
-      else { setPhase({ step: 'finished' }); onFinished?.(); }
-    } catch (e) { if (controller.signal.aborted) setPhase({ step: 'paused' }); else { setError(errorMessage(e)); setPhase({ step: 'paused' }); } }
+      setRunId(startIntakeRun({ id: batchId, title: commonFolder(picked) ?? (picked.length === 1 ? picked[0]!.path : `${picked.length} files`), workspaceId,
+        result: checked!, plan, tooLong, files, digests, photoHashes, storageOrigin, handle,
+        onTapeQueued: (jobId, fileName) => center.trackJob({ jobId, jobKind: 'candidate_scan', title: 'Processing tape', fileName }), onFinished }));
+    } catch (e) { setError(errorMessage(e)); setPhase({ step: 'checked' }); }
   }
 
-  const counts = result?.counts; const folder = commonFolder(picked);
-  const plan = run.current?.plan;
-  const tooLongCount = run.current?.tooLong ?? 0;
-  const statusList = Object.values(statuses);
+  const counts = result?.counts; const folder = live?.title ?? commonFolder(picked);
+  const plan = live?.plan ?? run.current?.plan;
+  const tooLongCount = live?.tooLong ?? run.current?.tooLong ?? 0;
+  const statusList = live?.statuses ?? [];
+  const started: CastIntakeStartRow[] = live?.started ?? [];
   const sentDone = statusList.filter(s => s.state === 'done' || s.state === 'already').length;
   const failed = statusList.filter(s => s.state === 'failed' || s.state === 'blocked');
   const maybe = useMemo(() => (result?.people ?? []).filter(row => row.verdict === 'new' && row.maybe_same.length), [result]);
@@ -129,8 +169,8 @@ export function CastIntakeSheet({ actor, workspaceId, storageOrigin: givenOrigin
   const showResult = Boolean(result && counts && ['checked', 'sending', 'paused', 'finished'].includes(phase.step));
   const before = phase.step === 'checked';
 
-  const footer = phase.step === 'sending' ? <div className="cast-intake-foot"><span className="cast-intake-foot-note"><span className="cast-intake-live" aria-hidden="true" />{sentDone} of {plural(statusList.length, 'file')} sent</span><button className="button" onClick={() => abort.current?.abort()}>Pause</button></div>
-    : phase.step === 'paused' ? <div className="cast-intake-foot"><span className="cast-intake-foot-note">Paused. Nothing already sent is sent again.</span><button className="button button-primary" onClick={() => void send()}><Icon name="upload" /> Continue</button></div>
+  const footer = phase.step === 'sending' ? <div className="cast-intake-foot"><span className="cast-intake-foot-note"><span className="cast-intake-live" aria-hidden="true" />{sentDone} of {plural(statusList.length, 'file')} sent · you can close this panel, sending continues</span><button className="button" onClick={() => runId && pauseIntakeRun(runId)}>Pause</button></div>
+    : phase.step === 'paused' ? <div className="cast-intake-foot"><span className="cast-intake-foot-note">Paused. Nothing already sent is sent again.</span><button className="button button-primary" onClick={() => runId ? resumeIntakeRun(runId) : void send()}><Icon name="upload" /> Continue</button></div>
     : phase.step === 'finished' ? <div className="cast-intake-foot"><span className="cast-intake-foot-note">{failed.length ? `${plural(failed.length, 'file')} not sent — drop the same folder again to retry them.` : 'Everything new is uploading into the library. Tapes appear when they are processed.'}</span><button className="button button-primary" onClick={onClose}>Done</button></div>
     : phase.step === 'checked' ? <div className="cast-intake-foot">
       <span className="cast-intake-foot-note">{!somethingNew ? 'Nothing new to bring in: everyone and every file is already in the library.' : !canUpload ? 'Your account cannot upload cast material.'
@@ -145,6 +185,7 @@ export function CastIntakeSheet({ actor, workspaceId, storageOrigin: givenOrigin
     : undefined;
 
   return <SideSheet mode="Cast" icon="user-plus" title="Bring in cast" description="Drop a casting folder. Only new people, tapes and photos are uploaded." descriptionTip onClose={() => { abort.current?.abort(); onClose(); }} footer={footer} place={place}>
+    {/* Closing stops only reading and checking; a run that is sending keeps going (the uploads dock shows it). */}
     <div className="cast-intake">
       {error && <ErrorNotice message={error} />}
       {phase.step === 'choose' && <div className={`cast-intake-stage${dragging ? ' is-dragging' : ''}`} onDragOver={event => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={event => void drop(event)}>
@@ -152,7 +193,7 @@ export function CastIntakeSheet({ actor, workspaceId, storageOrigin: givenOrigin
         <h3 className="cast-intake-stage-title">Drop a casting folder</h3>
         <p className="cast-intake-stage-text">Person folders, tapes named after the person, and category folders like Female or Male all work. Up to {MAX_FILES} files; tapes up to 256 MB and 30 minutes.</p>
         <div className="cast-intake-stage-actions">
-          <button className="button button-primary" onClick={() => folderInput.current?.click()}><Icon name="projects" /> Choose folder</button>
+          <button className="button button-primary" onClick={() => void chooseFolder()}><Icon name="projects" /> Choose folder</button>
           <button className="button" onClick={() => filesInput.current?.click()}><Icon name="file" /> Choose files</button>
         </div>
         <ol className="cast-intake-how">
@@ -166,6 +207,8 @@ export function CastIntakeSheet({ actor, workspaceId, storageOrigin: givenOrigin
       {phase.step === 'reading' && <Working step={0} inLibrary={inLibrary} label="Reading the folder" value={phase.done} total={phase.total}
         detail={`${phase.done} of ${plural(phase.total, 'file')}`} note="Fingerprints are made on this computer; nothing is uploaded yet." />}
       {phase.step === 'checking' && <Working step={1} inLibrary={inLibrary} label="Checking against the library" detail={plural(picked.length, 'file')} note="Only names and fingerprints are sent." />}
+      {phase.step === 'matching' && <Working step={1} inLibrary={inLibrary} label="Comparing with their photos in the library" value={phase.done} total={phase.total || undefined}
+        detail={phase.total ? `${phase.done} of ${plural(phase.total, 'library photo')}` : 'Looking for their photos'} note="Done once per person: photos they already have are not sent again." />}
       {showResult && result && counts && <>
         <section className="cast-intake-hero" aria-label="Summary">
           <div className="cast-intake-hero-head">
@@ -298,7 +341,20 @@ function SendList({ statuses, started, inLibrary }: { statuses: ItemStatus[]; st
     {working.length > 0 && <ul className="cast-intake-working-files">{working.slice(0, 8).map(s => <li key={s.path} dir="auto"><span className="cast-intake-live" aria-hidden="true" />{s.path.split('/').at(-1)}</li>)}</ul>}
     {(refused.length > 0 || problems.length > 0) && <ul className="cast-intake-problems">
       {refused.map(row => <li key={row.ref}><Icon name="alert" /> <span><span dir="auto">{row.ref.split('/').at(-1)}</span>: {row.error?.message ?? (inLibrary ? 'Not brought in.' : 'Not added to the project.')}</span></li>)}
-      {problems.slice(0, 50).map(s => <li key={s.path}><Icon name="alert" /> <span><span dir="auto">{s.path.split('/').at(-1)}</span>: {s.message}</span></li>)}
+      {groupProblems(problems).map(group => group.files.length === 1
+        ? <li key={group.message}><Icon name="alert" /> <span><span dir="auto">{group.files[0]}</span>: {group.message}</span></li>
+        : <li key={group.message}><Icon name="alert" /> <details className="cast-intake-problem-group"><summary>{plural(group.files.length, 'file')}: {group.message}</summary>
+          <ul>{group.files.slice(0, 200).map((name, i) => <li key={`${name}-${i}`} dir="auto">{name}</li>)}</ul>{group.files.length > 200 && <p className="cast-intake-note">and {group.files.length - 200} more</p>}</details></li>)}
     </ul>}
   </section>;
+}
+
+/** The same problem for many files is one line (with the files under it), not one red line per file. */
+export function groupProblems(problems: readonly ItemStatus[]): { message: string; files: string[] }[] {
+  const groups = new Map<string, string[]>();
+  for (const item of problems) {
+    const message = item.message ?? 'This file could not be sent.';
+    groups.set(message, [...(groups.get(message) ?? []), item.path.split('/').at(-1) ?? item.path]);
+  }
+  return [...groups].map(([message, files]) => ({ message, files })).sort((a, b) => b.files.length - a.files.length);
 }

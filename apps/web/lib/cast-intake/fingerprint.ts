@@ -2,6 +2,7 @@
 // Hashing uses crypto.subtle and decoding uses createImageBitmap; both run off the page's main thread.
 import { dHash, fileKind } from '../../../../packages/domain/src/cast-intake';
 import type { PickedFile } from './folder';
+import { md5Hex } from './md5';
 
 const MIB = 1024 * 1024;
 /** Tapes up to this size are hashed whole (the hash the library stores); larger ones get the quick fingerprint. */
@@ -93,7 +94,7 @@ export async function fingerprintFiles(files: readonly PickedFile[], onProgress?
   return out;
 }
 
-export interface PreparedJpeg { blob: Blob; width: number; height: number; sha256: string }
+export interface PreparedJpeg { blob: Blob; width: number; height: number; sha256: string; md5: string }
 
 async function encode(bitmap: ImageBitmap, maxSide: number, maxBytes: number): Promise<{ blob: Blob; width: number; height: number }> {
   let scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
@@ -125,8 +126,9 @@ export async function preparePhoto(file: Blob, thumbSide = 512): Promise<{ origi
     const keep = isJpeg && file.size <= 5 * MIB && Math.max(bitmap.width, bitmap.height) <= 4096 && !(await rotated(file));
     const original = keep ? { blob: file, width: bitmap.width, height: bitmap.height } : await encode(bitmap, 4096, 5 * MIB);
     const thumb = await encode(bitmap, thumbSide, 1 * MIB);
-    const [originalSha, thumbSha] = await Promise.all([sha256Hex(original.blob), sha256Hex(thumb.blob)]);
-    return { original: { ...original, sha256: originalSha }, thumb: { ...thumb, sha256: thumbSha } };
+    const [originalBytes, thumbBytes] = await Promise.all([original.blob.arrayBuffer(), thumb.blob.arrayBuffer()]);
+    const [originalSha, thumbSha] = await Promise.all([sha256Hex(originalBytes), sha256Hex(thumbBytes)]);
+    return { original: { ...original, sha256: originalSha, md5: md5Hex(new Uint8Array(originalBytes)) }, thumb: { ...thumb, sha256: thumbSha, md5: md5Hex(new Uint8Array(thumbBytes)) } };
   } finally { bitmap.close(); }
 }
 

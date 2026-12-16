@@ -19,14 +19,23 @@ const NEW = 'c18e0000-0000-4000-8000-0000000000c1';
 const person = (id: string, name: string, tapes = 1): CastIntakePerson => ({ candidate_id: id, name, name_ar: null, thumbnail_asset_id: null, tape_count: tapes });
 const SAMIR_TAPE = Buffer.from('synthetic tape bytes: samir');
 const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
+/** The library's stored photo of Karim (set by the test that needs it). */
+const KARIM_PHOTO: { bytes: Buffer | null } = { bytes: null };
 
-interface State { checks: number; started: { ref: string; action: string; candidate_id?: string; name?: string; gender?: string; has_tapes: boolean; maybe_same?: string[] }[];
+interface State { fingerprinted: { asset_id: string; perceptual_hash: string }[]; putDelayMs: number; checks: number; started: { ref: string; action: string; candidate_id?: string; name?: string; gender?: string; has_tapes: boolean; maybe_same?: string[] }[];
   tapeSessions: { candidate_id: string; filename: string; batch_id: string }[]; photoSessions: { candidate_id: string; filename: string }[]; puts: string[]; photoCompletes: number; tapeCompletes: number;
   /** workspace_id sent with each start, tape and photo call (undefined = library only). */ workspaces: (string | undefined)[] }
 
 async function fixture(page: Page): Promise<State> {
-  const state: State = { checks: 0, started: [], tapeSessions: [], photoSessions: [], puts: [], photoCompletes: 0, tapeCompletes: 0, workspaces: [] };
-  await page.route(`${storage}/**`, async (route: Route) => { state.puts.push(new URL(route.request().url()).pathname); await route.fulfill({ status: 200, json: { Key: 'ok' } }); });
+  const state: State = { fingerprinted: [], putDelayMs: 0, checks: 0, started: [], tapeSessions: [], photoSessions: [], puts: [], photoCompletes: 0, tapeCompletes: 0, workspaces: [] };
+  await page.route(`${storage}/**`, async (route: Route) => {
+    const where = new URL(route.request().url()).pathname;
+    // A library thumbnail read through its signed link (the fingerprint step): Karim's stored photo.
+    if (route.request().method() === 'GET' && where.startsWith('/storage/v1/object/sign/')) return route.fulfill({ status: 200, contentType: 'image/jpeg', body: KARIM_PHOTO.bytes! });
+    state.puts.push(where);
+    if (state.putDelayMs) await new Promise(resolve => setTimeout(resolve, state.putDelayMs));
+    await route.fulfill({ status: 200, json: { Key: 'ok' } });
+  });
   await page.route('**/api/**', async (route: Route) => {
     const request = route.request(); const url = new URL(request.url()); const path = url.pathname; const method = request.method();
     const ok = (data: unknown, status = 200) => route.fulfill({ status, json: { request_id: 'synthetic-c18', data } });
@@ -46,7 +55,9 @@ async function fixture(page: Page): Promise<State> {
             : n.name === 'Omar Ashraf Synthetic' ? { ref: n.ref, confidence: 'check' as const, options: [person(O1, 'Omar Ashraf Synthetic Attia'), person(O2, 'Omar Ashraf Synthetic Nour', 0)] }
             : { ref: n.ref, confidence: 'not_found' as const, options: [] });
         },
-        async lookup(files) { return { hits: files.filter(f => f.sha256 === sha(SAMIR_TAPE)).map(f => ({ ref: f.ref, how: 'sha256' as const, candidate_ids: [S] })), tapes: [] }; },
+        async lookup(files) { return { hits: [...files.filter(f => f.sha256 === sha(SAMIR_TAPE)).map(f => ({ ref: f.ref, how: 'sha256' as const, candidate_ids: [S] })),
+          // A photo matches once the library's photo of Karim has its fingerprint.
+          ...files.filter(f => f.perceptual_hash && state.fingerprinted.some(h => h.perceptual_hash === f.perceptual_hash)).map(f => ({ ref: f.ref, how: 'perceptual' as const, candidate_ids: [K] }))], tapes: [] }; },
         async people(ids) { return ids.map(id => person(id, 'Samir Synthetic')); },
       });
       return ok(result);
@@ -63,12 +74,32 @@ async function fixture(page: Page): Promise<State> {
     }
     const tapeDone = path.match(/^\/api\/v1\/uploads\/([^/]+)\/complete$/u);
     if (tapeDone && method === 'POST') { state.tapeCompletes++; return ok({ processing_job_id: `job-${tapeDone[1]}` }); }
-    if (path === '/api/v1/candidate-photo-uploads' && method === 'POST') {
-      const body = request.postDataJSON(); state.workspaces.push(body.workspace_id); state.photoSessions.push({ candidate_id: body.candidate_id, filename: body.filename }); const id = `photo-${state.photoSessions.length}`;
-      return ok({ upload_id: id, status: 'open', original: { upload_url: `${storage}/storage/v1/object/upload/sign/candidate-photos/intake/${id}.jpg` },
-        thumb: { upload_url: `${storage}/storage/v1/object/upload/sign/candidate-photos/intake/${id}-thumb.jpg` }, upload_headers: { 'x-upsert': 'false' } }, 201);
+    // c18 upload speed: photos are reserved and completed many per call, with per-item results.
+    if (path === '/api/v1/candidate-photo-uploads/batch' && method === 'POST') {
+      const items = (request.postDataJSON() as { items: { idempotency_key: string; workspace_id?: string; candidate_id: string; filename: string; md5?: string }[] }).items;
+      return ok(items.map(body => {
+        if (!body.idempotency_key || !/^[a-f0-9]{32}$/u.test(body.md5 ?? '')) throw new Error('each photo carries its key and md5');
+        state.workspaces.push(body.workspace_id); state.photoSessions.push({ candidate_id: body.candidate_id, filename: body.filename }); const id = `photo-${state.photoSessions.length}`;
+        return { ok: true, data: { upload_id: id, status: 'open', original: { upload_url: `${storage}/storage/v1/object/upload/sign/candidate-photos/intake/${id}.jpg` },
+          thumb: { upload_url: `${storage}/storage/v1/object/upload/sign/candidate-photos/intake/${id}-thumb.jpg` }, upload_headers: { 'x-upsert': 'false' } } };
+      }));
     }
-    if (/^\/api\/v1\/candidate-photo-uploads\/[^/]+\/complete$/u.test(path) && method === 'POST') { state.photoCompletes++; return ok({ status: 'completed' }); }
+    if (path === '/api/v1/candidate-photo-uploads/complete-batch' && method === 'POST') {
+      const items = (request.postDataJSON() as { items: { upload_id: string }[] }).items; state.photoCompletes += items.length;
+      return ok(items.map(item => ({ ok: true, data: { upload_id: item.upload_id, status: 'completed' } })));
+    }
+    // Library photos of known people without a fingerprint: Karim has one.
+    if (path === '/api/v1/cast-intake/fingerprint-targets' && method === 'POST') {
+      const ids = (request.postDataJSON() as { candidate_ids: string[] }).candidate_ids;
+      return ok(ids.includes(K) && KARIM_PHOTO.bytes && !state.fingerprinted.length ? [{ candidate_id: K, photo_id: 'p1', asset_id: 'karim-photo', thumb_asset_id: 'karim-thumb' }] : []);
+    }
+    if (path === '/api/v1/media/sign' && method === 'POST') {
+      const photos = (request.postDataJSON() as { photos: string[] }).photos;
+      return route.fulfill({ json: { request_id: 'synthetic-c18', data: photos.map(asset_id => ({ kind: 'photo', asset_id, url: `${storage}/storage/v1/object/sign/eps-candidate-photos/${asset_id}.jpg?token=t`, expires_at: '2026-12-17T00:00:00Z' })), missing: [] } });
+    }
+    if (path === '/api/v1/cast-intake/photo-fingerprints' && method === 'POST') {
+      const items = (request.postDataJSON() as { items: State['fingerprinted'] }).items; state.fingerprinted.push(...items); return ok({ updated: items.length });
+    }
     const job = path.match(/^\/api\/v1\/jobs\/([^/]+)$/u);
     if (job && method === 'GET') return ok({ id: job[1], workspace_id: workspace, kind: 'candidate_scan', status: 'running', stage: 'transcribe_candidate', attempt: 1, progress_completed: 0,
       progress_total: null, batch_id: null, input_asset_id: 'asset', resource_id: 'upload', error: null, created_at: '2026-12-16T09:00:00Z', updated_at: '2026-12-16T09:00:00Z', row_version: 1 });
@@ -99,7 +130,7 @@ async function tree(files: Record<string, Buffer>): Promise<string> {
   for (const [path, bytes] of Object.entries(files)) { await mkdir(dirname(join(root, path)), { recursive: true }); await writeFile(join(root, path), bytes); }
   return root;
 }
-test.afterEach(async () => { for (const dir of made.splice(0)) await rm(dir, { recursive: true, force: true }); });
+test.afterEach(async () => { KARIM_PHOTO.bytes = null; for (const dir of made.splice(0)) await rm(dir, { recursive: true, force: true }); });
 
 const lane = `/projects/${project}/casting/${workspace}/shortlist`;
 
@@ -205,4 +236,46 @@ test('in the Library, when nothing is new, there is no add path: only Done', asy
   await sheet.getByRole('button', { name: 'Done' }).click();
   await expect(sheet).toHaveCount(0);
   expect(state.started).toHaveLength(0);
+});
+
+test('closing the panel keeps sending; the uploads dock shows the run and reopens it', async ({ page }) => {
+  const state = await fixture(page); state.putDelayMs = 1500;
+  await page.goto('/library/cast');
+  await page.getByRole('button', { name: 'Bring in cast' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Bring in cast' });
+  await sheet.getByLabel('Cast folder').setInputFiles(await tree({
+    'Female/Rana Synthetic/IMG_0001.jpg': await jpeg(page, 10),
+    'Female/Rana Synthetic/IMG_0002.jpg': await jpeg(page, 200),
+  }));
+  await sheet.getByRole('button', { name: 'Add 1 new person to the library' }).click();
+  await expect(sheet.getByText('you can close this panel, sending continues')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Close' }).first().click();
+  await expect(sheet).toHaveCount(0);
+  // The run keeps going with the panel closed, and the dock follows it on the page.
+  const dock = page.getByRole('button', { name: /Bringing in cast: \d of 2 files sent/u });
+  await expect(dock).toBeVisible();
+  await expect.poll(() => state.photoCompletes, { timeout: 30_000 }).toBe(2);
+  await page.getByRole('button', { name: 'Bring in cast', exact: true }).last().click();
+  const list = page.getByRole('dialog', { name: 'Cast folders' });
+  await expect(list).toContainText('Synthetic Batch');
+  await expect(list).toContainText('2 of 2 files sent');
+  await list.getByRole('button', { name: 'Open' }).click();
+  const reopened = page.getByRole('dialog', { name: 'Bring in cast' });
+  await expect(reopened.getByText('2 of 2 files sent')).toBeVisible();
+  await expect(reopened.getByRole('button', { name: 'Done' })).toBeVisible();
+});
+
+test('photos a known person already has in the library are recognised and not sent again', async ({ page }) => {
+  const photo = await jpeg(page, 40); KARIM_PHOTO.bytes = photo;
+  const state = await fixture(page);
+  await page.goto('/library/cast');
+  await page.getByRole('button', { name: 'Bring in cast' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Bring in cast' });
+  await sheet.getByLabel('Cast folder').setInputFiles(await tree({ 'Male/Karim Synthetic/IMG_0001.jpg': photo }));
+  // The library's photo of Karim got its fingerprint, then the folder was checked again: nothing is new.
+  await expect(sheet.getByText('Nothing new to bring in', { exact: false })).toBeVisible({ timeout: 30_000 });
+  expect(state.fingerprinted.map(h => h.asset_id)).toEqual(['karim-photo']);
+  expect(state.checks).toBe(2);
+  await expect(sheet.getByLabel('Summary')).toContainText('1 file already there');
+  expect(state.photoSessions).toHaveLength(0);
 });

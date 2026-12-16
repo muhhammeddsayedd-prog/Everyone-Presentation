@@ -7,6 +7,11 @@ const KNOWN: Record<string, { status: number; message: string }> = {
   RESOURCE_NOT_FOUND: { status: 404, message: 'The resource is unavailable in your accessible scope.' },
   STALE_RESOURCE_VERSION: { status: 409, message: 'This record changed. Reload it before saving again.' },
   IDEMPOTENCY_KEY_REUSED: { status: 409, message: 'This idempotency key was used with different input.' },
+  // c18 photo uploads: a refusal the person or Claude can act on (was reported as a database refusal).
+  PHOTO_ALREADY_THERE: { status: 409, message: 'This profile already has this photo.' },
+  UPLOAD_NOT_OPEN: { status: 409, message: 'This upload is closed. Reserve it again.' },
+  UPLOAD_INCOMPLETE: { status: 409, message: 'The photo has not arrived in storage yet. Send it again, then complete.' },
+  SOURCE_UNREADABLE: { status: 422, message: 'The stored file is not the one that was reserved (size, type or checksum differ).' },
   IDEMPOTENCY_KEY_REQUIRED: { status: 400, message: 'A valid Idempotency-Key is required for this operation.' },
   VALIDATION_ERROR: { status: 400, message: 'The request contains an invalid value.' },
   VALIDATION_FAILED: { status: 400, message: 'The request does not match the operation contract.' },

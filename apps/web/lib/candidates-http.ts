@@ -64,13 +64,30 @@ export async function handleCandidatesRequest(request: Request, s: string[], act
     if (url.search) invalid();
     return Response.json({ request_id: context.requestId, data: await service.startCastIntake(actor, await readJson(request, 1024 * 1024), context) }, { headers: NO_STORE });
   }
-  if (s[0] === 'cast-intake' && s[1] !== 'check' && s[1] !== 'start' && method === 'GET') {
+  // c18 upload speed: the caller's own expired photo reservations and their files removed; library photos of the people
+  // a folder names fingerprinted by the browser (targets, then the hashes; never overwrites one).
+  if (s[0] === 'cast-intake' && s[1] === 'clean-leftovers' && method === 'POST') {
+    if (url.search) invalid();
+    return json(await service.cleanPhotoLeftovers(actor), context.requestId);
+  }
+  if (s[0] === 'cast-intake' && s[1] === 'fingerprint-targets' && method === 'POST') {
+    if (url.search) invalid();
+    return json(await service.photoFingerprintTargets(actor, await readJson(request, 64 * 1024)), context.requestId);
+  }
+  if (s[0] === 'cast-intake' && s[1] === 'photo-fingerprints' && method === 'POST') {
+    if (url.search) invalid();
+    return json(await service.setPhotoFingerprints(actor, await readJson(request, 128 * 1024)), context.requestId);
+  }
+  if (s[0] === 'cast-intake' && !['check', 'start', 'clean-leftovers', 'fingerprint-targets', 'photo-fingerprints'].includes(s[1]) && method === 'GET') {
     if (url.search) invalid();
     return json(await service.castIntakeStatus(actor, s[1]), context.requestId);
   }
   if (s[0] === 'candidate-photo-uploads') {
     if (url.search) invalid();
     if (s.length === 1 && method === 'POST') return json(await service.reservePhotoUpload(actor, await readJson(request), context), context.requestId, 201);
+    // c18 upload speed: up to 100 reservations or completions per call, each with its own idempotency_key; per-item results.
+    if (s.length === 2 && s[1] === 'batch' && method === 'POST') return json((await service.reservePhotoUploads(actor, await readJson(request, 512 * 1024), context)).data, context.requestId);
+    if (s.length === 2 && s[1] === 'complete-batch' && method === 'POST') return json((await service.completePhotoUploads(actor, await readJson(request, 64 * 1024), context)).data, context.requestId);
     if (s.length === 2 && method === 'GET') return json(await service.getPhotoUpload(actor, s[1]), context.requestId);
     if (s.length === 3 && s[2] === 'complete' && method === 'POST') return json(await service.completePhotoUpload(actor, s[1], context), context.requestId);
     if (s.length === 3 && s[2] === 'cancel' && method === 'POST') return json(await service.cancelPhotoUpload(actor, s[1], context), context.requestId);

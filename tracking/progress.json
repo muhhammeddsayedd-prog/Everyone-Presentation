@@ -16979,6 +16979,34 @@
         "slides": "pilot-dryva85uv",
         "staging": "pilot-pft2ooqru"
       }
+    },
+    "upload_speed": {
+      "date": "2026-12-16",
+      "status": "implemented_unverified",
+      "why": "BATCH 3 run: every photo completion failed (storage read rule needs asset ready; it is uploading at completion)",
+      "migration": "20261217180000_c18_upload_speed (replica only; previous 20261217170000; sha256 9f9d480feb439aa590705b8962893eaea0bd4c18afef52dd94592004350ae653)",
+      "changes": [
+        "completion checks storage.objects metadata (size, image/jpeg, md5) in the database instead of downloading",
+        "batch reserve/complete (100 per call), groups of 20 photos x3, 12 PUTs at once, photo prep in Web Workers",
+        "background upload manager + dock: closing the sheet keeps sending; folder remembered for resume (Chrome/Edge)",
+        "expired/cancelled reservations reserved again",
+        "leftover cleanup (own cancelled/expired objects) + Claude finish step",
+        "library photo fingerprints filled from thumbnails so known photos are not re-sent",
+        "error codes PHOTO_ALREADY_THERE/UPLOAD_NOT_OPEN/UPLOAD_INCOMPLETE/SOURCE_UNREADABLE no longer reported as 503"
+      ],
+      "evidence": [
+        "DB cast-photo-upload-speed 33/33 + c18 regression on replica eps-c18-speed (image eps-c18-live:h144 + storage.objects.metadata stub)",
+        "unit 1162/1162",
+        "e2e cast-intake 5/5",
+        "tsc web+root clean",
+        "parity PASS 202 tools",
+        "skills check ok"
+      ],
+      "not_verified": [
+        "real Storage leftover delete + storage policies (preview test)",
+        "Claude script sends no md5 (size-only check)"
+      ],
+      "next": "Owner yes: apply 20261217180000 live (owner tool step c18_upload_speed), redeploy slides+staging previews from c18/intake-release, push"
     }
   }
 }

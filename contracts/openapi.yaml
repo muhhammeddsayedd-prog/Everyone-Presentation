@@ -23037,7 +23037,7 @@ paths:
   /candidate-photo-uploads/{upload_id}/complete:
     post:
       operationId: complete_photo_upload
-      summary: Check both stored JPEGs and add the photo to the profile
+      summary: Check both stored JPEGs (Storage's records) and add the photo to the profile
       x-mcp-exposed: false
       x-capability: cast.upload
       parameters:
@@ -23668,6 +23668,477 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
           description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /candidate-photo-uploads/batch:
+    post:
+      operationId: create_photo_uploads
+      summary: Reserve up to 100 profile photo uploads in one call
+      description: c18 upload speed. Each item is a CastPhotoUploadCreate plus its own idempotency_key; results are per item (PHOTO_ALREADY_THERE
+        per item).
+      x-mcp-exposed: false
+      x-capability: cast.upload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - items
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    allOf:
+                    - $ref: '#/components/schemas/CastPhotoUploadCreate'
+                    description: A CastPhotoUploadCreate with idempotency_key (16-200 characters).
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - request_id
+                - data
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      oneOf:
+                      - type: object
+                        additionalProperties: false
+                        required:
+                        - ok
+                        - data
+                        properties:
+                          ok:
+                            type: boolean
+                            const: true
+                          data:
+                            $ref: '#/components/schemas/CastPhotoUploadSession'
+                      - type: object
+                        additionalProperties: false
+                        required:
+                        - ok
+                        - error
+                        properties:
+                          ok:
+                            type: boolean
+                            const: false
+                          error:
+                            type: object
+                            additionalProperties: false
+                            required:
+                            - code
+                            - message
+                            - status
+                            - retryable
+                            properties:
+                              code:
+                                type: string
+                              message:
+                                type: string
+                              status:
+                                type: integer
+                              retryable:
+                                type: boolean
+                    description: One result per item, in the same order; one item failing never stops the others.
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Central data operation unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /candidate-photo-uploads/complete-batch:
+    post:
+      operationId: complete_photo_uploads
+      summary: Complete up to 100 photo uploads in one call
+      description: c18 upload speed. Both JPEGs of each must be in Storage with the reserved size, type and checksum (the database reads Storage's
+        records; nothing is downloaded).
+      x-mcp-exposed: false
+      x-capability: cast.upload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - items
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - upload_id
+                    - idempotency_key
+                    properties:
+                      upload_id:
+                        $ref: '#/components/schemas/Id'
+                      idempotency_key:
+                        type: string
+                        minLength: 16
+                        maxLength: 200
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - request_id
+                - data
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      oneOf:
+                      - type: object
+                        additionalProperties: false
+                        required:
+                        - ok
+                        - data
+                        properties:
+                          ok:
+                            type: boolean
+                            const: true
+                          data:
+                            $ref: '#/components/schemas/CastPhotoUploadSession'
+                      - type: object
+                        additionalProperties: false
+                        required:
+                        - ok
+                        - error
+                        properties:
+                          ok:
+                            type: boolean
+                            const: false
+                          error:
+                            type: object
+                            additionalProperties: false
+                            required:
+                            - code
+                            - message
+                            - status
+                            - retryable
+                            properties:
+                              code:
+                                type: string
+                              message:
+                                type: string
+                              status:
+                                type: integer
+                              retryable:
+                                type: boolean
+                    description: One result per item, in the same order; one item failing never stops the others.
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Central data operation unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /cast-intake/clean-leftovers:
+    post:
+      operationId: clean_cast_photo_leftovers
+      summary: Remove your own expired or cancelled photo reservations and their stored files
+      description: c18 upload speed. Only the caller's own reservations that can no longer complete (up to 200 per call); completed and open ones
+        are never touched.
+      x-mcp-exposed: false
+      x-capability: cast.upload
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - request_id
+                - data
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - removed_files
+                    - forgotten
+                    properties:
+                      removed_files:
+                        type: integer
+                        minimum: 0
+                      forgotten:
+                        type: integer
+                        minimum: 0
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Central data operation unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /cast-intake/fingerprint-targets:
+    post:
+      operationId: get_cast_photo_fingerprint_targets
+      summary: Library photos of up to 200 people that have no fingerprint yet
+      description: c18 upload speed. Internal staff with cast.read and cast.upload. Sign the thumbnails (POST /media/sign), hash them as CastIntakeFile.perceptual_hash,
+        then store the hashes.
+      x-mcp-exposed: false
+      x-capability: cast.upload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - candidate_ids
+              properties:
+                candidate_ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items:
+                    $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - request_id
+                - data
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - candidate_id
+                      - photo_id
+                      - asset_id
+                      - thumb_asset_id
+                      properties:
+                        candidate_id:
+                          $ref: '#/components/schemas/Id'
+                        photo_id:
+                          $ref: '#/components/schemas/Id'
+                        asset_id:
+                          $ref: '#/components/schemas/Id'
+                        thumb_asset_id:
+                          $ref: '#/components/schemas/Id'
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Central data operation unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /cast-intake/photo-fingerprints:
+    post:
+      operationId: set_cast_photo_fingerprints
+      summary: Store fingerprints for library photos that have none
+      description: c18 upload speed. Up to 500; a photo that already has a fingerprint is never changed.
+      x-mcp-exposed: false
+      x-capability: cast.upload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - items
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - asset_id
+                    - perceptual_hash
+                    properties:
+                      asset_id:
+                        $ref: '#/components/schemas/Id'
+                      perceptual_hash:
+                        type: string
+                        pattern: ^[a-f0-9]{16}$
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - request_id
+                - data
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - updated
+                    properties:
+                      updated:
+                        type: integer
+                        minimum: 0
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Central data operation unavailable
           content:
             application/json:
               schema:
@@ -37623,6 +38094,14 @@ components:
           type: string
           pattern: ^[a-f0-9]{16}$
           description: dHash of the original, as in CastIntakeFile.
+        md5:
+          type: string
+          pattern: ^[a-f0-9]{32}$
+          description: 'c18 upload speed: md5 of the original JPEG; completion compares it with the checksum Storage records.'
+        thumb_md5:
+          type: string
+          pattern: ^[a-f0-9]{32}$
+          description: md5 of the thumbnail JPEG.
     CastPhotoUploadObject:
       type: object
       additionalProperties: false

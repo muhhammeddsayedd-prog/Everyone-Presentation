@@ -474,6 +474,7 @@ export function journeyContext(actor: Actor, services: McpServices, clientType: 
         start: (input: unknown, key: string) => cast.startCastIntake(actor, input, sub(key)),
         reservePhoto: (input: unknown, key: string) => cast.reservePhotoUpload(actor, input, sub(key)),
         completePhoto: (uploadId: string, key: string) => cast.completePhotoUpload(actor, uploadId, sub(key)),
+        cleanLeftovers: () => cast.cleanPhotoLeftovers(actor),
         status: (batchId: string) => cast.castIntakeStatus(actor, batchId) };
     })(),
     files: (() => {

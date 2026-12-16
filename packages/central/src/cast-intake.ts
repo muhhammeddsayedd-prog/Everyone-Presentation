@@ -17,7 +17,9 @@ const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/u;
 const HEX64 = /^[a-f0-9]{64}$/u;
 const BUCKET = 'eps-candidate-photos';
 const PHOTO_MAXIMUM = 5242880; const THUMB_MAXIMUM = 1048576;
-const TIMEOUT = 15000;
+/** c18 upload speed: photos per batch call, and how many of them the server handles at once. */
+export const PHOTO_BATCH_MAXIMUM = 100; const BATCH_PARALLEL = 8;
+export interface BatchError { code: string; message: string; status: number; retryable: boolean }
 
 export interface PhotoUploadObject { asset_id: string; object_key: string; size_bytes: number; sha256: string; width: number; height: number }
 export interface PhotoUploadSession {
@@ -158,19 +160,46 @@ export async function createCentralCastIntake(client: SupabaseClient, storageOri
       upload_headers: open ? { 'Content-Type': 'image/jpeg', 'x-upsert': 'false' } : {},
     };
   }
-  /** The stored object, read with the caller's own session, checked against the reservation. */
-  async function stored(item: PhotoUploadObject): Promise<void> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      const deadline = new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new DomainError('STORAGE_TIMEOUT', 'Checking the stored photo timed out. Try completing it again.', 503, {}, true)), TIMEOUT); });
-      const result = await Promise.race([client.storage.from(BUCKET).download(item.object_key), deadline]);
-      if (result.error || !result.data) throw new DomainError('UPLOAD_INCOMPLETE', 'The photo has not arrived in storage yet. Send it again, then complete.', 409);
-      const bytes = new Uint8Array(await result.data.arrayBuffer());
-      const size = jpegSize(bytes);
-      if (bytes.length !== item.size_bytes || createHash('sha256').update(bytes).digest('hex') !== item.sha256 || !size || size.width !== item.width || size.height !== item.height)
-        throw new DomainError('SOURCE_UNREADABLE', 'The stored photo is not the JPEG that was reserved (size, sha256 or dimensions differ).', 422);
-    } catch (error) { if (error instanceof DomainError) throw error; throw new DomainError('DEPENDENCY_UNAVAILABLE', 'Photo storage is temporarily unavailable.', 503, {}, true); }
-    finally { clearTimeout(timer); }
+  /** c18 upload speed: one item of a batch call; a failure is reported per item and never stops the others. */
+  async function each<T, R>(items: readonly T[], work: (item: T) => Promise<R>): Promise<({ ok: true; data: R } | { ok: false; error: BatchError })[]> {
+    const out: ({ ok: true; data: R } | { ok: false; error: BatchError })[] = new Array(items.length); let next = 0;
+    await Promise.all(Array.from({ length: Math.min(BATCH_PARALLEL, items.length) }, async () => {
+      while (next < items.length) {
+        const n = next++;
+        try { out[n] = { ok: true, data: await work(items[n]!) }; }
+        catch (error) {
+          out[n] = { ok: false, error: error instanceof DomainError ? { code: error.code, message: error.message, status: error.status, retryable: error.retryable }
+            : { code: 'DEPENDENCY_UNAVAILABLE', message: 'This photo could not be handled. Try again.', status: 503, retryable: true } };
+        }
+      }
+    }));
+    return out;
+  }
+  function batchItems(raw: unknown, maximum: number): Record<string, unknown>[] {
+    const items = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as { items?: unknown }).items : undefined;
+    if (!Array.isArray(items) || items.length < 1 || items.length > maximum || Object.keys(raw as object).some(name => name !== 'items')
+      || items.some(item => !item || typeof item !== 'object' || Array.isArray(item))) inputError(`Send {items: [...]} with 1-${maximum} items.`);
+    return items as Record<string, unknown>[];
+  }
+  function itemKey(item: Record<string, unknown>): string {
+    const value = item.idempotency_key;
+    if (typeof value !== 'string' || value.trim().length < 16 || value.length > 200) inputError('Each item needs a stable idempotency_key (16-200 characters).');
+    return value as string;
+  }
+  const withKey = (context: MutationContext | undefined, idempotencyKey: string): MutationContext => ({ ...(context ?? {}), idempotencyKey });
+  async function reserveOne(input: unknown, context: MutationContext): Promise<PhotoUploadSession> {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) inputError('Send the photo details.');
+    return session(await rpc('eps_reserve_candidate_photo_upload', { p_input: input, p_idempotency_key: key(context) }, context), true);
+  }
+  /** Both JPEGs must be in Storage with the reserved size, type and checksum (the database reads Storage's own table). */
+  async function completeOne(uploadId: string, context: MutationContext): Promise<PhotoUploadSession> {
+    if (!UUID.test(uploadId)) inputError('Provide a photo upload id.'); const idempotencyKey = key(context);
+    const current = await session(await rpc('eps_get_candidate_photo_upload', { p_upload_id: uploadId }), false);
+    if (current.status === 'completed') return current;
+    if (current.status !== 'open') throw new DomainError('UPLOAD_NOT_OPEN', 'This photo upload is closed. Reserve it again.', 409);
+    return session(await rpc('eps_complete_candidate_photo_upload', { p_upload_id: uploadId, p_input: {
+      sha256: current.original.sha256, thumb_sha256: current.thumb.sha256, size_bytes: current.original.size_bytes, thumb_size_bytes: current.thumb.size_bytes,
+    }, p_idempotency_key: idempotencyKey }, context), false);
   }
   function statusDto(value: unknown, batchId: string): CastIntakeStatus {
     const item = object(value);
@@ -208,9 +237,61 @@ export async function createCentralCastIntake(client: SupabaseClient, storageOri
       });
     },
     async reservePhotoUpload(acting: Actor, input: unknown, context?: MutationContext): Promise<PhotoUploadSession> {
-      actor(acting); const idempotencyKey = key(context);
-      if (!input || typeof input !== 'object' || Array.isArray(input)) inputError('Send the photo details.');
-      return session(await rpc('eps_reserve_candidate_photo_upload', { p_input: input, p_idempotency_key: idempotencyKey }, context), true);
+      actor(acting); return reserveOne(input, withKey(context, key(context)));
+    },
+    /** c18 upload speed: up to 100 photos in one call ({items: [{idempotency_key, ...photo}]}); results in the same order. */
+    async reservePhotoUploads(acting: Actor, raw: unknown, context?: MutationContext) {
+      actor(acting); const items = batchItems(raw, PHOTO_BATCH_MAXIMUM); items.forEach(itemKey);
+      return { data: await each(items, async item => { const { idempotency_key: k, ...input } = item; return reserveOne(input, withKey(context, k as string)); }) };
+    },
+    /** Up to 100 completions in one call ({items: [{upload_id, idempotency_key}]}). */
+    async completePhotoUploads(acting: Actor, raw: unknown, context?: MutationContext) {
+      actor(acting); const items = batchItems(raw, PHOTO_BATCH_MAXIMUM);
+      for (const item of items) { itemKey(item); if (Object.keys(item).some(name => !['upload_id', 'idempotency_key'].includes(name)) || typeof item.upload_id !== 'string') inputError('Each item is {upload_id, idempotency_key}.'); }
+      return { data: await each(items, item => completeOne(item.upload_id as string, withKey(context, item.idempotency_key as string))) };
+    },
+    /** Remove the caller's own expired or cancelled photo reservations and their stored files (as the caller). */
+    async cleanPhotoLeftovers(acting: Actor): Promise<{ removed_files: number; forgotten: number }> {
+      actor(acting);
+      const list = await rpc('eps_list_cast_photo_leftovers', {});
+      if (!Array.isArray(list)) invalid();
+      const rows = (list as unknown[]).map(object).map(row => {
+        if (typeof row.upload_id !== 'string' || !UUID.test(row.upload_id) || !Array.isArray(row.object_keys)
+          || row.object_keys.some(k => typeof k !== 'string' || !/^intake\/[a-f0-9-]{36}\.jpg$/u.test(k))) invalid();
+        return { id: row.upload_id as string, keys: row.object_keys as string[] };
+      });
+      if (!rows.length) return { removed_files: 0, forgotten: 0 };
+      let removed;
+      try { removed = await client.storage.from(BUCKET).remove(rows.flatMap(row => row.keys)); }
+      catch { throw new DomainError('DEPENDENCY_UNAVAILABLE', 'Photo storage is temporarily unavailable.', 503, {}, true); }
+      if (removed.error) throw new DomainError('DEPENDENCY_UNAVAILABLE', 'Photo storage is temporarily unavailable.', 503, {}, true);
+      const value = object(await rpc('eps_forget_cast_photo_leftovers', { p_upload_ids: rows.map(row => row.id) }));
+      if (!Number.isSafeInteger(value.forgotten)) invalid();
+      return { removed_files: Array.isArray(removed.data) ? removed.data.length : 0, forgotten: value.forgotten as number };
+    },
+    /** The library photos (no fingerprint yet) of up to 200 people, for the browser to fingerprint from their thumbnails. */
+    async photoFingerprintTargets(acting: Actor, raw: unknown): Promise<{ candidate_id: string; photo_id: string; asset_id: string; thumb_asset_id: string }[]> {
+      actor(acting);
+      const ids = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as { candidate_ids?: unknown }).candidate_ids : undefined;
+      if (!Array.isArray(ids) || ids.length < 1 || ids.length > 200 || ids.some(id => typeof id !== 'string' || !UUID.test(id.toLowerCase()))) inputError('Send {candidate_ids: [...]} with 1-200 ids.');
+      const value = await rpc('eps_cast_photo_fingerprint_targets', { p_candidate_ids: (ids as string[]).map(id => id.toLowerCase()) });
+      if (!Array.isArray(value)) invalid();
+      return (value as unknown[]).map(object).map(row => {
+        if (![row.candidate_id, row.photo_id, row.asset_id, row.thumb_asset_id].every(id => typeof id === 'string' && UUID.test(id))) invalid();
+        return { candidate_id: row.candidate_id as string, photo_id: row.photo_id as string, asset_id: row.asset_id as string, thumb_asset_id: row.thumb_asset_id as string };
+      });
+    },
+    /** Store browser-made fingerprints (16 hex) for library photos that have none; existing ones are never changed. */
+    async setPhotoFingerprints(acting: Actor, raw: unknown): Promise<{ updated: number }> {
+      actor(acting);
+      const items = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as { items?: unknown }).items : undefined;
+      if (!Array.isArray(items) || items.length < 1 || items.length > 500
+        || items.some(item => !item || typeof item !== 'object' || Object.keys(item).some(name => !['asset_id', 'perceptual_hash'].includes(name))
+          || typeof item.asset_id !== 'string' || !UUID.test(item.asset_id) || typeof item.perceptual_hash !== 'string' || !/^[a-f0-9]{16}$/u.test(item.perceptual_hash)))
+        inputError('Send {items: [{asset_id, perceptual_hash (16 hex)}]} with 1-500 items.');
+      const value = object(await rpc('eps_set_cast_photo_fingerprints', { p_items: items }));
+      if (!Number.isSafeInteger(value.updated)) invalid();
+      return { updated: value.updated as number };
     },
     async getPhotoUpload(acting: Actor, uploadId: string): Promise<PhotoUploadSession> {
       actor(acting); if (!UUID.test(uploadId)) inputError('Provide a photo upload id.');
@@ -218,14 +299,7 @@ export async function createCentralCastIntake(client: SupabaseClient, storageOri
     },
     /** Both JPEGs must be in Storage, byte for byte as reserved; then the photo joins the profile. */
     async completePhotoUpload(acting: Actor, uploadId: string, context?: MutationContext): Promise<PhotoUploadSession> {
-      actor(acting); if (!UUID.test(uploadId)) inputError('Provide a photo upload id.'); const idempotencyKey = key(context);
-      const current = await session(await rpc('eps_get_candidate_photo_upload', { p_upload_id: uploadId }), false);
-      if (current.status === 'completed') return current;
-      if (current.status !== 'open') throw new DomainError('UPLOAD_NOT_OPEN', 'This photo upload is closed. Reserve it again.', 409);
-      await Promise.all([stored(current.original), stored(current.thumb)]);
-      return session(await rpc('eps_complete_candidate_photo_upload', { p_upload_id: uploadId, p_input: {
-        sha256: current.original.sha256, thumb_sha256: current.thumb.sha256, size_bytes: current.original.size_bytes, thumb_size_bytes: current.thumb.size_bytes,
-      }, p_idempotency_key: idempotencyKey }, context), false);
+      actor(acting); return completeOne(uploadId, withKey(context, key(context)));
     },
     async cancelPhotoUpload(acting: Actor, uploadId: string, context?: MutationContext): Promise<{ success: true; affected_ids: string[] }> {
       actor(acting); if (!UUID.test(uploadId)) inputError('Provide a photo upload id.');

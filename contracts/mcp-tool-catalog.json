@@ -61434,6 +61434,30 @@
     {
       "operation_id": "check_cast_intake",
       "reason": "c18 Bring in cast: the browser's folder check; Claude reaches the same shared check through the check_cast_files journey tool (ticket hand-over)."
+    },
+    {
+      "operation_id": "check_cast_intake",
+      "reason": "c18 Bring in cast: the browser's folder check; Claude reaches the same shared check through the check_cast_files journey tool (ticket hand-over)."
+    },
+    {
+      "operation_id": "get_cast_photo_fingerprint_targets",
+      "reason": "c18 upload speed: an automatic step of the browser's folder check (thumbnail fingerprints made in the browser), not a user action; Claude's check_cast_files uses the stored result."
+    },
+    {
+      "operation_id": "set_cast_photo_fingerprints",
+      "reason": "c18 upload speed: an automatic step of the browser's folder check (thumbnail fingerprints made in the browser), not a user action; Claude's check_cast_files uses the stored result."
+    },
+    {
+      "operation_id": "create_photo_uploads",
+      "reason": "c18 Bring in cast: reached by Claude through the journey tool bring_in_cast (phase 4), which calls the same shared operation."
+    },
+    {
+      "operation_id": "complete_photo_uploads",
+      "reason": "c18 Bring in cast: reached by Claude through the journey tool bring_in_cast (phase 4), which calls the same shared operation."
+    },
+    {
+      "operation_id": "clean_cast_photo_leftovers",
+      "reason": "c18 Bring in cast: reached by Claude through the journey tool bring_in_cast (phase 4), which calls the same shared operation."
     }
   ]
 }

@@ -75,6 +75,8 @@ export const REQUIRED_MIGRATIONS = [
   '20261217160000',
   // c18: library intake — Bring in cast from the Cast Library page, no project (the library home workspace).
   '20261217170000',
+  // c18 upload speed: photo completion reads Storage's records (no read back), leftovers cleaned, library photo fingerprints.
+  '20261217180000',
 ] as const;
 
 export interface ServerInfo {

@@ -4,6 +4,12 @@
 set -euo pipefail
 name=${1:?container name}
 development/c17/fresh-replica.sh "$name"
+# The replica's storage.objects is a stub; hosted Supabase also has the metadata column (size, mimetype, eTag) that
+# c18 upload speed reads, and grants the API roles table access (RLS decides).
+docker exec -i "$name" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q <<'SQL'
+alter table storage.objects add column if not exists metadata jsonb;
+grant select,insert,update,delete on storage.objects to authenticated,anon;
+SQL
 for f in supabase/migrations/2026121[67]*.sql; do
   [ -e "$f" ] || continue
   start=$(date +%s)

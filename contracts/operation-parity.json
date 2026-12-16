@@ -2092,6 +2092,56 @@
         "apps/web/lib/intake-ticket-http.ts",
         "packages/central/src/cast-intake.ts"
       ]
+    },
+    "create_photo_uploads": {
+      "implementation": "journey_tool_bring_in_cast",
+      "reason": "c18: one shared central operation (packages/central/src/cast-intake.ts) used by the browser over HTTP and by Claude through the bring_in_cast journey tool.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/candidates-http.ts",
+        "packages/central/src/cast-intake.ts",
+        "packages/domain/src/cast-intake.ts"
+      ]
+    },
+    "complete_photo_uploads": {
+      "implementation": "journey_tool_bring_in_cast",
+      "reason": "c18: one shared central operation (packages/central/src/cast-intake.ts) used by the browser over HTTP and by Claude through the bring_in_cast journey tool.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/candidates-http.ts",
+        "packages/central/src/cast-intake.ts",
+        "packages/domain/src/cast-intake.ts"
+      ]
+    },
+    "clean_cast_photo_leftovers": {
+      "implementation": "journey_tool_bring_in_cast",
+      "reason": "c18: one shared central operation (packages/central/src/cast-intake.ts) used by the browser over HTTP and by Claude through the bring_in_cast journey tool.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/candidates-http.ts",
+        "packages/central/src/cast-intake.ts",
+        "packages/domain/src/cast-intake.ts"
+      ]
+    },
+    "get_cast_photo_fingerprint_targets": {
+      "implementation": "browser_check_step",
+      "reason": "c18 upload speed: an automatic step of the browser folder check (no user action): the library photos of people already in the library get thumbnail fingerprints once, so their photos are not sent again. Claude's check_cast_files uses the same stored fingerprints.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/cast-intake/library-fingerprints.ts",
+        "apps/web/lib/candidates-http.ts",
+        "packages/central/src/cast-intake.ts"
+      ]
+    },
+    "set_cast_photo_fingerprints": {
+      "implementation": "browser_check_step",
+      "reason": "c18 upload speed: an automatic step of the browser folder check (no user action): the library photos of people already in the library get thumbnail fingerprints once, so their photos are not sent again. Claude's check_cast_files uses the same stored fingerprints.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/cast-intake/library-fingerprints.ts",
+        "apps/web/lib/candidates-http.ts",
+        "packages/central/src/cast-intake.ts"
+      ]
     }
   },
   "ui_exceptions": [

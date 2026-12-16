@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "1b64eec8ba52fbf0e2c187f4e1afa7b3651e2e292eaa6b293f5e3faf6808b1ad",
+  "x-source-sha256": "acb64c1b35d3e1ecc2b4f7ca784c766e5f3973486b0d87abce9f6aa44dd3608b",
   "$defs": {
     "Id": {
       "type": "string",
@@ -20947,6 +20947,16 @@
           "type": "string",
           "pattern": "^[a-f0-9]{16}$",
           "description": "dHash of the original, as in CastIntakeFile."
+        },
+        "md5": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{32}$",
+          "description": "c18 upload speed: md5 of the original JPEG; completion compares it with the checksum Storage records."
+        },
+        "thumb_md5": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{32}$",
+          "description": "md5 of the thumbnail JPEG."
         }
       }
     },

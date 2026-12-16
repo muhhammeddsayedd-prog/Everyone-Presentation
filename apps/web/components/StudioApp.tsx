@@ -41,6 +41,7 @@ import { SheetsProvider } from './slide-editor/sheets/WorkspaceSheets';
 import { GlobalSheets } from './slide-editor/sheets/GlobalSheets';
 import { syncServerPreferences } from './theme/theme-sync';
 import { JobCenterProvider } from './jobs/JobCenter';
+import { IntakeRunsDock } from './cast-intake/IntakeRunsDock';
 import { AutoFramesWatcher } from './auto-frames/AutoFramesWatcher';
 import { forgetAllSigned } from './SignedImg';
 
@@ -135,6 +136,8 @@ function StudioShell() {
       <main ref={mainRef} id="main-content" className="main-content" data-scope={scopeLabel} tabIndex={-1}>{loading || signingOut ? <Loading label="Opening Presentation Studio…" /> : error ? <ErrorNotice message={error} retry={() => setRefresh(value => value + 1)} /> : !actor ? (central ? null : <SessionGate actors={session?.actors ?? []} onSignedIn={setSession} />) : <Route pathname={pathname} segments={segments} isWorkspace={isWorkspace} central={central} actor={actor} storageOrigin={session?.storage_origin} onDirtyChange={dirtyChanged} onProfileChanged={() => setRefresh(value => value + 1)} />}</main>
     </AppFrame>
     {actor && !loading && !signingOut && <GlobalSheets actor={actor} />}
+    {/* c18 upload speed: Bring in cast runs keep sending on every page; one button shows and reopens them. */}
+    {actor && !loading && !signingOut && <IntakeRunsDock actor={actor} />}
     {actor && <OnboardingLayer name={shown} guest={actor.kind === 'external'} />}
     </JobCenterProvider>
     </SheetsProvider>

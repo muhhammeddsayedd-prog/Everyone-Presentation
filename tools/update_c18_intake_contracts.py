@@ -181,6 +181,8 @@ PHOTO_CREATE = {
         'thumb_size_bytes': {'type': 'integer', 'minimum': 1, 'maximum': 1048576}, 'thumb_sha256': HEX64,
         'thumb_width': {'type': 'integer', 'minimum': 1, 'maximum': 1024}, 'thumb_height': {'type': 'integer', 'minimum': 1, 'maximum': 1024},
         'perceptual_hash': {'type': 'string', 'pattern': '^[a-f0-9]{16}$', 'description': 'dHash of the original, as in CastIntakeFile.'},
+        'md5': {'type': 'string', 'pattern': '^[a-f0-9]{32}$', 'description': 'c18 upload speed: md5 of the original JPEG; completion compares it with the checksum Storage records.'},
+        'thumb_md5': {'type': 'string', 'pattern': '^[a-f0-9]{32}$', 'description': 'md5 of the thumbnail JPEG.'},
     },
 }
 PHOTO_OBJECT = {
@@ -261,6 +263,55 @@ api['paths']['/candidate-photo-uploads/{upload_id}/cancel'] = plain({'post': {
                              'properties': {'success': {'type': 'boolean', 'const': True}, 'affected_ids': {'type': 'array', 'items': ID}}}),
                   '404': ERR('Not found'), '409': ERR('Already closed'), **COMMON}}})
 
+# c18 upload speed: many photos per call, the caller's leftovers, and the library photo fingerprints the check uses.
+BATCH_ERROR = {'type': 'object', 'additionalProperties': False, 'required': ['code', 'message', 'status', 'retryable'],
+               'properties': {'code': STR, 'message': STR, 'status': {'type': 'integer'}, 'retryable': {'type': 'boolean'}}}
+def batch_result(schema):
+    return {'type': 'array', 'items': {'oneOf': [
+        {'type': 'object', 'additionalProperties': False, 'required': ['ok', 'data'], 'properties': {'ok': {'type': 'boolean', 'const': True}, 'data': schema}},
+        {'type': 'object', 'additionalProperties': False, 'required': ['ok', 'error'], 'properties': {'ok': {'type': 'boolean', 'const': False}, 'error': BATCH_ERROR}}]},
+        'description': 'One result per item, in the same order; one item failing never stops the others.'}
+KEYED = {'type': 'string', 'minLength': 16, 'maxLength': 200}
+api['paths']['/candidate-photo-uploads/batch'] = plain({'post': {
+    'operationId': 'create_photo_uploads', 'summary': 'Reserve up to 100 profile photo uploads in one call',
+    'description': 'c18 upload speed. Each item is a CastPhotoUploadCreate plus its own idempotency_key; results are per item (PHOTO_ALREADY_THERE per item).',
+    'x-mcp-exposed': False, 'x-capability': 'cast.upload',
+    'requestBody': {'required': True, 'content': {'application/json': {'schema': {'type': 'object', 'additionalProperties': False, 'required': ['items'],
+        'properties': {'items': {'type': 'array', 'minItems': 1, 'maxItems': 100, 'items': {'allOf': [R('CastPhotoUploadCreate')],
+            'description': 'A CastPhotoUploadCreate with idempotency_key (16-200 characters).'}}}}}}},
+    'responses': {'200': ok(batch_result(R('CastPhotoUploadSession'))), **COMMON}}})
+api['paths']['/candidate-photo-uploads/complete-batch'] = plain({'post': {
+    'operationId': 'complete_photo_uploads', 'summary': 'Complete up to 100 photo uploads in one call',
+    'description': 'c18 upload speed. Both JPEGs of each must be in Storage with the reserved size, type and checksum (the database reads Storage\'s records; nothing is downloaded).',
+    'x-mcp-exposed': False, 'x-capability': 'cast.upload',
+    'requestBody': {'required': True, 'content': {'application/json': {'schema': {'type': 'object', 'additionalProperties': False, 'required': ['items'],
+        'properties': {'items': {'type': 'array', 'minItems': 1, 'maxItems': 100, 'items': {'type': 'object', 'additionalProperties': False,
+            'required': ['upload_id', 'idempotency_key'], 'properties': {'upload_id': ID, 'idempotency_key': KEYED}}}}}}}},
+    'responses': {'200': ok(batch_result(R('CastPhotoUploadSession'))), **COMMON}}})
+api['paths']['/cast-intake/clean-leftovers'] = plain({'post': {
+    'operationId': 'clean_cast_photo_leftovers', 'summary': 'Remove your own expired or cancelled photo reservations and their stored files',
+    'description': 'c18 upload speed. Only the caller\'s own reservations that can no longer complete (up to 200 per call); completed and open ones are never touched.',
+    'x-mcp-exposed': False, 'x-capability': 'cast.upload',
+    'responses': {'200': ok({'type': 'object', 'additionalProperties': False, 'required': ['removed_files', 'forgotten'],
+                             'properties': {'removed_files': {'type': 'integer', 'minimum': 0}, 'forgotten': {'type': 'integer', 'minimum': 0}}}), **COMMON}}})
+api['paths']['/cast-intake/fingerprint-targets'] = plain({'post': {
+    'operationId': 'get_cast_photo_fingerprint_targets', 'summary': 'Library photos of up to 200 people that have no fingerprint yet',
+    'description': 'c18 upload speed. Internal staff with cast.read and cast.upload. Sign the thumbnails (POST /media/sign), hash them as CastIntakeFile.perceptual_hash, then store the hashes.',
+    'x-mcp-exposed': False, 'x-capability': 'cast.upload',
+    'requestBody': {'required': True, 'content': {'application/json': {'schema': {'type': 'object', 'additionalProperties': False, 'required': ['candidate_ids'],
+        'properties': {'candidate_ids': {'type': 'array', 'minItems': 1, 'maxItems': 200, 'items': ID}}}}}},
+    'responses': {'200': ok({'type': 'array', 'items': {'type': 'object', 'additionalProperties': False, 'required': ['candidate_id', 'photo_id', 'asset_id', 'thumb_asset_id'],
+        'properties': {'candidate_id': ID, 'photo_id': ID, 'asset_id': ID, 'thumb_asset_id': ID}}}), **COMMON}}})
+api['paths']['/cast-intake/photo-fingerprints'] = plain({'post': {
+    'operationId': 'set_cast_photo_fingerprints', 'summary': 'Store fingerprints for library photos that have none',
+    'description': 'c18 upload speed. Up to 500; a photo that already has a fingerprint is never changed.',
+    'x-mcp-exposed': False, 'x-capability': 'cast.upload',
+    'requestBody': {'required': True, 'content': {'application/json': {'schema': {'type': 'object', 'additionalProperties': False, 'required': ['items'],
+        'properties': {'items': {'type': 'array', 'minItems': 1, 'maxItems': 500, 'items': {'type': 'object', 'additionalProperties': False,
+            'required': ['asset_id', 'perceptual_hash'], 'properties': {'asset_id': ID, 'perceptual_hash': {'type': 'string', 'pattern': '^[a-f0-9]{16}$'}}}}}}}}},
+    'responses': {'200': ok({'type': 'object', 'additionalProperties': False, 'required': ['updated'], 'properties': {'updated': {'type': 'integer', 'minimum': 0}}}), **COMMON}}})
+api['paths']['/candidate-photo-uploads/{upload_id}/complete']['post']['summary'] = 'Check both stored JPEGs (Storage\'s records) and add the photo to the profile'
+
 write_source(path, yaml.safe_dump(api, sort_keys=False, allow_unicode=True, width=140))
 
 path = ROOT / 'contracts/mcp-tool-catalog.json'
@@ -269,7 +320,15 @@ if not any(row['operation_id'] == 'check_cast_files' for row in catalog['exclude
     catalog['excluded_operations'].append({'operation_id': 'check_cast_files',
         'reason': 'c18 Bring in cast: reached by Claude through the journey tool of the same name (phase 4), which calls the same shared check.'})
 JOURNEY = {'start_cast_intake': 'bring_in_cast', 'get_cast_intake_status': 'cast_intake_status', 'create_photo_upload': 'bring_in_cast',
-           'get_photo_upload': 'bring_in_cast', 'complete_photo_upload': 'bring_in_cast', 'cancel_photo_upload': 'bring_in_cast'}
+           'get_photo_upload': 'bring_in_cast', 'complete_photo_upload': 'bring_in_cast', 'cancel_photo_upload': 'bring_in_cast',
+           'create_photo_uploads': 'bring_in_cast', 'complete_photo_uploads': 'bring_in_cast', 'clean_cast_photo_leftovers': 'bring_in_cast'}
+# The library photo fingerprints are an automatic step of the browser's check (no one presses anything); Claude's check
+# runs the same shared lookup and treats those photos as new until the browser (or a later script step) has fingerprinted them.
+CHECK_STEP = ['get_cast_photo_fingerprint_targets', 'set_cast_photo_fingerprints']
+for operation in CHECK_STEP:
+    if not any(row['operation_id'] == operation for row in catalog['excluded_operations']):
+        catalog['excluded_operations'].append({'operation_id': operation,
+            'reason': 'c18 upload speed: an automatic step of the browser\'s folder check (thumbnail fingerprints made in the browser), not a user action; Claude\'s check_cast_files uses the stored result.'})
 for operation, tool in JOURNEY.items():
     if not any(row['operation_id'] == operation for row in catalog['excluded_operations']):
         catalog['excluded_operations'].append({'operation_id': operation,
@@ -291,6 +350,14 @@ for operation, tool in JOURNEY.items():
         'reason': f'c18: one shared central operation (packages/central/src/cast-intake.ts) used by the browser over HTTP and by Claude through the {tool} journey tool.',
         'introduced_m07': False,
         'sources': ['apps/web/lib/candidates-http.ts', 'packages/central/src/cast-intake.ts', 'packages/domain/src/cast-intake.ts'],
+    }
+for operation in CHECK_STEP:
+    parity['excluded_operations'][operation] = {
+        'implementation': 'browser_check_step',
+        'reason': 'c18 upload speed: an automatic step of the browser folder check (no user action): the library photos of people already in the library get '
+                  'thumbnail fingerprints once, so their photos are not sent again. Claude\'s check_cast_files uses the same stored fingerprints.',
+        'introduced_m07': False,
+        'sources': ['apps/web/lib/cast-intake/library-fingerprints.ts', 'apps/web/lib/candidates-http.ts', 'packages/central/src/cast-intake.ts'],
     }
 write_source(path, json.dumps(parity, indent=2, ensure_ascii=False) + '\n')
 print('c18 contracts updated')

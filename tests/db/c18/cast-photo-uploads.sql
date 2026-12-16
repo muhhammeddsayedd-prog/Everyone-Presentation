@@ -1,6 +1,6 @@
 -- c18 Bring in cast: people upload profile photos (original + thumbnail) to a profile through a reservation; the
 -- photos bucket accepts exactly the reserved objects; completion appends the photo and indexes its perceptual hash;
--- an intake batch reports its uploads. Disposable replica only (development/c18/fresh-replica.sh). Synthetic data only;
+-- an intake batch reports its uploads. Needs storage.objects.metadata (development/c18/fresh-replica.sh adds it to the stub). Disposable replica only (development/c18/fresh-replica.sh). Synthetic data only;
 -- rolled back; the last line is one JSON result.
 \set ON_ERROR_STOP on
 begin;
@@ -80,6 +80,9 @@ do $$declare r jsonb;again jsonb;up uuid;orig_key text;thumb_key text;e text;don
  perform pg_temp.ok('storage_other_key_refused',not (pg_temp.as_user(pg_temp.u('aa'),format('select to_jsonb(eps.candidate_photo_insert_allowed(%L,%L))','eps-candidate-photos','intake/'||gen_random_uuid()||'.jpg'),hdr))::boolean);
  perform pg_temp.ok('storage_other_bucket_refused',not (pg_temp.as_user(pg_temp.u('aa'),format('select to_jsonb(eps.candidate_photo_insert_allowed(%L,%L))','eps-candidate-assets',orig_key),hdr))::boolean);
 
+ -- c18 upload speed: completion reads Storage's own table, so both objects are recorded as uploaded first.
+ insert into storage.objects(bucket_id,name,metadata) values('eps-candidate-photos',orig_key,'{"size":200000,"mimetype":"image/jpeg","eTag":"\"0123456789abcdef0123456789abcdef\""}'),
+  ('eps-candidate-photos',thumb_key,'{"size":20000,"mimetype":"image/jpeg"}');
  -- Completion: the stored bytes must be the reserved ones.
  e:=pg_temp.fails(pg_temp.u('aa'),format('select public.eps_complete_candidate_photo_upload(%L,%L::jsonb,%L)',up,
    jsonb_build_object('sha256',repeat('9',64),'thumb_sha256',repeat('f',63)||'a','size_bytes',200000,'thumb_size_bytes',20000),'c-bad'));
