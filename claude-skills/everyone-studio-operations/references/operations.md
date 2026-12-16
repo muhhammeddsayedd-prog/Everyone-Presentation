@@ -1,6 +1,6 @@
 # Studio operations (every atomic operation)
 
-Generated from `contracts/mcp-tool-catalog.json` and `contracts/openapi.yaml` by `tools/build_claude_skills_reference.py`. 170 operations. Do not edit by hand.
+Generated from `contracts/mcp-tool-catalog.json` and `contracts/openapi.yaml` by `tools/build_claude_skills_reference.py`. 172 operations. Do not edit by hand.
 
 How to read a row:
 
@@ -56,6 +56,8 @@ How to read a row:
 | `get_specs` | read_operation | workspaces.read | — | `workspace_id` | Read source and initial extracted specs |
 | `get_workspace` | read_operation | workspaces.read | — | `workspace_id` | Read working casting workspace |
 | `get_workspace_review` | read_operation | workspaces.read | — | `workspace_id`, `series_id` | Get missing facts, Pending slots, text overflow and generation readiness |
+| `get_workspace_role_counts` | read_operation | workspaces.read | — | `workspace_id` | Per active role, in casting order, its slot and people counts from one grouped read: headcount, open questions from the brief, active, open and hidden slots, people per lane (pool = every active assignment, picked = the Shortlist, final = Final) and Final Mai… |
+| `get_workspace_slide_roster` | read_operation | workspaces.read | — | `workspace_id` | Every slide with the people on it, from one read: each active slide (slot) in casting order with its role, label and hidden flag, and its people in slide order: assignment_id, candidate_id, workspace_candidate_id, name (cast.read only; names_readable says whi… |
 | `get_workspace_summary` | read_operation | workspaces.read | — | `workspace_id` | Read one consistent current workspace snapshot. |
 | `list_assignments` | read_operation | workspaces.read | — | `workspace_id` | List active assignments for one lane. |
 | `list_audience_presets` | read_operation | workspaces.read | — | — | List saved audience presets |

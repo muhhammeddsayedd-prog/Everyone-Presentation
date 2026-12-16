@@ -40,7 +40,7 @@ set_picture { workspace_id, body: { pictures: [
 - Each person is answered on their own row in `results` (`status`, `summary`, `job_id`). The overall `status` is `pinned` (all set), `pending` (some still wait for a frame) or `partial` (some were not set).
 - After `pending`, `wait_for_job` the `job_id`, then send the **same `pictures` with the same key**. The people already done replay; only the rest are worked on.
 - Report every row that is not `pinned` by name and reason.
-- Every person must already be in the presentation. To check pictures afterwards, use `project_status` (`cast[].picture_chosen`) or `contact_sheet { workspace_id, lane }`.
+- Every person must already be in the presentation. To check pictures afterwards, use `project_status { project_id, view: "slides" }` (`people[].picture_chosen`, `picture_state`, `framed`) or `contact_sheet { workspace_id, lane }`.
 
 **If someone has no usable picture, say so.** Never use another person's picture, a generated image, or a placeholder unless the person explicitly accepts one. "Pull frames for everyone" means: for each person, look at their contact sheet, pick a frame, and list the people with no usable frame.
 
@@ -90,9 +90,10 @@ Role and slot notes are set with `adjust_roles` `update` (`presentation_note`), 
 
 ## Readiness check ("is it ready to send?")
 
-1. Use `project_status`:
-   - open slots (`counts.open_slots`, and `slots[].open`);
-   - Final slots with no Main (`main_assignment_ids: []`);
+1. Use `project_status { project_id, view: "slides" }`: every slide in order with its people, their lane, Main/Backup and picture state, in one read. Use `view: "counts"` for the open slots per role. Check:
+   - open slots (`counts.open_slots`, and slides with `people: []`);
+   - Final slots with no Main (no person with `lane: "final"` and `position: "main"`);
+   - people without a chosen picture (`picture_chosen: false`);
    - unreviewed people (`counts.unreviewed_people`);
    - roles with open questions.
 2. Use `contact_sheet { workspace_id, lane }` to see who has no picture (grey tiles).

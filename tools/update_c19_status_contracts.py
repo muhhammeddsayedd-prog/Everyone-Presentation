@@ -119,13 +119,14 @@ if '\n  /workspaces/{workspace_id}/role-counts:\n' not in text:
     added = ''
     for path, operation_id, title, schema, description in [
         ('role-counts', 'get_workspace_role_counts', 'Read per-role slot and people counts', 'WorkspaceRoleCounts',
-         'c19 (m82). Per active role, in casting order: headcount, open questions from the brief, active, open and hidden slots, people per lane '
-         '(pool = every active assignment, picked = the Shortlist, final = Final) and Final Mains, from one grouped read. Same access as '
-         'get_workspace_summary (workspaces.read and current project access). No mutation or provider call.'),
+         'Per active role, in casting order, its slot and people counts from one grouped read: headcount, open questions from the brief, active, '
+         'open and hidden slots, people per lane (pool = every active assignment, picked = the Shortlist, final = Final) and Final Mains. Same '
+         'access as get_workspace_summary (workspaces.read and current project access). No mutation or provider call. c19 (m82).'),
         ('slide-roster', 'get_workspace_slide_roster', 'Read every slide with the people on it', 'WorkspaceSlideRoster',
-         'c19 (m82). Every active slide (slot) in casting order with its role, label and hidden flag, and the people on it in slide order: '
-         'assignment_id, candidate_id, workspace_candidate_id, name (cast.read only; names_readable says which), lane, position (Final only), '
-         'picture_chosen, picture_state, portrait_source and framed, from one read. Same access as get_workspace_summary. No mutation or provider call.'),
+         'Every slide with the people on it, from one read: each active slide (slot) in casting order with its role, label and hidden flag, and '
+         'its people in slide order: assignment_id, candidate_id, workspace_candidate_id, name (cast.read only; names_readable says which), lane, '
+         'position (Final only), picture_chosen, picture_state, portrait_source and framed. Same access as get_workspace_summary. No mutation or '
+         'provider call. c19 (m82).'),
     ]:
         block = summary_block.replace('/workspaces/{workspace_id}/summary:', f'/workspaces/{{workspace_id}}/{path}:')
         block = block.replace('operationId: get_workspace_summary', f'operationId: {operation_id}')

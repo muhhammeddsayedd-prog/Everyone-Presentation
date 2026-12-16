@@ -22,13 +22,20 @@ Conventions:
 
 ### find_project `{ q?, limit? (1–25, default 10), archived?, label? }`
 Finds projects by name or client, newest first.
-- **Returns:** `projects[{project_id, name, client, workspace_id, started, can_edit}]`.
+- **Returns:** `projects[{project_id, name, client, workspace_id, started, can_edit, studio_url}]`. `studio_url` is the project's link in the Studio: give it to the person when they should look there.
 - `started: false` means there is no presentation yet. `can_edit: false` means you can only read.
 - There is no paging beyond 25, so narrow `q` if the project isn't there.
 - `archived: true` lists archived projects instead; `label: "test"` lists only test runs.
 
-### project_status `{ project_id, roster? (ids | names | none, default ids) }`
+### project_status `{ project_id, view? (counts | slides | full), roster? (ids | names | none, default ids) }`
 Where a project stands, in one read. Use it first.
+
+Every view has `view` (which answer this is) and `studio_url` (the presentation's link in the Studio, in the lane it was last left on; null if the server doesn't know its address). The default is `full` up to 60 people in the project and `counts` above; the counts summary then says how to ask for more.
+- `view: "counts"`: a few reads at any size. `roles[{id, name, headcount, open_questions, slots, open_slots, hidden_slots, people{pool, picked, final}, mains}]`, plus `counts`, `lanes[{lane, people}]`, `active_jobs` and `jobs` (queued and running only). No slot ids, links, feedback or failed jobs. Use it for "where are we?" on a big project.
+- `view: "slides"`: one read of every slide in order, for a final check. `slides[{slide, role_id, role, slot_id, label, hidden, people[{candidate_id, name, lane, position, picture_chosen, picture_state, portrait_source, framed, assignment_id, workspace_candidate_id}]}]` and `roles[{id, name, slot_ids}]`. `name` is null when you cannot read the cast library. `picture_state` is `pinned` (chosen), `unset` (the default picture) or `intentionally_empty`; `framed` means the picture has a saved framing.
+- `view: "full"`: everything below. On a big project it is slow (one read per role and per page of people); ask for it only when you need links, feedback or failed jobs.
+
+The full view:
 - `project` and `workspace` (`id`, `active_lane`, `row_version`, `draft_revision`).
 - `roles[{id, name, headcount, open_questions, slots[{slot_id, label, people, main_assignment_ids, open, cast}]}]`. `slots` is null if they couldn't be read. `main_assignment_ids` is a list: a Final slot can have several Mains, and `[]` means none.
 - `cast[{assignment_id, candidate_id, workspace_candidate_id, lane, position, picture_chosen}]`: who is on the slot. `lane` is `pool`, `picked` or `final`; `position` is set only in Final.
@@ -84,7 +91,7 @@ Client feedback from live links:
 The only way to follow long work. It waits, then returns `job{status, stage, progress}` and an `outcome`. Statuses:
 - **still running:** call it again;
 - **`succeeded`:**
-  - for a brief: `outcome.workspace_id`, `outcome.open_questions` and `outcome.roles[{role_id, name, headcount, slot_ids, open_questions, cast_filters_set}]`. `next_actions` suggests `find_people` with `role_ids`, so you can cast without calling `project_status` first;
+  - for a brief: `outcome.workspace_id`, `outcome.open_questions` and `outcome.roles[{role_id, name, headcount, slot_ids, open_questions, cast_filters_set}]`, and `studio_url` (the presentation's link in the Studio). `next_actions` suggests `find_people` with `role_ids`, so you can cast without calling `project_status` first;
   - for a tape: `outcome.candidate_id`;
   - for a render: `outcome.version_id`, with `check_export` next;
 - **`failed`:** with a retryable error, `next_actions` suggests `run_operation retry_job`. Tell the person before retrying;
