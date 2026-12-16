@@ -71,6 +71,10 @@ export const REQUIRED_MIGRATIONS = [
   '20261217130000',
   // c18 fix: an unknown ticket reading its targets is RESOURCE_NOT_FOUND (was an empty row).
   '20261217140000',
+  // c19: m87 worker queue: recovery examines only running jobs and rejected dispatches (bounded, finishes in ms);
+  // apply_frames/apply_candidate claimed ahead of bulk extraction; frames-zero backfill out of the interactive lane.
+  // Database-only: the worker in production calls the same functions with the same result shapes.
+  '20261217150000',
   // c18: automatic intake — a new person is linked to the profiles they may also be (eps_cast_intake_link_maybe).
   '20261217160000',
   // c18: library intake — Bring in cast from the Cast Library page, no project (the library home workspace).
