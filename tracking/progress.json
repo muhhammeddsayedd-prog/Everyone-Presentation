@@ -16982,7 +16982,7 @@
     },
     "upload_speed": {
       "date": "2026-12-16",
-      "status": "implemented_unverified",
+      "status": "deployed_previews",
       "why": "BATCH 3 run: every photo completion failed (storage read rule needs asset ready; it is uploading at completion)",
       "migration": "20261217180000_c18_upload_speed (replica only; previous 20261217170000; sha256 9f9d480feb439aa590705b8962893eaea0bd4c18afef52dd94592004350ae653)",
       "changes": [
@@ -17006,7 +17006,18 @@
         "real Storage leftover delete + storage policies (preview test)",
         "Claude script sends no md5 (size-only check)"
       ],
-      "next": "Owner yes: apply 20261217180000 live (owner tool step c18_upload_speed), redeploy slides+staging previews from c18/intake-release, push"
+      "next": "Signed-in check on slides: drop CAST - BATCH 3 again to attach the missing photos; production needs owner yes",
+      "live_history": 145,
+      "deploys": {
+        "slides": "pilot-2iyvkg2o8",
+        "staging": "pilot-86mw6zkpm"
+      },
+      "rollbacks": {
+        "slides": "pilot-j0uuk9rb1",
+        "staging": "pilot-13i0tvzl6"
+      },
+      "pushed": "6cc63066",
+      "merged": "c20/previews"
     }
   }
 }
