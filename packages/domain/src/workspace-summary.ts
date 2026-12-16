@@ -69,3 +69,75 @@ export function parseWorkspaceSummary(value: unknown, expectedWorkspaceId?: stri
     unreviewed_candidate_count: unreviewed, open_slot_count: integer(row.open_slot_count),
     assignment_count: { shortlist, selection, final }, latest_ready_versions: latest, review_issue_count: null };
 }
+
+/** c19 (m82): per active role, in casting order, its slots and people per lane, from one grouped read. */
+export interface WorkspaceRoleCount {
+  role_id: string; name: string; headcount: number | null; open_questions: number;
+  slots: number; open_slots: number; hidden_slots: number;
+  /** Assignments per lane: pool = everyone cast (the Selection lane), picked = the Shortlist, final = Final. */
+  people: { pool: number; picked: number; final: number };
+  mains: number;
+}
+export interface WorkspaceRoleCounts { workspace_id: string; roles: WorkspaceRoleCount[] }
+export type SlideRosterLane = 'pool' | 'picked' | 'final';
+export interface SlideRosterPerson {
+  assignment_id: string; candidate_id: string; workspace_candidate_id: string;
+  /** Null without cast.read (names_readable false) or when the profile has no name. */
+  name: string | null; lane: SlideRosterLane; position: 'main' | 'backup' | 'option' | null;
+  picture_chosen: boolean; picture_state: 'unset' | 'pinned' | 'intentionally_empty'; portrait_source: 'frame' | 'photo' | null; framed: boolean;
+}
+export interface SlideRosterSlide { role_id: string; role: string; slot_id: string; label: string; hidden: boolean; people: SlideRosterPerson[] }
+/** c19 (m82): every active slide (slot) in casting order with the people on it, from one read. */
+export interface WorkspaceSlideRoster { workspace_id: string; names_readable: boolean; slides: SlideRosterSlide[] }
+export interface WorkspaceStatusOperations {
+  getWorkspaceRoleCounts(actor: Actor, workspaceId: string): Promise<WorkspaceRoleCounts>;
+  getWorkspaceSlideRoster(actor: Actor, workspaceId: string): Promise<WorkspaceSlideRoster>;
+}
+function statusInvalid(): never { throw new DomainError('CENTRAL_RESPONSE_INVALID', 'The project status read did not match its scoped contract.', 503); }
+function statusObject(value: unknown, keys: string[]): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) statusInvalid();
+  const row = value as Record<string, unknown>;
+  if (Object.keys(row).length !== keys.length || keys.some(key => !Object.hasOwn(row, key))) statusInvalid();
+  return row;
+}
+const count = (value: unknown) => { if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) statusInvalid(); return value; };
+const statusId = (value: unknown) => { if (typeof value !== 'string' || !uuid.test(value)) statusInvalid(); return value; };
+const text = (value: unknown) => { if (typeof value !== 'string' || value.length > 2000) statusInvalid(); return value; };
+const flag = (value: unknown) => { if (typeof value !== 'boolean') statusInvalid(); return value; };
+const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T => { if (!allowed.includes(value as T)) statusInvalid(); return value as T; };
+/** The database/SDK boundary of eps_workspace_role_counts. */
+export function parseWorkspaceRoleCounts(value: unknown, expectedWorkspaceId?: string): WorkspaceRoleCounts {
+  const body = statusObject(value, ['workspace_id', 'roles']);
+  const workspaceId = statusId(body.workspace_id);
+  if (expectedWorkspaceId !== undefined && workspaceId !== expectedWorkspaceId || !Array.isArray(body.roles)) statusInvalid();
+  return { workspace_id: workspaceId, roles: body.roles.map(item => {
+    const row = statusObject(item, ['role_id', 'name', 'headcount', 'open_questions', 'slots', 'open_slots', 'hidden_slots', 'people', 'mains']);
+    const people = statusObject(row.people, ['pool', 'picked', 'final']);
+    const parsed = { role_id: statusId(row.role_id), name: text(row.name), headcount: row.headcount === null ? null : count(row.headcount), open_questions: count(row.open_questions),
+      slots: count(row.slots), open_slots: count(row.open_slots), hidden_slots: count(row.hidden_slots),
+      people: { pool: count(people.pool), picked: count(people.picked), final: count(people.final) }, mains: count(row.mains) };
+    if (parsed.open_slots > parsed.slots || parsed.hidden_slots > parsed.slots || parsed.people.picked > parsed.people.pool || parsed.people.final > parsed.people.picked || parsed.mains > parsed.people.final) statusInvalid();
+    return parsed;
+  }) };
+}
+/** The database/SDK boundary of eps_workspace_slide_roster. */
+export function parseWorkspaceSlideRoster(value: unknown, expectedWorkspaceId?: string): WorkspaceSlideRoster {
+  const body = statusObject(value, ['workspace_id', 'names_readable', 'slides']);
+  const workspaceId = statusId(body.workspace_id); const namesReadable = flag(body.names_readable);
+  if (expectedWorkspaceId !== undefined && workspaceId !== expectedWorkspaceId || !Array.isArray(body.slides)) statusInvalid();
+  return { workspace_id: workspaceId, names_readable: namesReadable, slides: body.slides.map(item => {
+    const slide = statusObject(item, ['role_id', 'role', 'slot_id', 'label', 'hidden', 'people']);
+    if (!Array.isArray(slide.people)) statusInvalid();
+    return { role_id: statusId(slide.role_id), role: text(slide.role), slot_id: statusId(slide.slot_id), label: text(slide.label), hidden: flag(slide.hidden),
+      people: slide.people.map(entry => {
+        const person = statusObject(entry, ['assignment_id', 'candidate_id', 'workspace_candidate_id', 'name', 'lane', 'position', 'picture_chosen', 'picture_state', 'portrait_source', 'framed']);
+        const lane = oneOf(person.lane, ['pool', 'picked', 'final'] as const);
+        const position = person.position === null ? null : oneOf(person.position, ['main', 'backup', 'option'] as const);
+        if ((lane === 'final') !== (position !== null) || person.name !== null && !namesReadable) statusInvalid();
+        return { assignment_id: statusId(person.assignment_id), candidate_id: statusId(person.candidate_id), workspace_candidate_id: statusId(person.workspace_candidate_id),
+          name: person.name === null ? null : text(person.name), lane, position, picture_chosen: flag(person.picture_chosen),
+          picture_state: oneOf(person.picture_state, ['unset', 'pinned', 'intentionally_empty'] as const),
+          portrait_source: person.portrait_source === null ? null : oneOf(person.portrait_source, ['frame', 'photo'] as const), framed: flag(person.framed) };
+      }) };
+  }) };
+}

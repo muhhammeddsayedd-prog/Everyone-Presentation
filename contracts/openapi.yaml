@@ -11096,6 +11096,186 @@ paths:
         no assignment, including provisional slots. Global library archival retains project participation. Unreviewed uses the Reviewed facts/source
         fingerprint and is null without cast.read. Ready entries retain every audience series, sorted by series_id; invalid pointers or more than
         1000 Ready series fail explicitly. review_issue_count is always null. No mutation or provider call.
+  /workspaces/{workspace_id}/role-counts:
+    get:
+      operationId: get_workspace_role_counts
+      summary: Read per-role slot and people counts
+      tags:
+      - workspaces
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/WorkspaceRoleCounts'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.read
+      x-mcp-exposed: true
+      x-shared-service-operation: get_workspace_role_counts
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+      description: 'c19 (m82). Per active role, in casting order: headcount, open questions from the brief, active, open and hidden slots, people per
+        lane (pool = every active assignment, picked = the Shortlist, final = Final) and Final Mains, from one grouped read. Same access as get_workspace_summary
+        (workspaces.read and current project access). No mutation or provider call.'
+  /workspaces/{workspace_id}/slide-roster:
+    get:
+      operationId: get_workspace_slide_roster
+      summary: Read every slide with the people on it
+      tags:
+      - workspaces
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/WorkspaceSlideRoster'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: workspaces.read
+      x-mcp-exposed: true
+      x-shared-service-operation: get_workspace_slide_roster
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+      description: 'c19 (m82). Every active slide (slot) in casting order with its role, label and hidden flag, and the people on it in slide order:
+        assignment_id, candidate_id, workspace_candidate_id, name (cast.read only; names_readable says which), lane, position (Final only), picture_chosen,
+        picture_state, portrait_source and framed, from one read. Same access as get_workspace_summary. No mutation or provider call.'
   /versions/{version_id}/feedback/summary:
     get:
       operationId: get_feedback_summary
@@ -17985,9 +18165,9 @@ paths:
           - test
           description: A Studio project label. test marks a trial or rehearsal project.
         description: Only projects with this label (test).
-      description: 'Find projects by name or client. Archived projects (archived on the Projects page or with archive_project) are left out unless
-        archived: true; label: test lists only projects labelled test. Use first when the person names a project; then call project_status with
-        its project_id. Each project says whether it is archived and its labels.'
+      description: 'Find projects by name or client. Archived projects (archived on the Projects page or with archive_project) are left out unless archived:
+        true; label: test lists only projects labelled test. Use first when the person names a project; then call project_status with its project_id.
+        Each project says whether it is archived and its labels. Each project has studio_url, its link in the Studio.'
   /projects/{project_id}/status:
     get:
       operationId: project_status
@@ -18085,11 +18265,25 @@ paths:
           default: ids
         description: 'Who is on each slide (slots[].cast: assignment_id, candidate_id, lane, position, picture_chosen). ids costs nothing extra;
           names adds each person''s name (one read per person, up to 60); none leaves it out.'
-      description: 'Where a project stands in one read: roles with their slots (slot_id, label, open, Mains) and open questions from the brief,
-        people per lane (Selection ⊇ Shortlist ⊇ Final; counts keyed pool, picked, final), live client links with feedback counts, and running
-        jobs, plus suggested next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable
-        false means you may not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled,
-        waiting for input) and failed jobs of the last 24 hours are grouped by kind and reason.'
+      - name: view
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - counts
+          - slides
+          - full
+        description: 'counts: roles with slot and people counts per lane (a few reads at any size); slides: every slide in order with its people (candidate_id,
+          name, lane, position, picture state) from one read, for a final check; full: everything (slot ids per role, client links and feedback, failed
+          jobs). Default: full up to 60 people in the project, counts above.'
+      description: 'Where a project stands in one read: roles with their slots (slot_id, label, open, Mains) and open questions from the brief, people
+        per lane (Selection ⊇ Shortlist ⊇ Final; counts keyed pool, picked, final), live client links with feedback counts, and running jobs, plus suggested
+        next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable false means
+        you may not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled, waiting for
+        input) and failed jobs of the last 24 hours are grouped by kind and reason. view: counts (default above 60 people) answers roles with slot and
+        people counts; view: slides lists every slide with its people in order (name, lane, picture) in one read; view: full is the complete answer.
+        Every view has studio_url, the project''s link in the Studio.'
   /workspaces/{workspace_id}/people:
     get:
       operationId: find_people
@@ -18806,7 +19000,8 @@ paths:
           maximum: 120
           default: 90
       description: 'The way to follow long-running work (reading a brief, processing a tape, extracting frames, rendering): waits up to wait_seconds,
-        then says what happened and what to do next. Call again while it is still running.'
+        then says what happened and what to do next. Call again while it is still running. A finished brief reading also answers studio_url, the presentation''s
+        link in the Studio.'
   /presentations:
     post:
       operationId: start_presentation
@@ -18894,9 +19089,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/StartPresentationInput'
-      description: 'Start a presentation: creates the project (or continues project_id) and its workspace, and with brief_text reads the brief
-        into roles. Paste the brief''s text (read the attached file first). Then wait_for_job, then project_status. For a project that already
-        has roles, change them with adjust_roles; send brief_text again only for a new breakdown.'
+      description: 'Start a presentation: creates the project (or continues project_id) and its workspace, and with brief_text reads the brief into
+        roles. Paste the brief''s text (read the attached file first). Then wait_for_job, then project_status. For a project that already has roles,
+        change them with adjust_roles; send brief_text again only for a new breakdown. Answers studio_url, the new presentation''s link in the Studio:
+        give it to the person.'
   /workspaces/{workspace_id}/role-changes:
     post:
       operationId: adjust_roles
@@ -26332,6 +26528,202 @@ components:
         english_sha256:
         - english_text
         - english_status
+    WorkspaceRoleCounts:
+      type: object
+      additionalProperties: false
+      required:
+      - workspace_id
+      - roles
+      description: 'c19 (m82): per active role, in casting order, its slots and people per lane, from one grouped read.'
+      properties:
+        workspace_id:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+        roles:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - role_id
+            - name
+            - headcount
+            - open_questions
+            - slots
+            - open_slots
+            - hidden_slots
+            - people
+            - mains
+            properties:
+              role_id:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+              name:
+                type: string
+              headcount:
+                anyOf:
+                - type: integer
+                  minimum: 0
+                  maximum: 9007199254740991
+                - type: 'null'
+              open_questions:
+                type: integer
+                minimum: 0
+                maximum: 9007199254740991
+                description: Questions from the brief not yet resolved.
+              slots:
+                type: integer
+                minimum: 0
+                maximum: 9007199254740991
+                description: Active slots (slides).
+              open_slots:
+                type: integer
+                minimum: 0
+                maximum: 9007199254740991
+                description: Active slots with nobody on them.
+              hidden_slots:
+                type: integer
+                minimum: 0
+                maximum: 9007199254740991
+                description: Active slots hidden from the presentation.
+              people:
+                type: object
+                additionalProperties: false
+                required:
+                - pool
+                - picked
+                - final
+                description: 'Casting choices per lane: pool = everyone cast (the Selection lane), picked = the Shortlist, final = Final.'
+                properties:
+                  pool:
+                    type: integer
+                    minimum: 0
+                    maximum: 9007199254740991
+                  picked:
+                    type: integer
+                    minimum: 0
+                    maximum: 9007199254740991
+                  final:
+                    type: integer
+                    minimum: 0
+                    maximum: 9007199254740991
+              mains:
+                type: integer
+                minimum: 0
+                maximum: 9007199254740991
+                description: Mains in Final.
+    WorkspaceSlideRoster:
+      type: object
+      additionalProperties: false
+      required:
+      - workspace_id
+      - names_readable
+      - slides
+      description: 'c19 (m82): every active slide (slot) in casting order with the people on it in slide order, from one read.'
+      properties:
+        workspace_id:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+        names_readable:
+          type: boolean
+          description: 'False without cast.read: every name is null.'
+        slides:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - role_id
+            - role
+            - slot_id
+            - label
+            - hidden
+            - people
+            properties:
+              role_id:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+              role:
+                type: string
+              slot_id:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+              label:
+                type: string
+              hidden:
+                type: boolean
+              people:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                  - assignment_id
+                  - candidate_id
+                  - workspace_candidate_id
+                  - name
+                  - lane
+                  - position
+                  - picture_chosen
+                  - picture_state
+                  - portrait_source
+                  - framed
+                  properties:
+                    assignment_id:
+                      type: string
+                      format: uuid
+                      pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+                    candidate_id:
+                      type: string
+                      format: uuid
+                      pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+                    workspace_candidate_id:
+                      type: string
+                      format: uuid
+                      pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+                    name:
+                      anyOf:
+                      - type: string
+                      - type: 'null'
+                    lane:
+                      type: string
+                      enum:
+                      - pool
+                      - picked
+                      - final
+                    position:
+                      anyOf:
+                      - type: string
+                        enum:
+                        - main
+                        - backup
+                        - option
+                      - type: 'null'
+                      description: Set in Final only.
+                    picture_chosen:
+                      type: boolean
+                      description: A picture was chosen for this project (pinned).
+                    picture_state:
+                      type: string
+                      enum:
+                      - unset
+                      - pinned
+                      - intentionally_empty
+                    portrait_source:
+                      anyOf:
+                      - type: string
+                        enum:
+                        - frame
+                        - photo
+                      - type: 'null'
+                    framed:
+                      type: boolean
+                      description: The picture has a saved framing (crop).
     WorkspaceSummary:
       type: object
       additionalProperties: false
@@ -32501,6 +32893,8 @@ components:
           type: array
           items:
             type: object
+          description: 'full: roles with slots (slot_id, label, people, open, Mains, cast); counts: roles with slots, open_slots, hidden_slots, people
+            per lane and mains; slides: roles with their slot_ids.'
         counts:
           anyOf:
           - type: object
@@ -32515,18 +32909,37 @@ components:
             type: object
         jobs:
           type: object
-          description: 'Work in progress by state: queued, retrying (queued again after an error; note says "retrying after <reason>"), running,
-            stalled (running with no word from the worker for 5 minutes) and waiting_for_input. Each job has job_id, kind, state, stage, progress,
-            note.'
+          description: 'Work in progress by state: queued, retrying (queued again after an error; note says "retrying after <reason>"), running, stalled
+            (running with no word from the worker for 5 minutes) and waiting_for_input. Each job has job_id, kind, state, stage, progress, note.'
         failed_last_24h:
           type: object
-          description: 'Jobs that failed in the last 24 hours: total, by_kind (count and reasons with counts) and latest (up to 5, with reason,
-            message and can_retry). complete is false when more than 500 failed jobs exist.'
+          description: 'Jobs that failed in the last 24 hours: total, by_kind (count and reasons with counts) and latest (up to 5, with reason, message
+            and can_retry). complete is false when more than 500 failed jobs exist.'
         recent_exports:
           type: array
           items:
             type: object
           description: Recent export attempts of the presentation (empty without a presentation).
+        view:
+          type: string
+          enum:
+          - counts
+          - slides
+          - full
+          description: Which answer this is (see the view input).
+        studio_url:
+          anyOf:
+          - type: string
+            format: uri
+          - type: 'null'
+          description: 'c19: the project''s absolute link in the Studio (the presentation, in the lane it was last left on, when there is one). Give
+            it to the person when they should look or act there. Null when the server does not know its own address.'
+        slides:
+          type: array
+          items:
+            type: object
+          description: 'view slides: every slide in casting order: slide number, role_id, role, slot_id, label, hidden, and people (candidate_id,
+            name, lane, position, picture_chosen, picture_state, portrait_source, framed, assignment_id, workspace_candidate_id).'
       required:
       - summary
       - next_actions
@@ -32731,6 +33144,13 @@ components:
           anyOf:
           - type: object
           - type: 'null'
+        studio_url:
+          anyOf:
+          - type: string
+            format: uri
+          - type: 'null'
+          description: 'c19: the project''s absolute link in the Studio (the presentation, in the lane it was last left on, when there is one). Give
+            it to the person when they should look or act there. Null when the server does not know its own address.'
       required:
       - summary
       - next_actions
