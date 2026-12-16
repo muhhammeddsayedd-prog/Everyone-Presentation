@@ -22515,6 +22515,87 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /me/claude-connection:
+    get:
+      operationId: get_my_claude_connection
+      summary: Read whether the user's Claude is connected
+      tags:
+      - profile
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ClaudeConnection'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read
+      x-mcp-exposed: true
+      x-shared-service-operation: get_my_claude_connection
+      security:
+      - InternalBearer: []
+      description: Whether the acting user's Claude connector has been calling the Studio (connected, and how many sessions). Own records only.
+        The welcome guide and the account menu use it to show the Connect Claude steps.
 components:
   securitySchemes:
     InternalBearer:
@@ -35853,4 +35934,23 @@ components:
           items:
             $ref: '#/components/schemas/NameAlias'
           description: Every spelling of this profile, oldest first.
+    ClaudeConnection:
+      type: object
+      additionalProperties: false
+      properties:
+        connected:
+          type: boolean
+          description: True when a Claude connector signed in as the user has called the Studio through an enabled connector client in the last
+            60 days, and its sign-in has not expired.
+        sessions:
+          type: integer
+          minimum: 0
+          maximum: 99
+          description: Claude connector sessions of this user seen calling the Studio in the last 60 days, capped at 99.
+      required:
+      - connected
+      - sessions
+      description: Whether the acting user's Claude is connected to the Studio. The Studio notes each Claude connector call (at most every 5 minutes);
+        this reads the user's own notes only. Guidance only, it never grants anything. Removing the connector in Claude can still read as connected
+        until its sign-in expires or 60 days pass without use.
 x-contract-status: implementation specification; verify with generated routes and contract tests

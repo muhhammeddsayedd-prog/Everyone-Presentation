@@ -23,8 +23,14 @@ type Context = State & {
   startTour(id: TourId): void;
   endTour(completed: boolean): void;
   welcomeOpen: boolean;
-  openWelcome(): void;
+  /** replay: Help → Welcome guide (every step); otherwise the steps welcome-plan.ts picks. */
+  welcomeReplay: boolean;
+  openWelcome(replay?: boolean): void;
   closeWelcome(): void;
+  /** The Connect Claude dialog (c18): the account menu, Help, the Home checklist and Profile open it. UI state only. */
+  claudeOpen: boolean;
+  openClaude(): void;
+  closeClaude(): void;
   /** The Claude Prompts side panel (cycle 13): open, and the category it was opened on (null = all). UI state only. */
   prompts: { open: boolean; category: string | null; context: PromptContext; minimized: boolean };
   openPrompts(category?: string | null, context?: PromptContext): void;
@@ -42,6 +48,8 @@ export function OnboardingProvider({ actorId, children }: { actorId: string | nu
   const state: State = stored.actor === actorId ? { status: stored.status, value: stored.value } : { status: 'loading', value: null };
   const [activeTour, setActiveTour] = useState<TourId | null>(null);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const [welcomeReplay, setWelcomeReplay] = useState(false);
+  const [claudeOpen, setClaudeOpen] = useState(false);
   const [prompts, setPrompts] = useState<Context['prompts']>({ open: false, category: null, context: {}, minimized: false });
   const current = useRef<Onboarding | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -85,32 +93,34 @@ export function OnboardingProvider({ actorId, children }: { actorId: string | nu
     const tour = tourRef.current; tourRef.current = null; setActiveTour(null);
     if (tour && completed) void update({ complete_tours: [tour] });
   }, [update]);
-  const openWelcome = useCallback(() => { setActiveTour(null); setWelcomeOpen(true); }, []);
+  const openWelcome = useCallback((replay = false) => { setActiveTour(null); setClaudeOpen(false); setWelcomeReplay(replay); setWelcomeOpen(true); }, []);
   const closeWelcome = useCallback(() => setWelcomeOpen(false), []);
+  const openClaude = useCallback(() => { setActiveTour(null); setClaudeOpen(true); }, []);
+  const closeClaude = useCallback(() => setClaudeOpen(false), []);
   const openPrompts = useCallback((category: string | null = null, context: PromptContext = {}) => setPrompts({ open: true, category, context, minimized: false }), []);
   const minimizePrompts = useCallback((minimized: boolean) => setPrompts(current => current.minimized === minimized ? current : { ...current, minimized }), []);
   const closePrompts = useCallback(() => setPrompts(current => ({ ...current, open: false, minimized: false })), []);
-  const value = useMemo<Context>(() => ({ status: state.status, value: state.value, update, activeTour, startTour, endTour, welcomeOpen, openWelcome, closeWelcome, prompts, openPrompts, closePrompts, minimizePrompts }),
-    [state.status, state.value, update, activeTour, startTour, endTour, welcomeOpen, openWelcome, closeWelcome, prompts, openPrompts, closePrompts, minimizePrompts]);
+  const value = useMemo<Context>(() => ({ status: state.status, value: state.value, update, activeTour, startTour, endTour, welcomeOpen, welcomeReplay, openWelcome, closeWelcome, claudeOpen, openClaude, closeClaude, prompts, openPrompts, closePrompts, minimizePrompts }),
+    [state.status, state.value, update, activeTour, startTour, endTour, welcomeOpen, welcomeReplay, openWelcome, closeWelcome, claudeOpen, openClaude, closeClaude, prompts, openPrompts, closePrompts, minimizePrompts]);
   return <OnboardingContext.Provider value={value}>{children}</OnboardingContext.Provider>;
 }
 
 const outside: Context = { status: 'unavailable', value: null, update: async () => undefined, activeTour: null, startTour: () => undefined, endTour: () => undefined,
-  welcomeOpen: false, openWelcome: () => undefined, closeWelcome: () => undefined,
+  welcomeOpen: false, welcomeReplay: false, openWelcome: () => undefined, closeWelcome: () => undefined, claudeOpen: false, openClaude: () => undefined, closeClaude: () => undefined,
   prompts: { open: false, category: null, context: {}, minimized: false }, openPrompts: () => undefined, closePrompts: () => undefined, minimizePrompts: () => undefined };
 /** Outside the provider (tests, guest pages) guidance is simply off. */
 export function useOnboarding(): Context { return useContext(OnboardingContext) ?? outside; }
 
 /** Starts a screen's tutorial on the user's first visit, once progress is known. */
 export function useFirstVisitTour(id: TourId, ready = true) {
-  const { status, value, activeTour, welcomeOpen, startTour } = useOnboarding();
+  const { status, value, activeTour, welcomeOpen, claudeOpen, startTour } = useOnboarding();
   const asked = useRef(false);
   useEffect(() => {
-    if (asked.current || !ready || status !== 'ready' || !value || activeTour || welcomeOpen) return;
+    if (asked.current || !ready || status !== 'ready' || !value || activeTour || welcomeOpen || claudeOpen) return;
     // A user who has not finished the welcome guide meets it on Home first; tutorials wait.
     if (!value.welcome_completed_at || value.tours?.[id]) return;
     asked.current = true;
     const timer = setTimeout(() => startTour(id), 700);
     return () => clearTimeout(timer);
-  }, [id, ready, status, value, activeTour, welcomeOpen, startTour]);
+  }, [id, ready, status, value, activeTour, welcomeOpen, claudeOpen, startTour]);
 }

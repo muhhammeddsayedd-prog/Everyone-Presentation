@@ -36,6 +36,7 @@ export * from './home.ts';
 export * from './onboarding.ts';
 export * from './user-profile.ts';
 export * from './user-preferences.ts';
+export * from './claude-connection.ts';
 export * from './project-teams.ts';
 export * from './prompt-memory.ts';
 export * from './copies-types.ts';

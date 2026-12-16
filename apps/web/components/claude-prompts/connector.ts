@@ -37,15 +37,8 @@ export const CONNECT_VIDEO: {
   chapters: [],
 };
 
-const STORAGE_KEY = 'eps.claude-connected';
-export type ClaudeMode = 'ready' | 'setup';
-
-export function rememberedMode(): ClaudeMode | null {
-  try { const value = window.localStorage.getItem(STORAGE_KEY); return value === 'ready' || value === 'setup' ? value : null; } catch { return null; }
-}
-export function rememberMode(mode: ClaudeMode): void {
-  try { window.localStorage.setItem(STORAGE_KEY, mode); } catch { /* private mode: the URL still keeps it */ }
-}
+// c18: whether Claude is connected is read from the Studio (components/claude/useClaudeConnection.ts, m81); the old
+// per-browser toggle (localStorage eps.claude-connected) is no longer read or written.
 
 /** Points at the ? in the top bar, where Claude prompts always live, for a moment. */
 export function pointAtHelp(): void {

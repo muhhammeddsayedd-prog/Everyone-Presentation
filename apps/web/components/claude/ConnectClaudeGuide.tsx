@@ -4,9 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../Icon';
 import { CopyButton } from '../ui/CopyButton';
 import { CONNECT_VIDEO, CONNECTOR_NAME, CONNECTOR_TEST_PROMPT, connectorClientId, connectorUrl, type ConnectStep } from '../claude-prompts/connector';
+import { ClaudeMark } from './ClaudeMark';
+import { useClaudeConnection } from './useClaudeConnection';
 
-/* "Claude is not connected yet": add the Studio as a custom connector in Claude once (individual account), with the
- * screen-recorded walkthrough when it is available. Steps follow docs/CLAUDE_CONNECTOR_SETUP.md. */
+/* Connect Claude to the Studio: add the Studio as a custom connector in Claude once (individual account), with the
+ * screen-recorded walkthrough when it is available. Steps follow docs/CLAUDE_CONNECTOR_SETUP.md.
+ * c18: the status at the top is read from the Studio (m81) and re-checked every few seconds while this is open, so it
+ * ticks itself when Claude connects. Used by the welcome guide (compact), the Connect Claude dialog and the project
+ * start page. */
 
 function Field({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return <div className="ps-connect-field">
@@ -19,7 +24,31 @@ function Field({ label, value, hint }: { label: string; value: string; hint?: st
 
 const chapters = CONNECT_VIDEO.available ? CONNECT_VIDEO.chapters : [];
 
-export function ConnectClaudeGuide({ onConnected, onPrompts }: { onConnected: () => void; onPrompts: () => void }) {
+/** The live line above the steps: connected, waiting, or "cannot check" (then the caller may offer a manual continue). */
+export function ClaudeConnectionStatus({ onContinue, continueLabel = 'Continue' }: { onContinue?: () => void; continueLabel?: string }) {
+  const { state, connected, check } = useClaudeConnection({ watch: true });
+  const [checking, setChecking] = useState(false);
+  const recheck = () => { setChecking(true); void check().finally(() => setChecking(false)); };
+  const tone = connected ? 'connected' : state.status === 'unknown' ? 'unknown' : 'waiting';
+  return <div className="claude-status" data-state={tone} role="status" aria-live="polite">
+    <span className="claude-status-mark" aria-hidden="true"><ClaudeMark size={22} />{connected && <span className="claude-status-tick"><Icon name="check" /></span>}</span>
+    <span className="claude-status-text">
+      {connected ? <><strong>Claude is connected</strong><span>Claude can work in the Studio as you, with your permissions and never more.</span></>
+        : state.status === 'unknown' ? <><strong>The Studio can't check your connection right now</strong><span>Follow the steps. When Claude lists your projects, you are connected.</span></>
+          : state.status === 'loading' ? <><strong>Checking your connection…</strong><span>One moment.</span></>
+            : <><strong>Not connected yet</strong><span>Follow the steps below. This turns green by itself once Claude reaches the Studio; if it stays grey, ask Claude to list your projects.</span></>}
+    </span>
+    <span className="claude-status-actions">
+      {!connected && state.status !== 'loading' && <button type="button" className="button button-small button-quiet" onClick={recheck} disabled={checking}>
+        <Icon name="refresh" className={checking ? 'spin' : undefined} />{checking ? 'Checking…' : 'Check again'}</button>}
+      {onContinue && (connected || state.status === 'unknown') && <button type="button" className="button button-small button-primary" onClick={onContinue}>{continueLabel}<Icon name="arrow" /></button>}
+    </span>
+  </div>;
+}
+
+export function ConnectClaudeGuide({ onConnected, onPrompts, compact = false, showStatus = true }: {
+  onConnected?: () => void; onPrompts?: () => void; compact?: boolean; showStatus?: boolean;
+}) {
   const video = useRef<HTMLVideoElement>(null);
   const [active, setActive] = useState<ConnectStep | null>(null);
   // Always the production endpoint the claude.ai client is bound to, whichever host shows this page.
@@ -60,16 +89,16 @@ export function ConnectClaudeGuide({ onConnected, onPrompts }: { onConnected: ()
       <div className="ps-connect-try"><code>{CONNECTOR_TEST_PROMPT}</code><CopyButton value={CONNECTOR_TEST_PROMPT} label="the test prompt" /></div>
     </> },
     { key: 'done', title: 'You are connected', body: <>
-      <p>Claude lists your projects? Then you are set. While you work with Claude, keep the <strong>Claude prompts</strong> panel open: ready prompts filled in for this project, one copy away.</p>
-      <div className="ps-connect-actions">
-        <button type="button" className="button button-primary" onClick={onConnected}>I'm connected, continue<Icon name="arrow" /></button>
-        <button type="button" className="button" onClick={onPrompts}><Icon name="sparkle" />Show me Claude prompts</button>
-      </div>
+      <p>Claude lists your projects? Then you are set. While you work with Claude, keep the <strong>Claude prompts</strong> panel open: ready prompts, one copy away.</p>
+      {onPrompts && <div className="ps-connect-actions">
+        <button type="button" className="button" onClick={onPrompts}><ClaudeMark size={16} />Show me Claude prompts</button>
+      </div>}
     </> },
   ];
 
-  return <div className="ps-connect" data-video={CONNECT_VIDEO.available ? 'on' : 'off'}>
-    {CONNECT_VIDEO.available && <figure className="ps-connect-video">
+  return <div className="ps-connect" data-video={CONNECT_VIDEO.available && !compact ? 'on' : 'off'} data-compact={compact || undefined}>
+    {showStatus && <ClaudeConnectionStatus onContinue={onConnected} />}
+    {CONNECT_VIDEO.available && !compact && <figure className="ps-connect-video">
       <video ref={video} controls preload="metadata" playsInline muted poster={CONNECT_VIDEO.poster} aria-label="Screen recording: connecting Claude to the Studio">
         <source src={CONNECT_VIDEO.src} type="video/mp4" />
         <track kind="captions" src={CONNECT_VIDEO.captions} srcLang="en" label="English" default />
@@ -82,7 +111,7 @@ export function ConnectClaudeGuide({ onConnected, onPrompts }: { onConnected: ()
         return <li key={step.key} className="ps-connect-step" data-active={active === step.key || undefined}>
           <span className="ps-connect-num" aria-hidden="true">{index + 1}</span>
           <div className="ps-connect-body">
-            <h3>{at !== undefined
+            <h3>{at !== undefined && !compact
               ? <button type="button" className="ps-connect-seek" onClick={() => seek(step.key)} aria-label={`${step.title}: play this part of the video`}>{step.title}<Icon name="play" /></button>
               : step.title}</h3>
             {step.body}
@@ -96,7 +125,7 @@ export function ConnectClaudeGuide({ onConnected, onPrompts }: { onConnected: ()
         <ul>
           <li>The Studio page says your account has no access: ask a Studio administrator to add you.</li>
           <li>Files attached in the chat do not reach the Studio (a Claude limit). Share a Google Drive or Dropbox link, or ask Claude for the Studio upload page and drop the file there.</li>
-          <li>To disconnect, open <strong>Settings → Connectors</strong> in Claude and choose <strong>Disconnect</strong>.</li>
+          <li>To disconnect, open <strong>Settings → Connectors</strong> in Claude and choose <strong>Disconnect</strong>. The Studio can still show connected after that, until Claude's sign-in ends or 60 days pass without use.</li>
         </ul>
       </details>
       <details>

@@ -1573,6 +1573,21 @@
           "http_source": "apps/web/lib/call-log-http.ts"
         }
       ]
+    },
+    {
+      "id": "claude-connection",
+      "label": "Whether the signed-in user's Claude is connected to the Studio",
+      "ui_sources": [
+        "apps/web/components/claude/useClaudeConnection.ts"
+      ],
+      "operations": [
+        {
+          "operation": "get_my_claude_connection",
+          "domain_symbol": "getClaudeConnection",
+          "domain_source": "packages/central/src/claude-connection.ts",
+          "http_source": "apps/web/lib/claude-connection-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {

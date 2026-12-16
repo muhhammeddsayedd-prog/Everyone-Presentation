@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "6e06fc9bd60de918c1fd3a73a9845bc9a9d5b1f0ad777e242edf0cbafbe18452",
+  "x-source-sha256": "52b457d822fa0332c98e736dc1ec59506db354ca6871282f90a3affd1e71abfc",
   "$defs": {
     "Id": {
       "type": "string",
@@ -20114,6 +20114,27 @@
           "description": "Every spelling of this profile, oldest first."
         }
       }
+    },
+    "ClaudeConnection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "connected": {
+          "type": "boolean",
+          "description": "True when a Claude connector signed in as the user has called the Studio through an enabled connector client in the last 60 days, and its sign-in has not expired."
+        },
+        "sessions": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99,
+          "description": "Claude connector sessions of this user seen calling the Studio in the last 60 days, capped at 99."
+        }
+      },
+      "required": [
+        "connected",
+        "sessions"
+      ],
+      "description": "Whether the acting user's Claude is connected to the Studio. The Studio notes each Claude connector call (at most every 5 minutes); this reads the user's own notes only. Guidance only, it never grants anything. Removing the connector in Claude can still read as connected until its sign-in expires or 60 days pass without use."
     }
   }
 }

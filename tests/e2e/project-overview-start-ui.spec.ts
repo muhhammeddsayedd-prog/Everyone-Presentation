@@ -11,7 +11,9 @@ const STORAGE = 'https://synthetic.supabase.co'; const UPLOAD = id(71), ASSET = 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const requirements = { age_range: null, gender_requirement: null, appearance_performance: null, languages: [], accents: [], skills: [], scene_references: [], shoot_dates: [], location: null, availability_requirements: null, other_instructions: null };
 
-async function fixture(page: Page, options: { jobEnds?: 'succeeded' | 'failed'; capabilities?: string[]; readRoles?: Record<string, unknown>[] } = {}) {
+async function fixture(page: Page, options: { jobEnds?: 'succeeded' | 'failed'; capabilities?: string[]; readRoles?: Record<string, unknown>[]; claude?: boolean } = {}) {
+  // The signed-in user's Claude connection (c18, m81); left out = the Studio cannot check (404).
+  let claude = options.claude;
   const projects: Record<string, Record<string, unknown>> = {
     [P1]: { id: P1, name: 'Synthetic Harbour Film', client_id: id(91), client_name: 'Synthetic Harbour Client', client_logo_asset_id: null, row_version: 3, client_row_version: 2, casting_workspace_id: W1, can_edit: true, presentation_type: 'casting' },
     [P2]: { id: P2, name: 'Synthetic Fresh Start', client_id: null, client_name: null, client_logo_asset_id: null, row_version: 1, client_row_version: null, casting_workspace_id: null, can_edit: true, presentation_type: 'casting' },
@@ -60,6 +62,7 @@ async function fixture(page: Page, options: { jobEnds?: 'succeeded' | 'failed'; 
       return ok({ status: 'ready', processing_job_id: null, asset: { id: ASSET, purpose: 'specs', filename: reservation!.filename, mime_type: reservation!.mime_type,
         size_bytes: reservation!.size_bytes, sha256: reservation!.sha256, status: 'ready', width: null, height: null, duration_ms: null, source_asset_id: null, source_timestamp_ms: null, created_at: stamp } });
     }
+    if (path === '/api/v1/me/claude-connection' && claude !== undefined) return ok({ connected: claude, sessions: claude ? 1 : 0 });
     if (path === '/api/v1/me/onboarding') return ok({ is_new: false, welcome_completed_at: stamp, checklist_dismissed_at: stamp,
       tours: { workspace: stamp, cast: stamp, presentation: stamp, share: stamp, library: stamp }, dismissed_tips: [], row_version: 1, updated_at: stamp });
     if (path === '/api/v1/project-folders') return list(Object.values(projects).map(project => ({ ...project, folder: { color_key: project.id === P1 ? 'violet' : null, pinned: false, pinned_at: null,
@@ -117,6 +120,7 @@ async function fixture(page: Page, options: { jobEnds?: 'succeeded' | 'failed'; 
   });
   return {
     writes, errors, projects,
+    setClaude: (value: boolean) => { claude = value; },
     finishJob: () => {
       const ends = options.jobEnds ?? 'succeeded';
       job = { ...job!, status: ends, stage: 'apply_specs', progress_completed: ends === 'succeeded' ? 3 : 1, row_version: 2,
@@ -251,16 +255,17 @@ test('partial automated: a failed reading is reported and can continue by hand',
   await expect(page).toHaveURL(new RegExp(`/projects/${P2}/casting/${W2}/selection`, 'u'));
 });
 
-test('Claude: the channel state, the opening prompt copies, and the prompts panel opens filtered and searchable', async ({ page, context }) => {
+test('Claude: connected (read from the Studio) opens on the channel, the opening prompt copies, and the prompts panel opens filtered and searchable', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  const state = await fixture(page);
+  const state = await fixture(page, { claude: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`/projects/${P2}/start`);
   await page.getByRole('button', { name: /Build it with Claude/u }).click();
   await expect(page).toHaveURL(/step=claude/u);
-  // A first visit opens on the connect guide; once connected, the channel and prompts.
-  await page.getByRole('button', { name: /I'm connected, continue/u }).click();
-  await expect(page).toHaveURL(/claude=ready/u);
+  // c18: connected is the Studio's answer (m81), so there is no toggle and nothing about it in the address.
+  await expect(page.getByRole('radiogroup')).toHaveCount(0);
+  await expect(page).not.toHaveURL(/claude=/u);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Let Claude build it with you');
   // No channel link is configured in the fixture build: say so honestly.
   await expect(page.getByText(/Channel link not set up yet/u)).toBeVisible();
   await expect(page.locator('.ps-opening')).toContainText(`"Synthetic Fresh Start" (${P2})`);
@@ -284,14 +289,17 @@ test('Claude: the channel state, the opening prompt copies, and the prompts pane
   expect(state.writes).toEqual([]); expect(state.errors).toEqual([]);
 });
 
-test('Claude: not connected shows the connect guide, the choice is remembered, and Show me points at Claude prompts', async ({ page, context }) => {
+test('Claude: not connected shows the connect guide, ticks itself once Claude connects, and Show me points at Claude prompts', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  const state = await fixture(page);
+  const state = await fixture(page, { claude: false });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`/projects/${P2}/start?step=claude`);
-  const mode = page.getByRole('radiogroup', { name: 'Is Claude connected?' });
-  await expect(mode.getByRole('radio', { name: 'Claude is not connected yet' })).toBeChecked();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Connect Claude to the Studio');
+  await expect(page.locator('.claude-status')).toHaveAttribute('data-state', 'waiting');
+  await expect(page.locator('.claude-status')).toContainText('Not connected yet');
+  // Nobody can claim to be connected: there is no self-report button, only Check again.
+  await expect(page.getByRole('button', { name: /I'm connected/u })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible();
   const steps = page.getByRole('list', { name: 'Connect Claude to the Studio' }).locator(':scope > li');
   await expect(steps).toHaveCount(5);
   // The MCP URL is the one endpoint the claude.ai client is bound to (f37076f7): never a preview host's own origin,
@@ -310,27 +318,31 @@ test('Claude: not connected shows the connect guide, the choice is remembered, a
   await expect(page.getByRole('dialog', { name: 'Claude prompts' })).toBeVisible();
   await expect(page.locator('.help-button[data-coach]')).toHaveCount(1);
   await page.keyboard.press('Escape');
-  // Switching is kept in the URL and on this device.
-  await mode.getByRole('radio', { name: 'Claude is connected to the Studio' }).check();
-  await expect(page).toHaveURL(/claude=ready/u);
-  await expect(page.locator('.ps-opening')).toBeVisible();
-  await page.goto(`/projects/${P2}/start?step=claude`);
-  await expect(mode.getByRole('radio', { name: 'Claude is connected to the Studio' })).toBeChecked();
+  // Mobile and light theme read the same tokens.
   await page.setViewportSize({ width: 390, height: 900 });
-  await mode.getByRole('radio', { name: 'Claude is not connected yet' }).check();
-  await expect(page.locator('.ps-opening')).toHaveCount(0);
   await expect(page.locator('.ps-connect')).toBeVisible();
   await page.screenshot({ path: 'test-results/c13-claude-connect-mobile.png', fullPage: true });
-  // Light theme reads the same tokens.
   await page.evaluate(() => { localStorage.setItem('eps.theme.v1', 'light'); });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('.ps-connect')).toBeVisible();
   await page.screenshot({ path: 'test-results/c13-claude-connect-light.png', fullPage: true });
-  await mode.getByRole('radio', { name: 'Claude is connected to the Studio' }).check();
+  // Claude finishes connecting in another tab: the page notices by itself and moves on to the channel.
+  state.setClaude(true);
+  await expect(page.locator('.ps-opening')).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('.ps-connect')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/c13-start-claude-light.png', fullPage: true });
+  expect(state.writes).toEqual([]); expect(state.errors).toEqual([]);
+});
+
+test('Claude: when the Studio cannot check, the guide says so and still lets you continue', async ({ page }) => {
+  const state = await fixture(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`/projects/${P2}/start?step=claude`);
+  await expect(page.locator('.claude-status')).toHaveAttribute('data-state', 'unknown');
+  await page.locator('.claude-status').getByRole('button', { name: /Continue/u }).click();
+  await expect(page.locator('.ps-opening')).toBeVisible();
   expect(state.writes).toEqual([]); expect(state.errors).toEqual([]);
 });
 

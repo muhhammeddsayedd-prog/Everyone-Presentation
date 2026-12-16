@@ -45,6 +45,8 @@ import { getUserProfileService } from '../../../../lib/user-profile-service';
 import { handleUserProfileRequest, isUserProfileRoute } from '../../../../lib/user-profile-http';
 import { getDisplayPreferencesService } from '../../../../lib/user-preferences-service';
 import { handleDisplayPreferencesRequest, isDisplayPreferencesRoute } from '../../../../lib/user-preferences-http';
+import { getClaudeConnectionService } from '../../../../lib/claude-connection-service';
+import { handleClaudeConnectionRequest, isClaudeConnectionRoute } from '../../../../lib/claude-connection-http';
 import { getProjectTeamsService } from '../../../../lib/project-teams-service';
 import { handleProjectTeamsRequest, isProjectTeamsRoute } from '../../../../lib/project-teams-http';
 import { getPromptMemoryService } from '../../../../lib/prompt-memory';
@@ -112,6 +114,7 @@ async function dispatch(request: Request, context: Context) {
     if (isOnboardingRoute(s)) return await handleOnboardingRequest(request, s, actor, await getOnboardingService(), mutation);
     if (isUserProfileRoute(s)) return await handleUserProfileRequest(request, s, actor, await getUserProfileService(), mutation);
     if (isDisplayPreferencesRoute(s)) return await handleDisplayPreferencesRequest(request, s, actor, await getDisplayPreferencesService(), mutation);
+    if (isClaudeConnectionRoute(s)) return await handleClaudeConnectionRequest(request, s, actor, await getClaudeConnectionService(), mutation);
     if (isProjectTeamsRoute(s)) return await handleProjectTeamsRequest(request, s, actor, await getProjectTeamsService(), mutation);
     if (isPromptMemoryRoute(s)) return await handlePromptMemoryRequest(request, s, actor, await getPromptMemoryService(), mutation);
     if (isCopiesRoute(s)) return await handleCopiesRequest(request, s, actor, await getCopiesService(), mutation);

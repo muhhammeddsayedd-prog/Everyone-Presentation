@@ -47,6 +47,11 @@
   --color-danger: #ff6b6b;
   --color-info: #5aa9ff;
   --color-success-soft: rgba(0, 205, 109, 0.14);
+  /* c18: the Claude mark and its button (Claude's own orange, the same in both themes). */
+  --color-claude: #d97757;
+  --color-claude-soft: rgba(217, 119, 87, 0.14);
+  --color-claude-line: rgba(217, 119, 87, 0.45);
+  --color-on-success: #04140b;
   --color-warning-soft: rgba(245, 181, 68, 0.14);
   --color-danger-soft: rgba(255, 107, 107, 0.14);
   --color-info-soft: rgba(90, 169, 255, 0.14);
@@ -150,6 +155,9 @@
   --color-danger: #b42323;
   --color-info: #1f5aa6;
   --color-success-soft: #dff6ea;
+  --color-claude-soft: #fbeee8;
+  --color-claude-line: #ecc9bb;
+  --color-on-success: #ffffff;
   --color-warning-soft: #fbefd7;
   --color-danger-soft: #fde3e3;
   --color-info-soft: #e3eefc;

@@ -14,6 +14,8 @@ import { InfoTip } from '../ui/InfoTip';
 import type { GlossaryKey } from '../onboarding/glossary';
 import { useOnboarding } from '../onboarding/useOnboarding';
 import { GettingStarted } from '../onboarding/GettingStarted';
+import { useWelcomeFacts } from '../onboarding/useWelcomeFacts';
+import { welcomePlan } from '../onboarding/welcome-plan';
 import { JOB_KINDS, STATUS_LABELS } from '../processing-view';
 import { HomeHero } from './HomeHero';
 import type { HomeOverview, HomeWorkspace } from './home-types';
@@ -48,15 +50,20 @@ export function HomeView({ actor }: { actor: Actor }) {
   const recent = useRecentWorkspaces();
   const onboarding = useOnboarding();
   const { status, value, openWelcome } = onboarding;
-  // First sign-in (or a reset): the welcome guide opens on Home, once.
-  const firstRun = status === 'ready' && value !== null && value.welcome_completed_at === null;
+  const guest = actor.kind === 'external';
+  // The welcome guide opens on Home, once per visit, when something is missing (welcome-plan.ts, owner 2026-12-16):
+  // the first sign-in (or a reset) runs it all; later only an unconfirmed profile or, for staff, Claude not connected.
+  const facts = useWelcomeFacts({ guest, enabled: status === 'ready' });
+  const settled = status === 'ready' && value !== null && facts.profile.status !== 'loading' && facts.connection !== 'loading';
+  const needed = settled && welcomePlan({ welcomeCompleted: value!.welcome_completed_at !== null, profile: facts.profile.value ?? 'unavailable', guest,
+    connection: facts.connection, dismissedTips: value!.dismissed_tips }).open;
   const opened = useRef(false);
-  useEffect(() => { if (firstRun && !opened.current) { opened.current = true; openWelcome(); } }, [firstRun, openWelcome]);
+  useEffect(() => { if (needed && !opened.current) { opened.current = true; openWelcome(); } }, [needed, openWelcome]);
   const showChecklist = status === 'ready' && value !== null && value.checklist_dismissed_at === null;
   return <div className="home-page">
     <HomeHero actor={actor} overview={data} resume={recent[0] ?? null} />
     {error && !data && <ErrorNotice message={error} retry={reload} />}
-    {showChecklist && <GettingStarted overview={data} recentCount={recent.length} guest={actor.kind === 'external'} />}
+    {showChecklist && <GettingStarted overview={data} recentCount={recent.length} guest={guest} />}
     <div className="home-grid home-grid-top">
       <NeedsYou overview={data} />
       <Pulse overview={data} />

@@ -37,8 +37,9 @@ export interface SheetPlace {
   bind?: (element: HTMLElement | null) => void;
 }
 
-export function SideSheet({ mode, icon, title, description, descriptionTip = false, onClose, children, footer, size = 'wide', place, actions }: {
+export function SideSheet({ mode, icon, iconNode, title, description, descriptionTip = false, onClose, children, footer, size = 'wide', place, actions }: {
   mode: string; icon: IconName; title: string; description?: string;
+  /** Drawn instead of `icon` when the sheet needs a mark that is not a line icon (the Claude mark, c18). */ iconNode?: ReactNode;
   /** Extra icon buttons in the header, before Minimize (package I: Add to role on a profile). */ actions?: ReactNode;
   /** Show the description as a small ? beside the title instead of a line under the title. */ descriptionTip?: boolean;
   onClose: () => void; children: ReactNode; footer?: ReactNode; size?: 'wide' | 'medium';
@@ -92,7 +93,7 @@ export function SideSheet({ mode, icon, title, description, descriptionTip = fal
       data-sheet-title={name}>
       <div className="config-panel config-panel-wide se-sheet-panel" inert={!front || undefined}>
         <header className="se-sheet-head">
-          <div className="se-sheet-eyebrow"><span className="se-sheet-icon" aria-hidden="true"><Icon name={icon} /></span><span>{mode}</span></div>
+          <div className="se-sheet-eyebrow"><span className="se-sheet-icon" aria-hidden="true">{iconNode ?? <Icon name={icon} />}</span><span>{mode}</span></div>
           {(() => {
             const heading = <h2 id={titleId}>{title}{place?.label && <span className="se-sheet-title-label"> · {place.label}</span>}</h2>;
             return description && descriptionTip

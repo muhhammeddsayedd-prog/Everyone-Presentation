@@ -4,14 +4,18 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 import { Icon, type IconName } from '../Icon';
 
 export type MenuItem =
-  | { kind?: 'action'; label: string; onSelect: () => void; disabled?: boolean; danger?: boolean; checked?: boolean; description?: string; icon?: IconName; current?: boolean }
+  | { kind?: 'action'; label: string; onSelect: () => void; disabled?: boolean; danger?: boolean; checked?: boolean; description?: string; icon?: IconName; current?: boolean;
+    /** Drawn instead of `icon` when an item needs a mark that is not a line icon (the Claude mark). */
+    iconNode?: ReactNode }
   | { kind: 'separator' }
   | { kind: 'label'; label: string };
 
 /** Per-item action menu (menu button pattern): arrow keys move, Enter/Space select, Escape closes and refocuses the trigger. */
-/** `head` is a non-focusable block above the items (an account summary); `menuClassName` styles one menu. */
+/** `head` is a non-focusable block above the items (an account summary); `menuClassName` styles one menu. A function
+    head receives `close`, for a pointer shortcut inside it (the account menu's Claude button); anything reachable there
+    must also be an item, because arrow keys move between items only. */
 export function ActionMenu({ label, items, trigger, disabled, align = 'end', triggerClassName, head, menuClassName, triggerTip }: { label: string; items: MenuItem[]; trigger?: ReactNode; disabled?: boolean; align?: 'start' | 'end' | 'side'; triggerClassName?: string;
-  head?: ReactNode; menuClassName?: string; triggerTip?: string }) {
+  head?: ReactNode | ((close: () => void) => ReactNode); menuClassName?: string; triggerTip?: string }) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<CSSProperties | null>(null);
   const [follow, setFollow] = useState(0); const focusedOnOpen = useRef(false);
@@ -60,6 +64,8 @@ export function ActionMenu({ label, items, trigger, disabled, align = 'end', tri
     return () => document.removeEventListener('mousedown', outside);
   }, [open]);
   function close(refocus = true) { setOpen(false); if (refocus) button.current?.focus(); }
+  /** For a function head: closes without moving focus (the action it runs opens something else). */
+  const dismiss = () => setOpen(false);
   function keydown(event: React.KeyboardEvent) {
     const list = entries(); const index = list.indexOf(document.activeElement as HTMLButtonElement);
     if (event.key === 'ArrowDown') { event.preventDefault(); list[(index + 1) % list.length]?.focus(); }
@@ -75,10 +81,10 @@ export function ActionMenu({ label, items, trigger, disabled, align = 'end', tri
       {trigger ?? <Icon name="more" />}
     </button>
     {open && <div ref={menu} id={id} className={menuClassName ? `menu ${menuClassName}` : 'menu'} role="menu" aria-label={label} onKeyDown={keydown} style={place ?? { visibility: 'hidden', ...(align === 'start' ? { left: 0, right: 'auto' } : {}) }}>
-      {head && <div className="menu-head" role="presentation">{head}</div>}
+      {head && <div className="menu-head" role="presentation">{typeof head === 'function' ? head(dismiss) : head}</div>}
       {items.map((item, index) => item.kind === 'separator' ? <hr key={index} /> : item.kind === 'label' ? <div key={index} className="menu-label" role="presentation">{item.label}</div>
         : <button key={index} type="button" tabIndex={-1} role={item.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={item.checked} aria-current={item.current ? 'page' : undefined} className={item.danger ? 'menu-danger' : undefined} disabled={item.disabled}
-          onClick={() => { close(); item.onSelect(); }}>{item.icon && <Icon name={item.icon} className="menu-icon" />}{item.label}</button>)}
+          onClick={() => { close(); item.onSelect(); }}>{item.iconNode ? <span className="menu-icon" aria-hidden="true">{item.iconNode}</span> : item.icon && <Icon name={item.icon} className="menu-icon" />}{item.label}</button>)}
     </div>}
   </span>;
 }

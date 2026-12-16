@@ -22,11 +22,19 @@ const overview = {
     href: `/presentations/series/${id(301)}/sharing`, feedback: { preferred: 3, maybe: 1, not_preferred: 1, comment_count: 4, unresolved_count: 3 } }],
 };
 const fresh = { is_new: true, welcome_completed_at: null, checklist_dismissed_at: null, tours: {}, dismissed_tips: [], row_version: 0, updated_at: null };
+// c18: the signed-in user's own profile (m51) and Claude connection (m81). Synthetic values only.
+const savedProfile = { display_name: 'Alex Producer', full_name: 'Alex Synthetic Producer', job_title: 'Casting producer', department: 'Casting', phone: null, location: null, bio: null,
+  email: 'alex.producer@everyone.film', provider: 'google', last_sign_in_at: '2026-12-03T09:00:00.000Z', google_picture_url: null, has_photo: false, photo_updated_at: null,
+  is_prefilled: false, row_version: 2, updated_at: '2026-12-02T09:00:00.000Z' };
+const googleOnly = { ...savedProfile, display_name: 'Alex Producer', full_name: 'Alex Producer', job_title: null, department: null, is_prefilled: true, row_version: 0, updated_at: null };
+const done = { ...fresh, is_new: false, row_version: 1, welcome_completed_at: '2026-12-01T00:00:00.000Z' };
 
-async function mock(page: Page, options: { onboarding?: Record<string, unknown>; home?: 'fail' } = {}) {
-  const errors: string[] = []; const patches: unknown[] = [];
+/** claude: the Claude connection answer; 'missing' answers 404 (the Studio cannot check, as before m81 is live). */
+async function mock(page: Page, options: { onboarding?: Record<string, unknown>; home?: 'fail'; profile?: Record<string, unknown>; claude?: { connected: boolean; sessions: number } | 'missing' } = {}) {
+  const errors: string[] = []; const patches: unknown[] = []; const profilePatches: Record<string, unknown>[] = [];
   let progress: Record<string, unknown> = { ...(options.onboarding ?? fresh) };
-  const state = { homeFails: options.home === 'fail' };
+  let profile: Record<string, unknown> = { ...(options.profile ?? savedProfile) };
+  const state = { homeFails: options.home === 'fail', claude: options.claude ?? 'missing' as { connected: boolean; sessions: number } | 'missing' };
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/api/**', async (route: Route) => {
     const url = new URL(route.request().url()); const path = url.pathname;
@@ -37,22 +45,32 @@ async function mock(page: Page, options: { onboarding?: Record<string, unknown>;
       return ok(overview);
     }
     if (path === '/api/v1/me/onboarding' && route.request().method() === 'GET') return ok(progress);
+    if (path === '/api/v1/me/profile' && route.request().method() === 'GET') return ok(profile);
+    if (path === '/api/v1/me/profile' && route.request().method() === 'PATCH') {
+      const body = route.request().postDataJSON() as Record<string, unknown>; profilePatches.push(body);
+      if (body.row_version !== profile.row_version) return route.fulfill({ status: 409, json: { request_id: 'synthetic-home', error: { code: 'STALE_RESOURCE_VERSION', message: 'Changed in another tab.', details: {}, retryable: false } } });
+      const { row_version: _version, ...fields } = body;
+      profile = { ...profile, ...fields, is_prefilled: false, row_version: Number(profile.row_version) + 1, updated_at: '2026-12-03T10:00:00.000Z' };
+      return ok(profile);
+    }
+    if (path === '/api/v1/me/claude-connection' && state.claude !== 'missing') return ok(state.claude);
     if (path === '/api/v1/me/onboarding' && route.request().method() === 'PATCH') {
       const body = route.request().postDataJSON() as Record<string, unknown>; patches.push(body);
       expect(route.request().headers()['idempotency-key']).toBeTruthy();
       const now = '2026-12-03T10:00:00.000Z';
       progress = { ...progress, is_new: false, row_version: Number(progress.row_version) + 1, updated_at: now,
         ...(body.welcome_completed !== undefined ? { welcome_completed_at: body.welcome_completed ? now : null } : {}),
-        ...(body.checklist_dismissed !== undefined ? { checklist_dismissed_at: body.checklist_dismissed ? now : null } : {}) };
+        ...(body.checklist_dismissed !== undefined ? { checklist_dismissed_at: body.checklist_dismissed ? now : null } : {}),
+        ...(Array.isArray(body.dismiss_tips) ? { dismissed_tips: [...(progress.dismissed_tips as string[]), ...body.dismiss_tips as string[]] } : {}) };
       return ok(progress);
     }
     return route.fulfill({ status: 404, json: { request_id: 'synthetic-home', error: { code: 'NOT_FOUND', message: 'Synthetic route unavailable', details: {}, retryable: false } } });
   });
-  return { errors, patches, state };
+  return { errors, patches, profilePatches, state };
 }
 
 test('signing in lands on Home; Home is the middle, current destination in the navigation pill', async ({ page }) => {
-  const { errors } = await mock(page, { onboarding: { ...fresh, is_new: false, row_version: 1, welcome_completed_at: '2026-12-01T00:00:00.000Z' } });
+  const { errors } = await mock(page, { onboarding: done });
   await page.goto('/');
   await expect(page).toHaveURL(/\/home$/u);
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
@@ -64,7 +82,7 @@ test('signing in lands on Home; Home is the middle, current destination in the n
 });
 
 test('Home puts what needs you first, then the pulse, recent work, guest review and processing', async ({ page }) => {
-  const { errors } = await mock(page, { onboarding: { ...fresh, is_new: false, row_version: 1, welcome_completed_at: '2026-12-01T00:00:00.000Z' } });
+  const { errors } = await mock(page, { onboarding: done });
   await page.goto('/home');
   const needs = page.getByRole('list', { name: 'Needs you now' });
   await expect(needs.getByRole('link')).toHaveCount(3);
@@ -84,34 +102,115 @@ test('Home puts what needs you first, then the pulse, recent work, guest review 
   expect(errors).toEqual([]);
 });
 
-test('the welcome guide opens once for a new user, steps through, and Skip records it', async ({ page }) => {
-  const { errors, patches } = await mock(page);
+test('a new user confirms their profile, connects Claude, then sees the tour (owner 2026-12-16)', async ({ page }) => {
+  const { errors, patches, profilePatches, state } = await mock(page, { profile: googleOnly, claude: { connected: false, sessions: 0 } });
   await page.goto('/home');
-  const guide = page.getByRole('dialog', { name: /Welcome to Presentation Studio, Alex\./u });
-  await expect(guide).toBeVisible();
-  await guide.getByRole('button', { name: 'Next' }).click();
+  const you = page.getByRole('dialog', { name: 'First, confirm who you are' });
+  await expect(you).toBeVisible();
+  await expect(you.getByText('alex.producer@everyone.film')).toBeVisible();
+  await expect(you.getByText('Filled from your Google account', { exact: false })).toBeVisible();
+  // Required: no close button, Escape does nothing, and saving without a job title is refused.
+  await expect(you.getByRole('button', { name: 'Close the welcome guide' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(you).toBeVisible();
+  await you.getByRole('button', { name: 'Save and continue' }).click();
+  await expect(you.getByRole('alert')).toContainText('job title and department');
+  expect(profilePatches).toEqual([]);
+  await you.getByLabel('Job title').fill('Casting producer');
+  await you.getByLabel('Department').fill('Casting');
+  await you.getByRole('button', { name: 'Save and continue' }).click();
+  await expect.poll(() => profilePatches).toEqual([{ row_version: 0, display_name: 'Alex Producer', full_name: 'Alex Producer', job_title: 'Casting producer', department: 'Casting' }]);
+
+  const claude = page.getByRole('dialog', { name: 'Next, connect your Claude' });
+  await expect(claude).toBeVisible();
+  await expect(claude.getByRole('status').filter({ hasText: 'Not connected yet' })).toBeVisible();
+  await expect(claude.getByText('https://', { exact: false }).first()).toBeVisible();
+  await expect(claude.getByRole('button', { name: 'Next' })).toBeDisabled();
+  // Claude finishes connecting in another window: the step ticks itself.
+  state.claude = { connected: true, sessions: 1 };
+  await expect(claude.getByRole('status').filter({ hasText: 'Claude is connected' })).toBeVisible({ timeout: 10_000 });
+  await claude.getByRole('button', { name: 'Next' }).click();
+
+  const tour = page.getByRole('dialog', { name: /Welcome to Presentation Studio, Alex\./u });
+  await expect(tour).toBeVisible();
+  await tour.getByRole('button', { name: 'Next' }).click();
   await expect(page.getByRole('dialog', { name: 'From a brief to a shared presentation' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back' }).click();
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('button', { name: 'Skip tour' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect.poll(() => patches).toEqual([{ row_version: 0, welcome_completed: true }]);
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  // Help → Welcome guide replays it without recording anything new.
+  // Help → Welcome guide replays every step without recording anything new.
   await page.getByRole('button', { name: 'Help and guides' }).click();
   await page.getByRole('menuitem', { name: /Welcome guide/u }).click();
-  await expect(page.getByRole('dialog', { name: /Welcome to Presentation Studio/u })).toBeVisible();
-  const replay = page.getByRole('dialog');
-  for (let step = 0; step < 3; step++) await replay.getByRole('button', { name: 'Next' }).click();
-  await replay.getByRole('button', { name: 'Start working' }).click();
+  const replay = page.getByRole('dialog', { name: 'First, confirm who you are' });
+  await expect(replay).toBeVisible();
+  await expect(replay.getByRole('button', { name: 'Close the welcome guide' })).toBeVisible();
+  await replay.getByRole('button', { name: 'Save and continue' }).click();
+  const step2 = page.getByRole('dialog', { name: 'Next, connect your Claude' });
+  await expect(step2).toBeVisible();
+  await step2.getByRole('button', { name: 'Next', exact: true }).click();
+  const again = page.getByRole('dialog');
+  for (let step = 0; step < 3; step++) await again.getByRole('button', { name: 'Next' }).click();
+  await again.getByRole('button', { name: 'Start working' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(patches).toHaveLength(1);
   expect(errors).toEqual([]);
 });
 
+test('later visits ask only for what is missing; Later puts Claude on the checklist', async ({ page }) => {
+  const { patches } = await mock(page, { onboarding: done, claude: { connected: false, sessions: 0 } });
+  await page.goto('/home');
+  const claude = page.getByRole('dialog', { name: 'Next, connect your Claude' });
+  await expect(claude).toBeVisible();
+  await expect(claude.getByText('Step 1 of 1')).toBeVisible();
+  await claude.getByRole('button', { name: 'Later' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect.poll(() => patches).toEqual([{ row_version: 1, dismiss_tips: ['claude-later'] }]);
+  const checklist = page.getByRole('region', { name: 'Getting started' });
+  await expect(checklist.getByText('Connect Claude (to do)')).toBeAttached();
+  await checklist.getByRole('button', { name: 'Connect' }).click();
+  await expect(page.getByRole('dialog', { name: 'Connect Claude to the Studio' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('an existing user without a job title is asked once, on the You step only', async ({ page }) => {
+  const { profilePatches } = await mock(page, { onboarding: done, profile: { ...savedProfile, job_title: null }, claude: { connected: true, sessions: 1 } });
+  await page.goto('/home');
+  const you = page.getByRole('dialog', { name: 'First, confirm who you are' });
+  await expect(you).toBeVisible();
+  await expect(you.getByText('Step 1 of 1')).toBeVisible();
+  await you.getByLabel('Job title').fill('Producer');
+  await you.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(profilePatches).toEqual([{ row_version: 2, display_name: 'Alex Producer', full_name: 'Alex Synthetic Producer', job_title: 'Producer', department: 'Casting' }]);
+});
+
+test('the account menu has a Claude button beside the photo that opens Connect Claude', async ({ page }) => {
+  const { errors, state } = await mock(page, { onboarding: done, claude: { connected: true, sessions: 1 } });
+  await page.goto('/home');
+  await page.getByRole('button', { name: /^Account:/u }).click();
+  const button = page.getByRole('button', { name: 'Claude is connected' });
+  await expect(button).toBeVisible();
+  await expect(button).toHaveAttribute('data-state', 'connected');
+  await expect(page.getByRole('menuitem', { name: 'Claude · connected' })).toBeVisible();
+  await button.click();
+  const dialog = page.getByRole('dialog', { name: 'Claude is connected' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Open Claude prompts' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  state.claude = 'missing';
+  expect(errors).toEqual([]);
+});
+
 test('ⓘ tips explain on hover and stay open on click until Escape', async ({ page }) => {
-  await mock(page, { onboarding: { ...fresh, is_new: false, row_version: 1, welcome_completed_at: '2026-12-01T00:00:00.000Z' } });
+  await mock(page, { onboarding: done });
   await page.goto('/home');
   const button = page.getByRole('button', { name: 'About Pulse' });
   await button.hover();
@@ -126,10 +225,11 @@ test('ⓘ tips explain on hover and stay open on click until Escape', async ({ p
 });
 
 test('the getting-started checklist ticks from real work and can be hidden', async ({ page }) => {
-  const { patches } = await mock(page, { onboarding: { ...fresh, is_new: false, row_version: 1, welcome_completed_at: '2026-12-01T00:00:00.000Z' } });
+  const { patches } = await mock(page, { onboarding: done });
   await page.goto('/home');
   const checklist = page.getByRole('region', { name: 'Getting started' });
-  await expect(checklist.getByRole('img', { name: '5 of 6 steps done' })).toBeVisible();
+  await expect(checklist.getByRole('img', { name: '5 of 7 steps done' })).toBeVisible();
+  await expect(checklist.getByText('Connect Claude (to do)')).toBeAttached();
   await expect(checklist.getByText('Take the workspace tour (to do)')).toBeAttached();
   await checklist.getByRole('button', { name: 'Hide checklist' }).click();
   await expect(page.getByRole('region', { name: 'Getting started' })).toHaveCount(0);
@@ -137,7 +237,7 @@ test('the getting-started checklist ticks from real work and can be hidden', asy
 });
 
 test('an unavailable overview says so and recovers on Retry', async ({ page }) => {
-  const { state } = await mock(page, { home: 'fail', onboarding: { ...fresh, is_new: false, row_version: 1, welcome_completed_at: '2026-12-01T00:00:00.000Z' } });
+  const { state } = await mock(page, { home: 'fail', onboarding: done });
   await page.goto('/home');
   await expect(page.getByText('The Studio could not be reached. Try again.')).toBeVisible();
   state.homeFails = false;
@@ -148,7 +248,7 @@ test('an unavailable overview says so and recovers on Retry', async ({ page }) =
 test('Needs you now is as tall as Pulse and scrolls when the list is longer (owner, 2026-12-06)', async ({ page }) => {
   const many = Array.from({ length: 8 }, (_, index) => ({ kind: 'roles_unclear', tone: 'warning', count: index + 2, title: `${index + 2} roles need clarification`, project_name: `Synthetic project ${index + 1}`, href: projectHref }));
   await page.setViewportSize({ width: 1600, height: 1000 });
-  const { errors } = await mock(page, { onboarding: { ...fresh, is_new: false, row_version: 1, welcome_completed_at: '2026-12-01T00:00:00.000Z' } });
+  const { errors } = await mock(page, { onboarding: done });
   await page.route('**/api/v1/home', route => route.fulfill({ json: { request_id: 'synthetic-home', data: { ...overview, attention: many } } }));
   await page.goto('/home');
   const list = page.getByRole('list', { name: 'Needs you now' });

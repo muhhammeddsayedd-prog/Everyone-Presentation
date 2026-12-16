@@ -7,6 +7,7 @@ import { Icon } from './Icon';
 import { SignInStage } from './SignInStage';
 import GlareHover from './ui/GlareHover';
 import GradientText from './ui/GradientText';
+import { ClaudeMark } from './claude/ClaudeMark';
 
 class ConsentRequestError extends Error {
   constructor(readonly status: number, readonly code: string) { super('The authorization request could not be completed.'); }
@@ -108,7 +109,7 @@ export function OAuthConsent({ authorizationId }: { authorizationId: string | nu
 
   return <SignInStage stateKey={stateKey} labelledBy="session-title" busy={Boolean(busy) || loading || leaving || returning}>
     {stateKey === 'unbound' ? <>
-      <p className="si-kicker"><Icon name="link" />Connect Claude</p>
+      <p className="si-kicker"><ClaudeMark size={16} />Connect Claude</p>
       <h1 id="session-title" className="si-title si-title-sm">Add the <GradientText colors={BRAND_GRADIENT} animationSpeed={6}>Client ID</GradientText> in Claude</h1>
       <p className="si-sub">This connector was added without the Studio’s OAuth Client ID, so the Studio can’t approve it.</p>
       <ol className="si-steps">
@@ -120,7 +121,7 @@ export function OAuthConsent({ authorizationId }: { authorizationId: string | nu
         {CONNECTOR_SITES.map(site => <li key={site.id}><span><small>{site.label}</small><code>{site.id}</code></span><CopyButton value={site.id} label={`Copy the ${site.label} Client ID`} /></li>)}
       </ul>
     </> : stateKey === 'sign-in' ? <>
-      <p className="si-kicker"><Icon name="link" />Connect Claude</p>
+      <p className="si-kicker"><ClaudeMark size={16} />Connect Claude</p>
       <GoogleSignInBody next={`/oauth/consent?authorization_id=${authorizationId}`} onLeaving={setLeaving}
         sub="Continue with your everyone.film Google account to connect Claude." />
     </> : stateKey === 'consent' && consent ? <>
@@ -144,7 +145,7 @@ export function OAuthConsent({ authorizationId }: { authorizationId: string | nu
       </div>}
       <p className="si-note">Requested by <span dir="auto">{consent.client.name}</span></p>
     </> : <>
-      <p className="si-kicker"><Icon name="link" />Connect Claude</p>
+      <p className="si-kicker"><ClaudeMark size={16} />Connect Claude</p>
       <h1 id="session-title" className="si-title si-title-sm">{stateKey === 'returning'
         ? <>Returning to <GradientText colors={BRAND_GRADIENT} animationSpeed={6}>Claude</GradientText></>
         : <>Connect to <GradientText colors={BRAND_GRADIENT} animationSpeed={6}>Everyone</GradientText></>}</h1>
