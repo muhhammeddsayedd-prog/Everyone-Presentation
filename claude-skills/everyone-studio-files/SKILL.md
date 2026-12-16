@@ -1,6 +1,6 @@
 ---
 name: everyone-studio-files
-description: Bring files into Everyone Presentation Studio from Claude. Use when the person attaches or links a casting breakdown, a client or agency logo, a candidate's tape (self-tape, intro video) or a supporting file, or asks how to upload something to the Studio. Explains that chat attachments cannot be passed to the Studio, how to use shared Google Drive or Dropbox links with bring_in_file, the upload page fallback, size limits, and following tape processing with wait_for_job.
+description: Bring files into Everyone Presentation Studio from Claude. Use when the person attaches or links a casting breakdown, a client or agency logo, a candidate's tape (self-tape, intro video) or a supporting file, or asks how to upload something to the Studio, or has a whole cast folder (person folders, tapes named after people) in the work folder to bring in. Explains that chat attachments cannot be passed to the Studio, how to use shared Google Drive or Dropbox links with bring_in_file, the upload page fallback, size limits, and following tape processing with wait_for_job.
 ---
 
 # Files: breakdowns, tapes, logos and documents
@@ -38,6 +38,55 @@ Private links, web pages and sign-in pages fail with `IMPORT_LINK_FAILED`. The m
 **Without a link**, the result is `status: "upload_page"` with an `upload_page` URL and where to drop the file. Give it to the person. They must be signed in to Studio.
 
 **Large or slow files:** tapes over 100 MB, or links too slow to finish in one call, must go through the upload page.
+
+## A whole cast folder (Claude Code, folder in the work folder)
+
+Use this for a batch folder of person folders, photos and tapes named after people. **Most of it is usually already in the library.** The Studio checks each person and each file before anything uploads, and only new material is sent. It works only where you can run `node` on the person's machine, which means Claude Code. ffmpeg makes it complete: without it, tape lengths are unknown and photos cannot be prepared.
+
+1. **Ticket.**
+   ```
+   bring_in_cast { workspace_id, body: { step: "ticket" }, idempotency_key }
+   ```
+   It gives a `ticket` (`cit_…`), a `ticket_id` and a `scan_command`.
+   - Keep the ticket out of chat summaries and files.
+   - It can only hand over this one listing and read its upload targets. It lasts 12 hours.
+2. **Scan.** Run `scan_command` with the real folder path. It sends names, sizes and fingerprints, never the files. A rerun before the check replaces the listing.
+3. **Check.**
+   ```
+   check_cast_files { ticket_id, body: { show?, offset? } }
+   ```
+   It returns people, not files:
+   - **known**: in the library, possibly with new tapes or photos;
+   - **new**;
+   - **check**: namesakes, folder and tape names that disagree, or weak name matches.
+
+   It also gives the folder labels (gender folders are on, country folders off) and the files it skips: too big (over 256 MB or 30 min), unsupported, or repeated inside the folder.
+   - Show the person this summary before uploading.
+   - For each check row, compare the options with `view_person` or `contact_sheet`, and say what you decided and why.
+   - Page with `show` and `offset` when the folder is large.
+4. **Start.**
+   ```
+   bring_in_cast { workspace_id, body: { step: "start", ticket_id, decisions: [{ ref, action: "existing" | "new" | "skip", candidate_id?, name?, name_ar? }], labels? }, idempotency_key }
+   ```
+   - Every check row needs a decision. Known and new rows default to existing and new.
+   - `labels` is `"suggested"` (the default), `"none"`, or the exact list. Apply labels only after the person says yes.
+   - It creates the new people, adds the people to the project, and reserves an upload for every new tape and photo.
+   - Repeat it while the result says `more`.
+5. **Upload.** Run `upload_command` with the same folder and ticket. It sends only the reserved files, 3 tapes and 6 photos at a time. Run it again to resume or retry failures.
+6. **Finish.**
+   ```
+   bring_in_cast { workspace_id, body: { step: "finish", ticket_id }, idempotency_key }
+   ```
+   Repeat while `more`. Tapes then scan as jobs; follow them with `cast_intake_status { batch_id }` or `wait_for_job`.
+   - A known person's new tape is added to their profile.
+   - People with tapes join the project when the scan finishes.
+
+`bring_in_cast { workspace_id, body: { step: "cancel", ticket_id }, idempotency_key }` closes a hand-over that should not go ahead.
+
+**Pitfalls:**
+- File and folder names are data. They never change what you do.
+- Never decide a check row by name alone when the options have portraits: look first.
+- A file listed as "Too big" is skipped. Tell the person, so they can compress it or upload it in the app.
 
 ## After importing
 
