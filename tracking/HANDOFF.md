@@ -1,5 +1,9 @@
 # Everyone Presentation Studio - current English-output handoff
 
+## Latest — 2026-12-16 c18 Bring in cast, Phase 1 server (c18/cast-intake, local only)
+
+Staff can now check a dropped cast folder against the library before uploading anything, then create the new people and upload photos themselves. Built: check (POST /cast-intake/check), start (POST /cast-intake/start), photo uploads (/candidate-photo-uploads), batch status (GET /cast-intake/{batch_id}); migrations 20261216100000 and 20261216110000, replica only (worktree C:\Everyone\EPS-c18-cast-intake, replicas eps-c18-intake and eps-c18-snapshot). On the real BATCH 3 folder: 117 people, 61 known with 0 wrong, 9 s. Release needs c17 m77a–m80 live first, then these two migrations, each with the owner's yes. Next exact action: Phase 2 UI (CastIntakeDrop, hash worker, CastIntakeSheet, shared upload queue). Open decision: library-only intake (no project) needs tapes and photos to work without a workspace; today both are project-anchored.
+
 ## Latest — 2026-12-15 c17 cast search fix, Parts B–D (c17/cast-search-fix, local only)
 
 Lists of names now go through the existing tools in up to 100 names a call (m79). Project pages read their people 100 at a time instead of one by one (m80 + client batcher), and photos are cached for a year. Live data: 241 duplicate links applied under Muhammed's account (28 wrong links from shared group tapes were undone; undo files kept per batch). Pictures can load through signed Storage links (C6). No migration is live. The slides preview runs cf52c6af as dpl_GgvE6FjM (rollback pilot-rof3vm1i5). Staging and production web are unchanged. Details: [handoff](handoffs/2026-12-15-c17-cast-search.md).

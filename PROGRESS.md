@@ -1,5 +1,15 @@
 # Everyone Presentation Studio - current English-output rollout
 
+## c18 — Bring in cast, Phase 1 server (2026-12-16, branch c18/cast-intake off c17/cast-search-fix fbf8d81b, local only)
+- Status: implemented_local. Nothing pushed, deployed or applied live. Needs m77a–m80 (c17, not live) first.
+- Check: POST /cast-intake/check groups a dropped folder into people (person folders, loose tapes named after the person, category folders → suggested gender/country labels), folds repeats inside the batch, and answers known / new / check per person and already_there / new_tape / new_photo / repeat per file. Reads only.
+- Migration 20261216100000 (lookup): tape sha256 + quick fingerprint indexes, photo perceptual hash with 28 band-pair keys, eps_cast_intake_lookup. Replica: 19 checks.
+- Migration 20261216110000 (photos): users upload profile photos (JPEG original + thumbnail, reserve → PUT → complete, web re-reads both), storage accepts only an open reservation's objects, eps_cast_intake_status. Replica: 33 checks.
+- POST /cast-intake/start creates new people and adds people without tapes to the project (per-step idempotency keys); people with tapes join when the tape is scanned. Photo routes /candidate-photo-uploads[/{id}[/complete|/cancel]]; GET /cast-intake/{batch_id}.
+- Real BATCH 3 (589 files) against the live-shaped snapshot: 117 people, 61 known (0 wrong, checked by hand), 25 new, 31 check; 9 s end to end. Details in .local/c18-eval (git-ignored).
+- Tests: 1077/1077 contracts+server+domain; parity PASS; tsc and eslint clean.
+- Not built yet: app UI (Phase 2), link imports (Phase 3), Claude journey tools + cast-folder script (Phase 4), quick fingerprints written on tape completion + photo hash backfill (worker), library-only intake (tapes and photos both need a project today).
+
 ## c17 — Cast search fix, Parts B–D (2026-12-15, same branch, local only)
 - Status: implemented_local. Nothing pushed, deployed or applied live. New migrations m79 (batch name search) and m80 (batch profile/video reads), replica only.
 - B: find_people / search_candidates take `names` (≤100); POST /candidates/search-batch. 230-name deck = 3 calls (≤3.6 s), same answers as single search.
