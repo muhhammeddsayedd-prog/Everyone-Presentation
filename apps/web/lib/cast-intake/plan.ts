@@ -1,23 +1,29 @@
-// c18 Bring in cast: the sorting screen's decisions and what they turn into (the start call and the uploads).
+// c18 Bring in cast: the automatic decision for each person of a folder (no person checks anything, owner 2026-12-16)
+// and what it turns into (the start call and the uploads).
 import type { CastIntakeCheckResult, CastIntakePeopleRow, CastIntakeStartPerson, IntakeLabel } from '../../../../packages/domain/src/cast-intake';
 import { sha256Hex } from './fingerprint';
 
 export type RowDecision =
   | { action: 'existing'; candidate_id: string }
-  | { action: 'new'; name: string; name_ar: string | null }
-  | { action: 'skip' }
-  | { action: 'undecided' };
+  | { action: 'new'; name: string; name_ar: string | null; maybe_same: string[] }
+  | { action: 'skip' };
 
 export const labelKey = (label: Pick<IntakeLabel, 'kind' | 'value' | 'from'>) => `${label.kind}:${label.value}:${label.from}`;
 
-/** The first decision for each row: known people go to their profile, new people are created, check rows wait. */
+/** The name a new profile gets: the Latin name, else any name, else where the files came from (the tape scan may name them later). */
+export function newPersonName(row: Pick<CastIntakePeopleRow, 'name' | 'name_ar' | 'name_latin' | 'ref'>): string {
+  const named = row.name_latin ?? row.name ?? row.name_ar;
+  if (named) return named;
+  const where = row.ref.replace(/\/#unnamed$/u, '').split('/').slice(-2).join('/').replace(/\.[a-z0-9]{2,4}$/iu, '');
+  return `Name not provided (${where})`.slice(0, 200);
+}
+
+/** Known people go to their profile; new people are created (linked to the profiles they may also be); skip stays out. */
 export function defaultDecision(row: CastIntakePeopleRow): RowDecision {
   if (row.verdict === 'known' && row.candidate_id) return { action: 'existing', candidate_id: row.candidate_id };
-  if (row.verdict === 'new') {
-    const name = row.name_latin ?? row.name ?? row.name_ar;
-    if (name) return { action: 'new', name, name_ar: row.name_ar && row.name_ar !== name ? row.name_ar : null };
-  }
-  return { action: 'undecided' };
+  if (row.verdict === 'skip') return { action: 'skip' };
+  const name = newPersonName(row);
+  return { action: 'new', name, name_ar: row.name_ar && row.name_ar !== name ? row.name_ar : null, maybe_same: row.maybe_same ?? [] };
 }
 export function defaultDecisions(result: CastIntakeCheckResult): Record<string, RowDecision> {
   return Object.fromEntries(result.people.map(row => [row.ref, defaultDecision(row)]));
@@ -34,7 +40,7 @@ export interface UploadItem { ref: string; path: string; kind: 'tape' | 'photo' 
 export interface IntakePlan {
   people: CastIntakeStartPerson[];
   uploads: UploadItem[];
-  counts: { people: number; created: number; existing: number; tapes: number; photos: number; skipped_people: number; undecided: number };
+  counts: { people: number; created: number; existing: number; tapes: number; photos: number; skipped_people: number; maybe_same: number };
 }
 
 /** The files of a row that go up: new tapes and new photos (already there, repeats and skipped files stay behind). */
@@ -52,16 +58,15 @@ function chosenLabels(row: CastIntakePeopleRow, labels: Record<string, boolean>)
 }
 
 /**
- * The start call and the upload list for the current decisions. A row with nothing to upload still goes to start when
+ * The start call and the upload list for the decisions. A row with nothing to upload still goes to start when
  * a project is open (a known person is added to it); in the library nothing is sent for them.
  */
 export function buildPlan(result: CastIntakeCheckResult, decisions: Record<string, RowDecision>, labels: Record<string, boolean>, options: { tooLong?: ReadonlySet<string> } = {}): IntakePlan {
   const people: CastIntakeStartPerson[] = []; const uploads: UploadItem[] = [];
-  let created = 0; let existing = 0; let skipped = 0; let undecided = 0;
+  let created = 0; let existing = 0; let skipped = 0; let maybeSame = 0;
   for (const row of result.people) {
     const decision = decisions[row.ref] ?? defaultDecision(row);
     if (decision.action === 'skip') { skipped++; continue; }
-    if (decision.action === 'undecided') { undecided++; continue; }
     // A person chosen as "this person" uploads every file that is not already on that profile or a repeat.
     const files = rowUploads(row).filter(item => !options.tooLong?.has(item.path));
     const hasTapes = files.some(item => item.kind === 'tape');
@@ -70,12 +75,14 @@ export function buildPlan(result: CastIntakeCheckResult, decisions: Record<strin
       people.push({ ref: row.ref, action: 'existing', candidate_id: decision.candidate_id, has_tapes: hasTapes });
     } else {
       created++;
-      people.push({ ref: row.ref, action: 'new', name: decision.name, ...(decision.name_ar ? { name_ar: decision.name_ar } : {}), has_tapes: hasTapes, ...chosenLabels(row, labels) });
+      if (decision.maybe_same.length) maybeSame++;
+      people.push({ ref: row.ref, action: 'new', name: decision.name, ...(decision.name_ar ? { name_ar: decision.name_ar } : {}), has_tapes: hasTapes,
+        ...(decision.maybe_same.length ? { maybe_same: decision.maybe_same } : {}), ...chosenLabels(row, labels) });
     }
     uploads.push(...files);
   }
   return { people, uploads, counts: { people: people.length, created, existing, tapes: uploads.filter(u => u.kind === 'tape').length,
-    photos: uploads.filter(u => u.kind === 'photo').length, skipped_people: skipped, undecided } };
+    photos: uploads.filter(u => u.kind === 'photo').length, skipped_people: skipped, maybe_same: maybeSame } };
 }
 
 /** A UUID made from text (sha256, version 8 layout): the same folder in the same project always gets the same batch id. */

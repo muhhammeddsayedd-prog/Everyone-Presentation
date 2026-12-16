@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "4f8020074b51ce76f5beb2fad5f0b3e8dd60cbf8c017dbe27e0f13cb208bc17b",
+  "x-source-sha256": "3335860ce97a8d60e629de794658b3edaeb4c223772158260fe3928ac6037da1",
   "$defs": {
     "Id": {
       "type": "string",
@@ -20329,13 +20329,13 @@
     "CastIntakePeopleRow": {
       "type": "object",
       "additionalProperties": false,
-      "description": "c18: one person of the folder. A person is known when one of their files is already on exactly one profile (tape sha256 or quick fingerprint, photo perceptual hash within 6 bits) or the best name source is a confident c17 match nothing contradicts; new when no name source or file points at anyone; check otherwise (namesakes, folder and tape names that disagree, a file on several profiles, a one-word name, several names in one file). A check row is decided by a person before upload.",
+      "description": "c18: one person of the folder. Decided automatically; no person checks anything (owner 2026-12-16). A person is known when the library already holds one of their tapes (sha256 or quick fingerprint) or two of their photos (perceptual hash within 6 bits) on one profile (most files wins; the confident name breaks a tie), or when the best name source is a confident c17 match nothing contradicts (not a one-word name). Otherwise they are new; when something pointed at library profiles (a likely name, namesakes, one photo, a one-word name, a lesser name source, a file on several profiles) those are listed in maybe_same and the new profile is linked to them as a probable duplicate. Several names in one file and unnamed loose photos are skipped.",
       "required": [
         "ref",
         "verdict",
         "candidate_id",
         "matched_by",
-        "alternatives",
+        "maybe_same",
         "reasons",
         "files",
         "layout",
@@ -20358,7 +20358,7 @@
           "enum": [
             "known",
             "new",
-            "check"
+            "skip"
           ]
         },
         "candidate_id": {
@@ -20382,13 +20382,13 @@
             ]
           }
         },
-        "alternatives": {
+        "maybe_same": {
           "type": "array",
           "maxItems": 4,
           "items": {
             "$ref": "#/$defs/Id"
           },
-          "description": "Check rows: the profiles worth comparing, best first."
+          "description": "New people: library profiles they may also be, best first (linked as probable duplicates at start)."
         },
         "reasons": {
           "type": "array",
@@ -20655,7 +20655,8 @@
             "people",
             "known",
             "new",
-            "check",
+            "skipped_people",
+            "maybe_same",
             "new_tapes",
             "new_photos",
             "already_there",
@@ -20679,7 +20680,11 @@
               "type": "integer",
               "minimum": 0
             },
-            "check": {
+            "skipped_people": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maybe_same": {
               "type": "integer",
               "minimum": 0
             },
@@ -20715,7 +20720,7 @@
         "action",
         "has_tapes"
       ],
-      "description": "c18: one sorting-screen row after the user decided it.",
+      "description": "c18: one person of the check, as decided automatically.",
       "properties": {
         "ref": {
           "type": "string",
@@ -20761,6 +20766,14 @@
         "has_tapes": {
           "type": "boolean",
           "description": "This person has tapes to upload in this batch: they join the project when the tape is scanned."
+        },
+        "maybe_same": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "description": "new: library profiles this person may also be; linked as probable duplicates (Merge / Different person in the library)."
         }
       }
     },
@@ -20816,6 +20829,11 @@
         },
         "created": {
           "type": "boolean"
+        },
+        "linked": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "new with maybe_same: probable-duplicate links made (0 when they could not be made; never blocks)."
         },
         "project": {
           "type": "string",
@@ -21207,43 +21225,6 @@
         }
       }
     },
-    "CastIntakeDecision": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "ref": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 1000,
-          "description": "The row ref check_cast_files gave."
-        },
-        "action": {
-          "type": "string",
-          "enum": [
-            "existing",
-            "new",
-            "skip"
-          ]
-        },
-        "candidate_id": {
-          "$ref": "#/$defs/Id",
-          "description": "With existing: the library person (one of the row's options, or one you found with find_people)."
-        },
-        "name": {
-          "type": "string",
-          "maxLength": 200,
-          "description": "With new: the profile name (defaults to the folder or file name)."
-        },
-        "name_ar": {
-          "type": "string",
-          "maxLength": 200
-        }
-      },
-      "required": [
-        "ref",
-        "action"
-      ]
-    },
     "BringInCastInput": {
       "type": "object",
       "additionalProperties": false,
@@ -21260,14 +21241,6 @@
         },
         "ticket_id": {
           "$ref": "#/$defs/Id"
-        },
-        "decisions": {
-          "type": "array",
-          "maxItems": 5000,
-          "items": {
-            "$ref": "#/$defs/CastIntakeDecision"
-          },
-          "description": "With start: a decision for every check row; known and new rows default to existing and new (give skip to leave one out)."
         },
         "labels": {
           "anyOf": [
@@ -21319,12 +21292,12 @@
           "type": "string",
           "enum": [
             "default",
-            "check",
             "new",
             "known_new",
-            "known_nothing"
+            "known_nothing",
+            "skipped"
           ],
-          "description": "One group, 200 rows from offset (default: every check row and the first 100 new and known-with-new-material rows)."
+          "description": "One group, 200 rows from offset (default: the first 100 new and known-with-new-material rows and 50 skipped)."
         },
         "offset": {
           "type": "integer",

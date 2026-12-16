@@ -60762,7 +60762,7 @@
       "name": "bring_in_cast",
       "title": "Bring in cast from a folder",
       "toolset": "journey",
-      "description": "Bring a local cast folder (person folders, tapes named after people, category folders) into a project and the library, uploading only what is new. Claude Code with a local cast folder: 1) bring_in_cast {step: ticket} gives a ticket and a scan command; run it (it sends names, sizes and fingerprints, never files). 2) check_cast_files {ticket_id}: who is known, new or to check. 3) bring_in_cast {step: start} with a decision for every check row (repeat while more). 4) run the upload command with the same ticket. 5) bring_in_cast {step: finish} (repeat while more). 6) cast_intake_status {batch_id}. The ticket only hands over the listing and reads upload links; every change runs as the person.",
+      "description": "Bring a local cast folder (person folders, tapes named after people, category folders) into a project and the library, uploading only what is new. Claude Code with a local cast folder: 1) bring_in_cast {step: ticket} gives a ticket and a scan command; run it (it sends names, sizes and fingerprints, never files). 2) check_cast_files {ticket_id}: who is known, new (with probable duplicates) or skipped, decided automatically. 3) bring_in_cast {step: start} (no decisions; repeat while more). 4) run the upload command with the same ticket. 5) bring_in_cast {step: finish} (repeat while more). 6) cast_intake_status {batch_id}. The ticket only hands over the listing and reads upload links; every change runs as the person.",
       "operationId": "bring_in_cast",
       "http": {
         "method": "POST",
@@ -60809,14 +60809,6 @@
               "ticket_id": {
                 "$ref": "#/$defs/Id"
               },
-              "decisions": {
-                "type": "array",
-                "maxItems": 5000,
-                "items": {
-                  "$ref": "#/$defs/CastIntakeDecision"
-                },
-                "description": "With start: a decision for every check row; known and new rows default to existing and new (give skip to leave one out)."
-              },
               "labels": {
                 "anyOf": [
                   {
@@ -60839,43 +60831,6 @@
             },
             "required": [
               "step"
-            ]
-          },
-          "CastIntakeDecision": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "ref": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 1000,
-                "description": "The row ref check_cast_files gave."
-              },
-              "action": {
-                "type": "string",
-                "enum": [
-                  "existing",
-                  "new",
-                  "skip"
-                ]
-              },
-              "candidate_id": {
-                "$ref": "#/$defs/Id",
-                "description": "With existing: the library person (one of the row's options, or one you found with find_people)."
-              },
-              "name": {
-                "type": "string",
-                "maxLength": 200,
-                "description": "With new: the profile name (defaults to the folder or file name)."
-              },
-              "name_ar": {
-                "type": "string",
-                "maxLength": 200
-              }
-            },
-            "required": [
-              "ref",
-              "action"
             ]
           },
           "CastIntakeLabelChoice": {
@@ -61016,7 +60971,7 @@
       "name": "check_cast_files",
       "title": "Check a cast folder",
       "toolset": "journey",
-      "description": "Check a handed-over cast folder against the library, person by person (known / new / check) and file by file (already there / new). Reads only; the result is kept on the ticket for bring_in_cast start. Check rows list their options: compare with view_person or contact_sheet before deciding.",
+      "description": "Check a handed-over cast folder against the library, person by person (known / new / skipped, decided automatically) and file by file (already there / new). Reads only; the result is kept on the ticket for bring_in_cast start. A new person the check was unsure about lists maybe_same: they are still made new and linked to those profiles as probable duplicates, so nothing waits for a person.",
       "operationId": "check_cast_files",
       "http": {
         "method": "POST",
@@ -61047,12 +61002,12 @@
                 "type": "string",
                 "enum": [
                   "default",
-                  "check",
                   "new",
                   "known_new",
-                  "known_nothing"
+                  "known_nothing",
+                  "skipped"
                 ],
-                "description": "One group, 200 rows from offset (default: every check row and the first 100 new and known-with-new-material rows)."
+                "description": "One group, 200 rows from offset (default: the first 100 new and known-with-new-material rows and 50 skipped)."
               },
               "offset": {
                 "type": "integer",
@@ -61456,6 +61411,14 @@
     {
       "operation_id": "get_cast_intake_targets",
       "reason": "c18: the cast-folder script's ticket route (no user session); Claude's side is bring_in_cast."
+    },
+    {
+      "operation_id": "check_cast_intake",
+      "reason": "c18 Bring in cast: the browser's folder check; Claude reaches the same shared check through the check_cast_files journey tool (ticket hand-over)."
+    },
+    {
+      "operation_id": "check_cast_intake",
+      "reason": "c18 Bring in cast: the browser's folder check; Claude reaches the same shared check through the check_cast_files journey tool (ticket hand-over)."
     }
   ]
 }

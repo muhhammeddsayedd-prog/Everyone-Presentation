@@ -22693,11 +22693,13 @@ paths:
       operationId: check_cast_intake
       summary: Check a dropped folder against the Cast Library before uploading anything
       description: c18. Groups the files into people (person folders, loose tapes named after the person, category folders as suggested labels),
-        folds repeats inside the folder, and answers each person and file. A person is known when one of their files is already on exactly one
-        profile (tape sha256 or quick fingerprint, photo perceptual hash within 6 bits) or the best name source is a confident c17 match nothing
-        contradicts; new when no name source or file points at anyone; check otherwise (namesakes, folder and tape names that disagree, a file
-        on several profiles, a one-word name, several names in one file). A check row is decided by a person before upload. Nothing is written;
-        send only paths, sizes and fingerprints, never the files.
+        folds repeats inside the folder, and answers each person and file. Decided automatically; no person checks anything (owner 2026-12-16).
+        A person is known when the library already holds one of their tapes (sha256 or quick fingerprint) or two of their photos (perceptual hash
+        within 6 bits) on one profile (most files wins; the confident name breaks a tie), or when the best name source is a confident c17 match
+        nothing contradicts (not a one-word name). Otherwise they are new; when something pointed at library profiles (a likely name, namesakes,
+        one photo, a one-word name, a lesser name source, a file on several profiles) those are listed in maybe_same and the new profile is linked
+        to them as a probable duplicate. Several names in one file and unnamed loose photos are skipped. Nothing is written; send only paths,
+        sizes and fingerprints, never the files.
       x-mcp-exposed: false
       x-capability: cast.read
       requestBody:
@@ -22762,9 +22764,9 @@ paths:
     post:
       operationId: start_cast_intake
       summary: Create the new people of a checked folder and add people without tapes to the project
-      description: c18. After the sorting screen. Each step of each row has its own idempotency key derived from batch_id and ref, so the same
-        call can be repeated after a failure. One row failing never stops the others. People with tapes join the project when the tape is scanned
-        (upload the tape with candidate_id and batch_id). Existing people's facts are never changed here.
+      description: c18. After the check, with its automatic decisions. Each step of each row has its own idempotency key derived from batch_id
+        and ref, so the same call can be repeated after a failure. One row failing never stops the others. People with tapes join the project
+        when the tape is scanned (upload the tape with candidate_id and batch_id). Existing people's facts are never changed here.
       x-mcp-exposed: false
       x-capability: cast.write
       requestBody:
@@ -23298,10 +23300,10 @@ paths:
               $ref: '#/components/schemas/BringInCastInput'
       description: 'Bring a local cast folder (person folders, tapes named after people, category folders) into a project and the library, uploading
         only what is new. Claude Code with a local cast folder: 1) bring_in_cast {step: ticket} gives a ticket and a scan command; run it (it
-        sends names, sizes and fingerprints, never files). 2) check_cast_files {ticket_id}: who is known, new or to check. 3) bring_in_cast {step:
-        start} with a decision for every check row (repeat while more). 4) run the upload command with the same ticket. 5) bring_in_cast {step:
-        finish} (repeat while more). 6) cast_intake_status {batch_id}. The ticket only hands over the listing and reads upload links; every change
-        runs as the person.'
+        sends names, sizes and fingerprints, never files). 2) check_cast_files {ticket_id}: who is known, new (with probable duplicates) or skipped,
+        decided automatically. 3) bring_in_cast {step: start} (no decisions; repeat while more). 4) run the upload command with the same ticket.
+        5) bring_in_cast {step: finish} (repeat while more). 6) cast_intake_status {batch_id}. The ticket only hands over the listing and reads
+        upload links; every change runs as the person.'
   /cast-intake-tickets/{ticket_id}/check:
     post:
       operationId: check_cast_files
@@ -23393,9 +23395,9 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CheckCastFilesInput'
-      description: 'Check a handed-over cast folder against the library, person by person (known / new / check) and file by file (already there
-        / new). Reads only; the result is kept on the ticket for bring_in_cast start. Check rows list their options: compare with view_person
-        or contact_sheet before deciding.'
+      description: 'Check a handed-over cast folder against the library, person by person (known / new / skipped, decided automatically) and file
+        by file (already there / new). Reads only; the result is kept on the ticket for bring_in_cast start. A new person the check was unsure
+        about lists maybe_same: they are still made new and linked to those profiles as probable duplicates, so nothing waits for a person.'
   /cast-intake-batches/{batch_id}:
     get:
       operationId: cast_intake_status
@@ -37172,16 +37174,18 @@ components:
     CastIntakePeopleRow:
       type: object
       additionalProperties: false
-      description: 'c18: one person of the folder. A person is known when one of their files is already on exactly one profile (tape sha256 or
-        quick fingerprint, photo perceptual hash within 6 bits) or the best name source is a confident c17 match nothing contradicts; new when
-        no name source or file points at anyone; check otherwise (namesakes, folder and tape names that disagree, a file on several profiles,
-        a one-word name, several names in one file). A check row is decided by a person before upload.'
+      description: 'c18: one person of the folder. Decided automatically; no person checks anything (owner 2026-12-16). A person is known when
+        the library already holds one of their tapes (sha256 or quick fingerprint) or two of their photos (perceptual hash within 6 bits) on one
+        profile (most files wins; the confident name breaks a tie), or when the best name source is a confident c17 match nothing contradicts
+        (not a one-word name). Otherwise they are new; when something pointed at library profiles (a likely name, namesakes, one photo, a one-word
+        name, a lesser name source, a file on several profiles) those are listed in maybe_same and the new profile is linked to them as a probable
+        duplicate. Several names in one file and unnamed loose photos are skipped.'
       required:
       - ref
       - verdict
       - candidate_id
       - matched_by
-      - alternatives
+      - maybe_same
       - reasons
       - files
       - layout
@@ -37202,7 +37206,7 @@ components:
           enum:
           - known
           - new
-          - check
+          - skip
         candidate_id:
           anyOf:
           - $ref: '#/components/schemas/Id'
@@ -37215,12 +37219,12 @@ components:
             enum:
             - file
             - name
-        alternatives:
+        maybe_same:
           type: array
           maxItems: 4
           items:
             $ref: '#/components/schemas/Id'
-          description: 'Check rows: the profiles worth comparing, best first.'
+          description: 'New people: library profiles they may also be, best first (linked as probable duplicates at start).'
         reasons:
           type: array
           items:
@@ -37394,7 +37398,8 @@ components:
           - people
           - known
           - new
-          - check
+          - skipped_people
+          - maybe_same
           - new_tapes
           - new_photos
           - already_there
@@ -37413,7 +37418,10 @@ components:
             new:
               type: integer
               minimum: 0
-            check:
+            skipped_people:
+              type: integer
+              minimum: 0
+            maybe_same:
               type: integer
               minimum: 0
             new_tapes:
@@ -37438,7 +37446,7 @@ components:
       - ref
       - action
       - has_tapes
-      description: 'c18: one sorting-screen row after the user decided it.'
+      description: 'c18: one person of the check, as decided automatically.'
       properties:
         ref:
           type: string
@@ -37475,6 +37483,12 @@ components:
         has_tapes:
           type: boolean
           description: 'This person has tapes to upload in this batch: they join the project when the tape is scanned.'
+        maybe_same:
+          type: array
+          maxItems: 4
+          items:
+            $ref: '#/components/schemas/Id'
+          description: 'new: library profiles this person may also be; linked as probable duplicates (Merge / Different person in the library).'
     CastIntakeStart:
       type: object
       additionalProperties: false
@@ -37512,6 +37526,10 @@ components:
           - type: 'null'
         created:
           type: boolean
+        linked:
+          type: integer
+          minimum: 0
+          description: 'new with maybe_same: probable-duplicate links made (0 when they could not be made; never blocks).'
         project:
           type: string
           enum:
@@ -37773,34 +37791,6 @@ components:
                 anyOf:
                 - $ref: '#/components/schemas/Id'
                 - type: 'null'
-    CastIntakeDecision:
-      type: object
-      additionalProperties: false
-      properties:
-        ref:
-          type: string
-          minLength: 1
-          maxLength: 1000
-          description: The row ref check_cast_files gave.
-        action:
-          type: string
-          enum:
-          - existing
-          - new
-          - skip
-        candidate_id:
-          $ref: '#/components/schemas/Id'
-          description: 'With existing: the library person (one of the row''s options, or one you found with find_people).'
-        name:
-          type: string
-          maxLength: 200
-          description: 'With new: the profile name (defaults to the folder or file name).'
-        name_ar:
-          type: string
-          maxLength: 200
-      required:
-      - ref
-      - action
     BringInCastInput:
       type: object
       additionalProperties: false
@@ -37816,12 +37806,6 @@ components:
             complete what the script sent (repeat while more). cancel: close the hand-over.'
         ticket_id:
           $ref: '#/components/schemas/Id'
-        decisions:
-          type: array
-          maxItems: 5000
-          items:
-            $ref: '#/components/schemas/CastIntakeDecision'
-          description: 'With start: a decision for every check row; known and new rows default to existing and new (give skip to leave one out).'
         labels:
           anyOf:
           - type: string
@@ -37856,11 +37840,11 @@ components:
           type: string
           enum:
           - default
-          - check
           - new
           - known_new
           - known_nothing
-          description: 'One group, 200 rows from offset (default: every check row and the first 100 new and known-with-new-material rows).'
+          - skipped
+          description: 'One group, 200 rows from offset (default: the first 100 new and known-with-new-material rows and 50 skipped).'
         offset:
           type: integer
           minimum: 0

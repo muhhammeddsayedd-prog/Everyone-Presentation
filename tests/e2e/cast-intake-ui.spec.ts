@@ -20,7 +20,7 @@ const person = (id: string, name: string, tapes = 1): CastIntakePerson => ({ can
 const SAMIR_TAPE = Buffer.from('synthetic tape bytes: samir');
 const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
-interface State { checks: number; started: { ref: string; action: string; candidate_id?: string; name?: string; gender?: string; has_tapes: boolean }[];
+interface State { checks: number; started: { ref: string; action: string; candidate_id?: string; name?: string; gender?: string; has_tapes: boolean; maybe_same?: string[] }[];
   tapeSessions: { candidate_id: string; filename: string; batch_id: string }[]; photoSessions: { candidate_id: string; filename: string }[]; puts: string[]; photoCompletes: number; tapeCompletes: number }
 
 async function fixture(page: Page): Promise<State> {
@@ -102,7 +102,7 @@ test.afterEach(async () => { for (const dir of made.splice(0)) await rm(dir, { r
 
 const lane = `/projects/${project}/casting/${workspace}/shortlist`;
 
-test('a dropped folder is sorted into people; only new tapes and photos upload, after the unclear person is decided', async ({ page }) => {
+test('a dropped folder uploads by itself: only new tapes and photos, an unsure person made new and linked', async ({ page }) => {
   const state = await fixture(page);
   await page.goto(lane);
   const people = await openPeople(page);
@@ -121,46 +121,34 @@ test('a dropped folder is sorted into people; only new tapes and photos upload, 
   });
   await sheet.getByLabel('Cast folder').setInputFiles(folder);
 
-  const summary = sheet.getByLabel('Summary');
-  await expect(summary).toContainText('4 people', { timeout: 30_000 });
-  await expect(summary).toContainText('2 in the library');
-  await expect(summary).toContainText('1 new');
-  await expect(summary).toContainText('1 to check');
-  await expect(summary).toContainText('1 file already there');
-  expect(state.checks).toBe(1);
-
-  // Groups: Check first (open), then New, then known with new material; "nothing new" starts closed.
-  await expect(sheet.getByRole('button', { name: /^Check 1$/u })).toHaveAttribute('aria-expanded', 'true');
-  await expect(sheet.getByRole('button', { name: /^In the library — nothing new 1$/u })).toHaveAttribute('aria-expanded', 'false');
-  await expect(sheet.getByText('Rana Synthetic', { exact: true })).toBeVisible();
-  await expect(sheet.getByText('+2 photos', { exact: false })).toBeVisible();
-  await expect(sheet.getByText('Karim Synthetic', { exact: true })).toBeVisible();
-  await expect(sheet.getByText('Several people have this name')).toBeVisible();
-
-  // Folder labels: the gender folders are offered (on by default).
-  const labels = sheet.getByRole('group', { name: 'Folder labels for new people' });
-  await expect(labels.getByRole('checkbox', { name: /Female → Gender: Female/u })).toBeChecked();
-  // Only people who may become new count: Karim and Samir are known, so Male is offered for Omar alone.
-  await expect(labels.getByRole('checkbox', { name: /Male → Gender: Male · 1 person$/u })).toBeChecked();
-
-  // Nothing can upload until the namesake row is decided.
-  const upload = sheet.getByRole('button', { name: /^Upload /u });
-  await expect(upload).toBeDisabled();
-  await expect(sheet.getByText('1 person to check first.')).toBeVisible();
-  await sheet.getByRole('radiogroup', { name: 'Who is Omar Ashraf Synthetic?' }).getByRole('radio', { name: /Omar Ashraf Synthetic Attia/u }).check();
-  await expect(upload).toBeEnabled();
-  await expect(upload).toHaveText('Upload 2 tapes and 2 photos · 1 new, 3 in the library');
-
-  await upload.click();
+  // No sorting step and no upload button: after the check it goes straight to sending.
   await expect(sheet.getByRole('button', { name: 'Done' })).toBeVisible({ timeout: 30_000 });
+  const summary = sheet.getByLabel('Summary');
+  await expect(summary).toContainText('4 people');
+  await expect(summary).toContainText('2 in the library');
+  await expect(summary).toContainText('2 new');
+  await expect(summary).toContainText('1 file already there');
+  await expect(summary).not.toContainText('to check');
+  await expect(sheet.getByRole('radiogroup')).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: /^Upload /u })).toHaveCount(0);
+  expect(state.checks).toBe(1);
   await expect(sheet.getByText('Everything new is uploading into the library.', { exact: false })).toBeVisible();
   await expect(sheet.getByText('4 of 4 files sent')).toBeVisible();
 
-  // Samir's tape was already in the library: he joins the project, with no upload. Karim's and Omar's tapes go to their profiles.
+  // The namesake is reported as a probable duplicate, not asked about.
+  const report = sheet.getByLabel('Probable duplicates');
+  await expect(report).toContainText('1 new person may already be in the library.');
+  await expect(report).toContainText('Omar Ashraf Synthetic — may be Omar Ashraf Synthetic Attia, Omar Ashraf Synthetic Nour');
+
+  // Samir's tape was already in the library: he joins the project, with no upload. Karim's tape goes to his profile;
+  // Omar becomes a new person linked to both namesakes; the gender folders are applied to new people.
   expect(state.started.map(p => [p.action, p.candidate_id ?? p.name, p.has_tapes]).sort()).toEqual([
-    ['existing', K, true], ['existing', O1, true], ['existing', S, false], ['new', 'Rana Synthetic', false]].sort());
-  expect(state.started.find(p => p.action === 'new')?.gender).toBe('female');
-  expect(state.tapeSessions.map(s => [s.candidate_id, s.filename]).sort()).toEqual([[K, 'Karim Synthetic.mp4'], [O1, 'Omar Ashraf Synthetic.mp4']].sort());
+    ['existing', K, true], ['existing', S, false], ['new', 'Omar Ashraf Synthetic', true], ['new', 'Rana Synthetic', false]].sort());
+  expect(state.started.find(p => p.name === 'Omar Ashraf Synthetic')?.maybe_same).toEqual([O1, O2]);
+  expect(state.started.find(p => p.name === 'Omar Ashraf Synthetic')?.gender).toBe('male');
+  expect(state.started.find(p => p.name === 'Rana Synthetic')?.gender).toBe('female');
+  expect(state.started.find(p => p.name === 'Rana Synthetic')?.maybe_same).toBeUndefined();
+  expect(state.tapeSessions.map(s => [s.candidate_id, s.filename]).sort()).toEqual([[K, 'Karim Synthetic.mp4'], [NEW, 'Omar Ashraf Synthetic.mp4']].sort());
   expect(new Set(state.tapeSessions.map(s => s.batch_id)).size).toBe(1);
   expect(state.tapeCompletes).toBe(2);
   expect(state.photoSessions.map(s => s.candidate_id)).toEqual([NEW, NEW]);
@@ -168,14 +156,14 @@ test('a dropped folder is sorted into people; only new tapes and photos upload, 
   expect(state.photoCompletes).toBe(2);
 });
 
-test('in the Library the sheet only checks: no upload button without a project', async ({ page }) => {
+test('in the Library the sheet only checks: nothing is sent without a project', async ({ page }) => {
   const state = await fixture(page);
   await page.goto('/library/cast');
   await page.getByRole('button', { name: 'Check a cast folder' }).click();
   const sheet = page.getByRole('dialog', { name: 'Bring in cast' });
   await sheet.getByLabel('Cast folder').setInputFiles(await tree({ 'Male/Samir Synthetic.mp4': SAMIR_TAPE }));
   await expect(sheet.getByLabel('Summary')).toContainText('1 in the library', { timeout: 30_000 });
-  await expect(sheet.getByText('Open a project to upload', { exact: false })).toBeVisible();
-  await expect(sheet.getByRole('button', { name: /^Upload /u })).toHaveCount(0);
+  await expect(sheet.getByText('Open a project to bring these people in', { exact: false })).toBeVisible();
+  await expect(sheet.getByText('files sent', { exact: false })).toHaveCount(0);
   expect(state.started).toHaveLength(0);
 });

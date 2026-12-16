@@ -1,7 +1,7 @@
 """c18 (Bring in cast): contract changes. Source generation only; idempotent.
 
   * CastIntake* schemas; POST /cast-intake/check: a dropped folder's listing (paths, sizes, fingerprints) answered person by
-    person (known / new / check) and file by file (already there / new tape / new photo / repeat). Nothing is written.
+    person (known / new / skip, decided automatically) and file by file (already there / new tape / new photo / repeat). Nothing is written.
     HTTP only for now; Claude reaches the same check through the journey tool check_cast_files (c18 phase 4).
 
 Run with an interpreter that has PyYAML (the main checkout's .venv-skills), then:
@@ -26,10 +26,13 @@ nullable = lambda schema: {'anyOf': [schema, {'type': 'null'}]}
 HEX64 = {'type': 'string', 'pattern': '^[a-f0-9]{64}$'}
 STR = {'type': 'string'}
 
-RULES = ('A person is known when one of their files is already on exactly one profile (tape sha256 or quick fingerprint, '
-         'photo perceptual hash within 6 bits) or the best name source is a confident c17 match nothing contradicts; new when '
-         'no name source or file points at anyone; check otherwise (namesakes, folder and tape names that disagree, a file on '
-         'several profiles, a one-word name, several names in one file). A check row is decided by a person before upload.')
+RULES = ('Decided automatically; no person checks anything (owner 2026-12-16). A person is known when the library already holds '
+         'one of their tapes (sha256 or quick fingerprint) or two of their photos (perceptual hash within 6 bits) on one profile '
+         '(most files wins; the confident name breaks a tie), or when the best name source is a confident c17 match nothing '
+         'contradicts (not a one-word name). Otherwise they are new; when something pointed at library profiles (a likely name, '
+         'namesakes, one photo, a one-word name, a lesser name source, a file on several profiles) those are listed in '
+         'maybe_same and the new profile is linked to them as a probable duplicate. Several names in one file and unnamed '
+         'loose photos are skipped.')
 
 FILE = {
     'type': 'object', 'additionalProperties': False, 'required': ['path', 'size'],
@@ -65,14 +68,14 @@ SOURCE = {
 PERSON_ROW = {
     'type': 'object', 'additionalProperties': False,
     'description': 'c18: one person of the folder. ' + RULES,
-    'required': ['ref', 'verdict', 'candidate_id', 'matched_by', 'alternatives', 'reasons', 'files', 'layout', 'name', 'name_ar', 'name_latin',
+    'required': ['ref', 'verdict', 'candidate_id', 'matched_by', 'maybe_same', 'reasons', 'files', 'layout', 'name', 'name_ar', 'name_latin',
                  'sources', 'labels', 'flags', 'merged_refs', 'similar_refs'],
     'properties': {
         'ref': {'type': 'string', 'description': 'The person folder path, or the loose file path.'},
-        'verdict': {'type': 'string', 'enum': ['known', 'new', 'check']},
+        'verdict': {'type': 'string', 'enum': ['known', 'new', 'skip']},
         'candidate_id': {**nullable(R('Id')), 'description': 'The library profile of a known person (the kept profile of a merged one).'},
         'matched_by': {'type': 'array', 'items': {'type': 'string', 'enum': ['file', 'name']}},
-        'alternatives': {'type': 'array', 'maxItems': 4, 'items': R('Id'), 'description': 'Check rows: the profiles worth comparing, best first.'},
+        'maybe_same': {'type': 'array', 'maxItems': 4, 'items': R('Id'), 'description': 'New people: library profiles they may also be, best first (linked as probable duplicates at start).'},
         'reasons': {'type': 'array', 'items': {'type': 'string', 'enum': ['several_names', 'sources_disagree', 'name_uncertain', 'namesakes',
                                                                           'files_on_several_profiles', 'files_and_name_disagree', 'no_name', 'one_word_name']}},
         'files': {'type': 'array', 'items': {'type': 'object', 'additionalProperties': False, 'required': ['path', 'kind', 'verdict'],
@@ -104,8 +107,8 @@ RESULT = {
         'categories': {'type': 'array', 'items': {'type': 'object', 'additionalProperties': False, 'required': ['path', 'labels'],
                        'properties': {'path': STR, 'labels': {'type': 'array', 'items': R('CastIntakeLabel')}}}},
         'counts': {'type': 'object', 'additionalProperties': False,
-                   'required': ['files', 'people', 'known', 'new', 'check', 'new_tapes', 'new_photos', 'already_there', 'repeats', 'skipped'],
-                   'properties': {k: COUNT for k in ['files', 'people', 'known', 'new', 'check', 'new_tapes', 'new_photos', 'already_there', 'repeats', 'skipped']}},
+                   'required': ['files', 'people', 'known', 'new', 'skipped_people', 'maybe_same', 'new_tapes', 'new_photos', 'already_there', 'repeats', 'skipped'],
+                   'properties': {k: COUNT for k in ['files', 'people', 'known', 'new', 'skipped_people', 'maybe_same', 'new_tapes', 'new_photos', 'already_there', 'repeats', 'skipped']}},
     },
 }
 
@@ -138,7 +141,7 @@ api['paths']['/cast-intake/check'] = plain({'post': {
 ID = R('Id')
 START_PERSON = {
     'type': 'object', 'additionalProperties': False, 'required': ['ref', 'action', 'has_tapes'],
-    'description': 'c18: one sorting-screen row after the user decided it.',
+    'description': 'c18: one person of the check, as decided automatically.',
     'properties': {
         'ref': {'type': 'string', 'minLength': 1, 'maxLength': 1000, 'description': 'people[].ref of the check.'},
         'action': {'type': 'string', 'enum': ['existing', 'new']},
@@ -148,6 +151,7 @@ START_PERSON = {
         'gender': {'type': 'string', 'enum': ['male', 'female'], 'description': 'new: a folder label the user kept on.'},
         'country': {'type': 'string', 'maxLength': 200, 'description': 'new: a country folder label the user turned on (country of residence).'},
         'has_tapes': {'type': 'boolean', 'description': 'This person has tapes to upload in this batch: they join the project when the tape is scanned.'},
+        'maybe_same': {'type': 'array', 'maxItems': 4, 'items': ID, 'description': 'new: library profiles this person may also be; linked as probable duplicates (Merge / Different person in the library).'},
     },
 }
 START = {
@@ -159,6 +163,7 @@ START_ROW = {
     'type': 'object', 'additionalProperties': False, 'required': ['ref', 'candidate_id', 'created', 'project', 'error'],
     'properties': {
         'ref': STR, 'candidate_id': nullable(ID), 'created': {'type': 'boolean'},
+        'linked': {'type': 'integer', 'minimum': 0, 'description': 'new with maybe_same: probable-duplicate links made (0 when they could not be made; never blocks).'},
         'project': {'type': 'string', 'enum': ['added', 'already_member', 'with_tape', 'refused', 'not_done'],
                     'description': 'with_tape: joins when the tape is scanned; refused: see error (for example ROLE_REQUIREMENTS_NOT_MET).'},
         'error': nullable({'type': 'object', 'additionalProperties': False, 'required': ['code', 'message'], 'properties': {'code': STR, 'message': STR}}),
@@ -221,7 +226,7 @@ KEY = {'name': 'Idempotency-Key', 'in': 'header', 'required': True, 'schema': {'
 UPLOAD_ID = {'name': 'upload_id', 'in': 'path', 'required': True, 'schema': ID}
 api['paths']['/cast-intake/start'] = plain({'post': {
     'operationId': 'start_cast_intake', 'summary': 'Create the new people of a checked folder and add people without tapes to the project',
-    'description': 'c18. After the sorting screen. Each step of each row has its own idempotency key derived from batch_id and ref, so the same '
+    'description': 'c18. After the check, with its automatic decisions. Each step of each row has its own idempotency key derived from batch_id and ref, so the same '
                    'call can be repeated after a failure. One row failing never stops the others. People with tapes join the project when '
                    'the tape is scanned (upload the tape with candidate_id and batch_id). Existing people\'s facts are never changed here.',
     'x-mcp-exposed': False, 'x-capability': 'cast.write',

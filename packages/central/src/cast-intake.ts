@@ -1,4 +1,5 @@
-// c18 Bring in cast: the writes after the sorting screen. startCastIntake creates the new people and adds people
+// c18 Bring in cast: the writes after the check. startCastIntake creates the new people (linked to the profiles they may
+// also be, as probable duplicates) and adds people
 // without tapes to the project (existing operations, one idempotency key per step); photo uploads reserve, transfer
 // (signed PUT straight to Storage) and complete a profile photo; castIntakeStatus lists a batch's uploads.
 // Tapes keep the existing upload route (with candidate_id and batch_id).
@@ -177,7 +178,7 @@ export async function createCentralCastIntake(client: SupabaseClient, storageOri
   }
 
   return {
-    /** After the sorting screen: create the new people, add people without tapes to the project. Safe to repeat with the same batch_id. */
+    /** After the check: create the new people, add people without tapes to the project. Safe to repeat with the same batch_id. */
     async startCastIntake(acting: Actor, raw: unknown, context?: MutationContext) {
       actor(acting);
       let input; try { input = parseCastIntakeStart(raw); } catch (error) { if (error instanceof CastIntakeInputError) inputError(error.message); throw error; }
@@ -197,6 +198,11 @@ export async function createCentralCastIntake(client: SupabaseClient, storageOri
         addToProject: async (workspaceId, candidateId, k) => {
           const added = await candidates.addWorkspaceCandidate(acting, workspaceId, { candidate_id: candidateId }, sub(k));
           return { already_member: added.already_member };
+        },
+        linkMaybeSame: async (candidateId, otherIds, batchId) => {
+          const value = object(await rpc('eps_cast_intake_link_maybe', { p_candidate_id: candidateId, p_other_ids: otherIds, p_batch_id: batchId }, context));
+          if (!Number.isSafeInteger(value.linked) || (value.linked as number) < 0) invalid();
+          return { linked: value.linked as number };
         },
       });
     },
