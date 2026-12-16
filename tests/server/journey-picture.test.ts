@@ -81,18 +81,82 @@ test('set_picture head_to_chest with a new picture pins it first, then crops wit
   assert.notEqual(keys[0], keys[1]);
 });
 
-test('set_picture head_to_chest without a detected face says framing is pending (or no face) and suggests a manual crop', async () => {
-  for (const [status, enabled, expected, words] of [['pending', true, 'framing_pending', /has not finished/u], ['pending', false, 'framing_pending', /switched off/u], ['none', true, 'no_face', /no face was found/u]] as const) {
+test('set_picture head_to_chest without a usable face says so (switched off, no face, unreadable) and suggests a manual crop', async () => {
+  for (const [status, enabled, expected, words] of [['pending', false, 'framing_pending', /switched off/u], ['none', true, 'no_face', /no face was found/u]] as const) {
     const { ctx, calls } = fake({ list_workspace_candidates: () => [pinned()], request_portrait_framing: () => framing(status, enabled), update_workspace_candidate: () => pinned() });
     const result = await setPicture(ctx, W, { candidate_id: 'c1', crop: 'head_to_chest' }, KEY);
     assert.equal(result.status, expected); assert.match(result.summary, words); assert.match(result.summary, /manual crop/u);
     assert.equal(updates(calls).length, 0, 'nothing is written when the picture is unchanged');
-    assert.equal(result.next_actions[0].tool, 'set_picture');
+    assert.equal(result.next_actions[0].tool, 'set_picture'); assert.equal(result.job_id, null);
   }
   // When framing cannot be read at all, it says so rather than guessing.
   const unreadable = fake({ list_workspace_candidates: () => [pinned()], update_workspace_candidate: () => pinned() });
   const result = await setPicture(unreadable.ctx, W, { candidate_id: 'c1', crop: 'head_to_chest' }, KEY);
   assert.equal(result.status, 'framing_pending'); assert.match(result.summary, /could not be read/u);
+});
+
+// c19 (S4): a pending picture names its detecting job; after 60 s (or with no job) it is framed by default.
+const JOB = '50000000-0000-4000-8000-000000000001'; const T0 = Date.parse('2026-12-16T10:40:00.000Z');
+const waiting = (job: { id: string; status: 'queued' | 'running'; created_at: string } | null, asset = 'asset-1') => {
+  const value = framing('pending', true, asset); return { ...value, subjects: value.subjects.map(row => ({ ...row, job })) };
+};
+function timed(handlers: Record<string, Handler>, at: number) { const made = fake(handlers); made.ctx.now = () => at; return made; }
+
+test('set_picture head_to_chest returns the face-detection job to wait on while detection is younger than 60 s', async () => {
+  const { ctx, calls } = timed({ list_workspace_candidates: () => [pinned()], request_portrait_framing: () => waiting({ id: JOB, status: 'queued', created_at: new Date(T0).toISOString() }),
+    update_workspace_candidate: () => pinned() }, T0 + 20_000);
+  const result = await setPicture(ctx, W, { candidate_id: 'c1', crop: 'head_to_chest' }, KEY);
+  assert.equal(result.status, 'framing_pending'); assert.equal(result.job_id, JOB);
+  assert.deepEqual(result.next_actions[0], { tool: 'wait_for_job', arguments: { job_id: JOB }, why: result.next_actions[0].why });
+  assert.match(result.summary, /at most 40 s more/u); assert.match(result.summary, /default crop/u);
+  assert.equal(updates(calls).length, 0, 'the unchanged picture is not written while detection runs');
+  // A new picture is pinned first (so detection is queued for it) and the job is returned for it.
+  let version = 4;
+  const fresh = timed({ list_workspace_candidates: () => [pinned()], list_candidate_photos: () => [{ id: 'ph1', position: 1, cover: true, asset_id: 'photo-asset', thumb_asset_id: 't1' }],
+    request_portrait_framing: () => waiting({ id: JOB, status: 'running', created_at: new Date(T0).toISOString() }, 'photo-asset'), update_workspace_candidate: () => ({ ...pinned(), row_version: ++version }) }, T0 + 1_000);
+  const pinnedFirst = await setPicture(fresh.ctx, W, { candidate_id: 'c1', photo_id: 'ph1', crop: 'head_to_chest' }, KEY);
+  assert.equal(pinnedFirst.job_id, JOB); assert.equal(updates(fresh.calls).length, 1); assert.equal(updates(fresh.calls)[0].portrait_crop, null);
+  assert.match(pinnedFirst.summary, /running/u);
+});
+
+test('set_picture head_to_chest frames by default after 60 s without detection, and says automatic framing will refine it', async () => {
+  const { ctx, calls } = timed({ list_workspace_candidates: () => [pinned()], request_portrait_framing: () => waiting({ id: JOB, status: 'queued', created_at: new Date(T0).toISOString() }),
+    update_workspace_candidate: () => pinned() }, T0 + 60_000);
+  const result = await setPicture(ctx, W, { candidate_id: 'c1', crop: 'head_to_chest' }, KEY);
+  assert.equal(result.status, 'pinned'); assert.equal(result.job_id, JOB);
+  assert.deepEqual(updates(calls), [{ row_version: 4, portrait_asset_id: 'asset-1', portrait_source: 'frame', media_selection_state: 'pinned', portrait_crop: { focal_x: 0.5, focal_y: 0.32, zoom: 1.6 } }]);
+  assert.match(result.summary, /framed by default/u); assert.match(result.summary, /refine/u); assert.match(result.summary, /60 s/u);
+  assert.deepEqual(result.picture, { kind: 'frame', asset_id: 'asset-1', crop: { focal_x: 0.5, focal_y: 0.32, zoom: 1.6 }, framing: 'manual', preset: 'head_to_chest_default', limits: [] });
+  assert.equal(result.next_actions[0].tool, 'wait_for_job');
+  // Nothing detecting the face (no job named, e.g. a database before m85 or a recent failure): default at once.
+  const none = timed({ list_workspace_candidates: () => [pinned()], request_portrait_framing: () => waiting(null), update_workspace_candidate: () => pinned() }, T0);
+  const now = await setPicture(none.ctx, W, { candidate_id: 'c1', crop: 'head_to_chest' }, KEY);
+  assert.equal(now.status, 'pinned'); assert.equal(now.job_id, null); assert.match(now.summary, /nothing is detecting/u);
+  const legacy = timed({ list_workspace_candidates: () => [pinned()], request_portrait_framing: () => framing('pending'), update_workspace_candidate: () => pinned() }, T0);
+  assert.equal((await setPicture(legacy.ctx, W, { candidate_id: 'c1', crop: 'head_to_chest' }, KEY)).status, 'pinned');
+  // Once the face is found, head_to_chest replaces the default crop.
+  const later = timed({ list_workspace_candidates: () => [pinned({ focal_x: 0.5, focal_y: 0.32, zoom: 1.6 })], request_portrait_framing: () => framing('found'), update_workspace_candidate: () => pinned() }, T0 + 90_000);
+  const refined = await setPicture(later.ctx, W, { candidate_id: 'c1', crop: 'head_to_chest' }, KEY);
+  assert.equal(refined.status, 'pinned'); assert.deepEqual(updates(later.calls)[0].portrait_crop, cropFromSubject(FRAMING_PRESETS.head_to_chest, FACE, EYES, 1280, 720));
+});
+
+test('a library picture whose face is already known is framed head to chest at once, with no job', async () => {
+  const { ctx, calls } = timed({ list_workspace_candidates: () => [pinned()], list_candidate_photos: () => [{ id: 'ph1', position: 1, cover: true, asset_id: 'photo-asset', thumb_asset_id: 't1' }],
+    request_portrait_framing: () => framing('found', true, 'photo-asset'), update_workspace_candidate: () => pinned() }, T0);
+  const result = await setPicture(ctx, W, { candidate_id: 'c1', use: 'library', crop: 'head_to_chest' }, KEY);
+  assert.equal(result.status, 'pinned'); assert.equal(result.job_id, null); assert.equal(calls.filter(row => row.name === 'request_portrait_framing').length, 1);
+  assert.deepEqual(updates(calls).at(-1)!.portrait_crop, cropFromSubject(FRAMING_PRESETS.head_to_chest, FACE, EYES, 1280, 720));
+});
+
+test('set_picture for many people names the face-detection job to wait on and counts those pictures as set', async () => {
+  const pool = ['c1', 'c2'].map((id, n) => ({ ...pinned(), id: `wc${n}`, candidate_id: id, portrait_asset_id: `asset-${n + 1}` }));
+  const subjects = { ...framing('pending'), portraits: 2, pending: 2, subjects: [1, 2].map(n => ({ asset_id: `asset-${n}`, status: 'pending', width: 1280, height: 720, face: null, eyes: null,
+    job: { id: JOB, status: 'queued', created_at: new Date(T0).toISOString() } })) };
+  const { ctx } = timed({ list_workspace_candidates: () => pool, request_portrait_framing: () => subjects, update_workspace_candidate: () => pinned() }, T0 + 5_000);
+  const result = await setPictures(ctx, W, { pictures: [{ candidate_id: 'c1', crop: 'head_to_chest' }, { candidate_id: 'c2', crop: 'head_to_chest' }] }, KEY);
+  assert.equal(result.status, 'pending'); assert.match(result.summary, /2 waiting for face detection/u); assert.doesNotMatch(result.summary, /not set/u);
+  assert.deepEqual(result.results.map(row => row.job_id), [JOB, JOB]);
+  assert.deepEqual(result.next_actions[0].arguments, { job_id: JOB });
 });
 
 test('view_person reports the picture zoom and where the framing comes from', async () => {

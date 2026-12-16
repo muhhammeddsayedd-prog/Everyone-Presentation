@@ -48,6 +48,9 @@ export const REQUIRED_MIGRATIONS = [
   '20261215130000',
   // c17: m80 many profiles and their videos in one call (eps_get_candidates, eps_get_candidates_media).
   '20261215140000',
+  // c19 (S4): m85 face detection claimed with interactive work; pending pictures name their detecting job.
+  // Apply after this web release (its reader accepts the new subject key; the reader before c19 does not).
+  '20261216230000',
 ] as const;
 
 export interface ServerInfo {
