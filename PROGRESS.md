@@ -1,5 +1,12 @@
 # Everyone Presentation Studio - current English-output rollout
 
+## c18 — Bring in cast, Phase 2 app (2026-12-16, same branch, local only)
+- Status: implemented_local. Nothing pushed, deployed or applied live.
+- "Bring in a folder" in the project's People sheet and "Check a cast folder" on the Cast Library page open the Bring in cast sheet. It reads a dropped folder on the computer (fingerprints only), checks it, sorts people into Check / New / In the library (new material) / In the library (nothing new), offers folder labels for new people, and uploads only new tapes and photos (3 tapes and 6 photos at a time). Check rows must be decided first. In the Library it only checks (no project to upload into).
+- Commits 35e84258..693880bb (sheet, LF line endings restored in files an earlier edit had turned CRLF, e2e).
+- Tests: e2e tests/e2e/cast-intake-ui.spec.ts 2/2 (synthetic folder on disk, real domain check over fake library ports); unit+server+contracts 1085/1085; parity PASS; tsc and eslint clean. Phone width checked by screenshot (footer wraps).
+- Open owner decisions: (1) how Claude Code's cast-folder script reaches the server (a hash list and per-file upload links are too large and too exact to pass through tool calls); (2) the photo perceptual-hash backfill is a new worker job kind and needs a worker release; until then photos of people already in the library are only recognised when uploaded through this feature.
+
 ## c18 — Bring in cast, Phase 1 server (2026-12-16, branch c18/cast-intake off c17/cast-search-fix fbf8d81b, local only)
 - Status: implemented_local. Nothing pushed, deployed or applied live. Needs m77a–m80 (c17, not live) first.
 - Check: POST /cast-intake/check groups a dropped folder into people (person folders, loose tapes named after the person, category folders → suggested gender/country labels), folds repeats inside the batch, and answers known / new / check per person and already_there / new_tape / new_photo / repeat per file. Reads only.

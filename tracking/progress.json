@@ -16900,7 +16900,7 @@
     "status": "implemented_local",
     "deployed": false,
     "pushed": false,
-    "part": "Phase 1 server: check, start, photo uploads, batch status. Phases 2-4 not started.",
+    "part": "Phase 1 server and Phase 2 app built. Phase 3 (links) and Phase 4 (Claude) not started.",
     "migrations": {
       "20261216100000_c18_cast_intake_lookup": "replica only",
       "20261216110000_c18_cast_photo_uploads": "replica only"
@@ -16908,10 +16908,17 @@
     "requires": "c17 m77a-m80 applied first (not live)",
     "evidence": {
       "db_tests": "c18/cast-intake-lookup 19 checks, c18/cast-photo-uploads 33 checks (eps-c18-intake replica)",
-      "unit": "1077/1077 (contracts, server, domain)",
+      "unit": "1085/1085 (contracts, server, domain)",
       "parity": "PASS",
-      "real_folder": "CAST - BATCH 3: 589 files, 117 people, 61 known (0 wrong by hand), 25 new, 31 check; read+hash 2.3 s, check 6.7 s"
+      "real_folder": "CAST - BATCH 3: 589 files, 117 people, 61 known (0 wrong by hand), 25 new, 31 check; read+hash 2.3 s, check 6.7 s",
+      "e2e": "tests/e2e/cast-intake-ui.spec.ts 2/2 (mocked API, real domain check, synthetic folder)"
     },
-    "next": "Phase 2 UI: CastIntakeDrop + hash worker + CastIntakeSheet + shared upload queue; entry points Library page, Library panel, People & cast, CastMode"
+    "next": "Owner decisions above; then Phase 4 Claude tools + cast-folder script, Phase 3 link imports",
+    "commits": "664674f0..693880bb",
+    "open_decisions": [
+      "How Claude Code cast-folder script reaches the server (recommended: short-lived batch ticket; one more migration)",
+      "Photo perceptual-hash backfill as a worker job kind (worker release)",
+      "Library-only intake (no project)"
+    ]
   }
 }
