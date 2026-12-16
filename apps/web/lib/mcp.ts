@@ -467,7 +467,7 @@ export function journeyContext(actor: Actor, services: McpServices, clientType: 
       if (!cast) return undefined;
       const sub = (idempotencyKey?: string) => ({ requestId: randomUUID(), clientType, ...(idempotencyKey ? { idempotencyKey } : {}) });
       return { principalId: actor.principal_id,
-        createTicket: (workspaceId: string) => cast.createIntakeTicket(actor, workspaceId),
+        createTicket: (workspaceId: string | null) => cast.createIntakeTicket(actor, workspaceId),
         getTicket: (ticketId: string) => cast.getIntakeTicket(actor, ticketId),
         saveTicket: (ticketId: string, input: Parameters<typeof cast.saveIntakeTicket>[2]) => cast.saveIntakeTicket(actor, ticketId, input),
         check: (input: { files: unknown[]; workspace_id?: string }) => cast.checkCastIntake(actor, input),

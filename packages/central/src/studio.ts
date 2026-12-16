@@ -329,8 +329,9 @@ export async function createCentralStudio(client: SupabaseClient, options: Centr
         return specs ? specs.createUploadSession(actor, { ...input, purpose: 'specs', workspace_id: input.workspace_id }, context) : centralStoragePending();
       }
       if(input.purpose==='candidate_video') {
-        if(typeof input.workspace_id!=='string')invalid('A candidate introduction requires a workspace identifier.');
-        return candidate?candidate.createUploadSession(actor,{...input,purpose:'candidate_video',workspace_id:input.workspace_id},context):centralStoragePending();
+        // c18 library intake: no workspace_id = the library's own storage (no project; internal uploaders only, checked by the database).
+        if(input.workspace_id!==undefined&&typeof input.workspace_id!=='string')invalid('workspace_id must be a workspace identifier, or left out for the library.');
+        return candidate?candidate.createUploadSession(actor,{...input,purpose:'candidate_video'},context):centralStoragePending();
       }
       if(input.purpose==='candidate_support'){
         if(typeof input.workspace_id!=='string'||typeof input.candidate_id!=='string')invalid('A supporting file requires an explicit candidate and workspace.');

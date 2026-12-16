@@ -22,7 +22,8 @@ export function storedName(path: string): string {
 }
 
 export interface RunOptions {
-  batchId: string; workspaceId: string; storageOrigin: string;
+  /** null: library only (no project); workspace_id is then left out of every call. */
+  batchId: string; workspaceId: string | null; storageOrigin: string;
   files: ReadonlyMap<string, File>;
   /** Whole-file sha256 already made while checking (tapes up to 64 MiB, every photo). */
   digests: ReadonlyMap<string, string>;
@@ -36,6 +37,9 @@ export interface RunOptions {
   tapesAtOnce?: number; photosAtOnce?: number;
 }
 
+/** The project the files go through, or nothing in the library. */
+function where(options: Pick<RunOptions, 'workspaceId'>): { workspace_id?: string } { return options.workspaceId ? { workspace_id: options.workspaceId } : {}; }
+
 function message(error: unknown): string { return error instanceof Error ? error.message : 'This file could not be sent.'; }
 
 async function sendTape(item: UploadItem, candidateId: string, options: RunOptions): Promise<Partial<ItemStatus>> {
@@ -46,7 +50,7 @@ async function sendTape(item: UploadItem, candidateId: string, options: RunOptio
   options.signal?.throwIfAborted();
   const reserveKey = await fileKey(options.batchId, `${item.path}\u0000${sha256 ?? file.size}`, 'tape-reserve');
   const session = (await api<UploadSession>('/api/v1/uploads', { method: 'POST', signal: options.signal, headers: { 'Idempotency-Key': reserveKey },
-    body: JSON.stringify({ purpose: 'candidate_video', workspace_id: options.workspaceId, candidate_id: candidateId, batch_id: options.batchId,
+    body: JSON.stringify({ purpose: 'candidate_video', ...where(options), candidate_id: candidateId, batch_id: options.batchId,
       filename: storedName(item.path), mime_type: mime, size_bytes: file.size, ...(sha256 ? { sha256 } : {}) }) })).data;
   if (session.status === 'open') {
     await transferTus({ session, expectedStorageOrigin: options.storageOrigin, file, signal: options.signal,
@@ -79,7 +83,7 @@ async function sendPhoto(item: UploadItem, candidateId: string, options: RunOpti
   try {
     session = (await api<PhotoSession>('/api/v1/candidate-photo-uploads', { method: 'POST', signal: options.signal,
       headers: { 'Idempotency-Key': await fileKey(options.batchId, `${item.path}\u0000${prepared.original.sha256}`, 'photo-reserve') },
-      body: JSON.stringify({ workspace_id: options.workspaceId, candidate_id: candidateId, batch_id: options.batchId, filename: sourceKey,
+      body: JSON.stringify({ ...where(options), candidate_id: candidateId, batch_id: options.batchId, filename: sourceKey,
         size_bytes: prepared.original.blob.size, sha256: prepared.original.sha256, width: prepared.original.width, height: prepared.original.height,
         thumb_size_bytes: prepared.thumb.blob.size, thumb_sha256: prepared.thumb.sha256, thumb_width: prepared.thumb.width, thumb_height: prepared.thumb.height,
         ...(options.photoHashes?.get(item.path) ? { perceptual_hash: options.photoHashes.get(item.path) } : {}) }) })).data;
@@ -106,7 +110,7 @@ export async function runIntake(plan: IntakePlan, options: RunOptions): Promise<
   let rows: CastIntakeStartRow[] = [];
   if (plan.people.length) {
     rows = (await api<{ batch_id: string; people: CastIntakeStartRow[] }>('/api/v1/cast-intake/start', { method: 'POST', signal: options.signal,
-      body: JSON.stringify({ workspace_id: options.workspaceId, batch_id: options.batchId, people: plan.people }) })).data.people;
+      body: JSON.stringify({ ...where(options), batch_id: options.batchId, people: plan.people }) })).data.people;
     options.onStarted?.(rows);
   }
   const ids = new Map(rows.map(row => [row.ref, row.candidate_id]));

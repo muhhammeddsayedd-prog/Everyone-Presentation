@@ -16957,6 +16957,19 @@
     "rollbacks": {
       "slides": "pilot-1f6lq9tai",
       "staging": "pilot-hz6q63j08"
+    },
+    "library_intake": {
+      "date": "2026-12-16",
+      "status": "implemented_unverified",
+      "migration": "20261217170000_c18_library_intake (replica only; previous 20261217160000)",
+      "evidence": [
+        "DB cast-intake-library 18/18 on live-equivalent replica",
+        "regression DB tests pass",
+        "unit 1155/1155",
+        "e2e cast-intake 3/3",
+        "parity PASS 202 tools"
+      ],
+      "next": "Owner yes: apply live, redeploy previews, push"
     }
   }
 }

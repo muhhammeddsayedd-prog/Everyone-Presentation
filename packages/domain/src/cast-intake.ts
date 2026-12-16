@@ -690,13 +690,15 @@ export interface CastIntakeStartPerson {
   /** new: library profiles this person may also be; linked as "probably the same person" (at most 4). */
   maybe_same?: string[];
 }
-export interface CastIntakeStartInput { workspace_id: string; batch_id: string; people: CastIntakeStartPerson[] }
+/** workspace_id omitted: the library only (no project); the files go to the library's own storage. */
+export interface CastIntakeStartInput { workspace_id?: string; batch_id: string; people: CastIntakeStartPerson[] }
 export interface CastIntakeStartRow {
   ref: string;
   candidate_id: string | null;
   created: boolean;
-  /** added / already_member: now in the project; with_tape: joins when the tape is scanned; refused: see error. */
-  project: 'added' | 'already_member' | 'with_tape' | 'refused' | 'not_done';
+  /** added / already_member: now in the project; with_tape: joins when the tape is scanned; refused: see error;
+   * library: brought into the library only (no project). */
+  project: 'added' | 'already_member' | 'with_tape' | 'refused' | 'not_done' | 'library';
   /** new: how many "probably the same person" links were made. */
   linked?: number;
   error: { code: string; message: string } | null;
@@ -723,7 +725,7 @@ export function parseCastIntakeStart(raw: unknown): CastIntakeStartInput {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('Send {workspace_id, batch_id, people: [...]}.');
   const body = raw as Record<string, unknown>;
   if (Object.keys(body).some(key => !['workspace_id', 'batch_id', 'people'].includes(key))) fail('Only workspace_id, batch_id and people are accepted.');
-  if (typeof body.workspace_id !== 'string' || !UUID_RE.test(body.workspace_id)) fail('workspace_id must be an id.');
+  if (body.workspace_id !== undefined && (typeof body.workspace_id !== 'string' || !UUID_RE.test(body.workspace_id))) fail('workspace_id must be an id (leave it out to bring people into the library only).');
   if (typeof body.batch_id !== 'string' || !UUID_RE.test(body.batch_id)) fail('batch_id must be an id (make one per folder and reuse it when retrying).');
   if (!Array.isArray(body.people) || !body.people.length) fail('people must list at least one person.');
   if ((body.people as unknown[]).length > CAST_INTAKE_MAX_PEOPLE) fail(`At most ${CAST_INTAKE_MAX_PEOPLE} people per call.`);
@@ -753,7 +755,7 @@ export function parseCastIntakeStart(raw: unknown): CastIntakeStartInput {
     return { ref: ref!, action: 'new', name: name!, ...(nameAr ? { name_ar: nameAr } : {}), has_tapes: p.has_tapes as boolean, ...(maybeSame.length ? { maybe_same: maybeSame } : {}),
       ...(p.gender ? { gender: p.gender as 'male' | 'female' } : {}), ...(country ? { country } : {}) };
   });
-  return { workspace_id: (body.workspace_id as string).toLowerCase(), batch_id: (body.batch_id as string).toLowerCase(), people };
+  return { ...(body.workspace_id ? { workspace_id: (body.workspace_id as string).toLowerCase() } : {}), batch_id: (body.batch_id as string).toLowerCase(), people };
 }
 
 function stepError(error: unknown): { code: string; message: string } {
@@ -786,9 +788,10 @@ export async function startCastIntake(input: CastIntakeStartInput, ports: CastIn
           try { row.linked = (await ports.linkMaybeSame(made.candidate_id, person.maybe_same, input.batch_id)).linked; } catch { row.linked = 0; }
         }
       }
+      if (!input.workspace_id) { row.project = 'library'; return row; }
       if (person.has_tapes) { row.project = 'with_tape'; return row; }
       try {
-        const added = await ports.addToProject(input.workspace_id, row.candidate_id!, ports.keyFor(input.batch_id, person.ref, 'add'));
+        const added = await ports.addToProject(input.workspace_id!, row.candidate_id!, ports.keyFor(input.batch_id, person.ref, 'add'));
         row.project = added.already_member ? 'already_member' : 'added';
       } catch (error) { row.project = 'refused'; row.error = stepError(error); }
     } catch (error) { row.error = stepError(error); }

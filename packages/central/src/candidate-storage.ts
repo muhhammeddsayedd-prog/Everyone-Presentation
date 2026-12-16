@@ -10,7 +10,8 @@ export interface SignedImage { asset_id: string; url: string; expires_at: string
 export interface SignedImages { data: SignedImage[]; missing: string[] }
 const UUID_PATTERN = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}'; const UUID = new RegExp(`^${UUID_PATTERN}$`, 'u');
 const FORMATS = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/x-matroska': 'mkv' } as const;
-export type CandidateUploadInput = Omit<UploadSessionCreate, 'purpose' | 'workspace_id'> & { purpose: 'candidate_video'; workspace_id: string };
+/** workspace_id left out: the library's own storage (c18 library intake). */
+export type CandidateUploadInput = Omit<UploadSessionCreate, 'purpose' | 'workspace_id'> & { purpose: 'candidate_video'; workspace_id?: string };
 export interface CandidateStorageRpcPort {
   reserveUpload(actor: Actor, input: CandidateUploadInput, context?: MutationContext): Promise<unknown>;
   getUpload(actor: Actor, uploadId: string): Promise<unknown>;
@@ -99,10 +100,10 @@ export async function createCandidateStorageAdapter(options: CandidateStorageOpt
     uploadReady: uploadsEnabled,
     maximumBytes: maximum,
     createUploadSession: (acting: Actor, input: CandidateUploadInput, context?: MutationContext) => safe(async () => {
-      actor(acting); requireUploads(); if (!object(input) || Object.keys(input).some(key => !['workspace_id', 'candidate_id', 'batch_id', 'purpose', 'filename', 'mime_type', 'size_bytes', 'sha256'].includes(key)) || input.purpose !== 'candidate_video' || !id(input.workspace_id) || !filename(input.filename) || typeof input.mime_type !== 'string' || !Object.hasOwn(FORMATS, input.mime_type) || !integer(input.size_bytes, MAXIMUM) || input.sha256 !== undefined && !hash(input.sha256) || input.candidate_id !== undefined && !id(input.candidate_id) || input.batch_id !== undefined && !id(input.batch_id)) inputError();
+      actor(acting); requireUploads(); if (!object(input) || Object.keys(input).some(key => !['workspace_id', 'candidate_id', 'batch_id', 'purpose', 'filename', 'mime_type', 'size_bytes', 'sha256'].includes(key)) || input.purpose !== 'candidate_video' || input.workspace_id !== undefined && !id(input.workspace_id) || !filename(input.filename) || typeof input.mime_type !== 'string' || !Object.hasOwn(FORMATS, input.mime_type) || !integer(input.size_bytes, MAXIMUM) || input.sha256 !== undefined && !hash(input.sha256) || input.candidate_id !== undefined && !id(input.candidate_id) || input.batch_id !== undefined && !id(input.batch_id)) inputError();
       uploadSize(input.size_bytes);
       const item = reservation(await options.rpc.reserveUpload(acting, input, context), acting);
-      if (item.workspace_id !== input.workspace_id || item.asset.filename !== input.filename || item.expected_size_bytes !== input.size_bytes || item.expected_mime_type !== input.mime_type || input.sha256 && item.expected_sha256 !== input.sha256) invalid(); return session(item);
+      if (input.workspace_id !== undefined && item.workspace_id !== input.workspace_id || item.asset.filename !== input.filename || item.expected_size_bytes !== input.size_bytes || item.expected_mime_type !== input.mime_type || input.sha256 && item.expected_sha256 !== input.sha256) invalid(); return session(item);
     }),
     getUploadSession: (acting: Actor, uploadId: string) => safe(async () => { actor(acting); if (!id(uploadId)) inputError(); return session(reservation(await options.rpc.getUpload(acting, uploadId), acting, uploadId)); }),
     completeUpload: (acting: Actor, uploadId: string, input: CompleteUpload, context?: MutationContext) => safe(async (): Promise<UploadCompletion> => {

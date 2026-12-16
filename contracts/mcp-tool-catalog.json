@@ -60762,7 +60762,7 @@
       "name": "bring_in_cast",
       "title": "Bring in cast from a folder",
       "toolset": "journey",
-      "description": "Bring a local cast folder (person folders, tapes named after people, category folders) into a project and the library, uploading only what is new. Claude Code with a local cast folder: 1) bring_in_cast {step: ticket} gives a ticket and a scan command; run it (it sends names, sizes and fingerprints, never files). 2) check_cast_files {ticket_id}: who is known, new (with probable duplicates) or skipped, decided automatically. 3) bring_in_cast {step: start} (no decisions; repeat while more). 4) run the upload command with the same ticket. 5) bring_in_cast {step: finish} (repeat while more). 6) cast_intake_status {batch_id}. The ticket only hands over the listing and reads upload links; every change runs as the person.",
+      "description": "Bring a local cast folder (person folders, tapes named after people, category folders) into a project and the library, uploading only what is new. workspace_id \"library\" instead of a project's id brings the people into the Cast Library only (no project; internal staff with cast.upload). Claude Code with a local cast folder: 1) bring_in_cast {step: ticket} gives a ticket and a scan command; run it (it sends names, sizes and fingerprints, never files). 2) check_cast_files {ticket_id}: who is known, new (with probable duplicates) or skipped, decided automatically. 3) bring_in_cast {step: start} (no decisions; repeat while more). 4) run the upload command with the same ticket. 5) bring_in_cast {step: finish} (repeat while more). 6) cast_intake_status {batch_id}. The ticket only hands over the listing and reads upload links; every change runs as the person.",
       "operationId": "bring_in_cast",
       "http": {
         "method": "POST",
@@ -60774,7 +60774,18 @@
         "additionalProperties": false,
         "properties": {
           "workspace_id": {
-            "$ref": "#/$defs/Id"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Id"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "library"
+                ],
+                "description": "The Cast Library only (no project)."
+              }
+            ]
           },
           "body": {
             "$ref": "#/$defs/BringInCastInput"
@@ -61411,6 +61422,10 @@
     {
       "operation_id": "get_cast_intake_targets",
       "reason": "c18: the cast-folder script's ticket route (no user session); Claude's side is bring_in_cast."
+    },
+    {
+      "operation_id": "check_cast_intake",
+      "reason": "c18 Bring in cast: the browser's folder check; Claude reaches the same shared check through the check_cast_files journey tool (ticket hand-over)."
     },
     {
       "operation_id": "check_cast_intake",

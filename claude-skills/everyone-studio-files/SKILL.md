@@ -43,6 +43,8 @@ Private links, web pages and sign-in pages fail with `IMPORT_LINK_FAILED`. The m
 
 Use this for a batch folder of person folders, photos and tapes named after people. **Most of it is usually already in the library.** The Studio checks each person and each file before anything uploads, and only new material is sent. **Every decision is automatic: nobody sorts or confirms people**, in the app or here. It works only where you can run `node` on the person's machine, which means Claude Code. ffmpeg makes it complete: without it, tape lengths are unknown and photos cannot be prepared.
 
+**Project or library.** With a project's `workspace_id`, everyone also joins that project. To bring the people into the Cast Library only (no project), send `workspace_id: "library"` in every `bring_in_cast` call of that hand-over; the check, start and finish steps are the same, and the rows say `project: "library"`. Library intake is for the Everyone team only (it needs cast upload rights). Ask which one the person wants when they have not named a project.
+
 1. **Ticket.**
    ```
    bring_in_cast { workspace_id, body: { step: "ticket" }, idempotency_key }

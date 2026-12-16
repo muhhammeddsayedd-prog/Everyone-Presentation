@@ -73,6 +73,8 @@ export const REQUIRED_MIGRATIONS = [
   '20261217140000',
   // c18: automatic intake — a new person is linked to the profiles they may also be (eps_cast_intake_link_maybe).
   '20261217160000',
+  // c18: library intake — Bring in cast from the Cast Library page, no project (the library home workspace).
+  '20261217170000',
 ] as const;
 
 export interface ServerInfo {

@@ -71,14 +71,15 @@ export function intakeTicketDigest(ticket: unknown): string {
 }
 export type IntakeTicketStatus = 'waiting' | 'listed' | 'checked' | 'started' | 'finished' | 'cancelled';
 export interface IntakeTicket {
-  ticket_id: string; workspace_id: string; status: IntakeTicketStatus; batch_id: string | null; files: number;
+  /** null: a library hand-over (no project). */
+  ticket_id: string; workspace_id: string | null; status: IntakeTicketStatus; batch_id: string | null; files: number;
   listed_at: string | null; expires_at: string; created_at: string;
   listing?: CastIntakeListing | null; result?: Record<string, unknown> | null; targets?: Record<string, unknown>[];
 }
 function ticketDto(value: unknown): IntakeTicket {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new DomainError('CENTRAL_RESPONSE_INVALID', 'The cast intake response did not match its contract.', 503);
   const item = value as Record<string, unknown>;
-  if (typeof item.ticket_id !== 'string' || !UUID.test(item.ticket_id) || typeof item.workspace_id !== 'string' || !UUID.test(item.workspace_id)
+  if (typeof item.ticket_id !== 'string' || !UUID.test(item.ticket_id) || !(item.workspace_id === null || typeof item.workspace_id === 'string' && UUID.test(item.workspace_id))
     || !['waiting', 'listed', 'checked', 'started', 'finished', 'cancelled'].includes(String(item.status)) || typeof item.expires_at !== 'string'
     || !(item.batch_id === null || typeof item.batch_id === 'string' && UUID.test(item.batch_id)) || !Number.isSafeInteger(item.files)
     || item.targets !== undefined && !Array.isArray(item.targets)) throw new DomainError('CENTRAL_RESPONSE_INVALID', 'The cast intake response did not match its contract.', 503);
@@ -233,8 +234,9 @@ export async function createCentralCastIntake(client: SupabaseClient, storageOri
       return { success: true, affected_ids: value.affected_ids as string[] };
     },
     /** A folder hand-over for Claude's script: the ticket is returned once; only its digest is stored. */
-    async createIntakeTicket(acting: Actor, workspaceId: string): Promise<IntakeTicket & { ticket: string }> {
-      actor(acting); if (!UUID.test(workspaceId)) inputError('Provide the project workspace id.');
+    /** workspaceId null: a library hand-over (no project; the files go to the library's own storage). */
+    async createIntakeTicket(acting: Actor, workspaceId: string | null): Promise<IntakeTicket & { ticket: string }> {
+      actor(acting); if (workspaceId !== null && !UUID.test(workspaceId)) inputError('Provide the project workspace id, or none for the library.');
       const { ticket, digest } = newIntakeTicket();
       return { ...ticketDto(await rpc('eps_create_cast_intake_ticket', { p_workspace_id: workspaceId, p_token_digest: digest })), ticket };
     },

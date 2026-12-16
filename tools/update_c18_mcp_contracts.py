@@ -71,7 +71,7 @@ SCHEMAS = {
                                  'offset': {'type': 'integer', 'minimum': 0}}),
     'CastIntakeTicketView': {'type': 'object', 'additionalProperties': True, 'required': ['ticket_id', 'status', 'files', 'expires_at'],
                              'description': 'c18: a folder hand-over as its holder sees it; targets only once the owner has started it.',
-                             'properties': {'ticket_id': ID, 'workspace_id': ID, 'status': {'type': 'string', 'enum': ['waiting', 'listed', 'checked', 'started', 'finished', 'cancelled']},
+                             'properties': {'ticket_id': ID, 'workspace_id': {'anyOf': [ID, {'type': 'null'}], 'description': 'null: a library hand-over (no project).'}, 'status': {'type': 'string', 'enum': ['waiting', 'listed', 'checked', 'started', 'finished', 'cancelled']},
                                             'batch_id': {'anyOf': [ID, {'type': 'null'}]}, 'files': {'type': 'integer'}, 'listed_at': {'anyOf': [STR, {'type': 'null'}]},
                                             'expires_at': STR, 'created_at': STR, 'targets': {'type': 'array', 'items': {'type': 'object'}}}},
     'CastIntakeListing': {'type': 'object', 'additionalProperties': False, 'required': ['files'],
@@ -92,7 +92,8 @@ FLOW = ('Claude Code with a local cast folder: 1) bring_in_cast {step: ticket} g
         '6) cast_intake_status {batch_id}. The ticket only hands over the listing and reads upload links; every change runs as the person.')
 OPS = [
     ('bring_in_cast', 'POST', '/workspaces/{workspace_id}/cast-intake', 'workspace_id', 'cast.upload', 'bringInCast', 'BringInCastInput', False, True, 'Bring in cast from a folder',
-     'Bring a local cast folder (person folders, tapes named after people, category folders) into a project and the library, uploading only what is new. ' + FLOW),
+     'Bring a local cast folder (person folders, tapes named after people, category folders) into a project and the library, uploading only what is new. '
+     'workspace_id "library" instead of a project\'s id brings the people into the Cast Library only (no project; internal staff with cast.upload). ' + FLOW),
     ('check_cast_files', 'POST', '/cast-intake-tickets/{ticket_id}/check', 'ticket_id', 'cast.read', 'checkCastFiles', 'CheckCastFilesInput', True, False, 'Check a cast folder',
      'Check a handed-over cast folder against the library, person by person (known / new / skipped, decided automatically) and file by file '
      '(already there / new). Reads only; the result is kept on the ticket for bring_in_cast start. A new person the check was unsure about lists '
@@ -112,6 +113,8 @@ check_op['description'] = check_op['description'].replace('the journey tool chec
 write_template = api['paths']['/settings']['patch']; read_template = api['paths']['/settings']['get']
 key_param = {'$ref': '#/components/parameters/IdempotencyKey'}
 P = lambda name: {'name': name, 'in': 'path', 'required': True, 'schema': ID}
+# bring_in_cast: a project's workspace id, or "library" for the Cast Library only (c18 library intake).
+LIBRARY_OR_ID = {'anyOf': [ID, {'type': 'string', 'enum': ['library'], 'description': 'The Cast Library only (no project).'}]}
 
 
 def envelope(data):
@@ -122,7 +125,7 @@ def envelope(data):
 for name, method, route, path_param, capability, symbol, input_name, read, keyed, title, description in OPS:
     template = read_template if method == 'GET' else write_template
     op = copy.deepcopy(template)
-    params = [P(path_param)] + ([key_param] if keyed else [])
+    params = [{**P(path_param), 'schema': LIBRARY_OR_ID} if name == 'bring_in_cast' else P(path_param)] + ([key_param] if keyed else [])
     op.update({'operationId': name, 'summary': title, 'description': description, 'tags': ['journey'], 'x-capability': capability, 'x-mcp-exposed': True,
                'x-shared-service-operation': symbol, 'parameters': plain(params)})
     if input_name: op['requestBody'] = {'required': True, 'content': {'application/json': {'schema': R(input_name)}}}
@@ -163,7 +166,7 @@ catalog = json.loads(path.read_text(encoding='utf-8'))
 names = {op[0] for op in OPS}
 catalog['tools'] = [t for t in catalog['tools'] if t['name'] not in names]
 for name, method, route, path_param, capability, symbol, input_name, read, keyed, title, description in OPS:
-    props = {path_param: ID}; required = [path_param]
+    props = {path_param: LIBRARY_OR_ID if name == 'bring_in_cast' else ID}; required = [path_param]
     if input_name: props['body'] = R(input_name); required.append('body')
     if keyed:
         props['idempotency_key'] = {'type': 'string', 'minLength': 16, 'maxLength': 200, 'description': 'Reuse it to retry the same step safely.'}; required.append('idempotency_key')

@@ -155,8 +155,8 @@ START_PERSON = {
     },
 }
 START = {
-    'type': 'object', 'additionalProperties': False, 'required': ['workspace_id', 'batch_id', 'people'],
-    'properties': {'workspace_id': ID, 'batch_id': {**ID, 'description': 'One id per folder, made by the client; reuse it to retry (finished steps are not repeated).'},
+    'type': 'object', 'additionalProperties': False, 'required': ['batch_id', 'people'],
+    'properties': {'workspace_id': {**ID, 'description': 'The project; omit to bring the people into the Cast Library only (internal staff with cast.upload).'}, 'batch_id': {**ID, 'description': 'One id per folder, made by the client; reuse it to retry (finished steps are not repeated).'},
                    'people': {'type': 'array', 'minItems': 1, 'maxItems': 1000, 'items': R('CastIntakeStartPerson')}},
 }
 START_ROW = {
@@ -164,17 +164,17 @@ START_ROW = {
     'properties': {
         'ref': STR, 'candidate_id': nullable(ID), 'created': {'type': 'boolean'},
         'linked': {'type': 'integer', 'minimum': 0, 'description': 'new with maybe_same: probable-duplicate links made (0 when they could not be made; never blocks).'},
-        'project': {'type': 'string', 'enum': ['added', 'already_member', 'with_tape', 'refused', 'not_done'],
-                    'description': 'with_tape: joins when the tape is scanned; refused: see error (for example ROLE_REQUIREMENTS_NOT_MET).'},
+        'project': {'type': 'string', 'enum': ['added', 'already_member', 'with_tape', 'refused', 'not_done', 'library'],
+                    'description': 'with_tape: joins when the tape is scanned; refused: see error (for example ROLE_REQUIREMENTS_NOT_MET); library: brought into the library only (no project).'},
         'error': nullable({'type': 'object', 'additionalProperties': False, 'required': ['code', 'message'], 'properties': {'code': STR, 'message': STR}}),
     },
 }
 PHOTO_CREATE = {
     'type': 'object', 'additionalProperties': False,
-    'required': ['workspace_id', 'candidate_id', 'filename', 'size_bytes', 'sha256', 'width', 'height', 'thumb_size_bytes', 'thumb_sha256', 'thumb_width', 'thumb_height'],
+    'required': ['candidate_id', 'filename', 'size_bytes', 'sha256', 'width', 'height', 'thumb_size_bytes', 'thumb_sha256', 'thumb_width', 'thumb_height'],
     'description': 'c18: one profile photo, converted to JPEG by the client (at most 5 MB and 4096 px) with a JPEG thumbnail (at most 1 MB and 1024 px).',
     'properties': {
-        'workspace_id': ID, 'candidate_id': ID, 'batch_id': ID,
+        'workspace_id': {**ID, 'description': 'The project; omit for the Cast Library (the library\'s own storage, internal staff only).'}, 'candidate_id': ID, 'batch_id': ID,
         'filename': {'type': 'string', 'minLength': 1, 'maxLength': 500, 'description': 'The path inside the dropped folder.'},
         'size_bytes': {'type': 'integer', 'minimum': 1, 'maximum': 5242880}, 'sha256': HEX64,
         'width': {'type': 'integer', 'minimum': 1, 'maximum': 4096}, 'height': {'type': 'integer', 'minimum': 1, 'maximum': 4096},

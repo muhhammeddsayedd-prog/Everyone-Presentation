@@ -273,6 +273,27 @@ test('start: new people are created (with Arabic name and country), people witho
   assert.equal(result.people[1]!.linked, 1);
 });
 
+test('start without a project: the library only, nobody is added to any project', async () => {
+  const B = 'c18c0000-0000-4000-8000-00000000ba01'; const K = 'c18c0000-0000-4000-8000-000000000101';
+  const input = parseCastIntakeStart({ batch_id: B, people: [
+    { ref: 'B/Female/Synthetic Rana', action: 'new', name: 'Synthetic Rana', has_tapes: false, maybe_same: [K] },
+    { ref: 'B/Male/Synthetic Samer.mp4', action: 'new', name: 'Synthetic Samer', has_tapes: true },
+    { ref: 'B/Known', action: 'existing', candidate_id: K, has_tapes: true },
+  ] });
+  assert.equal(input.workspace_id, undefined);
+  const calls: string[] = []; let made = 0;
+  const result = await startCastIntake(input, {
+    keyFor: (batch: string, ref: string, step: string) => `${batch}:${step}:${ref}`,
+    createPerson: async () => { made++; return { candidate_id: `c18c0000-0000-4000-8000-00000000020${made}`, row_version: 1 }; },
+    setProfile: async () => {},
+    addToProject: async (ws: string, id: string) => { calls.push(`add ${ws} ${id}`); return { already_member: false }; },
+    linkMaybeSame: async (_id: string, others: string[]) => ({ linked: others.length }),
+  }, 2);
+  assert.deepEqual(result.people.map(r => [r.project, r.created]), [['library', true], ['library', true], ['library', false]]);
+  assert.deepEqual(calls, [], 'no project call at all');
+  assert.equal(result.people[0]!.linked, 1, 'probable duplicates are still linked');
+});
+
 test('start: input is checked before anything is created', () => {
   const W = 'c18c0000-0000-4000-8000-00000000d001'; const B = 'c18c0000-0000-4000-8000-00000000ba01';
   const bad = (people: unknown, extra: Record<string, unknown> = {}) => assert.throws(() => parseCastIntakeStart({ workspace_id: W, batch_id: B, people, ...extra }), CastIntakeInputError);

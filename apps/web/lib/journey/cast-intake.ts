@@ -5,6 +5,7 @@
 //   bring_in_cast {step: start}   → people created or added, upload targets saved for the script (script: upload)
 //   bring_in_cast {step: finish}  → uploads completed, tapes queued for scanning
 //   cast_intake_status {batch_id} → each tape's scan and each photo
+// workspace_id "library" (instead of a project's id): the people and files go into the Cast Library only, no project.
 import { castIntakeKey, type IntakeTicket } from '@eps/central';
 import { DomainError, type CastIntakeCheckResult, type CastIntakeListing, type CastIntakePeopleRow, type CastIntakeStartRow } from '@eps/domain';
 import { batchIdFor, buildPlan, defaultDecisions, defaultLabels, labelKey, newPersonName, type UploadItem } from '../cast-intake/plan';
@@ -12,11 +13,12 @@ import { invalid, mapLimit, type JourneyContext, type NextAction, type UploadTar
 
 export interface IntakePorts {
   principalId: string;
-  createTicket(workspaceId: string): Promise<IntakeTicket & { ticket: string }>;
+  /** null: a library hand-over (no project). */
+  createTicket(workspaceId: string | null): Promise<IntakeTicket & { ticket: string }>;
   getTicket(ticketId: string): Promise<IntakeTicket>;
   saveTicket(ticketId: string, input: { status: 'checked' | 'started' | 'finished' | 'cancelled'; result?: unknown; batch_id?: string; targets?: unknown[] }): Promise<IntakeTicket>;
   check(input: { files: unknown[]; workspace_id?: string }): Promise<CastIntakeCheckResult>;
-  start(input: { workspace_id: string; batch_id: string; people: unknown[] }, key: string): Promise<{ batch_id: string; people: CastIntakeStartRow[] }>;
+  start(input: { workspace_id?: string; batch_id: string; people: unknown[] }, key: string): Promise<{ batch_id: string; people: CastIntakeStartRow[] }>;
   reservePhoto(input: Record<string, unknown>, key: string): Promise<{ upload_id: string; status: string; original: { upload_url: string | null }; thumb: { upload_url: string | null }; upload_headers: Record<string, string> }>;
   completePhoto(uploadId: string, key: string): Promise<{ status: string; photo_id: string | null }>;
   status(batchId: string): Promise<{ batch_id: string; tapes: { filename: string; status: string; job_id: string | null; job_status: string | null; error_code: string | null; candidate_id: string | null }[];
@@ -42,6 +44,8 @@ const tapeMime = (path: string) => VIDEO_TYPES[path.split('.').at(-1)?.toLowerCa
 const storedName = (path: string) => { const name = (path.split('/').at(-1) ?? 'file').replace(/[\p{C}\\]/gu, '').trim() || 'file'; return name.length <= 255 ? name : name.slice(-255); };
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/u;
+/** bring_in_cast's workspace_id for the Cast Library only (no project). */
+const LIBRARY = 'library';
 
 function ports(ctx: JourneyContext): IntakePorts {
   if (!ctx.intake) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Bring in cast is not available in this server composition.', 503);
@@ -85,7 +89,7 @@ export async function checkCastFiles(ctx: JourneyContext, id: string, body: Reco
   let result = ticket.result as CastIntakeCheckResult | null | undefined;
   if (ticket.status === 'listed' || !result) {
     const listing = ticket.listing as CastIntakeListing;
-    result = await intake.check({ files: listing.files, workspace_id: ticket.workspace_id });
+    result = await intake.check({ files: listing.files, ...(ticket.workspace_id ? { workspace_id: ticket.workspace_id } : {}) });
     ticket = await intake.saveTicket(tid, { status: 'checked', result });
   }
   const groups: Record<Group, CastIntakePeopleRow[]> = { new: [], known_new: [], known_nothing: [], skipped: [] };
@@ -100,12 +104,13 @@ export async function checkCastFiles(ctx: JourneyContext, id: string, body: Reco
     + `${plural(c.new_tapes, 'new tape')} and ${plural(c.new_photos, 'new photo')} will upload; ${plural(c.already_there, 'file')} are already there`
     + `${c.repeats ? `, ${c.repeats} repeat inside the folder` : ''}${c.skipped ? `, ${c.skipped} files skipped` : ''}. Everything is decided automatically: start when ready.`;
   const sizes: Record<Group, number> = show === 'default' ? { new: 100, known_new: 100, known_nothing: 0, skipped: 50 } : { new: 0, known_new: 0, known_nothing: 0, skipped: 0, [show as Group]: 200 };
-  return { summary, status: 'checked', ticket_id: tid, workspace_id: ticket.workspace_id, counts: c, labels,
+  return { summary, status: 'checked', ticket_id: tid, workspace_id: ticket.workspace_id ?? LIBRARY, counts: c, labels,
     people: { new: page('new', sizes.new), known_new: page('known_new', sizes.known_new), known_nothing: page('known_nothing', sizes.known_nothing), skipped: page('skipped', sizes.skipped) },
     totals: { new: groups.new.length, known_new: groups.known_new.length, known_nothing: groups.known_nothing.length, skipped: groups.skipped.length },
     skipped: result.skipped.slice(0, 50),
-    next_actions: [{ tool: 'bring_in_cast', arguments: { workspace_id: ticket.workspace_id, body: { step: 'start', ticket_id: tid } },
-      why: 'Create the new people (linked to probable duplicates), add everyone to the project and reserve the uploads.' }] as NextAction[] };
+    next_actions: [{ tool: 'bring_in_cast', arguments: { workspace_id: ticket.workspace_id ?? LIBRARY, body: { step: 'start', ticket_id: tid } },
+      why: ticket.workspace_id ? 'Create the new people (linked to probable duplicates), add everyone to the project and reserve the uploads.'
+        : 'Create the new people (linked to probable duplicates) in the library and reserve the uploads (no project).' }] as NextAction[] };
 }
 
 function labelsFrom(result: CastIntakeCheckResult, raw: unknown): Record<string, boolean> {
@@ -121,7 +126,7 @@ function labelsFrom(result: CastIntakeCheckResult, raw: unknown): Record<string,
   return out;
 }
 
-async function reserve(ctx: JourneyContext, intake: IntakePorts, item: UploadItem, candidateId: string | undefined, listing: CastIntakeListing, workspaceId: string, batchId: string): Promise<IntakeTarget> {
+async function reserve(ctx: JourneyContext, intake: IntakePorts, item: UploadItem, candidateId: string | undefined, listing: CastIntakeListing, workspaceId: string | null, batchId: string): Promise<IntakeTarget> {
   const base = { path: item.path, ref: item.ref, kind: item.kind, candidate_id: candidateId ?? null };
   if (!candidateId) return { ...base, status: 'blocked', message: 'This person was not created or added.' };
   const file = listing.files.find(f => f.path === item.path);
@@ -131,7 +136,7 @@ async function reserve(ctx: JourneyContext, intake: IntakePorts, item: UploadIte
     const mime = tapeMime(item.path);
     if (!mime) return { ...base, status: 'blocked', message: 'This video type cannot be uploaded.' };
     const session = (await ctx.call<UploadTarget & { status: string }>('create_upload_session', { idempotency_key: castIntakeKey(batchId, `${item.path}\u0000${file.sha256 ?? file.size}`, 'tape-reserve'),
-      body: { purpose: 'candidate_video', workspace_id: workspaceId, candidate_id: candidateId, batch_id: batchId, filename: storedName(item.path), mime_type: mime, size_bytes: file.size,
+      body: { purpose: 'candidate_video', ...(workspaceId ? { workspace_id: workspaceId } : {}), candidate_id: candidateId, batch_id: batchId, filename: storedName(item.path), mime_type: mime, size_bytes: file.size,
         ...(file.sha256 ? { sha256: file.sha256 } : {}) } })).data;
     return { ...base, status: session.status === 'open' ? 'open' : session.status === 'completed' ? 'completed' : 'failed', upload_id: session.id, reserved_at: now,
       ...(session.status === 'open' ? { tus: { upload_url: session.upload_url, upload_headers: session.upload_headers, upload_metadata: session.upload_metadata, chunk_size: session.chunk_size } } : {}) };
@@ -139,7 +144,7 @@ async function reserve(ctx: JourneyContext, intake: IntakePorts, item: UploadIte
   const prepared = listing.photos[item.path];
   if (!prepared) return { ...base, status: 'not_prepared', message: 'The script could not make a JPEG of this photo (it needs ffmpeg).' };
   try {
-    const session = await intake.reservePhoto({ workspace_id: workspaceId, candidate_id: candidateId, batch_id: batchId, filename: item.path.length <= 500 ? item.path : item.path.slice(-500), ...prepared,
+    const session = await intake.reservePhoto({ ...(workspaceId ? { workspace_id: workspaceId } : {}), candidate_id: candidateId, batch_id: batchId, filename: item.path.length <= 500 ? item.path : item.path.slice(-500), ...prepared,
       ...(file.perceptual_hash ? { perceptual_hash: file.perceptual_hash } : {}) },
       castIntakeKey(batchId, `${item.path}\u0000${prepared.sha256}`, 'photo-reserve'));
     return { ...base, status: session.status === 'open' ? 'open' : session.status === 'completed' ? 'completed' : 'failed', upload_id: session.upload_id, reserved_at: now,
@@ -151,7 +156,8 @@ async function reserve(ctx: JourneyContext, intake: IntakePorts, item: UploadIte
 }
 
 /** The script-facing steps: ticket, start (reserve; repeat while more), finish (complete; repeat while more), cancel. */
-export async function bringInCast(ctx: JourneyContext, workspaceId: string, body: Record<string, unknown>) {
+export async function bringInCast(ctx: JourneyContext, workspace: string, body: Record<string, unknown>) {
+  const workspaceId = workspace === LIBRARY ? null : workspace; const where = workspaceId ?? LIBRARY;
   const intake = ports(ctx); const now = ctx.now ?? Date.now; const began = now();
   const step = body.step;
   if (step === 'ticket') {
@@ -163,7 +169,7 @@ export async function bringInCast(ctx: JourneyContext, workspaceId: string, body
   const tid = ticketId(body.ticket_id);
   if (step === 'cancel') { await intake.saveTicket(tid, { status: 'cancelled' }); return { summary: 'The hand-over is cancelled. Uploads already finished stay.', status: 'cancelled', ticket_id: tid, next_actions: [] as NextAction[] }; }
   const ticket = await intake.getTicket(tid);
-  if (ticket.workspace_id !== workspaceId) invalid('This ticket belongs to another project.');
+  if (ticket.workspace_id !== workspaceId) invalid(ticket.workspace_id ? 'This ticket belongs to a project: use that project\'s workspace_id.' : 'This ticket is a library hand-over: use workspace_id "library".');
   const result = ticket.result as CastIntakeCheckResult | null | undefined; const listing = ticket.listing as CastIntakeListing | null | undefined;
   if (!result || !listing || !['checked', 'started', 'finished'].includes(ticket.status)) invalid('Run check_cast_files on this ticket first.');
   const targets = new Map(((ticket.targets ?? []) as unknown as IntakeTarget[]).map(t => [t.path, t]));
@@ -174,7 +180,7 @@ export async function bringInCast(ctx: JourneyContext, workspaceId: string, body
     const tooLong = new Set(listing!.files.filter(f => (f.duration_ms ?? 0) > TAPE_MAX_MS).map(f => f.path));
     const plan = buildPlan(result!, defaultDecisions(result!), labelsFrom(result!, body.labels), { tooLong });
     const batchId = ticket.batch_id ?? await batchIdFor(intake.principalId, workspaceId, listing!.files.map(f => ({ path: f.path, size: f.size })));
-    const started = plan.people.length ? await intake.start({ workspace_id: workspaceId, batch_id: batchId, people: plan.people }, castIntakeKey(batchId, 'start', 'start')) : { batch_id: batchId, people: [] };
+    const started = plan.people.length ? await intake.start({ ...(workspaceId ? { workspace_id: workspaceId } : {}), batch_id: batchId, people: plan.people }, castIntakeKey(batchId, 'start', 'start')) : { batch_id: batchId, people: [] };
     const ids = new Map(started.people.map(r => [r.ref, r.candidate_id ?? undefined]));
     const due = plan.uploads.filter(item => { const t = targets.get(item.path); return !t || t.status === 'open' && (!t.reserved_at || began - Date.parse(t.reserved_at) > REFRESH_AFTER_MS); });
     let next = 0; const pending: UploadItem[] = [];
@@ -189,7 +195,8 @@ export async function bringInCast(ctx: JourneyContext, workspaceId: string, body
     const problems = list.filter(t => ['failed', 'blocked', 'not_prepared'].includes(t.status));
     const more = pending.length > 0;
     const linked = started.people.filter(r => (r.linked ?? 0) > 0).length;
-    return { summary: `${plural(started.people.filter(r => r.created).length, 'new profile')} made${linked ? ` (${linked} linked to probable duplicates)` : ''}, ${plural(started.people.filter(r => r.project === 'added' || r.project === 'already_member').length, 'person', 'people')} in the project`
+    return { summary: `${plural(started.people.filter(r => r.created).length, 'new profile')} made${linked ? ` (${linked} linked to probable duplicates)` : ''}`
+        + (workspaceId ? `, ${plural(started.people.filter(r => r.project === 'added' || r.project === 'already_member').length, 'person', 'people')} in the project` : ' in the library (no project)')
         + `${started.people.some(r => r.project === 'with_tape') ? ` (${started.people.filter(r => r.project === 'with_tape').length} join when their tape is scanned)` : ''}. `
         + `${plural(open, 'file')} ready to send${problems.length ? `, ${plural(problems.length, 'file')} cannot go (see problems)` : ''}.`
         + (more ? ` ${plural(pending.length, 'file')} still to reserve: call bring_in_cast start again with the same body.` : ' Now run the upload command, then call bring_in_cast {step: "finish"}.'),
@@ -197,8 +204,8 @@ export async function bringInCast(ctx: JourneyContext, workspaceId: string, body
       people: started.people.map(r => ({ ref: r.ref, candidate_id: r.candidate_id, created: r.created, project: r.project, ...(r.linked ? { linked: r.linked } : {}), ...(r.error ? { error: r.error.message } : {}) })),
       problems: problems.slice(0, 50).map(t => ({ path: t.path, status: t.status, message: t.message ?? null })),
       upload_command: more ? null : scriptCommand(ctx, 'upload', '<the ticket>'),
-      next_actions: [more ? { tool: 'bring_in_cast', arguments: { workspace_id: workspaceId, body: { ...body } }, why: 'More files to reserve.' }
-        : { tool: 'bring_in_cast', arguments: { workspace_id: workspaceId, body: { step: 'finish', ticket_id: tid } }, why: 'After the upload command has finished.' }] as NextAction[] };
+      next_actions: [more ? { tool: 'bring_in_cast', arguments: { workspace_id: where, body: { ...body } }, why: 'More files to reserve.' }
+        : { tool: 'bring_in_cast', arguments: { workspace_id: where, body: { step: 'finish', ticket_id: tid } }, why: 'After the upload command has finished.' }] as NextAction[] };
   }
 
   if (step === 'finish') {
@@ -236,7 +243,7 @@ export async function bringInCast(ctx: JourneyContext, workspaceId: string, body
       status: finished ? 'finished' : 'finishing', ticket_id: tid, batch_id: batchId, more: pending.length > 0,
       job_ids: tapes.map(t => t.job_id).filter(Boolean).slice(0, 100),
       problems: [...failed, ...left].slice(0, 50).map(t => ({ path: t.path, status: t.status, message: t.message ?? null })),
-      next_actions: [{ tool: 'cast_intake_status', arguments: { batch_id: batchId }, why: 'Follow the tape scans; new people appear in the project when their tape is processed.' }] as NextAction[] };
+      next_actions: [{ tool: 'cast_intake_status', arguments: { batch_id: batchId }, why: workspaceId ? 'Follow the tape scans; new people appear in the project when their tape is processed.' : 'Follow the tape scans; new tapes appear on the profiles when they are processed.' }] as NextAction[] };
   }
   return invalid('step is ticket, start, finish or cancel.');
 }

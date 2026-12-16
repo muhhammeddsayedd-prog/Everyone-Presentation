@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DomainError, checkCastFiles as runCheck, parseCastIntakeCheck, parseCastIntakeListing, type CastIntakePerson } from '@eps/domain';
 import { intakeTicketDigest, newIntakeTicket, type IntakeTicket } from '@eps/central';
-import type { JourneyContext, OperationCall } from '../../apps/web/lib/journey/context.ts';
+import type { JourneyContext, NextAction, OperationCall } from '../../apps/web/lib/journey/context.ts';
 import { bringInCast, castIntakeStatus, checkCastFiles, type IntakePorts, type IntakeTarget } from '../../apps/web/lib/journey/cast-intake.ts';
 import { handleIntakeTicketRequest, isIntakeTicketRoute } from '../../apps/web/lib/intake-ticket-http.ts';
 import { assertOperationInput } from './journey-contract.ts';
@@ -112,6 +112,25 @@ test('Claude brings in a local folder: ticket, check, start (automatic, targets 
   const status = await castIntakeStatus(ctx, String(list().batch_id));
   assert.match(String(status.summary), /^2 tapes: 1 scanned, 1 still processing\. 1 photo added\./u);
   await assert.rejects(castIntakeStatus(ctx, 'not-an-id'), /batch_id/u);
+});
+
+test('Claude brings a folder into the library only: workspace_id "library", no project anywhere', async () => {
+  const { ctx, sessions, photos, starts, list, putListing } = fake();
+  const made = await bringInCast(ctx, 'library', { step: 'ticket' });
+  assert.equal(list().workspace_id, null, 'a library hand-over');
+  const tid = String(made.ticket_id);
+  putListing();
+  const checked = await checkCastFiles(ctx, tid, {});
+  assert.equal(checked.workspace_id, 'library');
+  assert.deepEqual((checked.next_actions as NextAction[])[0]!.arguments, { workspace_id: 'library', body: { step: 'start', ticket_id: tid } });
+  await assert.rejects(bringInCast(ctx, W, { step: 'start', ticket_id: tid }), /library hand-over/u);
+  const started = await bringInCast(ctx, 'library', { step: 'start', ticket_id: tid });
+  assert.equal(started.status, 'ready_to_send');
+  assert.match(String(started.summary), /in the library \(no project\)/u);
+  assert.equal(starts.length, 1);
+  assert.ok(sessions.length > 0 && sessions.every(s => !('workspace_id' in s)), 'tapes go to the library: no workspace_id');
+  assert.ok(photos.length > 0 && photos.every(p => !('workspace_id' in p)), 'photos too');
+  assert.equal(((started.next_actions as NextAction[])[0]!.arguments as { workspace_id: string }).workspace_id, 'library');
 });
 
 test('the listing: only photos in files may be prepared, sizes and hex are checked, unknown keys refused', () => {

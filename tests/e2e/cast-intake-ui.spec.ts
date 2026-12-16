@@ -21,10 +21,11 @@ const SAMIR_TAPE = Buffer.from('synthetic tape bytes: samir');
 const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
 interface State { checks: number; started: { ref: string; action: string; candidate_id?: string; name?: string; gender?: string; has_tapes: boolean; maybe_same?: string[] }[];
-  tapeSessions: { candidate_id: string; filename: string; batch_id: string }[]; photoSessions: { candidate_id: string; filename: string }[]; puts: string[]; photoCompletes: number; tapeCompletes: number }
+  tapeSessions: { candidate_id: string; filename: string; batch_id: string }[]; photoSessions: { candidate_id: string; filename: string }[]; puts: string[]; photoCompletes: number; tapeCompletes: number;
+  /** workspace_id sent with each start, tape and photo call (undefined = library only). */ workspaces: (string | undefined)[] }
 
 async function fixture(page: Page): Promise<State> {
-  const state: State = { checks: 0, started: [], tapeSessions: [], photoSessions: [], puts: [], photoCompletes: 0, tapeCompletes: 0 };
+  const state: State = { checks: 0, started: [], tapeSessions: [], photoSessions: [], puts: [], photoCompletes: 0, tapeCompletes: 0, workspaces: [] };
   await page.route(`${storage}/**`, async (route: Route) => { state.puts.push(new URL(route.request().url()).pathname); await route.fulfill({ status: 200, json: { Key: 'ok' } }); });
   await page.route('**/api/**', async (route: Route) => {
     const request = route.request(); const url = new URL(request.url()); const path = url.pathname; const method = request.method();
@@ -51,19 +52,19 @@ async function fixture(page: Page): Promise<State> {
       return ok(result);
     }
     if (path === '/api/v1/cast-intake/start' && method === 'POST') {
-      const body = request.postDataJSON() as { people: State['started'] }; state.started = body.people;
+      const body = request.postDataJSON() as { people: State['started']; workspace_id?: string }; state.started = body.people; state.workspaces.push(body.workspace_id);
       return ok({ batch_id: 'batch', people: body.people.map(p => ({ ref: p.ref, candidate_id: p.action === 'existing' ? p.candidate_id : NEW, created: p.action === 'new',
         project: p.has_tapes ? 'with_tape' : 'added', error: null })) });
     }
     if (path === '/api/v1/uploads' && method === 'POST') {
-      const body = request.postDataJSON(); state.tapeSessions.push({ candidate_id: body.candidate_id, filename: body.filename, batch_id: body.batch_id });
+      const body = request.postDataJSON(); state.workspaces.push(body.workspace_id); state.tapeSessions.push({ candidate_id: body.candidate_id, filename: body.filename, batch_id: body.batch_id });
       // A session the server already holds as complete (a resumed batch), so no resumable transfer is needed here.
       return ok({ id: `upload-${state.tapeSessions.length}`, status: 'completed' }, 201);
     }
     const tapeDone = path.match(/^\/api\/v1\/uploads\/([^/]+)\/complete$/u);
     if (tapeDone && method === 'POST') { state.tapeCompletes++; return ok({ processing_job_id: `job-${tapeDone[1]}` }); }
     if (path === '/api/v1/candidate-photo-uploads' && method === 'POST') {
-      const body = request.postDataJSON(); state.photoSessions.push({ candidate_id: body.candidate_id, filename: body.filename }); const id = `photo-${state.photoSessions.length}`;
+      const body = request.postDataJSON(); state.workspaces.push(body.workspace_id); state.photoSessions.push({ candidate_id: body.candidate_id, filename: body.filename }); const id = `photo-${state.photoSessions.length}`;
       return ok({ upload_id: id, status: 'open', original: { upload_url: `${storage}/storage/v1/object/upload/sign/candidate-photos/intake/${id}.jpg` },
         thumb: { upload_url: `${storage}/storage/v1/object/upload/sign/candidate-photos/intake/${id}-thumb.jpg` }, upload_headers: { 'x-upsert': 'false' } }, 201);
     }
@@ -138,7 +139,7 @@ test('a dropped folder uploads by itself: only new tapes and photos, an unsure p
   // The namesake is reported as a probable duplicate, not asked about.
   const report = sheet.getByLabel('Probable duplicates');
   await expect(report).toContainText('1 new person may already be in the library.');
-  await expect(report).toContainText('Omar Ashraf Synthetic — may be Omar Ashraf Synthetic Attia, Omar Ashraf Synthetic Nour');
+  await expect(report.getByRole('listitem')).toHaveText(/^Omar Ashraf Synthetic\s*may be\s*Omar Ashraf Synthetic Attia\s*Omar Ashraf Synthetic Nour$/u);
 
   // Samir's tape was already in the library: he joins the project, with no upload. Karim's tape goes to his profile;
   // Omar becomes a new person linked to both namesakes; the gender folders are applied to new people.
@@ -154,16 +155,54 @@ test('a dropped folder uploads by itself: only new tapes and photos, an unsure p
   expect(state.photoSessions.map(s => s.candidate_id)).toEqual([NEW, NEW]);
   expect(state.puts).toHaveLength(4); // original and thumbnail per photo
   expect(state.photoCompletes).toBe(2);
+  // Every call names the project.
+  expect(state.workspaces.length).toBe(5);
+  expect(state.workspaces.every(id => id === workspace)).toBe(true);
 });
 
-test('in the Library the sheet only checks: nothing is sent without a project', async ({ page }) => {
+test('in the Library one button adds what is new, with no project', async ({ page }) => {
   const state = await fixture(page);
   await page.goto('/library/cast');
-  await page.getByRole('button', { name: 'Check a cast folder' }).click();
+  await page.getByRole('button', { name: 'Bring in cast' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Bring in cast' });
+  await sheet.getByLabel('Cast folder').setInputFiles(await tree({
+    'Female/Rana Synthetic/IMG_0001.jpg': await jpeg(page, 10),
+    'Male/Karim Synthetic.mp4': Buffer.from('synthetic tape bytes: karim'),
+    'Male/Samir Synthetic.mp4': SAMIR_TAPE,
+  }));
+  await expect(sheet.getByLabel('Summary')).toContainText('2 in the library', { timeout: 30_000 });
+  // Nothing is sent until the person presses Add.
+  const add = sheet.getByRole('button', { name: 'Add 1 new person to the library' });
+  await expect(add).toBeVisible();
+  await expect(sheet.getByLabel('Ready to add')).toContainText('1 new profile · new files for 1 person already here · 1 tape · 1 photo');
+  await expect(sheet.getByText('Open a project to bring these people in', { exact: false })).toHaveCount(0);
+  expect(state.started).toHaveLength(0);
+  expect(state.tapeSessions).toHaveLength(0);
+
+  await add.click();
+  await expect(sheet.getByRole('button', { name: 'Done' })).toBeVisible({ timeout: 30_000 });
+  await expect(sheet.getByText('2 of 2 files sent')).toBeVisible();
+  await expect(sheet.getByLabel('Upload')).not.toContainText('project');
+  // Samir (already there, nothing new) is not sent; Rana is created, Karim's new tape goes to his profile.
+  expect(state.started.map(p => [p.action, p.candidate_id ?? p.name]).sort()).toEqual([['existing', K], ['new', 'Rana Synthetic']].sort());
+  expect(state.tapeSessions.map(s => s.candidate_id)).toEqual([K]);
+  expect(state.photoSessions.map(s => s.candidate_id)).toEqual([NEW]);
+  // No call names a project.
+  expect(state.workspaces).toEqual([undefined, undefined, undefined]);
+});
+
+test('in the Library, when nothing is new, there is no add path: only Done', async ({ page }) => {
+  const state = await fixture(page);
+  await page.goto('/library/cast');
+  await page.getByRole('button', { name: 'Bring in cast' }).click();
   const sheet = page.getByRole('dialog', { name: 'Bring in cast' });
   await sheet.getByLabel('Cast folder').setInputFiles(await tree({ 'Male/Samir Synthetic.mp4': SAMIR_TAPE }));
   await expect(sheet.getByLabel('Summary')).toContainText('1 in the library', { timeout: 30_000 });
-  await expect(sheet.getByText('Open a project to bring these people in', { exact: false })).toBeVisible();
+  await expect(sheet.getByText('Nothing new to bring in', { exact: false })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /^Add /u })).toHaveCount(0);
+  await expect(sheet.getByLabel('Ready to add')).toHaveCount(0);
   await expect(sheet.getByText('files sent', { exact: false })).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(sheet).toHaveCount(0);
   expect(state.started).toHaveLength(0);
 });

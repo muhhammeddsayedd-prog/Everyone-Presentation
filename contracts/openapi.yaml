@@ -23290,7 +23290,12 @@ paths:
         in: path
         required: true
         schema:
-          $ref: '#/components/schemas/Id'
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: string
+            enum:
+            - library
+            description: The Cast Library only (no project).
       - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
@@ -23299,11 +23304,12 @@ paths:
             schema:
               $ref: '#/components/schemas/BringInCastInput'
       description: 'Bring a local cast folder (person folders, tapes named after people, category folders) into a project and the library, uploading
-        only what is new. Claude Code with a local cast folder: 1) bring_in_cast {step: ticket} gives a ticket and a scan command; run it (it
-        sends names, sizes and fingerprints, never files). 2) check_cast_files {ticket_id}: who is known, new (with probable duplicates) or skipped,
-        decided automatically. 3) bring_in_cast {step: start} (no decisions; repeat while more). 4) run the upload command with the same ticket.
-        5) bring_in_cast {step: finish} (repeat while more). 6) cast_intake_status {batch_id}. The ticket only hands over the listing and reads
-        upload links; every change runs as the person.'
+        only what is new. workspace_id "library" instead of a project''s id brings the people into the Cast Library only (no project; internal
+        staff with cast.upload). Claude Code with a local cast folder: 1) bring_in_cast {step: ticket} gives a ticket and a scan command; run
+        it (it sends names, sizes and fingerprints, never files). 2) check_cast_files {ticket_id}: who is known, new (with probable duplicates)
+        or skipped, decided automatically. 3) bring_in_cast {step: start} (no decisions; repeat while more). 4) run the upload command with the
+        same ticket. 5) bring_in_cast {step: finish} (repeat while more). 6) cast_intake_status {batch_id}. The ticket only hands over the listing
+        and reads upload links; every change runs as the person.'
   /cast-intake-tickets/{ticket_id}/check:
     post:
       operationId: check_cast_files
@@ -37493,12 +37499,12 @@ components:
       type: object
       additionalProperties: false
       required:
-      - workspace_id
       - batch_id
       - people
       properties:
         workspace_id:
           $ref: '#/components/schemas/Id'
+          description: The project; omit to bring the people into the Cast Library only (internal staff with cast.upload).
         batch_id:
           $ref: '#/components/schemas/Id'
           description: One id per folder, made by the client; reuse it to retry (finished steps are not repeated).
@@ -37538,7 +37544,9 @@ components:
           - with_tape
           - refused
           - not_done
-          description: 'with_tape: joins when the tape is scanned; refused: see error (for example ROLE_REQUIREMENTS_NOT_MET).'
+          - library
+          description: 'with_tape: joins when the tape is scanned; refused: see error (for example ROLE_REQUIREMENTS_NOT_MET); library: brought
+            into the library only (no project).'
         error:
           anyOf:
           - type: object
@@ -37556,7 +37564,6 @@ components:
       type: object
       additionalProperties: false
       required:
-      - workspace_id
       - candidate_id
       - filename
       - size_bytes
@@ -37572,6 +37579,7 @@ components:
       properties:
         workspace_id:
           $ref: '#/components/schemas/Id'
+          description: The project; omit for the Cast Library (the library's own storage, internal staff only).
         candidate_id:
           $ref: '#/components/schemas/Id'
         batch_id:
@@ -37861,7 +37869,10 @@ components:
         ticket_id:
           $ref: '#/components/schemas/Id'
         workspace_id:
-          $ref: '#/components/schemas/Id'
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+          description: 'null: a library hand-over (no project).'
         status:
           type: string
           enum:

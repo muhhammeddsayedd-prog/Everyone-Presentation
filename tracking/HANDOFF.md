@@ -1,5 +1,8 @@
 # Everyone Presentation Studio - current English-output handoff
 
+## Latest — 2026-12-16 c18 Bring in cast designed sheet + library intake (c18/intake-release, not applied/deployed)
+Built and tested; waiting for the owner's yes to apply migration 20261217170000 live (owner tool step c18_library_intake), redeploy slides + staging previews from c18/intake-release and push. The live guard stops unless exactly one active "Mostafa Archive Import" workspace exists. Replica for re-tests: docker eps-c18-library (image eps-c18-live:h143 = live schema at history 143 on the m76 data snapshot; its synthetic project renamed to "Mostafa Archive Import"). See PROGRESS.md.
+
 ## Latest — 2026-12-16 c18 Bring in cast fully automatic — on previews (c18/intake-release, pushed)
 No "to check" step any more: unsure people are made new and linked to likely profiles as probable duplicates; uploads start right after the check; Claude's start takes no decisions. 20261217160000 LIVE (history 143; next migration previous=20261217160000). Previews: slides pilot-dryva85uv (rollback pilot-bc3yeo6n0), staging pilot-pft2ooqru (rollback pilot-4yru19rux). Production web unchanged. BATCH 3: 63 known, 54 new (29 linked), was 31 to check. Next exact actions: (1) signed-in check on slides; (2) production from c18/intake-release with owner yes; (3) later: spoken-name auto-merge, face comparison.
 
