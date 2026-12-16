@@ -16930,7 +16930,7 @@
       "20261217110000_c18_cast_intake_lookup": "live (history 138)",
       "20261217120000_c18_cast_photo_uploads": "live (139)",
       "20261217130000_c18_cast_intake_tickets": "live (140)",
-      "20261217140000_c18_ticket_targets_fix": "replica only, needs owner yes"
+      "20261217140000_c18_ticket_targets_fix": "live (141)"
     },
     "requires": "c17 m77a-m80 (live since 2026-12-16)",
     "evidence": {
@@ -16941,7 +16941,7 @@
       "e2e": "tests/e2e/cast-intake-ui.spec.ts 2/2 (mocked API, real domain check, synthetic folder)",
       "script": "tests/server/c18-cast-folder-script.test.ts 2/2 (ffmpeg test sources, fake Studio/storage, tus resume)"
     },
-    "next": "owner yes for 20261217140000 fix; signed-in slides check; production from c18/intake-release",
+    "next": "owner yes to push both branches; signed-in slides check; production from c18/intake-release",
     "commits": "664674f0..65599655",
     "open_decisions": [
       "Library-only intake (no project)"

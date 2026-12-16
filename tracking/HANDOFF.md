@@ -2,7 +2,7 @@
 
 ## Latest — 2026-12-16 c18 Bring in cast on previews (c18/intake-release)
 
-c18 cast intake migrations live (history 140, head 20261217130000); slides pilot-bc3yeo6n0 / staging pilot-4yru19rux (rollbacks pilot-1f6lq9tai / pilot-hz6q63j08). Production web unchanged. Next exact actions: (1) owner yes → apply 20261217140000_c18_ticket_targets_fix with owner-tool step c18_intake_targets_fix (previous 20261217130000; add the step, sha256 8b226bc97891ea29729524b2d0e256476ddea7b4f4771bd5e65db9efddc484e1); (2) signed-in check on slides (Bring in a folder, Claude ticket flow); (3) production from c18/intake-release with owner yes.
+c18 cast intake migrations live (history 140, head 20261217130000); slides pilot-bc3yeo6n0 / staging pilot-4yru19rux (rollbacks pilot-1f6lq9tai / pilot-hz6q63j08). Production web unchanged. Targets fix 20261217140000 is live (history 141; next migration previous=20261217140000). Next exact actions: (1) owner yes → push c18/cast-intake and c18/intake-release; (2) signed-in check on slides (Bring in a folder, Claude ticket flow); (3) production from c18/intake-release with owner yes.
 
 ## Earlier — 2026-12-16 c18 Bring in cast, Phase 4 Claude (c18/cast-intake, local only)
 

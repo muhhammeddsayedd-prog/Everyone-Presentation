@@ -4,7 +4,7 @@
 - Owner: "Yes go ahead" (apply the c18 migrations live, deploy slides + staging previews first). Production web unchanged (c19 only).
 - Migrations renamed after the live head (m81 had taken 20261216100000): 20261217110000 lookup, 20261217120000 photo uploads, 20261217130000 tickets. Dry run on live (rolled back) clean; applied with owner-tool steps c18_intake_lookup / c18_intake_photos / c18_intake_tickets (backup apply-migration.mjs.bak-2026-12-16-c18-intake) → history 140, head 20261217130000.
 - Previews from 23e212c1: slides pilot-bc3yeo6n0 (rollback pilot-1f6lq9tai), staging pilot-4yru19rux (rollback pilot-hz6q63j08). /sign-in 200, /mcp 401 with each own resource, ticket route answers.
-- Smoke found a bug: an unknown ticket reading targets gave CENTRAL_RESPONSE_INVALID (PERFORM reset FOUND). Forward fix 20261217140000_c18_ticket_targets_fix (57286763, replica test before/after) — NOT applied live yet (needs owner yes); harmless meanwhile (only the error code is wrong).
+- Smoke found a bug: an unknown ticket reading targets gave CENTRAL_RESPONSE_INVALID (PERFORM reset FOUND). Forward fix 20261217140000_c18_ticket_targets_fix (57286763, replica test before/after) — applied live with owner's permission (step c18_intake_targets_fix) → history 141, head 20261217140000; both previews now answer RESOURCE_NOT_FOUND.
 - Merged-branch evidence: unit+server+contracts 1153/1153, parity PASS 202 tools, tsc clean, fresh replica with full live order (c17 → m81 → c19 → c18) applies; c18 DB tests pass (m81's own test needs the live auth.sessions grants the replica lacks).
 - A production release must build from c18/intake-release (or later), never c18/cast-intake alone (c19 card fields).
 
