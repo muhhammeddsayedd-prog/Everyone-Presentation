@@ -6,7 +6,7 @@
 - New photos now keep their perceptual hash on reserve (app and Claude); before this fix they were stored without it.
 - Migration 20261216120000_c18_cast_intake_tickets (replica only). Commits f811b7bd, d8d29534, 65599655.
 - Tests: fresh replica (c17 + all three c18 migrations in order) applies cleanly; DB tests lookup 19, photo uploads 33, tickets 28 checks pass there; unit+server+contracts 1090/1090; script tests 2/2 (ffmpeg test sources, fake Studio/storage, resume); e2e cast-intake 2/2; parity PASS (196 tools); tsc/eslint clean; claude skills check ok.
-- Not done: the photo perceptual-hash backfill (worker job kind photo_hash): needs 7 job constraints, the 5 worker-login function branches, a storage grant, a native ffmpeg operation + image, WF02 rebuild/republish and a worker release. Until it ships, library photos uploaded before c18 are matched by name only.
+- Owner decision 2026-12-16: no photo perceptual-hash backfill (option B, as it is). Photos stored before c18 have no fingerprint, so a known person's old photos found again in a folder upload once more as new photos (bounded: the new copies carry fingerprints). Photo-only people with a very different folder name land in Check or New. Tapes, people by name/tape, in-folder repeats and every photo from c18 on are unaffected.
 
 ## c18 — Bring in cast, Phase 2 app (2026-12-16, same branch, local only)
 - Status: implemented_local. Nothing pushed, deployed or applied live.

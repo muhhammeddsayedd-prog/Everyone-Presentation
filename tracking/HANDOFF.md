@@ -2,7 +2,7 @@
 
 ## Latest — 2026-12-16 c18 Bring in cast, Phase 4 Claude (c18/cast-intake, local only)
 
-Claude Code can now bring in a cast folder from its work folder: ticket → cast-folder.mjs scan → check_cast_files → bring_in_cast start → cast-folder.mjs upload → bring_in_cast finish. The ticket only moves the listing and reads targets; every library change runs as the person through MCP. Migration 20261216120000 is replica only; c18 needs all three c18 migrations applied live (owner yes) plus a web deploy. Next exact action: build the photo_hash worker job kind (m29 portrait_framing is the template: constraints, kernel functions, worker-login branches, native operation, WF02), then ask the owner to release migrations + worker + web.
+Claude Code can now bring in a cast folder from its work folder: ticket → cast-folder.mjs scan → check_cast_files → bring_in_cast start → cast-folder.mjs upload → bring_in_cast finish. The ticket only moves the listing and reads targets; every library change runs as the person through MCP. Migration 20261216120000 is replica only; c18 needs all three c18 migrations applied live (owner yes) plus a web deploy. Owner decision 2026-12-16: no photo-hash backfill (option B): old archive photos are not fingerprinted and may upload again once for known people. Next exact action: owner yes to release c18 (apply 20261216100000/110000/120000 live, push, web deploy to previews first); Phase 3 link imports and library-only intake remain.
 
 ## Latest — 2026-12-16 c18 Bring in cast, Phase 2 app (c18/cast-intake, local only)
 
