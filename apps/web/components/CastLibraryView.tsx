@@ -26,6 +26,7 @@ import { ListRow } from './library/ListRow';
 import { cachedRead } from '../lib/cast-search-cache';
 import { CAST_SEARCH_DELAY_MS, CastSearchBadge, CastSearchTerm, castSearchCache, MatchedText, MatchReason, useCastSearchMatch } from './cast-search/CastSearch';
 import { useGridColumns, useListDensity } from './library/useCastViewPrefs';
+import { CastIntakeSheet } from './cast-intake/CastIntakeSheet';
 
 type Props = { actor: Actor; onDirtyChange: (dirty: boolean) => void; workspaceId?: string; onAdded?: (candidate: WorkspaceCandidateAdded) => void;
   /** Membership changed in this session (added: row id, removed: null); wins over the loaded rows. */
@@ -53,6 +54,8 @@ export function CastLibraryView(props: Props) {
 
 function CastLibraryContent({ actor, onDirtyChange, workspaceId, onAdded, membershipOverrides = {}, onOpenProfile, onRemove, refreshToken = 0, renderFacets }: Props) {
   const [extraParams, setExtraParams] = useState<Record<string, string>>({});
+  // c18: Bring in cast from the Library page checks a folder against the library; uploading needs a project.
+  const [intakeOpen, setIntakeOpen] = useState(false);
   const setParam = useCallback((key: string, value: string) => setExtraParams(current => current[key] === value ? current : { ...current, [key]: value }), []);
   const [removing, setRemoving] = useState<ReadonlySet<string>>(new Set());
   const { confirmLeave } = useUnsavedChanges();
@@ -167,7 +170,9 @@ function CastLibraryContent({ actor, onDirtyChange, workspaceId, onAdded, member
   const openCandidate = masterDetail ? items.find(item => item.id === openId) ?? items[0] : undefined;
   const filterToggle = workspaceId ? <button type="button" className="icon-button filter-toggle" aria-label={activeCount ? `Filters · ${activeCount} applied` : 'Filters'} aria-expanded={facetsOpen} aria-controls={facetsId} data-tip={facetsOpen ? 'Hide filters' : 'Show filters'} data-tip-side="end" onClick={() => setFacetsOpen(value => !value)}><Icon name="filter" />{activeCount > 0 && <span className="filter-toggle-count" aria-hidden="true">{activeCount}</span>}</button> : <PanelToggle />;
   // Inside a project the panel's own header carries the actions (owner 2026-12-02); only the Library page has a heading.
-  const heading = <header className="page-heading"><div><Link className="page-eyebrow-link" href="/library"><Icon name="chevron-left" />Library</Link><h1>Cast Library</h1><p>Reusable supplied facts and original introductions across all projects. Missing facts stay “Not provided.”</p></div></header>;
+  const heading = <header className="page-heading"><div><Link className="page-eyebrow-link" href="/library"><Icon name="chevron-left" />Library</Link><h1>Cast Library</h1><p>Reusable supplied facts and original introductions across all projects. Missing facts stay “Not provided.”</p></div>
+    {actor.kind !== 'external' && <div className="page-heading-actions"><button type="button" className="button" aria-haspopup="dialog" aria-expanded={intakeOpen} onClick={() => setIntakeOpen(true)}><Icon name="user-plus" />Check a cast folder</button></div>}
+    {intakeOpen && <CastIntakeSheet actor={actor} workspaceId={null} onClose={() => setIntakeOpen(false)} />}</header>;
   // Toolbar (owner 2026-12-05): the search fills the row; filters, Add manually (the plus alone) and Grid/List follow.
   const addManually = !embedded && canWrite && <button type="button" className="icon-button filter-toggle cast-add-manual" data-open={creating || undefined} aria-expanded={creating}
     aria-label={creating ? 'Close manual entry' : 'Add manually'} data-tip={creating ? 'Close manual entry' : 'Add manually'} data-tip-side="end" disabled={busy}
