@@ -13,6 +13,7 @@ import { checkExport, exportPresentation } from './journey/export';
 import { bringInFile } from './journey/files';
 import { castSlot, setNotes } from './journey/cast-bulk';
 import { archiveProject, labelProject } from './journey/lifecycle';
+import { bringInCast, castIntakeStatus, checkCastFiles } from './journey/cast-intake';
 
 /** Journey writes: method + path → operation. Each composes existing operations, one idempotency key per step. */
 type Write = (context: JourneyContext, id: string, body: Record<string, unknown>, key?: string) => Promise<unknown>;
@@ -35,6 +36,9 @@ const WRITES: { method: string; match(s: string[]): boolean; run: Write }[] = [
   // Cycle 14 (m68): archive/restore (Projects page archive) and the 'test' label.
   { method: 'POST', match: s => s.length === 3 && s[0] === 'projects' && s[2] === 'archive', run: archiveProject },
   { method: 'POST', match: s => s.length === 3 && s[0] === 'projects' && s[2] === 'label-changes', run: labelProject },
+  // c18 Bring in cast: hand-over ticket, start and finish; the folder check (POST: it reads, but the ticket's result is kept).
+  { method: 'POST', match: s => s.length === 3 && s[0] === 'workspaces' && s[2] === 'cast-intake', run: bringInCast },
+  { method: 'POST', match: s => s.length === 3 && s[0] === 'cast-intake-tickets' && s[2] === 'check', run: checkCastFiles },
 ];
 
 /* Journey reads (MCP journey layer phase 3): intent-level reads composed from the existing operations.
@@ -46,7 +50,8 @@ export function isJourneyRoute(s: string[]): boolean {
     || s.length === 2 && s[0] === 'cast-people'
     || s.length === 1 && s[0] === 'contact-sheets'
     || s.length === 3 && s[0] === 'jobs' && s[2] === 'wait'
-    || s.length === 1 && s[0] === 'export-checks';
+    || s.length === 1 && s[0] === 'export-checks'
+    || s.length === 2 && s[0] === 'cast-intake-batches';
 }
 
 const ID = /^[A-Za-z0-9_-]{1,200}$/u;
@@ -107,6 +112,7 @@ export async function handleJourneyRequest(request: Request, s: string[], contex
       const q = query(url, ['version_id', 'workspace_id', 'lane', 'pictures']);
       return json(await checkExport(context, { version_id: q.id('version_id'), workspace_id: q.id('workspace_id'), lane: q.text('lane'), pictures: q.bool('pictures') }), requestId);
     }
+    if (s[0] === 'cast-intake-batches') { query(url, []); return json(await castIntakeStatus(context, s[1]), requestId); }
     const q = query(url, ['wait_seconds']);
     return json(await waitForJob(context, { job_id: s[1], wait_seconds: q.int('wait_seconds') }), requestId);
   } catch (error) { return failure(error, requestId); }

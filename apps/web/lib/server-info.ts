@@ -47,6 +47,8 @@ export const REQUIRED_MIGRATIONS = [
   // c18: Bring in cast — which batch files the library already holds (eps_cast_intake_lookup, photo hash keys).
   '20261216100000',
   '20261216110000',
+  // c18: folder hand-over tickets for Claude's cast-folder script.
+  '20261216120000',
 ] as const;
 
 export interface ServerInfo {

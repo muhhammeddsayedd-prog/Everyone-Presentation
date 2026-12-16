@@ -756,3 +756,41 @@ export async function startCastIntake(input: CastIntakeStartInput, ports: CastIn
   }));
   return { batch_id: input.batch_id, people: rows };
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Claude's local folders (c18 phase 4): the listing Claude's cast-folder script hands over with a ticket
+// ---------------------------------------------------------------------------------------------------------------
+
+/** A photo the script has already turned into the JPEG original and thumbnail that will be uploaded. */
+export interface PreparedPhoto { size_bytes: number; sha256: string; width: number; height: number; thumb_size_bytes: number; thumb_sha256: string; thumb_width: number; thumb_height: number }
+export interface CastIntakeListing { files: CastIntakeFile[]; photos: Record<string, PreparedPhoto>; tool: string | null }
+
+/** The script's listing: the same files as a check, plus each prepared photo keyed by its path. Untrusted input. */
+export function parseCastIntakeListing(raw: unknown): CastIntakeListing {
+  const fail = (message: string): never => { throw new CastIntakeInputError(message); };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('Send the listing as {files, photos}.');
+  const body = raw as Record<string, unknown>;
+  if (Object.keys(body).some(key => !['version', 'files', 'photos', 'tool'].includes(key))) fail('Only version, files, photos and tool are accepted.');
+  if (body.version !== undefined && body.version !== 1) fail('This listing version is not supported. Update the cast-folder script.');
+  if (body.tool !== undefined && (typeof body.tool !== 'string' || body.tool.length > 100 || /[\p{Cc}]/u.test(body.tool))) fail('tool must be a short name.');
+  const { files } = parseCastIntakeCheck({ files: body.files });
+  const kinds = new Map(files.map(f => [f.path, fileKind(f.path.split('/').at(-1)!)]));
+  const photos: Record<string, PreparedPhoto> = {};
+  if (body.photos !== undefined) {
+    if (!body.photos || typeof body.photos !== 'object' || Array.isArray(body.photos)) fail('photos must map a photo path to its prepared JPEGs.');
+    const int = (value: unknown, max: number) => Number.isSafeInteger(value) && (value as number) >= 1 && (value as number) <= max;
+    for (const [rawPath, value] of Object.entries(body.photos as Record<string, unknown>)) {
+      let path = ''; try { path = cleanPath(rawPath); } catch { fail(`photos: ${rawPath.slice(0, 80)} is not a relative path.`); }
+      if (kinds.get(path) !== 'photo') fail(`photos: ${path.slice(0, 80)} is not a photo in files.`);
+      if (!value || typeof value !== 'object' || Array.isArray(value)) fail(`photos[${path.slice(0, 80)}] must be an object.`);
+      const p = value as Record<string, unknown>;
+      const keys = ['size_bytes', 'sha256', 'width', 'height', 'thumb_size_bytes', 'thumb_sha256', 'thumb_width', 'thumb_height'];
+      if (Object.keys(p).sort().join() !== [...keys].sort().join()) fail(`photos[${path.slice(0, 80)}] needs exactly ${keys.join(', ')}.`);
+      if (!int(p.size_bytes, 5242880) || !int(p.width, 4096) || !int(p.height, 4096) || !int(p.thumb_size_bytes, 1048576) || !int(p.thumb_width, 1024) || !int(p.thumb_height, 1024)
+        || typeof p.sha256 !== 'string' || !HEX64.test(p.sha256) || typeof p.thumb_sha256 !== 'string' || !HEX64.test(p.thumb_sha256))
+        fail(`photos[${path.slice(0, 80)}]: the JPEG must be at most 5 MB and 4096 px, the thumbnail at most 1 MB and 1024 px, with lower-case hex sha256.`);
+      photos[path] = p as unknown as PreparedPhoto;
+    }
+  }
+  return { files, photos, tool: typeof body.tool === 'string' ? body.tool : null };
+}

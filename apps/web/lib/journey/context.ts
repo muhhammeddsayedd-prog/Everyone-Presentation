@@ -1,4 +1,5 @@
 import { DomainError, laneOutput, OUTPUT_TO_LANE, type ExportAttempt, type ExportAttemptStart, type ExportAttemptUpdate } from '@eps/domain';
+import type { IntakePorts } from './cast-intake';
 
 /**
  * Journey operations compose the existing operations only, through the same dispatcher the MCP server and the
@@ -33,7 +34,9 @@ export interface JourneyContext { call: OperationCall; images: ImagePorts; sleep
   /** Absolute app origin, for links a person clicks (download pages). */
   appOrigin?: string;
   /** Moving file bytes: fetch a shared link safely, then send the bytes to an upload session's storage target. */
-  files?: FilePorts }
+  files?: FilePorts;
+  /** c18 Bring in cast: folder hand-over tickets and the shared check, start and photo operations, as this person. */
+  intake?: IntakePorts }
 export interface UploadTarget { id: string; asset_id: string; protocol: string; upload_url: string | null; upload_headers: Record<string, string>; [key: string]: unknown }
 export interface FilePorts {
   fetch(link: string, maxBytes: number): Promise<{ bytes: Uint8Array; mimeType: string; filename: string; sourceHost: string }>;

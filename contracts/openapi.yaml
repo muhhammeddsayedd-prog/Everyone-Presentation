@@ -22095,7 +22095,7 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /cast-intake/check:
     post:
-      operationId: check_cast_files
+      operationId: check_cast_intake
       summary: Check a dropped folder against the Cast Library before uploading anything
       description: c18. Groups the files into people (person folders, loose tapes named after the person, category folders as suggested labels),
         folds repeats inside the folder, and answers each person and file. A person is known when one of their files is already on exactly one
@@ -22605,6 +22605,466 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
           description: Central data operation unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /workspaces/{workspace_id}/cast-intake:
+    post:
+      operationId: bring_in_cast
+      summary: Bring in cast from a folder
+      tags:
+      - journey
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/JourneyWriteResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: cast.upload
+      x-mcp-exposed: true
+      x-shared-service-operation: bringInCast
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BringInCastInput'
+      description: 'Bring a local cast folder (person folders, tapes named after people, category folders) into a project and the library, uploading
+        only what is new. Claude Code with a local cast folder: 1) bring_in_cast {step: ticket} gives a ticket and a scan command; run it (it
+        sends names, sizes and fingerprints, never files). 2) check_cast_files {ticket_id}: who is known, new or to check. 3) bring_in_cast {step:
+        start} with a decision for every check row (repeat while more). 4) run the upload command with the same ticket. 5) bring_in_cast {step:
+        finish} (repeat while more). 6) cast_intake_status {batch_id}. The ticket only hands over the listing and reads upload links; every change
+        runs as the person.'
+  /cast-intake-tickets/{ticket_id}/check:
+    post:
+      operationId: check_cast_files
+      summary: Check a cast folder
+      tags:
+      - journey
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/JourneyWriteResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: cast.read
+      x-mcp-exposed: true
+      x-shared-service-operation: checkCastFiles
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: ticket_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckCastFilesInput'
+      description: 'Check a handed-over cast folder against the library, person by person (known / new / check) and file by file (already there
+        / new). Reads only; the result is kept on the ticket for bring_in_cast start. Check rows list their options: compare with view_person
+        or contact_sheet before deciding.'
+  /cast-intake-batches/{batch_id}:
+    get:
+      operationId: cast_intake_status
+      summary: Cast folder progress
+      tags:
+      - journey
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/JourneyWriteResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: cast.read
+      x-mcp-exposed: true
+      x-shared-service-operation: castIntakeStatus
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: batch_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      description: 'A brought-in batch: each tape''s scan (people with tapes join the project when it finishes) and the photos added.'
+  /cast-intake-tickets/listing:
+    put:
+      operationId: put_cast_intake_listing
+      summary: Hand over a cast folder listing (until it is checked)
+      description: 'c18: Claude''s cast-folder script, with a ticket that acts as nobody: it only hands over the listing and reads the upload
+        links the person''s own session saved.'
+      tags:
+      - candidates
+      x-capability: none (ticket)
+      x-mcp-exposed: false
+      x-shared-service-operation: createCentralIntakeTicketHolder
+      security: []
+      parameters:
+      - name: X-EPS-Intake-Ticket
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^cit_[A-Za-z0-9_-]{43}$
+        description: 'The ticket bring_in_cast {step: ticket} returned (shown once; only its digest is stored).'
+      responses:
+        '200':
+          description: The hand-over
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CastIntakeTicketView'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CastIntakeListing'
+  /cast-intake-tickets/targets:
+    get:
+      operationId: get_cast_intake_targets
+      summary: Read the upload targets of a started hand-over
+      description: 'c18: Claude''s cast-folder script, with a ticket that acts as nobody: it only hands over the listing and reads the upload
+        links the person''s own session saved.'
+      tags:
+      - candidates
+      x-capability: none (ticket)
+      x-mcp-exposed: false
+      x-shared-service-operation: createCentralIntakeTicketHolder
+      security: []
+      parameters:
+      - name: X-EPS-Intake-Ticket
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^cit_[A-Za-z0-9_-]{43}$
+        description: 'The ticket bring_in_cast {step: ticket} returned (shown once; only its digest is stored).'
+      responses:
+        '200':
+          description: The hand-over
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CastIntakeTicketView'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
           content:
             application/json:
               schema:
@@ -35889,4 +36349,202 @@ components:
                 anyOf:
                 - $ref: '#/components/schemas/Id'
                 - type: 'null'
+    CastIntakeDecision:
+      type: object
+      additionalProperties: false
+      properties:
+        ref:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: The row ref check_cast_files gave.
+        action:
+          type: string
+          enum:
+          - existing
+          - new
+          - skip
+        candidate_id:
+          $ref: '#/components/schemas/Id'
+          description: 'With existing: the library person (one of the row''s options, or one you found with find_people).'
+        name:
+          type: string
+          maxLength: 200
+          description: 'With new: the profile name (defaults to the folder or file name).'
+        name_ar:
+          type: string
+          maxLength: 200
+      required:
+      - ref
+      - action
+    BringInCastInput:
+      type: object
+      additionalProperties: false
+      properties:
+        step:
+          type: string
+          enum:
+          - ticket
+          - start
+          - finish
+          - cancel
+          description: 'ticket: a hand-over ticket and the scan command. start: create/add people and reserve uploads (repeat while more). finish:
+            complete what the script sent (repeat while more). cancel: close the hand-over.'
+        ticket_id:
+          $ref: '#/components/schemas/Id'
+        decisions:
+          type: array
+          maxItems: 5000
+          items:
+            $ref: '#/components/schemas/CastIntakeDecision'
+          description: 'With start: a decision for every check row; known and new rows default to existing and new (give skip to leave one out).'
+        labels:
+          anyOf:
+          - type: string
+            enum:
+            - suggested
+            - none
+          - type: array
+            maxItems: 200
+            items:
+              $ref: '#/components/schemas/CastIntakeLabelChoice'
+          description: 'Folder labels for new people: suggested (gender folders on, country off; the default), none, or the exact list to apply.'
+      required:
+      - step
+    CastIntakeLabelChoice:
+      type: object
+      additionalProperties: false
+      properties:
+        from:
+          type: string
+          maxLength: 1000
+        label:
+          type: string
+          maxLength: 200
+      required:
+      - from
+      - label
+    CheckCastFilesInput:
+      type: object
+      additionalProperties: false
+      properties:
+        show:
+          type: string
+          enum:
+          - default
+          - check
+          - new
+          - known_new
+          - known_nothing
+          description: 'One group, 200 rows from offset (default: every check row and the first 100 new and known-with-new-material rows).'
+        offset:
+          type: integer
+          minimum: 0
+    CastIntakeTicketView:
+      type: object
+      additionalProperties: true
+      required:
+      - ticket_id
+      - status
+      - files
+      - expires_at
+      description: 'c18: a folder hand-over as its holder sees it; targets only once the owner has started it.'
+      properties:
+        ticket_id:
+          $ref: '#/components/schemas/Id'
+        workspace_id:
+          $ref: '#/components/schemas/Id'
+        status:
+          type: string
+          enum:
+          - waiting
+          - listed
+          - checked
+          - started
+          - finished
+          - cancelled
+        batch_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        files:
+          type: integer
+        listed_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+        expires_at:
+          type: string
+        created_at:
+          type: string
+        targets:
+          type: array
+          items:
+            type: object
+    CastIntakeListing:
+      type: object
+      additionalProperties: false
+      required:
+      - files
+      description: 'c18: the cast-folder script''s listing: the check''s files plus each photo''s prepared JPEG original and thumbnail.'
+      properties:
+        version:
+          type: integer
+          const: 1
+        tool:
+          type: string
+          maxLength: 100
+        files:
+          type: array
+          minItems: 1
+          maxItems: 5000
+          items:
+            $ref: '#/components/schemas/CastIntakeFile'
+        photos:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/CastIntakePreparedPhoto'
+    CastIntakePreparedPhoto:
+      type: object
+      additionalProperties: false
+      properties:
+        size_bytes:
+          type: integer
+          minimum: 1
+          maximum: 5242880
+        sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        width:
+          type: integer
+          minimum: 1
+          maximum: 4096
+        height:
+          type: integer
+          minimum: 1
+          maximum: 4096
+        thumb_size_bytes:
+          type: integer
+          minimum: 1
+          maximum: 1048576
+        thumb_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        thumb_width:
+          type: integer
+          minimum: 1
+          maximum: 1024
+        thumb_height:
+          type: integer
+          minimum: 1
+          maximum: 1024
+      required:
+      - size_bytes
+      - sha256
+      - width
+      - height
+      - thumb_size_bytes
+      - thumb_sha256
+      - thumb_width
+      - thumb_height
 x-contract-status: implementation specification; verify with generated routes and contract tests

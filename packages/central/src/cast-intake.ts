@@ -2,10 +2,10 @@
 // without tapes to the project (existing operations, one idempotency key per step); photo uploads reserve, transfer
 // (signed PUT straight to Storage) and complete a profile photo; castIntakeStatus lists a batch's uploads.
 // Tapes keep the existing upload route (with candidate_id and batch_id).
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
-  CastIntakeInputError, DomainError, parseCastIntakeStart, startCastIntake, type Actor, type CandidateFacts, type MutationContext,
+  CastIntakeInputError, DomainError, parseCastIntakeListing, parseCastIntakeStart, startCastIntake, type Actor, type CandidateFacts, type CastIntakeListing, type MutationContext,
 } from '@eps/domain';
 import { verifyCentralUser } from './client.ts';
 import { centralRpcError } from './errors.ts';
@@ -55,6 +55,51 @@ export function jpegSize(bytes: Uint8Array): { width: number; height: number } |
     i += 2 + length;
   }
   return null;
+}
+
+// --- Folder hand-over tickets (Claude's cast-folder script) -----------------------------------------------------------
+const TICKET = /^cit_[A-Za-z0-9_-]{43}$/u;
+/** A new ticket (shown once) and the digest the database keeps. */
+export function newIntakeTicket(): { ticket: string; digest: string } {
+  const ticket = `cit_${randomBytes(32).toString('base64url')}`;
+  return { ticket, digest: intakeTicketDigest(ticket) };
+}
+export function intakeTicketDigest(ticket: unknown): string {
+  if (typeof ticket !== 'string' || !TICKET.test(ticket)) throw new DomainError('INVALID_REQUEST', 'Send the ticket Claude gave you (cit_…).', 400);
+  return createHash('sha256').update(ticket).digest('hex');
+}
+export type IntakeTicketStatus = 'waiting' | 'listed' | 'checked' | 'started' | 'finished' | 'cancelled';
+export interface IntakeTicket {
+  ticket_id: string; workspace_id: string; status: IntakeTicketStatus; batch_id: string | null; files: number;
+  listed_at: string | null; expires_at: string; created_at: string;
+  listing?: CastIntakeListing | null; result?: Record<string, unknown> | null; targets?: Record<string, unknown>[];
+}
+function ticketDto(value: unknown): IntakeTicket {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new DomainError('CENTRAL_RESPONSE_INVALID', 'The cast intake response did not match its contract.', 503);
+  const item = value as Record<string, unknown>;
+  if (typeof item.ticket_id !== 'string' || !UUID.test(item.ticket_id) || typeof item.workspace_id !== 'string' || !UUID.test(item.workspace_id)
+    || !['waiting', 'listed', 'checked', 'started', 'finished', 'cancelled'].includes(String(item.status)) || typeof item.expires_at !== 'string'
+    || !(item.batch_id === null || typeof item.batch_id === 'string' && UUID.test(item.batch_id)) || !Number.isSafeInteger(item.files)
+    || item.targets !== undefined && !Array.isArray(item.targets)) throw new DomainError('CENTRAL_RESPONSE_INVALID', 'The cast intake response did not match its contract.', 503);
+  return structuredClone(item) as unknown as IntakeTicket;
+}
+async function ticketRpc(client: SupabaseClient, name: string, args: Record<string, unknown>): Promise<unknown> {
+  try { const result = await client.rpc(name, args); if (result.error) throw centralRpcError(result.error); return result.data as unknown; }
+  catch (error) { if (error instanceof DomainError) throw error; throw new DomainError('DEPENDENCY_UNAVAILABLE', 'Cast intake is temporarily unavailable.', 503, {}, true); }
+}
+/** What a ticket holder (the script, signed in or not) may do: hand over a listing and read the upload targets. */
+export function createCentralIntakeTicketHolder(client: SupabaseClient) {
+  return {
+    async putListing(ticket: unknown, raw: unknown): Promise<IntakeTicket> {
+      const digest = intakeTicketDigest(ticket);
+      let listing: CastIntakeListing;
+      try { listing = parseCastIntakeListing(raw); } catch (error) { if (error instanceof CastIntakeInputError) throw new DomainError('INVALID_REQUEST', error.message, 400); throw error; }
+      return ticketDto(await ticketRpc(client, 'eps_put_cast_intake_listing', { p_token_digest: digest, p_listing: { version: 1, ...listing } }));
+    },
+    async getTargets(ticket: unknown): Promise<IntakeTicket & { targets: Record<string, unknown>[] }> {
+      return ticketDto(await ticketRpc(client, 'eps_get_cast_intake_targets', { p_token_digest: intakeTicketDigest(ticket) })) as IntakeTicket & { targets: Record<string, unknown>[] };
+    },
+  };
 }
 
 /** A stable idempotency key per batch, row and step (the row's ref is a path, so it is hashed). */
@@ -180,6 +225,20 @@ export async function createCentralCastIntake(client: SupabaseClient, storageOri
       const value = object(await rpc('eps_cancel_candidate_photo_upload', { p_upload_id: uploadId, p_idempotency_key: key(context) }, context));
       if (value.success !== true || !Array.isArray(value.affected_ids) || !value.affected_ids.includes(uploadId)) invalid();
       return { success: true, affected_ids: value.affected_ids as string[] };
+    },
+    /** A folder hand-over for Claude's script: the ticket is returned once; only its digest is stored. */
+    async createIntakeTicket(acting: Actor, workspaceId: string): Promise<IntakeTicket & { ticket: string }> {
+      actor(acting); if (!UUID.test(workspaceId)) inputError('Provide the project workspace id.');
+      const { ticket, digest } = newIntakeTicket();
+      return { ...ticketDto(await rpc('eps_create_cast_intake_ticket', { p_workspace_id: workspaceId, p_token_digest: digest })), ticket };
+    },
+    async getIntakeTicket(acting: Actor, ticketId: string): Promise<IntakeTicket> {
+      actor(acting); if (!UUID.test(ticketId)) inputError('Provide the ticket id.');
+      return ticketDto(await rpc('eps_get_cast_intake_ticket', { p_ticket_id: ticketId }));
+    },
+    async saveIntakeTicket(acting: Actor, ticketId: string, input: { status: Exclude<IntakeTicketStatus, 'waiting' | 'listed'>; result?: unknown; batch_id?: string; targets?: unknown[] }): Promise<IntakeTicket> {
+      actor(acting); if (!UUID.test(ticketId)) inputError('Provide the ticket id.');
+      return ticketDto(await rpc('eps_save_cast_intake_ticket', { p_ticket_id: ticketId, p_input: input }));
     },
     async castIntakeStatus(acting: Actor, batchId: string): Promise<CastIntakeStatus> {
       actor(acting); if (!UUID.test(batchId)) inputError('Provide the batch id.');

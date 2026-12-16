@@ -53,6 +53,9 @@ import { getCopiesService } from '../../../../lib/copies';
 import { handleProjectAvailabilityRequest, isProjectAvailabilityRoute } from '../../../../lib/project-availability-http';
 import { getProjectAvailabilityService } from '../../../../lib/project-availability';
 import { handleInvitationLookup, handleMembersRequest, isInvitationLookupRoute, isMembersRoute } from '../../../../lib/members-http';
+import { handleIntakeTicketRequest, isIntakeTicketRoute } from '../../../../lib/intake-ticket-http';
+import { createCentralIntakeTicketHolder } from '@eps/central';
+import { getCentralClient } from '../../../../lib/central-client';
 import { callerHasNoCapability, getAccessHandlers, getInvitationLookup, getMembersService } from '../../../../lib/members';
 import { concealRefusal, handleAccessScopeRequest, isAccessScopeRoute } from '../../../../lib/access-http';
 import { handleProjectFoldersRequest, isProjectFoldersRoute } from '../../../../lib/project-folders-http';
@@ -101,6 +104,11 @@ async function dispatch(request: Request, context: Context) {
     }
     // The invite accept page reads its invitation before anyone signs in (token in X-Invite-Token, never the URL).
     if (isInvitationLookupRoute(s)) return await handleInvitationLookup(request, s, await getInvitationLookup(), requestId);
+    // c18: Claude's cast-folder script hands over a listing and reads upload targets with a ticket that acts as nobody.
+    if (isIntakeTicketRoute(s)) return await handleIntakeTicketRequest(request, s, async () => {
+      if (readRuntimeConfig().adapterMode !== 'supabase') throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Folder hand-over requires the central business connection.', 503);
+      return createCentralIntakeTicketHolder(await getCentralClient(false));
+    }, requestId);
     if (method !== 'GET') requireSameOrigin(request, true);
     const actor = (await currentActor())!;
     apiRateLimit(actor.principal_id);

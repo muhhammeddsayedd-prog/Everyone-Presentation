@@ -58538,6 +58538,563 @@
         "idempotentHint": true,
         "openWorldHint": false
       }
+    },
+    {
+      "name": "bring_in_cast",
+      "title": "Bring in cast from a folder",
+      "toolset": "journey",
+      "description": "Bring a local cast folder (person folders, tapes named after people, category folders) into a project and the library, uploading only what is new. Claude Code with a local cast folder: 1) bring_in_cast {step: ticket} gives a ticket and a scan command; run it (it sends names, sizes and fingerprints, never files). 2) check_cast_files {ticket_id}: who is known, new or to check. 3) bring_in_cast {step: start} with a decision for every check row (repeat while more). 4) run the upload command with the same ticket. 5) bring_in_cast {step: finish} (repeat while more). 6) cast_intake_status {batch_id}. The ticket only hands over the listing and reads upload links; every change runs as the person.",
+      "operationId": "bring_in_cast",
+      "http": {
+        "method": "POST",
+        "path": "/workspaces/{workspace_id}/cast-intake"
+      },
+      "capability": "cast.upload",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "body": {
+            "$ref": "#/$defs/BringInCastInput"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "Reuse it to retry the same step safely."
+          }
+        },
+        "required": [
+          "workspace_id",
+          "body",
+          "idempotency_key"
+        ],
+        "$defs": {
+          "BringInCastInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "step": {
+                "type": "string",
+                "enum": [
+                  "ticket",
+                  "start",
+                  "finish",
+                  "cancel"
+                ],
+                "description": "ticket: a hand-over ticket and the scan command. start: create/add people and reserve uploads (repeat while more). finish: complete what the script sent (repeat while more). cancel: close the hand-over."
+              },
+              "ticket_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "decisions": {
+                "type": "array",
+                "maxItems": 5000,
+                "items": {
+                  "$ref": "#/$defs/CastIntakeDecision"
+                },
+                "description": "With start: a decision for every check row; known and new rows default to existing and new (give skip to leave one out)."
+              },
+              "labels": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "suggested",
+                      "none"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "$ref": "#/$defs/CastIntakeLabelChoice"
+                    }
+                  }
+                ],
+                "description": "Folder labels for new people: suggested (gender folders on, country off; the default), none, or the exact list to apply."
+              }
+            },
+            "required": [
+              "step"
+            ]
+          },
+          "CastIntakeDecision": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000,
+                "description": "The row ref check_cast_files gave."
+              },
+              "action": {
+                "type": "string",
+                "enum": [
+                  "existing",
+                  "new",
+                  "skip"
+                ]
+              },
+              "candidate_id": {
+                "$ref": "#/$defs/Id",
+                "description": "With existing: the library person (one of the row's options, or one you found with find_people)."
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "With new: the profile name (defaults to the folder or file name)."
+              },
+              "name_ar": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "ref",
+              "action"
+            ]
+          },
+          "CastIntakeLabelChoice": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "from",
+              "label"
+            ]
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/JourneyWriteResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "JourneyWriteResult": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "summary",
+              "next_actions"
+            ],
+            "properties": {
+              "summary": {
+                "type": "string"
+              },
+              "next_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NextAction"
+                }
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "description": "What changed, in words, plus ready-to-send next steps. status needs_confirmation means nothing destructive was applied yet."
+          },
+          "NextAction": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "arguments",
+              "why"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "object"
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "description": "A suggested next call. Arguments are ready to send; add text or keys the why mentions."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "check_cast_files",
+      "title": "Check a cast folder",
+      "toolset": "journey",
+      "description": "Check a handed-over cast folder against the library, person by person (known / new / check) and file by file (already there / new). Reads only; the result is kept on the ticket for bring_in_cast start. Check rows list their options: compare with view_person or contact_sheet before deciding.",
+      "operationId": "check_cast_files",
+      "http": {
+        "method": "POST",
+        "path": "/cast-intake-tickets/{ticket_id}/check"
+      },
+      "capability": "cast.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ticket_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "body": {
+            "$ref": "#/$defs/CheckCastFilesInput"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "body"
+        ],
+        "$defs": {
+          "CheckCastFilesInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "show": {
+                "type": "string",
+                "enum": [
+                  "default",
+                  "check",
+                  "new",
+                  "known_new",
+                  "known_nothing"
+                ],
+                "description": "One group, 200 rows from offset (default: every check row and the first 100 new and known-with-new-material rows)."
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/JourneyWriteResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "JourneyWriteResult": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "summary",
+              "next_actions"
+            ],
+            "properties": {
+              "summary": {
+                "type": "string"
+              },
+              "next_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NextAction"
+                }
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "description": "What changed, in words, plus ready-to-send next steps. status needs_confirmation means nothing destructive was applied yet."
+          },
+          "NextAction": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "arguments",
+              "why"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "object"
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "description": "A suggested next call. Arguments are ready to send; add text or keys the why mentions."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "cast_intake_status",
+      "title": "Cast folder progress",
+      "toolset": "journey",
+      "description": "A brought-in batch: each tape's scan (people with tapes join the project when it finishes) and the photos added.",
+      "operationId": "cast_intake_status",
+      "http": {
+        "method": "GET",
+        "path": "/cast-intake-batches/{batch_id}"
+      },
+      "capability": "cast.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "$ref": "#/$defs/Id"
+          }
+        },
+        "required": [
+          "batch_id"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/JourneyWriteResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "JourneyWriteResult": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "summary",
+              "next_actions"
+            ],
+            "properties": {
+              "summary": {
+                "type": "string"
+              },
+              "next_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NextAction"
+                }
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "description": "What changed, in words, plus ready-to-send next steps. status needs_confirmation means nothing destructive was applied yet."
+          },
+          "NextAction": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "arguments",
+              "why"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "object"
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "description": "A suggested next call. Arguments are ready to send; add text or keys the why mentions."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
     }
   ],
   "excluded_operations": [
@@ -58646,8 +59203,8 @@
       "reason": "Browser picture loading only (c17 C6): signed Storage links for <img>; Claude reads pictures with contact_sheet and view_person."
     },
     {
-      "operation_id": "check_cast_files",
-      "reason": "c18 Bring in cast: reached by Claude through the journey tool of the same name (phase 4), which calls the same shared check."
+      "operation_id": "check_cast_intake",
+      "reason": "c18 Bring in cast: the browser's folder check; Claude reaches the same shared check through the check_cast_files journey tool (ticket hand-over)."
     },
     {
       "operation_id": "start_cast_intake",
@@ -58672,6 +59229,14 @@
     {
       "operation_id": "cancel_photo_upload",
       "reason": "c18 Bring in cast: reached by Claude through the journey tool bring_in_cast (phase 4), which calls the same shared operation."
+    },
+    {
+      "operation_id": "put_cast_intake_listing",
+      "reason": "c18: the cast-folder script's ticket route (no user session); Claude's side is bring_in_cast and check_cast_files."
+    },
+    {
+      "operation_id": "get_cast_intake_targets",
+      "reason": "c18: the cast-folder script's ticket route (no user session); Claude's side is bring_in_cast."
     }
   ]
 }

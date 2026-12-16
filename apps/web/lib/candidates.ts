@@ -18,6 +18,9 @@ export async function getCandidatesService() {
     async completePhotoUpload(...args: Parameters<Intake['completePhotoUpload']>) { return (await intake()).completePhotoUpload(...args); },
     async cancelPhotoUpload(...args: Parameters<Intake['cancelPhotoUpload']>) { return (await intake()).cancelPhotoUpload(...args); },
     async castIntakeStatus(...args: Parameters<Intake['castIntakeStatus']>) { return (await intake()).castIntakeStatus(...args); },
+    async createIntakeTicket(...args: Parameters<Intake['createIntakeTicket']>) { return (await intake()).createIntakeTicket(...args); },
+    async getIntakeTicket(...args: Parameters<Intake['getIntakeTicket']>) { return (await intake()).getIntakeTicket(...args); },
+    async saveIntakeTicket(...args: Parameters<Intake['saveIntakeTicket']>) { return (await intake()).saveIntakeTicket(...args); },
     async suggestCandidateFilters(...args: Parameters<Awaited<ReturnType<typeof createCentralCandidateFilters>>['suggestCandidateFilters']>) {
     return (await createCentralCandidateFilters(client)).suggestCandidateFilters(...args);
   }, async extractCandidateFrames(...args: Parameters<Awaited<ReturnType<typeof createCentralFrameExtraction>>['extractCandidateFrames']>) {

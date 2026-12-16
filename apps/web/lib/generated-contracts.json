@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "311eca9ddee4653144a0004c1496605b99bc149702e1617c9073fefd0468ec1a",
+  "x-source-sha256": "77d8b11b13dae0d174dd68716ef77ae777745418fdcc15cae7c2f81e6cbd15db",
   "$defs": {
     "Id": {
       "type": "string",
@@ -20030,6 +20030,282 @@
           }
         }
       }
+    },
+    "CastIntakeDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "The row ref check_cast_files gave."
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "existing",
+            "new",
+            "skip"
+          ]
+        },
+        "candidate_id": {
+          "$ref": "#/$defs/Id",
+          "description": "With existing: the library person (one of the row's options, or one you found with find_people)."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "With new: the profile name (defaults to the folder or file name)."
+        },
+        "name_ar": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "ref",
+        "action"
+      ]
+    },
+    "BringInCastInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "type": "string",
+          "enum": [
+            "ticket",
+            "start",
+            "finish",
+            "cancel"
+          ],
+          "description": "ticket: a hand-over ticket and the scan command. start: create/add people and reserve uploads (repeat while more). finish: complete what the script sent (repeat while more). cancel: close the hand-over."
+        },
+        "ticket_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "decisions": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": {
+            "$ref": "#/$defs/CastIntakeDecision"
+          },
+          "description": "With start: a decision for every check row; known and new rows default to existing and new (give skip to leave one out)."
+        },
+        "labels": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "suggested",
+                "none"
+              ]
+            },
+            {
+              "type": "array",
+              "maxItems": 200,
+              "items": {
+                "$ref": "#/$defs/CastIntakeLabelChoice"
+              }
+            }
+          ],
+          "description": "Folder labels for new people: suggested (gender folders on, country off; the default), none, or the exact list to apply."
+        }
+      },
+      "required": [
+        "step"
+      ]
+    },
+    "CastIntakeLabelChoice": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "from",
+        "label"
+      ]
+    },
+    "CheckCastFilesInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "show": {
+          "type": "string",
+          "enum": [
+            "default",
+            "check",
+            "new",
+            "known_new",
+            "known_nothing"
+          ],
+          "description": "One group, 200 rows from offset (default: every check row and the first 100 new and known-with-new-material rows)."
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "CastIntakeTicketView": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "ticket_id",
+        "status",
+        "files",
+        "expires_at"
+      ],
+      "description": "c18: a folder hand-over as its holder sees it; targets only once the owner has started it.",
+      "properties": {
+        "ticket_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "workspace_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "waiting",
+            "listed",
+            "checked",
+            "started",
+            "finished",
+            "cancelled"
+          ]
+        },
+        "batch_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "files": {
+          "type": "integer"
+        },
+        "listed_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expires_at": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "CastIntakeListing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "files"
+      ],
+      "description": "c18: the cast-folder script's listing: the check's files plus each photo's prepared JPEG original and thumbnail.",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "const": 1
+        },
+        "tool": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5000,
+          "items": {
+            "$ref": "#/$defs/CastIntakeFile"
+          }
+        },
+        "photos": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/CastIntakePreparedPhoto"
+          }
+        }
+      }
+    },
+    "CastIntakePreparedPhoto": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5242880
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "thumb_size_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1048576
+        },
+        "thumb_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "thumb_width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1024
+        },
+        "thumb_height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1024
+        }
+      },
+      "required": [
+        "size_bytes",
+        "sha256",
+        "width",
+        "height",
+        "thumb_size_bytes",
+        "thumb_sha256",
+        "thumb_width",
+        "thumb_height"
+      ]
     }
   }
 }
