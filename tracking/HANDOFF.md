@@ -1,6 +1,10 @@
 # Everyone Presentation Studio - current English-output handoff
 
-## Latest — 2026-12-16 c18 Bring in cast, Phase 4 Claude (c18/cast-intake, local only)
+## Latest — 2026-12-16 c18 Bring in cast on previews (c18/intake-release)
+
+c18 cast intake migrations live (history 140, head 20261217130000); slides pilot-bc3yeo6n0 / staging pilot-4yru19rux (rollbacks pilot-1f6lq9tai / pilot-hz6q63j08). Production web unchanged. Next exact actions: (1) owner yes → apply 20261217140000_c18_ticket_targets_fix with owner-tool step c18_intake_targets_fix (previous 20261217130000; add the step, sha256 8b226bc97891ea29729524b2d0e256476ddea7b4f4771bd5e65db9efddc484e1); (2) signed-in check on slides (Bring in a folder, Claude ticket flow); (3) production from c18/intake-release with owner yes.
+
+## Earlier — 2026-12-16 c18 Bring in cast, Phase 4 Claude (c18/cast-intake, local only)
 
 Claude Code can now bring in a cast folder from its work folder: ticket → cast-folder.mjs scan → check_cast_files → bring_in_cast start → cast-folder.mjs upload → bring_in_cast finish. The ticket only moves the listing and reads targets; every library change runs as the person through MCP. Migration 20261216120000 is replica only; c18 needs all three c18 migrations applied live (owner yes) plus a web deploy. Owner decision 2026-12-16: no photo-hash backfill (option B): old archive photos are not fingerprinted and may upload again once for known people. Next exact action: owner yes to release c18 (apply 20261216100000/110000/120000 live, push, web deploy to previews first); Phase 3 link imports and library-only intake remain.
 
