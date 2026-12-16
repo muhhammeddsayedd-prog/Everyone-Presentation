@@ -89,3 +89,13 @@ Owner decisions: the profile is required; Claude can be "Later", which leaves a 
   - C: no Claude for guests.
 
   Also verify whether a non-everyone.film Google account can finish the OAuth consent today.
+
+## 2026-12-16 Pushed and deployed to previews (owner: "push and deploy")
+- Merged c17/cast-search-fix 85ebbc7e (DB files and records only; production = f514b3b5, clean) as 03812a33. Unit 1060/1060. Pushed `origin/c18/welcome-claude`.
+- Stage receipt `2026-12-16T13-43-33-088Z-5b1c9ef3` (812 files, 0 private hits; private copies deleted).
+- Slides: dpl_8C8fTueTm8EXaq8Tkzbv1GdsVE4z (pilot-7q9zqu6dl). Rollback: `vercel alias set everyone-presentation-pilot-86bamp08x-muhammed-abdelrahman.vercel.app everyone-presentation-slides.vercel.app`.
+- Staging: dpl_AYcpcPyqwLyx42sDR1M5DkHNJo7j (pilot-26ff1x9gb). Rollback: `vercel alias set everyone-presentation-pilot-5xh9k3yiy-muhammed-abdelrahman.vercel.app everyone-presentation-staging.vercel.app`.
+- Both were deployed with the per-host APP_BASE_URL and MCP overrides.
+- Smoke, both: `/` 307, `/sign-in` 200, `/mcp` 401 with its own protected-resource URL, `/api/v1/me/claude-connection` 401 when signed out.
+- Production web is unchanged (dpl_G2c1EJA9). Claude's use is noted only through the slides/staging MCP until production gets this code.
+- Still to do: a signed-in check on slides (welcome steps; connect claude.ai with the slides client; the account button turns connected).

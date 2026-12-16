@@ -1,7 +1,7 @@
 # Everyone Presentation Studio - current English-output rollout
 
 ## c18 — Welcome setup + Claude everywhere (2026-12-16, branch c18/welcome-claude off c17/cast-search-fix fbf8d81b, local only)
-- Status: implemented_local, m81 LIVE. m81 (`20261216100000`) was applied live 2026-12-16 (history 131) as v2, which records each Claude connector call; v1 could not apply because live Auth no longer allows policies on auth.sessions. Web not pushed or deployed. The next migration needs previous=20261216100000.
+- Status: implemented_local, m81 LIVE. m81 (`20261216100000`) was applied live 2026-12-16 (history 131) as v2, which records each Claude connector call; v1 could not apply because live Auth no longer allows policies on auth.sessions. Pushed; previews slides dpl_8C8fTueT + staging dpl_AYcpcPyq; production web unchanged. The next migration needs previous=20261216100000.
 - Welcome guide: You (required profile) → Connect Claude (live status, Later) → tour; later visits ask only for what is missing; guests have no Claude step yet.
 - GET /me/claude-connection + MCP get_my_claude_connection; Connect Claude in Help, Home checklist, Profile, the start page (toggle removed) and an animated button in the account menu; Claude mark wherever the UI means Claude (placeholder until the owner's svg).
 - Evidence: DB 24/24 + live dry run, unit 1060/1060, contracts 13/13, parity PASS. Handoff: tracking/handoffs/2026-12-16-c18-welcome-claude.md.

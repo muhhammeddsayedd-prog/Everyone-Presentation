@@ -1,8 +1,8 @@
 # Everyone Presentation Studio - current English-output handoff
 
-## Latest — 2026-12-16 c18 welcome setup + Claude (c18/welcome-claude, local only)
+## Latest — 2026-12-16 c18 welcome setup + Claude (c18/welcome-claude, pushed; slides dpl_8C8fTueT + staging dpl_AYcpcPyq)
 
-New users now confirm their profile, then connect Claude, then see the tour. Connected is the Studio's real answer: m81 is LIVE (history 131; next migration previous=20261216100000) and records each Claude connector call, shown in the welcome guide, Help, the Home checklist, Profile, the project start page and a new animated Claude button in the account menu. The Claude mark replaces the generic sparkle wherever the UI means Claude. Waiting for the owner: push/deploy (notes start only after the web deploy), the logo file, and the guest-MCP choice. Details: [handoff](handoffs/2026-12-16-c18-welcome-claude.md).
+New users now confirm their profile, then connect Claude, then see the tour. Connected is the Studio's real answer: m81 is LIVE (history 131; next migration previous=20261216100000) and records each Claude connector call, shown in the welcome guide, Help, the Home checklist, Profile, the project start page and a new animated Claude button in the account menu. The Claude mark replaces the generic sparkle wherever the UI means Claude. Waiting for the owner: production web (notes come only through the previews' MCP until then), a signed-in check on slides, the logo file, and the guest-MCP choice. Details: [handoff](handoffs/2026-12-16-c18-welcome-claude.md).
 
 ## Latest — 2026-12-15 c17 cast search fix, Parts B–D (c17/cast-search-fix, local only)
 
