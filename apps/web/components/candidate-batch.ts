@@ -4,11 +4,13 @@ import { readCandidateMedia } from './candidate-pages';
 
 /** c17 (C1 + C5): profile and video reads for many people in a few calls.
  * Every caller still asks for one person (loadCandidate) or a list (readCandidates); the ids asked for in the same moment
- * are sent together, up to 100 per call (GET /candidates?ids=, GET /candidate-media?candidate_ids=). Answers are kept
+ * are sent together, up to 100 profiles or 25 video lists per call (GET /candidates?ids=, GET /candidate-media?candidate_ids=). Answers are kept
  * for 30 s and shared by every panel; any change sent through `api` clears them, so a read after a save is fresh. */
-const BATCH = 100;
-const KEEP_MS = 30_000;
 type Kind = 'profile' | 'media';
+/** c20: a video list carries every tape and frame, far heavier than a profile row, so it travels 25 people per call
+ * (100 media rows in one database statement ran past its 8 s budget on large projects). */
+const BATCH: Record<Kind, number> = { profile: 100, media: 25 };
+const KEEP_MS = 30_000;
 type Value<K extends Kind> = K extends 'profile' ? Candidate : CandidateMedia[];
 interface Entry<T> { settledAt: number | null; value: Promise<T> }
 interface Waiting<T> { resolve: (value: T) => void; reject: (reason: unknown) => void }
@@ -62,27 +64,37 @@ async function flush(kind: Kind) {
   const all = [...queue[kind]] as [string, Waiting<unknown>][]; queue[kind].clear();
   const odd = all.filter(([id]) => !ID.test(id)); const waiting = all.filter(([id]) => ID.test(id));
   if (odd.length) void singly(kind, odd);
-  await Promise.all(Array.from({ length: Math.ceil(waiting.length / BATCH) }, async (_, n) => {
-    const part = waiting.slice(n * BATCH, n * BATCH + BATCH); const ids = part.map(([id]) => id).join(',');
-    try {
-      const found = new Map<string, unknown>();
-      if (kind === 'profile') {
-        const page = await api<LibraryCandidate[]>(`/api/v1/candidates?ids=${ids}`, { signal: AbortSignal.timeout(30000) });
-        if (!batchAnswer(page)) { await singly(kind, part); return; }
-        for (const row of page.data) found.set(row.id, row);
-      } else {
-        const page = await api<{ candidate_id: string; media: CandidateMedia[] }[]>(`/api/v1/candidate-media?candidate_ids=${ids}`, { signal: AbortSignal.timeout(30000) });
-        if (!batchAnswer(page)) { await singly(kind, part); return; }
-        for (const row of page.data) found.set(row.candidate_id, row.media);
-      }
-      for (const [id, wait] of part) { if (found.has(id)) wait.resolve(structuredClone(found.get(id))); else wait.reject(notFound()); }
-    } catch (reason) {
-      // A server without the batch routes (older deployment) answers 400/404/405, and one whose database lacks m80 answers
-      // 501: read these people one by one instead.
-      if (reason instanceof ApiError && [400, 404, 405, 501].includes(reason.status)) await singly(kind, part);
-      else for (const [, wait] of part) wait.reject(reason);
+  const size = BATCH[kind];
+  await Promise.all(Array.from({ length: Math.ceil(waiting.length / size) }, (_, n) => group(kind, waiting.slice(n * size, n * size + size))));
+}
+
+/** c20: one call for a group. A group that fails (time-out, a server error, one row the server cannot read) is split in
+ * half and each half asked again; below SPLIT_FLOOR people they are read one by one (GET /candidates/{id}). So one slow
+ * or unreadable person no longer leaves the whole group out: only that person ends up missing. */
+const SPLIT_FLOOR = 12;
+async function group(kind: Kind, part: [string, Waiting<unknown>][]): Promise<void> {
+  const ids = part.map(([id]) => id).join(',');
+  try {
+    const found = new Map<string, unknown>();
+    if (kind === 'profile') {
+      const page = await api<LibraryCandidate[]>(`/api/v1/candidates?ids=${ids}`, { signal: AbortSignal.timeout(20000) });
+      if (!batchAnswer(page)) { await singly(kind, part); return; }
+      for (const row of page.data) found.set(row.id, row);
+    } else {
+      const page = await api<{ candidate_id: string; media: CandidateMedia[] }[]>(`/api/v1/candidate-media?candidate_ids=${ids}`, { signal: AbortSignal.timeout(20000) });
+      if (!batchAnswer(page)) { await singly(kind, part); return; }
+      for (const row of page.data) found.set(row.candidate_id, row.media);
     }
-  }));
+    for (const [id, wait] of part) { if (found.has(id)) wait.resolve(structuredClone(found.get(id))); else wait.reject(notFound()); }
+  } catch (reason) {
+    // A server without the batch routes (older deployment) answers 400/404/405, and one whose database lacks m80 answers
+    // 501: read these people one by one instead.
+    if (reason instanceof ApiError && [400, 404, 405, 501].includes(reason.status)) await singly(kind, part);
+    // Signed out or not allowed: asking again in smaller groups cannot help.
+    else if (reason instanceof ApiError && [401, 403].includes(reason.status)) for (const [, wait] of part) wait.reject(reason);
+    else if (part.length > SPLIT_FLOOR) { const half = Math.ceil(part.length / 2); await Promise.all([group(kind, part.slice(0, half)), group(kind, part.slice(half))]); }
+    else await singly(kind, part);
+  }
 }
 
 export interface BatchOptions { signal?: AbortSignal | null; fresh?: boolean }
@@ -103,5 +115,5 @@ async function readMany<T>(ids: readonly string[], load: (id: string, options: B
 }
 /** Many profiles (100 per call). `missing` lists the ones that could not be read. */
 export function readCandidates(ids: readonly string[], options: BatchOptions = {}) { return readMany(ids, loadCandidate, options); }
-/** Many profiles' videos (100 per call). */
+/** Many profiles' videos (25 per call). */
 export function readCandidatesMedia(ids: readonly string[], options: BatchOptions = {}) { return readMany(ids, loadCandidateMedia, options); }

@@ -60,9 +60,19 @@ test('the central reads send one RPC and check every id comes back once, as a ro
   assert.deepEqual(sent[0], { name: 'eps_get_candidates', p_ids: [id(1), id(2)] });
   answer = { data: [{ candidate_id: id(1), media: [] }], missing: [] };
   assert.deepEqual(await service.getCandidatesMedia(actor, [id(1)]), { data: [{ candidate_id: id(1), media: [] }], missing: [] });
-  for (const bad of [{ data: [row(1)], missing: [] }, { data: [row(1), row(1)], missing: [id(2)] }, { data: [row(3)], missing: [id(2)] }, { data: [{ ...row(1), phone: 'x' }], missing: [id(2)] }]) {
+  for (const bad of [{ data: [row(1)], missing: [] }, { data: [row(1), row(1)], missing: [id(2)] }, { data: [row(3)], missing: [id(2)] }, { data: [{ ...row(1), id: 7 }], missing: [id(2)] }]) {
     answer = bad; await assert.rejects(service.getCandidates(actor, [id(1), id(2)]), code('CENTRAL_RESPONSE_INVALID'));
   }
+  // c20: a row this server cannot read leaves out that person only (missing), never the others; the row is not passed on.
+  answer = { data: [{ ...row(1), phone: 'x' }, row(3)], missing: [id(2)] };
+  const read = await service.getCandidates(actor, [id(1), id(2), id(3)]);
+  assert.deepEqual(read.data.map(item => item.id), [id(3)]); assert.deepEqual(read.missing, [id(2), id(1)]);
+  // The same for video lists: one tape that cannot be read leaves out that person's list only.
+  answer = { data: [{ candidate_id: id(1), media: [{ id: 'not-a-tape' }] }, { candidate_id: id(3), media: [] }], missing: [] };
+  assert.deepEqual(await service.getCandidatesMedia(actor, [id(1), id(3)]), { data: [{ candidate_id: id(3), media: [] }], missing: [id(1)] });
+  // A broken answer shape still fails the call.
+  answer = { data: [{ candidate_id: 5, media: [] }], missing: [] };
+  await assert.rejects(service.getCandidatesMedia(actor, [id(1)]), code('CENTRAL_RESPONSE_INVALID'));
   await assert.rejects(service.getCandidates(actor, []), DomainError);
   await assert.rejects(service.getCandidates(actor, Array.from({ length: 101 }, (_, n) => id(n))), DomainError);
   // A database without m80 (function not found): 501, so the browser reads one by one instead of failing.
@@ -101,9 +111,9 @@ test('the client batcher: one call per 100 people asked for together, shared ans
     const before = seen.length;
     await api('/api/v1/candidates/x/reviewed', { method: 'POST', body: '{}' });
     await loadCandidate(id(1)); assert.equal(seen.length, before + 2);
-    // Videos: the same, 128 people = 2 calls.
+    // Videos: 25 people per call (each list carries every tape and frame), 128 people = 6 calls.
     const media = await readCandidatesMedia(ids.slice(0, 128));
-    assert.equal(Object.keys(media.found).length, 128); assert.equal(seen.filter(line => line.startsWith('GET /api/v1/candidate-media')).length, 2);
+    assert.equal(Object.keys(media.found).length, 128); assert.equal(seen.filter(line => line.startsWith('GET /api/v1/candidate-media')).length, 6);
     // A caller that gives up stops waiting; the others still get the answer.
     const controller = new AbortController(); const gave = loadCandidate(id(400), { signal: controller.signal }); const kept = loadCandidate(id(400));
     controller.abort(); await assert.rejects(gave); assert.equal((await kept).id, id(400));

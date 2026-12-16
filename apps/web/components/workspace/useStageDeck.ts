@@ -5,6 +5,7 @@ import type { WorkspaceReview } from '../../../../packages/domain/src/review-typ
 import { deckAssetIds, useEditorialAssets, type AssetFetch, type LoadedAsset } from '../EditorialSlide';
 import { stageDeck, type StageDeck } from './stage-pages';
 import { renderDeck, type RenderedDeck } from './StageSlide';
+import { forgetSigned, signedUrl } from '../SignedImg';
 
 const NO_ASSETS: Record<string, LoadedAsset> = {};
 export const fetchWorkspaceMedia: AssetFetch = (id, signal) => fetch(`/api/v1/media/${encodeURIComponent(id)}/content`, { cache: 'no-store', signal, headers: { Accept: 'image/*' } });
@@ -13,11 +14,38 @@ export function photoPortraitIds(deck: unknown): ReadonlySet<string> {
   const slides = (deck as { review?: { presentation?: { slides?: ({ portrait?: { source?: string; asset_id?: string } | null } | null)[] } } } | null)?.review?.presentation?.slides ?? [];
   return new Set(slides.flatMap(slide => slide?.portrait?.source === 'photo' && slide.portrait.asset_id ? [slide.portrait.asset_id] : []));
 }
+/** The app route of a picture: archive photos are read by the candidate-photo route (cast.read), frames by the media route. */
+const pictureRoute = (photos: ReadonlySet<string>, id: string) => photos.has(id)
+  ? `/api/v1/candidate-photos/${encodeURIComponent(id)}/content` : `/api/v1/media/${encodeURIComponent(id)}/content`;
+function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(signal.reason);
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(signal.reason); signal.addEventListener('abort', abort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+  });
+}
+/** c20: the stage reads each picture from its signed Storage link (POST /api/v1/media/sign, 100 per call, the links
+ * SignedImg uses), so the bytes no longer pass one by one through this server. When signing is unavailable, the link is
+ * refused or fails to load, the picture is read through its app route as before, which checks the file itself. */
 export function workspaceMediaFetch(photos: ReadonlySet<string>, media: AssetFetch = fetchWorkspaceMedia): AssetFetch {
-  if (!photos.size) return media;
-  return (id, signal) => photos.has(id)
-    ? fetch(`/api/v1/candidate-photos/${encodeURIComponent(id)}/content`, { cache: 'no-store', signal, headers: { Accept: 'image/*' } })
+  const direct: AssetFetch = (id, signal) => photos.has(id)
+    ? fetch(pictureRoute(photos, id), { cache: 'no-store', signal, headers: { Accept: 'image/*' } })
     : media(id, signal);
+  return async (id, signal) => {
+    const route = pictureRoute(photos, id);
+    const signed = await untilAborted(signedUrl(route), signal);
+    if (signed) {
+      try {
+        const response = await fetch(signed, { signal, headers: { Accept: 'image/*' } });
+        // Storage keeps the type the file was uploaded with; anything but an image is read through the app route instead.
+        if (response.ok && /^image\//u.test(response.headers.get('content-type') ?? '')) return response;
+        void response.body?.cancel().catch(() => undefined);
+      }
+      catch (reason) { if (signal.aborted) throw reason; }
+      forgetSigned(route);
+    }
+    return direct(id, signal);
+  };
 }
 const EMPTY: RenderedDeck = { css: '', count: 0, page: () => '' };
 

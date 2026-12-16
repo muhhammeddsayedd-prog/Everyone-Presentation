@@ -46,27 +46,57 @@ export interface LoadedAsset { url: string; width: number; height: number }
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'];
 
 /** Retained-asset bytes become object URLs; the template accepts only those, data URIs and its fixed public files. */
+/** c20: how many pictures load at once, how long one may take (counted from its own start, not from the first), and how
+ * often the stage shows what has arrived. A deck of 150 people used to ask for every picture at once with one 30 s
+ * clock for all, so most timed out on large projects. */
+const ASSET_LIMIT = 8;
+const ASSET_TIMEOUT_MS = 30_000;
+const ASSET_SHOW_MS = 250;
+async function loadAsset(id: string, fetchAsset: AssetFetch, signal: AbortSignal): Promise<LoadedAsset | null> {
+  // One retry after a short pause: a busy server or a dropped connection gets a second chance before it is reported.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (signal.aborted) return null;
+    try {
+      const response = await fetchAsset(id, AbortSignal.any([signal, AbortSignal.timeout(ASSET_TIMEOUT_MS)]));
+      const mime = response.headers.get('content-type')?.split(';')[0].trim();
+      if (!response.ok || !mime || !IMAGE_TYPES.includes(mime)) throw new Error('IMAGE_UNAVAILABLE');
+      const blob = await response.blob(); if (!blob.size || blob.size > 20 * 1024 * 1024) throw new Error('IMAGE_UNAVAILABLE');
+      const bitmap = await createImageBitmap(blob); const size = [bitmap.width, bitmap.height]; bitmap.close();
+      return { url: URL.createObjectURL(new Blob([blob], { type: mime })), width: size[0], height: size[1] };
+    } catch {
+      if (signal.aborted) return null;
+      if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 800));
+    }
+  }
+  return null;
+}
 export function useEditorialAssets(assetIds: readonly string[], fetchAsset: AssetFetch) {
   const key = [...new Set(assetIds)].sort().join(',');
   const [assets, setAssets] = useState<Record<string, LoadedAsset>>({}); const [failed, setFailed] = useState<string[]>([]);
+  // Pictures already read stay while the deck still uses them: a new person or a swapped picture loads only what changed.
+  // An asset id names the same bytes whichever route reads it, so the kept pictures survive a new fetcher too.
+  const held = useRef(new Map<string, LoadedAsset>());
+  useEffect(() => { const kept = held.current; return () => { for (const asset of kept.values()) URL.revokeObjectURL(asset.url); kept.clear(); }; }, []);
   useEffect(() => {
-    const controller = new AbortController(); const urls: string[] = []; let current = true;
-    void Promise.all(key ? key.split(',').map(async id => {
-      try {
-        const response = await fetchAsset(id, AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]));
-        const mime = response.headers.get('content-type')?.split(';')[0].trim();
-        if (!response.ok || !mime || !IMAGE_TYPES.includes(mime)) throw new Error('IMAGE_UNAVAILABLE');
-        const blob = await response.blob(); if (!blob.size || blob.size > 20 * 1024 * 1024) throw new Error('IMAGE_UNAVAILABLE');
-        const bitmap = await createImageBitmap(blob); const size = [bitmap.width, bitmap.height]; bitmap.close();
-        const url = URL.createObjectURL(new Blob([blob], { type: mime })); urls.push(url);
-        return [id, { url, width: size[0], height: size[1] }] as const;
-      } catch { return [id, null] as const; }
-    }) : []).then(entries => {
-      if (!current) return;
-      setAssets(Object.fromEntries(entries.filter(([, value]) => value).map(([id, value]) => [id, value!])));
-      setFailed(entries.filter(([, value]) => !value).map(([id]) => id));
+    const wanted = key ? key.split(',') : []; const want = new Set(wanted); const kept = held.current;
+    for (const [id, asset] of kept) if (!want.has(id)) { URL.revokeObjectURL(asset.url); kept.delete(id); }
+    const controller = new AbortController(); let live = true; let timer: ReturnType<typeof setTimeout> | null = null;
+    const publish = () => { if (live) setAssets(Object.fromEntries(wanted.filter(id => kept.has(id)).map(id => [id, kept.get(id)!]))); };
+    const soon = () => { timer ??= setTimeout(() => { timer = null; publish(); }, ASSET_SHOW_MS); };
+    publish();
+    const todo = wanted.filter(id => !kept.has(id)); const lost: string[] = []; let next = 0;
+    const work = async () => {
+      while (live && next < todo.length) {
+        const id = todo[next++]; const loaded = await loadAsset(id, fetchAsset, controller.signal);
+        if (!live) { if (loaded) URL.revokeObjectURL(loaded.url); return; }
+        if (loaded) { kept.set(id, loaded); soon(); } else lost.push(id);
+      }
+    };
+    void Promise.all(Array.from({ length: Math.min(ASSET_LIMIT, todo.length) }, work)).then(() => {
+      if (!live) return; if (timer) { clearTimeout(timer); timer = null; }
+      publish(); setFailed(lost.sort());
     });
-    return () => { current = false; controller.abort(); for (const url of urls) URL.revokeObjectURL(url); };
+    return () => { live = false; controller.abort(); if (timer) clearTimeout(timer); };
   }, [key, fetchAsset]);
   return { assets, failed };
 }

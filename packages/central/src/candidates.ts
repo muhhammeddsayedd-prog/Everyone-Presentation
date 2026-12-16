@@ -246,6 +246,13 @@ function batchIds(ids: unknown): string[] {
   if (!Array.isArray(ids) || ids.length < 1 || ids.length > 100 || !ids.every(isId)) invalid();
   return [...new Set(ids as string[])];
 }
+/** c20: the id of a batch row, read before the row is checked (so an unreadable row can be named missing), or null. */
+function rowId(item: unknown, key: string): string | null {
+  const value = item && typeof item === 'object' && !Array.isArray(item) ? (item as Record<string, unknown>)[key] : undefined;
+  return isId(value) ? value : null;
+}
+/** One line per batch read that left people out: the function and a count only, never ids, rows or values. */
+function logUnreadableRows(name: string, count: number) { try { console.warn('EPS central batch rows unreadable', JSON.stringify({ rpc: name, count })); } catch { /* Logging never changes the outcome. */ } }
 /** Every id asked for comes back once, as a row or as missing, and nothing else does. */
 function batchCovers(asked: string[], answered: string[]) {
   if (answered.length !== asked.length || new Set(answered).size !== answered.length || answered.some(id => !asked.includes(id))) failed();
@@ -345,8 +352,16 @@ export async function createCentralCandidates(client: SupabaseClient) {
       return notYet('m80', rpc(actor, 'eps_get_candidates', { p_ids: list }, value => {
         const body = exact(value, ['data', 'missing']);
         if (!Array.isArray(body.data) || !Array.isArray(body.missing) || !body.missing.every(isId)) failed();
-        const data = (body.data as unknown[]).map(libraryDto); const missing = [...body.missing as string[]];
+        // c20: a row this server cannot read leaves out that person only (listed as missing, like the single read failing
+        // for them), never the other 99. The row itself is never passed on; the shape of the answer is still checked.
+        const data: LibraryCandidate[] = []; const unreadable: string[] = [];
+        for (const item of body.data as unknown[]) {
+          const id = rowId(item, 'id');
+          try { data.push(libraryDto(item)); } catch { if (id) unreadable.push(id); else failed(); }
+        }
+        const missing = [...body.missing as string[], ...unreadable];
         batchCovers(list, [...data.map(row => row.id), ...missing]);
+        if (unreadable.length) logUnreadableRows('eps_get_candidates', unreadable.length);
         return { data, missing };
       }));
     },
@@ -356,15 +371,20 @@ export async function createCentralCandidates(client: SupabaseClient) {
       return notYet('m80', rpc(actor, 'eps_get_candidates_media', { p_ids: list }, value => {
         const body = exact(value, ['data', 'missing']);
         if (!Array.isArray(body.data) || !Array.isArray(body.missing) || !body.missing.every(isId)) failed();
-        const data = (body.data as unknown[]).map(item => {
+        // c20: one tape this server cannot read leaves out that person's video list only (listed as missing).
+        const data: { candidate_id: string; media: CandidateMedia[] }[] = []; const unreadable: string[] = [];
+        for (const item of body.data as unknown[]) {
           const row = exact(item, ['candidate_id', 'media']);
           if (!isId(row.candidate_id) || !Array.isArray(row.media)) failed();
-          const media = (row.media as unknown[]).map(mediaDto);
-          if (media.some(entry => entry.candidate_id !== row.candidate_id)) failed();
-          return { candidate_id: row.candidate_id as string, media };
-        });
-        const missing = [...body.missing as string[]];
+          try {
+            const media = (row.media as unknown[]).map(mediaDto);
+            if (media.some(entry => entry.candidate_id !== row.candidate_id)) failed();
+            data.push({ candidate_id: row.candidate_id as string, media });
+          } catch { unreadable.push(row.candidate_id as string); }
+        }
+        const missing = [...body.missing as string[], ...unreadable];
         batchCovers(list, [...data.map(row => row.candidate_id), ...missing]);
+        if (unreadable.length) logUnreadableRows('eps_get_candidates_media', unreadable.length);
         return { data, missing };
       }));
     },
