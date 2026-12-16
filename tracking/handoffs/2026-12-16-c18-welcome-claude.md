@@ -9,7 +9,22 @@ Branch `c18/welcome-claude` (worktree `C:\Everyone\EPS-c18-welcome-claude`) off 
 Owner decisions: the profile is required; Claude can be "Later", which leaves a Home checklist item; a real check from the server (migration); core + optional fields; the button goes inside the account menu; the owner drops the logo file at `apps/web/public/brand/claude-mark.svg`. Guests: needs a guest-MCP brainstorm first (below).
 
 ## Built
-- **m81** `supabase/migrations/20261216100000_m81_my_claude_connection.sql`: `public.eps_get_my_claude_connection()` → `{connected, sessions}`. It counts the caller's own live `auth.sessions` rows whose `oauth_client_id` is an enabled client in `eps.mcp_oauth_resources`. It runs through a no-login owner role `eps_claude_link_owner` (column grants + 2 RLS policies) and has a grant self-check (`M81_OWNER_GRANTS_NOT_EFFECTIVE`). Execute goes to authenticated only, with the worker guard.
+- **m81** `supabase/migrations/20261216100000_m81_my_claude_connection.sql` — **LIVE 2026-12-16** (apply step `c18_m81`, previous 20261215140000, history 131, sha256 bbfd9901…, commit 946b6258; tool backup `apply-migration.mjs.bak-2026-12-16-c18-m81`). **The next migration needs previous=20261216100000.**
+  - v1, which read `auth.sessions` through a new role and policy, could not apply. The read-only live check showed `postgres` can no longer create policies on `auth.sessions` (it is not a member of `supabase_auth_admin`) or pass on `auth` USAGE. Owner decision: **record Claude's use** instead.
+  - `public.eps_note_claude_use(resource)`:
+    - reruns m07 `eps_validate_own_oauth_session`;
+    - only for an active Claude token, upserts `eps.claude_links(user_id, session_id, client_id, not_after, first/last_seen_at)`;
+    - writes at most every 5 minutes per session and prunes the caller's notes older than 60 days.
+  - `public.eps_get_my_claude_connection()`: the caller's own notes from enabled clients, seen in the last 60 days and not expired → `{connected, sessions}` (cap 99).
+  - Both functions are owned by the existing `eps_mcp_session_owner`. The table has RLS (forced), is closed to every client role, and one policy limits it to the caller's own rows. No `auth.*` object is changed.
+  - The MCP server (`lib/mcp-central-session.ts`) calls the note after each accepted token. It skips the call if it noted the same session in the last 5 minutes, times out after 2 s, and never blocks Claude.
+  - Live dry run (`dryrun-c18-m81.mjs`, rolled back): 153 ms; a browser token is not noted; the table is closed. Readback after the apply:
+    - owners are `eps_mcp_session_owner`;
+    - authenticated can execute both functions, anon neither;
+    - the table is closed to authenticated;
+    - `auth.sessions` still has its 2 policies;
+    - 0 rows.
+  - Notes start only once the c18 web code is deployed (the live MCP doesn't call the note yet). Until then everyone reads as "not connected".
 - **API/MCP parity**: `GET /api/v1/me/claude-connection` and MCP `get_my_claude_connection` (domain DTO, central adapter, fixture store). Contracts were regenerated with `tools/update_c18_claude_connection_contracts.py` (194 tools / 210 operations), plus the generated contracts and the skills reference. `REQUIRED_MIGRATIONS` includes `20261216100000`.
 - **Status hook** `components/claude/useClaudeConnection.ts`: one shared answer. It polls every 3 s only while a connect screen is open and the tab is visible. When the Studio can't check, it says so and lets the user continue.
 - **Welcome guide** (`onboarding/WelcomeGuide.tsx`, `welcome-plan.ts`, `useWelcomeFacts.ts`):
@@ -45,7 +60,7 @@ Owner decisions: the profile is required; Claude can be "Later", which leaves a 
 - Theme tokens `--color-claude*` and `--color-on-success` were added to both theme blocks.
 
 ## Evidence (local)
-- DB: `tests/db/c18/m81-claude-connection.sql` on the replica container `eps-c17-clean`: 14/14 checks. Covered:
+- DB: `tests/db/c18/m81-claude-connection.sql` (v2) on the replica container `eps-c17-clean`: 24/24 checks. The live grants and the m07 policy are mirrored in the test, because the replica lacks them. Earlier v1: 14/14. Covered:
   - own sessions only;
   - another user's are invisible;
   - expired and disabled-client sessions are not counted;
@@ -53,7 +68,7 @@ Owner decisions: the profile is required; Claude can be "Later", which leaves a 
   - grants and the worker guard.
 
   On its own (without the grant option on `auth`), the migration refuses with `M81_OWNER_GRANTS_NOT_EFFECTIVE` as designed.
-- Unit 1059/1059; contracts 13/13; `check_m07_parity.py` PASS; tsc clean; eslint clean on the touched folders.
+- Unit 1060/1060 (with the note throttle test); contracts 13/13; `check_m07_parity.py` PASS; tsc clean; eslint clean on the touched folders.
 - e2e:
   - home-ui 10/10;
   - project-overview-start-ui: the Claude tests were rewritten (connected / ticks itself after connecting / cannot check), 4/4;
@@ -64,7 +79,7 @@ Owner decisions: the profile is required; Claude can be "Later", which leaves a 
     - Pre-existing (they fail on the c17 base too): the 2 external-member-access tests and "roles check: one role at a time…".
 
 ## Not done / needs the owner
-- **m81 live**: apply it, then check the live grant (does postgres hold the grant option on `auth` in production? The replica's postgres doesn't). A read-only live check was blocked in this session. Each step needs the owner's yes.
+- m81 is live (see above). What's left is a real check on a preview once the c18 web code is deployed: connect claude.ai with a staff account and ask it to list projects. Within about 3 s the welcome step and the account button should show connected.
 - Push and preview deploys: the owner's yes.
 - The owner's logo file `apps/web/public/brand/claude-mark.svg` (then update `ClaudeMark.tsx` only).
 - A real check on the slides preview after m81 is live: connect claude.ai with a staff account; the guide step and account button should turn connected within about 3 s.
