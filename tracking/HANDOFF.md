@@ -1,7 +1,7 @@
 # Everyone Presentation Studio - current English-output handoff
 
-## Latest — 2026-12-16 c18 Bring in cast fully automatic (c18/intake-release 827a4109, not pushed, not live)
-No "to check" step any more: unsure people are made new and linked to likely profiles as probable duplicates; uploads start right after the check; Claude's start takes no decisions. Migration 20261217160000 (link function) is replica only, owner-tool step c18_intake_maybe ready (previous=20261217150000). BATCH 3: 63 known, 54 new (29 linked), was 31 to check. Next exact actions: (1) owner yes → apply 20261217160000 live; (2) redeploy slides + staging from c18/intake-release; (3) push c18/cast-intake and c18/intake-release; (4) later: spoken-name auto-merge, face comparison.
+## Latest — 2026-12-16 c18 Bring in cast fully automatic — on previews (c18/intake-release, pushed)
+No "to check" step any more: unsure people are made new and linked to likely profiles as probable duplicates; uploads start right after the check; Claude's start takes no decisions. 20261217160000 LIVE (history 143; next migration previous=20261217160000). Previews: slides pilot-dryva85uv (rollback pilot-bc3yeo6n0), staging pilot-pft2ooqru (rollback pilot-4yru19rux). Production web unchanged. BATCH 3: 63 known, 54 new (29 linked), was 31 to check. Next exact actions: (1) signed-in check on slides; (2) production from c18/intake-release with owner yes; (3) later: spoken-name auto-merge, face comparison.
 
 ## Earlier — 2026-12-16 c18 Bring in cast on previews (c18/intake-release)
 
