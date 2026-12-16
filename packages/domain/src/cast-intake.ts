@@ -634,3 +634,125 @@ export async function checkCastFiles(input: CastIntakeCheckInput, ports: CastInt
     },
   };
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Start: after the sorting screen, create the new people and add everyone without a tape to the project.
+// Tapes and photos then upload one by one with the person's id (tapes: the existing upload; photos: the c18 photo
+// upload). A person with a tape joins the project when that tape's scan finishes, with the tape chosen, exactly as a
+// single upload does; adding them first would pin an empty picture.
+// ---------------------------------------------------------------------------------------------------------------
+
+export const CAST_INTAKE_MAX_PEOPLE = 1000;
+export interface CastIntakeStartPerson {
+  /** The sorting screen's row (people[].ref of the check). */
+  ref: string;
+  action: 'existing' | 'new';
+  /** existing: the profile the files go to. */
+  candidate_id?: string;
+  /** new: the name to create the profile with (Latin or Arabic), and the Arabic name when there is one. */
+  name?: string;
+  name_ar?: string;
+  /** Folder labels the user kept on. */
+  gender?: 'male' | 'female';
+  country?: string;
+  /** This person has tapes to upload in this batch (they join the project when the scan finishes). */
+  has_tapes: boolean;
+}
+export interface CastIntakeStartInput { workspace_id: string; batch_id: string; people: CastIntakeStartPerson[] }
+export interface CastIntakeStartRow {
+  ref: string;
+  candidate_id: string | null;
+  created: boolean;
+  /** added / already_member: now in the project; with_tape: joins when the tape is scanned; refused: see error. */
+  project: 'added' | 'already_member' | 'with_tape' | 'refused' | 'not_done';
+  error: { code: string; message: string } | null;
+}
+export interface CastIntakeStartPorts {
+  createPerson(person: { name: string; gender: 'male' | 'female' | null }, key: string): Promise<{ candidate_id: string; row_version: number }>;
+  /** Profile fields of a new person (name_ar, country_of_residence); best effort. */
+  setProfile(candidateId: string, rowVersion: number, fields: { name_ar?: string; country_of_residence?: string }, key: string): Promise<void>;
+  addToProject(workspaceId: string, candidateId: string, key: string): Promise<{ already_member: boolean }>;
+  /** A stable idempotency key (16-200 characters) for one step of one row of one batch. */
+  keyFor(batchId: string, ref: string, step: 'create' | 'profile' | 'add'): string;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+export function parseCastIntakeStart(raw: unknown): CastIntakeStartInput {
+  const fail = (message: string): never => { throw new CastIntakeInputError(message); };
+  const text = (value: unknown, what: string, max: number): string | undefined => {
+    if (value === undefined || value === null) return undefined;
+    if (typeof value !== 'string' || /[\p{Cc}]/u.test(value) || value.trim().length > max) fail(`${what} must be text up to ${max} characters.`);
+    return (value as string).trim() || undefined;
+  };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('Send {workspace_id, batch_id, people: [...]}.');
+  const body = raw as Record<string, unknown>;
+  if (Object.keys(body).some(key => !['workspace_id', 'batch_id', 'people'].includes(key))) fail('Only workspace_id, batch_id and people are accepted.');
+  if (typeof body.workspace_id !== 'string' || !UUID_RE.test(body.workspace_id)) fail('workspace_id must be an id.');
+  if (typeof body.batch_id !== 'string' || !UUID_RE.test(body.batch_id)) fail('batch_id must be an id (make one per folder and reuse it when retrying).');
+  if (!Array.isArray(body.people) || !body.people.length) fail('people must list at least one person.');
+  if ((body.people as unknown[]).length > CAST_INTAKE_MAX_PEOPLE) fail(`At most ${CAST_INTAKE_MAX_PEOPLE} people per call.`);
+  const refs = new Set<string>();
+  const people = (body.people as unknown[]).map((item, i): CastIntakeStartPerson => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) fail(`people[${i}] must be an object.`);
+    const p = item as Record<string, unknown>;
+    if (Object.keys(p).some(key => !['ref', 'action', 'candidate_id', 'name', 'name_ar', 'gender', 'country', 'has_tapes'].includes(key))) fail(`people[${i}] has an unknown field.`);
+    const ref = text(p.ref, `people[${i}].ref`, 1000); if (!ref) fail(`people[${i}].ref is required.`);
+    if (refs.has(ref!)) fail(`people[${i}].ref is listed twice.`); refs.add(ref!);
+    if (typeof p.has_tapes !== 'boolean') fail(`people[${i}].has_tapes must be true or false.`);
+    if (p.gender !== undefined && p.gender !== null && p.gender !== 'male' && p.gender !== 'female') fail(`people[${i}].gender must be male or female.`);
+    const country = text(p.country, `people[${i}].country`, 200);
+    if (p.action === 'existing') {
+      if (typeof p.candidate_id !== 'string' || !UUID_RE.test(p.candidate_id)) fail(`people[${i}].candidate_id must be an id.`);
+      if (p.name !== undefined || p.name_ar !== undefined) fail(`people[${i}]: name and name_ar are only for new people.`);
+      return { ref: ref!, action: 'existing', candidate_id: (p.candidate_id as string).toLowerCase(), has_tapes: p.has_tapes as boolean,
+        ...(p.gender ? { gender: p.gender as 'male' | 'female' } : {}), ...(country ? { country } : {}) };
+    }
+    if (p.action !== 'new') fail(`people[${i}].action must be existing or new.`);
+    if (p.candidate_id !== undefined) fail(`people[${i}]: a new person has no candidate_id.`);
+    const name = text(p.name, `people[${i}].name`, 200); const nameAr = text(p.name_ar, `people[${i}].name_ar`, 500);
+    if (!name) fail(`people[${i}].name is required for a new person.`);
+    return { ref: ref!, action: 'new', name: name!, ...(nameAr ? { name_ar: nameAr } : {}), has_tapes: p.has_tapes as boolean,
+      ...(p.gender ? { gender: p.gender as 'male' | 'female' } : {}), ...(country ? { country } : {}) };
+  });
+  return { workspace_id: (body.workspace_id as string).toLowerCase(), batch_id: (body.batch_id as string).toLowerCase(), people };
+}
+
+function stepError(error: unknown): { code: string; message: string } {
+  if (error && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string')
+    return { code: (error as { code: string }).code, message: String((error as { message?: unknown }).message ?? 'Failed.') };
+  return { code: 'DEPENDENCY_UNAVAILABLE', message: 'This step could not finish. Run the same start again; finished steps are not repeated.' };
+}
+
+/**
+ * Create the new people and add those without tapes to the project. Each step has its own idempotency key, so a
+ * retry with the same batch_id repeats nothing that finished. One person's failure never stops the others.
+ * Existing people's folder labels are not applied here: their facts may be reviewed or typed by staff.
+ */
+export async function startCastIntake(input: CastIntakeStartInput, ports: CastIntakeStartPorts, parallel = 4): Promise<{ batch_id: string; people: CastIntakeStartRow[] }> {
+  const rows: CastIntakeStartRow[] = new Array(input.people.length);
+  let next = 0;
+  async function one(person: CastIntakeStartPerson): Promise<CastIntakeStartRow> {
+    const row: CastIntakeStartRow = { ref: person.ref, candidate_id: person.candidate_id ?? null, created: false, project: 'not_done', error: null };
+    try {
+      if (person.action === 'new') {
+        const made = await ports.createPerson({ name: person.name!, gender: person.gender ?? null }, ports.keyFor(input.batch_id, person.ref, 'create'));
+        row.candidate_id = made.candidate_id; row.created = true;
+        const fields = { ...(person.name_ar && person.name_ar !== person.name ? { name_ar: person.name_ar } : {}), ...(person.country ? { country_of_residence: person.country } : {}) };
+        if (Object.keys(fields).length) {
+          try { await ports.setProfile(made.candidate_id, made.row_version, fields, ports.keyFor(input.batch_id, person.ref, 'profile')); }
+          catch (error) { row.error = stepError(error); }
+        }
+      }
+      if (person.has_tapes) { row.project = 'with_tape'; return row; }
+      try {
+        const added = await ports.addToProject(input.workspace_id, row.candidate_id!, ports.keyFor(input.batch_id, person.ref, 'add'));
+        row.project = added.already_member ? 'already_member' : 'added';
+      } catch (error) { row.project = 'refused'; row.error = stepError(error); }
+    } catch (error) { row.error = stepError(error); }
+    return row;
+  }
+  await Promise.all(Array.from({ length: Math.min(parallel, input.people.length) }, async () => {
+    while (next < input.people.length) { const i = next++; rows[i] = await one(input.people[i]!); }
+  }));
+  return { batch_id: input.batch_id, people: rows };
+}

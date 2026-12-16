@@ -1,0 +1,190 @@
+// c18 Bring in cast: the writes after the sorting screen. startCastIntake creates the new people and adds people
+// without tapes to the project (existing operations, one idempotency key per step); photo uploads reserve, transfer
+// (signed PUT straight to Storage) and complete a profile photo; castIntakeStatus lists a batch's uploads.
+// Tapes keep the existing upload route (with candidate_id and batch_id).
+import { createHash } from 'node:crypto';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  CastIntakeInputError, DomainError, parseCastIntakeStart, startCastIntake, type Actor, type CandidateFacts, type MutationContext,
+} from '@eps/domain';
+import { verifyCentralUser } from './client.ts';
+import { centralRpcError } from './errors.ts';
+import { createCentralCandidates } from './candidates.ts';
+import { createCentralProfile } from './profile.ts';
+
+const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/u;
+const HEX64 = /^[a-f0-9]{64}$/u;
+const BUCKET = 'eps-candidate-photos';
+const PHOTO_MAXIMUM = 5242880; const THUMB_MAXIMUM = 1048576;
+const TIMEOUT = 15000;
+
+export interface PhotoUploadObject { asset_id: string; object_key: string; size_bytes: number; sha256: string; width: number; height: number }
+export interface PhotoUploadSession {
+  upload_id: string; candidate_id: string; workspace_id: string; batch_id: string | null; status: 'open' | 'completed' | 'cancelled' | 'expired';
+  expires_at: string; photo_id: string | null; source_key: string;
+  /** While open: where to PUT each JPEG (with upload_headers). */
+  original: PhotoUploadObject & { upload_url: string | null }; thumb: PhotoUploadObject & { upload_url: string | null };
+  upload_headers: Record<string, string>;
+}
+export interface CastIntakeStatus {
+  batch_id: string;
+  tapes: { upload_id: string; candidate_id: string | null; workspace_id: string; filename: string; status: string; job_id: string | null; job_status: string | null; job_stage: string | null; error_code: string | null }[];
+  photos: { upload_id: string; candidate_id: string; workspace_id: string; source_key: string; status: string; photo_id: string | null }[];
+}
+
+const invalid = (): never => { throw new DomainError('CENTRAL_RESPONSE_INVALID', 'The cast intake response did not match its contract.', 503); };
+const inputError = (message: string): never => { throw new DomainError('INVALID_REQUEST', message, 400); };
+function object(value: unknown): Record<string, unknown> { if (!value || typeof value !== 'object' || Array.isArray(value)) invalid(); return value as Record<string, unknown>; }
+const positive = (value: unknown, maximum: number) => Number.isSafeInteger(value) && Number(value) >= 1 && Number(value) <= maximum;
+
+/** Width and height of a baseline or progressive JPEG (the first SOF marker), or null when the bytes are not a JPEG. */
+export function jpegSize(bytes: Uint8Array): { width: number; height: number } | null {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+  let i = 2;
+  while (i + 9 < bytes.length) {
+    if (bytes[i] !== 0xff) return null;
+    const marker = bytes[i + 1]!;
+    if (marker === 0xff) { i++; continue; }
+    if (marker === 0xd9 || marker === 0xda) return null;
+    const length = (bytes[i + 2]! << 8) | bytes[i + 3]!;
+    if (length < 2) return null;
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      const height = (bytes[i + 5]! << 8) | bytes[i + 6]!; const width = (bytes[i + 7]! << 8) | bytes[i + 8]!;
+      return width && height ? { width, height } : null;
+    }
+    i += 2 + length;
+  }
+  return null;
+}
+
+/** A stable idempotency key per batch, row and step (the row's ref is a path, so it is hashed). */
+export function castIntakeKey(batchId: string, ref: string, step: string): string {
+  return `cast-intake:${step}:${createHash('sha256').update(`${batchId}\u0000${ref}`).digest('hex').slice(0, 40)}`;
+}
+
+export async function createCentralCastIntake(client: SupabaseClient, storageOrigin: string) {
+  const identity = await verifyCentralUser(client);
+  let origin: URL; try { origin = new URL(storageOrigin); } catch { throw new DomainError('CANDIDATE_STORAGE_CONFIGURATION_REQUIRED', 'Configure the private candidate storage origin.', 503); }
+  const candidates = await createCentralCandidates(client);
+  const profile = await createCentralProfile(client);
+  function actor(value: Actor) { if (value?.principal_id !== identity.principal_id) throw new DomainError('ACCESS_DENIED', 'The cast intake actor does not match this verified session.', 403); }
+  function key(context: MutationContext | undefined): string {
+    const value = context?.idempotencyKey;
+    if (typeof value !== 'string' || value.trim().length < 16 || value.length > 200) inputError('Provide a stable Idempotency-Key (16-200 characters).');
+    return value!;
+  }
+  async function rpc(name: string, args: Record<string, unknown>, context?: MutationContext) {
+    try {
+      let query = client.rpc(name, args);
+      if (context?.requestId && /^[A-Za-z0-9._:-]{1,128}$/u.test(context.requestId)) query = query.setHeader('X-EPS-Request-ID', context.requestId);
+      if (context?.clientType && ['browser', 'api', 'mcp'].includes(context.clientType)) query = query.setHeader('X-EPS-Client-Type', context.clientType);
+      const result = await query; if (result.error) throw centralRpcError(result.error); return result.data as unknown;
+    } catch (error) { if (error instanceof DomainError) throw error; throw new DomainError('DEPENDENCY_UNAVAILABLE', 'Cast intake is temporarily unavailable.', 503, {}, true); }
+  }
+  function photoObject(value: unknown, maximum: number, side: number): PhotoUploadObject {
+    const item = object(value);
+    if (typeof item.asset_id !== 'string' || !UUID.test(item.asset_id) || typeof item.object_key !== 'string' || item.object_key !== `intake/${item.asset_id}.jpg`
+      || !positive(item.size_bytes, maximum) || typeof item.sha256 !== 'string' || !HEX64.test(item.sha256) || !positive(item.width, side) || !positive(item.height, side)) invalid();
+    return { asset_id: item.asset_id as string, object_key: item.object_key as string, size_bytes: item.size_bytes as number, sha256: item.sha256 as string, width: item.width as number, height: item.height as number };
+  }
+  async function signedPut(objectKey: string): Promise<string> {
+    const { data, error } = await client.storage.from(BUCKET).setHeader('x-upsert', 'false').createSignedUploadUrl(objectKey, { upsert: false });
+    if (error || !data) throw new DomainError('DEPENDENCY_UNAVAILABLE', 'Photo storage is temporarily unavailable.', 503, {}, true);
+    const target = new URL(data.signedUrl);
+    const path = `/storage/v1/object/upload/sign/${BUCKET}/${objectKey.split('/').map(encodeURIComponent).join('/')}`;
+    if (target.origin !== origin.origin || target.pathname !== path || target.username || target.password || target.hash
+      || [...target.searchParams.keys()].some(name => name !== 'token') || target.searchParams.getAll('token').length !== 1 || data.path !== objectKey) invalid();
+    return target.href;
+  }
+  async function session(value: unknown, sign: boolean): Promise<PhotoUploadSession> {
+    const item = object(value);
+    if (typeof item.upload_id !== 'string' || !UUID.test(item.upload_id) || typeof item.candidate_id !== 'string' || !UUID.test(item.candidate_id)
+      || typeof item.workspace_id !== 'string' || !UUID.test(item.workspace_id) || !(item.batch_id === null || typeof item.batch_id === 'string' && UUID.test(item.batch_id))
+      || !['open', 'completed', 'cancelled', 'expired'].includes(String(item.status)) || typeof item.expires_at !== 'string' || !(item.photo_id === null || typeof item.photo_id === 'string' && UUID.test(item.photo_id))
+      || typeof item.source_key !== 'string' || item.bucket !== BUCKET || (item.status === 'completed') !== (item.photo_id !== null)) invalid();
+    const original = photoObject(item.original, PHOTO_MAXIMUM, 4096); const thumb = photoObject(item.thumb, THUMB_MAXIMUM, 1024);
+    const open = item.status === 'open' && sign;
+    return {
+      upload_id: item.upload_id as string, candidate_id: item.candidate_id as string, workspace_id: item.workspace_id as string, batch_id: item.batch_id as string | null,
+      status: item.status as PhotoUploadSession['status'], expires_at: item.expires_at as string, photo_id: item.photo_id as string | null, source_key: item.source_key as string,
+      original: { ...original, upload_url: open ? await signedPut(original.object_key) : null }, thumb: { ...thumb, upload_url: open ? await signedPut(thumb.object_key) : null },
+      upload_headers: open ? { 'Content-Type': 'image/jpeg', 'x-upsert': 'false' } : {},
+    };
+  }
+  /** The stored object, read with the caller's own session, checked against the reservation. */
+  async function stored(item: PhotoUploadObject): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const deadline = new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new DomainError('STORAGE_TIMEOUT', 'Checking the stored photo timed out. Try completing it again.', 503, {}, true)), TIMEOUT); });
+      const result = await Promise.race([client.storage.from(BUCKET).download(item.object_key), deadline]);
+      if (result.error || !result.data) throw new DomainError('UPLOAD_INCOMPLETE', 'The photo has not arrived in storage yet. Send it again, then complete.', 409);
+      const bytes = new Uint8Array(await result.data.arrayBuffer());
+      const size = jpegSize(bytes);
+      if (bytes.length !== item.size_bytes || createHash('sha256').update(bytes).digest('hex') !== item.sha256 || !size || size.width !== item.width || size.height !== item.height)
+        throw new DomainError('SOURCE_UNREADABLE', 'The stored photo is not the JPEG that was reserved (size, sha256 or dimensions differ).', 422);
+    } catch (error) { if (error instanceof DomainError) throw error; throw new DomainError('DEPENDENCY_UNAVAILABLE', 'Photo storage is temporarily unavailable.', 503, {}, true); }
+    finally { clearTimeout(timer); }
+  }
+  function statusDto(value: unknown, batchId: string): CastIntakeStatus {
+    const item = object(value);
+    if (item.batch_id !== batchId || !Array.isArray(item.tapes) || !Array.isArray(item.photos)) invalid();
+    return structuredClone({ batch_id: batchId, tapes: item.tapes, photos: item.photos }) as CastIntakeStatus;
+  }
+
+  return {
+    /** After the sorting screen: create the new people, add people without tapes to the project. Safe to repeat with the same batch_id. */
+    async startCastIntake(acting: Actor, raw: unknown, context?: MutationContext) {
+      actor(acting);
+      let input; try { input = parseCastIntakeStart(raw); } catch (error) { if (error instanceof CastIntakeInputError) inputError(error.message); throw error; }
+      const sub = (k: string): MutationContext => ({ idempotencyKey: k, ...(context?.requestId ? { requestId: context.requestId } : {}), ...(context?.clientType ? { clientType: context.clientType } : {}) });
+      return startCastIntake(input!, {
+        keyFor: castIntakeKey,
+        createPerson: async (person, k) => {
+          const facts: CandidateFacts = { name: person.name, casting_id: null, age_or_range: null, stated_gender: person.gender === 'female' ? 'Female' : person.gender === 'male' ? 'Male' : null,
+            height_measurements: null, languages: [], accents: [], skills_experience: null, city: null, previous_projects_roles: null, classification: null };
+          const made = await candidates.createCandidate(acting, { facts }, sub(k));
+          return { candidate_id: made.id, row_version: made.row_version };
+        },
+        setProfile: async (candidateId, rowVersion, fields, k) => {
+          await profile.updateCandidateProfile(acting, candidateId, { row_version: rowVersion,
+            changes: Object.entries(fields).map(([field, value]) => ({ key: field, action: 'set', value })) }, sub(k));
+        },
+        addToProject: async (workspaceId, candidateId, k) => {
+          const added = await candidates.addWorkspaceCandidate(acting, workspaceId, { candidate_id: candidateId }, sub(k));
+          return { already_member: added.already_member };
+        },
+      });
+    },
+    async reservePhotoUpload(acting: Actor, input: unknown, context?: MutationContext): Promise<PhotoUploadSession> {
+      actor(acting); const idempotencyKey = key(context);
+      if (!input || typeof input !== 'object' || Array.isArray(input)) inputError('Send the photo details.');
+      return session(await rpc('eps_reserve_candidate_photo_upload', { p_input: input, p_idempotency_key: idempotencyKey }, context), true);
+    },
+    async getPhotoUpload(acting: Actor, uploadId: string): Promise<PhotoUploadSession> {
+      actor(acting); if (!UUID.test(uploadId)) inputError('Provide a photo upload id.');
+      return session(await rpc('eps_get_candidate_photo_upload', { p_upload_id: uploadId }), true);
+    },
+    /** Both JPEGs must be in Storage, byte for byte as reserved; then the photo joins the profile. */
+    async completePhotoUpload(acting: Actor, uploadId: string, context?: MutationContext): Promise<PhotoUploadSession> {
+      actor(acting); if (!UUID.test(uploadId)) inputError('Provide a photo upload id.'); const idempotencyKey = key(context);
+      const current = await session(await rpc('eps_get_candidate_photo_upload', { p_upload_id: uploadId }), false);
+      if (current.status === 'completed') return current;
+      if (current.status !== 'open') throw new DomainError('UPLOAD_NOT_OPEN', 'This photo upload is closed. Reserve it again.', 409);
+      await Promise.all([stored(current.original), stored(current.thumb)]);
+      return session(await rpc('eps_complete_candidate_photo_upload', { p_upload_id: uploadId, p_input: {
+        sha256: current.original.sha256, thumb_sha256: current.thumb.sha256, size_bytes: current.original.size_bytes, thumb_size_bytes: current.thumb.size_bytes,
+      }, p_idempotency_key: idempotencyKey }, context), false);
+    },
+    async cancelPhotoUpload(acting: Actor, uploadId: string, context?: MutationContext): Promise<{ success: true; affected_ids: string[] }> {
+      actor(acting); if (!UUID.test(uploadId)) inputError('Provide a photo upload id.');
+      const value = object(await rpc('eps_cancel_candidate_photo_upload', { p_upload_id: uploadId, p_idempotency_key: key(context) }, context));
+      if (value.success !== true || !Array.isArray(value.affected_ids) || !value.affected_ids.includes(uploadId)) invalid();
+      return { success: true, affected_ids: value.affected_ids as string[] };
+    },
+    async castIntakeStatus(acting: Actor, batchId: string): Promise<CastIntakeStatus> {
+      actor(acting); if (!UUID.test(batchId)) inputError('Provide the batch id.');
+      return statusDto(await rpc('eps_cast_intake_status', { p_batch_id: batchId }), batchId);
+    },
+  };
+}
+export type CentralCastIntake = Awaited<ReturnType<typeof createCentralCastIntake>>;

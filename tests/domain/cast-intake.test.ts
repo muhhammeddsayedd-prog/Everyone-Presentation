@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  checkCastFiles, decideGroup, dHash, parseCastIntakeCheck, CastIntakeInputError, folderLabels, sameTape, groupIntake, hammingDistance, intakeFile, mergeWithinBatch, namesAgree, parseFileName, parseFolderName, tidyName,
+  checkCastFiles, parseCastIntakeStart, startCastIntake, decideGroup, dHash, parseCastIntakeCheck, CastIntakeInputError, folderLabels, sameTape, groupIntake, hammingDistance, intakeFile, mergeWithinBatch, namesAgree, parseFileName, parseFolderName, tidyName,
   type IntakeFileInput,
 } from '../../packages/domain/src/cast-intake.ts';
 
@@ -213,4 +213,47 @@ test('check input is validated: shape, limits, hex, duplicate paths, no escaping
   bad({ files: [{ path: 'a.mp4', size: 1, sha256: 'ABC' }] }); bad({ files: [{ path: 'a.mp4', size: 1 }, { path: './a.mp4', size: 2 }] });
   bad({ files: Array.from({ length: 5001 }, (_, i) => ({ path: `${i}.mp4`, size: 1 })) });
   assert.equal(parseCastIntakeCheck({ files: [{ path: 'x\\y.mp4', size: 3 }] }).files[0]!.path, 'x/y.mp4');
+});
+
+test('start: new people are created (with Arabic name and country), people without tapes join the project, failures stay per person, retries reuse keys', async () => {
+  const W = 'c18c0000-0000-4000-8000-00000000d001'; const B = 'c18c0000-0000-4000-8000-00000000ba01'; const K = 'c18c0000-0000-4000-8000-000000000101';
+  const input = parseCastIntakeStart({ workspace_id: W, batch_id: B, people: [
+    { ref: 'B/Female/Synthetic Rana', action: 'new', name: 'Synthetic Rana', name_ar: 'رنا تجريبية', gender: 'female', country: 'Kuwait', has_tapes: false },
+    { ref: 'B/Male/سامر تجريبي.mp4', action: 'new', name: 'سامر تجريبي', has_tapes: true },
+    { ref: 'B/Known', action: 'existing', candidate_id: K, has_tapes: false },
+    { ref: 'B/Picky', action: 'existing', candidate_id: 'c18c0000-0000-4000-8000-000000000102', has_tapes: false },
+  ] });
+  const calls: string[] = []; let made = 0;
+  const ports = {
+    keyFor: (batch: string, ref: string, step: string) => `${batch}:${step}:${ref}`,
+    createPerson: async (p: { name: string; gender: string | null }, key: string) => { calls.push(`create ${p.name} ${p.gender} ${key}`); made++; return { candidate_id: `c18c0000-0000-4000-8000-00000000020${made}`, row_version: 1 }; },
+    setProfile: async (id: string, version: number, fields: Record<string, string>) => { calls.push(`profile ${id} ${version} ${JSON.stringify(fields)}`); },
+    addToProject: async (ws: string, id: string) => {
+      calls.push(`add ${id}`);
+      if (id.endsWith('102')) throw Object.assign(new Error('This person does not fit any open role in this project.'), { code: 'ROLE_REQUIREMENTS_NOT_MET' });
+      return { already_member: id === K };
+    },
+  };
+  const result = await startCastIntake(input, ports, 1);
+  assert.deepEqual(result.people.map(r => [r.project, r.created, r.error?.code ?? null]), [
+    ['added', true, null], ['with_tape', true, null], ['already_member', false, null], ['refused', false, 'ROLE_REQUIREMENTS_NOT_MET']]);
+  assert.ok(calls.includes(`create Synthetic Rana female ${B}:create:B/Female/Synthetic Rana`));
+  assert.ok(calls.some(c => c.startsWith('profile') && c.includes('"name_ar":"رنا تجريبية"') && c.includes('"country_of_residence":"Kuwait"')));
+  assert.ok(!calls.some(c => c === 'add c18c0000-0000-4000-8000-000000000202'), 'a person with a tape joins when the tape is scanned');
+  assert.equal(calls.filter(c => c.startsWith('profile')).length, 1, 'no profile call when there is nothing beyond the name');
+});
+
+test('start: input is checked before anything is created', () => {
+  const W = 'c18c0000-0000-4000-8000-00000000d001'; const B = 'c18c0000-0000-4000-8000-00000000ba01';
+  const bad = (people: unknown, extra: Record<string, unknown> = {}) => assert.throws(() => parseCastIntakeStart({ workspace_id: W, batch_id: B, people, ...extra }), CastIntakeInputError);
+  bad([]);
+  bad([{ ref: 'a', action: 'new', has_tapes: false }]);
+  bad([{ ref: 'a', action: 'existing', candidate_id: 'nope', has_tapes: false }]);
+  bad([{ ref: 'a', action: 'existing', candidate_id: B, name: 'x', has_tapes: false }]);
+  bad([{ ref: 'a', action: 'new', name: 'A B', has_tapes: false }, { ref: 'a', action: 'new', name: 'C D', has_tapes: false }]);
+  bad([{ ref: 'a', action: 'new', name: 'A B', has_tapes: 'yes' }]);
+  bad([{ ref: 'a', action: 'new', name: 'A B', gender: 'other', has_tapes: false }]);
+  bad([{ ref: 'a', action: 'new', name: 'A B', has_tapes: false }], { batch_id: 'x' });
+  bad([{ ref: 'a', action: 'new', name: 'A B', has_tapes: false }], { extra: 1 });
+  assert.equal(parseCastIntakeStart({ workspace_id: W, batch_id: B, people: [{ ref: ' a ', action: 'new', name: ' A B ', has_tapes: false }] }).people[0]!.name, 'A B');
 });

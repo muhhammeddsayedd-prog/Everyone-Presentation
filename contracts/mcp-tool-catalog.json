@@ -58648,6 +58648,30 @@
     {
       "operation_id": "check_cast_files",
       "reason": "c18 Bring in cast: reached by Claude through the journey tool of the same name (phase 4), which calls the same shared check."
+    },
+    {
+      "operation_id": "start_cast_intake",
+      "reason": "c18 Bring in cast: reached by Claude through the journey tool bring_in_cast (phase 4), which calls the same shared operation."
+    },
+    {
+      "operation_id": "get_cast_intake_status",
+      "reason": "c18 Bring in cast: reached by Claude through the journey tool cast_intake_status (phase 4), which calls the same shared operation."
+    },
+    {
+      "operation_id": "create_photo_upload",
+      "reason": "c18 Bring in cast: reached by Claude through the journey tool bring_in_cast (phase 4), which calls the same shared operation."
+    },
+    {
+      "operation_id": "get_photo_upload",
+      "reason": "c18 Bring in cast: reached by Claude through the journey tool bring_in_cast (phase 4), which calls the same shared operation."
+    },
+    {
+      "operation_id": "complete_photo_upload",
+      "reason": "c18 Bring in cast: reached by Claude through the journey tool bring_in_cast (phase 4), which calls the same shared operation."
+    },
+    {
+      "operation_id": "cancel_photo_upload",
+      "reason": "c18 Bring in cast: reached by Claude through the journey tool bring_in_cast (phase 4), which calls the same shared operation."
     }
   ]
 }

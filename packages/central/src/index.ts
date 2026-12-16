@@ -33,6 +33,7 @@ export { createCentralFrameExtraction } from './candidate-frame-extraction.ts';
 export { createCentralAutoFrames } from './auto-frames.ts';
 export { createCentralCandidateSupport } from './candidate-support.ts';
 export { createCentralCandidatePhotos } from './candidate-photos.ts';
+export { createCentralCastIntake, castIntakeKey, jpegSize } from './cast-intake.ts';
 export type { CandidatePhoto, CentralCandidatePhotos } from './candidate-photos.ts';
 export type { CentralCandidateSupport } from './candidate-support.ts';
 export {createCandidateSupportStorageAdapter} from './candidate-support-storage.ts';

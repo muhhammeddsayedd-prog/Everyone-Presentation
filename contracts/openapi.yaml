@@ -22163,6 +22163,452 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /cast-intake/start:
+    post:
+      operationId: start_cast_intake
+      summary: Create the new people of a checked folder and add people without tapes to the project
+      description: c18. After the sorting screen. Each step of each row has its own idempotency key derived from batch_id and ref, so the same
+        call can be repeated after a failure. One row failing never stops the others. People with tapes join the project when the tape is scanned
+        (upload the tape with candidate_id and batch_id). Existing people's facts are never changed here.
+      x-mcp-exposed: false
+      x-capability: cast.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CastIntakeStart'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - request_id
+                - data
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - batch_id
+                    - people
+                    properties:
+                      batch_id:
+                        $ref: '#/components/schemas/Id'
+                      people:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/CastIntakeStartRow'
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Central data operation unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /cast-intake/{batch_id}:
+    get:
+      operationId: get_cast_intake_status
+      summary: The caller's tape and photo uploads of one intake batch
+      x-mcp-exposed: false
+      x-capability: cast.read
+      parameters:
+      - name: batch_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - request_id
+                - data
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CastIntakeStatus'
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Central data operation unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /candidate-photo-uploads:
+    post:
+      operationId: create_photo_upload
+      summary: Reserve a profile photo upload (original + thumbnail JPEG)
+      description: c18. Same access as a tape upload. A photo whose bytes the profile already holds is refused (409 PHOTO_ALREADY_THERE). PUT
+        each JPEG to its upload_url with upload_headers, then complete.
+      x-mcp-exposed: false
+      x-capability: cast.upload
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CastPhotoUploadCreate'
+      responses:
+        '201':
+          description: Reserved
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - request_id
+                - data
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CastPhotoUploadSession'
+        '404':
+          description: Project or person not found in writable scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Photo already on the profile, or key reused
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Central data operation unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /candidate-photo-uploads/{upload_id}:
+    get:
+      operationId: get_photo_upload
+      summary: A photo upload (fresh upload links while open)
+      x-mcp-exposed: false
+      x-capability: cast.read
+      parameters:
+      - name: upload_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - request_id
+                - data
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CastPhotoUploadSession'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Central data operation unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /candidate-photo-uploads/{upload_id}/complete:
+    post:
+      operationId: complete_photo_upload
+      summary: Check both stored JPEGs and add the photo to the profile
+      x-mcp-exposed: false
+      x-capability: cast.upload
+      parameters:
+      - name: upload_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - request_id
+                - data
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CastPhotoUploadSession'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Not yet in storage, or the upload is closed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Stored bytes differ from the reservation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Central data operation unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /candidate-photo-uploads/{upload_id}/cancel:
+    post:
+      operationId: cancel_photo_upload
+      summary: Cancel an open photo upload
+      x-mcp-exposed: false
+      x-capability: cast.upload
+      parameters:
+      - name: upload_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+          maxLength: 200
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - request_id
+                - data
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - success
+                    - affected_ids
+                    properties:
+                      success:
+                        type: boolean
+                        const: true
+                      affected_ids:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Id'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Already closed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Central data operation unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     InternalBearer:
@@ -35101,4 +35547,346 @@ components:
             skipped:
               type: integer
               minimum: 0
+    CastIntakeStartPerson:
+      type: object
+      additionalProperties: false
+      required:
+      - ref
+      - action
+      - has_tapes
+      description: 'c18: one sorting-screen row after the user decided it.'
+      properties:
+        ref:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: people[].ref of the check.
+        action:
+          type: string
+          enum:
+          - existing
+          - new
+        candidate_id:
+          $ref: '#/components/schemas/Id'
+          description: 'existing: the profile the files go to.'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 'new: the name the profile is created with.'
+        name_ar:
+          type: string
+          maxLength: 500
+          description: 'new: the Arabic name, when there is one.'
+        gender:
+          type: string
+          enum:
+          - male
+          - female
+          description: 'new: a folder label the user kept on.'
+        country:
+          type: string
+          maxLength: 200
+          description: 'new: a country folder label the user turned on (country of residence).'
+        has_tapes:
+          type: boolean
+          description: 'This person has tapes to upload in this batch: they join the project when the tape is scanned.'
+    CastIntakeStart:
+      type: object
+      additionalProperties: false
+      required:
+      - workspace_id
+      - batch_id
+      - people
+      properties:
+        workspace_id:
+          $ref: '#/components/schemas/Id'
+        batch_id:
+          $ref: '#/components/schemas/Id'
+          description: One id per folder, made by the client; reuse it to retry (finished steps are not repeated).
+        people:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/CastIntakeStartPerson'
+    CastIntakeStartRow:
+      type: object
+      additionalProperties: false
+      required:
+      - ref
+      - candidate_id
+      - created
+      - project
+      - error
+      properties:
+        ref:
+          type: string
+        candidate_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        created:
+          type: boolean
+        project:
+          type: string
+          enum:
+          - added
+          - already_member
+          - with_tape
+          - refused
+          - not_done
+          description: 'with_tape: joins when the tape is scanned; refused: see error (for example ROLE_REQUIREMENTS_NOT_MET).'
+        error:
+          anyOf:
+          - type: object
+            additionalProperties: false
+            required:
+            - code
+            - message
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+          - type: 'null'
+    CastPhotoUploadCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - workspace_id
+      - candidate_id
+      - filename
+      - size_bytes
+      - sha256
+      - width
+      - height
+      - thumb_size_bytes
+      - thumb_sha256
+      - thumb_width
+      - thumb_height
+      description: 'c18: one profile photo, converted to JPEG by the client (at most 5 MB and 4096 px) with a JPEG thumbnail (at most 1 MB and
+        1024 px).'
+      properties:
+        workspace_id:
+          $ref: '#/components/schemas/Id'
+        candidate_id:
+          $ref: '#/components/schemas/Id'
+        batch_id:
+          $ref: '#/components/schemas/Id'
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: The path inside the dropped folder.
+        size_bytes:
+          type: integer
+          minimum: 1
+          maximum: 5242880
+        sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        width:
+          type: integer
+          minimum: 1
+          maximum: 4096
+        height:
+          type: integer
+          minimum: 1
+          maximum: 4096
+        thumb_size_bytes:
+          type: integer
+          minimum: 1
+          maximum: 1048576
+        thumb_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        thumb_width:
+          type: integer
+          minimum: 1
+          maximum: 1024
+        thumb_height:
+          type: integer
+          minimum: 1
+          maximum: 1024
+        perceptual_hash:
+          type: string
+          pattern: ^[a-f0-9]{16}$
+          description: dHash of the original, as in CastIntakeFile.
+    CastPhotoUploadObject:
+      type: object
+      additionalProperties: false
+      required:
+      - asset_id
+      - object_key
+      - size_bytes
+      - sha256
+      - width
+      - height
+      - upload_url
+      properties:
+        asset_id:
+          $ref: '#/components/schemas/Id'
+        object_key:
+          type: string
+        size_bytes:
+          type: integer
+          minimum: 1
+        sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        width:
+          type: integer
+          minimum: 1
+        height:
+          type: integer
+          minimum: 1
+        upload_url:
+          anyOf:
+          - type: string
+            format: uri
+          - type: 'null'
+          description: 'While open: PUT the JPEG here with upload_headers.'
+    CastPhotoUploadSession:
+      type: object
+      additionalProperties: false
+      required:
+      - upload_id
+      - candidate_id
+      - workspace_id
+      - batch_id
+      - status
+      - expires_at
+      - photo_id
+      - source_key
+      - original
+      - thumb
+      - upload_headers
+      properties:
+        upload_id:
+          $ref: '#/components/schemas/Id'
+        candidate_id:
+          $ref: '#/components/schemas/Id'
+        workspace_id:
+          $ref: '#/components/schemas/Id'
+        batch_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        status:
+          type: string
+          enum:
+          - open
+          - completed
+          - cancelled
+          - expired
+        expires_at:
+          type: string
+          format: date-time
+        photo_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        source_key:
+          type: string
+        original:
+          $ref: '#/components/schemas/CastPhotoUploadObject'
+        thumb:
+          $ref: '#/components/schemas/CastPhotoUploadObject'
+        upload_headers:
+          type: object
+          additionalProperties:
+            type: string
+    CastIntakeStatus:
+      type: object
+      additionalProperties: false
+      required:
+      - batch_id
+      - tapes
+      - photos
+      description: 'c18: the caller''s uploads of one batch.'
+      properties:
+        batch_id:
+          $ref: '#/components/schemas/Id'
+        tapes:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - upload_id
+            - candidate_id
+            - workspace_id
+            - filename
+            - status
+            - job_id
+            - job_status
+            - job_stage
+            - error_code
+            properties:
+              upload_id:
+                $ref: '#/components/schemas/Id'
+              candidate_id:
+                anyOf:
+                - $ref: '#/components/schemas/Id'
+                - type: 'null'
+              workspace_id:
+                $ref: '#/components/schemas/Id'
+              filename:
+                type: string
+              status:
+                type: string
+                enum:
+                - open
+                - completed
+                - cancelled
+                - expired
+              job_id:
+                anyOf:
+                - $ref: '#/components/schemas/Id'
+                - type: 'null'
+              job_status:
+                anyOf:
+                - type: string
+                - type: 'null'
+              job_stage:
+                anyOf:
+                - type: string
+                - type: 'null'
+              error_code:
+                anyOf:
+                - type: string
+                - type: 'null'
+        photos:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - upload_id
+            - candidate_id
+            - workspace_id
+            - source_key
+            - status
+            - photo_id
+            properties:
+              upload_id:
+                $ref: '#/components/schemas/Id'
+              candidate_id:
+                $ref: '#/components/schemas/Id'
+              workspace_id:
+                $ref: '#/components/schemas/Id'
+              source_key:
+                type: string
+              status:
+                type: string
+                enum:
+                - open
+                - completed
+                - cancelled
+                - expired
+              photo_id:
+                anyOf:
+                - $ref: '#/components/schemas/Id'
+                - type: 'null'
 x-contract-status: implementation specification; verify with generated routes and contract tests
