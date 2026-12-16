@@ -21,7 +21,7 @@
 -- and about 1.5 s even when each row is read once. The inner functions are executable by eps_review_owner only (the
 -- two checked public wrappers), never by authenticated, and read only the workspace they are given.
 -- Rollback: drop function public.eps_workspace_role_counts(uuid), public.eps_workspace_slide_roster(uuid),
--- eps.status_role_counts(uuid), eps.status_slide_roster(uuid,boolean); drop the six status_* policies; drop role
+-- eps.status_role_counts(uuid), eps.status_slide_roster(uuid,boolean); drop the five status_* policies; revoke eps_status_owner's grants; drop role
 -- eps_status_owner. No data changes (additive).
 -- Applies after m80 (20261215140000).
 set local search_path='';set local lock_timeout='5s';set local statement_timeout='5min';
