@@ -49,6 +49,8 @@ export const REQUIRED_MIGRATIONS = [
   '20261217120000',
   // c18: folder hand-over tickets for Claude's cast-folder script.
   '20261217130000',
+  // c18 fix: an unknown ticket reading its targets is RESOURCE_NOT_FOUND (was an empty row).
+  '20261217140000',
 ] as const;
 
 export interface ServerInfo {
