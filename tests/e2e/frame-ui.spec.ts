@@ -100,8 +100,11 @@ test('the bell sits where Settings was and the account button opens Profile, Set
   await expect(account).toBeVisible();
   await account.click();
   const menu = page.getByRole('menu', { name: 'Account: Synthetic Producer' });
-  await expect(menu.getByRole('menuitem')).toHaveText(['Profile', 'Settings', 'Processing', 'Sign out']);
+  // c18: staff also get Connect Claude (the same as the Claude button beside the photo).
+  await expect(menu.getByRole('menuitem')).toHaveText(['Profile', 'Connect Claude', 'Settings', 'Processing', 'Sign out']);
   await expect(menu.getByRole('menuitem', { name: 'Profile' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: 'Connect Claude' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitem', { name: 'Settings' })).toBeFocused();
   await page.keyboard.press('Escape');

@@ -141,8 +141,19 @@ test('acting-user scope is enforced in UI and direct requests', async ({ page })
   // Signing in lands on Home (cycle 12); the narrower identity then finds no projects.
   await expect(page).toHaveURL(/\/home$/u);
   // A first sign-in opens the welcome guide over Home (1c2f8acd); a returning one (the store persists) does not.
-  const skip = page.locator('.wg-layer').getByRole('button', { name: 'Skip', exact: true });
-  await skip.waitFor({ timeout: 5000 }).then(() => skip.click(), () => undefined);
+  // c18: it first asks the person to confirm their profile (required), then to connect Claude (Later), then the tour.
+  const guide = page.locator('.wg-layer');
+  const save = guide.getByRole('button', { name: /^Save( and continue)?$/u });
+  if (await save.waitFor({ timeout: 5000 }).then(() => true, () => false)) {
+    for (const [label, value] of [['Job title', 'Synthetic role'], ['Department', 'Synthetic team']]) {
+      const field = guide.getByLabel(label); if (!(await field.inputValue())) await field.fill(value);
+    }
+    await save.click();
+    const later = guide.getByRole('button', { name: 'Later', exact: true });
+    await later.waitFor({ timeout: 5000 }).then(() => later.click(), () => undefined);
+    const skipTour = guide.getByRole('button', { name: 'Skip tour', exact: true });
+    await skipTour.waitFor({ timeout: 5000 }).then(() => skipTour.click(), () => undefined);
+  }
   await expect(page.locator('.wg-layer')).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Projects', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'No accessible projects.' })).toBeVisible();
