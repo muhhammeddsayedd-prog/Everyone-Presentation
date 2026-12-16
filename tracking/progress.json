@@ -16922,15 +16922,16 @@
     "date": "2026-12-16",
     "branch": "c18/cast-intake",
     "base": "c17/cast-search-fix fbf8d81b",
-    "status": "released_previews",
+    "status": "released_previews; automatic intake built (not live)",
     "deployed": "slides pilot-bc3yeo6n0, staging pilot-4yru19rux (2026-12-16); production unchanged",
-    "pushed": false,
+    "pushed": "earlier commits pushed (2b7f4f0c); automatic intake 674dc883/827a4109 not pushed",
     "part": "Phase 1 server, Phase 2 app and Phase 4 Claude (ticket + cast-folder script) built. Phase 3 (links) not started.",
     "migrations": {
       "20261217110000_c18_cast_intake_lookup": "live (history 138)",
       "20261217120000_c18_cast_photo_uploads": "live (139)",
       "20261217130000_c18_cast_intake_tickets": "live (140)",
-      "20261217140000_c18_ticket_targets_fix": "live (141)"
+      "20261217140000_c18_ticket_targets_fix": "live (141)",
+      "20261217160000_c18_intake_maybe_same": "replica only (owner tool step c18_intake_maybe, previous=20261217150000)"
     },
     "requires": "c17 m77a-m80 (live since 2026-12-16)",
     "evidence": {
@@ -16939,16 +16940,18 @@
       "parity": "PASS",
       "real_folder": "CAST - BATCH 3: 589 files, 117 people, 61 known (0 wrong by hand), 25 new, 31 check; read+hash 2.3 s, check 6.7 s",
       "e2e": "tests/e2e/cast-intake-ui.spec.ts 2/2 (mocked API, real domain check, synthetic folder)",
-      "script": "tests/server/c18-cast-folder-script.test.ts 2/2 (ffmpeg test sources, fake Studio/storage, tus resume)"
+      "script": "tests/server/c18-cast-folder-script.test.ts 2/2 (ffmpeg test sources, fake Studio/storage, tus resume)",
+      "automatic": "maybe DB test 13/13; unit 1090/1090 feature, 1153/1153 release; e2e 2/2; parity PASS 202; BATCH 3 re-run: 63 known, 54 new (29 linked), 0 to check"
     },
-    "next": "owner yes to push both branches; signed-in slides check; production from c18/intake-release",
+    "next": "owner yes: apply 20261217160000 live, redeploy previews from c18/intake-release, push both branches; later spoken-name auto-merge and face comparison",
     "commits": "664674f0..65599655",
     "open_decisions": [
       "Library-only intake (no project)"
     ],
     "owner_decisions": [
       "2026-12-16: go ahead with the one-batch ticket for Claude and the photo-fingerprint worker job",
-      "2026-12-16: no photo perceptual-hash backfill (option B as it is); archive photos may upload again once for known people"
+      "2026-12-16: no photo perceptual-hash backfill (option B as it is); archive photos may upload again once for known people",
+      "2026-12-16: fully automatic intake — no check step, sorting screen removed, unsure people new + linked as probable duplicates; face comparison later"
     ],
     "release_branch": "c18/intake-release",
     "rollbacks": {

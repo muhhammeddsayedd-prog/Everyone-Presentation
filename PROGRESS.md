@@ -1,5 +1,14 @@
 # Everyone Presentation Studio - current English-output rollout
 
+## c18 — Bring in cast is fully automatic (2026-12-16, c18/cast-intake 674dc883 → c18/intake-release 827a4109, local, not live)
+- Owner: no "to check" step, nobody sorts or confirms people; the sorting screen disappears completely; face comparison later.
+- Rules (packages/domain decideGroup): known = a tape the library holds, two photos on one profile (most files wins, confident name breaks a tie), or a confident full-name match of the best source (not one word); otherwise new, and when names/files pointed at profiles the new person is linked to them as "Probably the same person" (maybe_same, ≤4); group tapes and unnamed loose photos are skipped.
+- Migration 20261217160000_c18_intake_maybe_same (replica only; owner tool step c18_intake_maybe, previous=20261217150000, sha256 56958285…): eps_cast_intake_link_maybe adds c17 duplicate edges with key i|<batch>; "Different person" removes them; eps_find_candidate_duplicates names the intake reason.
+- App: uploads start right after the check (Pause/Continue, report of probable duplicates and skipped groups). Claude: bring_in_cast start takes no decisions (refuses them); check_cast_files lists maybe_same. Contracts regenerated (350 schemas, CastIntakeDecision removed).
+- Evidence: DB maybe test 13/13 on eps-c18-release and eps-c18-fresh (lookup/tickets/photos tests pass too); unit 1090/1090 (feature) and 1153/1153 (release); e2e cast-intake 2/2 on both; parity PASS 202 tools; tsc/eslint/skills check clean.
+- Real BATCH 3 re-run (snapshot replica): 117 people → 63 known, 54 new (29 linked as probable duplicates), 0 skipped; was 61/25/31 check. The 2 newly known: a tape on the library's existing Laila El Masry duplicate pair (name picks one), and the Gazar folder decided by the tape's full name (Mahmoud el Gazzar) over the folder's "Mohamed".
+- Next: owner yes → apply 20261217160000 live (after m87) and redeploy previews from c18/intake-release; push both branches. Later: spoken-name auto-merge (layer 2), face comparison (owner: later).
+
 ## c18 — Bring in cast RELEASED to previews (2026-12-16, branch c18/intake-release = c19/previews-with-c18 + c18/cast-intake)
 - Owner: "Yes go ahead" (apply the c18 migrations live, deploy slides + staging previews first). Production web unchanged (c19 only).
 - Migrations renamed after the live head (m81 had taken 20261216100000): 20261217110000 lookup, 20261217120000 photo uploads, 20261217130000 tickets. Dry run on live (rolled back) clean; applied with owner-tool steps c18_intake_lookup / c18_intake_photos / c18_intake_tickets (backup apply-migration.mjs.bak-2026-12-16-c18-intake) → history 140, head 20261217130000.
