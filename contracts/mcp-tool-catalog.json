@@ -58644,6 +58644,10 @@
     {
       "operation_id": "sign_media_images",
       "reason": "Browser picture loading only (c17 C6): signed Storage links for <img>; Claude reads pictures with contact_sheet and view_person."
+    },
+    {
+      "operation_id": "check_cast_files",
+      "reason": "c18 Bring in cast: reached by Claude through the journey tool of the same name (phase 4), which calls the same shared check."
     }
   ]
 }

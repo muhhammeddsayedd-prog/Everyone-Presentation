@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "5e00a3adba9d78249ff3f0875d94d614369e09b5e162964902d9c3aab35ab839",
+  "x-source-sha256": "01b06c55371fd680fa69389ec56370025b2bb4bea609c00ec970ec88cdec2398",
   "$defs": {
     "Id": {
       "type": "string",
@@ -19023,6 +19023,511 @@
         "expires_at": {
           "type": "string",
           "format": "date-time"
+        }
+      }
+    },
+    "CastIntakeFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "size"
+      ],
+      "description": "c18: one file of the dropped folder. Send the fingerprints you made; without them only names are checked.",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Relative path inside the dropped folder (no \"..\")."
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Bytes."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Lower-case hex of the whole file (tapes; photos for repeats inside the batch)."
+        },
+        "quick_fingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Tapes over 64 MB: sha256 of size + first and last 1 MiB."
+        },
+        "perceptual_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{16}$",
+          "description": "Photos: 64-bit dHash (9x8 grey) as hex."
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Tapes: length, to recognise a re-saved copy."
+        }
+      }
+    },
+    "CastIntakeCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "files"
+      ],
+      "description": "c18: the listing of one dropped folder (up to 5000 files).",
+      "properties": {
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5000,
+          "items": {
+            "$ref": "#/$defs/CastIntakeFile"
+          }
+        },
+        "workspace_id": {
+          "$ref": "#/$defs/Id",
+          "description": "The project the folder is brought into (omit from the Cast Library)."
+        }
+      }
+    },
+    "CastIntakeLabel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "value",
+        "from",
+        "on"
+      ],
+      "description": "c18: a fact suggested by a category folder name. Gender is on by default, a country only offered; never applied without a yes.",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "gender",
+            "country"
+          ]
+        },
+        "value": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string",
+          "description": "The folder name."
+        },
+        "on": {
+          "type": "boolean"
+        }
+      }
+    },
+    "CastIntakeNameSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "text",
+        "arabic",
+        "words"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "tape",
+            "folder",
+            "photo"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "arabic": {
+          "type": "boolean"
+        },
+        "words": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "CastIntakePeopleRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "c18: one person of the folder. A person is known when one of their files is already on exactly one profile (tape sha256 or quick fingerprint, photo perceptual hash within 6 bits) or the best name source is a confident c17 match nothing contradicts; new when no name source or file points at anyone; check otherwise (namesakes, folder and tape names that disagree, a file on several profiles, a one-word name, several names in one file). A check row is decided by a person before upload.",
+      "required": [
+        "ref",
+        "verdict",
+        "candidate_id",
+        "matched_by",
+        "alternatives",
+        "reasons",
+        "files",
+        "layout",
+        "name",
+        "name_ar",
+        "name_latin",
+        "sources",
+        "labels",
+        "flags",
+        "merged_refs",
+        "similar_refs"
+      ],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "description": "The person folder path, or the loose file path."
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "known",
+            "new",
+            "check"
+          ]
+        },
+        "candidate_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The library profile of a known person (the kept profile of a merged one)."
+        },
+        "matched_by": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "file",
+              "name"
+            ]
+          }
+        },
+        "alternatives": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "description": "Check rows: the profiles worth comparing, best first."
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "several_names",
+              "sources_disagree",
+              "name_uncertain",
+              "namesakes",
+              "files_on_several_profiles",
+              "files_and_name_disagree",
+              "no_name",
+              "one_word_name"
+            ]
+          }
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "kind",
+              "verdict"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "tape",
+                  "photo",
+                  "other"
+                ]
+              },
+              "verdict": {
+                "type": "string",
+                "enum": [
+                  "already_there",
+                  "new_tape",
+                  "new_photo",
+                  "repeat_in_batch"
+                ]
+              }
+            }
+          }
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "person_folder",
+            "loose_tape",
+            "loose_photos"
+          ]
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name_ar": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name_latin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CastIntakeNameSource"
+          },
+          "description": "Where the name came from, best first."
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CastIntakeLabel"
+          }
+        },
+        "flags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "several_names",
+              "sources_disagree",
+              "one_word_name",
+              "no_name"
+            ]
+          }
+        },
+        "merged_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The same person found elsewhere in the folder, folded into this row."
+        },
+        "similar_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Rows whose name only sounds like this one (never merged automatically)."
+        }
+      }
+    },
+    "CastIntakeLibraryPerson": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidate_id",
+        "name",
+        "name_ar",
+        "thumbnail_asset_id",
+        "tape_count"
+      ],
+      "properties": {
+        "candidate_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name_ar": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "thumbnail_asset_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tape_count": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "CastIntakeCheckResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "people",
+        "library",
+        "skipped",
+        "categories",
+        "counts"
+      ],
+      "properties": {
+        "people": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CastIntakePeopleRow"
+          }
+        },
+        "library": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/CastIntakeLibraryPerson"
+          },
+          "description": "The profiles people rows name, by id."
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "reason"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "too_big",
+                  "unsupported",
+                  "empty"
+                ],
+                "description": "too_big: tapes over 256 MB or 30 min, photos over 40 MB."
+              }
+            }
+          }
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "labels"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/CastIntakeLabel"
+                }
+              }
+            }
+          }
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "files",
+            "people",
+            "known",
+            "new",
+            "check",
+            "new_tapes",
+            "new_photos",
+            "already_there",
+            "repeats",
+            "skipped"
+          ],
+          "properties": {
+            "files": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "people": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "known": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "new": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "check": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "new_tapes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "new_photos": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "already_there": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "repeats": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "skipped": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
         }
       }
     }

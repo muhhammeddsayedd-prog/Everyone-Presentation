@@ -1922,6 +1922,16 @@
         "packages/central/src/candidate-storage.ts",
         "packages/central/src/candidate-photos.ts"
       ]
+    },
+    "check_cast_files": {
+      "implementation": "journey_tool_check_cast_files",
+      "reason": "c18: the folder check is one shared central operation (checkCastIntake). The browser calls it over HTTP; Claude calls it through the check_cast_files journey tool with the listing its cast-folder script makes from a local folder.",
+      "introduced_m07": false,
+      "sources": [
+        "apps/web/lib/candidates-http.ts",
+        "packages/central/src/candidates.ts",
+        "packages/domain/src/cast-intake.ts"
+      ]
     }
   },
   "ui_exceptions": [
