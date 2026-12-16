@@ -3,7 +3,7 @@ import { DomainError } from './types.ts';
 import type { SourceReference } from './specs-types.ts';
 import { parseFacetFilters } from './appearance.ts';
 import type { CandidateBatchName, CandidateBatchSearch, CandidateConfirmation, CandidateCreate, CandidateExtraction, CandidateFacts, CandidateMedia, CandidateMembershipOutcome, CandidateScanOutcome,
-  CandidatePatch, CandidateSearch, CandidateSearchMatch, CandidateSource, DuplicateResolution,
+  CandidatePatch, CandidateSearch, CandidateSearchMatch, CandidateSource, DuplicateResolution, NameAliasCreate, NameAliasOutcome, NameAliasSource,
   FrameSelection, MediaRepairApply, PortraitCrop, StoredCandidate, WorkspaceCandidate, WorkspaceCandidateCreate, WorkspaceCandidatePatch,
   WorkspaceCandidatePicture } from './candidate-types.ts';
 export type * from './candidate-types.ts';
@@ -11,6 +11,9 @@ export type * from './candidate-types.ts';
 export const CANDIDATE_BATCH_MAX = 100;
 /** Server-recorded candidate scan outcomes (job candidate_result and upload rows). */
 export const CANDIDATE_SCAN_OUTCOMES: readonly CandidateScanOutcome[] = ['created', 'tape_added', 'tape_rescanned'];
+/** c19 (S7): where another spelling of a name came from, and what adding one did. */
+export const NAME_ALIAS_SOURCES: readonly NameAliasSource[] = ['deck', 'staff', 'import'];
+export const NAME_ALIAS_OUTCOMES: readonly NameAliasOutcome[] = ['added', 'already_listed', 'same_as_name'];
 export const CANDIDATE_MEMBERSHIP_OUTCOMES: readonly CandidateMembershipOutcome[] = ['added', 'already_member', 'not_requested'];
 
 const scalars = ['name', 'casting_id', 'age_or_range', 'stated_gender', 'height_measurements', 'skills_experience', 'city', 'previous_projects_roles', 'classification'] as const;
@@ -59,6 +62,16 @@ export function parseCandidatePatch(value: unknown): CandidatePatch {
 export function parseCandidateConfirmation(value: unknown): CandidateConfirmation {
   const item = object(value, ['row_version', 'confirmation_note'], ['row_version']);
   return { row_version: integer(item.row_version), ...(Object.hasOwn(item, 'confirmation_note') ? { confirmation_note: nullable(item.confirmation_note) } : {}) };
+}
+/** c19 (S7): { alias, source, note? }. Spaces are collapsed; one to eight words with a letter, at most 200 characters. */
+export function parseNameAliasCreate(value: unknown): NameAliasCreate {
+  const item = object(value, ['alias', 'source', 'note'], ['alias', 'source']);
+  const alias = text(item.alias, 400).replace(/\s+/gu, ' ');
+  if (!alias || alias.length > 200 || !/\p{L}/u.test(alias) || alias.split(' ').length > 8) invalid();
+  if (!NAME_ALIAS_SOURCES.includes(item.source as NameAliasSource)) invalid();
+  const result: NameAliasCreate = { alias, source: item.source as NameAliasSource };
+  if (Object.hasOwn(item, 'note')) { const note = item.note === null ? null : text(item.note, 400) || null; if (note !== null && note.length > 200) invalid(); result.note = note; }
+  return result;
 }
 export function parseCandidateSearch(value: unknown): CandidateSearch {
   const item = object(value, ['q', 'cursor', 'limit', 'include_unknown', 'review_status', 'workspace_id', 'facets', 'facet_include_unknown', 'role_id', 'fits_any_role', 'show_all', 'exact_age_only', 'age_reliability', ...filters]);

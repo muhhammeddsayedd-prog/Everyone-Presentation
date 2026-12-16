@@ -41,7 +41,16 @@ export function ageInWords(row: Pick<SearchRow, 'age_kind' | 'age_span'>): strin
 }
 
 export interface FindPeopleInput { workspace_id: string; role_id?: string; role_ids?: string[]; q?: string; fits_role?: boolean; age_or_range?: string; exact_age_only?: boolean; limit?: number;
-  cursor?: string; gender?: string; language?: string; skill?: string; city?: string; review_status?: string }
+  cursor?: string; gender?: string; language?: string; skill?: string; city?: string; review_status?: string; detail?: FindPeopleDetail }
+/** c19 (S2): 'brief' answers only what an agent needs to pick a person (see BriefPerson); 'full' (default) as before. */
+export type FindPeopleDetail = 'brief' | 'full';
+export function parseDetail(value: unknown): FindPeopleDetail | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  return value === 'brief' || value === 'full' ? value : invalid('detail is "brief" or "full".');
+}
+/** c19 (S2): one person in a brief answer. Values that are not on the profile say 'Not provided'. */
+export interface BriefPerson { candidate_id: string; name: string; match?: { confidence: 'matched' | 'check' | 'not_found'; reason: string }; gender: string; age: string;
+  city: string; tapes: number; reviewed?: boolean; has_picture: boolean; other_profiles?: { candidate_id: string; name: string }[]; excluded_by?: string[] }
 /** Cycle 15: up to 50 people per page (was 25), and filters search_candidates already had. */
 export const FIND_PEOPLE_MAX = 50;
 /** Cycle 15 (A4b): one call searches several roles, 3 searches at a time (each has an 8 s statement budget). */
@@ -89,6 +98,14 @@ async function searchOnce(ctx: JourneyContext, input: Omit<FindPeopleInput, 'rol
   });
   return { people, unfiltered, next_cursor: result.page?.next_cursor ?? null, hidden_count: result.role_filter?.hidden_count ?? null };
 }
+type FullPerson = { candidate_id: string; name: string; gender: string; age: string; city: string; tapes: number; reviewed: boolean; has_picture: boolean;
+  match?: { confidence: 'matched' | 'check' | 'not_found'; reason: string; score: number }; other_profiles?: { candidate_id: string; name: string }[] };
+/** c19 (S2): the brief fields of a full row (no languages, role fit, project membership or age details). */
+function briefPerson(row: FullPerson): BriefPerson {
+  return { candidate_id: row.candidate_id, name: row.name, ...(row.match ? { match: { confidence: row.match.confidence, reason: row.match.reason } } : {}),
+    gender: row.gender, age: row.age, city: row.city, tapes: row.tapes, reviewed: row.reviewed, has_picture: row.has_picture,
+    ...(row.other_profiles?.length ? { other_profiles: row.other_profiles } : {}) };
+}
 type Found = Awaited<ReturnType<typeof searchOnce>>;
 
 function ageWords(people: Found['people'], exactOnly?: boolean) {
@@ -118,9 +135,18 @@ export async function findPeople(ctx: JourneyContext, input: Omit<FindPeopleInpu
     people, next_cursor, hidden_count, next_actions };
 }
 
+/** c19 (S2): find_people detail "brief" (one search or one role): the brief people and, when there are more, the next page. */
+export async function findPeopleBrief(ctx: JourneyContext, input: Omit<FindPeopleInput, 'role_ids'>) {
+  const { people, next_cursor, hidden_count } = await searchOnce(ctx, input, null);
+  const next_actions: NextAction[] = next_cursor ? [{ tool: 'find_people', arguments: { ...input, cursor: next_cursor }, why: 'Next page.' }] : [];
+  const hidden = typeof hidden_count === 'number' && hidden_count > 0 ? ` ${hidden_count} more fail the role's filters.` : '';
+  return { summary: `${people.length} ${people.length === 1 ? 'person' : 'people'} found${next_cursor ? ' (more on the next page)' : ''}.${hidden}`,
+    people: people.map(briefPerson), next_cursor, hidden_count, next_actions };
+}
+
 /** c17 (m79): a list of names in one call (1-100): one block per name with its best people and how sure the match is.
  * matched = cast the first option; check = show a person the options (or contact_sheet); not_found = leave the slot empty. */
-export async function findPeopleByNames(ctx: JourneyContext, input: { workspace_id: string; names: unknown; role_id?: string; max_options?: number }) {
+export async function findPeopleByNames(ctx: JourneyContext, input: { workspace_id: string; names: unknown; role_id?: string; max_options?: number; detail?: FindPeopleDetail }) {
   const result = await ctx.call<NameBlock[]>('search_candidates', { names: input.names, workspace_id: input.workspace_id,
     ...(input.role_id ? { role_id: input.role_id } : {}), ...(input.max_options !== undefined ? { max_options: input.max_options } : {}) }) as unknown as { data: NameBlock[] };
   const blocks = result.data;
@@ -132,9 +158,21 @@ export async function findPeopleByNames(ctx: JourneyContext, input: { workspace_
   const excluded = blocks.filter(block => block.excluded.length).length;
   return { summary: `${blocks.length} ${blocks.length === 1 ? 'name' : 'names'}: ${count('matched')} matched (safe to cast), ${count('check')} to check with a person, `
       + `${count('not_found')} not found (leave those empty).${excluded ? ` Hints ruled people out for ${excluded} ${excluded === 1 ? 'name' : 'names'} (see excluded).` : ''}`,
-    people: [], names: blocks, next_actions };
+    people: [], names: input.detail === 'brief' ? blocks.map(briefBlock) : blocks, next_actions };
 }
-interface NameBlock { ref: string | number | null; name: string; confidence: 'matched' | 'check' | 'not_found'; options: { candidate_id: string }[]; excluded: { candidate_id: string }[]; hints_ignored: string[] }
+interface NameOption { candidate_id: string; name: string | null; gender: string | null; age_band: string | null; tape_count: number; thumbnail_asset_id: string | null;
+  match: { confidence: 'matched' | 'check' | 'not_found'; reason: string }; other_profiles: { id: string; name: string | null }[]; city?: string | null; reviewed?: boolean; excluded_by?: string[] }
+interface NameBlock { ref: string | number | null; name: string; confidence: 'matched' | 'check' | 'not_found'; options: NameOption[]; excluded: NameOption[]; hints_ignored: string[] }
+/** c19 (S2): a name's block with brief people (reviewed and city need m 20261216190000; reviewed is left out before it). */
+function briefBlock(block: NameBlock) {
+  const person = (option: NameOption): BriefPerson => ({ candidate_id: option.candidate_id, name: option.name?.trim() || 'Not provided',
+    match: { confidence: option.match.confidence, reason: option.match.reason }, gender: option.gender ?? 'Not provided', age: option.age_band ?? 'Not provided',
+    city: option.city ?? 'Not provided', tapes: option.tape_count, ...(typeof option.reviewed === 'boolean' ? { reviewed: option.reviewed } : {}),
+    has_picture: Boolean(option.thumbnail_asset_id), ...(option.other_profiles.length ? { other_profiles: option.other_profiles.map(other => ({ candidate_id: other.id, name: other.name ?? 'Not provided' })) } : {}),
+    ...(option.excluded_by?.length ? { excluded_by: option.excluded_by } : {}) });
+  return { ref: block.ref, name: block.name, confidence: block.confidence, options: block.options.map(person),
+    ...(block.excluded.length ? { excluded: block.excluded.map(person) } : {}), ...(block.hints_ignored.length ? { hints_ignored: block.hints_ignored } : {}) };
+}
 
 /** Cycle 15 (A4b): the people for several roles in one call; each role is its own search, with its own fit. */
 export async function findPeopleForRoles(ctx: JourneyContext, input: FindPeopleInput) {
@@ -151,8 +189,9 @@ export async function findPeopleForRoles(ctx: JourneyContext, input: FindPeopleI
     why: `${row.role} has no cast filters, so everyone is listed. Suggest filters, then set them with adjust_roles update cast_filters.` }));
   const all = results.flatMap(row => row.people);
   if (all.length) next_actions.push({ tool: 'contact_sheet', arguments: { workspace_id: input.workspace_id, candidate_ids: [...new Set(all.map(row => row.candidate_id))].slice(0, 16) }, why: 'Compare their faces in one picture.' });
-  return { summary: results.map(row => `${row.role}: ${row.people.length}${row.next_cursor ? '+' : ''}${row.unfiltered ? ' (no filters set)' : ''}`).join('; ') + `.${ageWords(all, input.exact_age_only)}`,
-    roles: results.map(({ unfiltered, ...row }) => ({ ...row, filters_set: !unfiltered })), next_actions };
+  const brief = input.detail === 'brief';
+  return { summary: results.map(row => `${row.role}: ${row.people.length}${row.next_cursor ? '+' : ''}${row.unfiltered ? ' (no filters set)' : ''}`).join('; ') + `.${brief ? '' : ageWords(all, input.exact_age_only)}`,
+    roles: results.map(({ unfiltered, ...row }) => ({ ...row, ...(brief ? { people: row.people.map(briefPerson) as unknown as typeof row.people /* brief: the BriefPerson fields only */ } : {}), filters_set: !unfiltered })), next_actions };
 }
 
 /** True when a role's cast_filters hold at least one real constraint. */

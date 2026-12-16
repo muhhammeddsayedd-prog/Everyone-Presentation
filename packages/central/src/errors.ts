@@ -63,6 +63,9 @@ export function centralRpcError(value: unknown): DomainError {
   if (error?.code === 'PGRST301' || error?.code === 'PGRST303') return new DomainError('AUTH_REQUIRED', 'Your business session is invalid or expired. Sign in again.', 401);
   if (error?.code === '23505' || error?.code === '23503') return new DomainError('RESOURCE_CONFLICT', 'This change conflicts with an existing or referenced record.', 409);
   if (error?.code === '22P02' || error?.code === '22023') return new DomainError('VALIDATION_ERROR', 'The request contains an invalid value.', 400);
+  // c19 (S2): a statement time-out (57014) means the database was busy; nothing was applied (the transaction rolled
+  // back). Say how long to wait, with jitter so callers that failed together do not retry together.
+  if (error?.code === '57014') return databaseBusy();
   // Unmapped: keep the validated SQLSTATE or PostgREST code (as the presentation adapter does) so the person, Claude and
   // support can tell what refused. The raised message, hint and details never leave the server.
   const code = databaseCode(error);
@@ -70,6 +73,16 @@ export function centralRpcError(value: unknown): DomainError {
   const refused = code === 'P0001';
   return new DomainError('DEPENDENCY_UNAVAILABLE', refused ? 'The central database refused this operation (database code P0001). Retrying the same call will not help; ask a Studio administrator.'
     : `The central data operation is unavailable${code ? ` (database code ${code})` : ''}. Check service access and the migration state.`, 503, code ? { database_code: code } : {}, !refused);
+}
+
+/** c19 (S2): how long a caller waits after DATABASE_BUSY or a full search queue: 2-5 s, jittered. */
+export function retryAfterSeconds(random: () => number = Math.random): number {
+  return 2 + Math.min(3, Math.floor(random() * 4));
+}
+/** c19 (S2): the database timed a statement out (57014). Retryable; nothing was applied. */
+export function databaseBusy(retryAfter: number = retryAfterSeconds()): DomainError {
+  return new DomainError('DATABASE_BUSY', `The database was busy and this call timed out; nothing was changed. Wait ${retryAfter} seconds and run the same call again (fewer calls at once helps).`,
+    503, { database_code: '57014', retry_after_seconds: retryAfter }, true);
 }
 
 function databaseCode(error: Record<string, unknown> | null) {

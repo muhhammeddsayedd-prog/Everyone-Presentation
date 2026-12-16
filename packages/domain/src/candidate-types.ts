@@ -52,6 +52,8 @@ export interface CandidateBatchOption {
   match: import('./name-search.ts').NameMatch; other_profiles: { id: string; name: string | null }[];
   /** Only on excluded people: which hints ruled them out. */
   excluded_by?: ('gender' | 'age' | 'casting_id' | 'role')[];
+  /** c19 (m 20261216190000): the stated city and whether the profile's facts are reviewed. */
+  city?: string | null; reviewed?: boolean;
 }
 /** c17 (m79): the answer for one name, in the order the names were given. */
 export interface CandidateBatchResult {
@@ -145,3 +147,10 @@ export interface MediaRepairResult {
   applied: WorkspaceCandidate[];
   skipped: { workspace_candidate_id: string; reason: 'changed' | 'already_chosen' | 'no_media_available' | 'not_found'; current_row_version?: number }[];
 }
+/** c19 (S7): another spelling of a person's name (a client deck, staff, an import); search finds the person by it. */
+export type NameAliasSource = 'deck' | 'staff' | 'import';
+export interface NameAliasCreate { alias: string; source: NameAliasSource; note?: string | null }
+export interface NameAlias { id: string; alias: string; source: NameAliasSource; note: string | null; created_at: string }
+/** added: stored now; already_listed: the profile already had this spelling; same_as_name: it is the profile's own name (nothing stored). */
+export type NameAliasOutcome = 'added' | 'already_listed' | 'same_as_name';
+export interface NameAliasResult { candidate_id: string; outcome: NameAliasOutcome; alias: NameAlias | null; aliases: NameAlias[] }

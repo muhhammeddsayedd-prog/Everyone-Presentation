@@ -1,5 +1,5 @@
 import { CANDIDATE_BATCH_MAX, DomainError, type Actor, type CandidateBatchSearch, type CandidateCreate, type CandidatePatch, type CandidateConfirmation,
-  type CandidateSearch, type DuplicateResolution, type FrameSelection, type MutationContext,
+  type CandidateSearch, type DuplicateResolution, type FrameSelection, type MutationContext, type NameAliasCreate,
   type MediaRepairApply, type WorkspaceCandidateCreate, type WorkspaceCandidatePatch } from '@eps/domain';
 import type { getCandidatesService } from './candidates';
 import { json, NO_STORE, readJson } from './http';
@@ -96,6 +96,8 @@ export async function handleCandidatesRequest(request: Request, s: string[], act
     if (s.length === 2 && method === 'PATCH') return json(await service.updateCandidate(actor, s[1], await body<CandidatePatch>('CandidatePatch'), context), context.requestId);
     if (s.length === 3 && s[2] === 'reviewed' && method === 'POST') return json(await service.confirmCandidateReviewed(actor, s[1], await body<CandidateConfirmation>('ConfirmReviewed'), context), context.requestId);
     if (s.length === 3 && s[2] === 'archive' && method === 'POST') return json(await service.archiveCandidate(actor, s[1], await body<{row_version:number}>('ArchiveRequest'), context), context.requestId);
+    // c19 (S7): another spelling of the person's name; 201 when stored, 200 when it was already listed or is the own name.
+    if (s.length === 3 && s[2] === 'name-aliases' && method === 'POST') { const added = await service.addNameAlias(actor, s[1], await body<NameAliasCreate>('NameAliasCreate'), context); return json(added, context.requestId, added.outcome === 'added' ? 201 : 200); }
     if (s.length === 4 && s[2] === 'duplicates' && s[3] === 'resolve' && method === 'POST') return json(await service.resolveCandidateDuplicate(actor, s[1], await body<DuplicateResolution>('DuplicateResolution'), context), context.requestId);
   }
   if (s[0] === 'candidate-media' && s.length === 3 && method === 'PUT') return json(await service.updateCandidateFrames(actor, s[1], await body<FrameSelection>('FrameSelection'), context), context.requestId);
