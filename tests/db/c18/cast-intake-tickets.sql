@@ -60,6 +60,8 @@ do $$declare W text:='c18c0000-0000-4000-8000-00000000d001';t jsonb;tid uuid;r j
  -- The holder (anon) puts a listing; a wrong digest finds nothing; targets are empty before start.
  e:=pg_temp.fails(null,format('select public.eps_put_cast_intake_listing(%L,%L::jsonb)',pg_temp.d('9'),listing));
  perform pg_temp.ok('unknown_ticket',e like '%RESOURCE_NOT_FOUND%',to_jsonb(e));
+ e:=pg_temp.fails(null,format('select public.eps_get_cast_intake_targets(%L)',pg_temp.d('9')));
+ perform pg_temp.ok('unknown_ticket_targets',e like '%RESOURCE_NOT_FOUND%',to_jsonb(e));
  e:=pg_temp.fails(null,format('select public.eps_put_cast_intake_listing(%L,%L::jsonb)',pg_temp.d('a'),'{"nope":1}'));
  perform pg_temp.ok('listing_shape',e like '%INVALID_REQUEST%',to_jsonb(e));
  r:=pg_temp.as_user(null,format('select public.eps_put_cast_intake_listing(%L,%L::jsonb)',pg_temp.d('a'),listing));
