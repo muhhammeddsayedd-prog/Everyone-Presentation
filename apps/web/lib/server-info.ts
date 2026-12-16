@@ -44,6 +44,8 @@ export const REQUIRED_MIGRATIONS = [
   '20261215130000',
   // c17: m80 many profiles and their videos in one call (eps_get_candidates, eps_get_candidates_media).
   '20261215140000',
+  // c18: Bring in cast — which batch files the library already holds (eps_cast_intake_lookup, photo hash keys).
+  '20261216100000',
 ] as const;
 
 export interface ServerInfo {
