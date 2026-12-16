@@ -58,8 +58,9 @@ Illustrative error (not an observed failure):
 | 404 | `RESOURCE_NOT_FOUND` | Refresh scoped list; do not probe other IDs |
 | 409 | `STALE_RESOURCE_VERSION`, `IDEMPOTENCY_KEY_REUSED`, `SLOT_MAIN_CONFLICT`, `ACTIVE_ASSIGNMENT_EXISTS` | Read current resource or use intended transactional operation |
 | 422 | `SOURCE_UNREADABLE`, `FRAME_NOT_FROM_SOURCE`, `TEXT_OVERFLOW`, `EXPLICIT_RETIREMENT_REQUIRED` | Correct source/wording/selection; no blind retry |
-| 429 | `RATE_LIMITED` | Honor `Retry-After`; bounded backoff |
+| 429 | `RATE_LIMITED` | Honor `Retry-After`; bounded backoff. `details.reason_code: SEARCH_CONCURRENCY` (c19): the account already has 6 Cast Library searches running; wait `retry_after_seconds` (2–5) and send fewer searches at once |
 | 503 | `DEPENDENCY_UNAVAILABLE` | Retry if marked retryable; retain job state |
+| 503 | `DATABASE_BUSY` | c19: a statement timed out (SQLSTATE 57014); nothing was applied. Retryable: wait `Retry-After` / `details.retry_after_seconds` (2–5, jittered) and repeat with the same Idempotency-Key |
 
 Missing values and Pending slots are not `422` errors. `TEXT_OVERFLOW` concerns actual template fit after the explicit final-review warning, not absence of information.
 

@@ -48,6 +48,10 @@ export const REQUIRED_MIGRATIONS = [
   '20261215130000',
   // c17: m80 many profiles and their videos in one call (eps_get_candidates, eps_get_candidates_media).
   '20261215140000',
+  // c19 (S2): at most 6 searches at once per account; list-search cards carry city and reviewed.
+  '20261216190000',
+  // c19 (S7): other spellings of a name (eps.candidate_name_aliases, eps_add_name_alias), searched like name_ar.
+  '20261216210000',
   // c19: m82 light project status (eps_workspace_role_counts, eps_workspace_slide_roster).
   '20261216200000',
   // c19 S8: m84 MCP call log (timing per call and agent), tool_call_report, created_at on list reads.

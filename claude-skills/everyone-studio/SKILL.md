@@ -82,7 +82,8 @@ Lane titles are "Cast Selection", "Cast Shortlist" and "Final Cast". Saved versi
 ## Limits worth knowing
 
 - About 300 connector calls per minute per person, so batch work:
-  - `find_people` takes up to 6 roles (`role_ids`) and up to 50 people per page;
+  - `find_people` takes up to 6 roles (`role_ids`), up to 50 people per page, or up to 100 `names`; add `detail: "brief"` for smaller answers;
+  - at most 6 library searches run at once per person, so don't fire many single searches in parallel;
   - `cast_people` takes up to 30 moves, and `cast_slot` up to 50 people for one slot or role;
   - `set_picture` takes up to 30 people (`pictures`), and `set_notes` up to 200 notes;
   - `adjust_roles` takes 20 changes, and `invite_people` 20 emails.
@@ -96,7 +97,7 @@ Read `error.code`, `error.message` and `error.details`. `details.fields` lists t
 
 - fix your input for `VALIDATION_FAILED`;
 - re-read for `STALE_RESOURCE_VERSION`;
-- wait a minute for `RATE_LIMITED`;
+- for `RATE_LIMITED` and `DATABASE_BUSY`, wait `details.retry_after_seconds`, then send the same call again (same key for a change);
 - use `wait_for_job`, not a retry, when work is pending;
 - on `DEPENDENCY_UNAVAILABLE` after a change, read the saved state before trying again, because the change may already have been applied.
 

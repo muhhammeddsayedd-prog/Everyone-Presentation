@@ -1,13 +1,17 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { CANDIDATE_MEMBERSHIP_OUTCOMES, CANDIDATE_SCAN_OUTCOMES, DomainError, parseCandidateBatchSearch, candidateEnglishFields, parseCandidateConfirmation, parseCandidateCreate, parseCandidateFacts, parseCandidatePatch,
-  parseCandidateSearch, parseDuplicateResolution, parseFrameSelection, parseRoleFit, type RoleFit, parseMediaRepairApply, parseWorkspaceCandidateCreate, parseWorkspaceCandidatePatch,
+  parseCandidateSearch, parseDuplicateResolution, parseFrameSelection, parseNameAliasCreate, NAME_ALIAS_OUTCOMES, NAME_ALIAS_SOURCES, type NameAlias, type NameAliasCreate, type NameAliasResult, parseRoleFit, type RoleFit, parseMediaRepairApply, parseWorkspaceCandidateCreate, parseWorkspaceCandidatePatch,
   type Actor, type Candidate, type CandidateBatchOption, type CandidateBatchResult, type CandidateBatchSearch, type CandidateConfirmation, type CandidateMembershipOutcome, type CandidateScanOutcome, type CandidateCreate, type CandidateFrame, type CandidateMedia,
   type CandidatePatch, type CandidateSearch, type CandidateUploadRow, type DuplicateMatch, type DuplicateResolution, type FrameSelection,
   type LibraryCandidate, type MediaRepairApply, type MediaRepairResult, type MediaRepairSuggestion,
   type MutationContext, type NameMatch, type Page, type WorkspaceCandidate, type WorkspaceCandidateAdded, type WorkspaceCandidateCreate, type WorkspaceCandidatePatch } from '@eps/domain';
 import { verifyCentralUser } from './client.ts';
 import { centralRpcError } from './errors.ts';
+import { createSearchGate } from './search-gate.ts';
 import { candidateListPage, parseCandidateListOptions, type CandidateListOptions } from './candidate-list.ts';
+
+/** c19 (S2): one queue per server instance in front of the database's per-account search slots (see search-gate.ts). */
+const searchGate = createSearchGate();
 
 export interface CandidateVersionInput { row_version: number; reason?: string | null }
 /** m38 */
@@ -199,8 +203,10 @@ function pageDto<T extends { id: string }>(value: unknown, maximum: number, pars
 }
 /** c17 (m79): one person of a list search answer (an option, or a person a hint ruled out). */
 function batchOption(value: unknown, excluded: boolean): CandidateBatchOption {
+  // c19 (S2, m 20261216190000): city and reviewed, when the database sends them (find_people detail "brief").
   const row = exact(value, ['candidate_id', 'name', 'name_ar', 'gender', 'age_band', 'tape_count', 'thumbnail_asset_id', 'portrait_photo', 'portrait_frame_asset_id', 'match', 'other_profiles'],
-    excluded ? ['excluded_by'] : []);
+    excluded ? ['excluded_by', 'city', 'reviewed'] : ['city', 'reviewed']);
+  if (Object.hasOwn(row, 'city') && !isNullableText(row.city) || Object.hasOwn(row, 'reviewed') && typeof row.reviewed !== 'boolean') failed();
   if (!isId(row.candidate_id) || ![row.name, row.name_ar, row.gender, row.age_band].every(isNullableText) || !(typeof row.tape_count === 'number' && Number.isSafeInteger(row.tape_count) && row.tape_count >= 0)
     || !(row.thumbnail_asset_id === null || isId(row.thumbnail_asset_id)) || !(row.portrait_frame_asset_id === null || isId(row.portrait_frame_asset_id))) failed();
   if (row.portrait_photo !== null) { const photo = exact(row.portrait_photo, ['photo_id', 'asset_id', 'thumb_asset_id']); if (![photo.photo_id, photo.asset_id, photo.thumb_asset_id].every(isId)) failed(); }
@@ -251,6 +257,20 @@ function versionInput(value: unknown): CandidateVersionInput {
   return { row_version: input.row_version, ...(Object.hasOwn(input,'reason')?{reason:input.reason?.trim()||null}:{}) };
 }
 
+/** c19 (S7): one stored spelling, and the add result (exact keys; anything else means the database answered wrongly). */
+function nameAliasDto(value: unknown): NameAlias {
+  const row = exact(value, ['id', 'alias', 'source', 'note', 'created_at']);
+  if (!isId(row.id) || typeof row.alias !== 'string' || !row.alias || !NAME_ALIAS_SOURCES.includes(row.source as NameAlias['source'])
+    || !isNullableText(row.note) || typeof row.created_at !== 'string') failed();
+  return { id: row.id as string, alias: row.alias as string, source: row.source as NameAlias['source'], note: row.note as string | null, created_at: row.created_at as string };
+}
+function nameAliasResultDto(value: unknown, candidateId: string): NameAliasResult {
+  const row = exact(value, ['candidate_id', 'outcome', 'alias', 'aliases']);
+  if (row.candidate_id !== candidateId || !NAME_ALIAS_OUTCOMES.includes(row.outcome as NameAliasResult['outcome']) || !Array.isArray(row.aliases)
+    || (row.outcome === 'added') !== (row.alias !== null)) failed();
+  return { candidate_id: candidateId, outcome: row.outcome as NameAliasResult['outcome'], alias: row.alias === null ? null : nameAliasDto(row.alias), aliases: (row.aliases as unknown[]).map(nameAliasDto) };
+}
+
 /** User-JWT-only library operations; the database derives capabilities and scope. */
 export async function createCentralCandidates(client: SupabaseClient) {
   const identity = await verifyCentralUser(client);
@@ -273,9 +293,11 @@ export async function createCentralCandidates(client: SupabaseClient) {
           MEDIA_REFERENCE_INVALID: { status: 422, message: 'Choose accessible ready media and frames belonging to this candidate source.' },
           DUPLICATE_WORKSPACE_CONFLICT: { status: 409, message: 'Resolve project participation before linking these profiles.' },
           ASSIGNMENT_RETIREMENT_UNAVAILABLE: { status: 503, message: 'Assignment archival must be available before removing this project candidate.' },
+          // c19 (S2): every search slot of this account is busy; the search gate waits and tries again.
+          SEARCH_BUSY: { status: 429, message: 'This account already has the most searches running at once.' },
         };
         const known = error.code === 'P0001' ? domainErrors[error.message] : undefined;
-        if (known) throw new DomainError(error.message, known.message, known.status);
+        if (known) throw new DomainError(error.message, known.message, known.status, {}, error.message === 'SEARCH_BUSY');
         // An add replayed with an old key after that membership was removed: name the removed row, start a new add.
         if (error.code === 'P0001' && error.message === 'MEMBERSHIP_REMOVED') {
           let removed: unknown; try { removed = (JSON.parse(String(error.details ?? '')) as Record<string, unknown>)?.removed_workspace_candidate_id; } catch { /* never surface raw details */ }
@@ -295,7 +317,7 @@ export async function createCentralCandidates(client: SupabaseClient) {
     async searchCandidates(actor: Actor, options: CandidateSearch = {}): Promise<{ data: LibraryCandidate[]; page: Page; role_filter?: RoleFilterSummary }> {
       const input = parseCandidateSearch(options);
       const filtering = Boolean(input.role_id || input.fits_any_role);
-      return rpc(actor, 'eps_search_candidates', { p_search: input }, value => {
+      return searchGate(actor.principal_id, () => rpc(actor, 'eps_search_candidates', { p_search: input }, value => {
         const result: { data: LibraryCandidate[]; page: Page; role_filter?: RoleFilterSummary } = pageDto(value, input.limit ?? 25, libraryDto, filtering ? ['role_filter'] : []);
         if (result.data.some(row => row.archived || row.merged_into_candidate_id !== null)) failed();
         if (input.role_id && result.data.some(row => !row.role_fit) || input.fits_any_role && result.data.some(row => !row.fitting_role_ids)) failed();
@@ -306,7 +328,7 @@ export async function createCentralCandidates(client: SupabaseClient) {
           result.role_filter = { hidden_count: item.hidden_count as number | null, show_all: item.show_all as boolean };
         }
         return result;
-      });
+      }));
     },
     /** c17 (m79): up to 100 names in one call; per name the best people (as the single search ranks them) with match and card fields. */
     async searchCandidatesBatch(actor: Actor, options: CandidateBatchSearch): Promise<{ data: CandidateBatchResult[] }> {
@@ -315,7 +337,7 @@ export async function createCentralCandidates(client: SupabaseClient) {
       if (input.workspace_id) settings.workspace_id = input.workspace_id;
       if (input.role_id) settings.role_id = input.role_id;
       if (input.max_options) settings.max_options = input.max_options;
-      return notYet('m79', rpc(actor, 'eps_search_candidates_batch', { p_names: input.names, p_options: settings }, value => batchResult(value, input)));
+      return searchGate(actor.principal_id, () => notYet('m79', rpc(actor, 'eps_search_candidates_batch', { p_names: input.names, p_options: settings }, value => batchResult(value, input))));
     },
     /** c17 (m80): up to 100 profiles in one call (Library rows, in the order given); ids that do not exist come back in missing. */
     async getCandidates(actor: Actor, ids: string[]): Promise<{ data: LibraryCandidate[]; missing: string[] }> {
@@ -388,6 +410,10 @@ export async function createCentralCandidates(client: SupabaseClient) {
     },
     async archiveCandidate(actor: Actor, candidateId: string, input: CandidateVersionInput, context?: MutationContext) {
       return mutate(actor, 'archive_candidate', { p_candidate_id: identifier(candidateId) }, versionInput(input), successDto, context);
+    },
+    /** c19 (S7): add another spelling of the person's name (cast.write); idempotent, never stored twice. */
+    async addNameAlias(actor: Actor, candidateId: string, input: NameAliasCreate, context?: MutationContext): Promise<NameAliasResult> {
+      return notYet('20261216210000', mutate(actor, 'add_name_alias', { p_candidate_id: identifier(candidateId) }, parseNameAliasCreate(input), value => nameAliasResultDto(value, candidateId), context));
     },
     async getCandidateMedia(actor: Actor, candidateId: string, options: CandidateListOptions = {}) {
       actorRequired(actor); identifier(candidateId);

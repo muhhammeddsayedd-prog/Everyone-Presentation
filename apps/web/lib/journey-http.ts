@@ -2,7 +2,7 @@ import { DomainError } from '@eps/domain';
 import { failure, json, LARGE_JSON_BYTES, readJson } from './http';
 import type { JourneyContext } from './journey/context';
 import { findProject, projectStatus, type RosterMode } from './journey/projects';
-import { contactSheet, findPeople, findPeopleByNames, findPeopleForRoles, viewPerson } from './journey/people';
+import { contactSheet, findPeople, findPeopleBrief, findPeopleByNames, findPeopleForRoles, parseDetail, viewPerson } from './journey/people';
 import { reviewDigest } from './journey/feedback';
 import { waitForJob } from './journey/jobs';
 import { addPerson, adjustRoles, startPresentation } from './journey/writes-setup';
@@ -84,18 +84,18 @@ export async function handleJourneyRequest(request: Request, s: string[], contex
     if (s[0] === 'workspaces' && s[2] === 'people') {
       // c17: a list of names (JSON, 1-100) instead of q: one block per name. Only role_id and max_options combine with it.
       if (url.searchParams.has('names')) {
-        const q = query(url, ['names', 'role_id', 'max_options']);
+        const q = query(url, ['names', 'role_id', 'max_options', 'detail']);
         let names: unknown;
         try { names = JSON.parse(q.text('names', 100_000) ?? ''); } catch { throw new DomainError('VALIDATION_FAILED', 'names must be a JSON list of names.', 400); }
-        return json(await findPeopleByNames(context, { workspace_id: s[1], names, role_id: q.id('role_id'), max_options: q.int('max_options') }), requestId);
+        return json(await findPeopleByNames(context, { workspace_id: s[1], names, role_id: q.id('role_id'), max_options: q.int('max_options'), detail: parseDetail(q.text('detail', 10)) }), requestId);
       }
-      const q = query(url, ['role_id', 'role_ids', 'q', 'fits_role', 'age_or_range', 'exact_age_only', 'limit', 'cursor', 'gender', 'language', 'skill', 'city', 'review_status']);
+      const q = query(url, ['role_id', 'role_ids', 'q', 'fits_role', 'age_or_range', 'exact_age_only', 'limit', 'cursor', 'gender', 'language', 'skill', 'city', 'review_status', 'detail']);
       // Cycle 15: paging, more filters, and several roles in one call (role_ids).
       const input = { workspace_id: s[1], role_id: q.id('role_id'), q: q.text('q'), fits_role: q.bool('fits_role'), age_or_range: q.text('age_or_range', 100),
         exact_age_only: q.bool('exact_age_only'), limit: q.int('limit'), cursor: q.text('cursor', 4000), gender: q.text('gender', 10), language: q.text('language'),
-        skill: q.text('skill'), city: q.text('city'), review_status: q.text('review_status', 20) };
+        skill: q.text('skill'), city: q.text('city'), review_status: q.text('review_status', 20), detail: parseDetail(q.text('detail', 10)) };
       const roleIds = q.ids('role_ids');
-      return json(await (roleIds?.length ? findPeopleForRoles(context, { ...input, role_ids: roleIds }) : findPeople(context, input)), requestId);
+      return json(await (roleIds?.length ? findPeopleForRoles(context, { ...input, role_ids: roleIds }) : input.detail === 'brief' ? findPeopleBrief(context, input) : findPeople(context, input)), requestId);
     }
     if (s[0] === 'workspaces') { const q = query(url, ['lane', 'since']); return json(await reviewDigest(context, { workspace_id: s[1], lane: q.text('lane'), since: q.text('since', 40) }), requestId); }
     if (s[0] === 'cast-people') { const q = query(url, ['workspace_id']); return json(await viewPerson(context, { candidate_id: s[1], workspace_id: q.id('workspace_id') }), requestId); }

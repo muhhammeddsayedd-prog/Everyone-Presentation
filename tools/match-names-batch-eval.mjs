@@ -100,14 +100,20 @@ if (concurrency > 0) {
     `select public.eps_search_candidates('{"q":"mohamed","limit":48}'::jsonb) \\g /dev/null`,
     `select public.eps_candidate_facets('{}'::jsonb) \\g /dev/null`,
   ];
-  const run = (statement) => new Promise(resolve => {
-    const started = Date.now();
+  const once = (statement) => new Promise(resolve => {
     const child = spawn('docker', ['exec', '-i', container, 'psql', '-U', 'supabase_admin', '-d', 'postgres', '-q', '-At'], { env });
     let err = '';
     child.stderr.on('data', d => { err += d; });
-    child.on('close', code => resolve({ ms: Date.now() - started, code, timeout: /57014|statement timeout/.test(err), err: err.trim().split('\n')[0] }));
+    child.on('close', code => resolve({ code, timeout: /57014|statement timeout/.test(err), busy: /SEARCH_BUSY/.test(err), err: err.trim().split('\n')[0] }));
     child.stdin.end(`${asReader}${statement}\n`);
   });
+  // c19 (m 20261216190000): an account runs at most 6 searches at once; the Studio server waits and tries again when
+  // the database answers SEARCH_BUSY, and so does this check (the wait counts in the call's time).
+  const run = async (statement) => {
+    const started = Date.now(); let queued = 0; let result;
+    while ((result = await once(statement)).busy && Date.now() - started < 60_000) { queued += 1; await new Promise(r => setTimeout(r, 150 + Math.floor(Math.random() * 250))); }
+    return { ...result, ms: Date.now() - started, queued };
+  };
   const jobs = [];
   for (let n = 0; n < concurrency; n++) jobs.push(run(load[0]), run(load[1 + (n % 3)]));
   const done = await Promise.all(jobs);
@@ -115,6 +121,7 @@ if (concurrency > 0) {
   report.concurrent = {
     list_calls: batchRuns.length, library_calls: done.length - batchRuns.length,
     timeouts_57014: done.filter(d => d.timeout).length,
+    queued_retries: done.reduce((sum, d) => sum + (d.queued ?? 0), 0),
     other_errors: done.filter(d => d.code !== 0 && !d.timeout).map(d => d.err),
     list_call_ms_max: Math.max(...batchRuns.map(d => d.ms)),
     library_call_ms_max: Math.max(...done.filter((_, k) => k % 2 === 1).map(d => d.ms)),

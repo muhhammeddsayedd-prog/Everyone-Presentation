@@ -45,7 +45,24 @@ Use slot IDs whenever a role has more than one slot.
    - `not_found`: leave the slot empty. Never pick the nearest name.
    - Hints only rule people out. `excluded` says who was ruled out and why (`excluded_by`). A hint the library can't read is listed in `hints_ignored`.
    - `other_profiles` are probable duplicates of the same person. Cast the option shown, not the duplicates.
+   - `match.reason: "alias"` means the name matched another spelling saved on that profile (see below).
 3. Then place everyone in one `cast_people` call (≤30 moves per call).
+
+Add `detail: "brief"` for long lists: each option then has only `candidate_id, name, match{confidence, reason}, gender, age, city, tapes, reviewed, has_picture, other_profiles`, which keeps the answer small. Open the one you need with `view_person`. `detail: "brief"` works for `q` and `role_ids` searches too.
+
+### Save a spelling the deck uses
+
+When the person confirms that a deck name is a library person under another spelling (for example a deck's "Mohamed" for the profile's "Muhammad"), ask, then save it so later searches find them:
+
+```
+run_operation { name: "add_name_alias", arguments: { candidate_id, idempotency_key: "alias-<person>-<time>",
+  body: { alias: "<the spelling as written>", source: "deck" | "staff" | "import", note?: "<where it was seen>" } } }
+```
+
+- `outcome`: `added` (saved), `already_listed` (the profile had it), or `same_as_name` (it is already the profile's name; nothing saved).
+- A spelling never merges profiles and never changes the profile's name. It needs the cast edit permission (`cast.write`).
+- Only save a spelling the person confirmed. Never save a guess, and never save one to make a `check` or `not_found` look like a match.
+- A profile that was linked into another one answers `INVALID_TRANSITION`: save the spelling on the profile it was linked into.
 
 ## Place people: cast_people
 

@@ -8250,6 +8250,21 @@
                   ]
                 },
                 "description": "Only on excluded people: which hints ruled them out."
+              },
+              "city": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "c19 (m 20261216190000): the city on the profile."
+              },
+              "reviewed": {
+                "type": "boolean",
+                "description": "c19 (m 20261216190000): facts confirmed by staff (not casting approval)."
               }
             }
           }
@@ -11109,6 +11124,237 @@
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "add_name_alias",
+      "title": "Add name spelling",
+      "description": "c19: add another spelling of a person's name (as a client deck, a colleague or an import writes it), so both searches find the person by it (match.reason \"alias\"). It never links profiles as duplicates and never changes the profile's name. Spaces are collapsed; case, accents and Arabic letter forms do not make a new spelling. outcome: added (stored, 201), already_listed (the profile already had it, 200) or same_as_name (it is the profile's own name; nothing stored, 200). A profile linked into another one answers 409: add the spelling to the profile it was linked into.",
+      "operationId": "add_name_alias",
+      "http": {
+        "method": "POST",
+        "path": "/candidates/{candidate_id}/name-aliases"
+      },
+      "capability": "cast.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "candidate_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          },
+          "body": {
+            "$ref": "#/$defs/NameAliasCreate"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "idempotency_key",
+          "body"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "NameAliasCreate": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "alias",
+              "source"
+            ],
+            "description": "c19: add another spelling of a person's name (as a client deck, a colleague or an import writes it), so both searches find the person by it (match.reason \"alias\"). It never links profiles as duplicates and never changes the profile's name. Spaces are collapsed; case, accents and Arabic letter forms do not make a new spelling. outcome: added (stored, 201), already_listed (the profile already had it, 200) or same_as_name (it is the profile's own name; nothing stored, 200). A profile linked into another one answers 409: add the spelling to the profile it was linked into.",
+            "properties": {
+              "alias": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "One to eight words with at least one letter."
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "deck",
+                  "staff",
+                  "import"
+                ],
+                "description": "deck = a client deck or brief; staff = a colleague knows it; import = a spreadsheet or import."
+              },
+              "note": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional: where it was seen."
+              }
+            }
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/NameAliasResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "$defs": {
+          "NameAliasResult": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "candidate_id",
+              "outcome",
+              "alias",
+              "aliases"
+            ],
+            "properties": {
+              "candidate_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "added",
+                  "already_listed",
+                  "same_as_name"
+                ]
+              },
+              "alias": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/NameAlias"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The stored spelling when outcome is added."
+              },
+              "aliases": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NameAlias"
+                },
+                "description": "Every spelling of this profile, oldest first."
+              }
+            }
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "NameAlias": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "alias",
+              "source",
+              "note",
+              "created_at"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "alias": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "deck",
+                  "staff",
+                  "import"
+                ],
+                "description": "deck = a client deck or brief; staff = a colleague knows it; import = a spreadsheet or import."
+              },
+              "note": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "created_at": {
+                "$ref": "#/$defs/DateTime"
+              }
+            }
+          },
+          "DateTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "NullableText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
         "idempotentHint": true,
         "openWorldHint": false
       }
@@ -48515,7 +48761,7 @@
       "name": "find_people",
       "title": "Find people for a role",
       "toolset": "journey",
-      "description": "Search the cast library for a presentation: for one role (role_id; by default only people who fit the role's filters, with what is missing or unknown) or several roles at once (role_ids, up to 6). Filter by age_or_range, exact_age_only, gender, language, skill, city and review_status; page with cursor (next_cursor). hidden_count says how many matched but not the role's filters. Each person shows how reliable their age is (\"34 (exact)\", \"25–34 (range)\"), possible_minor when they may be under 18, and in_project (with workspace_candidate_id) when they are already in this presentation. Then compare faces with contact_sheet or open one with view_person. Name searches (q) answer one row per person: probable duplicate profiles fold into other_profiles, and each row has match {tier, score, reason, duplicate_group, confidence}. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name. names (1-100, instead of q): a list of names, each a string or {name, gender?, age?, casting_id?} (ref echoes back; role_id per name with workspace_id). One call answers one block per name, in the order given: {ref, name, confidence, options (the best people, as the single search ranks them, each with match and other_profiles), excluded (people a hint ruled out, each with excluded_by), hints_ignored}. Hints only rule people out (wrong gender, an age that does not overlap, a different casting ID, failing the role filters); a hint the library cannot read is ignored. confidence: matched = cast the first option; check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty. More than 100 names: split the list.",
+      "description": "Search the cast library for a presentation: for one role (role_id; by default only people who fit the role's filters, with what is missing or unknown) or several roles at once (role_ids, up to 6). Filter by age_or_range, exact_age_only, gender, language, skill, city and review_status; page with cursor (next_cursor). hidden_count says how many matched but not the role's filters. Each person shows how reliable their age is (\"34 (exact)\", \"25–34 (range)\"), possible_minor when they may be under 18, and in_project (with workspace_candidate_id) when they are already in this presentation. Then compare faces with contact_sheet or open one with view_person. Name searches (q) answer one row per person: probable duplicate profiles fold into other_profiles, and each row has match {tier, score, reason, duplicate_group, confidence}. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name. names (1-100, instead of q): a list of names, each a string or {name, gender?, age?, casting_id?} (ref echoes back; role_id per name with workspace_id). One call answers one block per name, in the order given: {ref, name, confidence, options (the best people, as the single search ranks them, each with match and other_profiles), excluded (people a hint ruled out, each with excluded_by), hints_ignored}. Hints only rule people out (wrong gender, an age that does not overlap, a different casting ID, failing the role filters); a hint the library cannot read is ignored. confidence: matched = cast the first option; check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty. More than 100 names: split the list. detail: \"brief\" answers only what is needed to pick a person (candidate_id, name, match {confidence, reason}, gender, age, city, tapes, reviewed, has_picture, other_profiles) and short next_actions; use it for long lists and list-of-names checks, then view_person for the one you need. \"full\" (default) answers every field as before.",
       "operationId": "find_people",
       "http": {
         "method": "GET",
@@ -48615,6 +48861,15 @@
             "minimum": 1,
             "maximum": 3,
             "description": "With names: people per name (default 3)."
+          },
+          "detail": {
+            "type": "string",
+            "enum": [
+              "brief",
+              "full"
+            ],
+            "default": "full",
+            "description": "detail: \"brief\" answers only what is needed to pick a person (candidate_id, name, match {confidence, reason}, gender, age, city, tapes, reviewed, has_picture, other_profiles) and short next_actions; use it for long lists and list-of-names checks, then view_person for the one you need. \"full\" (default) answers every field as before."
           }
         },
         "required": [
@@ -48733,14 +48988,22 @@
                 "type": "array",
                 "items": {
                   "type": "object"
-                }
+                },
+                "description": "The people found. c19: with detail \"brief\", FindPeopleBriefPerson rows."
               },
               "names": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/$defs/CandidateBatchResult"
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/CandidateBatchResult"
+                    },
+                    {
+                      "$ref": "#/$defs/FindPeopleBriefName"
+                    }
+                  ]
                 },
-                "description": "c17, with names: one block per name, in the order given (people is then empty)."
+                "description": "c17, with names: one block per name, in the order given (people is then empty). c19: with detail \"brief\", FindPeopleBriefName blocks."
               }
             },
             "required": [
@@ -49025,6 +49288,21 @@
                   ]
                 },
                 "description": "Only on excluded people: which hints ruled them out."
+              },
+              "city": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "c19 (m 20261216190000): the city on the profile."
+              },
+              "reviewed": {
+                "type": "boolean",
+                "description": "c19 (m 20261216190000): facts confirmed by staff (not casting approval)."
               }
             }
           },
@@ -49084,6 +49362,177 @@
               "duplicate_group",
               "confidence"
             ]
+          },
+          "FindPeopleBriefName": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "c19: the brief answer for one name (excluded and hints_ignored only when not empty).",
+            "required": [
+              "ref",
+              "name",
+              "confidence",
+              "options"
+            ],
+            "properties": {
+              "ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "confidence": {
+                "type": "string",
+                "enum": [
+                  "matched",
+                  "check",
+                  "not_found"
+                ]
+              },
+              "options": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                  "$ref": "#/$defs/FindPeopleBriefPerson"
+                }
+              },
+              "excluded": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                  "$ref": "#/$defs/FindPeopleBriefPerson"
+                }
+              },
+              "hints_ignored": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "gender",
+                    "age"
+                  ]
+                }
+              }
+            }
+          },
+          "FindPeopleBriefPerson": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "c19: one person in a brief find_people answer. Values the profile does not have say \"Not provided\".",
+            "required": [
+              "candidate_id",
+              "name",
+              "gender",
+              "age",
+              "city",
+              "tapes",
+              "has_picture"
+            ],
+            "properties": {
+              "candidate_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              },
+              "match": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "confidence",
+                  "reason"
+                ],
+                "description": "Name searches only. matched = safe to cast; check = show a person first; not_found = leave the slot empty.",
+                "properties": {
+                  "confidence": {
+                    "type": "string",
+                    "enum": [
+                      "matched",
+                      "check",
+                      "not_found"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "exact",
+                      "alias",
+                      "spelling",
+                      "arabic",
+                      "sounds_like",
+                      "casting_id",
+                      "text"
+                    ]
+                  }
+                }
+              },
+              "gender": {
+                "type": "string"
+              },
+              "age": {
+                "type": "string",
+                "description": "The age or age band as the profile states it."
+              },
+              "city": {
+                "type": "string"
+              },
+              "tapes": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Number of tapes (videos)."
+              },
+              "reviewed": {
+                "type": "boolean",
+                "description": "Facts confirmed by staff (not casting approval)."
+              },
+              "has_picture": {
+                "type": "boolean"
+              },
+              "other_profiles": {
+                "type": "array",
+                "maxItems": 50,
+                "description": "Probable duplicate profiles of this person.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "candidate_id",
+                    "name"
+                  ],
+                  "properties": {
+                    "candidate_id": {
+                      "$ref": "#/$defs/Id"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "excluded_by": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "gender",
+                    "age",
+                    "casting_id",
+                    "role"
+                  ]
+                },
+                "description": "Only on excluded people: which hints ruled them out."
+              }
+            }
           }
         }
       },

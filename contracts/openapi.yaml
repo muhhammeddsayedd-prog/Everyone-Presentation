@@ -11183,9 +11183,9 @@ paths:
           type: string
           format: uuid
           pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
-      description: 'Per active role, in casting order, its slot and people counts from one grouped read: headcount, open questions from the brief, active,
-        open and hidden slots, people per lane (pool = every active assignment, picked = the Shortlist, final = Final) and Final Mains. Same access
-        as get_workspace_summary (workspaces.read and current project access). No mutation or provider call. c19 (m82).'
+      description: 'Per active role, in casting order, its slot and people counts from one grouped read: headcount, open questions from the brief,
+        active, open and hidden slots, people per lane (pool = every active assignment, picked = the Shortlist, final = Final) and Final Mains.
+        Same access as get_workspace_summary (workspaces.read and current project access). No mutation or provider call. c19 (m82).'
   /workspaces/{workspace_id}/slide-roster:
     get:
       operationId: get_workspace_slide_roster
@@ -11273,10 +11273,10 @@ paths:
           type: string
           format: uuid
           pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
-      description: 'Every slide with the people on it, from one read: each active slide (slot) in casting order with its role, label and hidden flag,
-        and its people in slide order: assignment_id, candidate_id, workspace_candidate_id, name (cast.read only; names_readable says which), lane,
-        position (Final only), picture_chosen, picture_state, portrait_source and framed. Same access as get_workspace_summary. No mutation or provider
-        call. c19 (m82).'
+      description: 'Every slide with the people on it, from one read: each active slide (slot) in casting order with its role, label and hidden
+        flag, and its people in slide order: assignment_id, candidate_id, workspace_candidate_id, name (cast.read only; names_readable says which),
+        lane, position (Final only), picture_chosen, picture_state, portrait_source and framed. Same access as get_workspace_summary. No mutation
+        or provider call. c19 (m82).'
   /versions/{version_id}/feedback/summary:
     get:
       operationId: get_feedback_summary
@@ -18166,9 +18166,9 @@ paths:
           - test
           description: A Studio project label. test marks a trial or rehearsal project.
         description: Only projects with this label (test).
-      description: 'Find projects by name or client. Archived projects (archived on the Projects page or with archive_project) are left out unless archived:
-        true; label: test lists only projects labelled test. Use first when the person names a project; then call project_status with its project_id.
-        Each project says whether it is archived and its labels. Each project has studio_url, its link in the Studio.'
+      description: 'Find projects by name or client. Archived projects (archived on the Projects page or with archive_project) are left out unless
+        archived: true; label: test lists only projects labelled test. Use first when the person names a project; then call project_status with
+        its project_id. Each project says whether it is archived and its labels. Each project has studio_url, its link in the Studio.'
   /projects/{project_id}/status:
     get:
       operationId: project_status
@@ -18275,16 +18275,16 @@ paths:
           - counts
           - slides
           - full
-        description: 'counts: roles with slot and people counts per lane (a few reads at any size); slides: every slide in order with its people (candidate_id,
-          name, lane, position, picture state) from one read, for a final check; full: everything (slot ids per role, client links and feedback, failed
-          jobs). Default: full up to 60 people in the project, counts above.'
-      description: 'Where a project stands in one read: roles with their slots (slot_id, label, open, Mains) and open questions from the brief, people
-        per lane (Selection ⊇ Shortlist ⊇ Final; counts keyed pool, picked, final), live client links with feedback counts, and running jobs, plus suggested
-        next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable false means
-        you may not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled, waiting for
-        input) and failed jobs of the last 24 hours are grouped by kind and reason. view: counts (default above 60 people) answers roles with slot and
-        people counts; view: slides lists every slide with its people in order (name, lane, picture) in one read; view: full is the complete answer.
-        Every view has studio_url, the project''s link in the Studio.'
+        description: 'counts: roles with slot and people counts per lane (a few reads at any size); slides: every slide in order with its people
+          (candidate_id, name, lane, position, picture state) from one read, for a final check; full: everything (slot ids per role, client links
+          and feedback, failed jobs). Default: full up to 60 people in the project, counts above.'
+      description: 'Where a project stands in one read: roles with their slots (slot_id, label, open, Mains) and open questions from the brief,
+        people per lane (Selection ⊇ Shortlist ⊇ Final; counts keyed pool, picked, final), live client links with feedback counts, and running
+        jobs, plus suggested next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable
+        false means you may not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled,
+        waiting for input) and failed jobs of the last 24 hours are grouped by kind and reason. view: counts (default above 60 people) answers
+        roles with slot and people counts; view: slides lists every slide with its people in order (name, lane, picture) in one read; view: full
+        is the complete answer. Every view has studio_url, the project''s link in the Studio.'
   /workspaces/{workspace_id}/people:
     get:
       operationId: find_people
@@ -18488,9 +18488,24 @@ paths:
           type: integer
           minimum: 1
           maximum: 3
+      - name: detail
+        in: query
+        required: false
+        description: 'c19: detail: "brief" answers only what is needed to pick a person (candidate_id, name, match {confidence, reason}, gender,
+          age, city, tapes, reviewed, has_picture, other_profiles) and short next_actions; use it for long lists and list-of-names checks, then
+          view_person for the one you need. "full" (default) answers every field as before.'
+        schema:
+          type: string
+          enum:
+          - brief
+          - full
+          default: full
       description: 'Search the cast library for a presentation, optionally for one role: by default only people who fit the role''s filters, with
         what is missing or unknown. Each person shows how reliable their age is ("34 (exact)", "25–34 (range)") and is flagged possible_minor
-        when they may be under 18. Filter with age_or_range and exact_age_only. Then compare faces with contact_sheet or open one with view_person.'
+        when they may be under 18. Filter with age_or_range and exact_age_only. Then compare faces with contact_sheet or open one with view_person.
+        c19: detail: "brief" answers only what is needed to pick a person (candidate_id, name, match {confidence, reason}, gender, age, city,
+        tapes, reviewed, has_picture, other_profiles) and short next_actions; use it for long lists and list-of-names checks, then view_person
+        for the one you need. "full" (default) answers every field as before.'
     post:
       operationId: add_person
       summary: Add a person
@@ -19001,8 +19016,8 @@ paths:
           maximum: 120
           default: 90
       description: 'The way to follow long-running work (reading a brief, processing a tape, extracting frames, rendering): waits up to wait_seconds,
-        then says what happened and what to do next. Call again while it is still running. A finished brief reading also answers studio_url, the presentation''s
-        link in the Studio.'
+        then says what happened and what to do next. Call again while it is still running. A finished brief reading also answers studio_url, the
+        presentation''s link in the Studio.'
   /presentations:
     post:
       operationId: start_presentation
@@ -19090,10 +19105,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/StartPresentationInput'
-      description: 'Start a presentation: creates the project (or continues project_id) and its workspace, and with brief_text reads the brief into
-        roles. Paste the brief''s text (read the attached file first). Then wait_for_job, then project_status. For a project that already has roles,
-        change them with adjust_roles; send brief_text again only for a new breakdown. Answers studio_url, the new presentation''s link in the Studio:
-        give it to the person.'
+      description: 'Start a presentation: creates the project (or continues project_id) and its workspace, and with brief_text reads the brief
+        into roles. Paste the brief''s text (read the attached file first). Then wait_for_job, then project_status. For a project that already
+        has roles, change them with adjust_roles; send brief_text again only for a new breakdown. Answers studio_url, the new presentation''s
+        link in the Studio: give it to the person.'
   /workspaces/{workspace_id}/role-changes:
     post:
       operationId: adjust_roles
@@ -22390,6 +22405,116 @@ paths:
           type: string
           format: date-time
           description: 'Window end (ISO date-time). Default: now. At most 31 days after from.'
+  /candidates/{candidate_id}/name-aliases:
+    post:
+      operationId: add_name_alias
+      summary: Add another spelling of a person's name
+      description: 'c19: add another spelling of a person''s name (as a client deck, a colleague or an import writes it), so both searches find
+        the person by it (match.reason "alias"). It never links profiles as duplicates and never changes the profile''s name. Spaces are collapsed;
+        case, accents and Arabic letter forms do not make a new spelling. outcome: added (stored, 201), already_listed (the profile already had
+        it, 200) or same_as_name (it is the profile''s own name; nothing stored, 200). A profile linked into another one answers 409: add the
+        spelling to the profile it was linked into.'
+      tags:
+      - candidates
+      x-capability: cast.write
+      x-mcp-exposed: true
+      x-shared-service-operation: add_name_alias
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: candidate_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NameAliasCreate'
+      responses:
+        '200':
+          description: Already listed, or the profile's own name (nothing stored)
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - request_id
+                - data
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NameAliasResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+        '201':
+          description: Stored
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - request_id
+                - data
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NameAliasResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Idempotency mismatch, or the profile was linked into another profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     InternalBearer:
@@ -27188,8 +27313,8 @@ components:
                 maximum: 1000
           - type: 'null'
         job:
-          description: For a picture still waiting for detection, the queued or running job detecting its face (wait on it with
-            get_job); null when the face is known or nothing is detecting it. Absent from servers before m85.
+          description: For a picture still waiting for detection, the queued or running job detecting its face (wait on it with get_job); null
+            when the face is known or nothing is detecting it. Absent from servers before m85.
           anyOf:
           - type: object
             additionalProperties: false
@@ -33028,8 +33153,8 @@ components:
           type: array
           items:
             type: object
-          description: 'full: roles with slots (slot_id, label, people, open, Mains, cast); counts: roles with slots, open_slots, hidden_slots, people
-            per lane and mains; slides: roles with their slot_ids.'
+          description: 'full: roles with slots (slot_id, label, people, open, Mains, cast); counts: roles with slots, open_slots, hidden_slots,
+            people per lane and mains; slides: roles with their slot_ids.'
         counts:
           anyOf:
           - type: object
@@ -33044,12 +33169,13 @@ components:
             type: object
         jobs:
           type: object
-          description: 'Work in progress by state: queued, retrying (queued again after an error; note says "retrying after <reason>"), running, stalled
-            (running with no word from the worker for 5 minutes) and waiting_for_input. Each job has job_id, kind, state, stage, progress, note.'
+          description: 'Work in progress by state: queued, retrying (queued again after an error; note says "retrying after <reason>"), running,
+            stalled (running with no word from the worker for 5 minutes) and waiting_for_input. Each job has job_id, kind, state, stage, progress,
+            note.'
         failed_last_24h:
           type: object
-          description: 'Jobs that failed in the last 24 hours: total, by_kind (count and reasons with counts) and latest (up to 5, with reason, message
-            and can_retry). complete is false when more than 500 failed jobs exist.'
+          description: 'Jobs that failed in the last 24 hours: total, by_kind (count and reasons with counts) and latest (up to 5, with reason,
+            message and can_retry). complete is false when more than 500 failed jobs exist.'
         recent_exports:
           type: array
           items:
@@ -33067,8 +33193,8 @@ components:
           - type: string
             format: uri
           - type: 'null'
-          description: 'c19: the project''s absolute link in the Studio (the presentation, in the lane it was last left on, when there is one). Give
-            it to the person when they should look or act there. Null when the server does not know its own address.'
+          description: 'c19: the project''s absolute link in the Studio (the presentation, in the lane it was last left on, when there is one).
+            Give it to the person when they should look or act there. Null when the server does not know its own address.'
         slides:
           type: array
           items:
@@ -33098,11 +33224,15 @@ components:
           type: array
           items:
             type: object
+          description: 'The people found. c19: with detail "brief", FindPeopleBriefPerson rows.'
         names:
           type: array
           items:
-            $ref: '#/components/schemas/CandidateBatchResult'
-          description: 'c17, with names: one block per name, in the order given (people is then empty).'
+            anyOf:
+            - $ref: '#/components/schemas/CandidateBatchResult'
+            - $ref: '#/components/schemas/FindPeopleBriefName'
+          description: 'c17, with names: one block per name, in the order given (people is then empty). c19: with detail "brief", FindPeopleBriefName
+            blocks.'
       required:
       - summary
       - next_actions
@@ -33284,8 +33414,8 @@ components:
           - type: string
             format: uri
           - type: 'null'
-          description: 'c19: the project''s absolute link in the Studio (the presentation, in the lane it was last left on, when there is one). Give
-            it to the person when they should look or act there. Null when the server does not know its own address.'
+          description: 'c19: the project''s absolute link in the Studio (the presentation, in the lane it was last left on, when there is one).
+            Give it to the person when they should look or act there. Null when the server does not know its own address.'
       required:
       - summary
       - next_actions
@@ -33575,11 +33705,13 @@ components:
           description: 'The person''s library picture: their cover photo, else their first photo, else the first frame of a tape. No ids needed.'
         crop:
           description: 'How the picture is framed in its portrait frame. ''auto'' (default): framed automatically from the detected face (head
-            and shoulders). ''head_to_chest'': computed now from this picture''s detected face, showing head to chest (if the face is not detected yet, the result names the face-detection job_id to wait on; after 60 s without a face the picture is framed with a default crop that a later head_to_chest refines). Or a manual crop {focal_x, focal_y, zoom}: zoom 1 = the whole picture fits the frame
-            (as much as the frame''s shape allows), 2 = twice as close, up to 4; focal_x/focal_y (0-1) choose which part is shown, like CSS object-position:
-            0 = left/top edge, 0.5 = centre, 1 = right/bottom edge. Example: {focal_x: 0.5, focal_y: 0.25, zoom: 1.8} is a closer crop centred
-            left-right and high on the picture. The same crop is drawn by the slide editor, the PDF and PowerPoint. Send crop without a picture
-            to reframe the picture already chosen.'
+            and shoulders). ''head_to_chest'': computed now from this picture''s detected face, showing head to chest (if the face is not detected
+            yet, the result names the face-detection job_id to wait on; after 60 s without a face the picture is framed with a default crop that
+            a later head_to_chest refines). Or a manual crop {focal_x, focal_y, zoom}: zoom 1 = the whole picture fits the frame (as much as the
+            frame''s shape allows), 2 = twice as close, up to 4; focal_x/focal_y (0-1) choose which part is shown, like CSS object-position: 0
+            = left/top edge, 0.5 = centre, 1 = right/bottom edge. Example: {focal_x: 0.5, focal_y: 0.25, zoom: 1.8} is a closer crop centred left-right
+            and high on the picture. The same crop is drawn by the slide editor, the PDF and PowerPoint. Send crop without a picture to reframe
+            the picture already chosen.'
           anyOf:
           - type: string
             enum:
@@ -33635,9 +33767,11 @@ components:
                   needed.'
               crop:
                 description: 'How the picture is framed in its portrait frame. ''auto'' (default): framed automatically from the detected face
-                  (head and shoulders). ''head_to_chest'': computed now from this picture''s detected face, showing head to chest (if the face is not detected yet, the result names the face-detection job_id to wait on; after 60 s without a face the picture is framed with a default crop that a later head_to_chest refines). Or a manual crop {focal_x, focal_y, zoom}: zoom 1 = the whole
-                  picture fits the frame (as much as the frame''s shape allows), 2 = twice as close, up to 4; focal_x/focal_y (0-1) choose which
-                  part is shown, like CSS object-position: 0 = left/top edge, 0.5 = centre, 1 = right/bottom edge. Example: {focal_x: 0.5, focal_y:
+                  (head and shoulders). ''head_to_chest'': computed now from this picture''s detected face, showing head to chest (if the face
+                  is not detected yet, the result names the face-detection job_id to wait on; after 60 s without a face the picture is framed
+                  with a default crop that a later head_to_chest refines). Or a manual crop {focal_x, focal_y, zoom}: zoom 1 = the whole picture
+                  fits the frame (as much as the frame''s shape allows), 2 = twice as close, up to 4; focal_x/focal_y (0-1) choose which part
+                  is shown, like CSS object-position: 0 = left/top edge, 0.5 = centre, 1 = right/bottom edge. Example: {focal_x: 0.5, focal_y:
                   0.25, zoom: 1.8} is a closer crop centred left-right and high on the picture. The same crop is drawn by the slide editor, the
                   PDF and PowerPoint. Send crop without a picture to reframe the picture already chosen.'
                 anyOf:
@@ -35131,6 +35265,14 @@ components:
             - casting_id
             - role
           description: 'Only on excluded people: which hints ruled them out.'
+        city:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 'c19 (m 20261216190000): the city on the profile.'
+        reviewed:
+          type: boolean
+          description: 'c19 (m 20261216190000): facts confirmed by staff (not casting approval).'
     CandidateBatchResult:
       type: object
       additionalProperties: false
@@ -35506,4 +35648,209 @@ components:
       - by_agent_tool
       description: Timing of the MCP calls on this workspace in the window (newest 30 days are kept). Calls of a session that worked on this workspace
         and named no project are counted too. No arguments, names or people are recorded.
+    FindPeopleBriefPerson:
+      type: object
+      additionalProperties: false
+      description: 'c19: one person in a brief find_people answer. Values the profile does not have say "Not provided".'
+      required:
+      - candidate_id
+      - name
+      - gender
+      - age
+      - city
+      - tapes
+      - has_picture
+      properties:
+        candidate_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        match:
+          type: object
+          additionalProperties: false
+          required:
+          - confidence
+          - reason
+          description: Name searches only. matched = safe to cast; check = show a person first; not_found = leave the slot empty.
+          properties:
+            confidence:
+              type: string
+              enum:
+              - matched
+              - check
+              - not_found
+            reason:
+              type: string
+              enum:
+              - exact
+              - alias
+              - spelling
+              - arabic
+              - sounds_like
+              - casting_id
+              - text
+        gender:
+          type: string
+        age:
+          type: string
+          description: The age or age band as the profile states it.
+        city:
+          type: string
+        tapes:
+          type: integer
+          minimum: 0
+          description: Number of tapes (videos).
+        reviewed:
+          type: boolean
+          description: Facts confirmed by staff (not casting approval).
+        has_picture:
+          type: boolean
+        other_profiles:
+          type: array
+          maxItems: 50
+          description: Probable duplicate profiles of this person.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - candidate_id
+            - name
+            properties:
+              candidate_id:
+                $ref: '#/components/schemas/Id'
+              name:
+                type: string
+        excluded_by:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum:
+            - gender
+            - age
+            - casting_id
+            - role
+          description: 'Only on excluded people: which hints ruled them out.'
+    FindPeopleBriefName:
+      type: object
+      additionalProperties: false
+      description: 'c19: the brief answer for one name (excluded and hints_ignored only when not empty).'
+      required:
+      - ref
+      - name
+      - confidence
+      - options
+      properties:
+        ref:
+          anyOf:
+          - type: string
+          - type: number
+          - type: 'null'
+        name:
+          type: string
+        confidence:
+          type: string
+          enum:
+          - matched
+          - check
+          - not_found
+        options:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/FindPeopleBriefPerson'
+        excluded:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/FindPeopleBriefPerson'
+        hints_ignored:
+          type: array
+          items:
+            type: string
+            enum:
+            - gender
+            - age
+    NameAliasCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - alias
+      - source
+      description: 'c19: add another spelling of a person''s name (as a client deck, a colleague or an import writes it), so both searches find
+        the person by it (match.reason "alias"). It never links profiles as duplicates and never changes the profile''s name. Spaces are collapsed;
+        case, accents and Arabic letter forms do not make a new spelling. outcome: added (stored, 201), already_listed (the profile already had
+        it, 200) or same_as_name (it is the profile''s own name; nothing stored, 200). A profile linked into another one answers 409: add the
+        spelling to the profile it was linked into.'
+      properties:
+        alias:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: One to eight words with at least one letter.
+        source:
+          type: string
+          enum:
+          - deck
+          - staff
+          - import
+          description: deck = a client deck or brief; staff = a colleague knows it; import = a spreadsheet or import.
+        note:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          description: 'Optional: where it was seen.'
+    NameAlias:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - alias
+      - source
+      - note
+      - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        alias:
+          type: string
+        source:
+          type: string
+          enum:
+          - deck
+          - staff
+          - import
+          description: deck = a client deck or brief; staff = a colleague knows it; import = a spreadsheet or import.
+        note:
+          $ref: '#/components/schemas/NullableText'
+        created_at:
+          $ref: '#/components/schemas/DateTime'
+    NameAliasResult:
+      type: object
+      additionalProperties: false
+      required:
+      - candidate_id
+      - outcome
+      - alias
+      - aliases
+      properties:
+        candidate_id:
+          $ref: '#/components/schemas/Id'
+        outcome:
+          type: string
+          enum:
+          - added
+          - already_listed
+          - same_as_name
+        alias:
+          anyOf:
+          - $ref: '#/components/schemas/NameAlias'
+          - type: 'null'
+          description: The stored spelling when outcome is added.
+        aliases:
+          type: array
+          items:
+            $ref: '#/components/schemas/NameAlias'
+          description: Every spelling of this profile, oldest first.
 x-contract-status: implementation specification; verify with generated routes and contract tests

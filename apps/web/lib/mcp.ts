@@ -28,7 +28,7 @@ import { META_TOOL_NAMES, META_TOOLS, operationScore } from './mcp-meta';
 import { packagePresentation } from './package-http';
 import { fetchRemoteFile } from './remote-fetch';
 import { transferTus } from './resumable-transfer';
-import { readCentralConfig } from '@eps/central';
+import { readCentralConfig, retryAfterSeconds } from '@eps/central';
 import type { UploadSession } from '@eps/domain';
 import { readRuntimeConfig } from './config';
 import type { JourneyContext, OperationResult, UploadTarget } from './journey/context';
@@ -68,7 +68,9 @@ const IMPLEMENTED = new Set(['get_capabilities','list_projects','list_clients','
   'list_candidate_observations','review_candidate_observation','start_enrichment_batch','get_enrichment_batch','get_candidate_facets',
   'get_candidate_profile','update_candidate_profile','list_candidate_profile_fields',
   'list_workspace_candidates','add_workspace_candidate','update_workspace_candidate','remove_workspace_candidate',
-  'list_workspace_uploads','suggest_media_repairs','apply_media_repairs','get_candidate_role_fits','get_cast_filter_options']);
+  'list_workspace_uploads','suggest_media_repairs','apply_media_repairs','get_candidate_role_fits','get_cast_filter_options',
+  // c19 (S7): another spelling of a person's name.
+  'add_name_alias']);
 const CASTING_TOOLS = new Set(['list_assignments','create_assignment','update_assignment','set_slot_main','undo_slot_main','remove_assignment',
   // Bulk casting (cycle 14, m66).
   'cast_slot_bulk','set_assignment_notes_bulk',
@@ -413,7 +415,12 @@ export function journeyContext(actor: Actor, services: McpServices, clientType: 
           const message = (error.message ?? 'Input is invalid.').replace(/^Tool input does not match the [a-z_]+ schema/u, 'Input is invalid');
           throw new DomainError('VALIDATION_FAILED', `${toolName}: ${message}`, response.status, { ...(error.details ?? {}), operation: name }, false);
         }
-        if (databaseCode(body) === '57014') throw new DomainError('DEPENDENCY_UNAVAILABLE', 'The database was busy and timed out twice. Nothing was applied twice; wait a few seconds and run the same call again (fewer calls in parallel helps).', response.status, { ...(error.details ?? {}), reason_code: 'DATABASE_BUSY', operation: name }, true);
+        // c19 (S2): retryable DATABASE_BUSY with the wait the server chose (2-5 s, jittered).
+        if (databaseCode(body) === '57014') {
+          const wait = typeof error.details?.retry_after_seconds === 'number' ? error.details.retry_after_seconds : retryAfterSeconds();
+          throw new DomainError('DATABASE_BUSY', `The database was busy and timed out twice. Nothing was applied twice; wait ${wait} seconds and run the same call again (fewer calls in parallel helps).`, response.status,
+            { ...(error.details ?? {}), reason_code: 'DATABASE_BUSY', operation: name, retry_after_seconds: wait }, true);
+        }
         throw new DomainError(error.code ?? 'DEPENDENCY_UNAVAILABLE', error.message ?? 'An operation could not be completed.', response.status, error.details ?? {}, error.retryable === true);
       }
       return checkMcpSuccess(name, body, outputCheckMode()).value as unknown as OperationResult<T>;

@@ -8,9 +8,14 @@ export function json(data: unknown, requestId: string = randomUUID(), status = 2
   return Response.json({ request_id: requestId, data }, { status, headers: NO_STORE });
 }
 export function failure(error: unknown, requestId: string = randomUUID()) {
-  if (error instanceof DomainError) return Response.json({ request_id: requestId, error: {
-    code: error.code, message: error.message, details: error.details ?? {}, retryable: error.retryable ?? false
-  } }, { status: error.status, headers: NO_STORE });
+  if (error instanceof DomainError) {
+    // c19 (S2): a wait the server chose (RATE_LIMITED, DATABASE_BUSY) is also sent as Retry-After.
+    const wait = (error.details as Record<string, unknown> | undefined)?.retry_after_seconds;
+    const retryAfter: Record<string, string> = typeof wait === 'number' && Number.isSafeInteger(wait) && wait >= 0 && wait <= 3600 ? { 'Retry-After': String(wait) } : {};
+    return Response.json({ request_id: requestId, error: {
+      code: error.code, message: error.message, details: error.details ?? {}, retryable: error.retryable ?? false
+    } }, { status: error.status, headers: { ...NO_STORE, ...retryAfter } });
+  }
   // Internal exceptions can contain paths or credentials; never serialize them.
   return Response.json({ request_id: requestId, error: { code: 'DEPENDENCY_UNAVAILABLE',
     message: 'Presentation Studio is temporarily unavailable. Try again or contact your workspace administrator.', details: {}, retryable: false
