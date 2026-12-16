@@ -410,3 +410,95 @@ export function hammingDistance(a: string, b: string): number {
 
 /** Two photos are the same picture (re-saved, resized, recompressed) at this distance or less. */
 export const PHOTO_SAME_DISTANCE = 6;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Verdicts: who each group is, and which of its files are new
+// ---------------------------------------------------------------------------------------------------------------
+
+/** What the library holds for one fingerprint: the active profiles (merged profiles resolved to the kept one) that hold it. */
+export interface FileLookupHit { path: string; how: 'sha256' | 'fingerprint' | 'perceptual'; candidate_ids: string[] }
+/** A stored tape of a candidate, for the "same tape re-saved" test. */
+export interface StoredTape { candidate_id: string; duration_ms: number | null; size_bytes: number }
+/** The name search answer for one name source of a group (c17 batch search, m79). */
+export interface SourceLookup { source: NameSource; confidence: 'matched' | 'check' | 'not_found'; options: { candidate_id: string; name: string | null; name_ar: string | null }[] }
+export interface FileProbe { path: string; duration_ms?: number | null }
+
+export type GroupVerdict = 'known' | 'new' | 'check';
+export type FileVerdict = 'already_there' | 'new_tape' | 'new_photo' | 'repeat_in_batch';
+export type CheckReason = 'several_names' | 'sources_disagree' | 'name_uncertain' | 'namesakes' | 'files_on_several_profiles' | 'files_and_name_disagree'
+  | 'no_name' | 'one_word_name';
+export interface GroupDecision {
+  ref: string;
+  verdict: GroupVerdict;
+  /** The library profile for a known person. */
+  candidate_id: string | null;
+  /** How a known person was recognised, best first. */
+  matched_by: ('file' | 'name')[];
+  /** For check: the profiles worth comparing, best first (at most 4). */
+  alternatives: string[];
+  reasons: CheckReason[];
+  files: { path: string; kind: IntakeFileKind; verdict: FileVerdict }[];
+}
+
+/** A re-saved tape: same length within half a second and size within 2 %. */
+export function sameTape(a: { duration_ms: number | null | undefined; size_bytes: number }, b: { duration_ms: number | null | undefined; size_bytes: number }): boolean {
+  if (a.duration_ms == null || b.duration_ms == null) return false;
+  return Math.abs(a.duration_ms - b.duration_ms) <= 500 && Math.abs(a.size_bytes - b.size_bytes) <= 0.02 * Math.max(a.size_bytes, b.size_bytes);
+}
+
+/**
+ * Decide one group. Rules (owner 2026-12-16: a wrong "known" or a wrong "already there" is the costly mistake, so any
+ * doubt goes to check):
+ *  - A file the library already holds on exactly one active profile identifies the person.
+ *  - A name source the c17 search calls "matched" (its 0-wrong confident rule) identifies the person; "check" offers alternatives.
+ *  - File and name evidence must agree; sources that disagree, several names, a file on several profiles, or a one-word
+ *    name with only a name match all go to check. No evidence at all with a usable name = a new person.
+ */
+export function decideGroup(group: MergedGroup, sources: readonly SourceLookup[], hits: readonly FileLookupHit[], tapes: readonly StoredTape[],
+  probes: readonly FileProbe[] = []): GroupDecision {
+  const reasons = new Set<CheckReason>();
+  const hitsByPath = new Map<string, FileLookupHit[]>();
+  for (const hit of hits) if (hit.candidate_ids.length) hitsByPath.set(hit.path, [...(hitsByPath.get(hit.path) ?? []), hit]);
+  const fileCandidates = new Set<string>();
+  for (const file of group.files) for (const hit of hitsByPath.get(file.path) ?? []) {
+    if (hit.candidate_ids.length > 1) reasons.add('files_on_several_profiles');
+    else fileCandidates.add(hit.candidate_ids[0]!);
+  }
+  if (fileCandidates.size > 1) reasons.add('files_on_several_profiles');
+
+  const matched = sources.filter(s => s.confidence === 'matched' && s.options[0]).map(s => s.options[0]!.candidate_id);
+  const nameCandidates = new Set(matched);
+  if (nameCandidates.size > 1) reasons.add('sources_disagree');
+  const unsure = sources.filter(s => s.confidence === 'check' && s.options.length);
+  const alternatives: string[] = [];
+  const offer = (id: string) => { if (!alternatives.includes(id)) alternatives.push(id); };
+  [...fileCandidates].forEach(offer); matched.forEach(offer); for (const s of unsure) s.options.forEach(o => offer(o.candidate_id));
+
+  if (group.flags.includes('several_names')) reasons.add('several_names');
+  if (group.flags.includes('sources_disagree')) reasons.add('sources_disagree');
+
+  const fileId = fileCandidates.size === 1 ? [...fileCandidates][0]! : null;
+  const nameId = nameCandidates.size === 1 ? [...nameCandidates][0]! : null;
+  if (fileId && nameId && fileId !== nameId) reasons.add('files_and_name_disagree');
+  const id = fileId ?? nameId;
+  if (!id) {
+    if (!group.name) reasons.add('no_name');
+    // Only a "check" answer for some source: a likely person exists, so a person decides.
+    if (unsure.length) reasons.add(unsure.some(s => s.options.length > 1) ? 'namesakes' : 'name_uncertain');
+  } else if (!fileId && group.flags.includes('one_word_name')) reasons.add('one_word_name');
+
+  const verdict: GroupVerdict = reasons.size ? 'check' : id ? 'known' : 'new';
+  const theirTapes = id ? tapes.filter(t => t.candidate_id === id) : [];
+  const duration = new Map(probes.map(p => [p.path, p.duration_ms ?? null]));
+  const files = [
+    ...group.files.map(file => {
+      const onThem = id !== null && (hitsByPath.get(file.path) ?? []).some(hit => hit.candidate_ids.length === 1 && hit.candidate_ids[0] === id);
+      const resaved = id !== null && file.kind === 'tape' && theirTapes.some(t => sameTape(t, { duration_ms: duration.get(file.path), size_bytes: file.size }));
+      const fileVerdict: FileVerdict = onThem || resaved ? 'already_there' : file.kind === 'tape' ? 'new_tape' : 'new_photo';
+      return { path: file.path, kind: file.kind, verdict: fileVerdict };
+    }),
+    ...group.repeatPaths.map(path => ({ path, kind: fileKind(path), verdict: 'repeat_in_batch' as const })),
+  ];
+  return { ref: group.ref, verdict, candidate_id: verdict === 'known' ? id : null, matched_by: verdict === 'known' ? [...(fileId ? ['file' as const] : []), ...(nameId ? ['name' as const] : [])] : [],
+    alternatives: verdict === 'check' ? alternatives.slice(0, 4) : [], reasons: [...reasons], files };
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  dHash, folderLabels, groupIntake, hammingDistance, intakeFile, mergeWithinBatch, namesAgree, parseFileName, parseFolderName, tidyName,
+  decideGroup, dHash, folderLabels, sameTape, groupIntake, hammingDistance, intakeFile, mergeWithinBatch, namesAgree, parseFileName, parseFolderName, tidyName,
   type IntakeFileInput,
 } from '../../packages/domain/src/cast-intake.ts';
 
@@ -126,4 +126,52 @@ test('photo perceptual hash: identical pictures 0 apart, a small change a few bi
   assert.equal(hammingDistance(dHash(ramp), dHash(ramp)), 0);
   assert.ok(hammingDistance(dHash(ramp), dHash(nudged)) <= 2);
   assert.ok(hammingDistance(dHash(ramp), dHash(other)) > 20);
+});
+
+test('verdicts: file or confident name = known; any doubt = check; nothing = new; files sorted into new and already there', () => {
+  const people = mergeWithinBatch(groupIntake(BATCH).groups, []);
+  const get = (ref: string) => people.find(p => p.ref === ref)!;
+  const matched = (group: ReturnType<typeof get>, id: string) => group.sources.map(source => ({ source, confidence: 'matched' as const, options: [{ candidate_id: id, name: null, name_ar: null }] }));
+  const none = (group: ReturnType<typeof get>) => group.sources.map(source => ({ source, confidence: 'not_found' as const, options: [] }));
+
+  // Confident name, one tape the library holds, one re-saved (same length, size within 2 %).
+  const lamia = get('Hero B2/Hero Women/Lamia Farouk');
+  const tape = lamia.files.find(f => f.kind === 'tape')!;
+  const photo = lamia.files.find(f => f.kind === 'photo')!;
+  let d = decideGroup(lamia, matched(lamia, 'c-lamia'), [{ path: photo.path, how: 'perceptual', candidate_ids: ['c-lamia'] }],
+    [{ candidate_id: 'c-lamia', duration_ms: 31_000, size_bytes: tape.size * 1.01 }], [{ path: tape.path, duration_ms: 31_200 }]);
+  assert.equal(d.verdict, 'known'); assert.equal(d.candidate_id, 'c-lamia'); assert.deepEqual(d.matched_by, ['file', 'name']);
+  assert.equal(d.files.find(f => f.path === tape.path)!.verdict, 'already_there');
+  assert.equal(d.files.find(f => f.path === photo.path)!.verdict, 'already_there');
+  assert.ok(d.files.filter(f => f.kind === 'photo' && f.path !== photo.path).every(f => f.verdict === 'new_photo'));
+
+  // A different tape of a known person is added to their profile.
+  d = decideGroup(lamia, matched(lamia, 'c-lamia'), [], [{ candidate_id: 'c-lamia', duration_ms: 90_000, size_bytes: 1 }], [{ path: tape.path, duration_ms: 31_000 }]);
+  assert.equal(d.files.find(f => f.path === tape.path)!.verdict, 'new_tape');
+
+  // No match anywhere: a new person, every file new.
+  d = decideGroup(lamia, none(lamia), [], []);
+  assert.equal(d.verdict, 'new'); assert.equal(d.candidate_id, null);
+
+  // The file says one person, the name another.
+  d = decideGroup(lamia, matched(lamia, 'c-other'), [{ path: tape.path, how: 'sha256', candidate_ids: ['c-lamia'] }], []);
+  assert.equal(d.verdict, 'check'); assert.deepEqual(d.reasons, ['files_and_name_disagree']); assert.deepEqual(d.alternatives, ['c-lamia', 'c-other']);
+
+  // A file several profiles hold (a group tape) never decides.
+  d = decideGroup(lamia, none(lamia), [{ path: tape.path, how: 'sha256', candidate_ids: ['a', 'b'] }], []);
+  assert.equal(d.verdict, 'check'); assert.ok(d.reasons.includes('files_on_several_profiles'));
+
+  // Uncertain name answers: one likely person / several namesakes.
+  const uncertain = (n: number) => lamia.sources.map(source => ({ source, confidence: 'check' as const, options: Array.from({ length: n }, (_, i) => ({ candidate_id: `c${i}`, name: null, name_ar: null })) }));
+  assert.deepEqual(decideGroup(lamia, uncertain(1), [], []).reasons, ['name_uncertain']);
+  assert.deepEqual(decideGroup(lamia, uncertain(3), [], []).reasons, ['namesakes']);
+
+  // Folder flags force a check even with a confident name; a one-word name needs file evidence.
+  assert.equal(decideGroup(get('Hero B2/Hero/Mohamed El Sayad'), matched(get('Hero B2/Hero/Mohamed El Sayad'), 'x'), [], []).verdict, 'check');
+  const dodo = get('Hero B2/Hero Women/Dodo');
+  assert.deepEqual(decideGroup(dodo, matched(dodo, 'x'), [], []).reasons, ['one_word_name']);
+  assert.equal(decideGroup(dodo, matched(dodo, 'x'), [{ path: dodo.files[0]!.path, how: 'perceptual', candidate_ids: ['x'] }], []).verdict, 'known');
+  assert.ok(decideGroup(get('Real/مواليد/شباب/حسام و ياسر.mp4'), [], [], []).reasons.includes('several_names'));
+
+  assert.equal(sameTape({ duration_ms: 1000, size_bytes: 100 }, { duration_ms: null, size_bytes: 100 }), false);
 });
