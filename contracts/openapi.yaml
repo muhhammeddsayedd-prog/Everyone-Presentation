@@ -18293,9 +18293,24 @@ paths:
           type: integer
           minimum: 1
           maximum: 3
+      - name: detail
+        in: query
+        required: false
+        description: 'c19: detail: "brief" answers only what is needed to pick a person (candidate_id, name, match {confidence, reason}, gender,
+          age, city, tapes, reviewed, has_picture, other_profiles) and short next_actions; use it for long lists and list-of-names checks, then
+          view_person for the one you need. "full" (default) answers every field as before.'
+        schema:
+          type: string
+          enum:
+          - brief
+          - full
+          default: full
       description: 'Search the cast library for a presentation, optionally for one role: by default only people who fit the role''s filters, with
         what is missing or unknown. Each person shows how reliable their age is ("34 (exact)", "25–34 (range)") and is flagged possible_minor
-        when they may be under 18. Filter with age_or_range and exact_age_only. Then compare faces with contact_sheet or open one with view_person.'
+        when they may be under 18. Filter with age_or_range and exact_age_only. Then compare faces with contact_sheet or open one with view_person.
+        c19: detail: "brief" answers only what is needed to pick a person (candidate_id, name, match {confidence, reason}, gender, age, city,
+        tapes, reviewed, has_picture, other_profiles) and short next_actions; use it for long lists and list-of-names checks, then view_person
+        for the one you need. "full" (default) answers every field as before.'
     post:
       operationId: add_person
       summary: Add a person
@@ -22089,6 +22104,116 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
           description: Central storage unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /candidates/{candidate_id}/name-aliases:
+    post:
+      operationId: add_name_alias
+      summary: Add another spelling of a person's name
+      description: 'c19: add another spelling of a person''s name (as a client deck, a colleague or an import writes it), so both searches find
+        the person by it (match.reason "alias"). It never links profiles as duplicates and never changes the profile''s name. Spaces are collapsed;
+        case, accents and Arabic letter forms do not make a new spelling. outcome: added (stored, 201), already_listed (the profile already had
+        it, 200) or same_as_name (it is the profile''s own name; nothing stored, 200). A profile linked into another one answers 409: add the
+        spelling to the profile it was linked into.'
+      tags:
+      - candidates
+      x-capability: cast.write
+      x-mcp-exposed: true
+      x-shared-service-operation: add_name_alias
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: candidate_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NameAliasCreate'
+      responses:
+        '200':
+          description: Already listed, or the profile's own name (nothing stored)
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - request_id
+                - data
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NameAliasResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+        '201':
+          description: Stored
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - request_id
+                - data
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NameAliasResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Idempotency mismatch, or the profile was linked into another profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
           content:
             application/json:
               schema:
@@ -32550,11 +32675,15 @@ components:
           type: array
           items:
             type: object
+          description: 'The people found. c19: with detail "brief", FindPeopleBriefPerson rows.'
         names:
           type: array
           items:
-            $ref: '#/components/schemas/CandidateBatchResult'
-          description: 'c17, with names: one block per name, in the order given (people is then empty).'
+            anyOf:
+            - $ref: '#/components/schemas/CandidateBatchResult'
+            - $ref: '#/components/schemas/FindPeopleBriefName'
+          description: 'c17, with names: one block per name, in the order given (people is then empty). c19: with detail "brief", FindPeopleBriefName
+            blocks.'
       required:
       - summary
       - next_actions
@@ -34578,6 +34707,14 @@ components:
             - casting_id
             - role
           description: 'Only on excluded people: which hints ruled them out.'
+        city:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 'c19 (m 20261216190000): the city on the profile.'
+        reviewed:
+          type: boolean
+          description: 'c19 (m 20261216190000): facts confirmed by staff (not casting approval).'
     CandidateBatchResult:
       type: object
       additionalProperties: false
@@ -34675,4 +34812,209 @@ components:
         expires_at:
           type: string
           format: date-time
+    FindPeopleBriefPerson:
+      type: object
+      additionalProperties: false
+      description: 'c19: one person in a brief find_people answer. Values the profile does not have say "Not provided".'
+      required:
+      - candidate_id
+      - name
+      - gender
+      - age
+      - city
+      - tapes
+      - has_picture
+      properties:
+        candidate_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        match:
+          type: object
+          additionalProperties: false
+          required:
+          - confidence
+          - reason
+          description: Name searches only. matched = safe to cast; check = show a person first; not_found = leave the slot empty.
+          properties:
+            confidence:
+              type: string
+              enum:
+              - matched
+              - check
+              - not_found
+            reason:
+              type: string
+              enum:
+              - exact
+              - alias
+              - spelling
+              - arabic
+              - sounds_like
+              - casting_id
+              - text
+        gender:
+          type: string
+        age:
+          type: string
+          description: The age or age band as the profile states it.
+        city:
+          type: string
+        tapes:
+          type: integer
+          minimum: 0
+          description: Number of tapes (videos).
+        reviewed:
+          type: boolean
+          description: Facts confirmed by staff (not casting approval).
+        has_picture:
+          type: boolean
+        other_profiles:
+          type: array
+          maxItems: 50
+          description: Probable duplicate profiles of this person.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - candidate_id
+            - name
+            properties:
+              candidate_id:
+                $ref: '#/components/schemas/Id'
+              name:
+                type: string
+        excluded_by:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum:
+            - gender
+            - age
+            - casting_id
+            - role
+          description: 'Only on excluded people: which hints ruled them out.'
+    FindPeopleBriefName:
+      type: object
+      additionalProperties: false
+      description: 'c19: the brief answer for one name (excluded and hints_ignored only when not empty).'
+      required:
+      - ref
+      - name
+      - confidence
+      - options
+      properties:
+        ref:
+          anyOf:
+          - type: string
+          - type: number
+          - type: 'null'
+        name:
+          type: string
+        confidence:
+          type: string
+          enum:
+          - matched
+          - check
+          - not_found
+        options:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/FindPeopleBriefPerson'
+        excluded:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/FindPeopleBriefPerson'
+        hints_ignored:
+          type: array
+          items:
+            type: string
+            enum:
+            - gender
+            - age
+    NameAliasCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - alias
+      - source
+      description: 'c19: add another spelling of a person''s name (as a client deck, a colleague or an import writes it), so both searches find
+        the person by it (match.reason "alias"). It never links profiles as duplicates and never changes the profile''s name. Spaces are collapsed;
+        case, accents and Arabic letter forms do not make a new spelling. outcome: added (stored, 201), already_listed (the profile already had
+        it, 200) or same_as_name (it is the profile''s own name; nothing stored, 200). A profile linked into another one answers 409: add the
+        spelling to the profile it was linked into.'
+      properties:
+        alias:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: One to eight words with at least one letter.
+        source:
+          type: string
+          enum:
+          - deck
+          - staff
+          - import
+          description: deck = a client deck or brief; staff = a colleague knows it; import = a spreadsheet or import.
+        note:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          description: 'Optional: where it was seen.'
+    NameAlias:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - alias
+      - source
+      - note
+      - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        alias:
+          type: string
+        source:
+          type: string
+          enum:
+          - deck
+          - staff
+          - import
+          description: deck = a client deck or brief; staff = a colleague knows it; import = a spreadsheet or import.
+        note:
+          $ref: '#/components/schemas/NullableText'
+        created_at:
+          $ref: '#/components/schemas/DateTime'
+    NameAliasResult:
+      type: object
+      additionalProperties: false
+      required:
+      - candidate_id
+      - outcome
+      - alias
+      - aliases
+      properties:
+        candidate_id:
+          $ref: '#/components/schemas/Id'
+        outcome:
+          type: string
+          enum:
+          - added
+          - already_listed
+          - same_as_name
+        alias:
+          anyOf:
+          - $ref: '#/components/schemas/NameAlias'
+          - type: 'null'
+          description: The stored spelling when outcome is added.
+        aliases:
+          type: array
+          items:
+            $ref: '#/components/schemas/NameAlias'
+          description: Every spelling of this profile, oldest first.
 x-contract-status: implementation specification; verify with generated routes and contract tests

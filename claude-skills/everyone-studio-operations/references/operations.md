@@ -1,6 +1,6 @@
 # Studio operations (every atomic operation)
 
-Generated from `contracts/mcp-tool-catalog.json` and `contracts/openapi.yaml` by `tools/build_claude_skills_reference.py`. 170 operations. Do not edit by hand.
+Generated from `contracts/mcp-tool-catalog.json` and `contracts/openapi.yaml` by `tools/build_claude_skills_reference.py`. 171 operations. Do not edit by hand.
 
 How to read a row:
 
@@ -99,6 +99,7 @@ How to read a row:
 
 | Operation | Call with | Needs | Flags | Required | What it does |
 |---|---|---|---|---|---|
+| `add_name_alias` | run_operation | cast.write | — | `candidate_id`, `idempotency_key`, `body.alias`, `body.source` | c19: add another spelling of a person's name (as a client deck, a colleague or an import writes it), so both searches find the person by it (match.reason "alias"). |
 | `archive_candidate` | run_operation | cast.write | destructive | `candidate_id`, `idempotency_key`, `body.row_version` | Archive library candidate without erasing snapshots |
 | `archive_candidate_support` | run_operation | cast.write | destructive | `candidate_support_id`, `idempotency_key`, `body.row_version` | Archive a supporting-file association without deleting retained bytes |
 | `cancel_upload` | run_operation | purpose-specific: cast.upload OR workspaces.write OR projects.write | — | `upload_id`, `idempotency_key` | Cancel incomplete upload without affecting other batch files |

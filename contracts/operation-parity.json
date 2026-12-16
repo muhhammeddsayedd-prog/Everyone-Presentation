@@ -343,6 +343,12 @@
           "domain_symbol": "listCandidatePhotos",
           "domain_source": "packages/central/src/candidate-photos.ts",
           "http_source": "apps/web/lib/candidates-http.ts"
+        },
+        {
+          "operation": "add_name_alias",
+          "domain_symbol": "addNameAlias",
+          "domain_source": "packages/central/src/candidates.ts",
+          "http_source": "apps/web/lib/candidates-http.ts"
         }
       ]
     },
@@ -1928,6 +1934,7 @@
     "App navigation, expand/collapse, local frame/slide carousel position, unsaved form edits/discard and focus are local presentation state; their saved data/resources use the mapped read/write operations.",
     "Search/filter edits use query parameters on existing list operations; paginating is the same operation with its returned cursor.",
     "Authentication/sign-out and OAuth consent are identity protocol flows, not ordinary business tools. Delegated MCP identity has its separate protocol; no human-only business approval gate is introduced.",
-    "Discovery/metadata and series maintenance tools may support a UI workflow without having a dedicated visible button. Browser authority originates through the session adapter; get_capabilities is its API/MCP discovery equivalent."
+    "Discovery/metadata and series maintenance tools may support a UI workflow without having a dedicated visible button. Browser authority originates through the session adapter; get_capabilities is its API/MCP discovery equivalent.",
+    "c19 (S7): add_name_alias (another spelling of a person's name) has no screen yet; staff and Claude use the API/MCP operation. The Library search shows alias matches with the same match reason in every client."
   ]
 }
