@@ -34,9 +34,28 @@ export function createMcpCentralSessionCheck(central: CentralConfig, resourceUrl
       const client = createBearerUserClient({ ...central, accessToken: input.accessToken }, options);
       const { data, error } = await client.rpc('eps_validate_own_oauth_session', { p_resource: resourceUrl }).abortSignal(AbortSignal.timeout(5000));
       if (error) return unavailable();
-      return parseMcpCentralSession(data);
+      const state = parseMcpCentralSession(data);
+      if (state.active && state.sessionId && claudeUseDue(state.sessionId)) await noteClaudeUse(client, resourceUrl);
+      return state;
     } catch { return unavailable(); }
   };
+}
+
+/* c18 (m81, owner decision 2026-12-16): each accepted Claude token leaves a note, so the welcome guide, Home, Profile and
+   the account menu can show "Claude is connected" (GET /me/claude-connection). The database re-checks the token and
+   writes at most every 5 minutes per session; this process also skips calls it made in the last 5 minutes. The note is
+   guidance only: it never decides access, and a failure or timeout never blocks the MCP request. */
+const NOTE_EVERY_MS = 5 * 60_000;
+const noted = new Map<string, number>();
+export function claudeUseDue(sessionId: string, now = Date.now()): boolean {
+  const last = noted.get(sessionId);
+  if (last !== undefined && now - last < NOTE_EVERY_MS) return false;
+  if (noted.size > 5000) for (const [key, at] of noted) if (now - at >= NOTE_EVERY_MS) noted.delete(key);
+  noted.set(sessionId, now);
+  return true;
+}
+async function noteClaudeUse(client: ReturnType<typeof createBearerUserClient>, resourceUrl: string): Promise<void> {
+  try { await client.rpc('eps_note_claude_use', { p_resource: resourceUrl }).abortSignal(AbortSignal.timeout(2000)); } catch { /* guidance only */ }
 }
 
 /** Read configuration only. This does not enable OAuth or change the central provider. */

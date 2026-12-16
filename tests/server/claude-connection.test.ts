@@ -9,7 +9,7 @@ import { handleClaudeConnectionRequest, isClaudeConnectionRoute } from '../../ap
 import { implementedMcpTools, invokeMcpTool, type McpServices } from '../../apps/web/lib/mcp';
 import { syntheticMcpStudio } from '../fixtures/mcp-capabilities.ts';
 
-// Synthetic users only. The Claude connection is read from the signed-in user's own connector sessions (m81).
+// Synthetic users only. The Claude connection is read from the signed-in user's own notes, left by each Claude connector call (m81).
 const actor: Actor = { principal_id: 'c1800000-0000-4000-8000-0000000000c1' };
 const other: Actor = { principal_id: 'c1800000-0000-4000-8000-0000000000c2' };
 const contract = (error: DomainError) => error instanceof DomainError && error.code === 'CENTRAL_RESPONSE_INVALID';
@@ -60,4 +60,31 @@ test('MCP: get_my_claude_connection uses the same operation as the signed-in use
   assert.deepEqual((read.structuredContent as { data: unknown }).data, { connected: true, sessions: 1 });
   const smuggled = await invokeMcpTool('get_my_claude_connection', { principal_id: other.principal_id }, actor, services);
   assert.equal(smuggled.isError, true);
+});
+
+test('an accepted Claude token leaves one note per session every 5 minutes, and a failed note never blocks the request', async () => {
+  const { createMcpCentralSessionCheck, claudeUseDue } = await import('../../apps/web/lib/mcp-central-session.ts');
+  const resource = 'https://studio.synthetic.invalid/mcp', session = 'c1800000-0000-4000-8000-0000000000e1', client = 'c1800000-0000-4000-8000-0000000000d1';
+  let notes = 0, failNote = false;
+  const fetcher: typeof fetch = async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {};
+    if (url.pathname === '/rest/v1/rpc/eps_validate_own_oauth_session') return Response.json({ active: true, principal_id: actor.principal_id, session_id: session, client_id: client, capabilities: ['projects.read'] });
+    if (url.pathname === '/rest/v1/rpc/eps_note_claude_use') {
+      assert.deepEqual(body, { p_resource: resource }); assert.ok(init?.signal); notes += 1;
+      return failNote ? Response.json({ message: 'synthetic failure' }, { status: 500 }) : Response.json({ noted: true });
+    }
+    throw new Error(`Unexpected route ${url.pathname}`);
+  };
+  const check = createMcpCentralSessionCheck({ url: 'https://central.synthetic.invalid', publishableKey: 'sb_publishable_synthetic_c18' }, resource, { fetch: fetcher });
+  const input = { resourceUrl: resource, principalId: actor.principal_id, sessionId: session, clientId: client, accessToken: 'synthetic.token.value' };
+  failNote = true;
+  assert.equal((await check(input)).active, true, 'a failed note still lets Claude in');
+  assert.equal((await check(input)).active, true);
+  assert.equal(notes, 1, 'the second call within 5 minutes is not noted again');
+  // The throttle is per session and opens again after 5 minutes.
+  const now = Date.now();
+  assert.equal(claudeUseDue('c1800000-0000-4000-8000-0000000000e2', now), true);
+  assert.equal(claudeUseDue('c1800000-0000-4000-8000-0000000000e2', now + 60_000), false);
+  assert.equal(claudeUseDue('c1800000-0000-4000-8000-0000000000e2', now + 5 * 60_000), true);
 });

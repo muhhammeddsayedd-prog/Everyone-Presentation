@@ -22172,8 +22172,8 @@ paths:
       x-shared-service-operation: get_my_claude_connection
       security:
       - InternalBearer: []
-      description: Whether the acting user has a live Claude connector session with the Studio (connected, and how many sessions). Own sign-in
-        records only. The welcome guide and the account menu use it to show the Connect Claude steps.
+      description: Whether the acting user's Claude connector has been calling the Studio (connected, and how many sessions). Own records only.
+        The welcome guide and the account menu use it to show the Connect Claude steps.
 components:
   securitySchemes:
     InternalBearer:
@@ -34762,15 +34762,17 @@ components:
       properties:
         connected:
           type: boolean
-          description: True when the user has at least one live sign-in made through an enabled Studio connector client.
+          description: True when a Claude connector signed in as the user has called the Studio through an enabled connector client in the last
+            60 days, and its sign-in has not expired.
         sessions:
           type: integer
           minimum: 0
           maximum: 99
-          description: Live connector sessions for this user, capped at 99.
+          description: Claude connector sessions of this user seen calling the Studio in the last 60 days, capped at 99.
       required:
       - connected
       - sessions
-      description: Whether the acting user's Claude is connected to the Studio. Read from the user's own sign-in records; guidance only, it never
-        grants anything. Removing the connector in Claude can leave a session live until it expires.
+      description: Whether the acting user's Claude is connected to the Studio. The Studio notes each Claude connector call (at most every 5 minutes);
+        this reads the user's own notes only. Guidance only, it never grants anything. Removing the connector in Claude can still read as connected
+        until its sign-in expires or 60 days pass without use.
 x-contract-status: implementation specification; verify with generated routes and contract tests

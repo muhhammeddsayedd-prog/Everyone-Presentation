@@ -9,7 +9,7 @@ import { DomainError, type Actor } from './types.ts';
 export const CLAUDE_CONNECTION_SESSION_LIMIT = 99;
 export interface ClaudeConnection {
   connected: boolean;
-  /** Live connector sessions for this user, capped at 99. */
+  /** Claude connector sessions of this user seen calling the Studio in the last 60 days (m81 notes), capped at 99. */
   sessions: number;
 }
 export interface ClaudeConnectionOperations {

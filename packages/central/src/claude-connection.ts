@@ -4,7 +4,7 @@ import { claudeConnectionDto, type ClaudeConnectionOperations } from '../../doma
 import { verifyCentralUser } from './client.ts';
 import { centralRpcError } from './errors.ts';
 
-/** Whether the acting user's Claude is connected (m81). Central SQL reads only auth.uid()'s own connector sessions. */
+/** Whether the acting user's Claude is connected (m81). Central SQL reads only auth.uid()'s own notes, left by each Claude connector call (eps_note_claude_use). */
 export async function createCentralClaudeConnection(client: SupabaseClient): Promise<ClaudeConnectionOperations> {
   const identity = await verifyCentralUser(client);
   return {

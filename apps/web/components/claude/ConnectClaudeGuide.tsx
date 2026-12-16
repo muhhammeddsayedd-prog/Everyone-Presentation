@@ -36,7 +36,7 @@ export function ClaudeConnectionStatus({ onContinue, continueLabel = 'Continue' 
       {connected ? <><strong>Claude is connected</strong><span>Claude can work in the Studio as you, with your permissions and never more.</span></>
         : state.status === 'unknown' ? <><strong>The Studio can't check your connection right now</strong><span>Follow the steps. When Claude lists your projects, you are connected.</span></>
           : state.status === 'loading' ? <><strong>Checking your connection…</strong><span>One moment.</span></>
-            : <><strong>Not connected yet</strong><span>Follow the steps below. This turns green by itself once Claude is connected.</span></>}
+            : <><strong>Not connected yet</strong><span>Follow the steps below. This turns green by itself once Claude reaches the Studio; if it stays grey, ask Claude to list your projects.</span></>}
     </span>
     <span className="claude-status-actions">
       {!connected && state.status !== 'loading' && <button type="button" className="button button-small button-quiet" onClick={recheck} disabled={checking}>
@@ -125,7 +125,7 @@ export function ConnectClaudeGuide({ onConnected, onPrompts, compact = false, sh
         <ul>
           <li>The Studio page says your account has no access: ask a Studio administrator to add you.</li>
           <li>Files attached in the chat do not reach the Studio (a Claude limit). Share a Google Drive or Dropbox link, or ask Claude for the Studio upload page and drop the file there.</li>
-          <li>To disconnect, open <strong>Settings → Connectors</strong> in Claude and choose <strong>Disconnect</strong>. The Studio can show connected for a while after that, until Claude's sign-in ends.</li>
+          <li>To disconnect, open <strong>Settings → Connectors</strong> in Claude and choose <strong>Disconnect</strong>. The Studio can still show connected after that, until Claude's sign-in ends or 60 days pass without use.</li>
         </ul>
       </details>
       <details>

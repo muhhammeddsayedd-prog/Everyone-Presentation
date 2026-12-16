@@ -1,6 +1,6 @@
 """c18: whether the signed-in user's Claude is connected to the Studio (m81). Source generation only; idempotent.
 
-  get_my_claude_connection  GET  /me/claude-connection  projects.read  own connector sessions: connected + count
+  get_my_claude_connection  GET  /me/claude-connection  projects.read  own Claude connector use (m81 notes): connected + count
 
 Run with an interpreter that has PyYAML (the main checkout's .venv-skills), then:
   python tools/generate_runtime_contracts.py && python tools/check_m07_parity.py
@@ -49,10 +49,11 @@ plain = lambda value: json.loads(json.dumps(value))
 
 SCHEMAS = {
     'ClaudeConnection': {**obj({
-        'connected': {'type': 'boolean', 'description': 'True when the user has at least one live sign-in made through an enabled Studio connector client.'},
-        'sessions': {'type': 'integer', 'minimum': 0, 'maximum': 99, 'description': 'Live connector sessions for this user, capped at 99.'}}),
-        'description': "Whether the acting user's Claude is connected to the Studio. Read from the user's own sign-in records; guidance only, it never grants anything. "
-                       "Removing the connector in Claude can leave a session live until it expires."},
+        'connected': {'type': 'boolean', 'description': 'True when a Claude connector signed in as the user has called the Studio through an enabled connector client in the last 60 days, and its sign-in has not expired.'},
+        'sessions': {'type': 'integer', 'minimum': 0, 'maximum': 99, 'description': 'Claude connector sessions of this user seen calling the Studio in the last 60 days, capped at 99.'}}),
+        'description': "Whether the acting user's Claude is connected to the Studio. The Studio notes each Claude connector call (at most every 5 minutes); this reads "
+                       "the user's own notes only. Guidance only, it never grants anything. Removing the connector in Claude can still read as connected "
+                       "until its sign-in expires or 60 days pass without use."},
 }
 
 path = ROOT / 'contracts/openapi.yaml'
@@ -83,7 +84,7 @@ def operation(template, name, summary, description, data, body=None):
 
 OPS = [
     ('get_my_claude_connection', 'GET', '/me/claude-connection', "Read whether the user's Claude is connected",
-     "Whether the acting user has a live Claude connector session with the Studio (connected, and how many sessions). Own sign-in records only. "
+     "Whether the acting user's Claude connector has been calling the Studio (connected, and how many sessions). Own records only. "
      "The welcome guide and the account menu use it to show the Connect Claude steps.", R('ClaudeConnection'), None),
 ]
 for name, method, route, summary, description, data, body in OPS:
