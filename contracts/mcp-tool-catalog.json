@@ -27549,6 +27549,521 @@
       }
     },
     {
+      "name": "get_workspace_job_counts",
+      "title": "Get job counts",
+      "description": "The workspace's active jobs counted in one grouped read: queued, running and waiting jobs this person may read (exactly what list_jobs would page through) per kind and state (queued, retrying after an error, running, stalled past its lease, waiting_for_input), total, and up to 5 examples as Job records (running first). Use it instead of paging list_jobs to see how much work is waiting; follow one job with wait_for_job. Same access as list_jobs. No mutation or provider call. c19 (m86).",
+      "operationId": "get_workspace_job_counts",
+      "http": {
+        "method": "GET",
+        "path": "/workspaces/{workspace_id}/job-counts"
+      },
+      "capability": "operations.read OR owning workspace read OR own frame read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          }
+        },
+        "required": [
+          "workspace_id"
+        ],
+        "$defs": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/WorkspaceJobCounts"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "DateTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "Error": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "details",
+              "retryable"
+            ]
+          },
+          "FrameExtractionOutcome": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "requested_count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 200
+              },
+              "extracted_count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 12
+              },
+              "unavailable_timestamps_ms": {
+                "type": "array",
+                "maxItems": 10,
+                "uniqueItems": true,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1799999
+                }
+              },
+              "warnings": {
+                "type": "array",
+                "maxItems": 2,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "FRAME_TIMESTAMP_SHARED",
+                    "FRAME_TIMESTAMP_UNAVAILABLE"
+                  ]
+                }
+              },
+              "auto": {
+                "type": "boolean",
+                "const": true,
+                "description": "A background auto-frames run: requested_count is the candidate frames looked at, extracted_count the frames added."
+              }
+            },
+            "required": [
+              "requested_count",
+              "extracted_count",
+              "unavailable_timestamps_ms",
+              "warnings"
+            ]
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "Job": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "last_attempt_error": {
+                "description": "Cycle 13 (m60): the error of the previous attempt of a job that retried or failed (codes only); null when none was kept. Absent for earlier clients.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "code",
+                      "attempt",
+                      "at"
+                    ],
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+                      },
+                      "reason_code": {
+                        "type": "string",
+                        "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+                      },
+                      "attempt": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "workspace_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "specs_extract",
+                  "candidate_scan",
+                  "frame_extract",
+                  "ai_suggestion",
+                  "presentation_render",
+                  "presentation_export",
+                  "review_fit",
+                  "candidate_appearance",
+                  "portrait_framing"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "waiting_for_input",
+                  "succeeded",
+                  "failed",
+                  "cancelled"
+                ]
+              },
+              "stage": {
+                "type": "string"
+              },
+              "attempt": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "progress_completed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "progress_total": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "batch_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "input_asset_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "resource_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "error": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Error"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "created_at": {
+                "$ref": "#/$defs/DateTime"
+              },
+              "updated_at": {
+                "$ref": "#/$defs/DateTime"
+              },
+              "row_version": {
+                "$ref": "#/$defs/RowVersion"
+              },
+              "frame_extraction": {
+                "$ref": "#/$defs/FrameExtractionOutcome"
+              },
+              "can_retry": {
+                "type": "boolean",
+                "description": "Current server-derived action for presentation_render, independent of the lifetime attempt count."
+              },
+              "can_cancel": {
+                "type": "boolean",
+                "description": "Current server-derived cancellation action for presentation_render."
+              },
+              "candidate_result": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Present on a succeeded candidate_scan: the person and the project row the upload produced (workspace_candidate_id is null for a re-scan) and the recorded outcomes (null for jobs finished before outcomes were recorded).",
+                "properties": {
+                  "candidate_id": {
+                    "$ref": "#/$defs/Id"
+                  },
+                  "candidate_media_id": {
+                    "$ref": "#/$defs/Id"
+                  },
+                  "workspace_candidate_id": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/Id"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "candidate_outcome": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "created",
+                          "tape_added",
+                          "tape_rescanned"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "What processing did, recorded by the save step: created a new person, added a tape to the existing person, or re-scanned a stored tape. null = unknown (finished before outcomes were recorded, or not finished)."
+                  },
+                  "membership_outcome": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "added",
+                          "already_member",
+                          "not_requested"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Project membership outcome recorded by the save step: processing added the person to this project, the person was already in it, or no membership was requested (re-scan). null = unknown. Current membership is read from the project list."
+                  }
+                },
+                "required": [
+                  "candidate_id",
+                  "candidate_media_id",
+                  "workspace_candidate_id",
+                  "candidate_outcome",
+                  "membership_outcome"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "workspace_id",
+              "kind",
+              "status",
+              "stage",
+              "attempt",
+              "progress_completed",
+              "progress_total",
+              "batch_id",
+              "input_asset_id",
+              "resource_id",
+              "error",
+              "created_at",
+              "updated_at",
+              "row_version"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "const": "presentation_render"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "can_retry",
+                    "can_cancel"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "const": "presentation_export"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "can_retry",
+                    "can_cancel"
+                  ]
+                }
+              }
+            ]
+          },
+          "RowVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optimistic version from the last read of the mutated resource; stale write returns 409."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          },
+          "WorkspaceJobCounts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "workspace_id",
+              "total",
+              "counts",
+              "examples"
+            ],
+            "description": "c19 (m86): the workspace's queued, running and waiting jobs this person may read (the jobs list_jobs would page through), counted by kind and state in one grouped read, with up to 5 examples.",
+            "properties": {
+              "workspace_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "total": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "All counted jobs (the sum of counts)."
+              },
+              "counts": {
+                "type": "array",
+                "description": "Per kind and state, largest first. retrying = queued again after an error; stalled = running past its stage lease.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "state",
+                    "count"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "retrying",
+                        "running",
+                        "stalled",
+                        "waiting_for_input"
+                      ]
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  }
+                }
+              },
+              "examples": {
+                "type": "array",
+                "maxItems": 5,
+                "items": {
+                  "$ref": "#/$defs/Job"
+                },
+                "description": "Up to 5 jobs as list_jobs answers them: running first, then waiting for input, then the oldest queued."
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "get_workspace_role_counts",
       "title": "Get role counts",
       "description": "Per active role, in casting order, its slot and people counts from one grouped read: headcount, open questions from the brief, active, open and hidden slots, people per lane (pool = every active assignment, picked = the Shortlist, final = Final) and Final Mains. Same access as get_workspace_summary (workspaces.read and current project access). No mutation or provider call. c19 (m82).",
@@ -48516,7 +49031,7 @@
       "name": "project_status",
       "title": "Project status",
       "toolset": "journey",
-      "description": "Where a project stands in one read: roles with their slots (slot_id, label, open, Mains) and open questions from the brief, people per lane (Selection ⊇ Shortlist ⊇ Final; counts keyed pool, picked, final), live client links with feedback counts, and running jobs, plus suggested next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable false means you may not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled, waiting for input) and failed jobs of the last 24 hours are grouped by kind and reason. Each slot lists who is on it (cast; roster: names adds their names). view: counts (default above 60 people) answers roles with slot and people counts; view: slides lists every slide with its people in order (name, lane, picture) in one read; view: full is the complete answer. Every view has studio_url, the project's link in the Studio.",
+      "description": "Where a project stands in one read: roles with their slots (slot_id, label, open, Mains) and open questions from the brief, people per lane (Selection ⊇ Shortlist ⊇ Final; counts keyed pool, picked, final), live client links with feedback counts, and running jobs, plus suggested next steps. Start here for any project; use the slot ids with cast_people, set_picture and organise_slides. live_links_readable false means you may not manage links, not that there are none. Jobs are reported by state (queued, retrying after an error, running, stalled, waiting for input) and failed jobs of the last 24 hours are grouped by kind and reason. Each slot lists who is on it (cast; roster: names adds their names). view: counts (default above 60 people) answers roles with slot and people counts; view: slides lists every slide with its people in order (name, lane, picture) in one read; view: full is the complete answer. Every view has studio_url, the project's link in the Studio. Views counts and slides count jobs by kind and state (jobs) and show at most 5 in active_jobs.",
       "operationId": "project_status",
       "http": {
         "method": "GET",
@@ -48665,11 +49180,12 @@
                 "type": "array",
                 "items": {
                   "type": "object"
-                }
+                },
+                "description": "Jobs in progress (job_id, kind, status, state, stage, progress, note). View full: every queued, running, stalled and waiting job read; views counts and slides: at most 5 examples (running first), the rest are counted in jobs."
               },
               "jobs": {
                 "type": "object",
-                "description": "Work in progress by state: queued, retrying (queued again after an error; note says \"retrying after <reason>\"), running, stalled (running with no word from the worker for 5 minutes) and waiting_for_input. Each job has job_id, kind, state, stage, progress, note."
+                "description": "view full: work in progress by state: queued, retrying (queued again after an error; note says \"retrying after <reason>\"), running, stalled (running with no word from the worker for 5 minutes) and waiting_for_input; each job has job_id, kind, state, stage, progress, note. Views counts and slides: counts only: total, complete (false when counted from a full page of list_jobs), by_state (queued, retrying, running, stalled, waiting_for_input) and by_kind (kind, state, count); the jobs themselves are not listed."
               },
               "failed_last_24h": {
                 "type": "object",

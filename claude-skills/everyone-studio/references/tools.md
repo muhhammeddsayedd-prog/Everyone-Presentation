@@ -33,7 +33,7 @@ Finds projects by name or client, newest first.
 Where a project stands, in one read. Use it first.
 
 Every view has `view` (which answer this is) and `studio_url` (the presentation's link in the Studio, in the lane it was last left on; null if the server doesn't know its address). The default is `full` up to 60 people in the project and `counts` above; the counts summary then says how to ask for more.
-- `view: "counts"`: a few reads at any size. `roles[{id, name, headcount, open_questions, slots, open_slots, hidden_slots, people{pool, picked, final}, mains}]`, plus `counts`, `lanes[{lane, people}]`, `active_jobs` and `jobs` (queued and running only). No slot ids, links, feedback or failed jobs. Use it for "where are we?" on a big project.
+- `view: "counts"`: a few reads at any size. `roles[{id, name, headcount, open_questions, slots, open_slots, hidden_slots, people{pool, picked, final}, mains}]`, plus `counts`, `lanes[{lane, people}]`, `jobs{total, complete, by_state, by_kind[{kind, state, count}]}` (queued, retrying, running, stalled and waiting jobs, counted) and `active_jobs` (at most 5 of them, running first). No slot ids, links, feedback or failed jobs. The slides view answers jobs the same way. Use it for "where are we?" on a big project.
 - `view: "slides"`: one read of every slide in order, for a final check. `slides[{slide, role_id, role, slot_id, label, hidden, people[{candidate_id, name, lane, position, picture_chosen, picture_state, portrait_source, framed, assignment_id, workspace_candidate_id}]}]` and `roles[{id, name, slot_ids}]`. `name` is null when you cannot read the cast library. `picture_state` is `pinned` (chosen), `unset` (the default picture) or `intentionally_empty`; `framed` means the picture has a saved framing.
 - `view: "full"`: everything below. On a big project it is slow (one read per role and per page of people); ask for it only when you need links, feedback or failed jobs.
 
@@ -47,7 +47,7 @@ The full view:
 - `counts{people_in_project, unreviewed_people, open_slots, roles_with_open_questions}`.
 - `lanes[{lane, people, series_id, live_links[{id, series_id, label, expires_at, never_expires, held}], feedback}]`. Expired and revoked links are left out.
 - `live_links_readable`. `false` means this person may not manage links, **not** that there are none.
-- `active_jobs[{job_id, kind, status, stage, progress}]`.
+- `active_jobs[{job_id, kind, status, state, stage, progress, note}]` (every job in progress) and `jobs` (the same jobs by state, plus `failed_last_24h`).
 - With no workspace yet, `next_actions` suggests `start_presentation`.
 
 ### find_people `{ workspace_id, role_id? | role_ids?, q?, fits_role?, limit? (1–50), cursor?, filters… }`

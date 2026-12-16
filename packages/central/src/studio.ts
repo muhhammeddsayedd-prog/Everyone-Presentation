@@ -12,8 +12,9 @@ import { createLogoStorageAdapter, type LogoStorageOptions } from './logo-storag
 import { createSpecsStorageAdapter, type SpecsStorageOptions } from './specs-storage.ts';
 import { createCandidateStorageAdapter } from './candidate-storage.ts';
 import {createCandidateSupportStorageAdapter,type SupportStorageOptions} from './candidate-support-storage.ts';
-import { parseWorkspaceSummary, parseWorkspaceRoleCounts, parseWorkspaceSlideRoster, workspaceSummaryId, PRESENTATION_TYPES, parseProjectCreate, type ProjectCreate } from '@eps/domain';
+import { parseWorkspaceSummary, parseWorkspaceRoleCounts, parseWorkspaceSlideRoster, parseWorkspaceJobCounts, workspaceSummaryId, PRESENTATION_TYPES, parseProjectCreate, type ProjectCreate } from '@eps/domain';
 import { clientSummaryDto } from './dto.ts';
+import { parseCentralJob } from './jobs.ts';
 
 export interface CentralStudioOptions {
   logo?: Omit<LogoStorageOptions, 'client' | 'rpc' | 'now' | 'downloadTimeoutMs'>;
@@ -96,11 +97,11 @@ function scopedMediaAsset(value: unknown, requestedId: string): MediaAsset {
     source_asset_id: asset.source_asset_id, source_timestamp_ms: asset.source_timestamp_ms, created_at: asset.created_at } as MediaAsset;
 }
 
-/** c19: a database without m82 answers "function not found" (PostgREST PGRST202). Say so as 501 (FEATURE_NOT_IMPLEMENTED),
- * so project_status falls back to its older reads instead of retrying. */
-async function statusRead<T>(call: Promise<T>): Promise<T> {
+/** c19: a database without m82 (or m86) answers "function not found" (PostgREST PGRST202). Say so as 501
+ * (FEATURE_NOT_IMPLEMENTED), so project_status falls back to its older reads instead of retrying. */
+async function statusRead<T>(call: Promise<T>, migration = '20261216200000 (m82)'): Promise<T> {
   try { return await call; } catch (error) {
-    if (error instanceof DomainError && error.details?.database_code === 'PGRST202') throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'This needs database migration 20261216200000 (m82), which is not installed yet.', 501);
+    if (error instanceof DomainError && error.details?.database_code === 'PGRST202') throw new DomainError('FEATURE_NOT_IMPLEMENTED', `This needs database migration ${migration}, which is not installed yet.`, 501);
     throw error;
   }
 }
@@ -295,6 +296,11 @@ export async function createCentralStudio(client: SupabaseClient, options: Centr
     async getWorkspaceSlideRoster(actor: Actor, id: string) {
       const workspaceId = workspaceSummaryId(id);
       return statusRead(rpc(actor, 'eps_workspace_slide_roster', { p_workspace_id: workspaceId }, value => parseWorkspaceSlideRoster(value, workspaceId)));
+    },
+    /** c19 (m86): the workspace's active jobs counted by kind and state, with up to 5 examples, in one read (project_status). */
+    async getWorkspaceJobCounts(actor: Actor, id: string) {
+      const workspaceId = workspaceSummaryId(id);
+      return statusRead(rpc(actor, 'eps_workspace_job_counts', { p_workspace_id: workspaceId }, value => parseWorkspaceJobCounts(value, workspaceId, parseCentralJob)), '20261217100000 (m86)');
     },
     async updateWorkspace(actor: Actor, id: string, input: WorkspacePatch, context?: MutationContext) {
       strictInput(input, ['row_version', 'logo_asset_id', 'agency_logo_asset_id', 'logo_placement', 'active_output'], ['row_version']);

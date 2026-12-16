@@ -56,6 +56,8 @@ function object(value: unknown): Record<string, unknown> { if (!value || typeof 
 function exact(value: unknown, fields: string[]) { const result = object(value); if (Object.keys(result).length !== fields.length || fields.some(field => !Object.hasOwn(result, field))) fail(); return result; }
 const id = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 200;
 const count = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+/** The job DTO contract at the database boundary (list_jobs, get_job; c19 m86: job count examples). */
+export function parseCentralJob(value: unknown): CentralJob { return jobDto(value); }
 function jobDto(value: unknown): CentralJob {
   const hasOutcome=Object.hasOwn(object(value),'frame_extraction');
   const hasCandidateResult=Object.hasOwn(object(value),'candidate_result');

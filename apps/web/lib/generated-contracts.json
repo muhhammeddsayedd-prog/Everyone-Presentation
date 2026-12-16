@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "6e06fc9bd60de918c1fd3a73a9845bc9a9d5b1f0ad777e242edf0cbafbe18452",
+  "x-source-sha256": "225ce868acc8a515b6d8d4b85e1a4d993c1bd54600a2dfcd30806b6123a76ee8",
   "$defs": {
     "Id": {
       "type": "string",
@@ -6469,6 +6469,71 @@
           "english_text",
           "english_status"
         ]
+      }
+    },
+    "WorkspaceJobCounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspace_id",
+        "total",
+        "counts",
+        "examples"
+      ],
+      "description": "c19 (m86): the workspace's queued, running and waiting jobs this person may read (the jobs list_jobs would page through), counted by kind and state in one grouped read, with up to 5 examples.",
+      "properties": {
+        "workspace_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "All counted jobs (the sum of counts)."
+        },
+        "counts": {
+          "type": "array",
+          "description": "Per kind and state, largest first. retrying = queued again after an error; stalled = running past its stage lease.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "state",
+              "count"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "retrying",
+                  "running",
+                  "stalled",
+                  "waiting_for_input"
+                ]
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            }
+          }
+        },
+        "examples": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/$defs/Job"
+          },
+          "description": "Up to 5 jobs as list_jobs answers them: running first, then waiting for input, then the oldest queued."
+        }
       }
     },
     "WorkspaceRoleCounts": {
@@ -16155,11 +16220,12 @@
           "type": "array",
           "items": {
             "type": "object"
-          }
+          },
+          "description": "Jobs in progress (job_id, kind, status, state, stage, progress, note). View full: every queued, running, stalled and waiting job read; views counts and slides: at most 5 examples (running first), the rest are counted in jobs."
         },
         "jobs": {
           "type": "object",
-          "description": "Work in progress by state: queued, retrying (queued again after an error; note says \"retrying after <reason>\"), running, stalled (running with no word from the worker for 5 minutes) and waiting_for_input. Each job has job_id, kind, state, stage, progress, note."
+          "description": "view full: work in progress by state: queued, retrying (queued again after an error; note says \"retrying after <reason>\"), running, stalled (running with no word from the worker for 5 minutes) and waiting_for_input; each job has job_id, kind, state, stage, progress, note. Views counts and slides: counts only: total, complete (false when counted from a full page of list_jobs), by_state (queued, retrying, running, stalled, waiting_for_input) and by_kind (kind, state, count); the jobs themselves are not listed."
         },
         "failed_last_24h": {
           "type": "object",
