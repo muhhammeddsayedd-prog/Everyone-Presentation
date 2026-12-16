@@ -208,7 +208,7 @@ test('the central adapter sends eps_add_name_alias with the key and checks the a
 test('MCP add_name_alias: listed with cast.write, idempotent, and the same body schema as the API', () => {
   const tool = implementedMcpTools(true, true, true, true, true).find(row => row.name === 'add_name_alias');
   assert.ok(tool, 'add_name_alias is listed');
-  assert.equal(tool!.annotations.readOnlyHint, false); assert.equal(tool!.annotations.idempotentHint, true); assert.equal(tool!.annotations.destructiveHint, false);
+  assert.equal(tool!.annotations!.readOnlyHint, false); assert.equal(tool!.annotations!.idempotentHint, true); assert.equal(tool!.annotations!.destructiveHint, false);
   assert.equal(validateOperationInput('add_name_alias', { candidate_id: P1, idempotency_key: 'c19-alias-key-000000001', body: { alias: 'Zhalvenko Prastir', source: 'deck' } }).ok, true);
   assert.equal(validateOperationInput('add_name_alias', { candidate_id: P1, body: { alias: 'Zhalvenko Prastir', source: 'deck' } }).ok, false);
   assert.equal(validateOperationInput('add_name_alias', { candidate_id: P1, idempotency_key: 'c19-alias-key-000000001', body: { alias: 'x', source: 'rumour' } }).ok, false);

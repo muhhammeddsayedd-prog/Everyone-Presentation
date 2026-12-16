@@ -47,7 +47,8 @@ Tell the person the `message` in plain words. Mention `request_id` only if they 
 
 | Code | Do this |
 |---|---|
-| `RATE_LIMITED` | Over 300 calls a minute. Wait `retry_after_seconds` (60), then continue. Batch future work. |
+| `RATE_LIMITED` | Too many calls. Wait `details.retry_after_seconds`, then continue. Over 300 calls a minute waits 60 s. With `reason_code: "SEARCH_CONCURRENCY"`, 6 library searches were already running for this person: wait 2–5 s, then search again, and send fewer searches at once (a list of names goes in one `find_people names` call). |
+| `DATABASE_BUSY` | The database was busy and the call timed out. Nothing was applied. Wait `details.retry_after_seconds` (2–5 s) and send the same call again, with the same key for a change. Run fewer calls in parallel. If it fails again, report it. |
 | `DEPENDENCY_UNAVAILABLE`, `OPERATION_RESPONSE_INVALID`, `CENTRAL_RESPONSE_INVALID` | Temporary or unexpected. **If it was a change, it may already have been applied.** Read the state first. If the change isn't there, retry once with the **same key**. If it fails again, report it. |
 | `FEATURE_NOT_IMPLEMENTED`, `ENRICHMENT_UNAVAILABLE`, `REVIEW_PROCESSING_UNAVAILABLE` | Not available on this Studio. Tell the person; don't retry. |
 | `IMPORT_LINK_FAILED` | The message says why: not shared publicly, a web page rather than a file, too large, or too slow. Ask for a fixed link, or give the upload page (`bring_in_file` without `link`). |

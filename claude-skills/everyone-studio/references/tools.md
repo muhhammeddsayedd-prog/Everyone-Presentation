@@ -52,6 +52,9 @@ Searches the cast library for this presentation.
   - `unknown` means the person's profile lacks a value the filter needs. Say so; never assume they fit.
   - `role_fit: "no filters set"` (or `filters_set: false` per role) means the role has no cast filters, so nobody was filtered out.
 - `hidden_count`: how many matched the search but not the role's filters. `fits_role: false` shows them.
+- **A list of names:** `names` (up to 100) instead of `q`; see `everyone-studio-casting`.
+- **Smaller answers:** `detail: "brief"` returns each person as `candidate_id, name, match{confidence, reason}, gender, age, city, tapes, reviewed, has_picture, other_profiles` only (no languages, role fit or project details). Use it for long lists and name checks, then `view_person` for detail. `detail: "full"` (default) is the full answer.
+- **Search limits:** one person can run 6 library searches at once. More wait briefly; if they still can't start, the answer is `RATE_LIMITED` with `retry_after_seconds` (2–5). Send a list of names in one call instead of many single searches.
 
 ### view_person `{ candidate_id, workspace_id? }`
 One person in full:
