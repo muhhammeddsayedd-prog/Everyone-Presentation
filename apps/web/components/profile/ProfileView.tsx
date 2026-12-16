@@ -6,10 +6,15 @@ import { api, ApiError, errorMessage, mutation, type Actor } from '../api';
 import { ErrorNotice, Loading } from '../Feedback';
 import { Icon, type IconName } from '../Icon';
 import { RevealItem, RevealList } from '../motion/Reveal';
-import { glide, seconds, ease } from '../motion/presets';
+import { glide } from '../motion/presets';
 import { useToast } from '../ui/Toast';
 import { StudioDateTime } from '../StudioTimeZone';
 import { ThemeChoice } from '../theme/ThemeChoice';
+import { MAX_UPLOAD, PhotoPicker, readAsBase64, TextField } from './fields';
+import { ClaudeMark } from '../claude/ClaudeMark';
+import { useClaudeConnection } from '../claude/useClaudeConnection';
+import { useOnboarding } from '../onboarding/useOnboarding';
+import { rememberProfile } from '../onboarding/useWelcomeFacts';
 
 /* Profile (owner request 2026-12-06): the signed-in person's own details. Before the first save it is filled from the
    Google sign-in (name, email, picture); everything stays editable and the photo can be changed or removed. The same
@@ -26,20 +31,9 @@ const FIELDS = ['display_name', 'full_name', 'job_title', 'department', 'phone',
 type Field = typeof FIELDS[number];
 type Draft = Record<Field, string>;
 const LIMITS: Record<Field, number> = { display_name: 80, full_name: 120, job_title: 80, department: 80, phone: 40, location: 80, bio: 600 };
-const MAX_UPLOAD = 2 * 1024 * 1024;
 const toDraft = (profile: UserProfile): Draft => Object.fromEntries(FIELDS.map(field => [field, profile[field] ?? ''])) as Draft;
 export const profilePhotoUrl = (profile: Pick<UserProfile, 'has_photo' | 'photo_updated_at' | 'google_picture_url'>) =>
   profile.has_photo ? `/api/v1/me/profile/photo?v=${encodeURIComponent(profile.photo_updated_at ?? '')}` : profile.google_picture_url ? '/api/v1/me/profile/photo?v=google' : null;
-const initials = (name: string) => name.split(/\s+/u).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?';
-
-function readAsBase64(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/u, ''));
-    reader.onerror = () => reject(new Error('This file could not be read.'));
-    reader.readAsDataURL(file);
-  });
-}
 
 const noop = () => {};
 export function ProfileView({ actor, onDirtyChange = noop, onSaved = noop }: { actor: Actor; onDirtyChange?: (dirty: boolean) => void; onSaved?: () => void }) {
@@ -80,7 +74,7 @@ export function ProfileView({ actor, onDirtyChange = noop, onSaved = noop }: { a
       const patch: Record<string, unknown> = { row_version: profile.row_version };
       for (const field of changed) patch[field] = draft[field].trim() || null;
       const result = await api<UserProfile>('/api/v1/me/profile', mutation('PATCH', patch));
-      setProfile(result.data); setDraft(toDraft(result.data)); setJustSaved(true); window.clearTimeout(savedTimer.current); savedTimer.current = window.setTimeout(() => setJustSaved(false), 2200); onSaved();
+      setProfile(result.data); rememberProfile(result.data); setDraft(toDraft(result.data)); setJustSaved(true); window.clearTimeout(savedTimer.current); savedTimer.current = window.setTimeout(() => setJustSaved(false), 2200); onSaved();
     } catch (reason) { failed(reason); }
     finally { setSaving(false); }
   }
@@ -93,7 +87,7 @@ export function ProfileView({ actor, onDirtyChange = noop, onSaved = noop }: { a
     try {
       const result = await api<UserProfile>('/api/v1/me/profile/photo', mutation('PUT', { row_version: profile.row_version, image_base64: await readAsBase64(file) }));
       // Unsaved field edits stay in the draft; only the stored record (and its revision) moves on.
-      setProfile(result.data); setDraft(value => value ?? toDraft(result.data)); onSaved(); toast({ message: 'Profile photo updated.' });
+      setProfile(result.data); rememberProfile(result.data); setDraft(value => value ?? toDraft(result.data)); onSaved(); toast({ message: 'Profile photo updated.' });
     } catch (reason) { failed(reason); }
     finally { setPhotoBusy(false); }
   }
@@ -102,7 +96,7 @@ export function ProfileView({ actor, onDirtyChange = noop, onSaved = noop }: { a
     setPhotoBusy(true); setSaveError('');
     try {
       const result = await api<UserProfile>('/api/v1/me/profile', mutation('PATCH', { row_version: profile.row_version, remove_photo: true }));
-      setProfile(result.data); onSaved(); toast({ message: profile.google_picture_url ? 'Photo removed. Your Google picture shows instead.' : 'Photo removed.' });
+      setProfile(result.data); rememberProfile(result.data); onSaved(); toast({ message: profile.google_picture_url ? 'Photo removed. Your Google picture shows instead.' : 'Photo removed.' });
     } catch (reason) { failed(reason); }
     finally { setPhotoBusy(false); }
   }
@@ -149,6 +143,7 @@ export function ProfileView({ actor, onDirtyChange = noop, onSaved = noop }: { a
       <RevealItem as="div"><ProfileCard icon="sun" title="Appearance" body="Dark or light. Saved for you on every device; the sun and moon in the top bar switch it too.">
         <ThemeChoice />
       </ProfileCard></RevealItem>
+      {!guest && <RevealItem as="div"><ClaudeCard /></RevealItem>}
       <RevealItem as="div"><ProfileCard icon="lock" title="Sign-in"body="Your account is managed by your sign-in provider.">
         <dl className="profile-facts">
           <div><dt>Provider</dt><dd>{profile.provider === 'google' ? 'Google' : profile.provider ?? 'Not provided'}</dd></div>
@@ -161,6 +156,23 @@ export function ProfileView({ actor, onDirtyChange = noop, onSaved = noop }: { a
   </form>;
 }
 
+/** c18: whether this person's Claude is connected (read from the Studio, m81), and the way to connect it. */
+function ClaudeCard() {
+  const { openClaude, openPrompts } = useOnboarding();
+  const { state, connected } = useClaudeConnection();
+  const id = useId();
+  return <section className="editor-section profile-section profile-claude" aria-labelledby={id} data-state={connected ? 'connected' : state.status}>
+    <div className="section-heading"><span className="section-icon" aria-hidden="true"><ClaudeMark size={18} /></span>
+      <div><h2 id={id}>Claude</h2><p>Claude works in the Studio as you, with your permissions and never more.</p></div></div>
+    <div className="profile-claude-row">
+      <p className="profile-claude-state" role="status">{connected ? <><Icon name="check" />Connected</> : state.status === 'ready' ? 'Not connected yet' : state.status === 'loading' ? 'Checking…' : 'The Studio cannot check right now'}</p>
+      {connected ? <button type="button" className="button button-small" onClick={() => openPrompts()}><ClaudeMark size={14} tone="current" />Claude prompts</button>
+        : <button type="button" className="button button-small button-primary" onClick={openClaude}><ClaudeMark size={14} tone="current" />Connect Claude</button>}
+      {connected && <button type="button" className="text-button small" onClick={openClaude}>Connection details</button>}
+    </div>
+  </section>;
+}
+
 function When({ at, empty = 'Not provided' }: { at: string | null; empty?: string }) {
   return at ? <StudioDateTime value={at} /> : <>{empty}</>;
 }
@@ -171,42 +183,6 @@ function ProfileCard({ icon, title, body, children }: { icon: IconName; title: s
     <div className="section-heading"><span className="section-icon" aria-hidden="true"><Icon name={icon} /></span><div><h2 id={id}>{title}</h2><p>{body}</p></div></div>
     {children}
   </section>;
-}
-
-function TextField({ id, label, value, onChange, max, hint, placeholder, type = 'text', multiline, autoComplete }: { id: string; label: string; value: string; max: number; hint?: string; placeholder?: string; type?: string; multiline?: boolean; autoComplete?: string;
-  onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void }) {
-  const inputId = `profile-${id}`; const hintId = `${inputId}-hint`;
-  const length = [...value].length; const over = length > max;
-  const near = length > max * 0.8;
-  return <div className={`field${multiline ? ' field-wide' : ''}`} data-invalid={over || undefined}>
-    <label htmlFor={inputId}>{label}</label>
-    {multiline ? <textarea id={inputId} name={id} rows={4} value={value} onChange={onChange} aria-describedby={hintId} aria-invalid={over || undefined} dir="auto" />
-      : <input id={inputId} name={id} type={type} value={value} onChange={onChange} placeholder={placeholder} aria-describedby={hint || near ? hintId : undefined} aria-invalid={over || undefined} autoComplete={autoComplete} dir="auto" />}
-    {(hint || near || multiline) && <span id={hintId} className="field-hint profile-hint">{hint && <span>{hint}</span>}{(near || multiline) && <span className="profile-count" data-over={over || undefined}>{length}/{max}</span>}</span>}
-  </div>;
-}
-
-/** The large round photo. Hovering shows "Change photo"; a picked or dropped image uploads at once and crossfades in. */
-function PhotoPicker({ name, url, busy, hasOwnPhoto, onPick, onRemove }: { name: string; url: string | null; busy: boolean; hasOwnPhoto: boolean; onPick: (file: File) => void; onRemove: () => void }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-  const [over, setOver] = useState(false);
-  const reduce = useReducedMotion();
-  const src = url && failed !== url ? url : null;
-  function pick(files: FileList | null) { const file = files?.[0]; if (file) onPick(file); if (input.current) input.current.value = ''; }
-  return <div className="profile-photo-wrap">
-    <button type="button" className="profile-photo" data-over={over || undefined} aria-busy={busy || undefined} disabled={busy} onClick={() => input.current?.click()}
-      onDragOver={event => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={event => { event.preventDefault(); setOver(false); pick(event.dataTransfer.files); }}>
-      <AnimatePresence initial={false}>
-        {src ? <motion.img key={src} src={src} alt="" width={240} height={240} onError={() => setFailed(src)}
-          initial={reduce ? false : { opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: seconds.slow, ease: ease.enter }} />
-          : <motion.span key="initials" className="profile-photo-initials" aria-hidden="true" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>{initials(name)}</motion.span>}
-      </AnimatePresence>
-      <span className="profile-photo-cover"><Icon name={busy ? 'refresh' : 'camera'} className={busy ? 'spin' : undefined} /><span>{busy ? 'Saving…' : src ? 'Change photo' : 'Add photo'}</span></span>
-    </button>
-    <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={event => pick(event.target.files)} />
-    {hasOwnPhoto && <button type="button" className="text-button small profile-photo-remove" disabled={busy} onClick={onRemove}>Remove photo</button>}
-  </div>;
 }
 
 /** Appears only while there are unsaved changes; glides up from the bottom edge. */

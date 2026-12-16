@@ -13,6 +13,7 @@ import { BlankField, joinNames, type BlankValue, type ChoiceLoader, type Suggest
 import { listLinks, listPeople, listRoles, readProject, requirementsText, searchLibrary, searchProjects, type LinkChoice, type RoleChoice } from './prompt-sources';
 import type { PromptFocus } from './prompt-focus';
 import type { MemoryEntry, MemoryValue, PromptMemoryApi } from './usePromptMemory';
+import { ClaudeMark } from '../claude/ClaudeMark';
 
 /* Fill in the blanks before copying (owner 2026-12-06). The popup grows out of the card's copy button over the panel,
  * shows the prompt with every blank as a soft chip that fills while you type, and asks for each blank once. Copy works
@@ -272,7 +273,7 @@ export function PromptComposer({ title, text, source, onDone, memory, recent, fo
     <div className="cp-compose-scrim" aria-hidden="true" onMouseDown={() => finish(false)} />
     <section ref={box} className="cp-compose" role="dialog" aria-modal="true" aria-label={`Fill in and copy: ${title}`} tabIndex={-1}>
       <header className="cp-compose-head">
-        <div><span className="cp-compose-eyebrow"><Icon name="sparkle" />Fill in the blanks</span><h3>{title}</h3></div>
+        <div><span className="cp-compose-eyebrow"><ClaudeMark size={14} />Fill in the blanks</span><h3>{title}</h3></div>
         <button type="button" className="icon-button icon-button-small cp-compose-close" aria-label="Close without copying" onClick={() => finish(false)}><Icon name="close" /></button>
       </header>
       <div className="cp-compose-preview" aria-label="Preview of the prompt">

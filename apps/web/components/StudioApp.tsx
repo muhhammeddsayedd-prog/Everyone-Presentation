@@ -135,7 +135,7 @@ function StudioShell() {
       <main ref={mainRef} id="main-content" className="main-content" data-scope={scopeLabel} tabIndex={-1}>{loading || signingOut ? <Loading label="Opening Presentation Studio…" /> : error ? <ErrorNotice message={error} retry={() => setRefresh(value => value + 1)} /> : !actor ? (central ? null : <SessionGate actors={session?.actors ?? []} onSignedIn={setSession} />) : <Route pathname={pathname} segments={segments} isWorkspace={isWorkspace} central={central} actor={actor} storageOrigin={session?.storage_origin} onDirtyChange={dirtyChanged} onProfileChanged={() => setRefresh(value => value + 1)} />}</main>
     </AppFrame>
     {actor && !loading && !signingOut && <GlobalSheets actor={actor} />}
-    {actor && <OnboardingLayer name={shown} />}
+    {actor && <OnboardingLayer name={shown} guest={actor.kind === 'external'} />}
     </JobCenterProvider>
     </SheetsProvider>
   </FrameSlotProvider></OnboardingProvider></RuntimeMode.Provider></StudioTimeZoneProvider>;

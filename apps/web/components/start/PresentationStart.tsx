@@ -12,8 +12,10 @@ import { BreakdownUpload } from './BreakdownUpload';
 import { CopyButton } from '../ui/CopyButton';
 import { useOnboarding } from '../onboarding/useOnboarding';
 import { claudeChannelUrl } from '../claude-prompts/channel';
-import { pointAtHelp, rememberedMode, rememberMode, type ClaudeMode } from '../claude-prompts/connector';
-import { ConnectClaudeGuide } from './ConnectClaudeGuide';
+import { pointAtHelp } from '../claude-prompts/connector';
+import { ConnectClaudeGuide } from '../claude/ConnectClaudeGuide';
+import { ClaudeMark } from '../claude/ClaudeMark';
+import { useClaudeConnection } from '../claude/useClaudeConnection';
 import { openingPrompt } from '../claude-prompts/prompts';
 import { LANE_TITLE, type Lane } from '../workspace/lanes';
 import { ease, seconds } from '../motion/presets';
@@ -26,7 +28,8 @@ import { useProjectCanWrite } from '../members/project-access';
  *  - Fully manual: the workspace opens on Brief & sources to add roles, cast and requirements by hand.
  *  - Partial automated: the cast breakdown is read (OpenAI through the specs job), the roles it found are checked and
  *    edited here, then the workspace opens ready for cast and notes.
- *  - Claude: first "connected or not"; not connected shows the connector guide (ConnectClaudeGuide), connected shows
+ *  - Claude: the Studio checks whether this user's Claude is connected (m81); not connected shows the connector guide
+ *    (ConnectClaudeGuide, which ticks itself when Claude connects), connected shows
  *    the Kylon channel, an opening prompt and the Claude prompts panel; Claude builds it through MCP.
  * The step is in the URL (?step=) so Back works. Reading needs the casting workspace (specs live on it), so the partial
  * path creates it first; leaving half way keeps the workspace and what was read (owner answer 2026-12-06).
@@ -122,7 +125,7 @@ export function PresentationStart({ projectId, actor, storageOrigin }: { project
             <motion.li key={method.key} initial={reduced ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: seconds.base, ease: ease.enter, delay: reduced ? 0 : 0.06 * index }}>
               <button type="button" className="ps-method" data-method={method.key} disabled={busy !== null || (!canWrite && method.key !== 'claude')} onClick={() => choose(method.key)}
                 aria-describedby={`ps-method-${method.key}`}>
-                <span className="ps-method-top"><span className="ps-method-icon" aria-hidden="true"><Icon name={method.icon} /></span>{method.tag && <span className="ps-method-tag">{method.tag}</span>}</span>
+                <span className="ps-method-top"><span className="ps-method-icon" aria-hidden="true">{method.key === 'claude' ? <ClaudeMark tone="current" /> : <Icon name={method.icon} />}</span>{method.tag && <span className="ps-method-tag">{method.tag}</span>}</span>
                 <span className="ps-method-title">{method.title}<span className="brand-stop" aria-hidden="true">.</span></span>
                 <span className="ps-method-lead" id={`ps-method-${method.key}`}>{method.lead}</span>
                 <span className="ps-method-points">{method.points.map(point => <span key={point}><Icon name="check" />{point}</span>)}</span>
@@ -176,28 +179,15 @@ function Breakdown({ project, canWrite, actor, storageOrigin, ensureWorkspace, o
   </>;
 }
 
-const CLAUDE_MODES: { key: ClaudeMode; label: string }[] = [
-  { key: 'ready', label: 'Claude is connected to the Studio' },
-  { key: 'setup', label: 'Claude is not connected yet' },
-];
-
 function ClaudeStep({ project, onBack, onPrompts }: { project: Project; onBack: () => void; onPrompts: () => void }) {
-  const router = useRouter();
-  const params = useSearchParams();
   const reduced = useReducedMotion() === true;
   const channel = claudeChannelUrl();
   const opening = openingPrompt({ project: project.name, projectId: project.id, client: project.client_name });
-  // Connected or not: from the URL (Back and reload keep it), else the last choice on this device, else the setup guide.
-  // The switch answers at once; the URL follows (as the lane does).
-  const [mode, setModeState] = useState<ClaudeMode>(() => {
-    const fromUrl = params.get('claude');
-    return fromUrl === 'ready' || fromUrl === 'setup' ? fromUrl : rememberedMode() ?? 'setup';
-  });
-  const setMode = useCallback((next: ClaudeMode) => {
-    setModeState(next); rememberMode(next);
-    const query = new URLSearchParams(params.toString()); query.set('claude', next);
-    router.replace(`?${query.toString()}`, { scroll: false });
-  }, [params, router]);
+  // Connected or not is read from the Studio (c18, m81), never typed in. When the Studio cannot check, the guide offers
+  // "Continue" so nobody is stuck; that choice lasts for this visit only.
+  const { state, connected } = useClaudeConnection();
+  const [continued, setContinued] = useState(false);
+  const mode: 'ready' | 'setup' | 'loading' = connected || continued ? 'ready' : state.status === 'loading' ? 'loading' : 'setup';
   const showPrompts = useCallback(() => { onPrompts(); pointAtHelp(); }, [onPrompts]);
   return <>
     <div className="ps-intro"><p className="ps-kicker">Build with Claude · {project.name}</p>
@@ -209,13 +199,11 @@ function ClaudeStep({ project, onBack, onPrompts }: { project: Project; onBack: 
         <p className="ps-lead">Do this once, in about two minutes. Add the Studio as a connector in your Claude account; after that Claude can open this project and build the presentation with you.</p>
       </>}
     </div>
-    <div className="ps-lane ps-claude-mode" role="radiogroup" aria-label="Is Claude connected?">
-      {CLAUDE_MODES.map(item => <label key={item.key} className="ps-lane-option"><input type="radio" name="ps-claude-mode" value={item.key} checked={mode === item.key} onChange={() => setMode(item.key)} />
-        <span><Icon name={item.key === 'ready' ? 'check' : 'link'} />{item.label}</span></label>)}
-    </div>
     <AnimatePresence mode="wait" initial={false}>
       <motion.div key={mode} initial={reduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0, y: -8 }} transition={{ duration: seconds.base, ease: ease.standard }}>
-        {mode === 'setup' ? <ConnectClaudeGuide onConnected={() => setMode('ready')} onPrompts={showPrompts} /> : <ClaudeReady channel={channel} opening={opening} onPrompts={showPrompts} />}
+        {mode === 'ready' ? <ClaudeReady channel={channel} opening={opening} onPrompts={showPrompts} />
+          : mode === 'setup' ? <ConnectClaudeGuide onConnected={() => setContinued(true)} onPrompts={showPrompts} />
+            : <p className="ps-claude-checking" role="status"><ClaudeMark size={18} />Checking whether Claude is connected…</p>}
       </motion.div>
     </AnimatePresence>
     <footer className="ps-foot"><button type="button" className="button" onClick={onBack}><Icon name="chevron-left" />Other ways</button>
@@ -227,7 +215,7 @@ function ClaudeReady({ channel, opening, onPrompts }: { channel: string | null; 
   return <>
     <div className="ps-claude">
       <section className="ps-claude-card ps-claude-channel" aria-labelledby="ps-channel">
-        <span className="ps-claude-badge"><Icon name="sparkle" />Kylon · Presentation generation</span>
+        <span className="ps-claude-badge"><ClaudeMark size={14} tone="current" />Kylon · Presentation generation</span>
         <h2 id="ps-channel">1. Open the channel</h2>
         <p className="small">Start a new thread there. Claude replies in the thread and asks before anything big.</p>
         {channel ? <a className="button button-primary" href={channel} target="_blank" rel="noreferrer">Open the Kylon channel<Icon name="external" /></a>
@@ -239,7 +227,7 @@ function ClaudeReady({ channel, opening, onPrompts }: { channel: string | null; 
       </section>
       <section className="ps-claude-card ps-claude-cheats" aria-labelledby="ps-cheats">
         <div><h2 id="ps-cheats">3. Cheat code prompts</h2><p className="small">Roles, cast, frames, generating, sharing and checks: ready prompts filled in for this project.</p></div>
-        <button type="button" className="ps-cheat-button" onClick={onPrompts} aria-label="Open Claude prompts" data-tip="Claude prompts"><Icon name="sparkle" /></button>
+        <button type="button" className="ps-cheat-button" onClick={onPrompts} aria-label="Open Claude prompts" data-tip="Claude prompts"><ClaudeMark tone="current" /></button>
       </section>
     </div>
     <p className="ps-prompts-pointer"><Icon name="info" />

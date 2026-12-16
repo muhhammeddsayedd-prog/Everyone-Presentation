@@ -13,6 +13,7 @@ import { claudeChannelUrl } from './channel';
 import { usePromptMemory } from './usePromptMemory';
 import { usePromptFocus } from './prompt-focus';
 import { useRecentWorkspaces } from '../recent-workspaces';
+import { ClaudeMark } from '../claude/ClaudeMark';
 
 /* Claude Prompts (owner 2026-12-06): "cheat code" prompts for Claude in the Kylon channel, part of the guides. A side
  * panel over any page (the ? menu, the start steps), searchable and filtered by category; each card copies its prompt,
@@ -64,7 +65,7 @@ export function ClaudePromptsPanel({ category: initial, context, minimized, onMi
     takeEnterFrom: () => dock.current?.getBoundingClientRect() ?? promptsDockRect(), bind };
 
   return <>
-    <SideSheet mode="Guides" icon="sparkle" title="Claude prompts" size="medium" onClose={onClose} place={place}
+    <SideSheet mode="Guides" icon="sparkle" iconNode={<ClaudeMark tone="current" />} title="Claude prompts" size="medium" onClose={onClose} place={place}
       description={context.project ? `Ready to paste into Claude. Filled in for ${context.project}; copying asks for any other blanks.` : 'Ready to paste into Claude in the Kylon channel. Copying asks for the blanks first.'}
       footer={channel ? <a className="button button-primary button-block" href={channel} target="_blank" rel="noreferrer">Open the Kylon channel<Icon name="external" /></a>
         : <p className="small muted cp-no-channel"><Icon name="info" />The Kylon channel link is not set up yet. The prompts work in any Claude chat connected to the Studio.</p>}>
@@ -102,7 +103,7 @@ export function ClaudePromptsPanel({ category: initial, context, minimized, onMi
     {minimized && typeof document !== 'undefined' && createPortal(<div className="cp-dock-wrap">
       <span className="cp-dock-label" aria-hidden="true">Claude prompts</span>
       <button ref={dock} type="button" className="cp-dock" aria-label="Show Claude prompts" onClick={() => onMinimize(false)}>
-        <span className="cp-dock-glyph" aria-hidden="true"><Icon name="sparkle" /></span></button>
+        <span className="cp-dock-glyph" aria-hidden="true"><ClaudeMark /></span></button>
     </div>, document.body)}
   </>;
 }
