@@ -1,0 +1,412 @@
+/** c18 "Bring in cast": turn a dropped folder (or a link's file list) into people before anything is uploaded.
+ *
+ * Real batches (audited 2026-12-16 on "CAST - BATCH 3") look like  batch → category → person:
+ *  - a loose tape in a category folder is one person, named by the file ("Hero/احمد شرباش.mp4");
+ *  - a person folder has a Latin name and holds photos and 0–3 tapes ("Omar ashraf/عمر اشرف عطيه.mp4", "IMG_1234.jpg");
+ *  - photo and tape names are often generic (IMG_, PHOTO-, WhatsApp, VIDEO-, Screenshot, Instagram exports);
+ *  - category folders may say the gender (Male, Hero Women, بنات, شباب) or a country (الامارات, الكويت);
+ *  - project words (Hero, Real, batch numbers) are not facts and are ignored.
+ * The same rules run in the browser, in Claude's local script and in the link-import worker, so they live here. */
+
+import { nameMatchPerson, nameSkeleton, nameTokens, normaliseName } from './name-search.ts';
+
+export const TAPE_EXTENSIONS = ['mp4', 'mov', 'webm', 'mkv', 'm4v'] as const;
+export const PHOTO_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'] as const;
+/** Same limits as candidate_video uploads today (owner 2026-12-16: bigger tapes are listed as Too big and skipped). */
+export const TAPE_MAX_BYTES = 256 * 1024 * 1024;
+export const TAPE_MAX_MS = 30 * 60 * 1000;
+/** Photos are converted to JPEG (≤4096 px, ≤5 MB) before upload; anything larger than this is not a usable photo. */
+export const PHOTO_MAX_BYTES = 40 * 1024 * 1024;
+/** A person folder holds at most this many tapes; a leaf folder with more is a category of loose tapes. */
+const PERSON_FOLDER_MAX_TAPES = 3;
+
+export type IntakeFileKind = 'tape' | 'photo' | 'other';
+export interface IntakeFileInput { path: string; size: number }
+export interface IntakeFile { path: string; name: string; dir: string; size: number; kind: IntakeFileKind; skip: null | 'too_big' | 'unsupported' | 'empty' }
+
+export function fileKind(name: string): IntakeFileKind {
+  const ext = name.includes('.') ? name.split('.').at(-1)!.toLowerCase() : '';
+  if ((TAPE_EXTENSIONS as readonly string[]).includes(ext)) return 'tape';
+  if ((PHOTO_EXTENSIONS as readonly string[]).includes(ext)) return 'photo';
+  return 'other';
+}
+
+/** "a\\b/./c.mp4" → "a/b/c.mp4"; refuses absolute paths and "..". */
+export function cleanPath(path: string): string {
+  const parts = path.replace(/\\/gu, '/').split('/').filter(part => part && part !== '.');
+  if (!parts.length || parts.some(part => part === '..')) throw new Error(`Unusable path: ${path}`);
+  return parts.join('/');
+}
+
+export function intakeFile(input: IntakeFileInput): IntakeFile {
+  const path = cleanPath(input.path); const cut = path.lastIndexOf('/');
+  const name = path.slice(cut + 1); const dir = cut < 0 ? '' : path.slice(0, cut); const kind = fileKind(name);
+  const skip = input.size <= 0 ? 'empty' : kind === 'other' ? 'unsupported' : kind === 'tape' && input.size > TAPE_MAX_BYTES ? 'too_big'
+    : kind === 'photo' && input.size > PHOTO_MAX_BYTES ? 'too_big' : null;
+  return { path, name, dir, size: input.size, kind, skip };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// File names → person names
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Names cameras, phones and apps give files. A file with such a name says nothing about who is in it. */
+const GENERIC = [
+  /^(img|image|dsc|dscn|dcim|mvi|mov|vid|video|photo|pic|picture|pxl|screenshot|screen shot|screen recording|scan|snapchat|signal|telegram|whatsapp|wa|fb|ig|insta(gram)?|received|download|untitled|copy|new|file|clip|recording|trim|edited|export|final)\b/iu,
+  /^(img|vid|dsc|pxl|mvi)[_-]?\d/iu,
+  /^[\d\s_.()-]+$/u,
+  /^\d+_\d+_\d+_[a-z]$/iu,
+  /^[a-z]\d+$/iu,
+  /^[a-z0-9._]+_\d{6,}(?:_\d+)*$/iu,
+  /^[0-9a-f]{8}-[0-9a-f]{4}-/iu,
+  /^(صورة|صوره|فيديو|مقطع|تسجيل)(\s|$)/u,
+];
+/** Words that mark a take or a copy, not a name. */
+const NOISE_WORDS = new Set(['take', 'final', 'copy', 'edit', 'edited', 'new', 'old', 'self', 'selftape', 'self-tape', 'tape', 'intro', 'introduction', 'casting',
+  'audition', 'video', 'photo', 'pic', 'hd', 'hq', 'fhd', 'uhd', '4k', '1080p', '720p', 'compressed', 'trim', 'trimmed', 'نسخة', 'نسخه', 'جديد', 'فيديو', 'كاستنج', 'تقديم']);
+
+export interface ParsedFileName {
+  /** The person's name as written (tidied), or null when the file name is generic. */
+  name: string | null;
+  /** Several people in one file ("Ahmed & Sara", "احمد و ساره"): the group always goes to Check. */
+  names: string[];
+  generic: boolean;
+  /** A casting ID written in the name ("EPS-1234 Ahmed"), when present. */
+  castingId: string | null;
+}
+
+const CASTING_ID = /\b([A-Z]{2,5}-\d{3,6})\b/u;
+const DATE_PART = /\b(?:19|20)\d{2}[-_.]\d{1,2}[-_.]\d{1,2}(?:[ _T-]+(?:at\s+)?\d{1,2}[-_.:]\d{2}(?:[-_.:]\d{2})?(?:\s*[AP]M)?)?\b/giu;
+const TIME_PART = /\bat\s+\d{1,2}[.:]\d{2}(?:[.:]\d{2})?(?:\s*[AP]M)?\b/giu;
+
+function stripExtension(name: string): string {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 && name.length - dot <= 6 ? name.slice(0, dot) : name;
+}
+
+/** Tidy the words of a file or folder name: copy numbers, takes, dates, a trailing single letter (K/M/S in "zinab K (1)"). */
+export function tidyName(raw: string): string {
+  let text = raw.normalize('NFC').replace(/[_]+/gu, ' ').replace(DATE_PART, ' ').replace(TIME_PART, ' ');
+  text = text.replace(/\(\s*\d+\s*\)/gu, ' ').replace(/\[[^\]]*\]/gu, ' ').replace(/\s-\s.*$/u, ' ');
+  text = text.replace(/\b(?:take|v|ver|version|part)\s*\d+\b/giu, ' ').replace(/[#~+=]/gu, ' ');
+  let words = text.split(/\s+/u).filter(Boolean);
+  words = words.filter(word => !NOISE_WORDS.has(word.toLowerCase()) && !/^\d+$/u.test(word));
+  // A trailing lone Latin letter is a code, not a name ("zinab K", "hisham atef M"); a lone letter alone is kept.
+  while (words.length > 1 && /^[A-Za-z]$/u.test(words.at(-1)!)) words.pop();
+  return words.join(' ').replace(/^[\s.,-]+|[\s.,-]+$/gu, '');
+}
+
+/** Split "A & B", "A and B", "A + B", "A و B" (Arabic "and" as its own word) into several names. */
+function splitNames(text: string): string[] {
+  return text.split(/\s*(?:&|\+|،|,|\band\b|\s+و\s+)\s*/iu).map(part => part.trim()).filter(part => normaliseName(part).length > 1);
+}
+
+export function parseFileName(fileName: string): ParsedFileName {
+  const base = stripExtension(fileName).trim();
+  const castingId = base.match(CASTING_ID)?.[1] ?? null;
+  const withoutId = castingId ? base.replace(castingId, ' ') : base;
+  if (GENERIC.some(pattern => pattern.test(withoutId.trim()))) return { name: null, names: [], generic: true, castingId };
+  const tidy = tidyName(withoutId);
+  if (!tidy || !/\p{L}{2}/u.test(tidy)) return { name: null, names: [], generic: true, castingId };
+  const names = splitNames(tidy);
+  return { name: tidy, names: names.length ? names : [tidy], generic: false, castingId };
+}
+
+/** A folder name as a person's name (same tidying, never "generic" unless it has no letters). */
+export function parseFolderName(folder: string): string | null {
+  const tidy = tidyName(folder);
+  return tidy && /\p{L}{2}/u.test(tidy) ? tidy : null;
+}
+
+const ARABIC = /[؀-ۿ]/u;
+export function isArabic(text: string): boolean { return ARABIC.test(text); }
+export function wordCount(text: string): number { return nameTokens(normaliseName(text)).length; }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Category folders → suggested labels
+// ---------------------------------------------------------------------------------------------------------------
+
+export type IntakeLabel =
+  | { kind: 'gender'; value: 'female' | 'male'; from: string; on: boolean }
+  | { kind: 'country'; value: string; from: string; on: boolean };
+
+const GENDER_WORDS: [RegExp, 'female' | 'male'][] = [
+  [/\b(female|females|women|woman|girls?|ladies|lady)\b|بنات|ستات|سيدات|نساء|اناث|إناث|بنت/iu, 'female'],
+  [/\b(male|males|men|man|boys?|guys|gents)\b|شباب|رجال|رجاله|ذكور|ولاد|اولاد|أولاد|شاب/iu, 'male'],
+];
+const COUNTRY_WORDS: [RegExp, string][] = [
+  [/\b(uae|emirates|dubai|abu dhabi)\b|الامارات|الإمارات|دبي|ابوظبي|أبوظبي/iu, 'United Arab Emirates'],
+  [/\b(kuwait)\b|الكويت|كويت/iu, 'Kuwait'],
+  [/\b(ksa|saudi|riyadh|jeddah)\b|السعودية|السعوديه|الرياض|جدة|جده/iu, 'Saudi Arabia'],
+  [/\b(egypt|cairo)\b|مصر|القاهرة|القاهره/iu, 'Egypt'],
+  [/\b(qatar|doha)\b|قطر|الدوحة/iu, 'Qatar'],
+  [/\b(bahrain)\b|البحرين/iu, 'Bahrain'],
+  [/\b(oman|muscat)\b|عمان|مسقط/iu, 'Oman'],
+  [/\b(jordan|amman)\b|الاردن|الأردن/iu, 'Jordan'],
+  [/\b(lebanon|beirut)\b|لبنان|بيروت/iu, 'Lebanon'],
+];
+
+/** Suggested labels for one category folder name. Gender is on by default; a country is only offered (owner 2026-12-16). */
+export function folderLabels(folder: string): IntakeLabel[] {
+  const out: IntakeLabel[] = [];
+  // "Female" contains "male": test female first and stop at the first gender found.
+  for (const [pattern, value] of GENDER_WORDS) if (pattern.test(folder)) { out.push({ kind: 'gender', value, from: folder, on: true }); break; }
+  for (const [pattern, value] of COUNTRY_WORDS) if (pattern.test(folder)) { out.push({ kind: 'country', value, from: folder, on: false }); break; }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Grouping: files → people
+// ---------------------------------------------------------------------------------------------------------------
+
+export type NameSourceKind = 'tape' | 'folder' | 'photo';
+export interface NameSource { kind: NameSourceKind; text: string; arabic: boolean; words: number }
+export interface IntakeGroup {
+  /** Stable within one listing: the person folder's path, or the loose tape's path. */
+  ref: string;
+  layout: 'person_folder' | 'loose_tape' | 'loose_photos';
+  /** Best first: a non-generic tape name, the folder name, the common prefix of photo names. */
+  sources: NameSource[];
+  name: string | null;
+  /** For a new profile: the fullest Arabic and Latin names among the sources (either may be null). */
+  nameAr: string | null;
+  nameLatin: string | null;
+  /** Several people in one file name, or name sources that point at different people. */
+  flags: ('several_names' | 'sources_disagree' | 'one_word_name' | 'no_name')[];
+  castingId: string | null;
+  labels: IntakeLabel[];
+  files: IntakeFile[];
+}
+export interface IntakeListing { groups: IntakeGroup[]; skipped: IntakeFile[]; categories: { path: string; labels: IntakeLabel[] }[] }
+
+function nameSource(kind: NameSourceKind, text: string): NameSource {
+  return { kind, text, arabic: isArabic(text), words: wordCount(text) };
+}
+
+/** The most common non-generic photo-name prefix ("hisham atef M (3).jpg" → "hisham atef"), when it covers at least half of the photos. */
+function photoPrefix(photos: IntakeFile[]): string | null {
+  const counts = new Map<string, { text: string; n: number }>();
+  for (const photo of photos) {
+    const parsed = parseFileName(photo.name); if (!parsed.name) continue;
+    const key = normaliseName(parsed.name); const hit = counts.get(key);
+    if (hit) hit.n += 1; else counts.set(key, { text: parsed.name, n: 1 });
+  }
+  const best = [...counts.values()].sort((a, b) => b.n - a.n)[0];
+  return best && best.n * 2 >= photos.length ? best.text : null;
+}
+
+/** First names the sound keys cannot tell apart (Mohamed and Mahmoud both give "mhmd"). Different entries = different people. */
+const FIRST_NAME_IDENTITY: [RegExp, string][] = [
+  [/^(?:mohamm?[ae]d|muhamm?[ae]d|mohamm?ad|mohd|mhmd|محمد)$/u, 'muhammad'],
+  [/^(?:mahm(?:ou|u|o)d|محمود)$/u, 'mahmud'],
+  [/^(?:ahm[ae]d|احمد)$/u, 'ahmad'],
+  [/^(?:hamm?[ae]d|hamid|حامد|حماد)$/u, 'hamid'],
+];
+function firstNameIdentity(text: string): string | null {
+  const first = normaliseName(text).split(' ')[0] ?? '';
+  return FIRST_NAME_IDENTITY.find(([pattern]) => pattern.test(first))?.[1] ?? null;
+}
+
+/** Do two names describe the same person? Uses the c17 name match (cross-script, typo-tolerant); short names only need to be contained. */
+export function namesAgree(a: string, b: string): boolean {
+  const idA = firstNameIdentity(a); const idB = firstNameIdentity(b);
+  if (idA && idB && idA !== idB) return false;
+  const [shorter, longer] = wordCount(a) <= wordCount(b) ? [a, b] : [b, a];
+  const score = nameMatchPerson(shorter, isArabic(longer) ? { name: null, name_ar: longer } : { name: longer, name_ar: null });
+  if (score && score.missing === 0 && score.strong) return true;
+  // Fallback for cross-script pairs the scorer does not align: every word of the shorter name sounds like a word of the longer one.
+  const keys = (text: string) => nameTokens(normaliseName(text)).map(nameSkeleton).filter(Boolean);
+  const long = keys(longer); const short = keys(shorter);
+  return short.length > 0 && short.every(key => long.some(other => other === key || (key.length >= 3 && other.startsWith(key))));
+}
+
+function finishGroup(group: Omit<IntakeGroup, 'name' | 'nameAr' | 'nameLatin' | 'flags' | 'castingId'> & { castingId?: string | null; several?: boolean }): IntakeGroup {
+  const flags: IntakeGroup['flags'] = [];
+  const sources = group.sources;
+  const name = sources[0]?.text ?? null;
+  if (group.several) flags.push('several_names');
+  if (!name) flags.push('no_name');
+  else if (sources.every(source => source.words < 2)) flags.push('one_word_name');
+  for (let i = 1; i < sources.length; i++) if (!namesAgree(sources[0]!.text, sources[i]!.text)) { flags.push('sources_disagree'); break; }
+  const pick = (arabic: boolean) => sources.filter(source => source.arabic === arabic).sort((x, y) => y.words - x.words)[0]?.text ?? null;
+  return { ref: group.ref, layout: group.layout, sources, name, nameAr: pick(true), nameLatin: pick(false), flags, castingId: group.castingId ?? null, labels: group.labels, files: group.files };
+}
+
+/**
+ * Group a listing into people. A leaf folder with photos and at most three tapes is one person; a leaf folder holding
+ * only tapes (more than one, each with its own name) is a category of loose tapes. Every other tape is its own person,
+ * named by its file. Photos outside person folders are grouped by their name prefix, else left as "loose photos" to check.
+ */
+export function groupIntake(inputs: readonly IntakeFileInput[]): IntakeListing {
+  const files = inputs.map(intakeFile);
+  const skipped = files.filter(file => file.skip);
+  const usable = files.filter(file => !file.skip);
+  const byDir = new Map<string, IntakeFile[]>();
+  const dirs = new Set<string>([''])
+  for (const file of files) {
+    const parts = file.dir ? file.dir.split('/') : [];
+    for (let i = 1; i <= parts.length; i++) dirs.add(parts.slice(0, i).join('/'));
+  }
+  for (const file of usable) byDir.set(file.dir, [...(byDir.get(file.dir) ?? []), file]);
+  const parents = new Set<string>();
+  for (const dir of dirs) if (dir) parents.add(dir.includes('/') ? dir.slice(0, dir.lastIndexOf('/')) : '');
+  const hasChildDir = (dir: string) => parents.has(dir);
+  const personCache = new Map<string, boolean>();
+  const isPersonFolder = (dir: string): boolean => {
+    const cached = personCache.get(dir); if (cached !== undefined) return cached;
+    const result = isPersonFolderUncached(dir); personCache.set(dir, result); return result;
+  };
+  const isPersonFolderUncached = (dir: string) => {
+    if (!dir || hasChildDir(dir)) return false;
+    const here = byDir.get(dir) ?? []; const tapes = here.filter(f => f.kind === 'tape'); const photos = here.filter(f => f.kind === 'photo');
+    if (photos.length > 0) return tapes.length <= PERSON_FOLDER_MAX_TAPES;
+    // Tapes only: one person when every tape is generic or carries the folder's name (a category folder holding one
+    // named tape, e.g. "بنات/نورا الشمري.mp4", is not a person called "بنات").
+    const last = dir.split('/').at(-1)!; const folder = parseFolderName(last);
+    if (!folder || folderLabels(last).length) return false;
+    return tapes.length <= 2 && tapes.every(tape => { const p = parseFileName(tape.name); return !p.name || namesAgree(folder, p.name); });
+  };
+  const labelsFor = (dir: string): IntakeLabel[] => {
+    const parts = dir ? dir.split('/') : []; const found = new Map<string, IntakeLabel>();
+    // Nearest folder wins per label kind; a person folder's own name is not a category.
+    const upto = isPersonFolder(dir) ? parts.length - 1 : parts.length;
+    for (let i = 0; i < upto; i++) for (const label of folderLabels(parts[i]!)) found.set(label.kind, label);
+    return [...found.values()];
+  };
+
+  const groups: IntakeGroup[] = [];
+  for (const [dir, here] of [...byDir.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    if (isPersonFolder(dir)) {
+      const tapes = here.filter(f => f.kind === 'tape'); const photos = here.filter(f => f.kind === 'photo');
+      const sources: NameSource[] = [];
+      let castingId: string | null = null; let several = false;
+      for (const tape of tapes) {
+        const parsed = parseFileName(tape.name); castingId ??= parsed.castingId;
+        if (parsed.names.length > 1) several = true;
+        if (parsed.name && !sources.some(s => normaliseName(s.text) === normaliseName(parsed.name!))) sources.push(nameSource('tape', parsed.name));
+      }
+      const folder = parseFolderName(dir.split('/').at(-1)!);
+      if (folder) sources.push(nameSource('folder', folder));
+      const prefix = photoPrefix(photos);
+      if (prefix && !sources.some(s => namesAgree(s.text, prefix) && s.words >= wordCount(prefix))) sources.push(nameSource('photo', prefix));
+      // Prefer the fullest name first: a two-plus-word tape name, else the source with the most words.
+      sources.sort((a, b) => (Number(b.kind === 'tape' && b.words >= 2) - Number(a.kind === 'tape' && a.words >= 2)) || (b.words - a.words));
+      groups.push(finishGroup({ ref: dir, layout: 'person_folder', sources, castingId, several, labels: labelsFor(dir), files: here }));
+      continue;
+    }
+    const loosePhotos: IntakeFile[] = [];
+    for (const file of here) {
+      if (file.kind === 'photo') { loosePhotos.push(file); continue; }
+      const parsed = parseFileName(file.name);
+      groups.push(finishGroup({ ref: file.path, layout: 'loose_tape', sources: parsed.name ? [nameSource('tape', parsed.name)] : [], castingId: parsed.castingId,
+        several: parsed.names.length > 1, labels: labelsFor(dir), files: [file] }));
+    }
+    // Loose photos: one group per name prefix ("zinab K (1..5).jpg"), the unnamed rest together as one group to check.
+    const byName = new Map<string, IntakeFile[]>(); const unnamed: IntakeFile[] = [];
+    for (const photo of loosePhotos) {
+      const parsed = parseFileName(photo.name);
+      if (!parsed.name) { unnamed.push(photo); continue; }
+      const key = normaliseName(parsed.name); byName.set(key, [...(byName.get(key) ?? []), photo]);
+    }
+    for (const photos of byName.values()) {
+      const text = parseFileName(photos[0]!.name).name!;
+      groups.push(finishGroup({ ref: `${dir}/#${normaliseName(text)}`, layout: 'loose_photos', sources: [nameSource('photo', text)], labels: labelsFor(dir), files: photos }));
+    }
+    if (unnamed.length) groups.push(finishGroup({ ref: `${dir}/#unnamed`, layout: 'loose_photos', sources: [], labels: labelsFor(dir), files: unnamed }));
+  }
+  const categories = [...dirs].filter(dir => dir && !isPersonFolder(dir)).sort()
+    .map(path => ({ path, labels: folderLabels(path.split('/').at(-1)!) })).filter(category => category.labels.length);
+  return { groups, skipped, categories };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Duplicates inside one batch
+// ---------------------------------------------------------------------------------------------------------------
+
+export interface FileDigest { path: string; sha256: string; perceptualHash?: string | null }
+export interface MergedGroup extends IntakeGroup {
+  /** Refs of other groups folded into this one (the same person twice in the batch). */
+  mergedRefs: string[];
+  /** Paths dropped because the same bytes are already in this group. */
+  repeatPaths: string[];
+  /** Other groups whose name only sounds like this one ("مشتها" / "مشتهي"): shown together, never merged automatically. */
+  similarRefs: string[];
+}
+
+/**
+ * Fold the same person appearing twice in one batch into one group: groups sharing identical bytes, or with the
+ * same normalised name. Identical files inside a group are kept once. Names that only sound alike are linked, not merged.
+ */
+export function mergeWithinBatch(groups: readonly IntakeGroup[], digests: readonly FileDigest[]): MergedGroup[] {
+  const hashOf = new Map(digests.map(d => [d.path, d.sha256]));
+  const parent = groups.map((_, i) => i);
+  const find = (i: number): number => { while (parent[i] !== i) { parent[i] = parent[parent[i]!]!; i = parent[i]!; } return i; };
+  const union = (a: number, b: number) => { const ra = find(a); const rb = find(b); if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb); };
+  const byHash = new Map<string, number>(); const byName = new Map<string, number>();
+  groups.forEach((group, i) => {
+    // Unnamed loose photos never pull other groups together by name.
+    if (group.name && !group.flags.includes('several_names')) {
+      const key = normaliseName(group.name); const seen = byName.get(key); if (seen === undefined) byName.set(key, i); else union(seen, i);
+    }
+    for (const file of group.files) {
+      const hash = hashOf.get(file.path); if (!hash) continue;
+      const seen = byHash.get(hash);
+      // A tape shared by groups with several names is a group tape: it must not merge people (m30 rule).
+      if (seen === undefined) byHash.set(hash, i); else if (!group.flags.includes('several_names') && !groups[seen]!.flags.includes('several_names')) union(seen, i);
+    }
+  });
+  const merged = new Map<number, MergedGroup>();
+  groups.forEach((group, i) => {
+    const root = find(i); const into = merged.get(root);
+    if (!into) { merged.set(root, { ...group, files: [...group.files], sources: [...group.sources], labels: [...group.labels], mergedRefs: [], repeatPaths: [], similarRefs: [] }); return; }
+    into.mergedRefs.push(group.ref);
+    into.files.push(...group.files);
+    for (const source of group.sources) if (!into.sources.some(s => normaliseName(s.text) === normaliseName(source.text))) into.sources.push(source);
+    for (const label of group.labels) if (!into.labels.some(l => l.kind === label.kind)) into.labels.push(label);
+    into.sources.sort((a, b) => b.words - a.words);
+    into.name = into.sources[0]?.text ?? into.name;
+    into.nameAr = into.sources.find(s => s.arabic)?.text ?? null;
+    into.nameLatin = into.sources.find(s => !s.arabic)?.text ?? null;
+  });
+  const out = [...merged.values()];
+  for (const group of out) {
+    const seen = new Set<string>(); const kept: IntakeFile[] = [];
+    for (const file of group.files) {
+      const hash = hashOf.get(file.path);
+      if (hash && seen.has(hash)) { group.repeatPaths.push(file.path); continue; }
+      if (hash) seen.add(hash); kept.push(file);
+    }
+    group.files = kept;
+  }
+  // Similar names (same sound keys, different spelling) stay separate but point at each other.
+  const soundKey = (name: string) => nameTokens(normaliseName(name)).map(nameSkeleton).join(' ');
+  const bySound = new Map<string, MergedGroup[]>();
+  for (const group of out) {
+    if (!group.name || group.flags.includes('one_word_name')) continue;
+    const key = soundKey(group.name); bySound.set(key, [...(bySound.get(key) ?? []), group]);
+  }
+  for (const same of bySound.values()) for (const a of same) for (const b of same) if (a !== b) a.similarRefs.push(b.ref);
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Perceptual hash for photos (archive photos were stored re-encoded, so their sha256 never matches the original)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** 64-bit difference hash from a 9×8 greyscale image (row-major, 72 values 0–255), as 16 hex characters. */
+export function dHash(grey9x8: ArrayLike<number>): string {
+  if (grey9x8.length !== 72) throw new Error('dHash needs 9×8 = 72 grey values.');
+  let bits = 0n;
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bits = (bits << 1n) | (grey9x8[y * 9 + x]! < grey9x8[y * 9 + x + 1]! ? 1n : 0n);
+  return bits.toString(16).padStart(16, '0');
+}
+
+/** Number of differing bits between two dHash values. */
+export function hammingDistance(a: string, b: string): number {
+  let x = BigInt(`0x${a}`) ^ BigInt(`0x${b}`); let n = 0;
+  while (x) { n += Number(x & 1n); x >>= 1n; }
+  return n;
+}
+
+/** Two photos are the same picture (re-saved, resized, recompressed) at this distance or less. */
+export const PHOTO_SAME_DISTANCE = 6;

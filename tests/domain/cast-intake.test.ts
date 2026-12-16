@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  dHash, folderLabels, groupIntake, hammingDistance, intakeFile, mergeWithinBatch, namesAgree, parseFileName, parseFolderName, tidyName,
+  type IntakeFileInput,
+} from '../../packages/domain/src/cast-intake.ts';
+
+// A synthetic batch with the same shape as a real one (audited 2026-12-16): batch → category → person, loose Arabic-named
+// tapes, Latin-named person folders full of generic photo names, the same person in two batches, a folder whose tape names
+// someone else, nickname folders, and country / gender category folders. All names are invented.
+const MB = 1024 * 1024;
+const BATCH: IntakeFileInput[] = [
+  { path: 'Hero B2/Hero/كريم سامي الحداد.mp4', size: 5 * MB },
+  { path: 'Hero B2/Hero/طارق نبيل منصور.mp4', size: 4 * MB },
+  { path: 'Hero B2/Hero/طارق نبيل منصوري.mp4', size: 6 * MB },
+  { path: 'Hero B2/Hero/Tarek Hosny/طارق حسني عبده.mp4', size: 7 * MB },
+  { path: 'Hero B2/Hero/Tarek Hosny/omar hosny (1).jpg', size: 200_000 },
+  { path: 'Hero B2/Hero/Tarek Hosny/IMG_4411.jpg', size: 150_000 },
+  { path: 'Hero B2/Hero/Mohamed El Sayad/محمود الصياد.mp4', size: 6 * MB },
+  { path: 'Hero B2/Hero/Mohamed El Sayad/PHOTO-2026-01-10-14-43-39.jpg', size: 90_000 },
+  { path: 'Hero B2/Hero Women/سلمى عادل.mp4', size: 5 * MB },
+  { path: 'Hero B2/Hero Women/Lamia Farouk/PHOTO-2026-09-06-01-15-27.jpg', size: 80_000 },
+  { path: 'Hero B2/Hero Women/Lamia Farouk/VIDEO-2026-09-06-01-15-24.mp4', size: 1.4 * MB },
+  { path: 'Hero B2/Hero Women/Lamia Farouk/WhatsApp Image 2025-06-17 at 16.47.09_34a1293e.jpg', size: 70_000 },
+  { path: 'Hero B2/Hero Women/Lamia Farouk/WhatsApp Image 2025-06-17 at 16.47.09_6fd4d36a.jpg', size: 70_000 },
+  { path: 'Hero B2/Hero Women/Dodo/IMG_1.WEBP', size: 60_000 },
+  { path: 'Hero B3/Female/سلمى عادل.mp4', size: 7 * MB },
+  { path: 'Hero B3/Female/Lamia Farouk/PHOTO-2026-09-06-01-15-27.jpg', size: 80_000 },
+  { path: 'Hero B3/Female/Lamia Farouk/Screenshot 2026-01-02 at 10.11.12 AM.png', size: 300_000 },
+  { path: 'Hero B3/Male/Ziad Kamel/IMG_0001.jpg', size: 100_000 },
+  { path: 'Real/الامارات/Hind/hind K (1).jpg', size: 100_000 },
+  { path: 'Real/الامارات/Hind/hind K (2).jpg', size: 100_000 },
+  { path: 'Real/باسبور/بنات/نورا الشمري.mp4', size: 4 * MB },
+  { path: 'Real/مواليد/شباب/fares adel/فارس عادل الشهري.mp4', size: 5 * MB },
+  { path: 'Real/مواليد/شباب/fares adel/fares adel M (1).jpg', size: 100_000 },
+  { path: 'Real/مواليد/شباب/حسام و ياسر.mp4', size: 9 * MB },
+  { path: 'Hero B2/notes.pdf', size: 10_000 },
+  { path: 'Hero B2/Hero/long tape.mov', size: 300 * MB },
+];
+
+test('file names: generic camera and app names say nothing; takes, copies, dates and code letters are tidied away', () => {
+  for (const generic of ['IMG_6196.jpg', 'PHOTO-2026-09-06-01-15-27 2.jpg', 'PHOTO-2021-02-03-20-29-11_1.jpg', 'WhatsApp Video 2022-06-12 at 5.33.40 PM.mp4',
+    'WhatsApp Image 2025-06-17 at 16.47.09_34a1293e.jpg', 'VIDEO-2026-09-06-01-15-24.mp4', 'Screenshot 2026-01-02 at 10.11.12 AM.png', '20.jpg',
+    'M3.jpg', '467894_10150_8899_n.jpg', 'someuser_1700000000_123456_789.jpg', 'IMG_4411.WEBP']) {
+    assert.equal(parseFileName(generic).generic, true, generic);
+  }
+  assert.equal(parseFileName('hind K (3).jpg').name, 'hind');
+  assert.equal(parseFileName('fares adel M (1).jpg').name, 'fares adel');
+  assert.equal(parseFileName('omar hosny (1).jpg').name, 'omar hosny');
+  assert.equal(parseFileName('طارق نبيل منصور.mp4').name, 'طارق نبيل منصور');
+  assert.equal(parseFileName('Salma Adel take 2 final.mp4').name, 'Salma Adel');
+  assert.deepEqual(parseFileName('حسام و ياسر.mp4').names, ['حسام', 'ياسر']);
+  assert.deepEqual(parseFileName('Hossam & Yasser.mp4').names, ['Hossam', 'Yasser']);
+  assert.equal(parseFileName('EPS-1234 Salma Adel.mp4').castingId, 'EPS-1234');
+  assert.equal(tidyName('Nour  M'), 'Nour');
+  assert.equal(tidyName('K'), 'K');
+  assert.equal(parseFolderName('Tarek Hosny'), 'Tarek Hosny');
+});
+
+test('category folders: gender on by default, a country only offered; project words give nothing', () => {
+  assert.deepEqual(folderLabels('Female').map(l => [l.kind, l.value, l.on]), [['gender', 'female', true]]);
+  assert.deepEqual(folderLabels('Hero Women').map(l => l.value), ['female']);
+  assert.deepEqual(folderLabels('Male').map(l => l.value), ['male']);
+  assert.deepEqual(folderLabels('بنات').map(l => l.value), ['female']);
+  assert.deepEqual(folderLabels('شباب').map(l => l.value), ['male']);
+  assert.deepEqual(folderLabels('الامارات').map(l => [l.kind, l.value, l.on]), [['country', 'United Arab Emirates', false]]);
+  for (const project of ['Hero', 'Real', 'Hero B2', 'باسبور', 'مواليد']) assert.deepEqual(folderLabels(project), [], project);
+});
+
+test('names agree across scripts, but Mohamed and Mahmoud stay different people', () => {
+  assert.equal(namesAgree('Fares Adel', 'فارس عادل الشهري'), true);
+  assert.equal(namesAgree('hind', 'Hind'), true);
+  assert.equal(namesAgree('Mohamed El Sayad', 'محمود الصياد'), false);
+  assert.equal(namesAgree('Tarek Hosny', 'omar hosny'), false);
+});
+
+test('a listing becomes people: loose tapes, person folders, labels, skipped files', () => {
+  const listing = groupIntake(BATCH);
+  const byRef = new Map(listing.groups.map(g => [g.ref, g]));
+  assert.deepEqual(listing.skipped.map(f => [f.name, f.skip]), [['notes.pdf', 'unsupported'], ['long tape.mov', 'too_big']]);
+
+  const loose = byRef.get('Hero B2/Hero/كريم سامي الحداد.mp4')!;
+  assert.equal(loose.layout, 'loose_tape'); assert.equal(loose.name, 'كريم سامي الحداد'); assert.deepEqual(loose.labels, []);
+
+  const tarek = byRef.get('Hero B2/Hero/Tarek Hosny')!;
+  assert.equal(tarek.layout, 'person_folder'); assert.equal(tarek.files.length, 3);
+  assert.equal(tarek.name, 'طارق حسني عبده'); assert.equal(tarek.nameAr, 'طارق حسني عبده'); assert.equal(tarek.nameLatin, 'Tarek Hosny');
+  assert.ok(tarek.flags.includes('sources_disagree'), 'photos named for someone else');
+
+  assert.ok(byRef.get('Hero B2/Hero/Mohamed El Sayad')!.flags.includes('sources_disagree'));
+
+  const lamia = byRef.get('Hero B2/Hero Women/Lamia Farouk')!;
+  assert.equal(lamia.name, 'Lamia Farouk'); assert.deepEqual(lamia.labels.map(l => l.value), ['female']); assert.deepEqual(lamia.flags, []);
+  assert.ok(byRef.get('Hero B2/Hero Women/Dodo')!.flags.includes('one_word_name'));
+  assert.deepEqual(byRef.get('Hero B3/Male/Ziad Kamel')!.labels.map(l => l.value), ['male']);
+
+  const hind = byRef.get('Real/الامارات/Hind')!;
+  assert.equal(hind.layout, 'person_folder'); assert.deepEqual(hind.labels.map(l => [l.kind, l.on]), [['country', false]]);
+  const fares = byRef.get('Real/مواليد/شباب/fares adel')!;
+  assert.equal(fares.nameLatin, 'fares adel'); assert.equal(fares.nameAr, 'فارس عادل الشهري'); assert.deepEqual(fares.flags, []);
+  assert.ok(byRef.get('Real/مواليد/شباب/حسام و ياسر.mp4')!.flags.includes('several_names'));
+  assert.deepEqual(byRef.get('Real/باسبور/بنات/نورا الشمري.mp4')!.labels.map(l => l.value), ['female']);
+  assert.ok(listing.categories.some(c => c.path === 'Hero B3/Female'));
+});
+
+test('duplicates inside one batch: same bytes or same name merge; sound-alike names are only linked; group tapes never merge', () => {
+  const listing = groupIntake(BATCH);
+  const digests = BATCH.filter(f => !intakeFile(f).skip).map(f => ({ path: f.path, sha256: f.path.replace(/^Hero B[23]\/(Hero Women|Female)\//u, '') }));
+  // The two WhatsApp copies in one folder are the same bytes.
+  digests.find(d => d.path.endsWith('_6fd4d36a.jpg'))!.sha256 = digests.find(d => d.path.endsWith('_34a1293e.jpg'))!.sha256;
+  const people = mergeWithinBatch(listing.groups, digests);
+  const lamia = people.find(p => p.name === 'Lamia Farouk')!;
+  assert.deepEqual(lamia.mergedRefs, ['Hero B3/Female/Lamia Farouk']);
+  assert.equal(lamia.repeatPaths.length, 2, 'the shared photo across batches and the WhatsApp copy');
+  assert.equal(people.filter(p => p.name === 'سلمى عادل').length, 1, 'same name in two batches');
+  const tarek1 = people.find(p => p.name === 'طارق نبيل منصور')!;
+  assert.deepEqual(tarek1.similarRefs, ['Hero B2/Hero/طارق نبيل منصوري.mp4']);
+  assert.equal(people.length, listing.groups.length - 2);
+});
+
+test('photo perceptual hash: identical pictures 0 apart, a small change a few bits, unrelated far apart', () => {
+  const ramp = Array.from({ length: 72 }, (_, i) => (i * 37) % 256);
+  const nudged = ramp.map((v, i) => (i === 10 ? v + 1 : v));
+  const other = ramp.map(v => 255 - v);
+  assert.equal(dHash(ramp).length, 16);
+  assert.equal(hammingDistance(dHash(ramp), dHash(ramp)), 0);
+  assert.ok(hammingDistance(dHash(ramp), dHash(nudged)) <= 2);
+  assert.ok(hammingDistance(dHash(ramp), dHash(other)) > 20);
+});
