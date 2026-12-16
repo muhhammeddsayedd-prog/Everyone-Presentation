@@ -1,5 +1,11 @@
 # Everyone Presentation Studio - current English-output rollout
 
+## c18 — Welcome setup + Claude everywhere (2026-12-16, branch c18/welcome-claude off c17/cast-search-fix fbf8d81b, local only)
+- Status: implemented_local. Nothing pushed, deployed or applied live. New migration m81 (`20261216100000`, real Claude connection status), replica only.
+- Welcome guide: You (required profile) → Connect Claude (live status, Later) → tour; later visits ask only for what is missing; guests have no Claude step yet.
+- GET /me/claude-connection + MCP get_my_claude_connection; Connect Claude in Help, Home checklist, Profile, the start page (toggle removed) and an animated button in the account menu; Claude mark wherever the UI means Claude (placeholder until the owner's svg).
+- Evidence: DB 14/14, unit 1059/1059, contracts 13/13, parity PASS. Handoff: tracking/handoffs/2026-12-16-c18-welcome-claude.md.
+
 ## c17 — Cast search fix, Parts B–D (2026-12-15, same branch, local only)
 - Status: implemented_local. Nothing pushed, deployed or applied live. New migrations m79 (batch name search) and m80 (batch profile/video reads), replica only.
 - B: find_people / search_candidates take `names` (≤100); POST /candidates/search-batch. 230-name deck = 3 calls (≤3.6 s), same answers as single search.

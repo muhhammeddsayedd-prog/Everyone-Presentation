@@ -1,5 +1,9 @@
 # Everyone Presentation Studio - current English-output handoff
 
+## Latest — 2026-12-16 c18 welcome setup + Claude (c18/welcome-claude, local only)
+
+New users now confirm their profile, then connect Claude, then see the tour. Connected is the Studio's real answer (m81, replica only), shown in the welcome guide, Help, the Home checklist, Profile, the project start page and a new animated Claude button in the account menu. The Claude mark replaces the generic sparkle wherever the UI means Claude. Waiting for the owner: m81 live, push/deploy, the logo file, and the guest-MCP choice. Details: [handoff](handoffs/2026-12-16-c18-welcome-claude.md).
+
 ## Latest — 2026-12-15 c17 cast search fix, Parts B–D (c17/cast-search-fix, local only)
 
 Lists of names now go through the existing tools in up to 100 names a call (m79). Project pages read their people 100 at a time instead of one by one (m80 + client batcher), and photos are cached for a year. Live data: 241 duplicate links applied under Muhammed's account (28 wrong links from shared group tapes were undone; undo files kept per batch). Pictures can load through signed Storage links (C6). No migration is live. The slides preview runs cf52c6af as dpl_GgvE6FjM (rollback pilot-rof3vm1i5). Staging and production web are unchanged. Details: [handoff](handoffs/2026-12-15-c17-cast-search.md).

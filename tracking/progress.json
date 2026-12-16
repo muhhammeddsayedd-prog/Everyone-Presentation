@@ -16892,5 +16892,29 @@
     "results": "docs/audits/2026-12-14-cast-search-fix-results.md",
     "next": "Owner: names/aliases review (restores 3 lost spellings), 2 data swaps (Badr Hany/Guirguis Gamil), review same-name subgroups in wrong-links; release m77a-m80 + web deploy (C1/C4/C6) only with explicit yes",
     "handoff": "tracking/handoffs/2026-12-15-c17-cast-search.md"
+  },
+  "c18_welcome_claude": {
+    "date": "2026-12-16",
+    "branch": "c18/welcome-claude",
+    "base": "c17/cast-search-fix fbf8d81b",
+    "status": "implemented_local",
+    "deployed": false,
+    "pushed": false,
+    "migrations": {
+      "20261216100000_m81_my_claude_connection": "replica only"
+    },
+    "evidence": {
+      "db": "tests/db/c18/m81-claude-connection.sql 14/14 on eps-c17-clean",
+      "unit": "1059/1059",
+      "contracts": "13/13, m07 parity PASS",
+      "e2e": "full 434: 418 passed / 6 failed / 10 skipped; 2 updated for new behaviour (now pass), 1 load flake (6/6 alone), 3 pre-existing on c17 base (external-member-access x2, roles check)"
+    },
+    "blocked": [
+      "m81 live apply + live auth grant-option check need owner yes",
+      "push/deploy need owner yes",
+      "owner logo file claude-mark.svg",
+      "guest MCP decision (A/B/C)"
+    ],
+    "handoff": "tracking/handoffs/2026-12-16-c18-welcome-claude.md"
   }
 }
