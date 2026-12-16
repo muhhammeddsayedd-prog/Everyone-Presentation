@@ -77,6 +77,18 @@
           "http_source": "apps/web/lib/workspace-summary-http.ts"
         },
         {
+          "operation": "get_workspace_role_counts",
+          "domain_symbol": "getWorkspaceRoleCounts",
+          "domain_source": "packages/central/src/studio.ts",
+          "http_source": "apps/web/lib/workspace-summary-http.ts"
+        },
+        {
+          "operation": "get_workspace_slide_roster",
+          "domain_symbol": "getWorkspaceSlideRoster",
+          "domain_source": "packages/central/src/studio.ts",
+          "http_source": "apps/web/lib/workspace-summary-http.ts"
+        },
+        {
           "operation": "create_project",
           "domain_symbol": "createProject",
           "domain_source": "packages/central/src/studio.ts",

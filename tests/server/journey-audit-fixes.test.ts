@@ -123,7 +123,7 @@ test('A8 project_status lists slots, leaves out expired links, counts feedback f
   }, { now: () => now });
   const status = await projectStatus(run.ctx, { project_id: 'p1' });
   const selection = status.lanes.find(lane => lane.lane === 'picked')!;
-  assert.deepEqual(selection.live_links.map(link => link.id), ['l1', 'l2']);
+  assert.deepEqual(selection.live_links.map((link: { id: string }) => link.id), ['l1', 'l2']);
   assert.deepEqual(selection.feedback, { likes: 3, dislikes: 0, comments: 2, unresolved: 2 });
   // Cycle 15 (A3): who is on each slide, by id (no extra reads); names only when asked.
   const cast = { assignment_id: 'a1', candidate_id: 'c1', workspace_candidate_id: 'wc1', lane: 'final', position: 'main', picture_chosen: true };
@@ -161,7 +161,9 @@ test('A9/A10 review_digest suggests reply_to_client and says since limits commen
 
 test('A9 wait_for_job sends a finished brief reading to find_people (cycle 15) and a finished render to check_export', async () => {
   const job = (kind: string) => ({ id: 'j1', workspace_id: W, kind, status: 'succeeded', stage: null, attempt: 1, progress_completed: null, progress_total: null, resource_id: 'v1', error: null, row_version: 2 });
-  const specs = await waitForJob(fake({ get_job: () => job('specs_extract'), list_roles: () => [{ id: 'r1', name: 'Mother', archived: false, clarifications: [] }], list_slots: () => [] }).ctx, { job_id: 'j1', wait_seconds: 0 });
+  const specs = await waitForJob(fake({ get_job: () => job('specs_extract'), list_roles: () => [{ id: 'r1', name: 'Mother', archived: false, clarifications: [] }], list_slots: () => [],
+    // c19: without m82 the slide ids come from list_slots per role.
+    get_workspace_slide_roster: () => { throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Needs m82.', 501); }, get_workspace: () => ({ id: W, project_id: 'p1', active_output: 'final' }) }).ctx, { job_id: 'j1', wait_seconds: 0 });
   assert.deepEqual(specs.next_actions[0], { tool: 'find_people', arguments: { workspace_id: W, role_ids: ['r1'] }, why: specs.next_actions[0].why });
   const render = await waitForJob(fake({ get_job: () => job('presentation_render') }).ctx, { job_id: 'j1', wait_seconds: 0 });
   assert.deepEqual(render.next_actions[0], { tool: 'check_export', arguments: { version_id: 'v1' }, why: render.next_actions[0].why });

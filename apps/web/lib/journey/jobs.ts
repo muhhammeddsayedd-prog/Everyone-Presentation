@@ -1,4 +1,5 @@
-import { invalid, listAll, mapLimit, optional, type JourneyContext, type NextAction } from './context';
+import type { WorkspaceSlideRoster } from '@eps/domain';
+import { invalid, listAll, mapLimit, optional, studioUrl, type JourneyContext, type NextAction } from './context';
 
 interface Job { id: string; workspace_id: string; kind: string; status: string; stage: string | null; attempt: number; progress_completed: number | null; progress_total: number | null;
   resource_id: string | null; error: { code: string; message: string; retryable: boolean; details?: Record<string, unknown> } | null; row_version: number; can_retry?: boolean;
@@ -76,13 +77,21 @@ export async function waitForJob(ctx: JourneyContext, input: { job_id: string; w
     const active = roles.filter(role => !role.archived);
     const questions = active.reduce((sum, role) => sum + role.clarifications.filter(item => item.resolved !== true).length, 0);
     // Cycle 15 (A2): the roles with their ids and slide ids, so casting can start without project_status or list_roles.
-    const slots = await mapLimit(active, 4, async role => (await optional(listAll<Slot>(ctx.call, 'list_slots', { role_id: role.id }))) ?? null);
+    // c19: the slide ids of every role from one read (m82) with the workspace for the Studio link; one read per role without m82.
+    const [roster, workspace] = await Promise.all([
+      optional(ctx.call<WorkspaceSlideRoster>('get_workspace_slide_roster', { workspace_id: job.workspace_id }).then(result => result.data)),
+      optional(ctx.call<{ id: string; project_id: string; active_output: string }>('get_workspace', { workspace_id: job.workspace_id }).then(result => result.data)),
+    ]);
+    const slots = roster ? active.map(role => roster.slides.filter(slide => slide.role_id === role.id).map(slide => ({ id: slide.slot_id, label: slide.label, archived: false })))
+      : await mapLimit(active, 4, async role => (await optional(listAll<Slot>(ctx.call, 'list_slots', { role_id: role.id }))) ?? null);
+    const studio_url = workspace ? studioUrl(ctx.appOrigin, workspace.project_id, workspace) : null;
     outcome = { workspace_id: job.workspace_id, open_questions: questions, roles: active.map((role, index) => ({ role_id: role.id, name: role.name, headcount: role.headcount ?? null,
       slot_ids: slots[index]?.filter(slot => !slot.archived).map(slot => slot.id) ?? null, open_questions: role.clarifications.filter(item => item.resolved !== true).length,
       cast_filters_set: Boolean(role.cast_filters && Object.values(role.cast_filters).some(value => Array.isArray(value) ? value.length > 0 : value !== null && value !== undefined && value !== false)) })) };
     if (active.length) next_actions.push({ tool: 'find_people', arguments: { workspace_id: job.workspace_id, role_ids: active.slice(0, 6).map(role => role.id) }, why: 'Find people for these roles in one call.' });
 
-    return { summary: `${label}: done. ${active.length} role${active.length === 1 ? '' : 's'} (${active.map(role => role.name).join(', ')}), ${questions} open question${questions === 1 ? '' : 's'}.`, ...base, outcome, next_actions };
+    return { summary: `${label}: done. ${active.length} role${active.length === 1 ? '' : 's'} (${active.map(role => role.name).join(', ')}), ${questions} open question${questions === 1 ? '' : 's'}.${studio_url ? ` Open it in the Studio: ${studio_url}` : ''}`,
+      ...base, outcome, studio_url, next_actions };
   }
   if (job.kind === 'candidate_scan' && job.candidate_result) {
     outcome = { ...job.candidate_result };

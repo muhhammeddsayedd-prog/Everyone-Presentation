@@ -182,7 +182,8 @@ test('project_status reads waiting and failed jobs and says what failed in its s
     list_jobs: input => input.status === 'failed' ? Array.from({ length: 169 }, (_, i) => ({ id: `f${i}`, kind: 'portrait_framing', status: 'failed', stage: 'frame',
       progress_completed: null, progress_total: null, created_at: '2026-12-07T10:00:00Z', updated_at: '2026-12-07T10:30:00Z', error: { code: 'PROCESSING_FAILED' } })) : [],
   }, { now: () => now });
-  const status = await projectStatus(ctx, { project_id: 'p1' });
+  // c19: 130 people answers counts by default; the failed-jobs report is in view full.
+  const status = await projectStatus(ctx, { project_id: 'p1', view: 'full' });
   assert.deepEqual(calls.filter(row => row.name === 'list_jobs').map(row => row.input.status).sort(), ['failed', 'queued', 'running', 'waiting_for_input']);
   assert.equal(status.failed_last_24h?.total, 169);
   assert.match(status.summary, /Jobs: 169 failed in the last 24 h \(portrait framing 169: PROCESSING_FAILED\)\./u);
@@ -239,7 +240,7 @@ test('find_project leaves archived projects out, lists them on request, filters 
     : [folder({ labels: ['test'] })] });
   const active = await findProject(ctx, { q: 'breadfast' });
   assert.deepEqual(calls[0].input, { q: 'breadfast', scope: 'all', view: 'active', limit: 10 });
-  assert.deepEqual(active.projects[0], { project_id: 'p1', name: 'Breadfast', client: 'Not provided', workspace_id: 'w1', started: true, can_edit: true, archived: false, labels: ['test'] });
+  assert.deepEqual(active.projects[0], { project_id: 'p1', name: 'Breadfast', client: 'Not provided', workspace_id: 'w1', started: true, can_edit: true, archived: false, labels: ['test'], studio_url: null });
   const archived = await findProject(ctx, { q: 'breadfast', archived: true });
   assert.equal(archived.projects[0].archived, true); assert.equal(archived.next_actions[0].tool, 'archive_project');
   assert.match(archived.summary, /^1 archived project found/u);

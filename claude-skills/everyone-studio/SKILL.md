@@ -20,11 +20,13 @@ You act **as the signed-in person**, with exactly their permissions and never mo
 ## Start every task the same way
 
 1. `find_project` with the name or client the person used. If several match, list them and ask; never pick by guess.
-2. `project_status` with that `project_id`. It returns:
+2. `project_status` with that `project_id`. Up to 60 people it returns the full view:
    - roles with their **slots** (`slot_id`, `label`, `open`, `main_assignment_ids`) and open questions;
    - who is on each slot (`cast`: `assignment_id`, `candidate_id`, `workspace_candidate_id`, `lane`, `position`, `picture_chosen`). Add `roster: "names"` for their names, or `roster: "none"` to leave it out;
    - people per lane, live client links with feedback counts, and running jobs;
-   - `next_actions`.
+   - `next_actions`, and `studio_url`, the presentation's link in the Studio.
+
+   Above 60 people it returns `view: "counts"` (roles with slot and people counts, lane totals, running jobs), which stays fast at any size. Ask `view: "slides"` for every slide with its people in order (names, lanes, picture state) in one read, or `view: "full"` only when you need client links, feedback or failed jobs.
 3. Then use the task skill:
 
 | The person wants to… | Skill |
@@ -42,7 +44,7 @@ You act **as the signed-in person**, with exactly their permissions and never mo
 For "build the presentation from this brief", about 10–12 calls are enough. Batch every step; don't loop one person or one role at a time.
 
 1. `find_project`. If it has roles already, use `project_status` instead of starting again.
-2. `start_presentation` with `brief_text`. It answers a `job_id`.
+2. `start_presentation` with `brief_text`. It answers a `job_id` and `studio_url` (the presentation's link in the Studio).
 3. `wait_for_job { job_id }`, once or twice (it waits up to 120 s per call). When done, `outcome.roles` lists each role's `role_id`, `name`, `headcount`, `slot_ids`, `open_questions` and whether cast filters are set (`cast_filters_set: true | false`), plus `workspace_id`. You don't need `project_status` for the ids. Show the person the roles and open questions before casting.
 4. `find_people { workspace_id, role_ids: [...≤6] }`: every role in one call, each with its own fit. A person with `in_project: true` is already in this presentation.
 5. Optional: one `contact_sheet { candidate_ids: [...≤16] }` to compare faces.

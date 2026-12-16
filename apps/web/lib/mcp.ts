@@ -58,7 +58,7 @@ import { handleAccessScopeRequest, isAccessScopeRoute, type AccessHandlers } fro
 import type { MemberOperations } from '@eps/domain';
 
 const IMPLEMENTED = new Set(['get_capabilities','list_projects','list_clients','list_presentation_types','create_project','get_project','update_project','list_workspaces','create_workspace',
-  'get_workspace','get_workspace_summary','update_workspace','get_specs','submit_specs','update_specs','list_roles','create_role','update_role',
+  'get_workspace','get_workspace_summary','get_workspace_role_counts','get_workspace_slide_roster','update_workspace','get_specs','submit_specs','update_specs','list_roles','create_role','update_role',
   'archive_role','list_slots','resize_role_slots','update_slot','reorder_workspace','create_upload_session','get_upload_session',
   'complete_upload','cancel_upload','get_media','play_media','list_audience_presets','create_audience_preset','update_audience_preset',
   'archive_audience_preset','list_jobs','get_job','retry_job','cancel_job',

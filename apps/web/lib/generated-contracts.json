@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "fad1daa30c6357f0236042edde031740674c045302c9130e12c1e4e9480f08a9",
+  "x-source-sha256": "1409cf7537e561309591e0feadb34666a93e93702b691fbb00ef9b4c9a8a9ad6",
   "$defs": {
     "Id": {
       "type": "string",
@@ -6469,6 +6469,276 @@
           "english_text",
           "english_status"
         ]
+      }
+    },
+    "WorkspaceRoleCounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspace_id",
+        "roles"
+      ],
+      "description": "c19 (m82): per active role, in casting order, its slots and people per lane, from one grouped read.",
+      "properties": {
+        "workspace_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "role_id",
+              "name",
+              "headcount",
+              "open_questions",
+              "slots",
+              "open_slots",
+              "hidden_slots",
+              "people",
+              "mains"
+            ],
+            "properties": {
+              "role_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "name": {
+                "type": "string"
+              },
+              "headcount": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "open_questions": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Questions from the brief not yet resolved."
+              },
+              "slots": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Active slots (slides)."
+              },
+              "open_slots": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Active slots with nobody on them."
+              },
+              "hidden_slots": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Active slots hidden from the presentation."
+              },
+              "people": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "pool",
+                  "picked",
+                  "final"
+                ],
+                "description": "Casting choices per lane: pool = everyone cast (the Selection lane), picked = the Shortlist, final = Final.",
+                "properties": {
+                  "pool": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "picked": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "final": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                }
+              },
+              "mains": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Mains in Final."
+              }
+            }
+          }
+        }
+      }
+    },
+    "WorkspaceSlideRoster": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspace_id",
+        "names_readable",
+        "slides"
+      ],
+      "description": "c19 (m82): every active slide (slot) in casting order with the people on it in slide order, from one read.",
+      "properties": {
+        "workspace_id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "names_readable": {
+          "type": "boolean",
+          "description": "False without cast.read: every name is null."
+        },
+        "slides": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "role_id",
+              "role",
+              "slot_id",
+              "label",
+              "hidden",
+              "people"
+            ],
+            "properties": {
+              "role_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "role": {
+                "type": "string"
+              },
+              "slot_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "label": {
+                "type": "string"
+              },
+              "hidden": {
+                "type": "boolean"
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "assignment_id",
+                    "candidate_id",
+                    "workspace_candidate_id",
+                    "name",
+                    "lane",
+                    "position",
+                    "picture_chosen",
+                    "picture_state",
+                    "portrait_source",
+                    "framed"
+                  ],
+                  "properties": {
+                    "assignment_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                    },
+                    "candidate_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                    },
+                    "workspace_candidate_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                    },
+                    "name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lane": {
+                      "type": "string",
+                      "enum": [
+                        "pool",
+                        "picked",
+                        "final"
+                      ]
+                    },
+                    "position": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "main",
+                            "backup",
+                            "option"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set in Final only."
+                    },
+                    "picture_chosen": {
+                      "type": "boolean",
+                      "description": "A picture was chosen for this project (pinned)."
+                    },
+                    "picture_state": {
+                      "type": "string",
+                      "enum": [
+                        "unset",
+                        "pinned",
+                        "intentionally_empty"
+                      ]
+                    },
+                    "portrait_source": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "frame",
+                            "photo"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "framed": {
+                      "type": "boolean",
+                      "description": "The picture has a saved framing (crop)."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "WorkspaceSummary": {
@@ -15862,7 +16132,8 @@
           "type": "array",
           "items": {
             "type": "object"
-          }
+          },
+          "description": "full: roles with slots (slot_id, label, people, open, Mains, cast); counts: roles with slots, open_slots, hidden_slots, people per lane and mains; slides: roles with their slot_ids."
         },
         "counts": {
           "anyOf": [
@@ -15900,6 +16171,34 @@
             "type": "object"
           },
           "description": "Recent export attempts of the presentation (empty without a presentation)."
+        },
+        "view": {
+          "type": "string",
+          "enum": [
+            "counts",
+            "slides",
+            "full"
+          ],
+          "description": "Which answer this is (see the view input)."
+        },
+        "studio_url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "c19: the project's absolute link in the Studio (the presentation, in the lane it was last left on, when there is one). Give it to the person when they should look or act there. Null when the server does not know its own address."
+        },
+        "slides": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "view slides: every slide in casting order: slide number, role_id, role, slot_id, label, hidden, and people (candidate_id, name, lane, position, picture_chosen, picture_state, portrait_source, framed, assignment_id, workspace_candidate_id)."
         }
       },
       "required": [
@@ -16217,6 +16516,18 @@
               "type": "null"
             }
           ]
+        },
+        "studio_url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "c19: the project's absolute link in the Studio (the presentation, in the lane it was last left on, when there is one). Give it to the person when they should look or act there. Null when the server does not know its own address."
         }
       },
       "required": [
