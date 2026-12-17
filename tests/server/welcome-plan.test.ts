@@ -24,8 +24,8 @@ test('first visit: You, then Claude, then the tour', () => {
 });
 
 test('guests never get the Claude step or the Claude slide', () => {
-  assert.deepEqual(welcomePlan({ ...base, guest: true }).steps, ['you', 'welcome', 'flow', 'lanes']);
-  assert.deepEqual(welcomePlan({ ...base, guest: true, replay: true }).steps, ['you', 'welcome', 'flow', 'lanes']);
+  assert.deepEqual(welcomePlan({ ...base, guest: true }).steps, ['you', 'welcome', 'flow', 'lanes', 'share']);
+  assert.deepEqual(welcomePlan({ ...base, guest: true, replay: true }).steps, ['you', 'welcome', 'flow', 'lanes', 'share']);
   assert.deepEqual(welcomePlan({ ...base, guest: true, welcomeCompleted: true, profile: full }), { open: false, steps: [] });
 });
 

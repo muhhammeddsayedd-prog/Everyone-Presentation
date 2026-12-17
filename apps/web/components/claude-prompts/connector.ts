@@ -25,17 +25,19 @@ export function connectorClientId(): string {
 
 export type ConnectStep = 'settings' | 'add' | 'approve' | 'try' | 'done';
 
-/** The screen-recorded walkthrough. `available` stays false until the recording is in public/guides; then the player
- * shows and each step's `at` (seconds) lets the step list seek the video. */
-export const CONNECT_VIDEO: {
-  available: boolean; src: string; captions: string; poster: string; chapters: { step: ConnectStep; at: number }[];
-} = {
-  available: false,
-  src: '/guides/connect-claude.mp4',
-  captions: '/guides/connect-claude.vtt',
-  poster: '/guides/connect-claude-poster.jpg',
-  chapters: [],
+/** The screen-recorded walkthrough (owner's recording, 2026-12-17): Claude's Settings → Connectors, adding the custom
+ * connector, and turning it on in a chat. It lives with the other recordings (components/guides/flow-videos.ts); each
+ * step's `at` (seconds) lets the step list seek the video, and the video marks the step it is showing. */
+export const CONNECT_VIDEO: { id: string; chapters: { step: ConnectStep; at: number }[] } = {
+  id: 'C2-claude-connector',
+  chapters: [{ step: 'settings', at: 0 }, { step: 'add', at: 33 }, { step: 'try', at: 56 }],
 };
+/** Other recordings offered beside it: the Studio's own Claude places, and the Claude prompts library. */
+export const CLAUDE_VIDEOS: { id: string; label: string }[] = [
+  { id: CONNECT_VIDEO.id, label: 'Connect in Claude' },
+  { id: 'C1-studio-claude', label: 'Claude in the Studio' },
+  { id: '05-build-with-claude', label: 'Claude prompts' },
+];
 
 // c18: whether Claude is connected is read from the Studio (components/claude/useClaudeConnection.ts, m81); the old
 // per-browser toggle (localStorage eps.claude-connected) is no longer read or written.

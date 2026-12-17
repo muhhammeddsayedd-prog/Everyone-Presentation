@@ -133,8 +133,16 @@ test('a new user confirms their profile, connects Claude, then sees the tour (ow
 
   const tour = page.getByRole('dialog', { name: /Welcome to Presentation Studio, Alex\./u });
   await expect(tour).toBeVisible();
+  // 2026-12-17: each tour step plays a screen recording with its steps beside it.
+  await expect(tour.locator('video')).toHaveAttribute('src', '/guides/flows/02-create-a-project.mp4');
+  await expect(tour.getByRole('list', { name: /Steps in this recording/u }).getByRole('button')).toHaveCount(7);
+  await page.screenshot({ path: 'test-results/c21-welcome-tour-video.png' });
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: 'test-results/c21-welcome-tour-video-mobile.png' });
+  await page.setViewportSize(size);
   await tour.getByRole('button', { name: 'Next' }).click();
-  await expect(page.getByRole('dialog', { name: 'From a brief to a shared presentation' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'From a brief to roles and slides' })).toBeVisible();
   await page.getByRole('button', { name: 'Skip tour' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect.poll(() => patches).toEqual([{ row_version: 0, welcome_completed: true }]);
@@ -152,7 +160,8 @@ test('a new user confirms their profile, connects Claude, then sees the tour (ow
   await expect(step2).toBeVisible();
   await step2.getByRole('button', { name: 'Next', exact: true }).click();
   const again = page.getByRole('dialog');
-  for (let step = 0; step < 3; step++) await again.getByRole('button', { name: 'Next' }).click();
+  for (let step = 0; step < 5; step++) await again.getByRole('button', { name: 'Next' }).click();
+  await expect(again.locator('video')).toHaveAttribute('src', '/guides/flows/05-build-with-claude.mp4');
   await again.getByRole('button', { name: 'Start working' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(patches).toHaveLength(1);
@@ -172,6 +181,10 @@ test('later visits ask only for what is missing; Later puts Claude on the checkl
   await expect(checklist.getByText('Connect Claude (to do)')).toBeAttached();
   await checklist.getByRole('button', { name: 'Connect' }).click();
   await expect(page.getByRole('dialog', { name: 'Connect Claude to the Studio' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/c21-connect-dialog.png' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: 'test-results/c21-connect-dialog-mobile.png' });
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.reload();
@@ -261,5 +274,28 @@ test('Needs you now is as tall as Pulse and scrolls when the list is longer (own
   await list.getByRole('link').last().scrollIntoViewIfNeeded();
   await expect(list.getByRole('link').last()).toBeInViewport();
   await page.screenshot({ path: 'test-results/home-needs-equal-height.png' });
+  expect(errors).toEqual([]);
+});
+
+test('Help → Video tutorials plays the recorded flows, step by step (2026-12-17)', async ({ page }) => {
+  const { errors } = await mock(page, { onboarding: done, claude: { connected: true, sessions: 1 } });
+  await page.goto('/home');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Help and guides' }).click();
+  await page.getByRole('menuitem', { name: /Video tutorials/u }).click();
+  const dialog = page.getByRole('dialog', { name: 'Video tutorials' });
+  await expect(dialog).toBeVisible();
+  const list = dialog.getByRole('navigation', { name: 'Tutorials' });
+  await expect(list.getByRole('button')).toHaveCount(20);
+  await list.getByRole('button', { name: /Share for client review/u }).click();
+  await expect(dialog.locator('video')).toHaveAttribute('src', '/guides/flows/17-share-and-client-review.mp4');
+  const steps = dialog.getByRole('list', { name: 'Steps in Share for client review' });
+  await steps.getByRole('button', { name: /They like a person/u }).click();
+  await expect(steps.getByRole('button', { name: /They like a person/u })).toHaveAttribute('aria-current', 'step');
+  await page.screenshot({ path: 'test-results/c21-video-tutorials.png' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: 'test-results/c21-video-tutorials-mobile.png' });
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
   expect(errors).toEqual([]);
 });

@@ -3,12 +3,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../Icon';
 import { CopyButton } from '../ui/CopyButton';
-import { CONNECT_VIDEO, CONNECTOR_NAME, CONNECTOR_TEST_PROMPT, connectorClientId, connectorUrl, type ConnectStep } from '../claude-prompts/connector';
+import { CLAUDE_VIDEOS, CONNECT_VIDEO, CONNECTOR_NAME, CONNECTOR_TEST_PROMPT, connectorClientId, connectorUrl, type ConnectStep } from '../claude-prompts/connector';
+import { flowVideo, flowVideoPoster, flowVideoSrc } from '../guides/flow-videos';
+import { FlowSteps, FlowVideoFrame, formatTime, useFlowVideo } from '../guides/FlowVideoPlayer';
 import { ClaudeMark } from './ClaudeMark';
 import { useClaudeConnection } from './useClaudeConnection';
 
 /* Connect Claude to the Studio: add the Studio as a custom connector in Claude once (individual account), with the
- * screen-recorded walkthrough when it is available. Steps follow docs/CLAUDE_CONNECTOR_SETUP.md.
+ * screen-recorded walkthrough beside it (2026-12-17: also in the compact dialog and welcome step, with the Studio-side
+ * recordings a tab away). Steps follow docs/CLAUDE_CONNECTOR_SETUP.md.
  * c18: the status at the top is read from the Studio (m81) and re-checked every few seconds while this is open, so it
  * ticks itself when Claude connects. Used by the welcome guide (compact), the Connect Claude dialog and the project
  * start page. */
@@ -22,7 +25,14 @@ function Field({ label, value, hint }: { label: string; value: string; hint?: st
   </div>;
 }
 
-const chapters = CONNECT_VIDEO.available ? CONNECT_VIDEO.chapters : [];
+const chapters = CONNECT_VIDEO.chapters;
+
+/** A Claude recording other than the connector walkthrough, with its own steps. */
+function OtherClaudeVideo({ id }: { id: string }) {
+  const video = flowVideo(id);
+  const { ref, active, seek } = useFlowVideo(video);
+  return <><FlowVideoFrame video={video} videoRef={ref} /><FlowSteps video={video} active={active} onSeek={seek} /></>;
+}
 
 /** The live line above the steps: connected, waiting, or "cannot check" (then the caller may offer a manual continue). */
 export function ClaudeConnectionStatus({ onContinue, continueLabel = 'Continue' }: { onContinue?: () => void; continueLabel?: string }) {
@@ -51,13 +61,15 @@ export function ConnectClaudeGuide({ onConnected, onPrompts, compact = false, sh
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const [active, setActive] = useState<ConnectStep | null>(null);
+  const [tab, setTab] = useState(CONNECT_VIDEO.id);
+  const onConnector = tab === CONNECT_VIDEO.id;
   // Always the production endpoint the claude.ai client is bound to, whichever host shows this page.
   const url = connectorUrl();
   const chapterAt = (step: ConnectStep) => chapters.find(chapter => chapter.step === step)?.at;
 
   useEffect(() => {
     const element = video.current;
-    if (!element || chapters.length === 0) return;
+    if (!element || !onConnector) return;
     const sync = () => {
       let current: ConnectStep | null = null;
       for (const chapter of chapters) if (element.currentTime >= chapter.at) current = chapter.step;
@@ -65,12 +77,13 @@ export function ConnectClaudeGuide({ onConnected, onPrompts, compact = false, sh
     };
     element.addEventListener('timeupdate', sync);
     return () => element.removeEventListener('timeupdate', sync);
-  }, []);
+  }, [onConnector]);
 
   function seek(step: ConnectStep) {
     const at = chapterAt(step); const element = video.current;
     if (at === undefined || !element) return;
     element.currentTime = at; setActive(step); void element.play().catch(() => undefined);
+    element.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
   const steps: { key: ConnectStep; title: string; body: React.ReactNode }[] = [
@@ -96,22 +109,27 @@ export function ConnectClaudeGuide({ onConnected, onPrompts, compact = false, sh
     </> },
   ];
 
-  return <div className="ps-connect" data-video={CONNECT_VIDEO.available && !compact ? 'on' : 'off'} data-compact={compact || undefined}>
+  const connector = flowVideo(CONNECT_VIDEO.id);
+  return <div className="ps-connect" data-video="on" data-compact={compact || undefined}>
     {showStatus && <ClaudeConnectionStatus onContinue={onConnected} />}
-    {CONNECT_VIDEO.available && !compact && <figure className="ps-connect-video">
-      <video ref={video} controls preload="metadata" playsInline muted poster={CONNECT_VIDEO.poster} aria-label="Screen recording: connecting Claude to the Studio">
-        <source src={CONNECT_VIDEO.src} type="video/mp4" />
-        <track kind="captions" src={CONNECT_VIDEO.captions} srcLang="en" label="English" default />
-      </video>
-      <figcaption>Watch it once, or follow the steps. It takes about two minutes.</figcaption>
-    </figure>}
+    <figure className="ps-connect-video">
+      <div className="fv-tabs" role="group" aria-label="Claude recordings">
+        {CLAUDE_VIDEOS.map(item => <button key={item.id} type="button" className="fv-tab" aria-pressed={tab === item.id} onClick={() => setTab(item.id)}>
+          {item.label}<span>{formatTime(flowVideo(item.id).length)}</span></button>)}
+      </div>
+      {onConnector ? <div className="fv-frame">
+        <video key={connector.id} ref={video} className="fv-video" src={flowVideoSrc(connector.id)} poster={flowVideoPoster(connector.id)} controls preload="metadata" playsInline muted
+          aria-label="Screen recording: connecting Claude to the Studio" />
+      </div> : <OtherClaudeVideo key={tab} id={tab} />}
+      <figcaption>{onConnector ? 'Watch it once, or follow the steps. Each step plays its part of the recording.' : 'Pick a step to jump to it.'}</figcaption>
+    </figure>
     <ol className="ps-connect-steps" aria-label="Connect Claude to the Studio">
       {steps.map((step, index) => {
         const at = chapterAt(step.key);
         return <li key={step.key} className="ps-connect-step" data-active={active === step.key || undefined}>
           <span className="ps-connect-num" aria-hidden="true">{index + 1}</span>
           <div className="ps-connect-body">
-            <h3>{at !== undefined && !compact
+            <h3>{at !== undefined && onConnector
               ? <button type="button" className="ps-connect-seek" onClick={() => seek(step.key)} aria-label={`${step.title}: play this part of the video`}>{step.title}<Icon name="play" /></button>
               : step.title}</h3>
             {step.body}

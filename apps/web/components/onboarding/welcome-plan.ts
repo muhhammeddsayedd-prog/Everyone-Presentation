@@ -10,8 +10,9 @@
    - When the profile cannot be read (profile: 'unavailable') the You step is left out rather than blocking the guide,
      and it never reopens by itself for it. */
 
-export type WelcomeStep = 'you' | 'claude' | 'welcome' | 'flow' | 'lanes' | 'claude-info';
-export const TOUR_STEPS: WelcomeStep[] = ['welcome', 'flow', 'lanes', 'claude-info'];
+export type WelcomeStep = 'you' | 'claude' | 'welcome' | 'flow' | 'cast' | 'lanes' | 'share' | 'claude-info';
+/* The tour plays a screen recording per step (2026-12-17). Guests skip Cast (no Cast Library) and Claude. */
+export const TOUR_STEPS: WelcomeStep[] = ['welcome', 'flow', 'cast', 'lanes', 'share', 'claude-info'];
 export const REQUIRED_PROFILE_FIELDS = ['display_name', 'full_name', 'job_title', 'department'] as const;
 export const CLAUDE_LATER_TIP = 'claude-later';
 
@@ -26,7 +27,7 @@ export function profileComplete(profile: ProfileFacts | null): boolean {
 export function welcomePlan({ welcomeCompleted, profile, guest, connection, dismissedTips, replay = false }: {
   welcomeCompleted: boolean; profile: ProfileFacts | null | 'unavailable'; guest: boolean; connection: ConnectionFacts; dismissedTips: readonly string[]; replay?: boolean;
 }): { open: boolean; steps: WelcomeStep[] } {
-  const tour = guest ? TOUR_STEPS.filter(step => step !== 'claude-info') : TOUR_STEPS;
+  const tour = guest ? TOUR_STEPS.filter(step => step !== 'claude-info' && step !== 'cast') : TOUR_STEPS;
   const you: WelcomeStep[] = profile === 'unavailable' ? [] : ['you'];
   if (replay) return { open: true, steps: [...you, ...(guest ? [] : ['claude' as const]), ...tour] };
   const needsProfile = profile !== 'unavailable' && !profileComplete(profile);

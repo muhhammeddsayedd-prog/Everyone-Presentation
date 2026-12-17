@@ -54,6 +54,8 @@
 @import './styles/jobs.css';
 @import './styles/auto-frames.css';
 @import './styles/claude-prompts.css';
+/* Screen-recorded flows: the player, the welcome tour's video steps and Help → Video tutorials (2026-12-17). */
+@import './styles/guides.css';
 @import './styles/share-links.css';
 @import './styles/role-editor.css';
 @import './styles/cast-profile-page.css';

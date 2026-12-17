@@ -31,6 +31,10 @@ type Context = State & {
   claudeOpen: boolean;
   openClaude(): void;
   closeClaude(): void;
+  /** Help → Video tutorials (2026-12-17): open, on a recording when one is named. UI state only. */
+  tutorials: { open: boolean; video: string | null };
+  openTutorials(video?: string | null): void;
+  closeTutorials(): void;
   /** The Claude Prompts side panel (cycle 13): open, and the category it was opened on (null = all). UI state only. */
   prompts: { open: boolean; category: string | null; context: PromptContext; minimized: boolean };
   openPrompts(category?: string | null, context?: PromptContext): void;
@@ -50,6 +54,7 @@ export function OnboardingProvider({ actorId, children }: { actorId: string | nu
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [welcomeReplay, setWelcomeReplay] = useState(false);
   const [claudeOpen, setClaudeOpen] = useState(false);
+  const [tutorials, setTutorials] = useState<Context['tutorials']>({ open: false, video: null });
   const [prompts, setPrompts] = useState<Context['prompts']>({ open: false, category: null, context: {}, minimized: false });
   const current = useRef<Onboarding | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -97,16 +102,19 @@ export function OnboardingProvider({ actorId, children }: { actorId: string | nu
   const closeWelcome = useCallback(() => setWelcomeOpen(false), []);
   const openClaude = useCallback(() => { setActiveTour(null); setClaudeOpen(true); }, []);
   const closeClaude = useCallback(() => setClaudeOpen(false), []);
+  const openTutorials = useCallback((video: string | null = null) => { setActiveTour(null); setTutorials({ open: true, video }); }, []);
+  const closeTutorials = useCallback(() => setTutorials({ open: false, video: null }), []);
   const openPrompts = useCallback((category: string | null = null, context: PromptContext = {}) => setPrompts({ open: true, category, context, minimized: false }), []);
   const minimizePrompts = useCallback((minimized: boolean) => setPrompts(current => current.minimized === minimized ? current : { ...current, minimized }), []);
   const closePrompts = useCallback(() => setPrompts(current => ({ ...current, open: false, minimized: false })), []);
-  const value = useMemo<Context>(() => ({ status: state.status, value: state.value, update, activeTour, startTour, endTour, welcomeOpen, welcomeReplay, openWelcome, closeWelcome, claudeOpen, openClaude, closeClaude, prompts, openPrompts, closePrompts, minimizePrompts }),
-    [state.status, state.value, update, activeTour, startTour, endTour, welcomeOpen, welcomeReplay, openWelcome, closeWelcome, claudeOpen, openClaude, closeClaude, prompts, openPrompts, closePrompts, minimizePrompts]);
+  const value = useMemo<Context>(() => ({ status: state.status, value: state.value, update, activeTour, startTour, endTour, welcomeOpen, welcomeReplay, openWelcome, closeWelcome, claudeOpen, openClaude, closeClaude, tutorials, openTutorials, closeTutorials, prompts, openPrompts, closePrompts, minimizePrompts }),
+    [state.status, state.value, update, activeTour, startTour, endTour, welcomeOpen, welcomeReplay, openWelcome, closeWelcome, claudeOpen, openClaude, closeClaude, tutorials, openTutorials, closeTutorials, prompts, openPrompts, closePrompts, minimizePrompts]);
   return <OnboardingContext.Provider value={value}>{children}</OnboardingContext.Provider>;
 }
 
 const outside: Context = { status: 'unavailable', value: null, update: async () => undefined, activeTour: null, startTour: () => undefined, endTour: () => undefined,
   welcomeOpen: false, welcomeReplay: false, openWelcome: () => undefined, closeWelcome: () => undefined, claudeOpen: false, openClaude: () => undefined, closeClaude: () => undefined,
+  tutorials: { open: false, video: null }, openTutorials: () => undefined, closeTutorials: () => undefined,
   prompts: { open: false, category: null, context: {}, minimized: false }, openPrompts: () => undefined, closePrompts: () => undefined, minimizePrompts: () => undefined };
 /** Outside the provider (tests, guest pages) guidance is simply off. */
 export function useOnboarding(): Context { return useContext(OnboardingContext) ?? outside; }

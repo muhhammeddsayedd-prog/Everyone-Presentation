@@ -1,0 +1,97 @@
+/* Screen-recorded flows (owner 2026-12-17): the shared player and its step list, the welcome tour's video steps,
+   Help → Video tutorials, and the recordings in Connect Claude. Recordings are silent; motion is the video itself,
+   so the chrome around it stays still (colour changes only). */
+@layer screens {
+  /* ---------- player ---------- */
+  .fv { display: grid; gap: 12px; }
+  .fv[data-layout="side"] { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; }
+  .fv-frame { position: relative; overflow: hidden; border-radius: var(--ui-radius-20, 20px); background: var(--color-media-bg); box-shadow: inset 0 0 0 1px var(--color-border); }
+  .fv-video { display: block; width: 100%; aspect-ratio: 16 / 9; background: var(--color-media-bg); }
+
+  .fv-steps { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; counter-reset: none; }
+  .fv-steps button { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto 14px; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 6px 10px 6px 6px;
+    border: 0; border-radius: 12px; background: transparent; color: var(--color-text-secondary); font: inherit; font-size: var(--ui-text-small, 13px); text-align: left; cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard); }
+  .fv-steps button:hover { background: color-mix(in srgb, var(--color-text-primary) 7%, transparent); color: var(--color-text-primary); }
+  .fv-steps button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  .fv-step-num { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: color-mix(in srgb, var(--color-text-primary) 10%, transparent);
+    color: var(--color-text-secondary); font-size: 11px; font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+  .fv-step-label { min-width: 0; line-height: 1.35; }
+  .fv-step-time { color: var(--color-text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .fv-steps button svg { width: 12px; height: 12px; opacity: 0; color: var(--color-accent); transition: opacity var(--duration-fast) var(--ease-standard); }
+  .fv-steps button:hover svg, .fv-steps button:focus-visible svg { opacity: 1; }
+  .fv-steps li[data-active] button { background: color-mix(in srgb, var(--color-accent) 12%, transparent); color: var(--color-text-primary); }
+  .fv-steps li[data-active] .fv-step-num { background: var(--color-accent); color: var(--color-text-on-accent); }
+
+  .fv-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fv-tab { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-full);
+    background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 13px; cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard); }
+  .fv-tab span { color: var(--color-text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .fv-tab:hover { color: var(--color-text-primary); border-color: var(--color-border-strong); }
+  .fv-tab[aria-pressed="true"] { border-color: var(--color-claude-line, var(--color-accent)); background: var(--color-claude-soft, color-mix(in srgb, var(--color-accent) 12%, transparent)); color: var(--color-text-primary); }
+  .fv-tab:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .ps-connect-video .fv-steps { margin-top: 2px; }
+
+  /* ---------- welcome tour: a recording per step ---------- */
+  .wg-dialog:not(.wg-dialog-setup) { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); width: min(1180px, 100%); min-height: 0; max-height: calc(100dvh - 32px); }
+  .wg-stage-video { padding: 24px; place-items: center; }
+  .wg-stage-video .wg-stage-in { width: 100%; }
+  .wg-stage-video .fv-frame { box-shadow: var(--elevation-pop), inset 0 0 0 1px var(--color-border); }
+  .wg-dialog:not(.wg-dialog-setup) .wg-copy { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; gap: var(--space-3); min-height: 0; overflow-y: auto; padding: 32px 32px 24px; }
+  /* Dots and three buttons do not fit the narrower copy column on one line: the buttons wrap under the dots. */
+  .wg-dialog:not(.wg-dialog-setup) .wg-foot { flex-wrap: wrap; row-gap: var(--space-2); }
+  .wg-dialog:not(.wg-dialog-setup) .wg-actions { margin-left: auto; }
+  .wg-dialog:not(.wg-dialog-setup) .wg-copy h2 { font-size: clamp(24px, 2.4vw, 32px); }
+  .wg-dialog:not(.wg-dialog-setup) .wg-copy > p { font-size: var(--ui-text-small, 14px); }
+  .wg-copy .fv-steps { align-self: start; margin-inline: -6px; }
+  .wg-more-videos { display: inline-flex; align-items: center; gap: 8px; justify-self: start; padding: 0; border: 0; background: none; color: var(--color-accent); font: inherit; font-size: 13px; cursor: pointer; }
+  .wg-more-videos:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .wg-more-videos svg { width: 14px; height: 14px; }
+
+  /* ---------- Help → Video tutorials ---------- */
+  .vt-dialog { display: grid; grid-template-rows: auto minmax(0, 1fr); width: min(1240px, 100%); height: min(820px, calc(100dvh - 32px)); overflow: hidden;
+    border: 1px solid var(--bi-card-line, var(--color-border)); border-radius: var(--ui-radius-32, 32px); background: var(--bi-card-bg, var(--color-surface-1)); box-shadow: var(--elevation-pop); outline: none; }
+  .vt-head { display: flex; align-items: start; justify-content: space-between; gap: 16px; padding: 22px 24px 16px; border-bottom: 1px solid var(--color-border); }
+  .vt-head h2 { margin: 0 0 4px; font-size: clamp(22px, 2.4vw, 28px); font-weight: var(--weight-medium); letter-spacing: -0.02em; }
+  .vt-head p { margin: 0; color: var(--color-text-secondary); font-size: 14px; }
+  .vt-body { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 0; }
+  .vt-list { display: grid; align-content: start; gap: 16px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 12px 20px 16px; border-right: 1px solid var(--color-border); }
+  .vt-group-title { display: flex; align-items: center; gap: 6px; margin: 0 0 6px 8px; color: var(--color-text-muted); font-size: 11px; font-weight: var(--weight-semibold); letter-spacing: .06em; text-transform: uppercase; }
+  .vt-group-title .claude-mark { width: 14px; height: 14px; }
+  .vt-group ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+  .vt-item { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; padding: 6px; border: 0; border-radius: 14px; background: transparent;
+    color: var(--color-text-secondary); font: inherit; text-align: left; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard); }
+  .vt-item img { width: 72px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: var(--color-media-bg); box-shadow: inset 0 0 0 1px var(--color-border); }
+  .vt-item-text { display: grid; gap: 2px; min-width: 0; }
+  .vt-item-text strong { overflow: hidden; color: var(--color-text-primary); font-size: 13px; font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+  .vt-item-text span { color: var(--color-text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .vt-item:hover { background: color-mix(in srgb, var(--color-text-primary) 7%, transparent); }
+  .vt-item[aria-current="true"] { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
+  .vt-item[aria-current="true"] img { box-shadow: 0 0 0 2px var(--color-accent); }
+  .vt-item:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  .vt-player { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); grid-template-rows: auto minmax(0, 1fr); align-content: start; gap: 14px 20px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 24px 24px; }
+  .vt-player .fv-frame { grid-row: 1 / span 2; align-self: start; }
+  .vt-player-copy h3 { margin: 0 0 4px; font-size: 20px; font-weight: var(--weight-medium); letter-spacing: -0.01em; }
+  .vt-player-copy p { margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 1.5; }
+  .vt-player .fv-steps { align-self: start; margin-inline: -6px; }
+
+  @media (max-width: 1023px) {
+    .wg-dialog:not(.wg-dialog-setup) { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
+    .wg-dialog:not(.wg-dialog-setup) .wg-copy { overflow: visible; }
+    /* A column, not a grid: the frame clips (overflow), so a grid row could shrink it under the title. */
+    .vt-player { display: flex; flex-direction: column; }
+    .vt-player > * { flex: none; }
+  }
+  @media (max-width: 767px) {
+    .wg-stage-video { min-height: 0; padding: 16px; }
+    .vt-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .vt-list { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--color-border); }
+    .vt-group { display: contents; }
+    .vt-group-title { display: none; }
+    .vt-group ul { display: flex; gap: 8px; }
+    .vt-item { grid-template-columns: 1fr; width: 132px; }
+    .vt-item img { width: 100%; }
+    .vt-player { padding: 14px 16px 20px; }
+  }
+}

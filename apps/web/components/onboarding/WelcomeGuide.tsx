@@ -1,14 +1,16 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { m as motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { api, ApiError, errorMessage, mutation } from '../api';
-import { Icon, type IconName } from '../Icon';
+import { Icon } from '../Icon';
 import { useFocusTrap } from '../ui/Overlay';
 import { ease, seconds } from '../motion/presets';
 import { ClaudeMark } from '../claude/ClaudeMark';
 import { ConnectClaudeGuide } from '../claude/ConnectClaudeGuide';
+import { flowVideo } from '../guides/flow-videos';
+import { FlowSteps, FlowVideoFrame, useFlowVideo } from '../guides/FlowVideoPlayer';
 import { useClaudeConnection } from '../claude/useClaudeConnection';
 import { profilePhotoUrl, type UserProfile } from '../profile/ProfileView';
 import { MAX_UPLOAD, PhotoPicker, readAsBase64, TextField } from '../profile/fields';
@@ -24,42 +26,36 @@ import { CLAUDE_LATER_TIP, profileComplete, REQUIRED_PROFILE_FIELDS, welcomePlan
    3. The short tour of the app (four slides), skippable.
    Later visits open it only for what is missing (welcome-plan.ts); Help → Welcome guide replays everything. */
 
-const FLOW: { icon: IconName; label: string; text: string }[] = [
-  { icon: 'projects', label: 'Project', text: 'Open a central project' },
-  { icon: 'file', label: 'Brief', text: 'Specs become roles and slots' },
-  { icon: 'people', label: 'Cast', text: 'Upload or pick people' },
-  { icon: 'slides', label: 'Presentation', text: 'Generate a saved version' },
-  { icon: 'share', label: 'Share', text: 'Send a guest review link' },
-];
+/* The tour (owner 2026-12-17): each step plays a screen recording of that part of the Studio, with its steps beside it,
+   instead of the earlier motion graphics. Recordings: components/guides/flow-videos.ts. */
+const TOUR_VIDEO: Record<'welcome' | 'flow' | 'cast' | 'lanes' | 'share' | 'claude-info', string> = {
+  welcome: '02-create-a-project', flow: '04-manual-brief-and-roles', cast: '10-cast-a-slot', lanes: '11-lanes-selection-shortlist-final',
+  share: '17-share-and-client-review', 'claude-info': '05-build-with-claude',
+};
+/* Guests cannot create projects: their first recording is the client review they take part in. */
+const GUEST_WELCOME_VIDEO = '17-share-and-client-review';
 
-function StepWelcome({ name }: { name: string }) {
-  return <div className="wg-visual wg-visual-welcome" aria-hidden="true">
-    <div className="wg-cover"><img src="/brand/everyone-wordmark-black.png" alt="" /><strong>{name}&rsquo;s first presentation.</strong><span>Casting · Shortlist</span></div>
-    <div className="wg-cover wg-cover-back" /><div className="wg-cover wg-cover-back wg-cover-back-2" />
-  </div>;
-}
-
-function StepFlow() {
-  return <ol className="wg-flow">{FLOW.map((item, index) => <li key={item.label} style={{ '--i': index } as CSSProperties}>
-    <span className="wg-flow-icon" aria-hidden="true"><Icon name={item.icon} /></span><strong>{item.label}</strong><span>{item.text}</span>
-  </li>)}</ol>;
-}
-
-function StepLanes() {
-  return <div className="wg-lanes" aria-hidden="true">
-    <div className="wg-lane wg-lane-shortlist"><span>Selection</span>
-      <div className="wg-lane wg-lane-selection"><span>Shortlist</span>
-        <div className="wg-lane wg-lane-final"><span>Final</span></div>
-      </div>
+function TourStepView({ videoId, kicker, title, body, titleId, bodyId, direction, reduced, foot, extra }: {
+  videoId: string; kicker: string; title: string; body: ReactNode; titleId: string; bodyId: string; direction: number; reduced: boolean; foot: ReactNode; extra?: ReactNode;
+}) {
+  const video = flowVideo(videoId);
+  const { ref, active, seek } = useFlowVideo(video);
+  return <>
+    <div className="wg-stage wg-stage-video">
+      <motion.div className="wg-stage-in" initial={reduced ? false : { opacity: 0, x: 24 * direction }} animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: seconds.base, ease: ease.standard }}>
+        <FlowVideoFrame video={video} videoRef={ref} autoPlay loop />
+      </motion.div>
     </div>
-  </div>;
-}
-
-function StepClaude() {
-  return <div className="wg-visual wg-visual-claude" aria-hidden="true">
-    <span className="wg-node">You</span><span className="wg-wire" /><span className="wg-node wg-node-studio">Studio</span><span className="wg-wire" />
-    <span className="wg-node wg-node-claude"><ClaudeMark size={30} /><span>Claude</span></span>
-  </div>;
+    <div className="wg-copy">
+      <p className="wg-kicker">{kicker}</p>
+      <h2 id={titleId} dir="auto">{title}</h2>
+      <p id={bodyId}>{body}</p>
+      <FlowSteps video={video} active={active} onSeek={seek} label={`Steps in this recording: ${video.title}`} />
+      {extra}
+      <div className="wg-foot">{foot}</div>
+    </div>
+  </>;
 }
 
 type Field = 'display_name' | 'full_name' | 'job_title' | 'department' | 'phone' | 'location' | 'bio';
@@ -100,7 +96,7 @@ function YouStep({ profile, draft, onChange, onPhoto, photoBusy, error, guest }:
   </div>;
 }
 
-type StepView = { kicker: string; title: string; body: ReactNode; visual: ReactNode; setup?: boolean };
+type StepView = { kicker: string; title: string; body: ReactNode; visual?: ReactNode; video?: string; setup?: boolean };
 
 export function WelcomeGuide({ name, guest, replay, onClose }: { name: string; guest: boolean; replay: boolean; onClose: (tourIncluded: boolean) => void }) {
   const { value: onboarding } = useOnboarding();
@@ -126,7 +122,7 @@ export function WelcomeGuide({ name, guest, replay, onClose }: { name: string; g
 
 function WelcomeRun({ name, guest, initialSteps, initialProfile, connection, onClose }: { name: string; guest: boolean; initialSteps: WelcomeStep[]; initialProfile: UserProfile | null;
   connection: ConnectionFacts; onClose: (tourIncluded: boolean) => void }) {
-  const { update, openPrompts } = useOnboarding();
+  const { update, openPrompts, openTutorials } = useOnboarding();
   const { connected } = useClaudeConnection({ enabled: !guest });
   const toast = useToast();
   const [steps] = useState(initialSteps);
@@ -193,10 +189,19 @@ function WelcomeRun({ name, guest, initialSteps, initialProfile, connection, onC
     claude: { setup: true, kicker: 'Connect Claude', title: 'Next, connect your Claude',
       body: 'Claude can then open your projects and build presentations with you, acting as you with your permissions and never more.',
       visual: <ConnectClaudeGuide compact onPrompts={() => openPrompts()} /> },
-    welcome: { kicker: 'Welcome', title: `Welcome to Presentation Studio, ${name}.`, body: 'Turn casting material into clear presentations your clients can review. Here is how it works, in under a minute.', visual: <StepWelcome name={name} /> },
-    flow: { kicker: 'How it works', title: 'From a brief to a shared presentation', body: 'Every presentation follows the same five steps. Missing facts and open slots are fine: the Studio shows them as Not provided and Pending, never invented.', visual: <StepFlow /> },
-    lanes: { kicker: 'One cast, three presentations', title: 'Selection, Shortlist and Final', body: 'Place people once. The Selection shows everyone placed. Star someone to add them to the Shortlist, and star them again to push them to Final, where each person is Main or Backup.', visual: <StepLanes /> },
-    'claude-info': { kicker: 'Working with Claude', title: 'Claude can do it with you', body: 'Everything here is also available to Claude through the Studio connector, acting as you with your permissions and never more. Ready prompts are under ? › Claude prompts.', visual: <StepClaude /> },
+    welcome: { kicker: 'Welcome', title: `Welcome to Presentation Studio, ${name}.`, video: guest ? GUEST_WELCOME_VIDEO : TOUR_VIDEO.welcome,
+      body: guest ? 'Casting presentations your team builds and you review. Here is how it works, in a few short recordings.'
+        : 'Turn casting material into clear presentations your clients can review. Here is how it works, in a few short recordings. It starts with a project.' },
+    flow: { kicker: 'The brief', title: 'From a brief to roles and slides', video: TOUR_VIDEO.flow,
+      body: 'Write or upload the brief, then add its roles. Each role gets its own slides. Missing facts and open slots are fine: the Studio shows them as Not provided and Pending, never invented.' },
+    cast: { kicker: 'Cast', title: 'Put people on each role', video: TOUR_VIDEO.cast,
+      body: 'Pick people from the Cast Library, or add new ones, and place them on a role’s slide. Changes save straight away.' },
+    lanes: { kicker: 'One cast, three presentations', title: 'Selection, Shortlist and Final', video: TOUR_VIDEO.lanes,
+      body: 'Place people once. The Selection shows everyone placed. Star someone to add them to the Shortlist, and star them again to push them to Final, where each person is Main or Backup.' },
+    share: { kicker: 'Share', title: 'Send it for client review', video: TOUR_VIDEO.share,
+      body: 'Create a review link from Share. Clients like, comment and ask about availability, and their feedback comes back on the cards.' },
+    'claude-info': { kicker: 'Working with Claude', title: 'Claude can do it with you', video: TOUR_VIDEO['claude-info'],
+      body: 'Everything here is also available to Claude through the Studio connector, acting as you with your permissions and never more. Ready prompts are under ? › Claude prompts.' },
   };
   const key = steps[index]; const step = views[key];
   const last = index === steps.length - 1;
@@ -237,21 +242,9 @@ function WelcomeRun({ name, guest, initialSteps, initialProfile, connection, onC
             transition={{ duration: seconds.base, ease: ease.standard }}>{step.visual}</motion.div>
         </AnimatePresence>
         <footer className="wg-foot wg-setup-foot">{dots}{actions}</footer>
-      </> : <>
-        <div className="wg-stage">
-          <AnimatePresence mode="wait" initial={false} custom={direction}>
-            <motion.div key={key} className="wg-stage-in" custom={direction}
-              initial={reduced ? false : { opacity: 0, x: 24 * direction }} animate={{ opacity: 1, x: 0 }} exit={reduced ? undefined : { opacity: 0, x: -24 * direction }}
-              transition={{ duration: seconds.base, ease: ease.standard }}>{step.visual}</motion.div>
-          </AnimatePresence>
-        </div>
-        <div className="wg-copy">
-          <p className="wg-kicker">{step.kicker}</p>
-          <h2 id={titleId} dir="auto">{step.title}</h2>
-          <p id={bodyId}>{step.body}</p>
-          <div className="wg-foot">{dots}{actions}</div>
-        </div>
-      </>}
+      </> : <TourStepView key={key} videoId={step.video ?? TOUR_VIDEO.welcome} kicker={step.kicker} title={step.title} body={step.body} titleId={titleId} bodyId={bodyId}
+        direction={direction} reduced={reduced} foot={<>{dots}{actions}</>}
+        extra={last ? <button type="button" className="wg-more-videos" onClick={() => { finish(); openTutorials(); }}><Icon name="play" />All video tutorials, any time from ?</button> : undefined} />}
     </motion.div>
   </div>, document.body);
 }

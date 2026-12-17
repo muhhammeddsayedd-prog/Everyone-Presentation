@@ -53,11 +53,6 @@
 
 /* ---------- onboarding.css: the welcome guide and the tour ---------- */
 :root[data-theme="light"] .wg-stage { background: radial-gradient(120% 90% at 30% 20%, #dff6ea 0%, transparent 62%), #f4f4f1; }
-:root[data-theme="light"] .wg-cover { box-shadow: 0 24px 48px -24px rgba(20, 24, 22, 0.32), 0 0 0 1px rgba(11, 11, 12, 0.06); }
-:root[data-theme="light"] .wg-cover-back { background: #d9d9d4; }
-:root[data-theme="light"] .wg-cover-back-2 { background: var(--color-accent); }
-:root[data-theme="light"] .wg-flow li { background: color-mix(in srgb, #ffffff 82%, transparent); }
-:root[data-theme="light"] .wg-node { background: var(--color-surface-1); }
 :root[data-theme="light"] .tour-scrim { background: var(--color-scrim-ui); }
 
 /* ---------- slide-editor.css: the upload tray keeps the dotted head, on paper instead of ink ---------- */

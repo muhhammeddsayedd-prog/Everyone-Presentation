@@ -310,8 +310,16 @@ test('Claude: not connected shows the connect guide, ticks itself once Claude co
   await expect(page.locator('.ps-connect-field-value').nth(2)).toHaveText(/^[0-9a-f-]{36}$/u);
   await page.getByRole('button', { name: 'Copy Remote MCP server URL' }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(mcp);
-  // No recording yet: no broken player.
-  await expect(page.locator('video')).toHaveCount(0);
+  // The owner's recording (2026-12-17): the connector walkthrough, and each step with a part plays from there.
+  const video = page.locator('.ps-connect-video video');
+  await expect(video).toHaveAttribute('src', '/guides/flows/C2-claude-connector.mp4');
+  await page.getByRole('button', { name: 'Add a custom connector: play this part of the video' }).click();
+  await expect.poll(() => video.evaluate(element => Math.round((element as HTMLVideoElement).currentTime))).toBeGreaterThanOrEqual(33);
+  // The Studio-side recording is one tab away, with its own steps.
+  await page.getByRole('button', { name: /Claude in the Studio/u }).click();
+  await expect(video).toHaveAttribute('src', '/guides/flows/C1-studio-claude.mp4');
+  await expect(page.getByRole('list', { name: 'Steps in Claude in the Studio' }).getByRole('button')).toHaveCount(10);
+  await page.getByRole('button', { name: /Connect in Claude/u }).click();
   await page.screenshot({ path: 'test-results/c13-claude-connect.png', fullPage: true });
   // Show me opens Claude prompts and rings the ? in the top bar.
   await page.getByRole('button', { name: 'Show me Claude prompts' }).click();
