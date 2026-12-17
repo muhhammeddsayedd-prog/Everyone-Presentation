@@ -1,5 +1,15 @@
 # Everyone Presentation Studio - current English-output rollout
 
+## c21 — screen recordings in the guides (2026-12-17, c21/flow-videos from c18/intake-release) — RELEASED to previews
+- Owner: use the recorded user flows (recorder/out) in the app: welcome guide steps as recordings instead of motion graphics, plus guide/tutorials, and the Claude recordings where people connect Claude; deploy to slides/staging.
+- Welcome tour: each step plays a recording with its chapter steps beside it (click to jump). Steps welcome (02 create a project; guests 17), brief (04), cast (10, new), lanes (11), share (17, new), Claude (05). Guests skip cast + Claude. Old wg-cover/flow/lanes/node visuals and CSS removed.
+- Help → Video tutorials (new dialog, onboarding context `tutorials`): 20 recordings in 7 groups; guests see only 11, 12, 13, 17 (01 and 25 show staff profile/home data).
+- Connect Claude guide (dialog, welcome step, /start?step=claude): CONNECT_VIDEO on (C2), steps 1/2/4 seek into it; tabs Claude in the Studio (C1) and Claude prompts (05).
+- Media: apps/web/public/guides/flows/<id>.mp4 + .jpg, 1600px/30fps x264 CRF 29, no audio, 34 MB total; manifest components/guides/flow-videos.ts (chapters from chapters.txt). C2 re-rendered from a copy of raw.mkv with the claude.ai sidebar chat titles and account row blurred. Not used: 00-demo (duplicate of 02), 03 + C3 (raw only), K1–K5 (Kylon).
+- Evidence: unit 1148/1148 (theme-literals fixed); e2e home-ui all pass incl. new Video tutorials test; start-page Claude test updated (video seeks to 0:33) passes; foundation "Logo saved" and start "roles check" fail identically on base c18/intake-release. tsc clean, eslint clean on changed files (home-ui.spec line 52 unused var is pre-existing).
+- Previews (stage receipt 2026-12-17T05-34-38-472Z-fdeb79b0, 878 files, 0 private hits, private copies deleted): slides dpl_6uurEXjjj3 (pilot-d95ng3k7v), rollback pilot-2iyvkg2o8; staging dpl_AQReqF7jzx (pilot-95oewy5jm), rollback pilot-86mw6zkpm. Smoke: / 307, /mcp 401 with own PRM, videos 200. No DB/worker change. Not pushed. Production unchanged.
+- Not verified: signed-in look on slides/staging; Safari playback.
+
 ## c18 — upload speed + background sending (2026-12-16, c18/intake-release) — RELEASED to previews
 - Cause of the BATCH 3 red lines: photo completion downloaded both JPEGs under the user's session; eps.candidate_photo_read_allowed needs status ready, the asset is uploading → every completion failed ("not arrived in storage").
 - Migration 20261217180000_c18_upload_speed (replica only): expected_md5/expected_thumb_md5 on reservations; eps.candidate_photo_object_state reads storage.objects metadata (missing → UPLOAD_INCOMPLETE 409, wrong size/type/md5 → SOURCE_UNREADABLE 422); leftover list/forget + storage read/delete policies for own cancelled/expired objects; fingerprint targets/set for ready library photos (never overwrite).
