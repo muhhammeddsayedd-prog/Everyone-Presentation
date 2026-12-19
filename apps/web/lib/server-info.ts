@@ -81,6 +81,8 @@ export const REQUIRED_MIGRATIONS = [
   '20261217170000',
   // c18 upload speed: photo completion reads Storage's records (no read back), leftovers cleaned, library photo fingerprints.
   '20261217180000',
+  // c22 (c15 downloads): m72 private cache of built PowerPoint decks (the app works without it; the cache stays off).
+  '20261219100000',
 ] as const;
 
 export interface ServerInfo {

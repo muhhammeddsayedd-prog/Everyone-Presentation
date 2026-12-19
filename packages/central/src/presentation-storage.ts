@@ -81,7 +81,9 @@ export function createPresentationStorage(options: PresentationStorageOptions) {
       const item = presentationAssetRead(value);
       if (item.asset.purpose === 'candidate_video') throw new DomainError('USE_PLAYBACK', 'Use fixed-version playback for this original video.', 409);
       return bounded(async (signal, deadline) => {
-        await info(item, deadline); let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+        // c15: no separate info request before a read. The bytes themselves are checked below (exact size, file signature and
+        // SHA-256), which is stricter than the stored type and size, and it saves one Storage round trip per image.
+        let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
         try {
           const result = await Promise.race([options.client.storage.from(item.bucket).download(item.object_key, {}, { signal, cache: 'no-store' }).asStream(), deadline]);
           if (result.error || !result.data) throw storageError(result.error); reader = result.data.getReader();

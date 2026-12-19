@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "acb64c1b35d3e1ecc2b4f7ca784c766e5f3973486b0d87abce9f6aa44dd3608b",
+  "x-source-sha256": "bb9b035ee9535a89f341b8c1b682a157f26bad4d68bdebca9f0f27b7f29db50b",
   "$defs": {
     "Id": {
       "type": "string",
@@ -3793,6 +3793,11 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 of the retained PDF."
+        },
         "version_id": {
           "$ref": "#/$defs/Id"
         },
@@ -13907,6 +13912,14 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "follow_version_id": {
+          "$ref": "#/$defs/Id",
+          "description": "Later rounds of one download: the version_id an earlier answer is rendering. Only its state is read (nothing is reviewed or generated again)."
+        },
+        "attempt_id": {
+          "$ref": "#/$defs/Id",
+          "description": "Later rounds of one download: the attempt_id of the first answer, so the export attempt record follows the download."
+        },
         "format": {
           "type": "string",
           "enum": [
@@ -13926,6 +13939,17 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "attempt_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "This download's export attempt record (m65); null when it could not be recorded."
+        },
         "state": {
           "type": "string",
           "enum": [
@@ -13984,6 +14008,15 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$",
+                  "description": "SHA-256 of the retained PDF."
+                },
+                "size_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
                 "content_url": {
                   "type": "string"
                 },

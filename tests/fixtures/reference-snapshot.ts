@@ -36,7 +36,7 @@ function syntheticLogo() {
   return canvas.toBuffer('image/png');
 }
 
-/** Freezes a synthetic 1.4.0, 1.4.1, 1.4.2, 1.4.3 or 1.4.4 review (tests/fixtures/reference-review.ts) into a render snapshot with real image bytes. */
+/** Freezes a synthetic 1.4.0, 1.4.1, 1.4.2, 1.4.3, 1.4.4, 1.4.5 or 1.4.6 review (tests/fixtures/reference-review.ts) into a render snapshot with real image bytes. */
 export function referenceSnapshot(review: WorkspaceReview, versionNo = 3) {
   const registry = review.template.version === '1.4.7' ? finalLabelsRegistry : review.template.version === '1.4.6' ? fixedGridRegistry : review.template.version === '1.4.5' ? copiesRegistry : review.template.version === '1.4.4' ? gridRegistry : review.template.version === '1.4.3' ? framedRegistry : review.template.version === '1.4.2' ? agencyRegistry : review.template.version === '1.4.1' ? captionedRegistry : referenceRegistry;
   const images = new Map<string, Uint8Array>(); const inventory: FrozenAsset[] = []; const slides: FrozenSlide[] = [];

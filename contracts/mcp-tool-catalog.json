@@ -20757,6 +20757,11 @@
               "size_bytes": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$",
+                "description": "SHA-256 of the retained PDF."
               }
             },
             "required": [
@@ -25499,6 +25504,11 @@
               "size_bytes": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$",
+                "description": "SHA-256 of the retained PDF."
               }
             },
             "required": [

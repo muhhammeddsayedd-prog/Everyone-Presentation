@@ -17,6 +17,18 @@ export function exportAttemptDto(value: unknown): ExportAttempt {
     || typeof row.started_at !== 'string' || !row.stage_ms || typeof row.stage_ms !== 'object') return presentationResponseInvalid();
   return row as unknown as ExportAttempt;
 }
+/** c15 (m72): built decks, private, one folder per version. Names are an HMAC the server alone can compute, so a member
+ * who can write in the folder still cannot place a file the server will ever read. */
+export const EXPORT_CACHE_BUCKET = 'eps-export-cache';
+const EXPORT_CACHE_MAX_BYTES = 134217728; const PPTX_CACHE_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+export function exportCachePath(versionId: string, name: string): string | null {
+  return UUID_PATTERN.test(versionId) && /^[a-z0-9][a-z0-9.-]{0,40}-[A-Za-z0-9_-]{43}$/u.test(name) ? `${versionId}/${name}.pptx` : null;
+}
+async function withTimeout<T>(work: PromiseLike<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try { return await Promise.race([Promise.resolve(work), new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), ms); })]); } finally { clearTimeout(timer); }
+}
 export interface CentralPresentationOptions { storageOrigin: string; now?: () => number; downloadTimeoutMs?: number }
 function identifier(value: unknown): string {
   if (typeof value !== 'string' || !value || value.length > 200 || /[\\/\p{C}?#%]/u.test(value)) throw new DomainError('INVALID_REQUEST', 'Provide a bounded presentation identifier.', 400);
@@ -101,7 +113,7 @@ export async function createCentralPresentations(client: SupabaseClient, options
     },
     async downloadVersionPdf(actor, versionId, known) {
       acting(actor); const { version, source, filename } = await pdfAsset(actor, versionId, known); const access = await storage.sign(source, filename);
-      return { version_id: version.id, download_url: access.url, expires_at: access.expires_at, filename, size_bytes: source.asset.size_bytes };
+      return { version_id: version.id, download_url: access.url, expires_at: access.expires_at, filename, size_bytes: source.asset.size_bytes, ...(source.asset.sha256 ? { sha256: source.asset.sha256 } : {}) };
     },
     async playVersionMedia(actor, versionId, assetId) {
       const version = await getVersion(actor, versionId); const id = identifier(assetId);
@@ -134,6 +146,23 @@ export async function createCentralPresentations(client: SupabaseClient, options
       const result = presentationRecord(await rpc(actor, 'eps_list_export_attempts', { p_workspace_id: identifier(workspaceId), p_options: options }), ['data']);
       if (!Array.isArray(result.data)) presentationResponseInvalid();
       return (result.data as unknown[]).map(exportAttemptDto);
+    },
+    async readExportCache(actor, versionId, name) {
+      acting(actor); const path = exportCachePath(versionId, name); if (!path) return null;
+      try {
+        const result = await withTimeout(client.storage.from(EXPORT_CACHE_BUCKET).download(path, {}, { cache: 'no-store' }), options.downloadTimeoutMs ?? 30000);
+        if (!result || result.error || !result.data) return null;
+        const bytes = new Uint8Array(await result.data.arrayBuffer());
+        // A deck is a zip; anything else (or an oversized object) is ignored and rebuilt.
+        return bytes.byteLength > 4 && bytes.byteLength <= EXPORT_CACHE_MAX_BYTES && bytes[0] === 0x50 && bytes[1] === 0x4b ? bytes : null;
+      } catch { return null; }
+    },
+    async writeExportCache(actor, versionId, name, bytes) {
+      acting(actor); const path = exportCachePath(versionId, name); if (!path || !bytes.byteLength || bytes.byteLength > EXPORT_CACHE_MAX_BYTES) return false;
+      try {
+        const result = await withTimeout(client.storage.from(EXPORT_CACHE_BUCKET).upload(path, bytes, { contentType: PPTX_CACHE_MIME, upsert: false, cacheControl: '0' }), 60000);
+        return Boolean(result && !result.error);
+      } catch { return false; }
     },
   };
 }

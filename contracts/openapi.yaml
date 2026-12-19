@@ -16023,11 +16023,11 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PackageRequest'
-      description: Packages the lane as it is now as PDF, PowerPoint or Keynote (download anytime; there is no separate Generate step). Measures
-        the layout when needed and reuses a version that already captured exactly this draft. Repeat after each returned job finishes until state
-        is ready. Used by the in-app Download dialog; not an MCP tool. The single export operation replaces it for MCP clients. Used by the in-app
-        Download dialog; not an MCP tool. The single export operation replaces it for MCP clients. Used by the in-app Download dialog; not an
-        MCP tool. The single export operation replaces it for MCP clients.
+      description: Packages the lane as it is now as PDF, PowerPoint or Keynote (download anytime; there is no separate Generate step). Measures the
+        layout when needed and reuses a version that already captured exactly this draft. PowerPoint and Keynote are ready as soon as the version exists
+        (they are built from its saved content, not from the PDF); the PDF is ready when its render finishes. Repeat after each returned job finishes
+        until state is ready, sending back attempt_id and, while it renders, follow_version_id. Used by the in-app Download dialog; not an MCP tool.
+        The single export operation replaces it for MCP clients.
   /projects/{project_id}/invitations:
     post:
       operationId: invite_to_project
@@ -26680,6 +26680,10 @@ components:
       type: object
       additionalProperties: false
       properties:
+        sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          description: SHA-256 of the retained PDF.
         version_id:
           $ref: '#/components/schemas/Id'
         download_url:
@@ -33358,6 +33362,13 @@ components:
       type: object
       additionalProperties: false
       properties:
+        follow_version_id:
+          $ref: '#/components/schemas/Id'
+          description: 'Later rounds of one download: the version_id an earlier answer is rendering. Only its state is read (nothing is reviewed or generated
+            again).'
+        attempt_id:
+          $ref: '#/components/schemas/Id'
+          description: 'Later rounds of one download: the attempt_id of the first answer, so the export attempt record follows the download.'
         format:
           type: string
           enum:
@@ -33372,6 +33383,11 @@ components:
       type: object
       additionalProperties: false
       properties:
+        attempt_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+          description: This download's export attempt record (m65); null when it could not be recorded.
         state:
           type: string
           enum:
@@ -33406,6 +33422,13 @@ components:
           - type: object
             additionalProperties: false
             properties:
+              sha256:
+                type: string
+                pattern: ^[a-f0-9]{64}$
+                description: SHA-256 of the retained PDF.
+              size_bytes:
+                type: integer
+                minimum: 0
               content_url:
                 type: string
               filename:
