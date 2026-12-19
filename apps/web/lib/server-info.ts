@@ -66,6 +66,8 @@ export const REQUIRED_MIGRATIONS = [
   // apply_frames/apply_candidate claimed ahead of bulk extraction; frames-zero backfill out of the interactive lane.
   // Database-only: the worker in production calls the same functions with the same result shapes.
   '20261217150000',
+  // c22 (c15 downloads): m72 private cache of built PowerPoint decks (the app works without it; the cache stays off).
+  '20261219100000',
 ] as const;
 
 export interface ServerInfo {

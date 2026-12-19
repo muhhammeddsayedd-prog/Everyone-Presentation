@@ -20,6 +20,13 @@ function pptxVariant(url: URL): 'pptx' | 'keynote' {
   if (keys.length !== 1 || keys[0] !== 'variant' || url.searchParams.get('variant') !== 'keynote') invalid();
   return 'keynote';
 }
+/** Work that must not delay the response: Next `after` inside a request; outside one (tests, scripts) it simply runs. */
+async function afterResponse(): Promise<(task: () => Promise<unknown>) => void> {
+  // Loaded here, not at the top: importing next/server outside a Next runtime breaks other route tests (AsyncLocalStorage).
+  let after: ((task: () => Promise<unknown>) => void) | null = null;
+  try { after = (await import('next/server')).after; } catch { after = null; }
+  return task => { try { if (!after) throw new Error('no after'); after(task); } catch { void task().catch(() => undefined); } };
+}
 function invalid(): never { throw new DomainError('INVALID_REQUEST', 'Use a supported presentation route with bounded parameters.', 400); }
 /** Storage finishes authorization and full integrity verification before this
  * downstream stream exists. Keep bounded delivery/backpressure without changing
@@ -60,9 +67,10 @@ export async function handlePresentationRequest(request: Request, s: string[], a
     if (s.length === 2) return json(await service.getVersion(actor, s[1]), metadata.requestId);
     if (pptxContent) {
       // Streamed (cycle 12): a deck with photos is larger than the hosted buffered-response limit; it downloads as a file.
-      const pptx = await versionPptx(actor, s[1], service, url.origin, variant);
+      // c15: the cache write runs after the response is sent (Next `after`), so the first download is not held up by it.
+      const pptx = await versionPptx(actor, s[1], service, url.origin, variant, { defer: await afterResponse() });
       return new Response(verifiedPdfBody(pptx.bytes, request.signal), { headers: { ...NO_STORE, 'Content-Type': PPTX_MIME, 'Content-Length': String(pptx.bytes.byteLength),
-        'Content-Disposition': attachmentHeader(pptx.filename), 'X-Content-SHA256': createHash('sha256').update(pptx.bytes).digest('hex') } });
+        'Content-Disposition': attachmentHeader(pptx.filename), 'X-Content-SHA256': createHash('sha256').update(pptx.bytes).digest('hex'), 'X-EPS-Deck-Cache': pptx.cached ? 'hit' : 'miss' } });
     }
     if (!(s.length === 4 && s[2] === 'pdf' && s[3] === 'content' || s.length === 5 && s[2] === 'media' && s[4] === 'content')) throw new DomainError('RESOURCE_NOT_FOUND', 'This presentation operation is unavailable.', 404);
     const content = s[2] === 'pdf' ? await service.getVersionPdfContent(actor, s[1]) : await service.getVersionMediaContent(actor, s[1], s[3]);

@@ -57,7 +57,9 @@ export interface PresentationVersion {
   generated_by: string; failure_code: string | null; render_context: PresentationRenderContext;
 }
 export interface VersionListOptions { cursor?: string; limit?: number }
-export interface PdfDownload { version_id: string; download_url: string; expires_at: string; filename: string; size_bytes: number }
+export interface PdfDownload { version_id: string; download_url: string; expires_at: string; filename: string; size_bytes: number;
+  /** c15: the retained PDF's SHA-256, so a browser that downloads straight from Storage can check the bytes. */
+  sha256?: string }
 /** Original source text captured separately from slide wording when this video
  * was published. It never changes the frozen slide or PDF composition. */
 export interface VersionTranscriptCompanion {
@@ -86,6 +88,10 @@ export interface PresentationOperations {
   startExportAttempt?(actor: Actor, seriesId: string, input: ExportAttemptStart): Promise<ExportAttempt>;
   updateExportAttempt?(actor: Actor, attemptId: string, input: ExportAttemptUpdate): Promise<ExportAttempt>;
   listExportAttempts?(actor: Actor, workspaceId: string, options?: { series_id?: string; limit?: number }): Promise<ExportAttempt[]>;
+  /** c15 (m72): a built editable deck kept in private Storage under a server-keyed name (`{version_id}/{name}.pptx`), read and
+   * written as the acting user. Both answer null/false instead of failing: a missing bucket or policy only costs a rebuild. */
+  readExportCache?(actor: Actor, versionId: string, name: string): Promise<Uint8Array | null>;
+  writeExportCache?(actor: Actor, versionId: string, name: string, bytes: Uint8Array): Promise<boolean>;
 }
 export type ExportAttemptStage = 'started' | 'reviewing' | 'measuring' | 'generating' | 'rendering' | 'downloading' | 'finished';
 export type ExportAttemptStatus = 'running' | 'ready' | 'blocked' | 'failed' | 'pending';

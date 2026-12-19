@@ -10,7 +10,8 @@ import type { DownloadFormat } from '../../../../packages/domain/src/download-fi
 /** What the package endpoint answers (apps/web/lib/package-http.ts). */
 interface PackageStatus {
   state: 'measuring' | 'rendering' | 'ready' | 'blocked' | 'failed'; format: DownloadFormat; version_id: string | null; version_no: number | null; job_id: string | null;
-  download: { content_url: string; filename: string } | null; blocking: { code: string; message: string; entity_id: string | null }[];
+  download: { content_url: string; filename: string; download_url?: string; sha256?: string } | null; blocking: { code: string; message: string; entity_id: string | null }[];
+  attempt_id?: string | null;
 }
 type Phase = { kind: 'working'; label: string } | { kind: 'done'; filename: string } | { kind: 'blocked'; items: PackageStatus['blocking'] } | { kind: 'error'; message: string; maybeRunning: boolean };
 export const FORMATS: { format: DownloadFormat; title: string; description: string; extension: string; logo: string }[] = [
@@ -28,60 +29,85 @@ export function maybeStillRunning(reason: unknown) {
   return [408, 429, 502, 504].includes(reason.status) || reason.status >= 500 && reason.code === 'DEPENDENCY_UNAVAILABLE';
 }
 const sleep = (ms: number, signal: AbortSignal) => new Promise<void>((resolve, reject) => { const timer = setTimeout(resolve, ms); signal.addEventListener('abort', () => { clearTimeout(timer); reject(signal.reason); }, { once: true }); });
-/** A job nobody has started after this long means the rendering service is not running: say so instead of waiting forever. */
-export const QUEUE_PATIENCE_MS = 90_000; const QUEUE_NOTICE_MS = 20_000;
+/** A job nobody has started after this long means the rendering service is not running: say so instead of waiting forever.
+ * c15: 3 minutes (was 90 s). Downloads are offered before bulk scans (m62), but a lane that is already busy with a long video
+ * finishes it first, so a healthy service can take more than 90 s to start; a job that was ever claimed (attempt > 0) has
+ * started, even if it is waiting between steps. */
+export const QUEUE_PATIENCE_MS = 180_000; const QUEUE_NOTICE_MS = 20_000;
 export class ServiceWaitError extends Error {}
-async function waitForJob(id: string, signal: AbortSignal, onQueued: (label: string) => void) {
-  const started = Date.now(); let everStarted = false;
+interface JobState { id: string; status: string; attempt?: number; error_code?: string | null }
+export async function waitForJob(id: string, signal: AbortSignal, onQueued: (label: string) => void, options: { read?: (id: string, signal: AbortSignal) => Promise<JobState>; sleep?: (ms: number, signal: AbortSignal) => Promise<void>; now?: () => number } = {}) {
+  const read = options.read ?? (async (job: string, abort: AbortSignal) => (await api<JobState>(`/api/v1/jobs/${encodeURIComponent(job)}`, { signal: abort })).data);
+  const now = options.now ?? Date.now; const pause = options.sleep ?? sleep;
+  const started = now(); let everStarted = false;
   for (let n = 0; n < 400; n++) {
-    const job = (await api<{ id: string; status: string; error_code?: string | null }>(`/api/v1/jobs/${encodeURIComponent(id)}`, { signal })).data;
+    const job = await read(id, signal);
     if (['succeeded', 'failed', 'cancelled'].includes(job.status)) return job;
-    if (job.status !== 'queued') everStarted = true;
+    if (job.status !== 'queued' || (job.attempt ?? 0) > 0) everStarted = true;
     else if (!everStarted) {
-      const waited = Date.now() - started;
+      const waited = now() - started;
       if (waited >= QUEUE_PATIENCE_MS) throw new ServiceWaitError('The rendering service has not started this download. It stays in the queue and runs as soon as the service is back; try again in a few minutes.');
       if (waited >= QUEUE_NOTICE_MS) onQueued('Waiting for the rendering service to start…');
     }
-    await sleep(n < 60 ? 1000 : 2000, signal);
+    await pause(n < 60 ? 1000 : 2000, signal);
   }
   throw new Error('This is taking longer than usual. Try again in a minute — nothing is rendered twice.');
 }
-/** Save a fetched file as a real download (no tab navigation), after checking its bytes against the server's hash. */
-async function save(url: string, filename: string, signal: AbortSignal) {
-  const response = await fetch(url, { cache: 'no-store', signal, credentials: 'same-origin' });
+const hex = (buffer: ArrayBuffer) => Array.from(new Uint8Array(buffer), byte => byte.toString(16).padStart(2, '0')).join('');
+/** Fetch a file and check its bytes against the expected hash (the server's header, or the hash the package answer gave). */
+async function fetchVerified(url: string, signal: AbortSignal, init: RequestInit, expectedHash?: string) {
+  const response = await fetch(url, { cache: 'no-store', signal, ...init });
   if (!response.ok) { let code = 'DOWNLOAD_FAILED', message = 'The file could not be downloaded.';
     try { const body = await response.json() as { error?: { code?: string; message?: string } }; code = body.error?.code ?? code; message = body.error?.message ?? message; } catch { /* not JSON */ }
     throw new ApiError(response.status, code, message); }
   // One copy in memory: the bytes are hashed, then handed to the Blob without another read.
-  const bytes = await response.arrayBuffer(); const expected = response.headers.get('x-content-sha256');
-  if (expected && globalThis.crypto?.subtle) {
-    const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), byte => byte.toString(16).padStart(2, '0')).join('');
-    if (digest !== expected) throw new Error('The downloaded file did not arrive intact. Try again.');
+  const bytes = await response.arrayBuffer(); const expected = expectedHash ?? response.headers.get('x-content-sha256');
+  if (expected && globalThis.crypto?.subtle && hex(await crypto.subtle.digest('SHA-256', bytes)) !== expected) throw new Error('The downloaded file did not arrive intact. Try again.');
+  return { bytes, type: response.headers.get('content-type') ?? 'application/octet-stream' };
+}
+/** Save a file as a real download (no tab navigation), after checking its bytes. c15: a ready PDF comes straight from private
+ * Storage through its 90-second signed link (checked against the PDF's SHA-256), instead of passing through the app; if that
+ * link fails for any reason the in-app route is used as before. */
+async function save(download: NonNullable<PackageStatus['download']>, signal: AbortSignal) {
+  let file: { bytes: ArrayBuffer; type: string } | null = null;
+  if (download.download_url && download.sha256) {
+    try { file = await fetchVerified(download.download_url, signal, { credentials: 'omit', mode: 'cors' }, download.sha256); file = { ...file, type: 'application/pdf' }; }
+    catch (reason) { if (signal.aborted) throw reason; file = null; }
   }
-  const blob = new Blob([bytes], { type: response.headers.get('content-type') ?? 'application/octet-stream' });
+  file ??= await fetchVerified(download.content_url, signal, { credentials: 'same-origin' });
+  const blob = new Blob([file.bytes], { type: file.type });
   const link = document.createElement('a'); const href = URL.createObjectURL(blob);
-  link.href = href; link.download = filename; link.rel = 'noopener'; document.body.append(link); link.click(); link.remove();
+  link.href = href; link.download = download.filename; link.rel = 'noopener'; document.body.append(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(href), 60000);
 }
-/** Package the lane's current draft in one format and download it: measure the layout if needed, wait for the render, save the file. */
+/** Package the lane's current draft in one format and download it: measure the layout if needed, wait for the render, save the file.
+ * c15: later rounds send back `attempt_id` (one export attempt record per download) and, once a render started,
+ * `follow_version_id` (only that version's state is read: no second review or generation while it renders). PowerPoint and
+ * Keynote are ready as soon as the version exists. */
 export async function packageAndDownload(seriesId: string, format: DownloadFormat, signal: AbortSignal, progress: (label: string) => void): Promise<PackageStatus> {
+  let attempt: string | null = null; let follow: string | null = null;
   for (let round = 0; round < 6; round++) {
     let status: PackageStatus;
     try {
       status = (await api<PackageStatus>(`/api/v1/presentation-series/${encodeURIComponent(seriesId)}/packages`, { method: 'POST', signal,
-        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `download-${format}-${crypto.randomUUID()}` }, body: JSON.stringify({ format }) })).data;
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `download-${format}-${crypto.randomUUID()}` },
+        body: JSON.stringify({ format, ...(follow ? { follow_version_id: follow } : {}), ...(attempt ? { attempt_id: attempt } : {}) }) })).data;
     } catch (reason) {
       // The slides changed between the server's reads (someone is editing): package the new draft.
-      if (reason instanceof ApiError && ['INPUT_CHANGED', 'STALE_RESOURCE_VERSION'].includes(reason.code) && round < 5) { progress('The slides changed; packaging the latest…'); continue; }
+      if (reason instanceof ApiError && ['INPUT_CHANGED', 'STALE_RESOURCE_VERSION'].includes(reason.code) && round < 5) { follow = null; progress('The slides changed; packaging the latest…'); continue; }
       throw reason;
     }
+    attempt = status.attempt_id ?? attempt;
     if (status.state === 'blocked' || status.state === 'failed') return status;
-    if (status.state === 'ready' && status.download) { progress('Downloading…'); await save(status.download.content_url, status.download.filename, signal); return status; }
+    if (status.state === 'ready' && status.download) { progress('Downloading…'); await save(status.download, signal); return status; }
     if (!status.job_id) throw new Error('The presentation could not be packaged. Try again.');
     progress(status.state === 'measuring' ? 'Checking the layout…' : 'Packaging… rendering slides');
     const job = await waitForJob(status.job_id, signal, progress);
+    // A finished render (even a failed one) is read back through its version, which also records the outcome.
+    if (status.state === 'rendering' && status.version_id) { follow = status.version_id; continue; }
+    follow = null;
     if (job.status !== 'succeeded') return { ...status, state: 'failed', blocking: [{ code: job.error_code ?? 'JOB_FAILED', entity_id: null,
-      message: status.state === 'measuring' ? 'The layout could not be measured. Try again in a moment.' : 'The presentation could not be rendered. Try again; if it fails again, check the warnings on the slides.' }] };
+      message: 'The layout could not be measured. Try again in a moment.' }] };
   }
   throw new Error('The presentation kept changing while it was being packaged. Try again.');
 }

@@ -6,7 +6,7 @@ import { P, SERIES, studio, VERSION, W } from './slide-editor-model';
 // layout first when needed), shows progress, saves a real file and explains what blocks it. Synthetic data only.
 test.use({ actionTimeout: 10000 });
 const lane = (name: string) => `/projects/${P}/casting/${W}/${name}`;
-const FILE = '%PDF-1.7 synthetic';
+const FILE = '%PDF-1.7 synthetic'; const ATTEMPT = '7a7a7a7a-0000-4000-8000-000000000001';
 
 // The stored lane 'selection' is printed Cast Shortlist since m69d (27231051); its URL and file names keep the id.
 async function openDownload(page: Page) {
@@ -17,10 +17,10 @@ async function openDownload(page: Page) {
 
 test('PDF: the layout is measured, the version renders, and the file downloads with its project, lane and day name', async ({ page }) => {
   await studio(page, { series: true });
-  const calls: string[] = []; let packages = 0;
+  const calls: string[] = []; let packages = 0; const bodies: Record<string, unknown>[] = [];
   await page.route(`**/api/v1/presentation-series/${SERIES}/packages`, async route => {
-    const body = route.request().postDataJSON(); calls.push(`package:${body.format}:${Boolean(route.request().headers()['idempotency-key'])}`); packages++;
-    const base = { format: body.format, series_id: SERIES, version_id: null, version_no: null, job_id: null, download: null, blocking: [] };
+    const body = route.request().postDataJSON(); calls.push(`package:${body.format}:${Boolean(route.request().headers()['idempotency-key'])}`); packages++; bodies.push(body);
+    const base = { format: body.format, series_id: SERIES, version_id: null, version_no: null, job_id: null, download: null, blocking: [], attempt_id: ATTEMPT };
     const data = packages === 1 ? { ...base, state: 'measuring', job_id: 'fit-job' } : packages === 2 ? { ...base, state: 'rendering', version_id: VERSION, version_no: 4, job_id: 'render-job' }
       : { ...base, state: 'ready', version_id: VERSION, version_no: 4, job_id: 'render-job', download: { content_url: `/api/v1/versions/${VERSION}/pdf/content`, filename: 'everyone-synthetic-summer-campaign-selection-2026-12-05.pdf' } };
     return route.fulfill({ json: { request_id: 'synthetic-download', data } });
@@ -35,6 +35,8 @@ test('PDF: the layout is measured, the version renders, and the file downloads w
   expect((await download).suggestedFilename()).toBe('everyone-synthetic-summer-campaign-selection-2026-12-05.pdf');
   await expect(dialog.getByRole('status')).toContainText('Downloaded everyone-synthetic-summer-campaign-selection-2026-12-05.pdf');
   expect(calls).toEqual(['package:pdf:true', 'job:fit-job', 'package:pdf:true', 'job:render-job', 'package:pdf:true']);
+  // c15: later rounds carry the attempt record, and after the render started only that version is followed.
+  expect(bodies).toEqual([{ format: 'pdf' }, { format: 'pdf', attempt_id: ATTEMPT }, { format: 'pdf', follow_version_id: VERSION, attempt_id: ATTEMPT }]);
   await expect(page).toHaveURL(new RegExp(`/casting/${W}/selection$`)); // no tab navigation
 });
 
@@ -98,6 +100,7 @@ test('background: closing the dialog keeps the download running; the file still 
 });
 
 test('a job the rendering service never starts is reported plainly instead of spinning forever', async ({ page }) => {
+  test.setTimeout(90_000);
   await page.clock.install();
   await studio(page, { series: true });
   await page.route(`**/api/v1/presentation-series/${SERIES}/packages`, route => route.fulfill({ json: { request_id: 'synthetic-download',
@@ -109,7 +112,30 @@ test('a job the rendering service never starts is reported plainly instead of sp
   await expect(dialog.getByRole('status')).toContainText('Checking the layout');
   for (let n = 0; n < 4; n++) await page.clock.runFor(8_000);
   await expect(dialog.getByRole('status')).toContainText('Waiting for the rendering service to start');
-  for (let n = 0; n < 10; n++) await page.clock.runFor(8_000);
+  // c15: three minutes for a job nobody has claimed (a busy lane can take more than 90 s to start one).
+  await page.clock.runFor(100_000);
+  await expect(dialog.getByRole('status')).not.toContainText('The rendering service has not started this download');
+  await page.clock.runFor(60_000);
   await expect(dialog.getByRole('status')).toContainText('The rendering service has not started this download');
   await expect(dialog.getByRole('button', { name: /^PDF/ })).toBeEnabled();
+});
+
+test('c15: a ready PDF downloads straight from its signed Storage link, checked against its hash; a bad link falls back to the app', async ({ page }) => {
+  await studio(page, { series: true });
+  const hash = createHash('sha256').update(FILE).digest('hex'); let storage = 0; let app = 0; let broken = false;
+  await page.route(`**/api/v1/presentation-series/${SERIES}/packages`, route => route.fulfill({ json: { request_id: 'synthetic-download', data: { state: 'ready', format: 'pdf', series_id: SERIES,
+    version_id: VERSION, version_no: 4, job_id: null, blocking: [], attempt_id: ATTEMPT, download: { content_url: `/api/v1/versions/${VERSION}/pdf/content`, filename: 'everyone-synthetic-summer-campaign-selection-2026-12-05.pdf',
+      download_url: 'https://storage.synthetic.invalid/storage/v1/object/sign/eps-presentation-outputs/x.pdf?token=t', sha256: hash, size_bytes: FILE.length } } } }));
+  await page.route('https://storage.synthetic.invalid/**', route => { storage++; return broken ? route.abort() : route.fulfill({ body: FILE, headers: { 'Content-Type': 'application/pdf', 'Access-Control-Allow-Origin': '*' } }); });
+  await page.route(`**/api/v1/versions/${VERSION}/pdf/content`, route => { app++; return route.fulfill({ body: FILE, headers: { 'Content-Type': 'application/pdf', 'X-Content-SHA256': hash } }); });
+  await page.goto(lane('selection'));
+  let dialog = await openDownload(page);
+  let download = page.waitForEvent('download'); await dialog.getByRole('button', { name: /^PDF/ }).click();
+  expect((await download).suggestedFilename()).toBe('everyone-synthetic-summer-campaign-selection-2026-12-05.pdf');
+  expect({ storage, app }).toEqual({ storage: 1, app: 0 });
+  await dialog.getByRole('button', { name: /^(Done|Close)$/ }).click();
+  broken = true; dialog = await openDownload(page);
+  download = page.waitForEvent('download'); await dialog.getByRole('button', { name: /^PDF/ }).click();
+  expect((await download).suggestedFilename()).toBe('everyone-synthetic-summer-campaign-selection-2026-12-05.pdf');
+  expect({ storage, app }).toEqual({ storage: 2, app: 1 });
 });

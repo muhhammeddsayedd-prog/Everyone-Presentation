@@ -55,9 +55,16 @@ test('editable PowerPoint: 13.333×7.5 in, one native slide per composed page, r
   assert.deepEqual([...new Set(reads)].sort(), [...new Set(deck.pages.flatMap(page => page.elements.flatMap(element => element.kind === 'image' && element.source.type === 'asset' ? [element.source.asset_id] : [])))].sort());
 });
 
-test('PowerPoint is refused for unfinished versions and for retained 1.0/1.1 templates', async () => {
+test('PowerPoint is built from the frozen version before its PDF render finishes; refused for failed versions and retained 1.0/1.1 templates', async () => {
   const { images, version, mimes } = ready();
-  await assert.rejects(versionPptx(actor, version.id, service({ ...version, status: 'rendering' }, images, mimes), 'https://studio.example.invalid'), { code: 'PRESENTATION_NOT_READY' });
+  // c15: the deck needs only the version's frozen data, so a queued or rendering version gives the same slides as when ready.
+  const done = await versionPptx(actor, version.id, service(version, images, mimes), 'https://studio.example.invalid', 'pptx', { cacheKey: null });
+  const slidesOf = (bytes: Uint8Array) => { const files = unzipSync(bytes); return Object.keys(files).filter(name => /^ppt\/slides\/slide\d+\.xml$/u.test(name)).sort().map(name => strFromU8(files[name])); };
+  for (const status of ['queued', 'rendering'] as const) {
+    const early = await versionPptx(actor, version.id, service({ ...version, status, pdf_asset_id: null, manifest_asset_id: null, ready_at: null }, images, mimes), 'https://studio.example.invalid', 'pptx', { cacheKey: null });
+    assert.deepEqual(slidesOf(early.bytes), slidesOf(done.bytes), status); assert.equal(early.slide_count, done.slide_count);
+  }
+  await assert.rejects(versionPptx(actor, version.id, service({ ...version, status: 'failed', failure_code: 'PDF_INVALID' }, images, mimes), 'https://studio.example.invalid'), { code: 'PRESENTATION_NOT_READY' });
   const legacy = structuredClone(version); legacy.render_context.template.version = '1.1.0';
   await assert.rejects(versionPptx(actor, version.id, service(legacy, images, mimes), 'https://studio.example.invalid'), { code: 'PPTX_TEMPLATE_UNSUPPORTED' });
 });
@@ -84,8 +91,8 @@ test('Claude/MCP download_version_pptx builds under the acting user and returns 
     const legacy = structuredClone(version); legacy.render_context.template.version = '1.1.0';
     const refused = await invokeMcpTool('download_version_pptx', { version_id: version.id }, mcpActor, { ...services, presentation: service(legacy, images, mimes) });
     assert.equal((refused.structuredContent as { error: { code: string } }).error.code, 'PPTX_TEMPLATE_UNSUPPORTED');
-    const pending = await invokeMcpTool('download_version_pptx', { version_id: version.id }, mcpActor, { ...services, presentation: service({ ...version, status: 'rendering' }, images, mimes) });
-    assert.equal((pending.structuredContent as { error: { code: string } }).error.code, 'PRESENTATION_NOT_READY');
+    const failed = await invokeMcpTool('download_version_pptx', { version_id: version.id }, mcpActor, { ...services, presentation: service({ ...version, status: 'failed', failure_code: 'PDF_INVALID' }, images, mimes) });
+    assert.equal((failed.structuredContent as { error: { code: string } }).error.code, 'PRESENTATION_NOT_READY');
   } finally { await client.close(); await server.close(); }
 });
 
@@ -245,4 +252,114 @@ test('editable PowerPoint for template 1.4.7: labels only in Final, short names 
     }
     assert.equal(runText(xml, 'GivenA FamilyA'), '1050');
   }
+});
+
+for (const [label, templateName] of [['1.4.5', 'copiesTemplate'], ['1.4.6', 'fixedGridTemplate']] as const) {
+  test(`editable PowerPoint for template ${label}: every person on a slot slide is one picture with their caption`, async () => {
+    const fixtures = await import('../fixtures/reference-review.ts'); const { referenceSnapshot } = await import('../fixtures/reference-snapshot.ts');
+    const people = Array.from({ length: 6 }, (_, n) => ({ position: (n === 0 ? 'main' : 'option') as 'main' | 'option', portrait: 'frame' as const, name: `Synthetic Person ${n + 1}` }));
+    const review = fixtures.referenceReview([{ name: 'Lead', slots: [people] }], { template: fixtures[templateName], logo: true });
+    const { snapshot, images } = referenceSnapshot(review, 2); const version = { ...presentationVersionFixture(snapshot), status: 'ready' as const };
+    const mimes = new Map(snapshot.asset_inventory.map(asset => [asset.asset_id, asset.mime_type])); const reads: string[] = [];
+    const built = await versionPptx(actor, version.id, service(version, images, mimes, reads), 'https://studio.example.invalid', 'pptx', { cacheKey: null });
+    assert.equal(built.template_version, label);
+    const files = unzipSync(built.bytes); const slides = Object.keys(files).filter(name => /^ppt\/slides\/slide\d+\.xml$/u.test(name));
+    assert.equal(slides.length, built.slide_count); assert.ok(slides.length >= 3, 'cover, the slot page and closing');
+    const xml = slides.map(name => strFromU8(files[name])).join('');
+    for (let n = 1; n <= 6; n += 1) { assert.ok(xml.includes(`descr="Synthetic Person ${n}, presentation picture"`), `picture ${n}`); assert.ok(xml.includes(`Synthetic Person ${n}<`), `caption ${n}`); }
+    assert.ok(reads.length > 0, 'pictures are read from the version');
+  });
+}
+
+/** In-memory export cache (m72 bucket), as the central service answers it. */
+function cached(base: PresentationOperations) {
+  const store = new Map<string, Uint8Array>(); const log: string[] = [];
+  return { store, log, service: { ...base,
+    readExportCache: async (_actor: Actor, versionId: string, name: string) => { log.push(`read:${name}`); return store.get(`${versionId}/${name}`) ?? null; },
+    writeExportCache: async (_actor: Actor, versionId: string, name: string, bytes: Uint8Array) => { log.push(`write:${name}`); if (store.has(`${versionId}/${name}`)) return false; store.set(`${versionId}/${name}`, bytes); return true; },
+  } as PresentationOperations };
+}
+
+test('c15 deck cache: built once per version, reused by later PowerPoint and Keynote downloads without reading a picture', async () => {
+  const { exportCacheName, exportCacheKey, PPTX_BUILDER } = await import('../../apps/web/lib/export-cache.ts');
+  const { images, version, mimes } = ready(); const reads: string[] = []; const key = Buffer.alloc(32, 7);
+  const cache = cached(service(version, images, mimes, reads)); const deferred: (() => Promise<unknown>)[] = [];
+  const first = await versionPptx(actor, version.id, cache.service, 'https://studio.example.invalid', 'pptx', { cacheKey: key, defer: task => { deferred.push(task); } });
+  assert.equal(first.cached, false); assert.ok(reads.length > 0); assert.equal(deferred.length, 1, 'the cache write is handed to the caller to run after the response');
+  await Promise.all(deferred.map(task => task()));
+  const name = exportCacheName(key, version.id, version.render_context.template, 'https://studio.example.invalid'); assert.match(name, new RegExp(`^${PPTX_BUILDER}-[A-Za-z0-9_-]{43}$`, 'u'));
+  assert.deepEqual([...cache.store.keys()], [`${version.id}/${name}`]);
+  const before = reads.length;
+  clearPptxCache(); // c22: a new instance — only the Storage cache knows this deck
+  const again = await versionPptx(actor, version.id, cache.service, 'https://studio.example.invalid', 'pptx', { cacheKey: key });
+  const keynote = await versionPptx(actor, version.id, cache.service, 'https://studio.example.invalid', 'keynote', { cacheKey: key });
+  assert.equal(again.cached, true); assert.equal(keynote.cached, true); assert.equal(reads.length, before, 'no picture is read for a cached deck');
+  assert.deepEqual(again.bytes, first.bytes); assert.deepEqual(keynote.bytes, first.bytes, 'Keynote is the same bytes'); assert.match(keynote.filename, /-keynote\.pptx$/u);
+  assert.equal(again.slide_count, first.slide_count);
+  // A file someone put in the version folder under any other name is never read: names need the server key.
+  clearPptxCache(); cache.store.clear(); cache.store.set(`${version.id}/${PPTX_BUILDER}-${'A'.repeat(43)}`, new Uint8Array([0x50, 0x4b, 3, 4, 9]));
+  assert.equal((await versionPptx(actor, version.id, cache.service, 'https://studio.example.invalid', 'pptx', { cacheKey: Buffer.alloc(32, 9) })).cached, false);
+  assert.notEqual(exportCacheName(Buffer.alloc(32, 9), version.id, version.render_context.template, 'https://studio.example.invalid'), name, 'another key, another name');
+  // c22: production, staging and the slides preview share Storage; a deck's video links carry the site, so each site has its own name.
+  assert.notEqual(exportCacheName(key, version.id, version.render_context.template, 'https://other.example.invalid'), name, 'another site, another name');
+  // No key, no cache calls at all.
+  cache.log.length = 0; await versionPptx(actor, version.id, cache.service, 'https://studio.example.invalid', 'pptx', { cacheKey: null }); assert.deepEqual(cache.log, []);
+  // Key sources: the own key wins; the replay key derives a different one; neither means off.
+  assert.deepEqual(exportCacheKey({ EPS_EXPORT_CACHE_KEY_HEX: 'ab'.repeat(32) }), Buffer.from('ab'.repeat(32), 'hex'));
+  const derived = exportCacheKey({ EPS_REVIEW_REPLAY_KEY: 'cd'.repeat(32) }); assert.ok(derived && derived.length === 32 && !derived.equals(Buffer.from('cd'.repeat(32), 'hex')));
+  assert.equal(exportCacheKey({}), null); assert.equal(exportCacheKey({ EPS_EXPORT_CACHE_KEY_HEX: 'short' }), null);
+});
+
+test('c15 deck cache: a cache that is missing or failing only costs a rebuild', async () => {
+  const { images, version, mimes } = ready();
+  const broken = { ...service(version, images, mimes), readExportCache: async () => { throw new Error('bucket missing'); }, writeExportCache: async () => { throw new Error('policy missing'); } } as unknown as PresentationOperations;
+  const deferred: (() => Promise<unknown>)[] = [];
+  const built = await versionPptx(actor, version.id, broken, 'https://studio.example.invalid', 'pptx', { cacheKey: Buffer.alloc(32, 1), defer: task => { deferred.push(task); } });
+  assert.equal(built.cached, false); assert.ok(built.bytes.byteLength > 10_000);
+  assert.deepEqual(await Promise.all(deferred.map(task => task())), [false]);
+});
+
+test('c15 pictures: stored at most twice the size they are drawn; the crop and the layout use the original size', async () => {
+  const { default: sharp } = await import('sharp');
+  const { deckImage, drawnWidth, PPTX_IMAGE_SCALE } = await import('../../apps/web/lib/presentation-pptx.ts');
+  assert.equal(PPTX_IMAGE_SCALE, 2);
+  // Cover in a 300×400 box: drawn width = box width × natural width / cover width (the height limits the crop here).
+  assert.equal(drawnWidth([3000, 2000], [{ box: [0, 0, 300, 400] }]), 300 * 3000 / Math.min(3000, 2000 * 300 / 400));
+  assert.equal(drawnWidth([3000, 2000], [{ box: [0, 0, 300, 400], zoom: 2 }]), 2 * 300 * 3000 / 1500, 'zoom draws it larger');
+  assert.equal(drawnWidth([3000, 2000], [{ box: [0, 0, 300, 400], fit: 'contain' }]), 300, 'contain fits inside the box');
+  assert.equal(drawnWidth([3000, 2000], [{ box: [0, 0, 100, 100] }, { box: [0, 0, 600, 400] }]), 600 * 3000 / 3000, 'the largest use wins');
+  const big = await sharp({ create: { width: 2400, height: 3200, channels: 3, background: '#7a5a40' } }).jpeg({ quality: 92 }).toBuffer();
+  const small = await deckImage(new Uint8Array(big), 'image/jpeg', [2400, 3200], 300);
+  const meta = await sharp(Buffer.from(small.bytes)).metadata();
+  assert.equal(meta.width, 600); assert.equal(meta.height, 800); assert.equal(meta.format, 'jpeg'); assert.ok(small.bytes.byteLength < big.byteLength);
+  // Already small enough, unreadable, or rotated by EXIF: the original is kept as it is.
+  assert.equal((await deckImage(new Uint8Array(big), 'image/jpeg', [2400, 3200], 1300)).bytes.byteLength, big.byteLength);
+  const junk = new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3]); assert.equal((await deckImage(junk, 'image/jpeg', [2400, 3200], 100)).bytes, junk);
+  const rotated = await sharp({ create: { width: 2400, height: 3200, channels: 3, background: '#333' } }).jpeg().withMetadata({ orientation: 6 }).toBuffer();
+  assert.equal((await deckImage(new Uint8Array(rotated), 'image/jpeg', [2400, 3200], 300)).bytes.byteLength, rotated.byteLength);
+  const png = await sharp({ create: { width: 2000, height: 1000, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer();
+  const logo = await deckImage(new Uint8Array(png), 'image/png', [2000, 1000], 200);
+  assert.equal(logo.mimeType, 'image/png'); assert.equal((await sharp(Buffer.from(logo.bytes)).metadata()).hasAlpha, true);
+});
+
+test('c15 pictures: a framed portrait has the same source rectangle with a smaller stored picture', async () => {
+  const { default: sharp } = await import('sharp');
+  const { framedTemplate, referenceReview } = await import('../fixtures/reference-review.ts'); const { referenceSnapshot } = await import('../fixtures/reference-snapshot.ts');
+  const review = referenceReview([{ name: 'Lead', slots: [[{ position: 'main', portrait: 'frame', name: 'Synthetic Lead' }]] }], { template: framedTemplate, logo: true });
+  review.presentation!.slides[0].portrait = { ...review.presentation!.slides[0].portrait!, framing: 'manual', zoom: 1500, focal: [300, 200] };
+  const { snapshot, images } = referenceSnapshot(review, 3); const version = { ...presentationVersionFixture(snapshot), status: 'ready' as const };
+  const mimes = new Map(snapshot.asset_inventory.map(asset => [asset.asset_id, asset.mime_type]));
+  // The same picture at 4× the pixels (same aspect): the stored copy shrinks, the crop rectangle is unchanged.
+  const portrait = review.presentation!.slides[0].portrait!.asset_id; const original = images.get(portrait)!; const meta = await sharp(Buffer.from(original)).metadata();
+  const large = new Map(images); large.set(portrait, new Uint8Array(await sharp(Buffer.from(original)).resize(meta.width! * 4, meta.height! * 4).jpeg({ quality: 95 }).toBuffer()));
+  const rects = async (pictures: Map<string, Uint8Array>) => {
+    const built = await versionPptx(actor, version.id, service(version, pictures, mimes), 'https://studio.example.invalid', 'pptx', { cacheKey: null });
+    const files = unzipSync(built.bytes); const xml = Object.keys(files).filter(name => /^ppt\/slides\/slide\d+\.xml$/u.test(name)).map(name => strFromU8(files[name])).join('');
+    const pic = /<p:pic>(?:(?!<\/p:pic>).)*descr="Synthetic Lead, presentation picture"(?:(?!<\/p:pic>).)*<\/p:pic>/su.exec(xml)?.[0] ?? '';
+    const media = Object.entries(files).filter(([name]) => name.startsWith('ppt/media/')).reduce((sum, [, bytes]) => sum + bytes.byteLength, 0);
+    return { rect: /<a:srcRect[^>]*\/>/u.exec(pic)?.[0], ext: /<a:ext [^>]*\/>/u.exec(pic)?.[0], media };
+  };
+  const [plain, scaled] = [await rects(images), await rects(large)];
+  assert.ok(plain.rect, 'a cropped picture'); assert.equal(scaled.rect, plain.rect); assert.equal(scaled.ext, plain.ext);
+  assert.ok(scaled.media < large.get(portrait)!.byteLength, 'the stored picture is smaller than the 4× original');
 });
