@@ -53,8 +53,33 @@ test('corrupt or oversized file result is rejected while exact-owned VM is remov
   assert(f.calls.some(call => call.type === 'delete'));
 });
 test('unknown delete cannot produce a successful result or cleanup claim', async () => {
-  const f = fixture(); f.handle.delete = async () => { throw new Error('PRIVATE_DIAGNOSTIC'); };
-  await assert.rejects(executeNativeSandbox('document', Buffer.from('{}'), parseNativeManifest(manifest), { client: f.client }), /NATIVE_CLEANUP_UNCONFIRMED/);
+  const f = fixture(); let deletes = 0; const find = f.client.find; let stopped = false;
+  f.handle.stop = async () => { stopped = true; return {}; };
+  f.client.find = async (...args) => { const value = await find(...args); if (value && stopped) value.status = 'stopped'; return value; };
+  f.handle.delete = async () => { deletes++; throw new Error('PRIVATE_DIAGNOSTIC'); };
+  await assert.rejects(executeNativeSandbox('document', Buffer.from('{}'), parseNativeManifest(manifest), { client: f.client, pause: async () => {} }), /NATIVE_CLEANUP_UNCONFIRMED/);
+  assert.equal(deletes, 6, 'bounded retries, then the failure is reported');
+});
+test('c22: a just-stopped VM whose first deletes fail is still removed, so the worker does not pause', async () => {
+  const f = fixture(); const find = f.client.find; let deletes = 0; let stopped = false; const waits: number[] = [];
+  f.handle.stop = async () => { stopped = true; return {}; };
+  f.client.find = async (...args) => { const value = await find(...args); if (value && stopped) value.status = 'stopped'; return value; };
+  const remove = f.handle.delete; f.handle.delete = async (...args: Parameters<typeof remove>) => { deletes++; if (deletes < 3) throw new Error('PRIVATE_CONFLICT'); return remove(...args); };
+  assert.match(await executeNativeSandbox('document', Buffer.from('{}'), parseNativeManifest(manifest), { client: f.client, pause: async ms => { waits.push(ms); } }), /SYNTHETIC_PRIVATE/);
+  assert.equal(deletes, 3); assert.deepEqual(waits, [1000, 2000]);
+});
+test('c22: a stop still in progress is observed again, never replayed, then the VM is deleted', async () => {
+  const f = fixture(); const find = f.client.find; let stops = 0; let looks = 0;
+  f.handle.stop = async () => { stops++; throw new Error('PRIVATE_TIMEOUT'); };
+  f.client.find = async (...args) => { const value = await find(...args); if (value && stops) { looks++; value.status = looks < 3 ? 'stopping' : 'stopped'; } return value; };
+  await executeNativeSandbox('document', Buffer.from('{}'), parseNativeManifest(manifest), { client: f.client, pause: async () => {} });
+  assert.equal(stops, 1); assert(f.calls.some(call => call.type === 'delete'));
+});
+test('c22: a VM seen running again after a failed delete is never retried and reports cleanup unconfirmed', async () => {
+  const f = fixture(); let deletes = 0; f.handle.delete = async () => { deletes++; throw new Error('PRIVATE_DIAGNOSTIC'); };
+  await assert.rejects(executeNativeSandbox('document', Buffer.from('{}'), parseNativeManifest(manifest), { client: f.client, pause: async () => {} }), /NATIVE_CLEANUP_UNCONFIRMED/);
+  // The fixture's find reports 'running' after stop: one delete, no retry loop.
+  assert.equal(deletes, 1);
 });
 test('lost stop response is reconciled as stopped before exact deletion without replaying stop', async () => {
   const f = fixture(); const find = f.client.find; let stopped = false; let stops = 0;
