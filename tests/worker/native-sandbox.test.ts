@@ -114,3 +114,14 @@ test('a task that used its whole time budget is NATIVE_TIMEOUT (temporary); a qu
   quick.handle.runCommand = async (value: Parameters<typeof quickRun>[0]) => { const out = await quickRun(value); return value.args[1] !== 'init' ? { exitCode: 1 } : out; };
   await assert.rejects(executeNativeSandbox('document', Buffer.from('{}'), parseNativeManifest(manifest), { client: quick.client, now }), /NATIVE_EXECUTION_UNCONFIRMED/);
 });
+test('c22: absence that lags right after a delete is observed again, then accepted', async () => {
+  const f = fixture(); const find = f.client.find; let deleted = false; let lags = 0;
+  const remove = f.handle.delete; f.handle.delete = async (...args: Parameters<typeof remove>) => { deleted = true; return remove(...args); };
+  f.client.find = async (...args) => { if (deleted && lags < 2) { lags++; throw new Error('NATIVE_CLEANUP_UNCONFIRMED'); } return find(...args); };
+  assert.match(await executeNativeSandbox('document', Buffer.from('{}'), parseNativeManifest(manifest), { client: f.client, pause: async () => {} }), /SYNTHETIC_PRIVATE/);
+  assert.equal(lags, 2);
+});
+test('c22: a VM that never disappears still fails the cleanup', async () => {
+  const f = fixture(); f.handle.delete = async () => { f.calls.push({ type: 'delete' }); };
+  await assert.rejects(executeNativeSandbox('document', Buffer.from('{}'), parseNativeManifest(manifest), { client: f.client, pause: async () => {} }), /NATIVE_CLEANUP_UNCONFIRMED/);
+});

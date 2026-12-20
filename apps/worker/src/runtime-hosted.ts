@@ -1,5 +1,5 @@
-import { holdHostedWorker, hostedWorkerEnvironment } from './runtime-hosted-config.ts';
-import { assertNativeSandboxIdle, nativeImageIdentity, nativeSandboxCleanupUnconfirmed, nativeSandboxConfiguration, nativeSandboxSourceIdentity } from './native-sandbox.ts';
+import { holdHostedWorker, hostedWorkerEnvironment, waitForNativeIdle } from './runtime-hosted-config.ts';
+import { assertNativeSandboxIdle, nativeImageIdentity, nativeSandboxCleanupUnconfirmed, nativeSandboxOutstanding, nativeSandboxConfiguration, nativeSandboxSourceIdentity } from './native-sandbox.ts';
 import { startSpecsWorker } from './runtime-main.ts';
 
 // No private file is baked, loaded or accepted as an argument. Keep the OIDC
@@ -24,8 +24,15 @@ async function main() {
     await startSpecsWorker({ signal: controller.signal });
     if (nativeSandboxCleanupUnconfirmed()) {
       process.stderr.write('{"event":"hosted_worker_paused","code":"NATIVE_CLEANUP_UNCONFIRMED"}\n');
-      await holdHostedWorker(controller.signal);
+      // c22: the pause used to last until a person restarted the daemon, even when the VM was already gone (2026-12-20).
+      // Once no VM of ours is listed, exit so the platform starts a fresh process, whose start makes the same check.
+      const released = new AbortController(); const until = AbortSignal.any([controller.signal, released.signal]);
+      const idle = waitForNativeIdle(until, nativeSandboxOutstanding).then(found => {
+        if (!found) return; process.stderr.write('{"event":"hosted_worker_restarting","code":"NATIVE_IDLE_CONFIRMED"}\n'); process.exitCode = 75; released.abort();
+      });
+      await holdHostedWorker(until); released.abort(); await idle;
     }
   } finally { clearTimeout(timer); }
 }
-main().catch(() => { process.stderr.write('{"event":"hosted_worker_unconfirmed"}\n'); process.exitCode = 1; });
+// 75 = idle confirmed after a pause: leave even if a handle lingers, so the platform starts a fresh, re-checked process.
+main().then(() => { if (process.exitCode === 75) process.exit(75); }).catch(() => { process.stderr.write('{"event":"hosted_worker_unconfirmed"}\n'); process.exitCode = 1; });

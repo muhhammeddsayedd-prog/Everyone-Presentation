@@ -40,3 +40,14 @@ export function holdHostedWorker(signal: AbortSignal, events: Pick<NodeJS.EventE
     signal.addEventListener('abort', stop, { once: true }); events.once('SIGTERM', stop); events.once('SIGINT', stop); if (signal.aborted) stop();
   });
 }
+/** c22: while paused for an unconfirmed VM cleanup, look again every interval with the same check a fresh start makes.
+ * Resolves true once no VM of ours is listed (the process then restarts itself and the start re-checks), false when
+ * stopped by the signal. A provider error counts as "still there": an unknown answer never becomes absence. */
+export async function waitForNativeIdle(signal: AbortSignal, outstanding: () => Promise<boolean>, intervalMs = 60_000,
+  wait: (ms: number, signal: AbortSignal) => Promise<void> = (ms, stop) => new Promise(resolve => { const timer = setTimeout(done, ms); function done() { clearTimeout(timer); stop.removeEventListener('abort', done); resolve(); } stop.addEventListener('abort', done, { once: true }); })): Promise<boolean> {
+  while (!signal.aborted) {
+    await wait(intervalMs, signal); if (signal.aborted) return false;
+    if (!await outstanding().catch(() => true)) return true;
+  }
+  return false;
+}
