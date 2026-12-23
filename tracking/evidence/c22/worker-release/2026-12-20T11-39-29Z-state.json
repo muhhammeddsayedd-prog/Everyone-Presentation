@@ -1,0 +1,78 @@
+{
+ "action": "state",
+ "db": {
+  "config": {
+   "candidate_asset_config": {
+    "enabled": true
+   },
+   "frame_extraction_config": {
+    "enabled": true,
+    "native_image_id": "sha256:cb9b48756c55be942379e189308c45d0dab92ea944ae374db6a66240f2f8aaf4"
+   },
+   "presentation_processing_config": {
+    "enabled": true
+   },
+   "review_processing_config": {
+    "enabled": true
+   },
+   "specs_pipeline_config": {
+    "enabled": true
+   }
+  },
+  "counters": {
+   "generic_retry": 0,
+   "leased_outbox": 0,
+   "pending_outbox": 0,
+   "presentation_retry": 0,
+   "queued": 0,
+   "running": 0,
+   "waiting_for_input": 235
+  },
+  "history": 147,
+  "portrait_framing": {
+   "enabled": true,
+   "native_image_id": "sha256:cb9b48756c55be942379e189308c45d0dab92ea944ae374db6a66240f2f8aaf4"
+  },
+  "versions": "cc1b7a2f639f3f6104b9b8bb58786b8f02f5193f95cfa30c177ebc2088e85e2d"
+ },
+ "deployments": [
+  {
+   "created": 1797766214121,
+   "id": "dpl_FV9QzXPjRCMgoAyPajFAX2K3KdRV",
+   "meta_run": "3ae4fcdb-a03f-46e2-8c9b-d8bdc2ea4077",
+   "state": "READY"
+  },
+  {
+   "created": 1797258077283,
+   "id": "dpl_3vG8sm4ac53QVaYwn3RVk83iaxwH",
+   "meta_run": "0072d21e-5be9-4699-ad33-c97decf8a071",
+   "state": "READY"
+  },
+  {
+   "created": 1796720338094,
+   "id": "dpl_9SsZCP2vMkTmp2eo9QA6JrdjwHYG",
+   "meta_run": "c27ee785-b335-4b2e-bec5-ae1b4cb64397",
+   "state": "READY"
+  },
+  {
+   "created": 1796681023874,
+   "id": "dpl_7LSQzsV3kAPkVwAQZuuTWjbtzkGP",
+   "meta_run": "1de80b09-544c-469d-b39b-88fc753fa22d",
+   "state": "READY"
+  },
+  {
+   "created": 1796574395532,
+   "id": "dpl_AUA3AhRGXs9CAHcRMsry9h5CHCR9",
+   "meta_run": "344ab6bc-7368-4c54-af65-2ba213a5666c",
+   "state": "READY"
+  }
+ ],
+ "env": {
+  "EPS_DAEMON_SOURCE_SHA256": "6d945ffbaa0c95010ed290a3286b86ceac8481f145d3518dcfc38864204e0aa2",
+  "EPS_NATIVE_COMPATIBILITY_SHA256": "90d3faa841f59ab844edbd014d176a74923f8cac6d5cc5fed14b3e342dc83b45",
+  "EPS_NATIVE_MANIFEST_SHA256": "04717531e76c96b99d353f53e55a68ce169fda720a936d4a713ecde3bbcced49"
+ },
+ "recorded_at": "2026-12-20T11:39:29.808243+00:00",
+ "result": "observed",
+ "schema_version": "eps-m08-worker-rollout.v1"
+}

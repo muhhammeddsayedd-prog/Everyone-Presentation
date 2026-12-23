@@ -30,3 +30,12 @@ test('unknown cleanup holds the daemon paused until owner signal or pilot expiry
     await held; assert.equal(events.listenerCount('SIGTERM'), 0); assert.equal(events.listenerCount('SIGINT'), 0);
   }
 });
+test('c22: a paused worker restarts itself only once no VM of ours is listed; provider errors count as still there', async () => {
+  const { waitForNativeIdle } = await import('../../apps/worker/src/runtime-hosted-config.ts');
+  const answers: (boolean | Error)[] = [true, new Error('PRIVATE_PROVIDER'), false]; let looks = 0;
+  const outstanding = async () => { const next = answers[looks++]; if (next instanceof Error) throw next; return next; };
+  assert.equal(await waitForNativeIdle(new AbortController().signal, outstanding, 1, async () => {}), true);
+  assert.equal(looks, 3);
+  const stop = new AbortController(); stop.abort();
+  assert.equal(await waitForNativeIdle(stop.signal, async () => false, 1, async () => {}), false);
+});
