@@ -10,6 +10,7 @@ import { Icon } from './Icon';
 import { useConfirm } from './ui/Confirm';
 import { StudioDateTime } from './StudioTimeZone';
 import { InfoTip } from './ui/InfoTip';
+import { copyText } from './members/member-format';
 
 interface Props { seriesId: string; workspaceId: string; actor: Actor; onDirtyChange: (value: boolean) => void }
 type Duration = 'keep' | '7' | '30' | '90' | '180' | 'custom' | 'never';
@@ -123,7 +124,7 @@ function LinksScope({ seriesId, workspaceId, actor, onDirtyChange }: Props) {
         <InfoTip size="small" label="About the new URL" title="Shown once" body="Save the URL privately. The list does not keep it; to share again later, use your saved copy or rotate the URL." /></div>
       <label className="rl-url"><span className="sr-only">New review URL</span><input readOnly value={created.url} autoComplete="off" spellCheck={false} onFocus={event => event.target.select()} /></label>
       <div className="rl-created-actions">
-        <button type="button" className="button rl-copy review-link-copy" aria-label="Copy review URL" data-copied={copied ? '' : undefined} onClick={async () => { try { await navigator.clipboard.writeText(created.url); setNotice('Review URL copied.'); setCopied(Date.now()); } catch { setNotice('Select and copy the URL from the field.'); } }}><Icon name={copied ? 'check' : 'copy'} />{copied ? 'Copied' : 'Copy'}</button>
+        <button type="button" className="button rl-copy review-link-copy" aria-label="Copy review URL" data-copied={copied ? '' : undefined} onClick={async () => { if (await copyText(created.url)) { setNotice('Review URL copied.'); setCopied(Date.now()); } else setNotice('Select and copy the URL from the field.'); }}><Icon name={copied ? 'check' : 'copy'} />{copied ? 'Copied' : 'Copy'}</button>
         <a className="rl-icon-button" href={created.url} target="_blank" rel="noreferrer" aria-label="Open guest review" title="Open guest review"><Icon name="external" /></a>
         <button type="button" className="rl-icon-button" aria-label="Hide URL" title="Hide URL" disabled={locked} onClick={() => setCreated(null)}><Icon name="close" /></button>
       </div>

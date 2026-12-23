@@ -83,6 +83,10 @@ export const REQUIRED_MIGRATIONS = [
   '20261217180000',
   // c22 (c15 downloads): m72 private cache of built PowerPoint decks (the app works without it; the cache stays off).
   '20261219100000',
+  // c22: m72b export cache guard roles (live with m72).
+  '20261220100000',
+  // c23: one-time sign-in hand-overs for Studio inside Kylon's window (eps_frame_signin_*).
+  '20261223100000',
 ] as const;
 
 export interface ServerInfo {

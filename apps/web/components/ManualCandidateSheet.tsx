@@ -11,6 +11,7 @@ import { emptyCandidateFacts } from './CandidateFactsEditor';
 import { SideSheet, type SheetPlace } from './slide-editor/SideSheet';
 import { useConfirm } from './ui/Confirm';
 import { useUnsavedEditor } from './ui/UnsavedChanges';
+import { LocalDraftNotice, useLocalDraft } from './local-draft';
 
 /** Age is asked once, in the basics, and written to both the card fact and the profile. */
 const BASIC_PROFILE_KEYS = new Set(['age_years']);
@@ -83,6 +84,9 @@ export function ManualCandidateSheet({ workspaceId, actor, onClose, onAdded, pla
   }
   const discard = () => { setName(''); setCastingId(''); setGender(''); setAge(''); setCity(''); setDrafts({}); setErrors({}); };
   useUnsavedEditor('manual-candidate-sheet', { scope: 'editor:manual-candidate', label: 'the new person', dirty: dirty && !busy, save, discard });
+  // c23: inside Kylon, the typed entry survives the panel closing (components/local-draft.tsx).
+  const kept = useLocalDraft(`manual:${workspaceId}`, { name, castingId, gender, age, city, drafts }, dirty && !step.current.candidate);
+  function restoreKept() { const value = kept.take(); if (!value) return; setName(value.name); setCastingId(value.castingId); setGender(value.gender); setAge(value.age); setCity(value.city); setDrafts(value.drafts ?? {}); }
   const canSave = actor.capabilities?.includes('cast.write') && actor.capabilities?.includes('workspaces.write');
 
   return <SideSheet mode="Cast" icon="plus" title="Add manually" description="Enter only what the person supplied. Anything left empty stays “Not provided”. Only height is ever shown on slides from the profile." onClose={onClose} place={place}
@@ -90,6 +94,7 @@ export function ManualCandidateSheet({ workspaceId, actor, onClose, onAdded, pla
       <button type="button" className="button" disabled={busy} onClick={onClose}>Cancel</button>{!canSave && <span className="small muted">You can’t add people with your current permissions.</span>}</div>}>
     <form id={formId} className="manual-sheet stack-lg" onSubmit={event => { event.preventDefault(); void save().catch(() => undefined); }}>
       {error && <ErrorNotice message={error} />}
+      {kept.offered && <LocalDraftNotice onRestore={restoreKept} onDiscard={kept.drop} />}
       <fieldset className="manual-sheet-group" disabled={busy || !!step.current.candidate}>
         <legend>Basics</legend>
         <div className="manual-sheet-grid">

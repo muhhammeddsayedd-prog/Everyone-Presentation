@@ -7,6 +7,8 @@ export type Workspace = { id: string; project_id: string; title: string; module:
 export type AudiencePreset = { id: string; key: string; label: string; scope: 'internal' | 'external'; settings: Record<string, never>; archived: boolean; row_version: number };
 export type Envelope<T> = { request_id: string; data: T; page?: { next_cursor: string | null } };
 
+export const AUTH_EXPIRED_EVENT = 'eps:auth-expired';
+
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string, public requestId?: string) { super(message); }
 }
@@ -57,6 +59,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<Enve
       status = response.status; ok = response.ok; result = await response.json();
     } finally { if (!reading) clearReads(); }
   }
+  // c23: tell the app the session ended (Studio inside Kylon then offers "Sign in again").
+  if (status === 401 && typeof window !== 'undefined') window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
   if (!ok) throw new ApiError(status, result.error?.code ?? 'request_failed', result.error?.message ?? 'The request could not be completed. Please try again.', result.request_id);
   return result as Envelope<T>;
 }

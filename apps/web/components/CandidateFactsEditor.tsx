@@ -3,6 +3,7 @@
 import { useId, useState } from 'react';
 import type { CandidateFacts } from '@eps/domain';
 import { useUnsavedEditor } from './ui/UnsavedChanges';
+import { LocalDraftNotice, useLocalDraft } from './local-draft';
 
 export const emptyCandidateFacts = (): CandidateFacts => ({ name: null, casting_id: null, age_or_range: null, stated_gender: null,
   height_measurements: null, languages: [], accents: [], skills_experience: null, city: null, previous_projects_roles: null, classification: null });
@@ -30,7 +31,13 @@ export function CandidateFactsEditor({ facts, onChange, disabled = false }: { fa
  * change and throws on failure (the draft stays); `discard` resets the draft. Registered only while mounted. */
 export function UnsavedCandidateFactsEditor({ id, label, dirty, save, discard, ...editor }: Parameters<typeof CandidateFactsEditor>[0] & { id: string; label: string; dirty: boolean; save: () => Promise<void>; discard: () => void }) {
   useUnsavedEditor(id, { scope: `editor:${id}`, label, dirty, save, discard });
-  return <CandidateFactsEditor {...editor} />;
+  // c23: inside Kylon, typed facts survive the panel closing (components/local-draft.tsx).
+  const draft = useLocalDraft<CandidateFacts>(`facts:${id}`, editor.facts, dirty);
+  const [restored, setRestored] = useState(0);
+  return <>
+    {draft.offered && <LocalDraftNotice onDiscard={draft.drop} onRestore={() => { const kept = draft.take(); if (kept) { editor.onChange(kept); setRestored(value => value + 1); } }} />}
+    <CandidateFactsEditor key={restored} {...editor} />
+  </>;
 }
 
 export function CandidateFactsView({ facts }: { facts: CandidateFacts }) {

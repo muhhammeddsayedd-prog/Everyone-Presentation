@@ -1,6 +1,8 @@
 'use client';
 import { useState, useSyncExternalStore } from 'react';
 import { api, errorMessage, mutation } from './api';
+import { useEmbedded } from './embedded';
+import { FrameSignIn } from './FrameSignIn';
 import { SignInStage } from './SignInStage';
 import GlareHover from './ui/GlareHover';
 import GradientText from './ui/GradientText';
@@ -53,8 +55,13 @@ export function GoogleSignInBody({ next, sub = 'Use your everyone.film Google ac
       window.location.assign(data.url);
     } catch (reason) { setError(errorMessage(reason)); leave(false); }
   }
+  // c23: inside Kylon's window Google cannot open here; a pop-up signs in instead (pages with `next`, such as Claude's
+  // connection page, are never shown in a frame).
+  const embedded = useEmbedded();
+  const title = <h1 id="session-title" className="si-title">Sign in to <GradientText colors={BRAND_GRADIENT} animationSpeed={6}>Everyone</GradientText> Presentation Studio</h1>;
+  if (embedded && !next) return <>{title}<p className="si-sub">{sub}</p><FrameSignIn onLeaving={onLeaving} mark={<GoogleMark />} /></>;
   return <>
-    <h1 id="session-title" className="si-title">Sign in to <GradientText colors={BRAND_GRADIENT} animationSpeed={6}>Everyone</GradientText> Presentation Studio</h1>
+    {title}
     <p className="si-sub">{sub}</p>
     {error && <p className="si-error" id="session-error" role="alert">{error}</p>}
     <GlareHover className="si-google-wrap" width="100%" borderRadius="999px" glareColor="#00cd6d" glareOpacity={0.55} glareSize={45}

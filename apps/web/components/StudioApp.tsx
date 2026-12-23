@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, errorMessage, mutation, type Actor, type Session } from './api';
+import { api, AUTH_EXPIRED_EVENT, errorMessage, mutation, type Actor, type Session } from './api';
 import { ErrorNotice, Loading } from './Feedback';
 import { Icon, type IconName } from './Icon';
 import { AppFrame, FrameSlotProvider, IconRail, TopBar, pageLabel, type FrameSlots } from './shell/Frame';
@@ -17,6 +17,8 @@ import { SessionGate } from './SessionGate';
 import { SettingsView } from './SettingsView';
 import { WorkspaceView } from './WorkspaceView';
 import { BusinessSignIn } from './BusinessSignIn';
+import { announceLocation, isEmbedded, openElsewhere } from './embedded';
+import { clearLocalDrafts } from './local-draft';
 import { RuntimeMode } from './RuntimeMode';
 import { StudioTimeZoneProvider } from './StudioTimeZone';
 import { ProcessingView } from './ProcessingView';
@@ -82,11 +84,24 @@ function StudioShell() {
     return () => { current = false; };
   }, [refresh, pathname]);
   useEffect(() => { leaving.current = false; }, [pathname]);
+  // c23: inside Kylon's window, tell Kylon which page is open, and offer "Sign in again" when the session ends.
+  useEffect(() => { announceLocation(); }, [pathname]);
+  const [signInEnded, setSignInEnded] = useState(false);
+  useEffect(() => {
+    if (!isEmbedded()) return;
+    const ended = () => setSignInEnded(true);
+    window.addEventListener(AUTH_EXPIRED_EVENT, ended);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, ended);
+  }, []);
   useEffect(() => {
     // Reload/close keeps the browser's own prompt; in-app navigation uses "Save your changes?".
     function unload(event: BeforeUnloadEvent) { if ((dirty || hasUnsavedChanges()) && !leaving.current) { event.preventDefault(); event.returnValue = ''; } }
     function navigate(event: MouseEvent) {
       const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[href]');
+      // c23: inside Kylon's window another site opens in a new tab (the window cannot show it, nor leave Kylon).
+      if (link && isEmbedded() && !event.defaultPrevented && link.target !== '_blank' && !link.hasAttribute('download') && /^https?:$/u.test(link.protocol) && link.origin !== window.location.origin) {
+        event.preventDefault(); event.stopPropagation(); openElsewhere(link.href); return;
+      }
       if (!(dirty || hasUnsavedChanges()) || leaving.current || !link || event.defaultPrevented || link.target === '_blank' || link.hasAttribute('download') || event.metaKey || event.ctrlKey || event.shiftKey) return;
       if ((link.getAttribute('href') ?? '').startsWith('#')) return;
       event.preventDefault(); event.stopPropagation();
@@ -94,7 +109,7 @@ function StudioShell() {
         if (!accepted) return;
         leaving.current = true;
         const target = new URL(link.href, window.location.href);
-        if (target.origin === window.location.origin) router.push(`${target.pathname}${target.search}${target.hash}`); else window.location.assign(target.href);
+        if (target.origin === window.location.origin) router.push(`${target.pathname}${target.search}${target.hash}`); else openElsewhere(target.href);
       });
     }
     window.addEventListener('beforeunload', unload); document.addEventListener('click', navigate, true);
@@ -103,6 +118,7 @@ function StudioShell() {
   async function signOut() {
     if (!await confirmLeave()) return;
     forgetAllSigned(); // c17 (C6): signed picture links kept in this tab go with the session
+    clearLocalDrafts(); // c23: unsaved text kept inside Kylon goes with the session
     setSigningOut(true);
     try {
       await api('/api/session', mutation('DELETE')); setDirty(false); sessionRead.current = null;
@@ -130,6 +146,10 @@ function StudioShell() {
     <JobCenterProvider owner={actor?.id ?? null}>
     {actor && <AutoFramesWatcher />}
     <a className="skip-link" href="#main-content">Skip to content</a>
+    {signInEnded && actor && <div className="frame-signin-ended" role="alert">
+      <span>Your sign-in has ended. Sign in again to keep working — changes made now are not saved.</span>
+      <button type="button" className="button button-small button-primary" onClick={() => { setSignInEnded(false); sessionRead.current = null; setRefresh(value => value + 1); }}>Sign in again</button>
+    </div>}
     <AppFrame layout={isWorkspace && actor ? 'workspace' : 'page'} setSlot={setTopSlot} setStepSlot={setStepSlot}
       top={<TopBar pathname={pathname} go={go} nav={actor ? <IconRail pathname={pathname} guest={actor.kind === 'external'} /> : null} recent={actor ? recent : []} help={actor ? <HelpMenu recent={recent} guest={actor.kind === 'external'} /> : null}
         session={actor ? { name: shown, email: actor.email ?? null, photoUrl: actor.photo_url ?? null, guest: actor.kind === 'external', initials: initials(shown), signOutLabel: central ? 'Sign out' : 'Sign out of development session', onSignOut: signOut } : null} />}>

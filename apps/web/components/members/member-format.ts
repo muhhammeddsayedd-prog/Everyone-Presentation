@@ -59,6 +59,21 @@ export function takeEmails(chips: string[], text: string, final = false): { chip
 export const initialsOf = (name: string) => name.split(/\s+/u).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?';
 
 /** Copy text to the clipboard; false when the browser refuses (the link stays selectable on screen). */
+/** Copy text. Inside Kylon's window (c23) the clipboard API is refused, so the older copy command is used, which the
+ * browser still allows during the click. false: ask the person to select and copy it themselves. */
 export async function copyText(value: string): Promise<boolean> {
-  try { await navigator.clipboard.writeText(value); return true; } catch { return false; }
+  try { await navigator.clipboard.writeText(value); return true; } catch { /* Refused (a sandboxed frame): try the older way. */ }
+  return copyWithCommand(value);
+}
+function copyWithCommand(value: string): boolean {
+  if (typeof document === 'undefined') return false;
+  const field = document.createElement('textarea');
+  field.value = value; field.setAttribute('readonly', ''); field.setAttribute('aria-hidden', 'true');
+  field.style.position = 'fixed'; field.style.top = '0'; field.style.left = '0'; field.style.opacity = '0'; field.style.pointerEvents = 'none';
+  const focused = document.activeElement as HTMLElement | null;
+  document.body.appendChild(field); field.select();
+  let copied: boolean;
+  try { copied = document.execCommand('copy'); } catch { copied = false; }
+  field.remove(); focused?.focus?.({ preventScroll: true });
+  return copied;
 }

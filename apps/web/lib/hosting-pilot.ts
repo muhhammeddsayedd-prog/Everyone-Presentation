@@ -1,4 +1,5 @@
 import { isIP } from 'node:net';
+import { readEmbedConfig } from './embed-config.ts';
 
 type Environment = Readonly<Record<string, string | undefined>>;
 const CENTRAL_ORIGIN = 'https://pyibofyctwnqpvktepse.supabase.co';
@@ -7,6 +8,8 @@ function denied(): never { throw new Error('PILOT_CONFIGURATION_REQUIRED: config
 /** Deployment admission only. Acting-user authentication and domain permissions
  * remain mandatory. No origin, identity or credentials are inferred from a request. */
 export function assertHostedDeploymentConfig(env: Environment, now: number = Date.now()): void {
+  // c23: the Kylon window addresses are part of admission (exact https origins only, never a wildcard).
+  readEmbedConfig(env);
   const production = env.EPS_RELEASE_MODE === 'production';
   if ((production ? env.APP_ENV !== 'production' : env.EPS_RELEASE_MODE !== 'controlled_pilot' || env.APP_ENV !== 'staging') || env.NODE_ENV !== 'production'
     || env.CENTRAL_ADAPTER_MODE !== 'supabase' || env.EPS_TEST_SERVER === 'true' || !Number.isFinite(now)) denied();

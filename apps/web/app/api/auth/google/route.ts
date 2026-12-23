@@ -5,6 +5,7 @@ import { readRuntimeConfig } from '../../../../lib/config';
 import { failure, json, requireSameOrigin } from '../../../../lib/http';
 import { startGoogleSignIn } from '../../../../lib/auth-sign-in';
 import { rememberNext } from '../../../../lib/auth-next';
+import { linkCookie } from '../../../../lib/frame-signin-http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,6 +22,9 @@ export async function POST(request: Request) {
     try { body = await request.json(); } catch { body = null; }
     await rememberNext(body && typeof body === 'object' ? (body as { next?: unknown }).next : null, config.baseUrl.startsWith('https:'));
     const client = await getCentralClient(false);
-    return json({ url: await startGoogleSignIn(config.baseUrl, readCentralConfig(process.env).url, input => client.auth.signInWithOAuth(input)) });
+    const response = json({ url: await startGoogleSignIn(config.baseUrl, readCentralConfig(process.env).url, input => client.auth.signInWithOAuth(input)) });
+    // c23: a normal sign-in started after a pop-up one (Studio inside Kylon) wins: forget the pop-up's link.
+    response.headers.append('Set-Cookie', linkCookie(null, config.baseUrl.startsWith('https:')));
+    return response;
   } catch (e) { return failure(e); }
 }

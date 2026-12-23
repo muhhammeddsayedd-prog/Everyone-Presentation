@@ -153,3 +153,56 @@ Service credential rotation must be rehearsed in staging. A rotation plan identi
 - RLS and function tests run as real runtime roles, including one deliberately unauthorized role.
 - Logs and generated PDF links are checked for leaked long-lived secrets and temporary Storage URLs.
 
+
+## 9. Studio inside Kylon (c23)
+
+Kylon (the firm's internal system) shows Studio two frames deep: `https://app.kylon.io` (top) → the window App on its own host → Studio. Kylon's sandbox is `allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads` with no `allow=` list.
+
+**Who may frame Studio.** Settings, read at build time (`apps/web/lib/embed-config.ts`; a new Kylon draft host needs a redeploy):
+
+- `EPS_EMBED_ENABLED`: `true` turns framing on. Unset or `false` keeps `frame-ancestors 'none'` and `X-Frame-Options: DENY`, as before.
+- `EPS_FRAME_ANCESTORS`: 1–6 exact https origins. Every ancestor is checked, so the top and the window host must both be listed. Never a wildcard: `*.kylon.app` also hosts other workspaces' apps.
+- `EPS_KYLON_WINDOW_ORIGINS`: the window hosts that receive `studio:location`. Each must also be in `EPS_FRAME_ANCESTORS`.
+
+**Never framed**, whatever the settings (`apps/web/lib/security-headers.ts`, which sends `frame-ancestors 'none'` and `DENY`):
+
+- `/oauth/*`, `/invite*`, `/r/*`, `/m/*`, `/download/*`;
+- the sign-in pop-up `/auth/frame*`;
+- `/api/*`, `/mcp*`, `/.well-known/*`, `/dev/*`.
+
+`/api/*` also sends `Cross-Origin-Resource-Policy: same-origin`.
+
+**The window's own session.** A separate cookie set named `eps-frame-auth-token` (`HttpOnly; Secure; SameSite=None; Partitioned`). Browsers keep it only under Kylon's top-level site. The normal tab's `Lax` cookies are unchanged, and neither set is sent where the other lives.
+
+Partitioned cookies still travel with any request made under Kylon, including requests from other Kylon apps. So a request carrying them is served only when it is one of these (`lib/embedded-request.ts`):
+
+- Studio's own page: `Sec-Fetch-Site: same-origin`;
+- a navigation of the window itself: mode `navigate`, destination `iframe` or `document`.
+
+Anything else gets `ACCESS_DENIED`. Writes also keep the exact-Origin check.
+
+**Signing in inside Kylon.** Google cannot run in a frame. No token is ever stored in browser storage, passed by postMessage, or set with client `setSession`. The flow:
+
+1. The window makes a 32-byte verifier and opens the pop-up `/auth/frame`. Only the challenge (SHA-256 of the verifier) is posted, and only to that same-origin pop-up.
+2. `POST /api/auth/frame/start` (exact Origin + same-origin fetch metadata) stores a pending hand-over. It holds the server's own PKCE verifier, AES-256-GCM sealed with `EPS_FRAME_HANDOFF_KEYS` (`id:<32 bytes base64url>`; the first key seals, all listed keys open). The challenge goes into the first-party `eps_frame_link` cookie (path `/api/auth`, Lax, 10 min). The pop-up goes to Supabase Auth's Google authorize URL.
+3. Google returns to the existing `/api/auth/callback`. The link cookie marks it as a window sign-in. The callback seals the one-time code into the hand-over (2 more minutes), clears the cookie, signs nobody in, and does not use `eps_auth_next`. A normal sign-in started later clears the link cookie.
+4. The window polls `POST /api/auth/frame/redeem` with its verifier. The database hands the sealed values out exactly once (`eps_frame_signin_redeem`). The server then exchanges the code with Supabase Auth's PKCE grant, and the server-side `setSession` writes the window's partitioned cookies.
+
+The hand-over table (`eps.frame_signin_handoffs`, migration 20261223100000) holds only sealed one-time values, cleared on use. It is reached only through three security-definer functions owned by the NOLOGIN role `eps_frame_signin_owner`, which `anon` and `authenticated` may execute. RLS is on and the table is closed to the API roles.
+
+Known limit: anyone holding the publishable key can call `eps_frame_signin_start` and fill the 2,000-waiting cap. The result is `FRAME_SIGNIN_BUSY` for up to 10 minutes; new-tab sign-in is unaffected.
+
+**Fallbacks and sandbox effects.** "Open Studio in a new tab" (the normal sign-in) is always offered. It is the only way in when:
+
+- the browser keeps no partitioned cookie (checked first with `/api/auth/frame/probe`), or
+- the feature is off on the site.
+
+Inside Kylon the app also changes how a few things work:
+
+- Links to other sites open in a new tab.
+- Copy falls back to the copy command.
+- A PDF breakdown shows a document card instead of the in-frame preview.
+- When the session ends, a "Sign in again" bar appears.
+- Unsaved text in the facts editor and Add manually is kept in this browser for 24 hours, offered back, and cleared on sign-out. Kylon can close the panel without warning.
+
+Guests, invitations, review links and Claude's connection keep working in a normal browser tab, exactly as before.

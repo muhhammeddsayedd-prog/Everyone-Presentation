@@ -5,6 +5,7 @@ import { AnimatePresence, m as motion, useReducedMotion } from 'motion/react';
 import type { Role, Spec, SpecApplyMode } from '@eps/domain';
 import { ApiError, api, mutation } from '../api';
 import { Icon } from '../Icon';
+import { useEmbedded } from '../embedded';
 import { Modal } from '../ui/Overlay';
 import { captureFileSource, chooseApplyMode, documentFileMetadata, FileSourceError, runFileSource, uploadFileSource, type FileSourceRequest } from '../file-source-intake';
 import { readSpecsProcessingJob } from '../specs-processing';
@@ -264,6 +265,8 @@ function ProcessQuestion({ file, existing, choice, onChoice, onProcess, onLater 
 /** The first page for a PDF, the first lines for text, a document mark for Word. Local only; nothing is fetched. */
 function FilePreview({ file }: { file: File }) {
   const type = kind(file.name);
+  // c23: inside Kylon's sandboxed window the browser refuses to show a PDF in a frame, so the document mark is shown.
+  const embedded = useEmbedded();
   const [text, setText] = useState<string | null>(null);
   // The PDF is shown from a local object URL made and released with the frame itself.
   const frame = useCallback((node: HTMLIFrameElement | null) => {
@@ -277,7 +280,7 @@ function FilePreview({ file }: { file: File }) {
     return () => { live = false; };
   }, [file, type]);
   return <span className="bd-preview paper-surface" aria-hidden="true">
-    {type === 'PDF' ? <iframe ref={frame} title="First page" tabIndex={-1} />
+    {type === 'PDF' && !embedded ? <iframe ref={frame} title="First page" tabIndex={-1} />
       : text !== null ? <span className="bd-preview-text" dir="auto">{text.split(/\r?\n/u).slice(0, 40).map((line, index) => <span key={index}>{line}</span>)}</span>
         : <span className="bd-preview-doc"><Icon name="file" />{type}</span>}
   </span>;

@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { createServerClient, type CookieMethodsServer, type CookieOptions } from '@supabase/ssr';
+import { createServerClient, type CookieMethodsServer, type CookieOptionsWithName } from '@supabase/ssr';
 import { DomainError } from '@eps/domain';
 import { checkedCentralConfig, type CentralConfig } from './config.ts';
 
@@ -8,7 +8,23 @@ export interface RequestCookies {
   getAll: CookieMethodsServer['getAll'];
   setAll: NonNullable<CookieMethodsServer['setAll']>;
 }
-export interface RequestServerConfig extends CentralConfig { cookies: RequestCookies; secureCookies?: boolean }
+/** c23 (Studio inside Kylon): `standard` is the normal browser tab, unchanged. `embedded` is the session of Studio
+ * running inside Kylon's window: its own cookie names, `SameSite=None; Secure; Partitioned`, so the browser keeps it
+ * only for Studio-inside-Kylon (it is never sent to Studio in a normal tab, nor the normal session to the window). */
+export type CookieProfile = 'standard' | 'embedded';
+export interface RequestServerConfig extends CentralConfig { cookies: RequestCookies; secureCookies?: boolean; cookieProfile?: CookieProfile }
+/** The window session's cookie name (chunked as `<name>.0`, `<name>.1` … by @supabase/ssr). */
+export const EMBEDDED_SESSION_COOKIE = 'eps-frame-auth-token';
+export function isEmbeddedSessionCookie(name: string): boolean {
+  return name === EMBEDDED_SESSION_COOKIE || name.startsWith(`${EMBEDDED_SESSION_COOKIE}.`);
+}
+/** Cookie attributes per profile. Removals reuse them (the library deletes with the same options), which a Partitioned
+ * cookie needs: a delete without `Partitioned` would not reach it. */
+export function sessionCookieOptions(profile: CookieProfile, secure: boolean): CookieOptionsWithName {
+  return profile === 'embedded'
+    ? { name: EMBEDDED_SESSION_COOKIE, path: '/', httpOnly: true, sameSite: 'none', secure: true, partitioned: true }
+    : { path: '/', httpOnly: true, sameSite: 'lax', secure };
+}
 export interface CentralClientOptions { fetch?: typeof fetch }
 
 function assertServer() {
@@ -51,7 +67,7 @@ export function createRequestServerClient(input: RequestServerConfig, options: C
   if (!input.cookies || typeof input.cookies.getAll !== 'function' || typeof input.cookies.setAll !== 'function') throw new DomainError('CENTRAL_COOKIE_ADAPTER_REQUIRED', 'Provide request-scoped getAll and setAll cookie handlers, including response cache headers.', 503);
   const production = process.env.NODE_ENV === 'production';
   if (production && input.secureCookies === false) throw new DomainError('SECURE_COOKIES_REQUIRED', 'Production authentication requires secure cookies.', 503);
-  const cookieOptions: CookieOptions = { path: '/', httpOnly: true, sameSite: 'lax', secure: input.secureCookies ?? production };
+  const cookieOptions = sessionCookieOptions(input.cookieProfile === 'embedded' ? 'embedded' : 'standard', input.secureCookies ?? production);
   const client = createServerClient(config.url, config.publishableKey, {
     cookies: {
       getAll: () => input.cookies.getAll(),
@@ -78,6 +94,17 @@ export function createBearerUserClient(input: CentralConfig & { accessToken: str
   });
   requestClients.set(client, { accessToken: input.accessToken });
   return client;
+}
+
+/** c23: a client that acts as nobody (the `anon` role, no session, no cookies), for the window sign-in handoff
+ * functions, which run before anyone is signed in. It can reach only what `anon` is granted. */
+export function createAnonCentralClient(input: CentralConfig, options: CentralClientOptions = {}): SupabaseClient {
+  assertServer();
+  const config = checkedCentralConfig(input);
+  return createClient(config.url, config.publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { fetch: privateFetch(options.fetch) },
+  });
 }
 
 export interface VerifiedCentralIdentity { principal_id: string; email: string | null }

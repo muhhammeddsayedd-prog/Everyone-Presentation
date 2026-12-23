@@ -1,9 +1,13 @@
 import type { NextConfig } from 'next';
 import path from 'node:path';
 import { assertHostedDeploymentConfig } from './lib/hosting-pilot';
+import { readEmbedConfig } from './lib/embed-config';
+import { securityHeaderRules } from './lib/security-headers';
 
 // Build admission and runtime use the same explicit central deployment modes.
 if (process.env.VERCEL === '1' || process.env.EPS_RELEASE_MODE !== undefined) assertHostedDeploymentConfig(process.env);
+// c23: which sites may show Studio in their window. A bad value fails the build, so a typo never ships.
+const embed = readEmbedConfig(process.env);
 
 const config: NextConfig = {
   distDir: process.env.EPS_TEST_SERVER === 'true' ? '.next-e2e' : '.next',
@@ -21,13 +25,9 @@ const config: NextConfig = {
   outputFileTracingRoot: path.resolve(__dirname, '../..'),
   turbopack: { root: path.resolve(__dirname, '../..') },
   poweredByHeader: false,
-  async headers() {
-    return [{ source: '/:path*', headers: [
-      { key: 'X-Content-Type-Options', value: 'nosniff' },
-      { key: 'Referrer-Policy', value: 'no-referrer' },
-      { key: 'X-Frame-Options', value: 'DENY' },
-      { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' }
-    ] }];
-  }
+  // The page tells the Kylon window App which Studio page is open (studio:location), only to these exact origins.
+  env: { NEXT_PUBLIC_EPS_KYLON_WINDOW_ORIGINS: embed.windowOrigins.join(' ') },
+  // App pages may show inside the listed Kylon addresses; sensitive addresses never show inside any window.
+  async headers() { return securityHeaderRules(embed); }
 };
 export default config;
