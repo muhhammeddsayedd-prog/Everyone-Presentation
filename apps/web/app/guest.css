@@ -144,6 +144,9 @@
 .gv-availability[data-status="requested"] svg, .gv-availability[data-status="checking"] svg { color: var(--color-warning); }
 .gv-video { display: grid; gap: var(--space-2); justify-items: start; }
 .gv-video video { width: 100%; border-radius: var(--radius-md); background: var(--brand-black); }
+/* c23: the comments panel widens while a video is open, so the video and its transcript have room. */
+.gv-thread-sheet:has(.gv-video video) { width: min(640px, calc(100% - 32px)); }
+.gv-video video { max-height: 52vh; object-fit: contain; }
 /* Watch video: the person's introduction alone, centred on a dark scrim, with Mute/Unmute and Close. */
 .gv-video-layer { position: fixed; z-index: 6; display: grid; place-items: center; padding: calc(16px + var(--gv-safe-top)) calc(16px + var(--gv-safe-right)) calc(16px + var(--gv-safe-bottom)) calc(16px + var(--gv-safe-left)); }
 .gv-video-scrim { background: rgb(0 0 0 / .86); animation: gv-fade-in var(--duration-base) var(--ease-enter); }

@@ -95,3 +95,20 @@ test('Watch video on a phone: the person bar carries the action and the modal fi
   await expect.poll(async () => { const b = await sound.boundingBox(); return Math.min(b!.width, b!.height); }).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test('Comments panel: it widens while the original introduction plays, and the video stays inside it (c23)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  const mona = peopleList(page).locator(`li[data-person-key="${personKey(1)}"]`).first();
+  await mona.hover(); await page.getByRole('button', { name: 'Comments on Synthetic Mona', exact: true }).click();
+  const thread = page.getByRole('dialog', { name: 'Synthetic Mona' });
+  await expect(thread).toBeVisible();
+  const before = (await thread.boundingBox())!.width;
+  await thread.getByRole('button', { name: 'Watch original introduction' }).click();
+  const video = thread.locator('video');
+  await expect(video).toBeVisible();
+  await expect.poll(async () => (await thread.boundingBox())!.width).toBeGreaterThan(before + 100);
+  const [panel, clip] = [(await thread.boundingBox())!, (await video.boundingBox())!];
+  expect(clip.x).toBeGreaterThanOrEqual(panel.x); expect(clip.x + clip.width).toBeLessThanOrEqual(panel.x + panel.width + 0.5);
+  if (process.env.EPS_VIDEO_SHOTS) await page.screenshot({ path: `${process.env.EPS_VIDEO_SHOTS}/guest-comments-video-1440.png` });
+});
