@@ -5,7 +5,8 @@ import { readRuntimeConfig } from '../../../../lib/config';
 import { failure, json, requireSameOrigin } from '../../../../lib/http';
 import { startGoogleSignIn } from '../../../../lib/auth-sign-in';
 import { rememberNext } from '../../../../lib/auth-next';
-import { linkCookie } from '../../../../lib/frame-signin-http';
+import { FRAME_LINK_COOKIE } from '../../../../lib/frame-signin-http';
+import { cookies } from 'next/headers';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,9 +23,10 @@ export async function POST(request: Request) {
     try { body = await request.json(); } catch { body = null; }
     await rememberNext(body && typeof body === 'object' ? (body as { next?: unknown }).next : null, config.baseUrl.startsWith('https:'));
     const client = await getCentralClient(false);
-    const response = json({ url: await startGoogleSignIn(config.baseUrl, readCentralConfig(process.env).url, input => client.auth.signInWithOAuth(input)) });
-    // c23: a normal sign-in started after a pop-up one (Studio inside Kylon) wins: forget the pop-up's link.
-    response.headers.append('Set-Cookie', linkCookie(null, config.baseUrl.startsWith('https:')));
-    return response;
+    // c23: a normal sign-in started after a pop-up one (Studio inside Kylon) wins: forget the pop-up's link. Through
+    // Next's cookie store, which also writes this response's sign-in cookies (a raw header would be rewritten).
+    const jar = await cookies();
+    if (jar.has(FRAME_LINK_COOKIE)) jar.set(FRAME_LINK_COOKIE, '', { path: '/api/auth', httpOnly: true, sameSite: 'lax', secure: config.baseUrl.startsWith('https:'), maxAge: 0 });
+    return json({ url: await startGoogleSignIn(config.baseUrl, readCentralConfig(process.env).url, input => client.auth.signInWithOAuth(input)) });
   } catch (e) { return failure(e); }
 }

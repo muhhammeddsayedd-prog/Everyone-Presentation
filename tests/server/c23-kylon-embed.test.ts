@@ -322,6 +322,9 @@ test('window sign-in: switched off or not set up; normal sign-in callbacks are n
   assert.equal(handleFrameProbe(page('/api/auth/frame/probe'), off.deps).status, 404);
   // No link cookie: the normal callback runs.
   assert.equal(await handleFrameCallback(callback('code=abc', null), harness().deps), null);
+  // A cleared link cookie whose Max-Age was dropped on the way (empty value) is no link: the normal callback runs.
+  assert.equal(await handleFrameCallback(callback('code=abc', ''), harness().deps), null);
+  assert.equal(await handleFrameCallback(new Request(`${BASE}/api/auth/callback?code=abc`, { headers: { cookie: `${FRAME_LINK_COOKIE}=` } }), harness().deps), null);
   // A link cookie while switched off: the pop-up is told it failed, the code is not used, the cookie is cleared.
   const answer = (await handleFrameCallback(callback('code=abc', w.challenge), off.deps))!;
   assert.equal(answer.headers.get('location'), `${BASE}/auth/frame/done?outcome=failed`);

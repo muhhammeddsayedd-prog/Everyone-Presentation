@@ -64,7 +64,8 @@ export function linkCookie(challenge: string | null, secure: boolean): string {
 }
 export function readCookie(request: Request, name: string): string | null {
   const values = (request.headers.get('cookie') ?? '').split(';').map(part => part.trim()).filter(part => part.startsWith(`${name}=`)).map(part => part.slice(name.length + 1));
-  return values.length === 1 ? values[0] : null;
+  // An empty value is a cleared cookie (some layers drop the clearing Max-Age=0): treat it as absent.
+  return values.length === 1 && values[0] !== '' ? values[0] : null;
 }
 
 /** 2. The pop-up starts a hand-over. */
