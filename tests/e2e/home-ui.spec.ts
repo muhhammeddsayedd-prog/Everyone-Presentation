@@ -299,3 +299,84 @@ test('Help → Video tutorials plays the recorded flows, step by step (2026-12-1
   await expect(dialog).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+/** c23 (owner 2026-12-23): no video covers anything. Scrolls the dialog's body through its whole height and checks the
+ * recording's box never meets a step or a copy field. EPS_VIDEO_SHOTS=<dir> saves screenshots. */
+async function expectVideoClear(page: Page, dialog: ReturnType<Page['getByRole']>, body: string, shot: string) {
+  await expect(dialog.locator('.ps-connect-video')).toBeVisible();
+  await page.waitForTimeout(400); // the step's slide-in settles
+  const scroller = dialog.locator(body);
+  const height = await scroller.evaluate(element => element.scrollHeight - element.clientHeight);
+  for (const fraction of [0, 0.25, 0.5, 0.75, 1]) {
+    await scroller.evaluate((element, top) => { element.scrollTop = top; }, Math.round(height * fraction));
+    await page.waitForTimeout(60);
+    const overlaps = await dialog.evaluate(root => {
+      const video = root.querySelector('.ps-connect-video')!.getBoundingClientRect();
+      const view = (root.querySelector('.wg-setup-body, .claude-dialog-body') as HTMLElement).getBoundingClientRect();
+      return [...root.querySelectorAll('.ps-connect-step, .ps-connect-field, .ps-connect-more details')].map(element => element.getBoundingClientRect())
+        .filter(box => box.bottom > view.top && box.top < view.bottom)
+        .filter(box => box.left < video.right - 1 && box.right > video.left + 1 && box.top < video.bottom - 1 && box.bottom > video.top + 1).length;
+    });
+    expect(overlaps, `${shot} at ${fraction * 100}% scroll`).toBe(0);
+    if (process.env.EPS_VIDEO_SHOTS && (fraction === 0 || fraction === 0.5)) await page.screenshot({ path: `${process.env.EPS_VIDEO_SHOTS}/${shot}-${fraction * 100}.png` });
+  }
+}
+
+for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }, { width: 900, height: 1100 }, { width: 390, height: 844 }]) {
+  test(`Connect Claude: the recording never covers the steps at ${size.width}px (c23)`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const { errors } = await mock(page, { claude: { connected: false, sessions: 0 } });
+    await page.goto('/home');
+    const you = page.getByRole('dialog', { name: 'First, confirm who you are' });
+    const welcome = page.getByRole('dialog', { name: 'Next, connect your Claude' });
+    await expect(you.or(welcome)).toBeVisible();
+    if (await you.isVisible()) await expect(async () => {
+      if (await you.isVisible()) await you.getByRole('button', { name: 'Save and continue' }).click({ timeout: 2000 });
+      await expect(welcome).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 20_000 });
+    await expect(welcome).toBeVisible();
+    await expectVideoClear(page, welcome, '.wg-setup-body', `welcome-claude-${size.width}`);
+    expect(errors).toEqual([]);
+  });
+
+  test(`Connect Claude dialog: the recording never covers the steps at ${size.width}px (c23)`, async ({ page }) => {
+    await page.setViewportSize(size);
+    // 'missing': the Studio cannot check, so the welcome guide stays closed and the dialog opens from the account menu.
+    const { errors } = await mock(page, { onboarding: done, claude: 'missing' });
+    await page.goto('/home');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.getByRole('button', { name: /^Account:/u }).click();
+    await page.getByRole('menuitem', { name: 'Connect Claude' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Connect Claude to the Studio' });
+    await expect(dialog).toBeVisible();
+    await expectVideoClear(page, dialog, '.claude-dialog-body', `claude-dialog-${size.width}`);
+    if (process.env.EPS_VIDEO_SHOTS && size.width === 1440) {
+      await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
+      await dialog.locator('.claude-dialog-body').evaluate(element => { element.scrollTop = 0; });
+      await page.waitForTimeout(200);
+      await page.screenshot({ path: `${process.env.EPS_VIDEO_SHOTS}/claude-dialog-light-1440.png` });
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test('video popups have room: welcome tour and Video tutorials screenshots (c23)', async ({ page }) => {
+  test.skip(!process.env.EPS_VIDEO_SHOTS, 'screenshots only');
+  const dir = process.env.EPS_VIDEO_SHOTS!;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mock(page, { onboarding: done, claude: { connected: true, sessions: 1 } });
+  await page.goto('/home');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Help and guides' }).click();
+  await page.getByRole('menuitem', { name: /Video tutorials/u }).click();
+  await expect(page.getByRole('dialog', { name: 'Video tutorials' })).toBeVisible();
+  for (const width of [1440, 1280, 1024]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(150); await page.screenshot({ path: `${dir}/tutorials-${width}.png` }); }
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Help and guides' }).click();
+  await page.getByRole('menuitem', { name: /Welcome guide/u }).click();
+  for (let step = 0; step < 4 && !(await page.locator('.wg-stage-video').isVisible().catch(() => false)); step += 1) {
+    await page.locator('.wg-actions .button-primary').click(); await page.waitForTimeout(400);
+  }
+  await expect(page.locator('.wg-stage-video')).toBeVisible();
+  for (const width of [1440, 1280, 1100]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(150); await page.screenshot({ path: `${dir}/tour-${width}.png` }); }
+});

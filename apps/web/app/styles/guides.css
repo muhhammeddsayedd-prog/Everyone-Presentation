@@ -34,11 +34,12 @@
   .ps-connect-video .fv-steps { margin-top: 2px; }
 
   /* ---------- welcome tour: a recording per step ---------- */
-  .wg-dialog:not(.wg-dialog-setup) { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); width: min(1180px, 100%); min-height: 0; max-height: calc(100dvh - 32px); }
-  .wg-stage-video { padding: 24px; place-items: center; }
+  /* c23: wider, with a copy column that never drops under 360px, so the steps, dots and buttons breathe. */
+  .wg-dialog:not(.wg-dialog-setup) { grid-template-columns: minmax(0, 1.5fr) minmax(360px, 1fr); width: min(1320px, 100%); min-height: 0; max-height: calc(100dvh - 32px); }
+  .wg-stage-video { padding: 32px; place-items: center; }
   .wg-stage-video .wg-stage-in { width: 100%; }
   .wg-stage-video .fv-frame { box-shadow: var(--elevation-pop), inset 0 0 0 1px var(--color-border); }
-  .wg-dialog:not(.wg-dialog-setup) .wg-copy { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; gap: var(--space-3); min-height: 0; overflow-y: auto; padding: 32px 32px 24px; }
+  .wg-dialog:not(.wg-dialog-setup) .wg-copy { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; gap: var(--space-4); min-height: 0; overflow-y: auto; padding: 40px 40px 28px; }
   /* Dots and three buttons do not fit the narrower copy column on one line: the buttons wrap under the dots. */
   .wg-dialog:not(.wg-dialog-setup) .wg-foot { flex-wrap: wrap; row-gap: var(--space-2); }
   .wg-dialog:not(.wg-dialog-setup) .wg-actions { margin-left: auto; }
@@ -50,7 +51,7 @@
   .wg-more-videos svg { width: 14px; height: 14px; }
 
   /* ---------- Help → Video tutorials ---------- */
-  .vt-dialog { display: grid; grid-template-rows: auto minmax(0, 1fr); width: min(1240px, 100%); height: min(820px, calc(100dvh - 32px)); overflow: hidden;
+  .vt-dialog { display: grid; grid-template-rows: auto minmax(0, 1fr); width: min(1360px, 100%); height: min(880px, calc(100dvh - 32px)); overflow: hidden;
     border: 1px solid var(--bi-card-line, var(--color-border)); border-radius: var(--ui-radius-32, 32px); background: var(--bi-card-bg, var(--color-surface-1)); box-shadow: var(--elevation-pop); outline: none; }
   .vt-head { display: flex; align-items: start; justify-content: space-between; gap: 16px; padding: 22px 24px 16px; border-bottom: 1px solid var(--color-border); }
   .vt-head h2 { margin: 0 0 4px; font-size: clamp(22px, 2.4vw, 28px); font-weight: var(--weight-medium); letter-spacing: -0.02em; }
@@ -70,18 +71,61 @@
   .vt-item[aria-current="true"] { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
   .vt-item[aria-current="true"] img { box-shadow: 0 0 0 2px var(--color-accent); }
   .vt-item:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
-  .vt-player { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); grid-template-rows: auto minmax(0, 1fr); align-content: start; gap: 14px 20px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 24px 24px; }
+  .vt-player { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); grid-template-rows: auto minmax(0, 1fr); align-content: start; gap: 18px 28px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 28px 32px 32px; }
   .vt-player .fv-frame { grid-row: 1 / span 2; align-self: start; }
   .vt-player-copy h3 { margin: 0 0 4px; font-size: 20px; font-weight: var(--weight-medium); letter-spacing: -0.01em; }
   .vt-player-copy p { margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 1.5; }
   .vt-player .fv-steps { align-self: start; margin-inline: -6px; }
 
+  /* ---------- c23: Connect Claude inside a dialog (welcome step 2, the Connect Claude dialog) ----------
+     The recording sits on its own stage in the left column and the numbered steps scroll in the right one. The stage
+     is sticky only inside its own grid area, so it can never cover the steps or the copy fields (it did when the
+     dialog was one column). Below 1000px it is one column again and the stage scrolls with everything else. */
+  .wg-dialog.wg-dialog-setup:has(.ps-connect) { width: min(1200px, 100%); max-height: min(900px, calc(100dvh - 32px)); }
+  .wg-dialog.wg-dialog-setup:has(.ps-connect) .wg-setup-head { padding: 32px 40px 20px; }
+  .wg-dialog.wg-dialog-setup:has(.ps-connect) .wg-setup-body { padding: 28px 40px 32px; }
+  .wg-dialog.wg-dialog-setup:has(.ps-connect) .wg-setup-foot { padding: 18px 40px 26px; }
+  .claude-dialog { width: min(1200px, 100%); max-height: min(900px, calc(100dvh - 32px)); }
+  .claude-dialog:has(.claude-dialog-more:not([open])) { width: min(760px, 100%); }
+  .claude-dialog-head { padding: 28px 32px 20px; }
+  .claude-dialog-body { gap: 18px; padding: 24px 32px 32px; }
+
+  .ps-connect[data-compact] { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px 28px; }
+  .ps-connect[data-compact] .ps-connect-video { position: sticky; top: 0; align-self: start; gap: 12px; padding: 14px; border-radius: 28px;
+    background: radial-gradient(120% 80% at 20% 0%, color-mix(in srgb, var(--color-claude, var(--color-accent)) 14%, transparent), transparent 62%), var(--color-surface-2, var(--bi-paper));
+    box-shadow: inset 0 0 0 1px var(--color-border); }
+  .ps-connect[data-compact] .ps-connect-video .fv-frame { box-shadow: var(--elevation-pop), inset 0 0 0 1px var(--color-border); }
+  .ps-connect[data-compact] .ps-connect-video figcaption { padding: 0 6px 2px; }
+  .ps-connect[data-compact] .ps-connect-steps { gap: 12px; }
+  .ps-connect[data-compact] .ps-connect-step { padding: 18px 20px; border-radius: 20px; }
+  /* The sticky stage is held by the whole .ps-connect box, not its own column, so nothing may span under it: the
+     "Not working?" notes sit in the steps column. */
+  .ps-connect[data-compact] .ps-connect-more { grid-column: 2; margin-top: 4px; }
+
+  @media (max-width: 1399px) {
+    /* A column, not a grid: the frame clips (overflow), so a grid row could shrink it under the title. Below 1400px
+       the side column would squeeze the video to under 500px, so the steps go under it. */
+    .vt-player { display: flex; flex-direction: column; }
+    .vt-player > * { flex: none; }
+    .vt-player .fv-steps { align-self: stretch; }
+  }
   @media (max-width: 1023px) {
     .wg-dialog:not(.wg-dialog-setup) { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
     .wg-dialog:not(.wg-dialog-setup) .wg-copy { overflow: visible; }
-    /* A column, not a grid: the frame clips (overflow), so a grid row could shrink it under the title. */
-    .vt-player { display: flex; flex-direction: column; }
-    .vt-player > * { flex: none; }
+  }
+  @media (max-width: 1000px) {
+    .ps-connect[data-compact] { grid-template-columns: minmax(0, 1fr); }
+    .ps-connect[data-compact] .ps-connect-video { position: static; }
+    .ps-connect[data-compact] .ps-connect-more { grid-column: 1 / -1; }
+  }
+  @media (max-width: 720px) {
+    .wg-dialog.wg-dialog-setup:has(.ps-connect) .wg-setup-head { padding: 24px 20px 14px; }
+    .wg-dialog.wg-dialog-setup:has(.ps-connect) .wg-setup-body { padding: 18px 20px; }
+    .wg-dialog.wg-dialog-setup:has(.ps-connect) .wg-setup-foot { padding: 14px 20px 18px; }
+    .claude-dialog-head { padding: 20px 18px 14px; }
+    .claude-dialog-body { padding: 16px 18px 20px; }
+    .ps-connect[data-compact] .ps-connect-video { padding: 10px; border-radius: 22px; }
+    .ps-connect[data-compact] .ps-connect-step { padding: 14px 16px; }
   }
   @media (max-width: 767px) {
     .wg-stage-video { min-height: 0; padding: 16px; }
