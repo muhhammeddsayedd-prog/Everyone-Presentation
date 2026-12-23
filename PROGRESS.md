@@ -1,5 +1,14 @@
 # Everyone Presentation Studio - current English-output rollout
 
+## c23 — Studio inside Kylon (2026-12-23, c23/kylon-embed) — on the slides preview; DB step pending
+- Owner: show and use Studio signed in inside Kylon's window. Option 2, all security kept: exact frame-ancestors, the window's own partitioned session, pop-up Google sign-in with a server-side one-time hand-over, "Open in new tab" fallback. Details: tracking/handoffs/2026-12-23-c23-kylon-embed.md, docs/data/SECURITY_AND_ACCESS.md §9.
+- Branch c23/kylon-embed = c22/previews + c22/downloads + c23/video-popups (peer, aaeed2e9) + a51cf184 + ce9269c7. Local only: push refused (git signed in as an account without write access to the repo).
+- Evidence: server 11/11, central 3/3 (+249 suite), unit 1171/1171, DB 33/33 + parallel redeem on replica eps-c23-kylon (stopped), e2e kylon-embed 3/3; full e2e 429 passed, 5 failed: 2 flakes passed on rerun, 3 known base failures (external-member-access ×2, roles check). Build ok. tsc clean. Lint: 7 errors in untouched base files.
+- Slides preview: pilot-r85ac0suh (rollback pilot-2a3y8ylkq, the peer's c23/video-popups deploy). Settings: EPS_EMBED_ENABLED, EPS_FRAME_ANCESTORS (app.kylon.io + both window hosts), EPS_KYLON_WINDOW_ORIGINS, EPS_FRAME_HANDOFF_KEYS (k1, in the main checkout's .local/kylon-embed/, never committed). Smoke: Kylon may frame /home; /auth/frame, /oauth/consent, /invite, /api/*, /mcp say 'none' + DENY; /api CORP same-origin; probe sets the partitioned cookie and refuses other sites; normal Google start 200; an empty link cookie takes the normal callback; /mcp 401.
+- Incident: first alias (pilot-rld095jso, ~3 min) left an empty eps_frame_link cookie on normal Google start (Next rewrote the clearing header), which would have sent the next normal sign-in down the window path. Rolled back at once, fixed in ce9269c7, re-verified.
+- Not live yet: migration 20261223100000 (owner tool step c23_frame_signin, previous=20261220100000, sha256 bab3545f…8a93); live head is history 147 / 20261220100000. Until applied, signing in inside Kylon answers "temporarily unavailable — open Studio in a new tab"; everything else works.
+- Not verified: real browsers inside Kylon (Chrome, Edge, Firefox, Safari, desktop app). Staging and production unchanged.
+
 ## c21 — screen recordings in the guides (2026-12-17, c21/flow-videos from c18/intake-release) — RELEASED to previews
 - Owner: use the recorded user flows (recorder/out) in the app: welcome guide steps as recordings instead of motion graphics, plus guide/tutorials, and the Claude recordings where people connect Claude; deploy to slides/staging.
 - Welcome tour: each step plays a recording with its chapter steps beside it (click to jump). Steps welcome (02 create a project; guests 17), brief (04), cast (10, new), lanes (11), share (17, new), Claude (05). Guests skip cast + Claude. Old wg-cover/flow/lanes/node visuals and CSS removed.

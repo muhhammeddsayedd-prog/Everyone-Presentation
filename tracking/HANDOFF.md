@@ -1,5 +1,8 @@
 # Everyone Presentation Studio - current English-output handoff
 
+## Latest — 2026-12-23 c23 Studio inside Kylon (c23/kylon-embed) — on the slides preview
+Studio may now be shown inside Kylon's window (app.kylon.io + the two window hosts), signed in through a pop-up and a one-time server hand-over into the window's own partitioned cookies. Sensitive pages are never framed. Slides preview pilot-r85ac0suh (rollback pilot-2a3y8ylkq). Next exact actions: (1) owner yes → apply migration 20261223100000 live (`node --env-file=.env apply-migration.mjs --step=c23_frame_signin`, previous=20261220100000); until then sign-in inside Kylon offers the new-tab path; (2) sign in inside Kylon in Chrome/Edge/Firefox/Safari and the desktop app; (3) push c23/kylon-embed from an account with write access; (4) a new Kylon draft host → update EPS_FRAME_ANCESTORS/EPS_KYLON_WINDOW_ORIGINS and redeploy. See PROGRESS.md and tracking/handoffs/2026-12-23-c23-kylon-embed.md.
+
 ## Latest — 2026-12-17 c21 screen recordings in the guides (c21/flow-videos) — RELEASED to previews
 Welcome tour steps now play the owner's screen recordings (with clickable chapter steps), Help gains Video tutorials (20 recordings), and Connect Claude plays the connector walkthrough (C2, sidebar blurred) with the steps seeking into it, plus C1 and 05 tabs. Branch c21/flow-videos (worktree C:/Everyone/EPS-c21-flow-videos) = c18/intake-release + e299b7e1. Previews: slides pilot-d95ng3k7v (rollback pilot-2iyvkg2o8), staging pilot-95oewy5jm (rollback pilot-86mw6zkpm). Not pushed; production unchanged and must build from a branch that holds c21 + c18/intake-release. Next: owner's signed-in look; push on owner yes. See PROGRESS.md.
 

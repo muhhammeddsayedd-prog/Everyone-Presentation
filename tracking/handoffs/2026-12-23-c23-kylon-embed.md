@@ -44,8 +44,10 @@ Owner request: show and use Studio signed in inside Kylon's window. Owner chose 
   - typecheck clean;
   - lint: 7 errors remain, all in files this branch does not touch (journey/export.ts, home-ui, project-folder-team, c19-search, cycle14-platform), carried over from the c22 base.
 
-## Release (fill in)
-See PROGRESS.md c23 entry for the live migration, the preview deployment ids and the smoke checks.
+## Release
+- Slides preview pilot-r85ac0suh (rollback pilot-2a3y8ylkq); smoke checks and the 3-minute cookie incident (fixed in ce9269c7) in PROGRESS.md.
+- Migration 20261223100000 NOT applied live yet: needs the owner's yes (tool step c23_frame_signin added; backup apply-migration.mjs.bak-2026-12-23-c23). Live head 147 / 20261220100000.
+- Push refused: git is signed in as an account without write access.
 
 ## Not verified / open
 - Real browsers inside Kylon: Chrome, Edge, Firefox, Safari, the Kylon desktop app. Safari/WebKit may refuse partitioned cookies in a frame: the probe then shows the "Open in new tab" path.
