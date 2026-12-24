@@ -11,6 +11,8 @@ import { PageFrame } from './shell/PageFrame';
 import { m as motion } from 'motion/react';
 import { RevealItem, RevealList } from './motion/Reveal';
 import { glide } from './motion/presets';
+import { useMyAccess } from './access/MyAccess';
+import { AdminPeople } from './admin/AdminPeople';
 
 const noDirtyChange = () => {};
 export function SettingsView({ actor, onDirtyChange = noDirtyChange }: { actor: Actor; onDirtyChange?: (value: boolean) => void }) {
@@ -23,6 +25,9 @@ export function SettingsView({ actor, onDirtyChange = noDirtyChange }: { actor: 
   const [scope, setScope] = useState<'internal' | 'external'>('external');
   const [refresh, setRefresh] = useState(0);
   const canManage = actor.capabilities?.includes('settings.manage') ?? false;
+  // c25: the firm-wide People section is for the four admins only (GET /me/access says is_admin).
+  const myAccess = useMyAccess();
+  const isAdmin = central && myAccess.status === 'ready' && myAccess.access.is_admin;
   useEffect(() => {
     let current = true;
     api<AudiencePreset[]>('/api/v1/audience-presets').then(result => { if (current) { setPresets(result.data); setError(''); } }).catch(reason => { if (current) setError(errorMessage(reason)); }).finally(() => { if (current) setLoading(false); });
@@ -34,7 +39,7 @@ export function SettingsView({ actor, onDirtyChange = noDirtyChange }: { actor: 
     catch (reason) { setError(errorMessage(reason)); }
     finally { setBusy(false); }
   }
-  const sections = [{ id: 'audience-presets', label: 'Audience presets', icon: 'people' as const }, ...(central && canManage ? [{ id: 'studio-defaults', label: 'Studio defaults', icon: 'settings' as const }] : []), { id: 'connections', label: 'Connections', icon: 'link' as const }];
+  const sections = [{ id: 'audience-presets', label: 'Audience presets', icon: 'people' as const }, ...(central && canManage ? [{ id: 'studio-defaults', label: 'Studio defaults', icon: 'settings' as const }] : []), ...(isAdmin ? [{ id: 'people', label: 'People', icon: 'user' as const }] : []), { id: 'connections', label: 'Connections', icon: 'link' as const }];
   const sectionIds = sections.map(item => item.id).join(' ');
   // The section nav marks the section being read: the last one whose top has passed the upper third of the view.
   const [currentSection, setCurrentSection] = useState('audience-presets');
@@ -60,6 +65,7 @@ export function SettingsView({ actor, onDirtyChange = noDirtyChange }: { actor: 
     <RevealList as="div" className="settings-cards">
     <RevealItem as="div"><section className="editor-section settings-section" id="audience-presets"><div className="section-heading"><span className="section-icon" aria-hidden="true"><Icon name="people" /></span><div><h2>Audience presets</h2><p>Starting defaults for future presentation series. Preset changes will apply to future selections.</p></div></div><ul className="settings-scope-list" aria-label="What audience presets change"><li>The audience a new presentation series starts with.</li><li>External audiences can be shared with guests; internal ones cannot.</li><li>Existing series keep the audience captured when they were created.</li></ul>{error && <ErrorNotice message={error} retry={() => setRefresh(value => value + 1)} />}{loading ? <Loading label="Loading audience presets…" /> : <RevealList as="div" className="preset-list">{presets.filter(item => !item.archived).map(item => <RevealItem as="div" layout="position" key={item.id}><AudiencePresetRow key={item.row_version} preset={item} canManage={canManage} onChanged={() => setRefresh(value => value + 1)} /></RevealItem>)}</RevealList>}{canManage && <form className="preset-create" onSubmit={create}><div className="field"><label htmlFor="preset-label">New audience preset</label><input id="preset-label" value={label} maxLength={100} onChange={event => setLabel(event.target.value)} placeholder="Audience label" required /></div><div className="field"><label htmlFor="preset-scope">Scope</label><select id="preset-scope" value={scope} onChange={event => setScope(event.target.value as 'internal' | 'external')}><option value="external">External</option><option value="internal">Internal</option></select></div><button className="button" disabled={busy || !label.trim()}>{busy ? 'Saving…' : 'Add preset'}</button></form>}</section></RevealItem>
     {central && canManage && <RevealItem as="div"><div className="settings-section" id="studio-defaults"><SettingsDefaults onDirtyChange={onDirtyChange} intro={<ul className="settings-scope-list" aria-label="What Studio defaults change"><li>The template new presentation series start from.</li><li>The timezone Studio uses to show dates and times.</li><li>Saved versions keep the template and content they were generated with.</li></ul>} /></div></RevealItem>}
+    {isAdmin && <RevealItem as="div"><AdminPeople /></RevealItem>}
     <RevealItem as="div"><section className="editor-section settings-section" id="connections"><div className="section-heading"><span className="section-icon" aria-hidden="true"><Icon name="link" /></span><div><h2>Connections</h2><p>{central ? "Central records use your Everyone account. Processing reports are available in Processing." : "Observed development state. Provider integration has not been verified."}</p></div></div><ul className="settings-scope-list" aria-label="About connections"><li>Where Studio reads records and runs processing. These are set by the deployment, not here.</li></ul><dl className="connection-list"><div><dt>Central business records</dt><dd><span className="badge">{central ? "Supabase canonical records" : "Synthetic development adapter"}</span></dd></div><div><dt>Business authentication</dt><dd>{central ? "Supabase account and explicit project grants" : "Synthetic development identities"}</dd></div><div><dt>OpenAI processing</dt><dd>Specs and video processing use OpenAI</dd></div><div><dt>n8n orchestration</dt><dd>Existing n8n Cloud workflows</dd></div><div><dt>Media and PDF worker</dt><dd>Separate worker for documents, videos and presentation PDFs</dd></div><div><dt>Typography</dt><dd>General Sans (self-hosted) for the interface; IBM Plex Sans Arabic for Arabic text</dd></div></dl></section></RevealItem>
     </RevealList>
   </PageFrame>;

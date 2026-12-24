@@ -1,5 +1,11 @@
 # Everyone Presentation Studio - current English-output rollout
 
+## c25 — private projects and folders, invites, admins (2026-12-24, c25/private-access) — built locally; nothing live
+- Owner: a project or folder belongs to its creator; invited people see it and work together; 4 admins see everything. Replaces m36 auto-join. Details: tracking/handoffs/2026-12-24-c25-private-access.md, docs/audits/2026-12-24-c25-private-access-spec.md.
+- Migrations 20261225100000 (c25a), 20261225110000 (c25b), 20261225120000 (c25c), after c23 20261223100000 (not live either). Replica eps-c25-private: DB 53 + 53 + 43 checks pass; worker function count 12. Old m42/m69g DB suites encode the replaced rules.
+- Evidence: tsc clean; unit 1195/1195; central 253/253; contracts 17/17; parity PASS 212/212/272; route probe 0 unreached; e2e c25 7/7; full e2e 445 passed, 1 known base failure (roles check). Four strict-mock specs were updated to allow the new /me/access shell read, and the external-member-access base failures are fixed (stale fake server).
+- Pending owner yes: live migrations, the eps_mailer password + Vercel email env (Google app password, CRON_SECRET), the previews, a two-account check, production.
+
 ## c23 — Studio inside Kylon (2026-12-23, c23/kylon-embed) — on the slides preview; DB step pending
 - Owner: show and use Studio signed in inside Kylon's window. Option 2, all security kept: exact frame-ancestors, the window's own partitioned session, pop-up Google sign-in with a server-side one-time hand-over, "Open in new tab" fallback. Details: tracking/handoffs/2026-12-23-c23-kylon-embed.md, docs/data/SECURITY_AND_ACCESS.md §9.
 - Branch c23/kylon-embed = c22/previews + c22/downloads + c23/video-popups (peer, aaeed2e9) + a51cf184 + ce9269c7. Local only: push refused (git signed in as an account without write access to the repo).

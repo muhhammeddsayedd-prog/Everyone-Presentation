@@ -1,12 +1,18 @@
-import type { FolderColor, FolderView, ProjectFolderItem, ProjectFolderPatch, ProjectGroup, ProjectGroupCreate, ProjectGroupPatch, ProjectLabelChange } from '@eps/domain';
+import type { FolderColor, FolderView, ProjectFolderItem, ProjectFolderPatch, ProjectGroup as DomainProjectGroup, ProjectGroupCreate, ProjectGroupPatch, ProjectLabelChange } from '@eps/domain';
 import { api, ApiError, mutation, type Envelope, type Project } from '../api';
+import type { FolderFilter, FolderSort } from '../access/access-api';
 
 /* The Projects page's folder reads and writes (m42: GET /project-folders, PATCH /projects/{id}/folder,
    /project-groups). Before m42 is live the server answers FEATURE_NOT_IMPLEMENTED; the page then reads the plain
    project list (folders without papers or saved display) and turns the folder actions off. */
 
+/** c25 adds the caller's own access (`access`), "hide for me" (`folder.hidden`) and group `can_manage`; absent before c25. */
 export type FolderItem = ProjectFolderItem;
-export type { FolderColor, ProjectGroup };
+export type ProjectGroup = DomainProjectGroup;
+export type FolderPatch = ProjectFolderPatch;
+export type { FolderColor };
+/** The version a folder write sends: the shared folder row's (c25) or the folder's own (before c25). */
+export const folderVersion = (item: FolderItem) => item.folder.shared_row_version ?? item.folder.row_version;
 
 export const FOLDER_PALETTE: readonly { key: FolderColor; name: string }[] = [
   { key: 'neutral', name: 'Grey' }, { key: 'green', name: 'Everyone green' }, { key: 'mint', name: 'Mint' }, { key: 'sky', name: 'Sky' },
@@ -26,13 +32,16 @@ export function fallbackFolder(project: Project): FolderItem {
     workspace_updated_at: null, presentations: [], presentation_count: 0, matched_presentation_ids: [], labels: [] };
 }
 
-export interface FolderQuery { q?: string; view?: FolderView; groupId?: string | null; scope?: 'group' | 'all'; cursor?: string | null; limit?: number }
-export function folderQueryString({ q, view, groupId, scope, cursor, limit = 25 }: FolderQuery): string {
+/** `filter` and `sort` are c25 (sent only to a server that has them). */
+export interface FolderQuery { q?: string; view?: FolderView; groupId?: string | null; scope?: 'group' | 'all'; cursor?: string | null; limit?: number; filter?: FolderFilter; sort?: FolderSort }
+export function folderQueryString({ q, view, groupId, scope, cursor, limit = 25, filter, sort }: FolderQuery): string {
   const params = new URLSearchParams();
   if (q) params.set('q', q);
   if (view && view !== 'active') params.set('view', view);
   if (groupId) params.set('group_id', groupId);
   if (scope && scope !== 'group') params.set('scope', scope);
+  if (filter) params.set('filter', filter);
+  if (sort) params.set('sort', sort);
   if (cursor) params.set('cursor', cursor);
   params.set('limit', String(limit));
   return params.toString();
@@ -48,7 +57,7 @@ export async function listFoldersFallback(query: FolderQuery, signal?: AbortSign
   const page = await api<Project[]>(`/api/v1/projects?${params}`, { signal });
   return { ...page, data: page.data.map(fallbackFolder) };
 }
-export async function updateFolder(projectId: string, patch: ProjectFolderPatch): Promise<FolderItem> {
+export async function updateFolder(projectId: string, patch: FolderPatch): Promise<FolderItem> {
   return (await api<FolderItem>(`/api/v1/projects/${encodeURIComponent(projectId)}/folder`, mutation('PATCH', patch))).data;
 }
 /** m68: add or take off the Studio 'test' label. */

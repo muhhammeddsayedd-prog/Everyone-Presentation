@@ -210,7 +210,10 @@ paths:
                   request_id:
                     type: string
                   data:
-                    $ref: '#/components/schemas/Project'
+                    anyOf:
+                    - $ref: '#/components/schemas/Project'
+                    - $ref: '#/components/schemas/ProjectWithPeople'
+                    description: 'With owner_email or members: the project and its people.'
                   warnings:
                     type: array
                     items:
@@ -16023,11 +16026,11 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PackageRequest'
-      description: Packages the lane as it is now as PDF, PowerPoint or Keynote (download anytime; there is no separate Generate step). Measures the
-        layout when needed and reuses a version that already captured exactly this draft. PowerPoint and Keynote are ready as soon as the version exists
-        (they are built from its saved content, not from the PDF); the PDF is ready when its render finishes. Repeat after each returned job finishes
-        until state is ready, sending back attempt_id and, while it renders, follow_version_id. Used by the in-app Download dialog; not an MCP tool.
-        The single export operation replaces it for MCP clients.
+      description: Packages the lane as it is now as PDF, PowerPoint or Keynote (download anytime; there is no separate Generate step). Measures
+        the layout when needed and reuses a version that already captured exactly this draft. PowerPoint and Keynote are ready as soon as the
+        version exists (they are built from its saved content, not from the PDF); the PDF is ready when its render finishes. Repeat after each
+        returned job finishes until state is ready, sending back attempt_id and, while it renders, follow_version_id. Used by the in-app Download
+        dialog; not an MCP tool. The single export operation replaces it for MCP clients.
   /projects/{project_id}/invitations:
     post:
       operationId: invite_to_project
@@ -16050,7 +16053,7 @@ paths:
                   request_id:
                     type: string
                   data:
-                    $ref: '#/components/schemas/InvitationLink'
+                    $ref: '#/components/schemas/InviteResult'
                   warnings:
                     type: array
                     items:
@@ -17000,6 +17003,27 @@ paths:
         schema:
           $ref: '#/components/schemas/Id'
         description: 'm68: that one project''s folder, archived or not (view, scope and group_id are ignored).'
+      - name: filter
+        in: query
+        schema:
+          type: string
+          enum:
+          - all
+          - mine
+          - shared
+          - hidden
+        description: 'c25: all (default, not hidden) | mine (I own) | shared (others'' projects) | hidden (hidden for me).'
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - manual
+          - last_edited
+          - created
+          - name
+          - client
+        description: 'c25: manual (default, my own order) | last_edited | created | name | client. Pinned first.'
   /projects/{project_id}/folder:
     patch:
       operationId: update_project_folder
@@ -21032,7 +21056,7 @@ paths:
                   request_id:
                     type: string
                   data:
-                    $ref: '#/components/schemas/ScopeInvitationLink'
+                    $ref: '#/components/schemas/ScopeInviteResult'
                   warnings:
                     type: array
                     items:
@@ -21212,7 +21236,7 @@ paths:
                   request_id:
                     type: string
                   data:
-                    $ref: '#/components/schemas/ScopeInvitationLink'
+                    $ref: '#/components/schemas/ScopeInviteResult'
                   warnings:
                     type: array
                     items:
@@ -24143,6 +24167,950 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /me/access:
+    get:
+      operationId: get_my_access
+      summary: Read your own access
+      description: Whether you are Team or a Guest, and whether you are one of the admins who see and manage every project.
+      tags:
+      - members
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/MyAccess'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: signed-in
+      x-mcp-exposed: true
+      x-shared-service-operation: get_my_access
+      security:
+      - InternalBearer: []
+      parameters: []
+  /projects/{project_id}/owner:
+    post:
+      operationId: transfer_project_ownership
+      summary: Make another team member the project owner
+      description: The owner or an admin hands the project to an active team member (a Guest cannot own a project). The old owner stays a manager.
+        Send owner.row_version from list_project_members. Returns the members list.
+      tags:
+      - members
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ProjectMembers'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read AND workspaces.write
+      x-mcp-exposed: true
+      x-shared-service-operation: transfer_project_ownership
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnershipTransferInput'
+  /projects/{project_id}/opened:
+    post:
+      operationId: note_project_open
+      summary: Record that a guest opened a project
+      description: Shown to admins on the People page. Recorded for guests only, at most once per 10 minutes; a no-op for team.
+      tags:
+      - members
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ProjectOpenResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: signed-in
+      x-mcp-exposed: true
+      x-shared-service-operation: note_project_open
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+  /notifications:
+    get:
+      operationId: list_my_notifications
+      summary: List your notifications
+      description: 'Your bell, newest first: access given or removed, ownership handed to you, guest access ending within 3 days. unread_count
+        counts every unread notice.'
+      tags:
+      - members
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  unread_count:
+                    type: integer
+                    minimum: 0
+                  page:
+                    $ref: '#/components/schemas/Page'
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UserNotification'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+                - page
+                - unread_count
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: signed-in
+      x-mcp-exposed: true
+      x-shared-service-operation: list_my_notifications
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: cursor
+        in: query
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{0,5}$
+        description: next_cursor of the previous page.
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+        description: Page size (default 20 for notifications, 50 for people).
+      - name: unread_only
+        in: query
+        schema:
+          type: boolean
+        description: Only unread notices.
+  /notifications/read:
+    post:
+      operationId: mark_notifications_read
+      summary: Mark notifications read
+      description: 'Send ids (1 to 200) or all: true. Returns your unread count.'
+      tags:
+      - members
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/UnreadCount'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: signed-in
+      x-mcp-exposed: true
+      x-shared-service-operation: mark_notifications_read
+      security:
+      - InternalBearer: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkNotificationsReadInput'
+  /admin/people:
+    get:
+      operationId: admin_list_people
+      summary: List everyone with a Studio account (admins only)
+      description: Team and guests with how many projects each can open and owns, when they were last active and when a guest's access ends.
+      tags:
+      - members
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  page:
+                    $ref: '#/components/schemas/Page'
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminPerson'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+                - page
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read
+      x-mcp-exposed: true
+      x-shared-service-operation: admin_list_people
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+          maxLength: 200
+        description: Matches name or email.
+      - name: kind
+        in: query
+        schema:
+          type: string
+          enum:
+          - all
+          - team
+          - guest
+        description: all (default), team or guest.
+      - name: cursor
+        in: query
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{0,5}$
+        description: next_cursor of the previous page.
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+        description: Page size (default 20 for notifications, 50 for people).
+  /admin/people/{principal_id}:
+    get:
+      operationId: admin_get_person
+      summary: Read one person (admins only)
+      description: 'Everything the person can open (projects, folders, presentations: role, how, until when, who invited them) and recent activity.'
+      tags:
+      - members
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/AdminPersonDetail'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read
+      x-mcp-exposed: true
+      x-shared-service-operation: admin_get_person
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: principal_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+  /admin/people/{principal_id}/remove:
+    post:
+      operationId: admin_remove_person
+      summary: End all of a person's access (admins only)
+      description: Ends every project membership, folder and presentation access and pending invitation of the person. Their account stays. If
+        they own projects, name transfer_to (an active team member) or the call is refused with TRANSFER_TARGET_REQUIRED. Admins cannot be removed
+        here.
+      tags:
+      - members
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/AdminRemoveResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read AND workspaces.write
+      x-mcp-exposed: true
+      x-shared-service-operation: admin_remove_person
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: principal_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminRemoveInput'
+  /admin/people/{principal_id}/transfer-projects:
+    post:
+      operationId: admin_transfer_projects
+      summary: Move every project a person owns (admins only)
+      description: Makes to_principal_id (an active team member) the owner of every project the person owns; they are added as manager where needed.
+      tags:
+      - members
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/MovedResult'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read AND workspaces.write
+      x-mcp-exposed: true
+      x-shared-service-operation: admin_transfer_projects
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: principal_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminTransferInput'
+  /admin/guests:
+    get:
+      operationId: admin_list_guests
+      summary: List guests and what they can open (admins only)
+      description: Every guest with access to at least one project, folder or presentation, with when they last opened something.
+      tags:
+      - members
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  request_id:
+                    type: string
+                  page:
+                    $ref: '#/components/schemas/Page'
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminGuest'
+                  warnings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warning'
+                required:
+                - request_id
+                - data
+                - page
+        '400':
+          description: Malformed input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Required capability or scope absent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Resource not found in accessible scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Stale version, idempotency mismatch, or business constraint conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Valid request structure with invalid domain/media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit; inspect Retry-After
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Temporary dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      x-capability: projects.read
+      x-mcp-exposed: true
+      x-shared-service-operation: admin_list_guests
+      security:
+      - InternalBearer: []
+      parameters:
+      - name: cursor
+        in: query
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{0,5}$
+        description: next_cursor of the previous page.
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+        description: Page size (default 20 for notifications, 50 for people).
 components:
   securitySchemes:
     InternalBearer:
@@ -28817,6 +29785,16 @@ components:
         client_id:
           type: string
           format: uuid
+        owner_email:
+          type: string
+          maxLength: 254
+          description: 'c25: the owner, an existing team account. Someone else needs an admin caller (who keeps only hidden admin access).'
+        members:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/ProjectMemberInvite'
+          description: 'c25: up to 20 people to add (a member repeating the owner is skipped).'
       required:
       - name
       - presentation_type
@@ -33364,8 +34342,8 @@ components:
       properties:
         follow_version_id:
           $ref: '#/components/schemas/Id'
-          description: 'Later rounds of one download: the version_id an earlier answer is rendering. Only its state is read (nothing is reviewed or generated
-            again).'
+          description: 'Later rounds of one download: the version_id an earlier answer is rendering. Only its state is read (nothing is reviewed
+            or generated again).'
         attempt_id:
           $ref: '#/components/schemas/Id'
           description: 'Later rounds of one download: the attempt_id of the first answer, so the export attempt record follows the download.'
@@ -33564,7 +34542,10 @@ components:
         invite_url:
           type: string
           format: uri
-          description: The invite link, shown once. Copy it to the invitee; the app sends no email.
+          description: The invite link, shown once.
+        email_sent:
+          type: boolean
+          description: 'c25: whether the invite email went out.'
       required:
       - invitation
       - invite_url
@@ -33648,6 +34629,12 @@ components:
             - name
           - type: 'null'
           description: The folder a folder-sourced membership comes from.
+        is_owner:
+          type: boolean
+          description: 'c25: the project owner.'
+        can_transfer:
+          type: boolean
+          description: 'c25: you may make this member the owner (transfer_project_ownership).'
       required:
       - principal_id
       - name
@@ -33681,6 +34668,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProjectInvitation'
+        owner:
+          anyOf:
+          - $ref: '#/components/schemas/ProjectOwner'
+          - type: 'null'
+          description: 'c25: the owner (null when the project has none).'
       required:
       - project_id
       - can_manage
@@ -33702,10 +34694,11 @@ components:
           - manager
         access_expires_at:
           anyOf:
-          - type: string
+          - &id052
+            type: string
             format: date-time
           - type: 'null'
-          description: Access end (future, within five years) or null for never.
+          description: A guest's access end (future, within five years); leave out for 30 days. Team access never ends (sent values are ignored).
         message:
           anyOf:
           - type: string
@@ -33715,7 +34708,6 @@ components:
       required:
       - email
       - role
-      - access_expires_at
       description: Invite one email address. A pending invitation for the same address is replaced.
     MemberPatch:
       type: object
@@ -33946,6 +34938,13 @@ components:
           type: integer
           minimum: 0
           description: 0 before the first save; send it with the next folder change.
+        hidden:
+          type: boolean
+          description: 'c25: hidden for you only (listed with filter=hidden).'
+        shared_row_version:
+          type: integer
+          minimum: 0
+          description: 'c25: the shared row version (archive and group moves). Colour, pin, order and hidden are yours.'
       required:
       - color_key
       - pinned
@@ -34063,6 +35062,8 @@ components:
             - test
             description: A Studio project label. test marks a trial or rehearsal project.
           description: Studio labels of the project (m68). Never changes the central project.
+        access:
+          $ref: '#/components/schemas/ProjectFolderAccess'
       required:
       - id
       - name
@@ -34128,6 +35129,9 @@ components:
             - id
             - name
           description: Up to six project names in folder order (the group folder papers).
+        can_manage:
+          type: boolean
+          description: 'c25: you may rename, archive and move projects in or out of this group.'
       required:
       - id
       - name
@@ -34169,6 +35173,9 @@ components:
         after_id:
           $ref: '#/components/schemas/Id'
           description: Like before_id, but after it. Send one of the two.
+        hidden:
+          type: boolean
+          description: 'c25: hide for me (or show again); nobody else is affected.'
       required:
       - row_version
       minProperties: 2
@@ -35172,6 +36179,36 @@ components:
           minLength: 1
           maxLength: 60000
           description: The breakdown or brief as text (read it from the attached file first).
+        owner_email:
+          type: string
+          maxLength: 254
+          description: 'c25, new project only: the owner, an existing team account (an admin can create a project for someone else).'
+        members:
+          type: array
+          maxItems: 20
+          description: 'c25, new project only: up to 20 people to add. Colleagues with an account are added at once; anyone else gets an invite
+            link by email. A guest ends after access_days (default 30).'
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              email:
+                type: string
+                maxLength: 254
+              role:
+                type: string
+                enum:
+                - viewer
+                - editor
+                - manager
+              access_days:
+                type: integer
+                minimum: 1
+                maximum: 1825
+              access_expires_at: *id052
+            required:
+            - email
+            - role
     RoleChange:
       type: object
       additionalProperties: true
@@ -35644,8 +36681,10 @@ components:
           type: integer
           minimum: 1
           maximum: 1825
+          description: A guest's access in days (default 30). Team access never ends.
         access_never_expires:
           type: boolean
+          description: 'Team-only: guests always have an end. Not with access_days.'
         message:
           type: string
           maxLength: 1000
@@ -38468,4 +39507,660 @@ components:
       - thumb_sha256
       - thumb_width
       - thumb_height
+    MyAccess:
+      type: object
+      additionalProperties: false
+      properties:
+        principal_id:
+          $ref: '#/components/schemas/Id'
+        kind:
+          type: string
+          enum:
+          - internal
+          - external
+          description: internal = Team (organisation domain); external = Guest.
+        is_admin:
+          type: boolean
+          description: One of the admins who see and manage every project.
+      required:
+      - principal_id
+      - kind
+      - is_admin
+      description: 'Who you are in Studio: Team or Guest, and whether you are an admin.'
+    OwnershipTransferInput:
+      type: object
+      additionalProperties: false
+      properties:
+        principal_id:
+          $ref: '#/components/schemas/Id'
+          description: 'The new owner: an active team member (a Guest cannot own a project).'
+        row_version:
+          type: integer
+          minimum: 0
+          description: owner.row_version from list_project_members (0 when the project has no owner).
+      required:
+      - principal_id
+      - row_version
+      description: Hand the project to another team member. The owner or an admin. The old owner stays a manager.
+    ProjectOwner:
+      type: object
+      additionalProperties: false
+      properties:
+        principal_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+        row_version:
+          type: integer
+          minimum: 1
+      required:
+      - principal_id
+      - name
+      - row_version
+      description: Who owns the project. Send row_version with transfer_project_ownership.
+    NotificationDetail:
+      type: object
+      additionalProperties: false
+      properties:
+        role:
+          type: string
+          enum:
+          - viewer
+          - editor
+          - manager
+        expires_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        scope:
+          anyOf:
+          - type: object
+            additionalProperties: false
+            properties:
+              type:
+                type: string
+                enum:
+                - project
+                - folder
+                - presentation
+              id:
+                $ref: '#/components/schemas/Id'
+              name:
+                anyOf:
+                - type: string
+                - type: 'null'
+            required:
+            - type
+            - id
+            - name
+          - type: 'null'
+        scope_type:
+          type: string
+          enum:
+          - project
+          - folder
+          - presentation
+        scope_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required: []
+      description: 'What the notice is about: the role given, when access ends, and the folder or presentation for scope notices.'
+    UserNotification:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        kind:
+          type: string
+          enum:
+          - access_added
+          - access_removed
+          - ownership_transferred
+          - access_ending
+        created_at:
+          type: string
+          format: date-time
+        read_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        project:
+          anyOf:
+          - type: object
+            additionalProperties: false
+            properties:
+              id:
+                $ref: '#/components/schemas/Id'
+              name:
+                type: string
+            required:
+            - id
+            - name
+          - type: 'null'
+        actor:
+          anyOf:
+          - type: object
+            additionalProperties: false
+            properties:
+              name:
+                anyOf:
+                - type: string
+                - type: 'null'
+            required:
+            - name
+          - type: 'null'
+        detail:
+          $ref: '#/components/schemas/NotificationDetail'
+      required:
+      - id
+      - kind
+      - created_at
+      - read_at
+      - project
+      - actor
+      - detail
+      description: 'One notice in your bell: access given or removed, ownership handed to you, or guest access ending within 3 days.'
+    MarkNotificationsReadInput:
+      type: object
+      additionalProperties: false
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/Id'
+        all:
+          type: boolean
+          enum:
+          - true
+      required: []
+      description: 'Send ids (1 to 200), or all: true. Not both.'
+    UnreadCount:
+      type: object
+      additionalProperties: false
+      properties:
+        unread_count:
+          type: integer
+          minimum: 0
+      required:
+      - unread_count
+      description: Your unread notices after the change.
+    ProjectOpenResult:
+      type: object
+      additionalProperties: false
+      properties:
+        recorded:
+          type: boolean
+          description: false for team members and for a repeat within 10 minutes.
+      required:
+      - recorded
+      description: Whether a guest opening the project was recorded for the admin People page.
+    AdminPerson:
+      type: object
+      additionalProperties: false
+      properties:
+        principal_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+        email:
+          type: string
+        kind:
+          type: string
+          enum:
+          - internal
+          - external
+          description: internal = Team (organisation domain); external = Guest.
+        is_admin:
+          type: boolean
+        last_active_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        project_count:
+          type: integer
+          minimum: 0
+        owned_count:
+          type: integer
+          minimum: 0
+        guest_ends_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          description: A guest's earliest access end; null for team.
+      required:
+      - principal_id
+      - name
+      - email
+      - kind
+      - is_admin
+      - last_active_at
+      - project_count
+      - owned_count
+      - guest_ends_at
+      description: One person on the admin People page.
+    PersonAccessRow:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+          - project
+          - folder
+          - presentation
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+        role:
+          type: string
+          enum:
+          - viewer
+          - editor
+          - manager
+        source:
+          type: string
+          description: 'How it is held: creator, invitation, folder, domain, legacy, owner ...'
+        expires_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        invited_by:
+          anyOf:
+          - type: object
+            additionalProperties: false
+            properties:
+              id:
+                $ref: '#/components/schemas/Id'
+              name:
+                anyOf:
+                - type: string
+                - type: 'null'
+            required:
+            - id
+            - name
+          - type: 'null'
+        is_owner:
+          type: boolean
+      required:
+      - type
+      - id
+      - name
+      - role
+      - source
+      - expires_at
+      - invited_by
+      - is_owner
+      description: One project, folder or presentation a person can open.
+    PersonActivity:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+        at:
+          type: string
+          format: date-time
+        project:
+          anyOf:
+          - type: object
+            additionalProperties: false
+            properties:
+              id:
+                $ref: '#/components/schemas/Id'
+              name:
+                type: string
+            required:
+            - id
+            - name
+          - type: 'null'
+        presentation:
+          anyOf:
+          - type: object
+            additionalProperties: false
+            properties:
+              id:
+                $ref: '#/components/schemas/Id'
+              title:
+                type: string
+            required:
+            - id
+            - title
+          - type: 'null'
+      required:
+      - kind
+      - at
+      - project
+      - presentation
+      description: Recent activity. For now only guests opening projects (kind project_open); presentation is null.
+    AdminPersonDetail:
+      type: object
+      additionalProperties: false
+      properties:
+        person:
+          $ref: '#/components/schemas/AdminPerson'
+        access:
+          type: array
+          items:
+            $ref: '#/components/schemas/PersonAccessRow'
+        activity:
+          type: array
+          items:
+            $ref: '#/components/schemas/PersonActivity'
+      required:
+      - person
+      - access
+      - activity
+      description: A person, everything they can open, and their last 50 activity rows.
+    AdminGuest:
+      type: object
+      additionalProperties: false
+      properties:
+        principal_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+        email:
+          type: string
+        last_active_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        access:
+          type: array
+          items:
+            $ref: '#/components/schemas/PersonAccessRow'
+        last_opened_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+      required:
+      - principal_id
+      - name
+      - email
+      - last_active_at
+      - access
+      - last_opened_at
+      description: A guest with access to at least one project, folder or presentation.
+    AdminRemoveInput:
+      type: object
+      additionalProperties: false
+      properties:
+        transfer_to:
+          $ref: '#/components/schemas/Id'
+          description: The team member who takes the projects this person owns (required when they own any).
+      required: []
+      description: End all of a person's access. Their account stays.
+    AdminRemoveResult:
+      type: object
+      additionalProperties: false
+      properties:
+        moved:
+          type: integer
+          minimum: 0
+        ended_projects:
+          type: integer
+          minimum: 0
+        ended_grants:
+          type: integer
+          minimum: 0
+      required:
+      - moved
+      - ended_projects
+      - ended_grants
+      description: moved = projects handed over; ended_projects = project memberships ended; ended_grants = folder/presentation access ended.
+    AdminTransferInput:
+      type: object
+      additionalProperties: false
+      properties:
+        to_principal_id:
+          $ref: '#/components/schemas/Id'
+          description: An active team member.
+      required:
+      - to_principal_id
+      description: Move every project a person owns.
+    MovedResult:
+      type: object
+      additionalProperties: false
+      properties:
+        moved:
+          type: integer
+          minimum: 0
+      required:
+      - moved
+      description: How many projects changed owner.
+    ProjectMemberInvite:
+      type: object
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          maxLength: 254
+        role:
+          type: string
+          enum:
+          - viewer
+          - editor
+          - manager
+        access_expires_at:
+          type: string
+          format: date-time
+          description: A guest's access end (leave out for 30 days). Team access never ends.
+      required:
+      - email
+      - role
+      description: One person to add while creating the project.
+    ProjectPerson:
+      type: object
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+        delivery:
+          type: string
+          enum:
+          - added
+          - link
+          description: added = a colleague with a Studio account got access at once (no link); link = a single-use invite link was made.
+        invitation_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        invite_url:
+          anyOf:
+          - type: string
+            format: uri
+          - type: 'null'
+          description: 'For a link: the invite link, shown once. null when added.'
+        email_sent:
+          type: boolean
+          description: 'For a link: whether the invite email went out.'
+      required:
+      - email
+      - delivery
+      - invitation_id
+      - invite_url
+      description: One person of a project created with people.
+    InviteResult:
+      type: object
+      additionalProperties: false
+      properties:
+        invitation:
+          $ref: '#/components/schemas/ProjectInvitation'
+        invite_url:
+          anyOf:
+          - type: string
+            format: uri
+          - type: 'null'
+          description: 'For a link: the invite link, shown once. null when added at once.'
+        delivery:
+          type: string
+          enum:
+          - added
+          - link
+          description: added = a colleague with a Studio account got access at once (no link); link = a single-use invite link was made.
+        member:
+          anyOf:
+          - $ref: '#/components/schemas/ProjectMember'
+          - type: 'null'
+          description: 'When added: the new member.'
+        email_sent:
+          type: boolean
+          description: 'For a link: whether the invite email went out.'
+      required:
+      - invitation
+      - invite_url
+      - delivery
+      description: A colleague with an account is added at once; anyone else gets a single-use link, emailed to them.
+    ScopeInviteResult:
+      type: object
+      additionalProperties: false
+      properties:
+        invitation:
+          $ref: '#/components/schemas/ScopeInvitation'
+        invite_url:
+          anyOf:
+          - type: string
+            format: uri
+          - type: 'null'
+          description: 'For a link: the invite link, shown once. null when added at once.'
+        delivery:
+          type: string
+          enum:
+          - added
+          - link
+          description: added = a colleague with a Studio account got access at once (no link); link = a single-use invite link was made.
+        email_sent:
+          type: boolean
+          description: 'For a link: whether the invite email went out.'
+      required:
+      - invitation
+      - invite_url
+      - delivery
+      description: A colleague with an account is added at once; anyone else gets a single-use link, emailed to them.
+    ProjectFolderAccess:
+      type: object
+      additionalProperties: false
+      properties:
+        role:
+          anyOf:
+          - type: string
+            enum:
+            - viewer
+            - editor
+            - manager
+          - type: 'null'
+        source:
+          anyOf:
+          - type: string
+          - type: 'null'
+        is_owner:
+          type: boolean
+        owner:
+          anyOf:
+          - type: object
+            additionalProperties: false
+            properties:
+              principal_id:
+                $ref: '#/components/schemas/Id'
+              name:
+                anyOf:
+                - type: string
+                - type: 'null'
+            required:
+            - principal_id
+            - name
+          - type: 'null'
+        can_manage:
+          type: boolean
+          description: 'Owner, manager or admin: invite, change roles, move in or out of a group.'
+        can_archive:
+          type: boolean
+          description: 'Owner or admin: archive or restore for everyone (others hide it for themselves).'
+      required:
+      - role
+      - source
+      - is_owner
+      - owner
+      - can_manage
+      - can_archive
+      description: Your own access to this project.
+    ProjectWithPeople:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        client_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        client_name:
+          $ref: '#/components/schemas/NullableText'
+        client_logo_asset_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        row_version:
+          $ref: '#/components/schemas/RowVersion'
+        client_row_version:
+          anyOf:
+          - $ref: '#/components/schemas/RowVersion'
+          - type: 'null'
+        casting_workspace_id:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        can_edit:
+          type: boolean
+        presentation_type:
+          type: string
+          enum:
+          - casting
+          - wardrobe
+          - art_direction
+          - storyboard
+          - vehicles_animals
+          - fitting
+          - pre_ppm
+          - ppm
+          - production_documents
+        people:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/ProjectPerson'
+      required:
+      - id
+      - name
+      - client_id
+      - client_name
+      - client_logo_asset_id
+      - row_version
+      - client_row_version
+      - casting_workspace_id
+      - can_edit
+      - people
+      description: 'The new project and its people (c25c: created with its owner and people in one step).'
 x-contract-status: implementation specification; verify with generated routes and contract tests

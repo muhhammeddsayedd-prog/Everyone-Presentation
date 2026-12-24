@@ -32,3 +32,17 @@ export function parseProjectDensity(raw: unknown): ProjectDensity {
   const value = typeof raw === 'string' && /^[1-4]$/u.test(raw) ? Number(raw) : raw;
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 4 ? value as ProjectDensity : DEFAULT_PROJECT_DENSITY;
 }
+
+/* c25 (owner 2026-12-24): which projects (My projects / Shared with me / All / Hidden) and the sort, kept in this browser. */
+export type ProjectWhose = 'all' | 'mine' | 'shared' | 'hidden';
+export type ProjectSort = 'last_edited' | 'created' | 'name' | 'client' | 'manual';
+export const PROJECT_WHOSE_KEY = 'eps.projects.whose';
+export const PROJECT_SORT_KEY = 'eps.projects.sort';
+export const PROJECT_WHOSE: readonly { value: ProjectWhose; label: string }[] = [
+  { value: 'mine', label: 'My projects' }, { value: 'shared', label: 'Shared with me' }, { value: 'all', label: 'All' }, { value: 'hidden', label: 'Hidden' },
+];
+export const PROJECT_SORTS: readonly { value: ProjectSort; label: string }[] = [
+  { value: 'last_edited', label: 'Last edited' }, { value: 'created', label: 'Created' }, { value: 'name', label: 'Name A–Z' }, { value: 'client', label: 'Client' }, { value: 'manual', label: 'My order' },
+];
+export function parseProjectWhose(raw: unknown): ProjectWhose { return PROJECT_WHOSE.some(item => item.value === raw) ? raw as ProjectWhose : 'all'; }
+export function parseProjectSort(raw: unknown): ProjectSort { return PROJECT_SORTS.some(item => item.value === raw) ? raw as ProjectSort : 'last_edited'; }

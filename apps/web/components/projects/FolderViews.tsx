@@ -41,6 +41,7 @@ export interface FolderCardProps extends Pickable {
   /** Drag to reorder / drop into a group (pointer devices); keyboard users use Move earlier / later. */
   drag?: { onDragStart: (event: DragEvent) => void; onDragEnd: () => void; onDragOver: (event: DragEvent) => void; onDrop: (event: DragEvent) => void; side: 'before' | 'after' | null; dragging: boolean };
   /** Shown when the folder sits in another place (search across groups). */ place?: string | null;
+  /** c25: the owner's name on a project that is not yours (null when it is yours). */ owner?: string | null;
 }
 
 function StatusBadge({ item }: { item: FolderItem }) {
@@ -50,14 +51,15 @@ function StatusBadge({ item }: { item: FolderItem }) {
 }
 
 export function FolderCard(props: FolderCardProps) {
-  const { item, newest, search, term, chosen, onKey, drag, place } = props;
+  const { item, newest, search, term, chosen, onKey, drag, place, owner } = props;
   const papers = presentationPapers(item.presentations, item.id, item.casting_workspace_id);
   const team = useProjectTeam(item.id);
   return <div className="fc" data-search={search.state} data-chosen={chosen || undefined} data-pinned={item.folder.pinned || undefined} data-drop={drag?.side ?? undefined}
     data-dragging={drag?.dragging || undefined} draggable={Boolean(drag) || undefined} onDragStart={drag?.onDragStart} onDragEnd={drag?.onDragEnd} onDragOver={drag?.onDragOver}
     onDrop={drag?.onDrop} {...pointer(props)}>
     <h2 className="sr-only" dir="auto">{item.name}</h2>
-    {place && <span className="fc-place"><Icon name="group" />{place}</span>}
+    {place ? <span className="fc-place"><Icon name="group" />{place}</span>
+      : owner && <span className="fc-owner" title={`Owner: ${owner}`}><Icon name="user" /><span className="sr-only">Owner: </span><span dir="auto">{owner}</span></span>}
     {item.folder.pinned && <span className="fc-pin" title="Pinned" aria-label="Pinned"><Icon name="pin" /></span>}
     {chosen && <span className="fc-check" aria-hidden="true"><Icon name="check" /></span>}
     <ProjectFolder name={item.name} tab={item.name} client={item.client_name} status={folderStatus(item)} count={paperCount(item.presentation_count)}
@@ -67,7 +69,7 @@ export function FolderCard(props: FolderCardProps) {
 }
 
 export function FolderRow(props: FolderCardProps & { density: ProjectDensity }) {
-  const { item, newest, search, term, openLabel, opening, blocked, onOpenCasting, chosen, onKey, density, place, drag } = props;
+  const { item, newest, search, term, openLabel, opening, blocked, onOpenCasting, chosen, onKey, density, place, drag, owner } = props;
   const papers = presentationPapers(item.presentations, item.id, item.casting_workspace_id);
   const match = search.state === 'match' ? term : '';
   return <div className="fr" data-density={density} data-search={search.state} data-selected={chosen || undefined} data-drop={drag?.side ?? undefined}
@@ -79,7 +81,7 @@ export function FolderRow(props: FolderCardProps & { density: ProjectDensity }) 
       <span className="fr-title">
         {place && <span className="fr-place"><Icon name="group" />{place}</span>}
         <span className="fr-name" dir="auto"><Highlight text={item.name} term={match} /></span>
-        <span className="fr-client" dir="auto">{item.client_name ? <Highlight text={item.client_name} term={match} /> : 'Client not provided'}</span>
+        <span className="fr-client" dir="auto">{item.client_name ? <Highlight text={item.client_name} term={match} /> : 'Client not provided'}{owner && <span className="fr-owner"> · Owner: {owner}</span>}</span>
       </span>
       {density >= 2 && <span className="fr-status"><StatusBadge item={item} /></span>}
       {density >= 2 && <span className="fr-count">{paperCount(item.presentation_count)}</span>}

@@ -44,7 +44,10 @@ test('external viewer: the workspace is read-only, with no Library and no writes
   await page.keyboard.press('Escape');
   await page.goto(`/projects/${P}/casting/${W}/final`);
   await expect(page.getByRole('region', { name: /Final/ }).first()).toBeVisible();
-  expect(model.writes.filter(write => write.method !== 'GET')).toEqual([]);
+  // c25: the only call a viewer sends is the guest-audit visit note (POST /projects/{id}/opened, no project change).
+  const isOpenNote = (write: { method: string; path: string }) => write.method === 'POST' && write.path === `/api/v1/projects/${P}/opened`;
+  expect(model.writes.some(isOpenNote)).toBe(true);
+  expect(model.writes.filter(write => write.method !== 'GET' && !isOpenNote(write))).toEqual([]);
   expect(model.refused).toEqual([]);
   expect(model.errors).toEqual([]);
 });

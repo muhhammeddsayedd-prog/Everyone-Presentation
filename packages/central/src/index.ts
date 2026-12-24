@@ -23,6 +23,8 @@ export { createCentralCallLog, recordMcpCall } from './call-log.ts';
 export { createCentralMembers, createCentralInvitationLookup, readPrincipalKind, newInviteToken, inviteTokenDigest, inviteUrl,
   createCentralAccessScopes, createCentralScopeInvitationLookup, openSharedPresentation, readHasNoCapability } from './members.ts';
 export { createCentralProjectFolders } from './project-folders.ts';
+export { createCentralPrivateAccess } from './private-access.ts';
+export { callMemberRpc } from './members.ts';
 export { createCentralFrameSignin } from './frame-signin.ts';
 export type { CentralFrameSignin, FrameSigninRedeem } from './frame-signin.ts';
 export { createCentralPresentations } from './presentation.ts';

@@ -1,6 +1,6 @@
 # Studio operations (every atomic operation)
 
-Generated from `contracts/mcp-tool-catalog.json` and `contracts/openapi.yaml` by `tools/build_claude_skills_reference.py`. 176 operations. Do not edit by hand.
+Generated from `contracts/mcp-tool-catalog.json` and `contracts/openapi.yaml` by `tools/build_claude_skills_reference.py`. 186 operations. Do not edit by hand.
 
 How to read a row:
 
@@ -209,21 +209,31 @@ How to read a row:
 | Operation | Call with | Needs | Flags | Required | What it does |
 |---|---|---|---|---|---|
 | `accept_project_invitation` | run_operation | signed-in | — | `idempotency_key`, `body.token` | Accept an invitation. |
+| `admin_get_person` | read_operation | projects.read | — | `principal_id` | Read one person (admins only). |
+| `admin_list_guests` | read_operation | projects.read | — | — | List guests and what they can open (admins only). |
+| `admin_list_people` | read_operation | projects.read | — | — | List everyone with a Studio account (admins only). |
+| `admin_remove_person` | run_operation | projects.read AND workspaces.write | destructive | `principal_id`, `idempotency_key` | End all of a person's access (admins only). |
+| `admin_transfer_projects` | run_operation | projects.read AND workspaces.write | — | `principal_id`, `idempotency_key`, `body.to_principal_id` | Move every project a person owns (admins only). |
+| `get_my_access` | read_operation | signed-in | — | — | Read your own access. |
 | `get_my_project_access` | read_operation | projects.read | — | `project_id` | Read your own access to a project. |
-| `invite_to_folder` | run_operation | projects.read AND workspaces.write | — | `group_id`, `idempotency_key`, `body.email`, `body.role`, `body.access_expires_at` | Invite someone to a folder. |
-| `invite_to_presentation` | run_operation | projects.read AND workspaces.write | async | `series_id`, `idempotency_key`, `body.email`, `body.role`, `body.access_expires_at` | Share one presentation with someone. |
-| `invite_to_project` | run_operation | projects.read AND workspaces.write | — | `project_id`, `idempotency_key`, `body.email`, `body.role`, `body.access_expires_at` | Invite someone to a project. |
+| `invite_to_folder` | run_operation | projects.read AND workspaces.write | — | `group_id`, `idempotency_key`, `body.email`, `body.role` | Invite someone to a folder. |
+| `invite_to_presentation` | run_operation | projects.read AND workspaces.write | async | `series_id`, `idempotency_key`, `body.email`, `body.role` | Share one presentation with someone. |
+| `invite_to_project` | run_operation | projects.read AND workspaces.write | — | `project_id`, `idempotency_key`, `body.email`, `body.role` | Invite someone to a project. |
 | `list_folder_access` | read_operation | projects.read | — | `group_id` | List who has access to a folder. |
 | `list_invite_scopes` | read_operation | projects.read | — | `project_id` | What you can invite someone to. |
+| `list_my_notifications` | read_operation | signed-in | — | — | List your notifications. |
 | `list_presentation_access` | read_operation | projects.read | — | `series_id` | List who a presentation is shared with. |
 | `list_project_members` | read_operation | projects.read | — | `project_id` | List project members. |
 | `list_shared_presentations` | read_operation | signed-in | — | — | List presentations shared with you. |
+| `mark_notifications_read` | run_operation | signed-in | — | — | Mark notifications read. |
+| `note_project_open` | run_operation | signed-in | — | `project_id` | Record that a guest opened a project. |
 | `open_shared_presentation` | run_operation | signed-in | — | `series_id` | Open a presentation shared with you. |
 | `resend_project_invite` | run_operation | projects.read AND workspaces.write | — | `invitation_id`, `idempotency_key`, `body.row_version` | Get a new invite link. |
 | `revoke_access_grant` | run_operation | projects.read AND workspaces.write | destructive | `grant_id`, `idempotency_key`, `body.row_version` | Remove folder or presentation access. |
 | `revoke_project_invitation` | run_operation | projects.read AND workspaces.write | destructive | `invitation_id`, `idempotency_key`, `body.row_version` | Withdraw an invitation. |
 | `revoke_project_member` | run_operation | projects.read AND workspaces.write | destructive | `project_id`, `principal_id`, `idempotency_key`, `body.row_version` | Remove a member. |
 | `revoke_scope_invitation` | run_operation | projects.read AND workspaces.write | destructive | `invitation_id`, `idempotency_key`, `body.row_version` | Withdraw a folder or presentation invitation. |
+| `transfer_project_ownership` | run_operation | projects.read AND workspaces.write | — | `project_id`, `idempotency_key`, `body.principal_id`, `body.row_version` | Make another team member the project owner. |
 | `update_project_member` | run_operation | projects.read AND workspaces.write | — | `project_id`, `principal_id`, `idempotency_key`, `body.row_version` | Change a member's role or access end. |
 
 ## Jobs (long-running work)

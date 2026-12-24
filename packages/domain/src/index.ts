@@ -43,6 +43,7 @@ export * from './copies-types.ts';
 export * from './copies.ts';
 export * from './members.ts';
 export * from './access-scopes.ts';
+export * from './private-access.ts';
 export * from './project-folders.ts';
 export { createProfileFixture, PROFILE_FIXTURE_PEOPLE } from './profile-fixture.ts';
 export { createAppearanceFixture } from './appearance-fixture.ts';

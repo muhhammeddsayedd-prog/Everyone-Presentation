@@ -183,7 +183,7 @@ test('c19 S8: list_assignments rows may carry created_at (m84); other reads keep
   h.set({ data: [{ ...assignment(), created_at: created }], page: { next_cursor: null } });
   const listed = await h.api.listAssignments(actor, workspace);
   assert.equal(listed.data[0].created_at, created);
-  assert.equal(h.calls.at(-1)!.headers.get('X-EPS-Contract'), '2026-12-cycle19-s8');
+  assert.equal(h.calls.at(-1)!.headers.get('X-EPS-Contract'), '2026-12-cycle25');
   h.set({ data: [assignment()], page: { next_cursor: null } });
   assert.equal(Object.hasOwn((await h.api.listAssignments(actor, workspace)).data[0], 'created_at'), false);
   h.set({ data: [{ ...assignment(), created_at: 'yesterday' }], page: { next_cursor: null } });

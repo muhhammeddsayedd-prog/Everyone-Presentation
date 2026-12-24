@@ -35,12 +35,12 @@ function fake(handlers: Record<string, Handler>, extra: Partial<JourneyContext> 
   return { ctx, calls, names: () => calls.map(row => row.name), find: (name: string) => calls.filter(row => row.name === name) };
 }
 
-test('A1 invite_people hands back each single-use invite_url (the app sends no email)', async () => {
+test('A1 invite_people hands back each single-use invite_url and says when its email did not go out (c25)', async () => {
   const run = fake({ invite_to_project: input => ({ invitation: { id: `inv-${(input.body as { email: string }).email}` }, invite_url: `https://studio/invite/${(input.body as { email: string }).email}` }) });
   const result = await invitePeople(run.ctx, 'p1', { emails: ['A@x.com', 'b@y.com'], role: 'editor', access_days: 30 }, KEY);
   assert.deepEqual(result.results.map(row => row.invite_url), ['https://studio/invite/a@x.com', 'https://studio/invite/b@y.com']);
   assert.equal(result.results[0].invitation_id, 'inv-a@x.com');
-  assert.match(result.summary, /No email is sent/);
+  assert.match(result.summary, /2 invite email\(s\) could not be sent: give each of those people their own invite_url/);
 });
 
 function castingHandlers(state: { assignments: Record<string, unknown>[]; slots: Record<string, unknown>[] }): Record<string, Handler> {

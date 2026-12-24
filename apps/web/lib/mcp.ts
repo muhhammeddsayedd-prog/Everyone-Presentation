@@ -3,7 +3,7 @@ import Ajv2020 from 'ajv/dist/2020';
 import type { ValidateFunction } from 'ajv';
 import addFormats from 'ajv-formats';
 import { Server, type CallToolResult, type Tool } from '@modelcontextprotocol/server';
-import { DomainError, callScopeIds, sanitizeAgentLabel, type Actor, type ProjectCreate, type WorkspaceCreate, type WorkspacePatch, type ProjectPatch,
+import { DomainError, callScopeIds, hasProjectPeople, sanitizeAgentLabel, type Actor, type PrivateAccessOperations, type ProjectCreate, type WorkspaceCreate, type WorkspacePatch, type ProjectPatch,
   type UploadSessionCreate, type CompleteUpload, type AudiencePresetCreate, type AudiencePresetPatch } from '@eps/domain';
 import type { createCentralStudio } from '@eps/central';
 import catalog from '../../../contracts/mcp-tool-catalog.json';
@@ -57,6 +57,7 @@ import type { CallLogOperations, CopyOperations, ProjectAvailabilityOperations }
 import { handleMembersRequest, isMembersRoute } from './members-http';
 import { handleAccessScopeRequest, isAccessScopeRoute, type AccessHandlers } from './access-http';
 import type { MemberOperations } from '@eps/domain';
+import { handlePrivateAccessRequest, handleProjectCreateWithPeople, isPrivateAccessRoute } from './private-access-http';
 
 const IMPLEMENTED = new Set(['get_capabilities','list_projects','list_clients','list_presentation_types','create_project','get_project','update_project','list_workspaces','create_workspace',
   'get_workspace','get_workspace_summary','get_workspace_role_counts','get_workspace_slide_roster','get_workspace_job_counts','update_workspace','get_specs','submit_specs','update_specs','list_roles','create_role','update_role',
@@ -110,6 +111,10 @@ const MEMBER_TOOLS = new Set(['invite_to_project', 'list_project_members', 'upda
  * handler when it is composed, so one accept tool takes a project, folder or presentation link. */
 const ACCESS_TOOLS = new Set(['invite_to_folder', 'list_folder_access', 'invite_to_presentation', 'list_presentation_access', 'revoke_access_grant',
   'revoke_scope_invitation', 'list_invite_scopes', 'list_shared_presentations', 'open_shared_presentation']);
+/** Private projects (c25): my access, ownership transfer, the bell, guest opens and the admin People page. Always advertised;
+ * a composition without the service answers FEATURE_NOT_IMPLEMENTED (central SQL refuses non-admins with ADMIN_REQUIRED). */
+const PRIVATE_ACCESS_TOOLS = new Set(['get_my_access', 'transfer_project_ownership', 'note_project_open', 'list_my_notifications', 'mark_notifications_read',
+  'admin_list_people', 'admin_get_person', 'admin_remove_person', 'admin_transfer_projects', 'admin_list_guests']);
 /** Project folders and group folders (cycle 11, m42). Always advertised; a composition without the folder service answers FEATURE_NOT_IMPLEMENTED. */
 const FOLDER_TOOLS = new Set(['list_project_folders', 'update_project_folder', 'list_project_groups', 'create_project_group', 'update_project_group',
   // Cycle 14 (m68): the Studio 'test' label.
@@ -126,7 +131,7 @@ export const JOURNEY_TOOLS = new Set(['find_project', 'project_status', 'find_pe
   'archive_project', 'label_project',
   // c18 Bring in cast: Claude Code's local cast folders (ticket + script), the check, and the batch's progress.
   'bring_in_cast', 'check_cast_files', 'cast_intake_status']);
-const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || JOURNEY_TOOLS.has(tool.name) || HOME_TOOLS.has(tool.name) || USER_PROFILE_TOOLS.has(tool.name) || PREFERENCE_TOOLS.has(tool.name) || CLAUDE_CONNECTION_TOOLS.has(tool.name) || TEAM_TOOLS.has(tool.name) || COPY_TOOLS.has(tool.name) || AVAILABILITY_TOOLS.has(tool.name) || CALL_LOG_TOOLS.has(tool.name) || MEMBER_TOOLS.has(tool.name) || ACCESS_TOOLS.has(tool.name) || FOLDER_TOOLS.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
+const entries = catalog.tools.filter(tool => IMPLEMENTED.has(tool.name) || JOURNEY_TOOLS.has(tool.name) || HOME_TOOLS.has(tool.name) || USER_PROFILE_TOOLS.has(tool.name) || PREFERENCE_TOOLS.has(tool.name) || CLAUDE_CONNECTION_TOOLS.has(tool.name) || TEAM_TOOLS.has(tool.name) || COPY_TOOLS.has(tool.name) || AVAILABILITY_TOOLS.has(tool.name) || CALL_LOG_TOOLS.has(tool.name) || MEMBER_TOOLS.has(tool.name) || ACCESS_TOOLS.has(tool.name) || PRIVATE_ACCESS_TOOLS.has(tool.name) || FOLDER_TOOLS.has(tool.name) || SCENE_TOOLS.has(tool.name) || CASTING_TOOLS.has(tool.name) || REVIEW_TOOLS.has(tool.name) || PRESENTATION_TOOLS.has(tool.name) || SHARING_TOOLS.has(tool.name) || SETTINGS_TOOLS.has(tool.name));
 const ajv = new Ajv2020({ allErrors: true, strict: false }); addFormats(ajv);
 // Compiled on first use: compiling every input schema at import slowed each cold start.
 const checks = new Map<string, ValidateFunction>();
@@ -139,7 +144,7 @@ function inputCheck(name: string): ValidateFunction | undefined {
   }
   return check;
 }
-export interface McpServices { studio: Awaited<ReturnType<typeof createCentralStudio>>; specs: SpecsOperations; jobs: JobOperations; candidates: CandidatesOperations; casting?: CastingOperations; review?: ReviewOperations; presentation?: PresentationOperations; sharing?: ReviewLinkOperations; settings?: SettingsOperations; scenes?: ScenesOperations; appearance?: AppearanceOperations; profile?: ProfileOperations; home?: HomeOperations; onboarding?: OnboardingOperations; userProfile?: UserProfileOperations; preferences?: DisplayPreferencesOperations; claudeConnection?: ClaudeConnectionOperations; promptMemory?: PromptMemoryOperations; copies?: CopyOperations; availability?: ProjectAvailabilityOperations; callLog?: CallLogOperations; members?: MemberOperations; access?: AccessHandlers; folders?: ProjectFolderOperations; teams?: ProjectTeamOperations }
+export interface McpServices { studio: Awaited<ReturnType<typeof createCentralStudio>>; specs: SpecsOperations; jobs: JobOperations; candidates: CandidatesOperations; casting?: CastingOperations; review?: ReviewOperations; presentation?: PresentationOperations; sharing?: ReviewLinkOperations; settings?: SettingsOperations; scenes?: ScenesOperations; appearance?: AppearanceOperations; profile?: ProfileOperations; home?: HomeOperations; onboarding?: OnboardingOperations; userProfile?: UserProfileOperations; preferences?: DisplayPreferencesOperations; claudeConnection?: ClaudeConnectionOperations; promptMemory?: PromptMemoryOperations; copies?: CopyOperations; availability?: ProjectAvailabilityOperations; callLog?: CallLogOperations; members?: MemberOperations; access?: AccessHandlers; privateAccess?: PrivateAccessOperations; folders?: ProjectFolderOperations; teams?: ProjectTeamOperations }
 export interface McpToolCompleted { operation: string; result: Record<string, unknown> }
 export interface McpToolFailed { operation: string; request_id: string; code: string; status: number | null; retryable: boolean; trace_id?: string | null }
 /** c19 S8: one record per tools/call. Only fixed fields: no arguments, results, names or credentials. */
@@ -326,6 +331,10 @@ async function operationResponse(name: string, supplied: unknown, actor: Actor, 
       if (!services.callLog) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'The call report is not available in this server composition.', 503);
       response = await handleCallLogRequest(request, s, actor, services.callLog, context);
     }
+    else if (isPrivateAccessRoute(s) || PRIVATE_ACCESS_TOOLS.has(name)) {
+      if (!services.privateAccess) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Private project access is not available in this server composition.', 503);
+      response = await handlePrivateAccessRequest(request, s, actor, services.privateAccess, context);
+    }
     else if (ACCESS_TOOLS.has(name) || (name === 'accept_project_invitation' && services.access) || (isAccessScopeRoute(s) && !isMembersRoute(s))) {
       if (!services.access) throw new DomainError('FEATURE_NOT_IMPLEMENTED', 'Folder and presentation access are not available in this server composition.', 503);
       response = await handleAccessScopeRequest(request, s, actor, services.access, context);
@@ -369,7 +378,9 @@ async function operationResponse(name: string, supplied: unknown, actor: Actor, 
         case 'list_projects': response = paged(await studio.listProjects(actor, options)); break;
         case 'list_clients': response = paged(await studio.listClients(actor, options)); break;
         case 'list_presentation_types': response = json(await studio.listPresentationTypes(actor), requestId); break;
-        case 'create_project': response = json(await studio.createProject(actor, input.body as ProjectCreate, context), requestId, 201); break;
+        // c25: with owner_email or members the project, its owner and its people are created in one transaction.
+        case 'create_project': response = hasProjectPeople(input.body) ? await handleProjectCreateWithPeople(input.body, actor, services.privateAccess, context)
+          : json(await studio.createProject(actor, input.body as ProjectCreate, context), requestId, 201); break;
         case 'get_project': response = json(await studio.getProject(actor, s[1]), requestId); break;
         case 'update_project': response = json(await studio.updateProject(actor, s[1], input.body as ProjectPatch, context), requestId); break;
         case 'list_workspaces': response = paged(await studio.listWorkspaces(actor, options)); break;

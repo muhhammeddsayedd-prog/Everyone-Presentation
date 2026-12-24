@@ -33,5 +33,5 @@ test('Studio timestamps use session UTC/Cairo across midnight independently of t
     expect(browserLocal).not.toBe(expected);
   }
   // The studio shell reads the signed-in user's tour state on every page (/me/onboarding, 1c2f8acd); no other request.
-  expect(unexpected.filter(path => path !== '/api/v1/me/onboarding')).toEqual([]); expect(errors).toEqual([]);
+  expect(unexpected.filter(path => path !== '/api/v1/me/onboarding' && path !== '/api/v1/me/access')).toEqual([]); expect(errors).toEqual([]);
 });

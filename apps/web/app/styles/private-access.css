@@ -1,0 +1,104 @@
+/* c25 private projects (owner 2026-12-24): Projects page view/sort choices and owner marks, the invite "Added" rows,
+   Owner badges, the bell's access notices and Settings → People (admins). Theme tokens only (light and dark). */
+@layer components {
+  /* ---------- Projects page: which projects + sort, beside the search ---------- */
+  .projects-page .folder-toolbar > .menu-anchor { flex: none; }
+  .folder-whose { display: inline-flex; align-items: center; gap: 8px; min-height: var(--ui-control-lg, 40px); padding: 0 12px 0 14px; }
+  .folder-whose svg { width: 16px; height: 16px; }
+  .folder-whose-label { text-wrap: nowrap; }
+  .folder-whose .folder-whose-chevron { width: 14px; height: 14px; color: var(--color-text-muted); transition: transform var(--duration-base) var(--ease-standard); }
+  .folder-whose[aria-expanded="true"] .folder-whose-chevron { transform: rotate(180deg); }
+  .folder-sort { position: relative; }
+  .folder-sort-dot { position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--color-accent); }
+  .folder-choice-menu { min-width: 200px; }
+
+  /* Owner mark on folders that are not yours. */
+  .fc-owner { position: absolute; z-index: 5; top: 0; right: 0; display: inline-flex; align-items: center; gap: 5px; max-width: 60%; padding: 2px 10px; border-radius: 999px;
+    background: var(--color-surface-3); color: var(--color-text-secondary); font-size: 12px; }
+  .fc-owner > span[dir] { overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; }
+  .fc-owner svg { flex: none; width: 12px; height: 12px; }
+  .fr-owner { color: var(--color-text-muted); }
+  .project-panel-access { margin: 0; }
+
+  /* ---------- Owner / Admin badge ---------- */
+  .badge-owner { background: var(--color-accent-soft); color: var(--color-accent-text); font-weight: 600; }
+
+  /* ---------- Invite modal: Added rows and email state ---------- */
+  .invite-added { display: inline-flex; align-items: center; gap: 4px; color: var(--color-success); font-size: var(--text-small); font-weight: 600; }
+  .invite-added svg, .invite-sent svg { width: 14px; height: 14px; }
+  .invite-added-note { margin: 2px 0 0; }
+  .invite-sent { display: inline-flex; align-items: center; gap: 4px; color: var(--color-warning); font-size: var(--text-small); }
+  .invite-sent[data-sent] { color: var(--color-success); }
+  .invite-meta-note { color: var(--color-text-muted); }
+
+  /* ---------- Members: transfer ownership ---------- */
+  .member-transfer svg { width: 14px; height: 14px; }
+
+  /* ---------- Bell: access notices above the job progress ---------- */
+  .note-panel .note-body { min-height: 0; overflow-y: auto; }
+  .note-panel .note-body .note-list { overflow: visible; }
+  .note-section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-4) 0; }
+  .note-section-head h3 { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--color-text-muted); font-size: var(--text-micro); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+  .note-section-count { padding: 1px 6px; border-radius: 999px; background: var(--color-accent-soft); color: var(--color-accent-text); letter-spacing: 0; text-transform: none; }
+  .note-sentence { color: var(--color-text-primary); line-height: 1.4; }
+  .note-icon[data-tone="added"], .note-icon[data-tone="owner"] { background: var(--color-accent-soft); color: var(--color-accent-text); }
+  .note-icon[data-tone="ending"] { background: var(--color-warning-soft); color: var(--color-warning); }
+  .note-icon[data-tone="removed"] { background: var(--color-surface-3); color: var(--color-text-secondary); }
+}
+
+@layer screens {
+  /* ---------- Settings → People (admins) ---------- */
+  .admin-people .admin-tabs { width: fit-content; }
+  .admin-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
+  .admin-toolbar > .search-field { flex: 1 1 240px; }
+  .admin-empty, .admin-lead { margin: 0; color: var(--color-text-muted); }
+  .admin-lead { margin-bottom: var(--space-4); }
+  .admin-people-list, .admin-access-list, .admin-activity, .admin-guest-list, .admin-picker-list { margin: 0; padding: 0; list-style: none; }
+  .admin-people-list { display: grid; gap: 2px; }
+  .admin-people-head, .admin-person-row { display: grid; grid-template-columns: minmax(0, 1fr) 80px 64px 140px; align-items: center; gap: var(--space-3); }
+  .admin-people-head { padding: 0 12px 6px; color: var(--color-text-muted); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: 0.04em; }
+  .admin-person-row { width: 100%; padding: 10px 12px; border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: inherit; text-align: start; cursor: pointer;
+    transition: background-color var(--duration-base) var(--ease-standard), border-color var(--duration-base) var(--ease-standard); }
+  .admin-person-row:hover { background: var(--color-surface-2); border-color: var(--color-border); }
+  .admin-person-row:focus-visible { outline: 2px solid var(--color-accent-ring); outline-offset: 1px; }
+  .admin-person-who, .admin-guest-head, .admin-picker-row { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+  .admin-person-name { display: grid; min-width: 0; }
+  .admin-person-name > * { overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; }
+  .admin-num { font-variant-numeric: tabular-nums; }
+  .admin-when { color: var(--color-text-secondary); font-size: var(--text-small); }
+  .admin-person-sub { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .admin-person-body { display: grid; gap: var(--space-4); }
+  .admin-person-body > p { margin: 0; color: var(--color-text-secondary); line-height: 1.5; }
+  .admin-stats { display: flex; flex-wrap: wrap; gap: var(--space-6); margin: 0; }
+  .admin-stats dt, .admin-guest-meta dt { color: var(--color-text-muted); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: 0.04em; }
+  .admin-stats dd { margin: 2px 0 0; font-size: var(--text-lg, 20px); font-variant-numeric: tabular-nums; }
+  .admin-note { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--color-text-secondary); }
+  .admin-note svg { width: 16px; height: 16px; }
+  .admin-subtitle { margin: var(--space-2) 0 0; font-size: var(--text-body, 15px); }
+  .admin-access-list { display: grid; gap: 2px; }
+  .admin-access-row { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: var(--space-3); align-items: start; padding: 8px 4px; border-bottom: 1px solid var(--color-border); }
+  .admin-access-row:last-child { border-bottom: 0; }
+  .admin-access-row > svg { width: 16px; height: 16px; margin-top: 2px; color: var(--color-text-muted); }
+  .admin-access-main { display: grid; gap: 2px; min-width: 0; }
+  .admin-access-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .admin-activity { display: grid; gap: 6px; }
+  .admin-activity li { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: var(--space-3); font-size: var(--text-small); }
+  .admin-guest-list { display: grid; gap: var(--space-4); }
+  .admin-guest { display: grid; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md, 12px); }
+  .admin-guest-head .admin-person-name { flex: 1; }
+  .admin-guest-meta { display: flex; gap: var(--space-4); margin: 0; }
+  .admin-guest-meta dd { margin: 0; font-size: var(--text-small); }
+  .admin-picker { display: grid; gap: var(--space-3); margin: 0; padding: 0; border: 0; min-width: 0; }
+  .admin-picker legend { padding: 0; margin-bottom: var(--space-2); font-weight: 600; }
+  .admin-picker-list { display: grid; gap: 2px; max-height: 240px; overflow-y: auto; }
+  .admin-picker-row { padding: 8px 10px; border: 1px solid transparent; border-radius: var(--radius-sm); cursor: pointer; }
+  .admin-picker-row:hover { background: var(--color-surface-2); }
+  .admin-picker-row[data-checked] { border-color: var(--color-accent); background: var(--color-accent-soft); }
+  .admin-picker-row input { margin: 0; accent-color: var(--color-accent); }
+  @media (max-width: 720px) {
+    .admin-people-head { display: none; }
+    .admin-person-row { grid-template-columns: minmax(0, 1fr) auto; }
+    .admin-person-row .admin-num, .admin-person-row .admin-when { grid-column: 1 / -1; }
+    .admin-person-row .admin-num::before, .admin-person-row .admin-when::before { content: attr(data-label) ": "; color: var(--color-text-muted); }
+  }
+}

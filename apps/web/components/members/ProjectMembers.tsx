@@ -12,6 +12,12 @@ import { InviteLinkRow } from './InviteForm';
 import { InviteModal } from './InviteModal';
 import { ScopeAccess } from './ScopeAccess';
 import { DURATIONS, ROLE_LABEL, accessEnd, formatDay, formatWhen, type Duration } from './member-format';
+import { accessMessage, transferOwnership, type MembersWithOwner } from '../access/access-api';
+import { useMyAccess } from '../access/MyAccess';
+
+/** c25 per-member fields (absent on older servers). */
+type C25Member = ProjectMember & { is_owner?: boolean; can_transfer?: boolean };
+const ownerOf = (member: ProjectMember, data: MembersWithOwner) => (member as C25Member).is_owner === true || (data.owner?.principal_id !== undefined && data.owner.principal_id === member.principal_id);
 
 const encode = encodeURIComponent;
 
@@ -22,7 +28,10 @@ const encode = encodeURIComponent;
  * without its Invite button. */
 export function ProjectMembers({ projectId, compact = false, manageOnly = false }: { projectId: string; compact?: boolean; manageOnly?: boolean }) {
   const ids = useId();
-  const [data, setData] = useState<Members | null>(null);
+  const [data, setData] = useState<MembersWithOwner | null>(null);
+  // c25: only real members are listed (admins are hidden by the server), one of them the Owner. The owner's own
+  // access is locked (transfer ownership first); end dates are for guests only, Team access never ends.
+  const c25 = useMyAccess().status === 'ready';
   const [error, setError] = useState('');
   // Before m47 (or for a project the caller cannot list) there is no members service: the panel stays out of the way.
   const [absent, setAbsent] = useState(false);
@@ -43,7 +52,7 @@ export function ProjectMembers({ projectId, compact = false, manageOnly = false 
   async function run(id: string, action: () => Promise<Members | void>, done: string) {
     setBusy(id);
     try { const next = await action(); if (next) setData(next); else reload(); toast({ message: done }); }
-    catch (reason) { toast({ message: errorMessage(reason), tone: 'error' }); reload(); }
+    catch (reason) { toast({ message: accessMessage(reason) ?? errorMessage(reason), tone: 'error' }); reload(); }
     finally { setBusy(null); }
   }
   const patchMember = (member: ProjectMember, body: { role?: MemberRole; expires_at?: string | null }, done: string) => run(member.principal_id,
@@ -51,6 +60,13 @@ export function ProjectMembers({ projectId, compact = false, manageOnly = false 
   async function revokeMember(member: ProjectMember) {
     if (!await confirm({ title: `Remove ${member.name}?`, description: 'They lose access to this project right away. You can invite them again later.', confirmLabel: 'Remove access', danger: true })) return;
     await run(member.principal_id, async () => (await api<Members>(`/api/v1/projects/${encode(projectId)}/members/${encode(member.principal_id)}`, mutation('DELETE', { row_version: member.row_version }))).data, `${member.name} no longer has access.`);
+  }
+  async function transfer(member: ProjectMember) {
+    if (!data) return;
+    const current = data.owner;
+    if (!await confirm({ title: `Make ${member.name} the owner?`, description: `${member.name} becomes the owner of this project: they can archive it for everyone and transfer it again. ${current?.name ? `${current.name} stays` : 'The current owner stays'} on the project as a Manager.`, confirmLabel: 'Transfer ownership' })) return;
+    if (!current) { toast({ message: 'The owner could not be read. Reload and try again.', tone: 'error' }); return; }
+    await run(member.principal_id, () => transferOwnership(projectId, { principal_id: member.principal_id, row_version: current.row_version }), `${member.name} is now the owner.`);
   }
   async function revokeInvitation(invitation: ProjectInvitation) {
     if (!await confirm({ title: `Withdraw the invitation to ${invitation.email}?`, description: 'The link stops working.', confirmLabel: 'Withdraw', danger: true })) return;
@@ -77,7 +93,8 @@ export function ProjectMembers({ projectId, compact = false, manageOnly = false 
       <ul className="invite-link-list"><InviteLinkRow email={renewed.invitation.email} link={renewed} /></ul>
       <button type="button" className="button button-small" onClick={() => setRenewed(null)}>Done</button></section>}
     <ul className="members-list" aria-label="People with access">
-      {data.members.map(member => <MemberRow key={member.principal_id} member={member} busy={busy === member.principal_id}
+      {data.members.map(member => <MemberRow key={member.principal_id} member={member} busy={busy === member.principal_id} c25={c25} owner={ownerOf(member, data)}
+        onTransfer={(member as C25Member).can_transfer && !ownerOf(member, data) ? () => void transfer(member) : undefined}
         onRole={role => void patchMember(member, { role }, `${member.name} is now ${ROLE_LABEL[role].toLowerCase()}.`)}
         onExpiry={value => void patchMember(member, { expires_at: value }, value ? `Access for ${member.name} now ends ${formatDay(value)}.` : `Access for ${member.name} no longer ends.`)}
         onRevoke={() => void revokeMember(member)} />)}
@@ -124,7 +141,16 @@ function BeyondWorkspace({ projectId, manageOnly }: { projectId: string; manageO
   </div>;
 }
 
-function MemberRow({ member, busy, onRole, onExpiry, onRevoke }: { member: ProjectMember; busy: boolean; onRole: (role: MemberRole) => void; onExpiry: (value: string | null) => void; onRevoke: () => void }) {
+function MemberRow({ member, busy, c25, owner, onTransfer, onRole, onExpiry, onRevoke }: { member: ProjectMember; busy: boolean; c25: boolean; owner: boolean; onTransfer?: () => void;
+  onRole: (role: MemberRole) => void; onExpiry: (value: string | null) => void; onRevoke: () => void }) {
+  const guest = member.kind !== 'internal';
+  // c25: nobody changes the owner's access; Team access never ends, so only guests have an end date; guests are
+  // Viewer or Editor. The server checks every change again.
+  const canRole = member.can_change_role && !(c25 && owner);
+  const canExpiry = member.can_change_expiry && !(c25 && (owner || !guest));
+  const canRevoke = member.can_revoke && !(c25 && owner);
+  const durations = c25 ? DURATIONS.filter(item => item.value !== 'never') : DURATIONS;
+  const roles: MemberRole[] = c25 && guest ? ['viewer', 'editor'] : ['viewer', 'editor', 'manager'];
   const ids = useId();
   const [editingEnd, setEditingEnd] = useState(false);
   const [duration, setDuration] = useState<Duration>('30');
@@ -139,12 +165,13 @@ function MemberRow({ member, busy, onRole, onExpiry, onRevoke }: { member: Proje
     <span className="member-avatar" aria-hidden="true">{initials}</span>
     <div className="member-main">
       <div className="member-name"><strong>{member.name}{member.is_self ? ' (you)' : ''}</strong>
+        {owner && <span className="badge badge-owner">Owner</span>}
         <span className={`badge ${member.kind === 'internal' ? 'badge-ok' : 'badge-outline'}`}>{member.kind === 'internal' ? 'Team' : 'Guest'}</span>
         {member.status === 'expired' && <span className="badge badge-pending">Access ended</span>}</div>
       <p className="small muted">{[member.email, member.status === 'expired' ? `Ended ${formatDay(member.expires_at)}` : member.expires_at ? `Until ${formatDay(member.expires_at)}` : 'Never ends',
         member.source === 'folder' && member.via_folder ? `Through folder ${member.via_folder.name}` : null, member.invited_by ? `Invited by ${member.invited_by.name}` : null, member.email !== null && !member.is_self ? `Last active: ${formatWhen(member.last_active_at)}` : null].filter(Boolean).join(' · ')}</p>
       {editingEnd && <div className="member-end-editor" role="group" aria-label={`When access ends for ${member.name}`}>
-        <div className="invite-segments">{DURATIONS.map(item => <label key={item.value} className="invite-segment">
+        <div className="invite-segments">{durations.map(item => <label key={item.value} className="invite-segment">
           <input type="radio" name={`${ids}-end`} value={item.value} checked={duration === item.value} onChange={() => setDuration(item.value)} /><span>{item.value === 'never' ? item.label : item.value === 'custom' ? item.label : `${item.label} from today`}</span></label>)}</div>
         {duration === 'custom' && <label className="field"><span>Last day of access</span><input type="date" value={customDate} onChange={event => setCustomDate(event.target.value)} /></label>}
         {endError && <p className="form-error" role="alert">{endError}</p>}
@@ -152,12 +179,13 @@ function MemberRow({ member, busy, onRole, onExpiry, onRevoke }: { member: Proje
       </div>}
     </div>
     <div className="member-actions">
-      {member.can_change_role ? <label className="member-role"><span className="sr-only">Role for {member.name}</span>
+      {canRole ? <label className="member-role"><span className="sr-only">Role for {member.name}</span>
         <select value={member.role} disabled={busy} onChange={event => onRole(event.target.value as MemberRole)}>
-          {(['viewer', 'editor', 'manager'] as const).map(role => <option key={role} value={role}>{ROLE_LABEL[role]}</option>)}</select></label>
-        : <span className="member-role-label">{ROLE_LABEL[member.role]}</span>}
-      {member.can_change_expiry && !editingEnd && <button type="button" className="button button-small button-quiet member-end" disabled={busy} onClick={() => setEditingEnd(true)}><Icon name="clock" />{member.status === 'expired' ? 'Extend' : 'End date'}</button>}
-      {member.can_revoke && <button type="button" className="icon-button icon-button-small member-remove" aria-label={`Remove ${member.name}`} disabled={busy} onClick={onRevoke}><Icon name="trash" /></button>}
+          {roles.map(role => <option key={role} value={role}>{ROLE_LABEL[role]}</option>)}</select></label>
+        : <span className="member-role-label">{owner && c25 ? 'Owner' : ROLE_LABEL[member.role]}</span>}
+      {onTransfer && <button type="button" className="button button-small button-quiet member-transfer" disabled={busy} onClick={onTransfer} aria-label={`Transfer ownership to ${member.name}`}><Icon name="user" />Make owner</button>}
+      {canExpiry && !editingEnd && <button type="button" className="button button-small button-quiet member-end" disabled={busy} onClick={() => setEditingEnd(true)}><Icon name="clock" />{member.status === 'expired' ? 'Extend' : 'End date'}</button>}
+      {canRevoke && <button type="button" className="icon-button icon-button-small member-remove" aria-label={`Remove ${member.name}`} disabled={busy} onClick={onRevoke}><Icon name="trash" /></button>}
     </div>
   </li>;
 }

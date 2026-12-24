@@ -26,7 +26,7 @@ function service() {
   const calls: [string, ...unknown[]][] = [];
   const keyed = (context?: MutationContext) => { if (!context?.idempotencyKey) throw new DomainError('IDEMPOTENCY_KEY_REQUIRED', 'Synthetic', 400); return context.clientType; };
   const ops: MemberOperations = {
-    async inviteToProject(_a, id, input, context) { calls.push(['invite', id, input, keyed(context)]); return link(); },
+    async inviteToProject(_a, id, input, context) { calls.push(['invite', id, input, keyed(context)]); return { ...link(), delivery: 'link' as const }; },
     async listProjectMembers(_a, id) { calls.push(['list', id]); return members(); },
     async updateProjectMember(_a, id, principal, patch, context) { calls.push(['update', id, principal, patch, keyed(context)]); return members(); },
     async revokeProjectMember(_a, id, principal, input, context) { calls.push(['revoke', id, principal, input, keyed(context)]); return members(); },
@@ -93,7 +93,8 @@ test('invite tokens: 256-bit base64url, only the sha256 digest leaves the server
 test('member parsers and DTOs are strict', () => {
   assert.throws(() => parseInviteCreate({ email: 'nope', role: 'editor', access_expires_at: null }));
   assert.throws(() => parseInviteCreate({ email: 'a@b.invalid', role: 'owner', access_expires_at: null }));
-  assert.throws(() => parseInviteCreate({ email: 'a@b.invalid', role: 'editor' }));
+  // c25: the access end is optional (the server layer fills a guest's 30-day default; team access never ends).
+  assert.equal(parseInviteCreate({ email: 'a@b.invalid', role: 'editor' }).access_expires_at, undefined);
   assert.throws(() => parseAccessEnd('2020-01-01T00:00:00Z'));
   assert.equal(parseAccessEnd(null), null);
   assert.ok(parseAccessEnd(new Date(Date.now() + 86_400_000).toISOString()));

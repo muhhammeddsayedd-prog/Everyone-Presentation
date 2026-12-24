@@ -55,6 +55,7 @@ async function controlledJobs(page: Page, options: { readOnly?: boolean; empty?:
     if (path === `/api/v1/projects/${projectId}`) return envelope({ id: projectId, name: 'Synthetic canonical project', client_id: null, client_name: null,
       client_logo_asset_id: null, row_version: 1, client_row_version: null, casting_workspace_id: workspaceId, can_edit: false });
     // The Studio shell reads the signed-in user's guide progress on every page (m40, 1c2f8acd); finished, so nothing opens.
+    if (path === '/api/v1/me/access' && request.method() === 'GET') return failure('RESOURCE_NOT_FOUND', 404); // c25 shell read; 404 keeps the earlier screens
     if (path === '/api/v1/me/onboarding' && request.method() === 'GET') return envelope({ is_new: false, welcome_completed_at: '2026-10-28T00:00:00Z', checklist_dismissed_at: '2026-10-28T00:00:00Z',
       tours: { workspace: '2026-10-28T00:00:00Z', cast: '2026-10-28T00:00:00Z', presentation: '2026-10-28T00:00:00Z', share: '2026-10-28T00:00:00Z', library: '2026-10-28T00:00:00Z' }, dismissed_tips: [], row_version: 1, updated_at: '2026-10-28T00:00:00Z' });
     unexpected.push(path); return failure('CONTROLLED_ROUTE_NOT_IMPLEMENTED', 503);

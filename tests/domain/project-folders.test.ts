@@ -32,7 +32,7 @@ test('group create/patch and list query validation', () => {
   assert.deepEqual(parseProjectGroupPatch({ row_version: 2, archived: true }), { row_version: 2, archived: true });
   assert.equal(code(() => parseProjectGroupPatch({ row_version: 0, name: 'x' })), 'INVALID_REQUEST');
   assert.deepEqual(parseProjectFolderQuery(new URLSearchParams('q=kit&view=archived&scope=all&cursor=25&limit=50')), { q: 'kit', view: 'archived', scope: 'all', cursor: '25', limit: 50 });
-  for (const bad of ['view=trash', 'scope=x', 'cursor=0', 'limit=101', 'sort=name', 'q=a&q=b']) assert.equal(code(() => parseProjectFolderQuery(new URLSearchParams(bad))), 'INVALID_REQUEST', bad);
+  for (const bad of ['view=trash', 'scope=x', 'cursor=0', 'limit=101', 'sort=size', 'filter=everyone', 'q=a&q=b']) assert.equal(code(() => parseProjectFolderQuery(new URLSearchParams(bad))), 'INVALID_REQUEST', bad);
 });
 
 test('central responses are projected strictly', () => {

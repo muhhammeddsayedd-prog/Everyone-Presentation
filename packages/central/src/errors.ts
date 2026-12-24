@@ -45,11 +45,28 @@ const KNOWN: Record<string, { status: number; message: string }> = {
   // m68: update_project says what is missing instead of a generic permission refusal.
   CLIENT_NOT_LINKED: { status: 409, message: 'Nothing was changed: this project has no client record linked, so its client name and client logo cannot be set here. '
     + 'For the logo on the slides, use bring_in_file with kind logo (it sets the logo of this presentation). To link a client, ask a producer to link it to the project in the central projects records.' },
+  // c25 private projects: refusals the folder, project and access adapters share. The database message (from eps.fail)
+  // is shown when present (see DETAIL_MESSAGE); these are the fallbacks.
+  PROJECT_MANAGER_REQUIRED: { status: 403, message: 'Only a manager of this project can do this.' },
+  GROUP_MANAGER_REQUIRED: { status: 403, message: 'Only a manager of every project in this group can do this.' },
+  OWNER_REQUIRED: { status: 403, message: 'Only the project owner or an admin can do this.' },
+  OWNER_LOCKED: { status: 409, message: 'The project owner cannot be removed or changed here. Transfer ownership first.' },
+  OWNER_TARGET_INVALID: { status: 400, message: 'Choose an active team member.' },
+  OWNER_NOT_FOUND: { status: 404, message: 'No team account uses that email.' },
+  ADMIN_REQUIRED: { status: 403, message: 'Only an admin can do this.' },
+  ADMIN_TARGET_FORBIDDEN: { status: 403, message: 'Admins cannot be removed here.' },
+  TRANSFER_TARGET_REQUIRED: { status: 409, message: 'This person owns projects. Choose who takes them first.' },
+  NOT_ALLOWED: { status: 403, message: 'This is not allowed for your account.' },
+  GUEST_END_REQUIRED: { status: 400, message: 'Guest access needs an end date.' },
+  GUEST_ROLE_LIMIT: { status: 400, message: 'Guests can be viewers or editors only.' },
   CLIENT_WRITE_NOT_GRANTED: { status: 403, message: 'Nothing was changed: your account cannot edit the record of this client (name and logo). '
     + 'Ask a producer who manages this client to change it, or to give you client edit access. The presentation logo can still be set with bring_in_file kind logo.' },
   STALE_CLIENT_VERSION: { status: 409, message: 'Nothing was changed: the client record changed since you read it. Read the project again (get_project) and send its client_row_version as expected_client_row_version.' },
   CLIENT_LOGO_NOT_READY: { status: 422, message: 'Nothing was changed: that file is not a finished client logo upload. Bring the logo in first with bring_in_file kind logo (from a shared link, or the Studio upload page it returns), then use the asset it gives.' },
 };
+/** Codes whose database message (eps.fail details.message, written for people) replaces the fallback text. */
+const DETAIL_MESSAGE = new Set(['ROLE_REQUIREMENTS_NOT_MET', 'PROJECT_MANAGER_REQUIRED', 'GROUP_MANAGER_REQUIRED', 'OWNER_REQUIRED', 'OWNER_LOCKED',
+  'OWNER_TARGET_INVALID', 'OWNER_NOT_FOUND', 'ADMIN_REQUIRED', 'ADMIN_TARGET_FORBIDDEN', 'TRANSFER_TARGET_REQUIRED', 'NOT_ALLOWED', 'GUEST_END_REQUIRED', 'GUEST_ROLE_LIMIT']);
 function record(value: unknown): Record<string, unknown> | null { return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null; }
 
 export function centralRpcError(value: unknown): DomainError {
@@ -60,7 +77,7 @@ export function centralRpcError(value: unknown): DomainError {
     try { detail = typeof error!.details === 'string' ? record(JSON.parse(error!.details)) : record(error!.details); } catch { /* Never serialize raw SQL details. */ }
     const version = detail?.current_row_version;
     // m38: the refusal names the role and the requirements not met (labels only, never candidate data).
-    const message = error!.message === 'ROLE_REQUIREMENTS_NOT_MET' && typeof detail?.message === 'string' && detail.message.length <= 600 ? detail.message : known.message;
+    const message = DETAIL_MESSAGE.has(error!.message as string) && typeof detail?.message === 'string' && detail.message.length <= 600 ? detail.message : known.message;
     return new DomainError(error!.message as string, message, known.status,
       typeof version === 'number' && Number.isSafeInteger(version) && version > 0 ? { current_row_version: version } : {});
   }

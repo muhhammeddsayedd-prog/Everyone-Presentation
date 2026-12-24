@@ -8,6 +8,9 @@ import { processingHref } from '../processing-view';
 import { overallPercent, type TrackedTask } from './job-progress';
 import { useJobCenter } from './JobCenter';
 import { ProgressRing } from './ProgressRing';
+import { useMyAccess } from '../access/MyAccess';
+import type { ServerNotice } from '../access/access-api';
+import { describeNotice, useServerNotices } from './server-notices';
 
 /* The bell where Settings used to be (package B). A small ring around it while anything runs, a count of unread
  * results, and a list: running tasks first (ring, file, project, step), then finished ones with their result or the
@@ -45,8 +48,27 @@ function TaskRow({ task, now, onNavigate }: { task: TrackedTask; now: number; on
   </li>;
 }
 
+function NoticeRow({ notice, now, onOpen }: { notice: ServerNotice; now: number; onOpen: () => void }) {
+  const view = describeNotice(notice);
+  const when = Date.parse(notice.created_at);
+  return <li className="note-row note-access" data-tone={view.tone} data-unread={!notice.read_at || undefined}>
+    <span className="note-mark" aria-hidden="true"><span className="note-icon" data-tone={view.tone}><Icon name={view.icon} /></span></span>
+    <span className="note-text">
+      <span className="note-sentence" dir="auto">{view.text}</span>
+      <span className="note-actions">
+        {Number.isFinite(when) && <span className="note-time">{ago(when, now)}</span>}
+        {view.href && <Link className="button button-small button-quiet" href={view.href} onClick={onOpen}>{notice.detail?.scope?.type === 'folder' ? 'Open folder' : 'Open project'}</Link>}
+      </span>
+    </span>
+    <span aria-hidden="true" />
+  </li>;
+}
+
 export function NotificationBell() {
-  const { tasks, active, unread, markAllRead } = useJobCenter();
+  const { tasks, active, unread: jobUnread, markAllRead } = useJobCenter();
+  // c25: access notices from the server sit above the job progress; their unread count joins the badge.
+  const notices = useServerNotices(useMyAccess().status === 'ready');
+  const unread = jobUnread + notices.unread;
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const button = useRef<HTMLButtonElement>(null); const panel = useRef<HTMLDivElement>(null);
@@ -69,8 +91,11 @@ export function NotificationBell() {
     document.addEventListener('pointerdown', outside);
     return () => { clearInterval(timer); document.removeEventListener('pointerdown', outside); };
   }, [open]);
-  // Seen once the list is open; new results that arrive while it is open count as seen too.
-  useEffect(() => { if (open && unread) markAllRead(); }, [open, unread, markAllRead]);
+  // Job results are seen once the list is open (new ones that arrive while it is open count as seen too). Server
+  // notices stay unread until "Mark all as read" or until their link is followed.
+  useEffect(() => { if (open && jobUnread) markAllRead(); }, [open, jobUnread, markAllRead]);
+  const { refresh: refreshNotices } = notices;
+  useEffect(() => { if (open) refreshNotices(); }, [open, refreshNotices]);
 
   const ordered = [...active, ...tasks.filter(task => task.state !== 'active')];
   return <span className="note-anchor">
@@ -83,8 +108,15 @@ export function NotificationBell() {
     {open && <div ref={panel} className="note-panel" role="dialog" aria-labelledby={titleId} tabIndex={-1} style={place ? { top: place.top, right: place.right } : undefined}>
       <header className="note-head"><h2 id={titleId}>Notifications</h2>
         <Link className="note-all" href={processingHref()} onClick={() => setOpen(false)}>All processing<Icon name="chevron-right" /></Link></header>
-      {ordered.length ? <ul className="note-list">{ordered.map(task => <TaskRow key={task.id} task={task} now={now} onNavigate={() => setOpen(false)} />)}</ul>
-        : <p className="note-empty">Nothing here yet. When you upload a breakdown, its progress shows here, and you can keep working while it runs.</p>}
+      <div className="note-body">
+      {notices.items.length > 0 && <section className="note-access-list" aria-label="Access updates">
+        <div className="note-section-head"><h3>Access{notices.unread ? <span className="note-section-count">{notices.unread} new</span> : null}</h3>
+          {notices.unread > 0 && <button type="button" className="button button-small button-quiet" onClick={() => void notices.markAll()}><Icon name="check" />Mark all as read</button>}</div>
+        <ul className="note-list">{notices.items.map(notice => <NoticeRow key={notice.id} notice={notice} now={now} onOpen={() => { notices.markOne(notice.id); setOpen(false); }} />)}</ul>
+      </section>}
+      {ordered.length ? <>{notices.items.length > 0 && <div className="note-section-head"><h3>Processing</h3></div>}<ul className="note-list">{ordered.map(task => <TaskRow key={task.id} task={task} now={now} onNavigate={() => setOpen(false)} />)}</ul></>
+        : notices.items.length ? null : <p className="note-empty">Nothing here yet. When you upload a breakdown, its progress shows here, and you can keep working while it runs.</p>}
+      </div>
     </div>}
   </span>;
 }

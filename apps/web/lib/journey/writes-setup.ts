@@ -3,7 +3,37 @@ import { invalid, listAll, mapLimit, parseLane, personName, studioUrl, type Jour
 import { failedWith, object, requireKey, stepKey } from './writes-common';
 import { castSlotOnce } from './cast-bulk';
 
-interface Project { id: string; name: string; casting_workspace_id: string | null }
+interface Project { id: string; name: string; casting_workspace_id: string | null;
+  /** c25: present when the project was created with an owner or people. */
+  people?: { email: string; delivery: 'added' | 'link'; invitation_id: string | null; invite_url: string | null; email_sent?: boolean }[] }
+const DAY = 86_400_000; const HOUR = 3_600_000;
+
+/** c25 (Kylon agents): start_presentation's owner_email and members (at most 20 of {email, role, access_expires_at? or
+ * access_days?}) as the create_project body takes them. A member's access_days becomes an end counted from the start of
+ * this hour (so a retry sends the same body); without either, the server gives a guest 30 days (team never ends). */
+export function projectPeopleBody(input: Record<string, unknown>, now = Date.now()): { owner_email?: string; members?: Record<string, unknown>[] } {
+  const out: { owner_email?: string; members?: Record<string, unknown>[] } = {};
+  if (input.owner_email !== undefined) {
+    if (typeof input.owner_email !== 'string' || !input.owner_email.trim()) invalid('owner_email is the email address of the person who owns the project.');
+    out.owner_email = input.owner_email.trim().toLowerCase();
+  }
+  if (input.members !== undefined) {
+    if (!Array.isArray(input.members) || input.members.length > 20) invalid('members is a list of up to 20 people: {email, role}.');
+    out.members = input.members.map((item, index) => {
+      const row = object(item, `members[${index}]`);
+      const unknown = Object.keys(row).filter(key => !['email', 'role', 'access_expires_at', 'access_days'].includes(key));
+      if (unknown.length) invalid(`members[${index}] has unknown key(s) ${unknown.map(key => JSON.stringify(key.slice(0, 40))).join(', ')}. Use email, role and optionally access_days or access_expires_at.`);
+      if (typeof row.email !== 'string' || !row.email.trim()) invalid(`members[${index}].email is required.`);
+      if (!['viewer', 'editor', 'manager'].includes(row.role as string)) invalid(`members[${index}].role is viewer, editor or manager.`);
+      if (row.access_days !== undefined && row.access_expires_at !== undefined) invalid(`members[${index}]: give access_days or access_expires_at, not both.`);
+      const days = row.access_days;
+      if (days !== undefined && (typeof days !== 'number' || !Number.isInteger(days) || days < 1 || days > 1825)) invalid(`members[${index}].access_days is 1 to 1825.`);
+      const end = typeof days === 'number' ? new Date(Math.floor(now / HOUR) * HOUR + days * DAY).toISOString() : row.access_expires_at;
+      return { email: row.email.trim().toLowerCase(), role: row.role, ...(end !== undefined ? { access_expires_at: end } : {}) };
+    });
+  }
+  return out;
+}
 interface Workspace { id: string; project_id: string; row_version: number; active_output?: string }
 interface Specs { id: string; row_version: number; processing_job_id: string | null }
 interface Clarification { field_path: string; reason: string; source: unknown; resolved: boolean }
@@ -46,13 +76,16 @@ export async function startPresentation(ctx: JourneyContext, input: Record<strin
   const lane = input.lane === undefined ? 'shortlist' : parseLane(input.lane);
   const briefText = typeof input.brief_text === 'string' ? input.brief_text.trim() : undefined;
   if (briefText !== undefined && (briefText.length < 1 || Buffer.byteLength(briefText) > 60_000)) invalid('brief_text must be 1 character to 60 KB. Paste the breakdown text, not the file.');
+  const people = projectPeopleBody(input);
+  if (typeof input.project_id === 'string' && (people.owner_email !== undefined || people.members !== undefined))
+    invalid('owner_email and members are for a new project. For an existing project use invite_people (and transfer_project_ownership to change the owner).');
   await ctx.require?.([typeof input.project_id === 'string' ? 'get_project' : 'create_project', 'create_workspace', ...(briefText ? ['get_specs', 'submit_specs'] : [])]);
   let project: Project;
   if (typeof input.project_id === 'string') project = (await ctx.call<Project>('get_project', { project_id: input.project_id })).data;
   else {
     if (typeof input.name !== 'string' || !input.name.trim()) invalid('Give the project name, or project_id to continue an existing project.');
     project = (await ctx.call<Project>('create_project', { idempotency_key: stepKey(key, 'project'), body: { name: input.name.trim(), presentation_type: input.presentation_type ?? 'casting',
-      ...(typeof input.client_id === 'string' ? { client_id: input.client_id } : {}) } })).data;
+      ...(typeof input.client_id === 'string' ? { client_id: input.client_id } : {}), ...people } })).data;
   }
   // Create-or-return: one casting workspace per project.
   const workspace = (await ctx.call<Workspace>('create_workspace', { idempotency_key: stepKey(key, 'workspace', project.id), body: { project_id: project.id, initial_output: lane } })).data;
@@ -66,8 +99,14 @@ export async function startPresentation(ctx: JourneyContext, input: Record<strin
   const next_actions: NextAction[] = jobId ? [{ tool: 'wait_for_job', arguments: { job_id: jobId }, why: 'The brief is being read into roles; wait for it.' }]
     : [{ tool: 'project_status', arguments: { project_id: project.id }, why: 'See the new presentation.' }];
   const link = studioUrl(ctx.appOrigin, project.id, workspace);
-  return { summary: `"${project.name}" is ready${jobId ? ' and the brief is being read into roles' : ''}.${link ? ` Open it in the Studio: ${link}` : ''}`, project_id: project.id, workspace_id: workspace.id, job_id: jobId,
-    studio_url: link, next_actions };
+  // c25: who was added at once and who got a link (shown once; the invite email says whether it went out).
+  const added = project.people?.filter(row => row.delivery === 'added').length ?? 0;
+  const linked = project.people?.filter(row => row.delivery === 'link') ?? [];
+  const unsent = linked.filter(row => row.email_sent !== true).length;
+  const peopleText = project.people ? `${people.owner_email ? ` Owner: ${people.owner_email}.` : ''}${added ? ` ${added} added at once.` : ''}${linked.length
+    ? ` ${linked.length} invited with a link${unsent ? ` (${unsent} invite email(s) could not be sent: pass on their invite_url, shown only here)` : ' by email'}.` : ''}` : '';
+  return { summary: `"${project.name}" is ready${jobId ? ' and the brief is being read into roles' : ''}.${peopleText}${link ? ` Open it in the Studio: ${link}` : ''}`, project_id: project.id, workspace_id: workspace.id, job_id: jobId,
+    studio_url: link, ...(project.people ? { people: project.people } : {}), next_actions };
 }
 
 /** A removal preview's fingerprint: the same scope and the same current choices give the same token. */

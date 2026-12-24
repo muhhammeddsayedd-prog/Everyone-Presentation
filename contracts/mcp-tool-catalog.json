@@ -7315,12 +7315,6 @@
         },
         "required": [],
         "$defs": {
-          "Id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
-          },
           "CandidateBatchName": {
             "description": "c17: one name of a list search: the name alone, or the name with hints that only rule people out.",
             "anyOf": [
@@ -7384,6 +7378,12 @@
                 }
               }
             ]
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
           }
         }
       },
@@ -7434,6 +7434,265 @@
         ],
         "description": "The library page; with names, one block per name (CandidateBatchResponse).",
         "$defs": {
+          "CandidateBatchOption": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "c17: one person for a name (the representative of their duplicate profiles) with compact card fields.",
+            "required": [
+              "candidate_id",
+              "name",
+              "name_ar",
+              "gender",
+              "age_band",
+              "tape_count",
+              "thumbnail_asset_id",
+              "portrait_photo",
+              "portrait_frame_asset_id",
+              "match",
+              "other_profiles"
+            ],
+            "properties": {
+              "candidate_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "name_ar": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "gender": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "age_band": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "tape_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "thumbnail_asset_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The picture to show (chosen frame, else profile photo thumbnail)."
+              },
+              "portrait_photo": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "photo_id",
+                      "asset_id",
+                      "thumb_asset_id"
+                    ],
+                    "properties": {
+                      "photo_id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "asset_id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "thumb_asset_id": {
+                        "$ref": "#/$defs/Id"
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "portrait_frame_asset_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "match": {
+                "$ref": "#/$defs/NameMatch"
+              },
+              "other_profiles": {
+                "type": "array",
+                "maxItems": 50,
+                "description": "c17, name searches: other profiles that are probably the same person (same name, gender and age band, or the same supplied casting ID), shown as this one row. Open a profile to merge them (resolve_duplicate).",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/Id"
+                    },
+                    "name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                }
+              },
+              "excluded_by": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "gender",
+                    "age",
+                    "casting_id",
+                    "role"
+                  ]
+                },
+                "description": "Only on excluded people: which hints ruled them out."
+              },
+              "city": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "c19 (m 20261216190000): the city on the profile."
+              },
+              "reviewed": {
+                "type": "boolean",
+                "description": "c19 (m 20261216190000): facts confirmed by staff (not casting approval)."
+              }
+            }
+          },
+          "CandidateBatchResponse": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "request_id",
+              "data"
+            ],
+            "properties": {
+              "request_id": {
+                "type": "string"
+              },
+              "data": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/CandidateBatchResult"
+                }
+              }
+            }
+          },
+          "CandidateBatchResult": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "c17: the answer for one name. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name.",
+            "required": [
+              "ref",
+              "name",
+              "confidence",
+              "options",
+              "excluded",
+              "hints_ignored"
+            ],
+            "properties": {
+              "ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "confidence": {
+                "type": "string",
+                "enum": [
+                  "matched",
+                  "check",
+                  "not_found"
+                ],
+                "description": "The first option's confidence (not_found when there is none)."
+              },
+              "options": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                  "$ref": "#/$defs/CandidateBatchOption"
+                }
+              },
+              "excluded": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                  "$ref": "#/$defs/CandidateBatchOption"
+                }
+              },
+              "hints_ignored": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "gender",
+                    "age"
+                  ]
+                },
+                "description": "Hints that could not be read, so they ruled nobody out."
+              }
+            }
+          },
           "CandidateFacts": {
             "type": "object",
             "additionalProperties": false,
@@ -7788,6 +8047,63 @@
             ],
             "description": "A Cast Library search row: the profile plus card fields, read in the same query."
           },
+          "NameMatch": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "c17: how a name search matched this row. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name.",
+            "properties": {
+              "tier": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5,
+                "description": "0 exact, 1 starts with, 2 contains, 3 every typed word found (spelling / Arabic / sounds like), 4 sounds like with a word missing, 5 other profile text."
+              },
+              "score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Name similarity, 1 = the exact full name."
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "exact",
+                  "alias",
+                  "spelling",
+                  "arabic",
+                  "sounds_like",
+                  "casting_id",
+                  "text"
+                ]
+              },
+              "duplicate_group": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Set when other_profiles lists probable duplicates of this person."
+              },
+              "confidence": {
+                "type": "string",
+                "enum": [
+                  "matched",
+                  "check",
+                  "not_found"
+                ]
+              }
+            },
+            "required": [
+              "tier",
+              "score",
+              "reason",
+              "duplicate_group",
+              "confidence"
+            ]
+          },
           "NullableText": {
             "anyOf": [
               {
@@ -7951,322 +8267,6 @@
               "message",
               "entity_id"
             ]
-          },
-          "NameMatch": {
-            "type": "object",
-            "additionalProperties": false,
-            "description": "c17: how a name search matched this row. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name.",
-            "properties": {
-              "tier": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 5,
-                "description": "0 exact, 1 starts with, 2 contains, 3 every typed word found (spelling / Arabic / sounds like), 4 sounds like with a word missing, 5 other profile text."
-              },
-              "score": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 1,
-                "description": "Name similarity, 1 = the exact full name."
-              },
-              "reason": {
-                "type": "string",
-                "enum": [
-                  "exact",
-                  "alias",
-                  "spelling",
-                  "arabic",
-                  "sounds_like",
-                  "casting_id",
-                  "text"
-                ]
-              },
-              "duplicate_group": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/Id"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Set when other_profiles lists probable duplicates of this person."
-              },
-              "confidence": {
-                "type": "string",
-                "enum": [
-                  "matched",
-                  "check",
-                  "not_found"
-                ]
-              }
-            },
-            "required": [
-              "tier",
-              "score",
-              "reason",
-              "duplicate_group",
-              "confidence"
-            ]
-          },
-          "CandidateBatchResponse": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "request_id",
-              "data"
-            ],
-            "properties": {
-              "request_id": {
-                "type": "string"
-              },
-              "data": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/CandidateBatchResult"
-                }
-              }
-            }
-          },
-          "CandidateBatchResult": {
-            "type": "object",
-            "additionalProperties": false,
-            "description": "c17: the answer for one name. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name.",
-            "required": [
-              "ref",
-              "name",
-              "confidence",
-              "options",
-              "excluded",
-              "hints_ignored"
-            ],
-            "properties": {
-              "ref": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "name": {
-                "type": "string"
-              },
-              "confidence": {
-                "type": "string",
-                "enum": [
-                  "matched",
-                  "check",
-                  "not_found"
-                ],
-                "description": "The first option's confidence (not_found when there is none)."
-              },
-              "options": {
-                "type": "array",
-                "maxItems": 3,
-                "items": {
-                  "$ref": "#/$defs/CandidateBatchOption"
-                }
-              },
-              "excluded": {
-                "type": "array",
-                "maxItems": 3,
-                "items": {
-                  "$ref": "#/$defs/CandidateBatchOption"
-                }
-              },
-              "hints_ignored": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "gender",
-                    "age"
-                  ]
-                },
-                "description": "Hints that could not be read, so they ruled nobody out."
-              }
-            }
-          },
-          "CandidateBatchOption": {
-            "type": "object",
-            "additionalProperties": false,
-            "description": "c17: one person for a name (the representative of their duplicate profiles) with compact card fields.",
-            "required": [
-              "candidate_id",
-              "name",
-              "name_ar",
-              "gender",
-              "age_band",
-              "tape_count",
-              "thumbnail_asset_id",
-              "portrait_photo",
-              "portrait_frame_asset_id",
-              "match",
-              "other_profiles"
-            ],
-            "properties": {
-              "candidate_id": {
-                "$ref": "#/$defs/Id"
-              },
-              "name": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "name_ar": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "gender": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "age_band": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "tape_count": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "thumbnail_asset_id": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/Id"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The picture to show (chosen frame, else profile photo thumbnail)."
-              },
-              "portrait_photo": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "photo_id",
-                      "asset_id",
-                      "thumb_asset_id"
-                    ],
-                    "properties": {
-                      "photo_id": {
-                        "$ref": "#/$defs/Id"
-                      },
-                      "asset_id": {
-                        "$ref": "#/$defs/Id"
-                      },
-                      "thumb_asset_id": {
-                        "$ref": "#/$defs/Id"
-                      }
-                    }
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "portrait_frame_asset_id": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/Id"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "match": {
-                "$ref": "#/$defs/NameMatch"
-              },
-              "other_profiles": {
-                "type": "array",
-                "maxItems": 50,
-                "description": "c17, name searches: other profiles that are probably the same person (same name, gender and age band, or the same supplied casting ID), shown as this one row. Open a profile to merge them (resolve_duplicate).",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "id": {
-                      "$ref": "#/$defs/Id"
-                    },
-                    "name": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "name"
-                  ]
-                }
-              },
-              "excluded_by": {
-                "type": "array",
-                "minItems": 1,
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "gender",
-                    "age",
-                    "casting_id",
-                    "role"
-                  ]
-                },
-                "description": "Only on excluded people: which hints ruled them out."
-              },
-              "city": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "c19 (m 20261216190000): the city on the profile."
-              },
-              "reviewed": {
-                "type": "boolean",
-                "description": "c19 (m 20261216190000): facts confirmed by staff (not casting approval)."
-              }
-            }
           }
         }
       },
@@ -11228,73 +11228,9 @@
           }
         },
         "$defs": {
-          "NameAliasResult": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "candidate_id",
-              "outcome",
-              "alias",
-              "aliases"
-            ],
-            "properties": {
-              "candidate_id": {
-                "$ref": "#/$defs/Id"
-              },
-              "outcome": {
-                "type": "string",
-                "enum": [
-                  "added",
-                  "already_listed",
-                  "same_as_name"
-                ]
-              },
-              "alias": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/NameAlias"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The stored spelling when outcome is added."
-              },
-              "aliases": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/NameAlias"
-                },
-                "description": "Every spelling of this profile, oldest first."
-              }
-            }
-          },
-          "Warning": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              },
-              "entity_id": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/Id"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            "required": [
-              "code",
-              "message",
-              "entity_id"
-            ]
+          "DateTime": {
+            "type": "string",
+            "format": "date-time"
           },
           "Id": {
             "type": "string",
@@ -11336,9 +11272,46 @@
               }
             }
           },
-          "DateTime": {
-            "type": "string",
-            "format": "date-time"
+          "NameAliasResult": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "candidate_id",
+              "outcome",
+              "alias",
+              "aliases"
+            ],
+            "properties": {
+              "candidate_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "added",
+                  "already_listed",
+                  "same_as_name"
+                ]
+              },
+              "alias": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/NameAlias"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The stored spelling when outcome is added."
+              },
+              "aliases": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NameAlias"
+                },
+                "description": "Every spelling of this profile, oldest first."
+              }
+            }
           },
           "NullableText": {
             "anyOf": [
@@ -11348,6 +11321,33 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
             ]
           }
         }
@@ -20741,6 +20741,11 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$",
+                "description": "SHA-256 of the retained PDF."
+              },
               "version_id": {
                 "$ref": "#/$defs/Id"
               },
@@ -20757,11 +20762,6 @@
               "size_bytes": {
                 "type": "integer",
                 "minimum": 0
-              },
-              "sha256": {
-                "type": "string",
-                "pattern": "^[a-f0-9]{64}$",
-                "description": "SHA-256 of the retained PDF."
               }
             },
             "required": [
@@ -23230,6 +23230,41 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
+              "last_attempt_error": {
+                "description": "Cycle 13 (m60): the error of the previous attempt of a job that retried or failed (codes only); null when none was kept. Absent for earlier clients.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "code",
+                      "attempt",
+                      "at"
+                    ],
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+                      },
+                      "reason_code": {
+                        "type": "string",
+                        "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+                      },
+                      "attempt": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "id": {
                 "$ref": "#/$defs/Id"
               },
@@ -23410,41 +23445,6 @@
                   "workspace_candidate_id",
                   "candidate_outcome",
                   "membership_outcome"
-                ]
-              },
-              "last_attempt_error": {
-                "description": "Cycle 13 (m60): the error of the previous attempt of a job that retried or failed (codes only); null when none was kept. Absent for earlier clients.",
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "code",
-                      "attempt",
-                      "at"
-                    ],
-                    "properties": {
-                      "code": {
-                        "type": "string",
-                        "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
-                      },
-                      "reason_code": {
-                        "type": "string",
-                        "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
-                      },
-                      "attempt": {
-                        "type": "integer",
-                        "minimum": 0
-                      },
-                      "at": {
-                        "type": "string",
-                        "maxLength": 40
-                      }
-                    }
-                  },
-                  {
-                    "type": "null"
-                  }
                 ]
               }
             },
@@ -23704,6 +23704,41 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
+              "last_attempt_error": {
+                "description": "Cycle 13 (m60): the error of the previous attempt of a job that retried or failed (codes only); null when none was kept. Absent for earlier clients.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "code",
+                      "attempt",
+                      "at"
+                    ],
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+                      },
+                      "reason_code": {
+                        "type": "string",
+                        "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+                      },
+                      "attempt": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "id": {
                 "$ref": "#/$defs/Id"
               },
@@ -23884,41 +23919,6 @@
                   "workspace_candidate_id",
                   "candidate_outcome",
                   "membership_outcome"
-                ]
-              },
-              "last_attempt_error": {
-                "description": "Cycle 13 (m60): the error of the previous attempt of a job that retried or failed (codes only); null when none was kept. Absent for earlier clients.",
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "code",
-                      "attempt",
-                      "at"
-                    ],
-                    "properties": {
-                      "code": {
-                        "type": "string",
-                        "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
-                      },
-                      "reason_code": {
-                        "type": "string",
-                        "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
-                      },
-                      "attempt": {
-                        "type": "integer",
-                        "minimum": 0
-                      },
-                      "at": {
-                        "type": "string",
-                        "maxLength": 40
-                      }
-                    }
-                  },
-                  {
-                    "type": "null"
-                  }
                 ]
               }
             },
@@ -24373,6 +24373,41 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
+              "last_attempt_error": {
+                "description": "Cycle 13 (m60): the error of the previous attempt of a job that retried or failed (codes only); null when none was kept. Absent for earlier clients.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "code",
+                      "attempt",
+                      "at"
+                    ],
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+                      },
+                      "reason_code": {
+                        "type": "string",
+                        "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+                      },
+                      "attempt": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "id": {
                 "$ref": "#/$defs/Id"
               },
@@ -24553,41 +24588,6 @@
                   "workspace_candidate_id",
                   "candidate_outcome",
                   "membership_outcome"
-                ]
-              },
-              "last_attempt_error": {
-                "description": "Cycle 13 (m60): the error of the previous attempt of a job that retried or failed (codes only); null when none was kept. Absent for earlier clients.",
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "code",
-                      "attempt",
-                      "at"
-                    ],
-                    "properties": {
-                      "code": {
-                        "type": "string",
-                        "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
-                      },
-                      "reason_code": {
-                        "type": "string",
-                        "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
-                      },
-                      "attempt": {
-                        "type": "integer",
-                        "minimum": 0
-                      },
-                      "at": {
-                        "type": "string",
-                        "maxLength": 40
-                      }
-                    }
-                  },
-                  {
-                    "type": "null"
-                  }
                 ]
               }
             },
@@ -25488,6 +25488,11 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$",
+                "description": "SHA-256 of the retained PDF."
+              },
               "version_id": {
                 "$ref": "#/$defs/Id"
               },
@@ -25504,11 +25509,6 @@
               "size_bytes": {
                 "type": "integer",
                 "minimum": 0
-              },
-              "sha256": {
-                "type": "string",
-                "pattern": "^[a-f0-9]{64}$",
-                "description": "SHA-256 of the retained PDF."
               }
             },
             "required": [
@@ -28523,12 +28523,53 @@
               "client_id": {
                 "type": "string",
                 "format": "uuid"
+              },
+              "owner_email": {
+                "type": "string",
+                "maxLength": 254,
+                "description": "c25: the owner, an existing team account. Someone else needs an admin caller (who keeps only hidden admin access)."
+              },
+              "members": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                  "$ref": "#/$defs/ProjectMemberInvite"
+                },
+                "description": "c25: up to 20 people to add (a member repeating the owner is skipped)."
               }
             },
             "required": [
               "name",
               "presentation_type"
             ]
+          },
+          "ProjectMemberInvite": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "email": {
+                "type": "string",
+                "maxLength": 254
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "access_expires_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "A guest's access end (leave out for 30 days). Team access never ends."
+              }
+            },
+            "required": [
+              "email",
+              "role"
+            ],
+            "description": "One person to add while creating the project."
           }
         }
       },
@@ -28540,7 +28581,15 @@
             "type": "string"
           },
           "data": {
-            "$ref": "#/$defs/Project"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Project"
+              },
+              {
+                "$ref": "#/$defs/ProjectWithPeople"
+              }
+            ],
+            "description": "With owner_email or members: the project and its people."
           },
           "warnings": {
             "type": "array",
@@ -28655,6 +28704,151 @@
               "casting_workspace_id",
               "can_edit"
             ]
+          },
+          "ProjectPerson": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "email": {
+                "type": "string"
+              },
+              "delivery": {
+                "type": "string",
+                "enum": [
+                  "added",
+                  "link"
+                ],
+                "description": "added = a colleague with a Studio account got access at once (no link); link = a single-use invite link was made."
+              },
+              "invitation_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "invite_url": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For a link: the invite link, shown once. null when added."
+              },
+              "email_sent": {
+                "type": "boolean",
+                "description": "For a link: whether the invite email went out."
+              }
+            },
+            "required": [
+              "email",
+              "delivery",
+              "invitation_id",
+              "invite_url"
+            ],
+            "description": "One person of a project created with people."
+          },
+          "ProjectWithPeople": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              },
+              "client_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "client_name": {
+                "$ref": "#/$defs/NullableText"
+              },
+              "client_logo_asset_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "$ref": "#/$defs/RowVersion"
+              },
+              "client_row_version": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/RowVersion"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "casting_workspace_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "can_edit": {
+                "type": "boolean"
+              },
+              "presentation_type": {
+                "type": "string",
+                "enum": [
+                  "casting",
+                  "wardrobe",
+                  "art_direction",
+                  "storyboard",
+                  "vehicles_animals",
+                  "fitting",
+                  "pre_ppm",
+                  "ppm",
+                  "production_documents"
+                ]
+              },
+              "people": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                  "$ref": "#/$defs/ProjectPerson"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "client_id",
+              "client_name",
+              "client_logo_asset_id",
+              "row_version",
+              "client_row_version",
+              "casting_workspace_id",
+              "can_edit",
+              "people"
+            ],
+            "description": "The new project and its people (c25c: created with its owner and people in one step)."
           },
           "RowVersion": {
             "type": "integer",
@@ -41564,6 +41758,27 @@
           "project_id": {
             "$ref": "#/$defs/Id",
             "description": "m68: that one project's folder, archived or not (view, scope and group_id are ignored)."
+          },
+          "filter": {
+            "type": "string",
+            "enum": [
+              "all",
+              "mine",
+              "shared",
+              "hidden"
+            ],
+            "description": "c25: all (default, not hidden) | mine (I own) | shared (others' projects) | hidden (hidden for me)."
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "last_edited",
+              "created",
+              "name",
+              "client"
+            ],
+            "description": "c25: manual (default, my own order) | last_edited | created | name | client. Pinned first."
           }
         },
         "required": [],
@@ -41708,6 +41923,87 @@
               "next_cursor"
             ]
           },
+          "ProjectFolderAccess": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "role": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "viewer",
+                      "editor",
+                      "manager"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "source": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "is_owner": {
+                "type": "boolean"
+              },
+              "owner": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "principal_id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "principal_id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "can_manage": {
+                "type": "boolean",
+                "description": "Owner, manager or admin: invite, change roles, move in or out of a group."
+              },
+              "can_archive": {
+                "type": "boolean",
+                "description": "Owner or admin: archive or restore for everyone (others hide it for themselves)."
+              }
+            },
+            "required": [
+              "role",
+              "source",
+              "is_owner",
+              "owner",
+              "can_manage",
+              "can_archive"
+            ],
+            "description": "Your own access to this project."
+          },
           "ProjectFolderItem": {
             "type": "object",
             "additionalProperties": false,
@@ -41826,6 +42122,9 @@
                   "description": "A Studio project label. test marks a trial or rehearsal project."
                 },
                 "description": "Studio labels of the project (m68). Never changes the central project."
+              },
+              "access": {
+                "$ref": "#/$defs/ProjectFolderAccess"
               }
             },
             "required": [
@@ -41917,6 +42216,15 @@
                 "type": "integer",
                 "minimum": 0,
                 "description": "0 before the first save; send it with the next folder change."
+              },
+              "hidden": {
+                "type": "boolean",
+                "description": "c25: hidden for you only (listed with filter=hidden)."
+              },
+              "shared_row_version": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "c25: the shared row version (archive and group moves). Colour, pin, order and hidden are yours."
               }
             },
             "required": [
@@ -42069,6 +42377,10 @@
               "after_id": {
                 "$ref": "#/$defs/Id",
                 "description": "Like before_id, but after it. Send one of the two."
+              },
+              "hidden": {
+                "type": "boolean",
+                "description": "c25: hide for me (or show again); nobody else is affected."
               }
             },
             "required": [
@@ -42184,6 +42496,87 @@
                 "type": "null"
               }
             ]
+          },
+          "ProjectFolderAccess": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "role": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "viewer",
+                      "editor",
+                      "manager"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "source": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "is_owner": {
+                "type": "boolean"
+              },
+              "owner": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "principal_id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "principal_id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "can_manage": {
+                "type": "boolean",
+                "description": "Owner, manager or admin: invite, change roles, move in or out of a group."
+              },
+              "can_archive": {
+                "type": "boolean",
+                "description": "Owner or admin: archive or restore for everyone (others hide it for themselves)."
+              }
+            },
+            "required": [
+              "role",
+              "source",
+              "is_owner",
+              "owner",
+              "can_manage",
+              "can_archive"
+            ],
+            "description": "Your own access to this project."
           },
           "ProjectFolderItem": {
             "type": "object",
@@ -42303,6 +42696,9 @@
                   "description": "A Studio project label. test marks a trial or rehearsal project."
                 },
                 "description": "Studio labels of the project (m68). Never changes the central project."
+              },
+              "access": {
+                "$ref": "#/$defs/ProjectFolderAccess"
               }
             },
             "required": [
@@ -42394,6 +42790,15 @@
                 "type": "integer",
                 "minimum": 0,
                 "description": "0 before the first save; send it with the next folder change."
+              },
+              "hidden": {
+                "type": "boolean",
+                "description": "c25: hidden for you only (listed with filter=hidden)."
+              },
+              "shared_row_version": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "c25: the shared row version (archive and group moves). Colour, pin, order and hidden are yours."
               }
             },
             "required": [
@@ -42615,6 +43020,10 @@
                   ]
                 },
                 "description": "Up to six project names in folder order (the group folder papers)."
+              },
+              "can_manage": {
+                "type": "boolean",
+                "description": "c25: you may rename, archive and move projects in or out of this group."
               }
             },
             "required": [
@@ -42843,6 +43252,10 @@
                   ]
                 },
                 "description": "Up to six project names in folder order (the group folder papers)."
+              },
+              "can_manage": {
+                "type": "boolean",
+                "description": "c25: you may rename, archive and move projects in or out of this group."
               }
             },
             "required": [
@@ -43099,6 +43512,10 @@
                   ]
                 },
                 "description": "Up to six project names in folder order (the group folder papers)."
+              },
+              "can_manage": {
+                "type": "boolean",
+                "description": "c25: you may rename, archive and move projects in or out of this group."
               }
             },
             "required": [
@@ -44575,7 +44992,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Access end (future, within five years) or null for never."
+                "description": "A guest's access end (future, within five years); leave out for 30 days. Team access never ends (sent values are ignored)."
               },
               "message": {
                 "anyOf": [
@@ -44592,8 +45009,7 @@
             },
             "required": [
               "email",
-              "role",
-              "access_expires_at"
+              "role"
             ],
             "description": "Invite one email address. A pending invitation for the same address is replaced."
           }
@@ -44607,7 +45023,7 @@
             "type": "string"
           },
           "data": {
-            "$ref": "#/$defs/InvitationLink"
+            "$ref": "#/$defs/InviteResult"
           },
           "warnings": {
             "type": "array",
@@ -44627,7 +45043,7 @@
             "maxLength": 200,
             "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
           },
-          "InvitationLink": {
+          "InviteResult": {
             "type": "object",
             "additionalProperties": false,
             "properties": {
@@ -44635,16 +45051,47 @@
                 "$ref": "#/$defs/ProjectInvitation"
               },
               "invite_url": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For a link: the invite link, shown once. null when added at once."
+              },
+              "delivery": {
                 "type": "string",
-                "format": "uri",
-                "description": "The invite link, shown once. Copy it to the invitee; the app sends no email."
+                "enum": [
+                  "added",
+                  "link"
+                ],
+                "description": "added = a colleague with a Studio account got access at once (no link); link = a single-use invite link was made."
+              },
+              "member": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ProjectMember"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When added: the new member."
+              },
+              "email_sent": {
+                "type": "boolean",
+                "description": "For a link: whether the invite email went out."
               }
             },
             "required": [
               "invitation",
-              "invite_url"
+              "invite_url",
+              "delivery"
             ],
-            "description": "The invitation and its copy-once link."
+            "description": "A colleague with an account is added at once; anyone else gets a single-use link, emailed to them."
           },
           "MemberPerson": {
             "type": "object",
@@ -44769,6 +45216,162 @@
               "row_version"
             ],
             "description": "A single-use project invitation. Only the digest of its link token is stored."
+          },
+          "ProjectMember": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "principal_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Visible to managers and to the member themselves."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "internal",
+                  "external"
+                ],
+                "description": "internal = Team (organisation domain); external = Guest."
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Access end; null = never."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "expired"
+                ]
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "domain",
+                  "invitation",
+                  "legacy",
+                  "creator",
+                  "folder"
+                ],
+                "description": "folder = access that flows down from a folder; change it on the folder (m69g)."
+              },
+              "invited_by": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/MemberPerson"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "last_active_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "is_self": {
+                "type": "boolean"
+              },
+              "can_change_role": {
+                "type": "boolean"
+              },
+              "can_change_expiry": {
+                "type": "boolean"
+              },
+              "can_revoke": {
+                "type": "boolean"
+              },
+              "via_folder": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The folder a folder-sourced membership comes from."
+              },
+              "is_owner": {
+                "type": "boolean",
+                "description": "c25: the project owner."
+              },
+              "can_transfer": {
+                "type": "boolean",
+                "description": "c25: you may make this member the owner (transfer_project_ownership)."
+              }
+            },
+            "required": [
+              "principal_id",
+              "name",
+              "email",
+              "kind",
+              "role",
+              "expires_at",
+              "status",
+              "source",
+              "invited_by",
+              "last_active_at",
+              "row_version",
+              "is_self",
+              "can_change_role",
+              "can_change_expiry",
+              "can_revoke"
+            ],
+            "description": "A project member with what the caller may change."
           },
           "Warning": {
             "type": "object",
@@ -45115,6 +45718,14 @@
                   }
                 ],
                 "description": "The folder a folder-sourced membership comes from."
+              },
+              "is_owner": {
+                "type": "boolean",
+                "description": "c25: the project owner."
+              },
+              "can_transfer": {
+                "type": "boolean",
+                "description": "c25: you may make this member the owner (transfer_project_ownership)."
               }
             },
             "required": [
@@ -45157,6 +45768,17 @@
                 "items": {
                   "$ref": "#/$defs/ProjectInvitation"
                 }
+              },
+              "owner": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ProjectOwner"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "c25: the owner (null when the project has none)."
               }
             },
             "required": [
@@ -45166,6 +45788,35 @@
               "invitations"
             ],
             "description": "Members and pending invitations (all for managers; the caller's own otherwise)."
+          },
+          "ProjectOwner": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "principal_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "principal_id",
+              "name",
+              "row_version"
+            ],
+            "description": "Who owns the project. Send row_version with transfer_project_ownership."
           },
           "Warning": {
             "type": "object",
@@ -45562,6 +46213,14 @@
                   }
                 ],
                 "description": "The folder a folder-sourced membership comes from."
+              },
+              "is_owner": {
+                "type": "boolean",
+                "description": "c25: the project owner."
+              },
+              "can_transfer": {
+                "type": "boolean",
+                "description": "c25: you may make this member the owner (transfer_project_ownership)."
               }
             },
             "required": [
@@ -45604,6 +46263,17 @@
                 "items": {
                   "$ref": "#/$defs/ProjectInvitation"
                 }
+              },
+              "owner": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ProjectOwner"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "c25: the owner (null when the project has none)."
               }
             },
             "required": [
@@ -45613,6 +46283,35 @@
               "invitations"
             ],
             "description": "Members and pending invitations (all for managers; the caller's own otherwise)."
+          },
+          "ProjectOwner": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "principal_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "principal_id",
+              "name",
+              "row_version"
+            ],
+            "description": "Who owns the project. Send row_version with transfer_project_ownership."
           },
           "Warning": {
             "type": "object",
@@ -45988,6 +46687,14 @@
                   }
                 ],
                 "description": "The folder a folder-sourced membership comes from."
+              },
+              "is_owner": {
+                "type": "boolean",
+                "description": "c25: the project owner."
+              },
+              "can_transfer": {
+                "type": "boolean",
+                "description": "c25: you may make this member the owner (transfer_project_ownership)."
               }
             },
             "required": [
@@ -46030,6 +46737,17 @@
                 "items": {
                   "$ref": "#/$defs/ProjectInvitation"
                 }
+              },
+              "owner": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ProjectOwner"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "c25: the owner (null when the project has none)."
               }
             },
             "required": [
@@ -46039,6 +46757,35 @@
               "invitations"
             ],
             "description": "Members and pending invitations (all for managers; the caller's own otherwise)."
+          },
+          "ProjectOwner": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "principal_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "principal_id",
+              "name",
+              "row_version"
+            ],
+            "description": "Who owns the project. Send row_version with transfer_project_ownership."
           },
           "Warning": {
             "type": "object",
@@ -46578,7 +47325,11 @@
               "invite_url": {
                 "type": "string",
                 "format": "uri",
-                "description": "The invite link, shown once. Copy it to the invitee; the app sends no email."
+                "description": "The invite link, shown once."
+              },
+              "email_sent": {
+                "type": "boolean",
+                "description": "c25: whether the invite email went out."
               }
             },
             "required": [
@@ -49402,12 +50153,6 @@
           "workspace_id"
         ],
         "$defs": {
-          "Id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
-          },
           "CandidateBatchName": {
             "description": "c17: one name of a list search: the name alone, or the name with hints that only rule people out.",
             "anyOf": [
@@ -49471,6 +50216,12 @@
                 }
               }
             ]
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
           }
         }
       },
@@ -49496,167 +50247,6 @@
           "data"
         ],
         "$defs": {
-          "FindPeopleResult": {
-            "type": "object",
-            "additionalProperties": true,
-            "properties": {
-              "summary": {
-                "type": "string",
-                "description": "One or two sentences for the person you are helping."
-              },
-              "next_actions": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/NextAction"
-                }
-              },
-              "people": {
-                "type": "array",
-                "items": {
-                  "type": "object"
-                },
-                "description": "The people found. c19: with detail \"brief\", FindPeopleBriefPerson rows."
-              },
-              "names": {
-                "type": "array",
-                "items": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/$defs/CandidateBatchResult"
-                    },
-                    {
-                      "$ref": "#/$defs/FindPeopleBriefName"
-                    }
-                  ]
-                },
-                "description": "c17, with names: one block per name, in the order given (people is then empty). c19: with detail \"brief\", FindPeopleBriefName blocks."
-              }
-            },
-            "required": [
-              "summary",
-              "next_actions",
-              "people"
-            ]
-          },
-          "Id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
-          },
-          "NextAction": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "tool",
-              "arguments",
-              "why"
-            ],
-            "properties": {
-              "tool": {
-                "type": "string"
-              },
-              "arguments": {
-                "type": "object"
-              },
-              "why": {
-                "type": "string"
-              }
-            },
-            "description": "A suggested next call. Arguments are ready to send; add text or keys the why mentions."
-          },
-          "Warning": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              },
-              "entity_id": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/Id"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            "required": [
-              "code",
-              "message",
-              "entity_id"
-            ]
-          },
-          "CandidateBatchResult": {
-            "type": "object",
-            "additionalProperties": false,
-            "description": "c17: the answer for one name. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name.",
-            "required": [
-              "ref",
-              "name",
-              "confidence",
-              "options",
-              "excluded",
-              "hints_ignored"
-            ],
-            "properties": {
-              "ref": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "name": {
-                "type": "string"
-              },
-              "confidence": {
-                "type": "string",
-                "enum": [
-                  "matched",
-                  "check",
-                  "not_found"
-                ],
-                "description": "The first option's confidence (not_found when there is none)."
-              },
-              "options": {
-                "type": "array",
-                "maxItems": 3,
-                "items": {
-                  "$ref": "#/$defs/CandidateBatchOption"
-                }
-              },
-              "excluded": {
-                "type": "array",
-                "maxItems": 3,
-                "items": {
-                  "$ref": "#/$defs/CandidateBatchOption"
-                }
-              },
-              "hints_ignored": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "gender",
-                    "age"
-                  ]
-                },
-                "description": "Hints that could not be read, so they ruled nobody out."
-              }
-            }
-          },
           "CandidateBatchOption": {
             "type": "object",
             "additionalProperties": false,
@@ -49832,45 +50422,34 @@
               }
             }
           },
-          "NameMatch": {
+          "CandidateBatchResult": {
             "type": "object",
             "additionalProperties": false,
-            "description": "c17: how a name search matched this row. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name.",
+            "description": "c17: the answer for one name. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name.",
+            "required": [
+              "ref",
+              "name",
+              "confidence",
+              "options",
+              "excluded",
+              "hints_ignored"
+            ],
             "properties": {
-              "tier": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 5,
-                "description": "0 exact, 1 starts with, 2 contains, 3 every typed word found (spelling / Arabic / sounds like), 4 sounds like with a word missing, 5 other profile text."
-              },
-              "score": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 1,
-                "description": "Name similarity, 1 = the exact full name."
-              },
-              "reason": {
-                "type": "string",
-                "enum": [
-                  "exact",
-                  "alias",
-                  "spelling",
-                  "arabic",
-                  "sounds_like",
-                  "casting_id",
-                  "text"
-                ]
-              },
-              "duplicate_group": {
+              "ref": {
                 "anyOf": [
                   {
-                    "$ref": "#/$defs/Id"
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
                   },
                   {
                     "type": "null"
                   }
-                ],
-                "description": "Set when other_profiles lists probable duplicates of this person."
+                ]
+              },
+              "name": {
+                "type": "string"
               },
               "confidence": {
                 "type": "string",
@@ -49878,16 +50457,35 @@
                   "matched",
                   "check",
                   "not_found"
-                ]
+                ],
+                "description": "The first option's confidence (not_found when there is none)."
+              },
+              "options": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                  "$ref": "#/$defs/CandidateBatchOption"
+                }
+              },
+              "excluded": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                  "$ref": "#/$defs/CandidateBatchOption"
+                }
+              },
+              "hints_ignored": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "gender",
+                    "age"
+                  ]
+                },
+                "description": "Hints that could not be read, so they ruled nobody out."
               }
-            },
-            "required": [
-              "tier",
-              "score",
-              "reason",
-              "duplicate_group",
-              "confidence"
-            ]
+            }
           },
           "FindPeopleBriefName": {
             "type": "object",
@@ -50059,6 +50657,159 @@
                 "description": "Only on excluded people: which hints ruled them out."
               }
             }
+          },
+          "FindPeopleResult": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "summary": {
+                "type": "string",
+                "description": "One or two sentences for the person you are helping."
+              },
+              "next_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NextAction"
+                }
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                },
+                "description": "The people found. c19: with detail \"brief\", FindPeopleBriefPerson rows."
+              },
+              "names": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/CandidateBatchResult"
+                    },
+                    {
+                      "$ref": "#/$defs/FindPeopleBriefName"
+                    }
+                  ]
+                },
+                "description": "c17, with names: one block per name, in the order given (people is then empty). c19: with detail \"brief\", FindPeopleBriefName blocks."
+              }
+            },
+            "required": [
+              "summary",
+              "next_actions",
+              "people"
+            ]
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "NameMatch": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "c17: how a name search matched this row. match.confidence: matched = safe to cast without a person checking (every typed word matched strongly, in order from the first name, and nobody else is close); check = show the options to a person (or decide with contact_sheet) before casting; not_found = leave the slot empty, do not pick the nearest name.",
+            "properties": {
+              "tier": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5,
+                "description": "0 exact, 1 starts with, 2 contains, 3 every typed word found (spelling / Arabic / sounds like), 4 sounds like with a word missing, 5 other profile text."
+              },
+              "score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Name similarity, 1 = the exact full name."
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "exact",
+                  "alias",
+                  "spelling",
+                  "arabic",
+                  "sounds_like",
+                  "casting_id",
+                  "text"
+                ]
+              },
+              "duplicate_group": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Set when other_profiles lists probable duplicates of this person."
+              },
+              "confidence": {
+                "type": "string",
+                "enum": [
+                  "matched",
+                  "check",
+                  "not_found"
+                ]
+              }
+            },
+            "required": [
+              "tier",
+              "score",
+              "reason",
+              "duplicate_group",
+              "confidence"
+            ]
+          },
+          "NextAction": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "arguments",
+              "why"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "object"
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "description": "A suggested next call. Arguments are ready to send; add text or keys the why mentions."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
           }
         }
       },
@@ -51019,6 +51770,47 @@
                 "minLength": 1,
                 "maxLength": 60000,
                 "description": "The breakdown or brief as text (read it from the attached file first)."
+              },
+              "owner_email": {
+                "type": "string",
+                "maxLength": 254,
+                "description": "c25, new project only: the owner, an existing team account (an admin can create a project for someone else)."
+              },
+              "members": {
+                "type": "array",
+                "maxItems": 20,
+                "description": "c25, new project only: up to 20 people to add. Colleagues with an account are added at once; anyone else gets an invite link by email. A guest ends after access_days (default 30).",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "email": {
+                      "type": "string",
+                      "maxLength": 254
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "viewer",
+                        "editor",
+                        "manager"
+                      ]
+                    },
+                    "access_days": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1825
+                    },
+                    "access_expires_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "email",
+                    "role"
+                  ]
+                }
               }
             }
           }
@@ -52757,10 +53549,12 @@
               "access_days": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 1825
+                "maximum": 1825,
+                "description": "A guest's access in days (default 30). Team access never ends."
               },
               "access_never_expires": {
-                "type": "boolean"
+                "type": "boolean",
+                "description": "Team-only: guests always have an end. Not with access_days."
               },
               "message": {
                 "type": "string",
@@ -53345,62 +54139,6 @@
               "image"
             ],
             "properties": {
-              "summary": {
-                "type": "string"
-              },
-              "next_actions": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/NextAction"
-                }
-              },
-              "version": {
-                "type": "object"
-              },
-              "up_to_date": {
-                "anyOf": [
-                  {
-                    "type": "boolean"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "slides": {
-                "type": "array",
-                "items": {
-                  "type": "object"
-                }
-              },
-              "missing_pictures": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "current_issues": {
-                "type": "array",
-                "items": {
-                  "type": "object"
-                }
-              },
-              "legend": {
-                "type": "array",
-                "items": {
-                  "type": "object"
-                }
-              },
-              "image": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/JourneyImage"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
               "attempts": {
                 "type": "array",
                 "description": "Cycle 14 (m65): recent export attempts of this lane, newest first. status ready, pending (still rendering when the call ended), blocked, failed, running or abandoned (the call was cut off); summary says it in words.",
@@ -53484,6 +54222,62 @@
                     }
                   }
                 }
+              },
+              "summary": {
+                "type": "string"
+              },
+              "next_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NextAction"
+                }
+              },
+              "version": {
+                "type": "object"
+              },
+              "up_to_date": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "slides": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "missing_pictures": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "current_issues": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "legend": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "image": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/JourneyImage"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             }
           },
@@ -55505,6 +56299,87 @@
               }
             ]
           },
+          "ProjectFolderAccess": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "role": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "viewer",
+                      "editor",
+                      "manager"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "source": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "is_owner": {
+                "type": "boolean"
+              },
+              "owner": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "principal_id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "principal_id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "can_manage": {
+                "type": "boolean",
+                "description": "Owner, manager or admin: invite, change roles, move in or out of a group."
+              },
+              "can_archive": {
+                "type": "boolean",
+                "description": "Owner or admin: archive or restore for everyone (others hide it for themselves)."
+              }
+            },
+            "required": [
+              "role",
+              "source",
+              "is_owner",
+              "owner",
+              "can_manage",
+              "can_archive"
+            ],
+            "description": "Your own access to this project."
+          },
           "ProjectFolderItem": {
             "type": "object",
             "additionalProperties": false,
@@ -55623,6 +56498,9 @@
                   "description": "A Studio project label. test marks a trial or rehearsal project."
                 },
                 "description": "Studio labels of the project (m68). Never changes the central project."
+              },
+              "access": {
+                "$ref": "#/$defs/ProjectFolderAccess"
               }
             },
             "required": [
@@ -55714,6 +56592,15 @@
                 "type": "integer",
                 "minimum": 0,
                 "description": "0 before the first save; send it with the next folder change."
+              },
+              "hidden": {
+                "type": "boolean",
+                "description": "c25: hidden for you only (listed with filter=hidden)."
+              },
+              "shared_row_version": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "c25: the shared row version (archive and group moves). Colour, pin, order and hidden are yours."
               }
             },
             "required": [
@@ -56163,7 +57050,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Access end (future, within five years) or null for never."
+                "description": "A guest's access end (future, within five years); leave out for 30 days. Team access never ends (sent values are ignored)."
               },
               "message": {
                 "anyOf": [
@@ -56180,8 +57067,7 @@
             },
             "required": [
               "email",
-              "role",
-              "access_expires_at"
+              "role"
             ],
             "description": "Invite one email address. A pending invitation for the same address is replaced."
           }
@@ -56195,7 +57081,7 @@
             "type": "string"
           },
           "data": {
-            "$ref": "#/$defs/ScopeInvitationLink"
+            "$ref": "#/$defs/ScopeInviteResult"
           },
           "warnings": {
             "type": "array",
@@ -56339,7 +57225,7 @@
             ],
             "description": "A single-use folder or presentation invitation. Only the digest of its link token is stored."
           },
-          "ScopeInvitationLink": {
+          "ScopeInviteResult": {
             "type": "object",
             "additionalProperties": false,
             "properties": {
@@ -56347,16 +57233,36 @@
                 "$ref": "#/$defs/ScopeInvitation"
               },
               "invite_url": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For a link: the invite link, shown once. null when added at once."
+              },
+              "delivery": {
                 "type": "string",
-                "format": "uri",
-                "description": "The invite link, shown once. Copy it to the invitee; the app sends no email."
+                "enum": [
+                  "added",
+                  "link"
+                ],
+                "description": "added = a colleague with a Studio account got access at once (no link); link = a single-use invite link was made."
+              },
+              "email_sent": {
+                "type": "boolean",
+                "description": "For a link: whether the invite email went out."
               }
             },
             "required": [
               "invitation",
-              "invite_url"
+              "invite_url",
+              "delivery"
             ],
-            "description": "The invitation and its copy-once link."
+            "description": "A colleague with an account is added at once; anyone else gets a single-use link, emailed to them."
           },
           "ScopeRef": {
             "type": "object",
@@ -56850,7 +57756,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Access end (future, within five years) or null for never."
+                "description": "A guest's access end (future, within five years); leave out for 30 days. Team access never ends (sent values are ignored)."
               },
               "message": {
                 "anyOf": [
@@ -56867,8 +57773,7 @@
             },
             "required": [
               "email",
-              "role",
-              "access_expires_at"
+              "role"
             ],
             "description": "Invite one email address. A pending invitation for the same address is replaced."
           }
@@ -56882,7 +57787,7 @@
             "type": "string"
           },
           "data": {
-            "$ref": "#/$defs/ScopeInvitationLink"
+            "$ref": "#/$defs/ScopeInviteResult"
           },
           "warnings": {
             "type": "array",
@@ -57026,7 +57931,7 @@
             ],
             "description": "A single-use folder or presentation invitation. Only the digest of its link token is stored."
           },
-          "ScopeInvitationLink": {
+          "ScopeInviteResult": {
             "type": "object",
             "additionalProperties": false,
             "properties": {
@@ -57034,16 +57939,36 @@
                 "$ref": "#/$defs/ScopeInvitation"
               },
               "invite_url": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For a link: the invite link, shown once. null when added at once."
+              },
+              "delivery": {
                 "type": "string",
-                "format": "uri",
-                "description": "The invite link, shown once. Copy it to the invitee; the app sends no email."
+                "enum": [
+                  "added",
+                  "link"
+                ],
+                "description": "added = a colleague with a Studio account got access at once (no link); link = a single-use invite link was made."
+              },
+              "email_sent": {
+                "type": "boolean",
+                "description": "For a link: whether the invite email went out."
               }
             },
             "required": [
               "invitation",
-              "invite_url"
+              "invite_url",
+              "delivery"
             ],
-            "description": "The invitation and its copy-once link."
+            "description": "A colleague with an account is added at once; anyone else gets a single-use link, emailed to them."
           },
           "ScopeRef": {
             "type": "object",
@@ -61254,6 +62179,2244 @@
               }
             },
             "description": "A suggested next call. Arguments are ready to send; add text or keys the why mentions."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_my_access",
+      "title": "My access",
+      "description": "Read your own access. Whether you are Team or a Guest, and whether you are one of the admins who see and manage every project.",
+      "operationId": "get_my_access",
+      "http": {
+        "method": "GET",
+        "path": "/me/access"
+      },
+      "capability": "signed-in",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "$defs": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/MyAccess"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "MyAccess": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "principal_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "internal",
+                  "external"
+                ],
+                "description": "internal = Team (organisation domain); external = Guest."
+              },
+              "is_admin": {
+                "type": "boolean",
+                "description": "One of the admins who see and manage every project."
+              }
+            },
+            "required": [
+              "principal_id",
+              "kind",
+              "is_admin"
+            ],
+            "description": "Who you are in Studio: Team or Guest, and whether you are an admin."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "transfer_project_ownership",
+      "title": "Transfer ownership",
+      "description": "Make another team member the project owner. The owner or an admin hands the project to an active team member (a Guest cannot own a project). The old owner stays a manager. Send owner.row_version from list_project_members. Returns the members list.",
+      "operationId": "transfer_project_ownership",
+      "http": {
+        "method": "POST",
+        "path": "/projects/{project_id}/owner"
+      },
+      "capability": "projects.read AND workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          },
+          "body": {
+            "$ref": "#/$defs/OwnershipTransferInput"
+          }
+        },
+        "required": [
+          "project_id",
+          "idempotency_key",
+          "body"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "OwnershipTransferInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "principal_id": {
+                "$ref": "#/$defs/Id",
+                "description": "The new owner: an active team member (a Guest cannot own a project)."
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "owner.row_version from list_project_members (0 when the project has no owner)."
+              }
+            },
+            "required": [
+              "principal_id",
+              "row_version"
+            ],
+            "description": "Hand the project to another team member. The owner or an admin. The old owner stays a manager."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/ProjectMembers"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "MemberPerson": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "description": "A person by id and display name."
+          },
+          "ProjectInvitation": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "project_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "email": {
+                "type": "string",
+                "maxLength": 254
+              },
+              "label": {
+                "type": "string",
+                "enum": [
+                  "team",
+                  "guest"
+                ],
+                "description": "team = an address at the organisation domain; guest = anyone else."
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "access_expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When the invitee's access will end; null = never."
+              },
+              "invite_expires_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When this link stops working (14 days after creation or the last resend)."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "accepted",
+                  "revoked",
+                  "expired"
+                ]
+              },
+              "message": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "invited_by": {
+                "$ref": "#/$defs/MemberPerson"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "accepted_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "id",
+              "project_id",
+              "email",
+              "label",
+              "role",
+              "access_expires_at",
+              "invite_expires_at",
+              "status",
+              "message",
+              "invited_by",
+              "created_at",
+              "accepted_at",
+              "row_version"
+            ],
+            "description": "A single-use project invitation. Only the digest of its link token is stored."
+          },
+          "ProjectMember": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "principal_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "type": "string"
+              },
+              "email": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Visible to managers and to the member themselves."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "internal",
+                  "external"
+                ],
+                "description": "internal = Team (organisation domain); external = Guest."
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Access end; null = never."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "expired"
+                ]
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "domain",
+                  "invitation",
+                  "legacy",
+                  "creator",
+                  "folder"
+                ],
+                "description": "folder = access that flows down from a folder; change it on the folder (m69g)."
+              },
+              "invited_by": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/MemberPerson"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "last_active_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "is_self": {
+                "type": "boolean"
+              },
+              "can_change_role": {
+                "type": "boolean"
+              },
+              "can_change_expiry": {
+                "type": "boolean"
+              },
+              "can_revoke": {
+                "type": "boolean"
+              },
+              "via_folder": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The folder a folder-sourced membership comes from."
+              },
+              "is_owner": {
+                "type": "boolean",
+                "description": "c25: the project owner."
+              },
+              "can_transfer": {
+                "type": "boolean",
+                "description": "c25: you may make this member the owner (transfer_project_ownership)."
+              }
+            },
+            "required": [
+              "principal_id",
+              "name",
+              "email",
+              "kind",
+              "role",
+              "expires_at",
+              "status",
+              "source",
+              "invited_by",
+              "last_active_at",
+              "row_version",
+              "is_self",
+              "can_change_role",
+              "can_change_expiry",
+              "can_revoke"
+            ],
+            "description": "A project member with what the caller may change."
+          },
+          "ProjectMembers": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "project_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "can_manage": {
+                "type": "boolean"
+              },
+              "members": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ProjectMember"
+                }
+              },
+              "invitations": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ProjectInvitation"
+                }
+              },
+              "owner": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ProjectOwner"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "c25: the owner (null when the project has none)."
+              }
+            },
+            "required": [
+              "project_id",
+              "can_manage",
+              "members",
+              "invitations"
+            ],
+            "description": "Members and pending invitations (all for managers; the caller's own otherwise)."
+          },
+          "ProjectOwner": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "principal_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "row_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "principal_id",
+              "name",
+              "row_version"
+            ],
+            "description": "Who owns the project. Send row_version with transfer_project_ownership."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "note_project_open",
+      "title": "Note project opened",
+      "description": "Record that a guest opened a project. Shown to admins on the People page. Recorded for guests only, at most once per 10 minutes; a no-op for team.",
+      "operationId": "note_project_open",
+      "http": {
+        "method": "POST",
+        "path": "/projects/{project_id}/opened"
+      },
+      "capability": "signed-in",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "$ref": "#/$defs/Id"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/ProjectOpenResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "ProjectOpenResult": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "recorded": {
+                "type": "boolean",
+                "description": "false for team members and for a repeat within 10 minutes."
+              }
+            },
+            "required": [
+              "recorded"
+            ],
+            "description": "Whether a guest opening the project was recorded for the admin People page."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_my_notifications",
+      "title": "My notifications",
+      "description": "List your notifications. Your bell, newest first: access given or removed, ownership handed to you, guest access ending within 3 days. unread_count counts every unread notice.",
+      "operationId": "list_my_notifications",
+      "http": {
+        "method": "GET",
+        "path": "/notifications"
+      },
+      "capability": "signed-in",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,5}$",
+            "description": "next_cursor of the previous page."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size (default 20 for notifications, 50 for people)."
+          },
+          "unread_only": {
+            "type": "boolean",
+            "description": "Only unread notices."
+          }
+        },
+        "required": [],
+        "$defs": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "unread_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "$ref": "#/$defs/Page"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/UserNotification"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data",
+          "page",
+          "unread_count"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "NotificationDetail": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "scope": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "project",
+                          "folder",
+                          "presentation"
+                        ]
+                      },
+                      "id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "scope_type": {
+                "type": "string",
+                "enum": [
+                  "project",
+                  "folder",
+                  "presentation"
+                ]
+              },
+              "scope_name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [],
+            "description": "What the notice is about: the role given, when access ends, and the folder or presentation for scope notices."
+          },
+          "Page": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "next_cursor": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "next_cursor"
+            ]
+          },
+          "UserNotification": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "access_added",
+                  "access_removed",
+                  "ownership_transferred",
+                  "access_ending"
+                ]
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "read_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "project": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "actor": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "detail": {
+                "$ref": "#/$defs/NotificationDetail"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "created_at",
+              "read_at",
+              "project",
+              "actor",
+              "detail"
+            ],
+            "description": "One notice in your bell: access given or removed, ownership handed to you, or guest access ending within 3 days."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "mark_notifications_read",
+      "title": "Mark notifications read",
+      "description": "Mark notifications read. Send ids (1 to 200) or all: true. Returns your unread count.",
+      "operationId": "mark_notifications_read",
+      "http": {
+        "method": "POST",
+        "path": "/notifications/read"
+      },
+      "capability": "signed-in",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "$ref": "#/$defs/MarkNotificationsReadInput"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "MarkNotificationsReadInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "ids": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 200,
+                "items": {
+                  "$ref": "#/$defs/Id"
+                }
+              },
+              "all": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              }
+            },
+            "required": [],
+            "description": "Send ids (1 to 200), or all: true. Not both."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/UnreadCount"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "UnreadCount": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "unread_count": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "unread_count"
+            ],
+            "description": "Your unread notices after the change."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "admin_list_people",
+      "title": "People (admin)",
+      "description": "List everyone with a Studio account (admins only). Team and guests with how many projects each can open and owns, when they were last active and when a guest's access ends.",
+      "operationId": "admin_list_people",
+      "http": {
+        "method": "GET",
+        "path": "/admin/people"
+      },
+      "capability": "projects.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "q": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Matches name or email."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "all",
+              "team",
+              "guest"
+            ],
+            "description": "all (default), team or guest."
+          },
+          "cursor": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,5}$",
+            "description": "next_cursor of the previous page."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size (default 20 for notifications, 50 for people)."
+          }
+        },
+        "required": [],
+        "$defs": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "page": {
+            "$ref": "#/$defs/Page"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/AdminPerson"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data",
+          "page"
+        ],
+        "$defs": {
+          "AdminPerson": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "principal_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "email": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "internal",
+                  "external"
+                ],
+                "description": "internal = Team (organisation domain); external = Guest."
+              },
+              "is_admin": {
+                "type": "boolean"
+              },
+              "last_active_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "project_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "owned_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "guest_ends_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "A guest's earliest access end; null for team."
+              }
+            },
+            "required": [
+              "principal_id",
+              "name",
+              "email",
+              "kind",
+              "is_admin",
+              "last_active_at",
+              "project_count",
+              "owned_count",
+              "guest_ends_at"
+            ],
+            "description": "One person on the admin People page."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "Page": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "next_cursor": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "next_cursor"
+            ]
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "admin_get_person",
+      "title": "Person (admin)",
+      "description": "Read one person (admins only). Everything the person can open (projects, folders, presentations: role, how, until when, who invited them) and recent activity.",
+      "operationId": "admin_get_person",
+      "http": {
+        "method": "GET",
+        "path": "/admin/people/{principal_id}"
+      },
+      "capability": "projects.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "principal_id": {
+            "$ref": "#/$defs/Id"
+          }
+        },
+        "required": [
+          "principal_id"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/AdminPersonDetail"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "AdminPerson": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "principal_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "email": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "internal",
+                  "external"
+                ],
+                "description": "internal = Team (organisation domain); external = Guest."
+              },
+              "is_admin": {
+                "type": "boolean"
+              },
+              "last_active_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "project_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "owned_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "guest_ends_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "A guest's earliest access end; null for team."
+              }
+            },
+            "required": [
+              "principal_id",
+              "name",
+              "email",
+              "kind",
+              "is_admin",
+              "last_active_at",
+              "project_count",
+              "owned_count",
+              "guest_ends_at"
+            ],
+            "description": "One person on the admin People page."
+          },
+          "AdminPersonDetail": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "person": {
+                "$ref": "#/$defs/AdminPerson"
+              },
+              "access": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/PersonAccessRow"
+                }
+              },
+              "activity": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/PersonActivity"
+                }
+              }
+            },
+            "required": [
+              "person",
+              "access",
+              "activity"
+            ],
+            "description": "A person, everything they can open, and their last 50 activity rows."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "PersonAccessRow": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "project",
+                  "folder",
+                  "presentation"
+                ]
+              },
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "source": {
+                "type": "string",
+                "description": "How it is held: creator, invitation, folder, domain, legacy, owner ..."
+              },
+              "expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "invited_by": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "is_owner": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "name",
+              "role",
+              "source",
+              "expires_at",
+              "invited_by",
+              "is_owner"
+            ],
+            "description": "One project, folder or presentation a person can open."
+          },
+          "PersonActivity": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "project": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "presentation": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "at",
+              "project",
+              "presentation"
+            ],
+            "description": "Recent activity. For now only guests opening projects (kind project_open); presentation is null."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "admin_remove_person",
+      "title": "Remove person (admin)",
+      "description": "End all of a person's access (admins only). Ends every project membership, folder and presentation access and pending invitation of the person. Their account stays. If they own projects, name transfer_to (an active team member) or the call is refused with TRANSFER_TARGET_REQUIRED. Admins cannot be removed here.",
+      "operationId": "admin_remove_person",
+      "http": {
+        "method": "POST",
+        "path": "/admin/people/{principal_id}/remove"
+      },
+      "capability": "projects.read AND workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "principal_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          },
+          "body": {
+            "$ref": "#/$defs/AdminRemoveInput"
+          }
+        },
+        "required": [
+          "principal_id",
+          "idempotency_key",
+          "body"
+        ],
+        "$defs": {
+          "AdminRemoveInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "transfer_to": {
+                "$ref": "#/$defs/Id",
+                "description": "The team member who takes the projects this person owns (required when they own any)."
+              }
+            },
+            "required": [],
+            "description": "End all of a person's access. Their account stays."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/AdminRemoveResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "AdminRemoveResult": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "moved": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "ended_projects": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "ended_grants": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "moved",
+              "ended_projects",
+              "ended_grants"
+            ],
+            "description": "moved = projects handed over; ended_projects = project memberships ended; ended_grants = folder/presentation access ended."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "admin_transfer_projects",
+      "title": "Move projects (admin)",
+      "description": "Move every project a person owns (admins only). Makes to_principal_id (an active team member) the owner of every project the person owns; they are added as manager where needed.",
+      "operationId": "admin_transfer_projects",
+      "http": {
+        "method": "POST",
+        "path": "/admin/people/{principal_id}/transfer-projects"
+      },
+      "capability": "projects.read AND workspaces.write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "principal_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200
+          },
+          "body": {
+            "$ref": "#/$defs/AdminTransferInput"
+          }
+        },
+        "required": [
+          "principal_id",
+          "idempotency_key",
+          "body"
+        ],
+        "$defs": {
+          "AdminTransferInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "to_principal_id": {
+                "$ref": "#/$defs/Id",
+                "description": "An active team member."
+              }
+            },
+            "required": [
+              "to_principal_id"
+            ],
+            "description": "Move every project a person owns."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/$defs/MovedResult"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data"
+        ],
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "MovedResult": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "moved": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "moved"
+            ],
+            "description": "How many projects changed owner."
+          },
+          "Warning": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "entity_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "entity_id"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "admin_list_guests",
+      "title": "Guests (admin)",
+      "description": "List guests and what they can open (admins only). Every guest with access to at least one project, folder or presentation, with when they last opened something.",
+      "operationId": "admin_list_guests",
+      "http": {
+        "method": "GET",
+        "path": "/admin/guests"
+      },
+      "capability": "projects.read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,5}$",
+            "description": "next_cursor of the previous page."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size (default 20 for notifications, 50 for people)."
+          }
+        },
+        "required": [],
+        "$defs": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "page": {
+            "$ref": "#/$defs/Page"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/AdminGuest"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Warning"
+            }
+          }
+        },
+        "required": [
+          "request_id",
+          "data",
+          "page"
+        ],
+        "$defs": {
+          "AdminGuest": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "principal_id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "email": {
+                "type": "string"
+              },
+              "last_active_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "access": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/PersonAccessRow"
+                }
+              },
+              "last_opened_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "principal_id",
+              "name",
+              "email",
+              "last_active_at",
+              "access",
+              "last_opened_at"
+            ],
+            "description": "A guest with access to at least one project, folder or presentation."
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque resource identifier. Do not parse business meaning or assume source database PK type."
+          },
+          "Page": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "next_cursor": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "next_cursor"
+            ]
+          },
+          "PersonAccessRow": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "project",
+                  "folder",
+                  "presentation"
+                ]
+              },
+              "id": {
+                "$ref": "#/$defs/Id"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "source": {
+                "type": "string",
+                "description": "How it is held: creator, invitation, folder, domain, legacy, owner ..."
+              },
+              "expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "invited_by": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "$ref": "#/$defs/Id"
+                      },
+                      "name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "is_owner": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "name",
+              "role",
+              "source",
+              "expires_at",
+              "invited_by",
+              "is_owner"
+            ],
+            "description": "One project, folder or presentation a person can open."
           },
           "Warning": {
             "type": "object",

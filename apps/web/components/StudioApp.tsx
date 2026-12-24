@@ -15,6 +15,8 @@ import { ProjectOverview } from './ProjectOverview';
 import { PresentationStart } from './start/PresentationStart';
 import { SessionGate } from './SessionGate';
 import { SettingsView } from './SettingsView';
+import { MyAccessProvider } from './access/MyAccess';
+import { ProjectOpenNote } from './access/ProjectOpenNote';
 import { WorkspaceView } from './WorkspaceView';
 import { BusinessSignIn } from './BusinessSignIn';
 import { announceLocation, isEmbedded, openElsewhere } from './embedded';
@@ -144,6 +146,8 @@ function StudioShell() {
     <SheetsProvider owner={actor?.id ?? null}>
     {/* Long tasks (breakdown reading, uploads) and their notifications, kept per signed-in person (package B). */}
     <JobCenterProvider owner={actor?.id ?? null}>
+    {/* c25: the signed-in person's own access (admin or not; whether private projects are live), read once. */}
+    <MyAccessProvider owner={central && actor ? actor.id : null}>
     {actor && <AutoFramesWatcher />}
     <a className="skip-link" href="#main-content">Skip to content</a>
     {signInEnded && actor && <div className="frame-signin-ended" role="alert">
@@ -159,7 +163,7 @@ function StudioShell() {
     {/* c18 upload speed: Bring in cast runs keep sending on every page; one button shows and reopens them. */}
     {actor && !loading && !signingOut && <IntakeRunsDock actor={actor} />}
     {actor && <OnboardingLayer name={shown} guest={actor.kind === 'external'} />}
-    </JobCenterProvider>
+    </MyAccessProvider></JobCenterProvider>
     </SheetsProvider>
   </FrameSlotProvider></OnboardingProvider></RuntimeMode.Provider></StudioTimeZoneProvider>;
 }
@@ -171,7 +175,9 @@ function Route(props: RouteProps) {
   // Guests (m47) never reach the talent library or Settings; the server refuses them too.
   if (actor.kind === 'external' && (segments[0] === 'library' || segments[0] === 'settings')) return <GuestUnavailable />;
   // A project whose access ended (or was removed) shows a calm screen instead of "not found".
-  if (segments[0] === 'projects' && segments.length >= 2) return <ProjectAccessGate key={segments[1]} projectId={segments[1]} enabled={central}><ProjectRoute {...props} /></ProjectAccessGate>;
+  if (segments[0] === 'projects' && segments.length >= 2) return <ProjectAccessGate key={segments[1]} projectId={segments[1]} enabled={central}>
+    {/* c25: a guest opening a project is recorded for the admins' guest audit (once per visit). */}
+    {central && actor.kind === 'external' && <ProjectOpenNote projectId={segments[1]} />}<ProjectRoute {...props} /></ProjectAccessGate>;
   return <ProjectRoute {...props} />;
 }
 

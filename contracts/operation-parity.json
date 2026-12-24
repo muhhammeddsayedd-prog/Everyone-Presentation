@@ -1622,6 +1622,79 @@
           "http_source": "apps/web/lib/journey-http.ts"
         }
       ]
+    },
+    {
+      "id": "private-access",
+      "label": "Private projects: my access, ownership transfer, the bell, guest activity and the admin People page",
+      "ui_sources": [
+        "apps/web/components/access/access-api.ts",
+        "apps/web/components/access/MyAccess.tsx",
+        "apps/web/components/access/ProjectOpenNote.tsx",
+        "apps/web/components/admin/AdminPeople.tsx",
+        "apps/web/components/members/ProjectMembers.tsx"
+      ],
+      "operations": [
+        {
+          "operation": "get_my_access",
+          "domain_symbol": "getMyAccess",
+          "domain_source": "packages/central/src/private-access.ts",
+          "http_source": "apps/web/lib/private-access-http.ts"
+        },
+        {
+          "operation": "transfer_project_ownership",
+          "domain_symbol": "transferProjectOwnership",
+          "domain_source": "packages/central/src/private-access.ts",
+          "http_source": "apps/web/lib/private-access-http.ts"
+        },
+        {
+          "operation": "note_project_open",
+          "domain_symbol": "noteProjectOpen",
+          "domain_source": "packages/central/src/private-access.ts",
+          "http_source": "apps/web/lib/private-access-http.ts"
+        },
+        {
+          "operation": "list_my_notifications",
+          "domain_symbol": "listMyNotifications",
+          "domain_source": "packages/central/src/private-access.ts",
+          "http_source": "apps/web/lib/private-access-http.ts"
+        },
+        {
+          "operation": "mark_notifications_read",
+          "domain_symbol": "markNotificationsRead",
+          "domain_source": "packages/central/src/private-access.ts",
+          "http_source": "apps/web/lib/private-access-http.ts"
+        },
+        {
+          "operation": "admin_list_people",
+          "domain_symbol": "adminListPeople",
+          "domain_source": "packages/central/src/private-access.ts",
+          "http_source": "apps/web/lib/private-access-http.ts"
+        },
+        {
+          "operation": "admin_get_person",
+          "domain_symbol": "adminGetPerson",
+          "domain_source": "packages/central/src/private-access.ts",
+          "http_source": "apps/web/lib/private-access-http.ts"
+        },
+        {
+          "operation": "admin_remove_person",
+          "domain_symbol": "adminRemovePerson",
+          "domain_source": "packages/central/src/private-access.ts",
+          "http_source": "apps/web/lib/private-access-http.ts"
+        },
+        {
+          "operation": "admin_transfer_projects",
+          "domain_symbol": "adminTransferProjects",
+          "domain_source": "packages/central/src/private-access.ts",
+          "http_source": "apps/web/lib/private-access-http.ts"
+        },
+        {
+          "operation": "admin_list_guests",
+          "domain_symbol": "adminListGuests",
+          "domain_source": "packages/central/src/private-access.ts",
+          "http_source": "apps/web/lib/private-access-http.ts"
+        }
+      ]
     }
   ],
   "excluded_operations": {

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-source-sha256": "bb9b035ee9535a89f341b8c1b682a157f26bad4d68bdebca9f0f27b7f29db50b",
+  "x-source-sha256": "97f4e5ac2cc776d1bec07570d7748f04532e6c2642c3846f1fe593a05b13b03a",
   "$defs": {
     "Id": {
       "type": "string",
@@ -7072,6 +7072,19 @@
         "client_id": {
           "type": "string",
           "format": "uuid"
+        },
+        "owner_email": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "c25: the owner, an existing team account. Someone else needs an admin caller (who keeps only hidden admin access)."
+        },
+        "members": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/ProjectMemberInvite"
+          },
+          "description": "c25: up to 20 people to add (a member repeating the owner is skipped)."
         }
       },
       "required": [
@@ -14217,7 +14230,11 @@
         "invite_url": {
           "type": "string",
           "format": "uri",
-          "description": "The invite link, shown once. Copy it to the invitee; the app sends no email."
+          "description": "The invite link, shown once."
+        },
+        "email_sent": {
+          "type": "boolean",
+          "description": "c25: whether the invite email went out."
         }
       },
       "required": [
@@ -14353,6 +14370,14 @@
             }
           ],
           "description": "The folder a folder-sourced membership comes from."
+        },
+        "is_owner": {
+          "type": "boolean",
+          "description": "c25: the project owner."
+        },
+        "can_transfer": {
+          "type": "boolean",
+          "description": "c25: you may make this member the owner (transfer_project_ownership)."
         }
       },
       "required": [
@@ -14395,6 +14420,17 @@
           "items": {
             "$ref": "#/$defs/ProjectInvitation"
           }
+        },
+        "owner": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProjectOwner"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "c25: the owner (null when the project has none)."
         }
       },
       "required": [
@@ -14431,7 +14467,7 @@
               "type": "null"
             }
           ],
-          "description": "Access end (future, within five years) or null for never."
+          "description": "A guest's access end (future, within five years); leave out for 30 days. Team access never ends (sent values are ignored)."
         },
         "message": {
           "anyOf": [
@@ -14448,8 +14484,7 @@
       },
       "required": [
         "email",
-        "role",
-        "access_expires_at"
+        "role"
       ],
       "description": "Invite one email address. A pending invitation for the same address is replaced."
     },
@@ -14808,6 +14843,15 @@
           "type": "integer",
           "minimum": 0,
           "description": "0 before the first save; send it with the next folder change."
+        },
+        "hidden": {
+          "type": "boolean",
+          "description": "c25: hidden for you only (listed with filter=hidden)."
+        },
+        "shared_row_version": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "c25: the shared row version (archive and group moves). Colour, pin, order and hidden are yours."
         }
       },
       "required": [
@@ -14994,6 +15038,9 @@
             "description": "A Studio project label. test marks a trial or rehearsal project."
           },
           "description": "Studio labels of the project (m68). Never changes the central project."
+        },
+        "access": {
+          "$ref": "#/$defs/ProjectFolderAccess"
         }
       },
       "required": [
@@ -15087,6 +15134,10 @@
             ]
           },
           "description": "Up to six project names in folder order (the group folder papers)."
+        },
+        "can_manage": {
+          "type": "boolean",
+          "description": "c25: you may rename, archive and move projects in or out of this group."
         }
       },
       "required": [
@@ -15148,6 +15199,10 @@
         "after_id": {
           "$ref": "#/$defs/Id",
           "description": "Like before_id, but after it. Send one of the two."
+        },
+        "hidden": {
+          "type": "boolean",
+          "description": "c25: hide for me (or show again); nobody else is affected."
         }
       },
       "required": [
@@ -16702,6 +16757,47 @@
           "minLength": 1,
           "maxLength": 60000,
           "description": "The breakdown or brief as text (read it from the attached file first)."
+        },
+        "owner_email": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "c25, new project only: the owner, an existing team account (an admin can create a project for someone else)."
+        },
+        "members": {
+          "type": "array",
+          "maxItems": 20,
+          "description": "c25, new project only: up to 20 people to add. Colleagues with an account are added at once; anyone else gets an invite link by email. A guest ends after access_days (default 30).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "email": {
+                "type": "string",
+                "maxLength": 254
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "manager"
+                ]
+              },
+              "access_days": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1825
+              },
+              "access_expires_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "email",
+              "role"
+            ]
+          }
         }
       }
     },
@@ -17390,10 +17486,12 @@
         "access_days": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 1825
+          "maximum": 1825,
+          "description": "A guest's access in days (default 30). Team access never ends."
         },
         "access_never_expires": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Team-only: guests always have an end. Not with access_days."
         },
         "message": {
           "type": "string",
@@ -21507,6 +21605,1040 @@
         "thumb_width",
         "thumb_height"
       ]
+    },
+    "MyAccess": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "principal_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "internal",
+            "external"
+          ],
+          "description": "internal = Team (organisation domain); external = Guest."
+        },
+        "is_admin": {
+          "type": "boolean",
+          "description": "One of the admins who see and manage every project."
+        }
+      },
+      "required": [
+        "principal_id",
+        "kind",
+        "is_admin"
+      ],
+      "description": "Who you are in Studio: Team or Guest, and whether you are an admin."
+    },
+    "OwnershipTransferInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "principal_id": {
+          "$ref": "#/$defs/Id",
+          "description": "The new owner: an active team member (a Guest cannot own a project)."
+        },
+        "row_version": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "owner.row_version from list_project_members (0 when the project has no owner)."
+        }
+      },
+      "required": [
+        "principal_id",
+        "row_version"
+      ],
+      "description": "Hand the project to another team member. The owner or an admin. The old owner stays a manager."
+    },
+    "ProjectOwner": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "principal_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "row_version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "principal_id",
+        "name",
+        "row_version"
+      ],
+      "description": "Who owns the project. Send row_version with transfer_project_ownership."
+    },
+    "NotificationDetail": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": [
+            "viewer",
+            "editor",
+            "manager"
+          ]
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "project",
+                    "folder",
+                    "presentation"
+                  ]
+                },
+                "id": {
+                  "$ref": "#/$defs/Id"
+                },
+                "name": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "id",
+                "name"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scope_type": {
+          "type": "string",
+          "enum": [
+            "project",
+            "folder",
+            "presentation"
+          ]
+        },
+        "scope_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [],
+      "description": "What the notice is about: the role given, when access ends, and the folder or presentation for scope notices."
+    },
+    "UserNotification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "access_added",
+            "access_removed",
+            "ownership_transferred",
+            "access_ending"
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "read_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "project": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/Id"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "actor": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "name"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "detail": {
+          "$ref": "#/$defs/NotificationDetail"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "created_at",
+        "read_at",
+        "project",
+        "actor",
+        "detail"
+      ],
+      "description": "One notice in your bell: access given or removed, ownership handed to you, or guest access ending within 3 days."
+    },
+    "MarkNotificationsReadInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/Id"
+          }
+        },
+        "all": {
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        }
+      },
+      "required": [],
+      "description": "Send ids (1 to 200), or all: true. Not both."
+    },
+    "UnreadCount": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "unread_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "unread_count"
+      ],
+      "description": "Your unread notices after the change."
+    },
+    "ProjectOpenResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "recorded": {
+          "type": "boolean",
+          "description": "false for team members and for a repeat within 10 minutes."
+        }
+      },
+      "required": [
+        "recorded"
+      ],
+      "description": "Whether a guest opening the project was recorded for the admin People page."
+    },
+    "AdminPerson": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "principal_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "email": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "internal",
+            "external"
+          ],
+          "description": "internal = Team (organisation domain); external = Guest."
+        },
+        "is_admin": {
+          "type": "boolean"
+        },
+        "last_active_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "project_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "owned_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "guest_ends_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A guest's earliest access end; null for team."
+        }
+      },
+      "required": [
+        "principal_id",
+        "name",
+        "email",
+        "kind",
+        "is_admin",
+        "last_active_at",
+        "project_count",
+        "owned_count",
+        "guest_ends_at"
+      ],
+      "description": "One person on the admin People page."
+    },
+    "PersonAccessRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "project",
+            "folder",
+            "presentation"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "viewer",
+            "editor",
+            "manager"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "description": "How it is held: creator, invitation, folder, domain, legacy, owner ..."
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "invited_by": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/Id"
+                },
+                "name": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "is_owner": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "name",
+        "role",
+        "source",
+        "expires_at",
+        "invited_by",
+        "is_owner"
+      ],
+      "description": "One project, folder or presentation a person can open."
+    },
+    "PersonActivity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "project": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/Id"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "presentation": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/Id"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "at",
+        "project",
+        "presentation"
+      ],
+      "description": "Recent activity. For now only guests opening projects (kind project_open); presentation is null."
+    },
+    "AdminPersonDetail": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "person": {
+          "$ref": "#/$defs/AdminPerson"
+        },
+        "access": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PersonAccessRow"
+          }
+        },
+        "activity": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PersonActivity"
+          }
+        }
+      },
+      "required": [
+        "person",
+        "access",
+        "activity"
+      ],
+      "description": "A person, everything they can open, and their last 50 activity rows."
+    },
+    "AdminGuest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "principal_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "email": {
+          "type": "string"
+        },
+        "last_active_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "access": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PersonAccessRow"
+          }
+        },
+        "last_opened_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "principal_id",
+        "name",
+        "email",
+        "last_active_at",
+        "access",
+        "last_opened_at"
+      ],
+      "description": "A guest with access to at least one project, folder or presentation."
+    },
+    "AdminRemoveInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "transfer_to": {
+          "$ref": "#/$defs/Id",
+          "description": "The team member who takes the projects this person owns (required when they own any)."
+        }
+      },
+      "required": [],
+      "description": "End all of a person's access. Their account stays."
+    },
+    "AdminRemoveResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "moved": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ended_projects": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ended_grants": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "moved",
+        "ended_projects",
+        "ended_grants"
+      ],
+      "description": "moved = projects handed over; ended_projects = project memberships ended; ended_grants = folder/presentation access ended."
+    },
+    "AdminTransferInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "to_principal_id": {
+          "$ref": "#/$defs/Id",
+          "description": "An active team member."
+        }
+      },
+      "required": [
+        "to_principal_id"
+      ],
+      "description": "Move every project a person owns."
+    },
+    "MovedResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "moved": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "moved"
+      ],
+      "description": "How many projects changed owner."
+    },
+    "ProjectMemberInvite": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "viewer",
+            "editor",
+            "manager"
+          ]
+        },
+        "access_expires_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "A guest's access end (leave out for 30 days). Team access never ends."
+        }
+      },
+      "required": [
+        "email",
+        "role"
+      ],
+      "description": "One person to add while creating the project."
+    },
+    "ProjectPerson": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "type": "string"
+        },
+        "delivery": {
+          "type": "string",
+          "enum": [
+            "added",
+            "link"
+          ],
+          "description": "added = a colleague with a Studio account got access at once (no link); link = a single-use invite link was made."
+        },
+        "invitation_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "invite_url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "For a link: the invite link, shown once. null when added."
+        },
+        "email_sent": {
+          "type": "boolean",
+          "description": "For a link: whether the invite email went out."
+        }
+      },
+      "required": [
+        "email",
+        "delivery",
+        "invitation_id",
+        "invite_url"
+      ],
+      "description": "One person of a project created with people."
+    },
+    "InviteResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "invitation": {
+          "$ref": "#/$defs/ProjectInvitation"
+        },
+        "invite_url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "For a link: the invite link, shown once. null when added at once."
+        },
+        "delivery": {
+          "type": "string",
+          "enum": [
+            "added",
+            "link"
+          ],
+          "description": "added = a colleague with a Studio account got access at once (no link); link = a single-use invite link was made."
+        },
+        "member": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProjectMember"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When added: the new member."
+        },
+        "email_sent": {
+          "type": "boolean",
+          "description": "For a link: whether the invite email went out."
+        }
+      },
+      "required": [
+        "invitation",
+        "invite_url",
+        "delivery"
+      ],
+      "description": "A colleague with an account is added at once; anyone else gets a single-use link, emailed to them."
+    },
+    "ScopeInviteResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "invitation": {
+          "$ref": "#/$defs/ScopeInvitation"
+        },
+        "invite_url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "For a link: the invite link, shown once. null when added at once."
+        },
+        "delivery": {
+          "type": "string",
+          "enum": [
+            "added",
+            "link"
+          ],
+          "description": "added = a colleague with a Studio account got access at once (no link); link = a single-use invite link was made."
+        },
+        "email_sent": {
+          "type": "boolean",
+          "description": "For a link: whether the invite email went out."
+        }
+      },
+      "required": [
+        "invitation",
+        "invite_url",
+        "delivery"
+      ],
+      "description": "A colleague with an account is added at once; anyone else gets a single-use link, emailed to them."
+    },
+    "ProjectFolderAccess": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "viewer",
+                "editor",
+                "manager"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "is_owner": {
+          "type": "boolean"
+        },
+        "owner": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "principal_id": {
+                  "$ref": "#/$defs/Id"
+                },
+                "name": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "principal_id",
+                "name"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "can_manage": {
+          "type": "boolean",
+          "description": "Owner, manager or admin: invite, change roles, move in or out of a group."
+        },
+        "can_archive": {
+          "type": "boolean",
+          "description": "Owner or admin: archive or restore for everyone (others hide it for themselves)."
+        }
+      },
+      "required": [
+        "role",
+        "source",
+        "is_owner",
+        "owner",
+        "can_manage",
+        "can_archive"
+      ],
+      "description": "Your own access to this project."
+    },
+    "ProjectWithPeople": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "client_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "client_name": {
+          "$ref": "#/$defs/NullableText"
+        },
+        "client_logo_asset_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "row_version": {
+          "$ref": "#/$defs/RowVersion"
+        },
+        "client_row_version": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RowVersion"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "casting_workspace_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "can_edit": {
+          "type": "boolean"
+        },
+        "presentation_type": {
+          "type": "string",
+          "enum": [
+            "casting",
+            "wardrobe",
+            "art_direction",
+            "storyboard",
+            "vehicles_animals",
+            "fitting",
+            "pre_ppm",
+            "ppm",
+            "production_documents"
+          ]
+        },
+        "people": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/ProjectPerson"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "client_id",
+        "client_name",
+        "client_logo_asset_id",
+        "row_version",
+        "client_row_version",
+        "casting_workspace_id",
+        "can_edit",
+        "people"
+      ],
+      "description": "The new project and its people (c25c: created with its owner and people in one step)."
     }
   }
 }

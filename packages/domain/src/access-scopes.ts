@@ -1,6 +1,7 @@
 import { DomainError, type Actor, type MutationContext } from './types.ts';
 import { invitationPreviewDto, isMemberId, parseInviteCreate, parseInviteToken, parseMemberVersion, type InviteCreate } from './members.ts';
-import { MEMBER_ROLES, type InvitationPreview, type InvitationStatus, type MemberRole, type MemberVersionInput, type PersonRef, type PrincipalKind } from './members-types.ts';
+import { MEMBER_ROLES, type InvitationPreview, type InvitationStatus, type InviteDelivery, type MemberRole, type MemberVersionInput, type PersonRef,
+  type PrincipalKind } from './members-types.ts';
 
 /* Invite scopes (work package G, m69g). Access is granted on a folder, a workspace or a single presentation and flows
    down only:
@@ -34,6 +35,9 @@ export interface ScopeInvitation {
 }
 /** Create answers with the invitation and the raw single-use link, shown once (only its digest is stored). */
 export interface ScopeInvitationLink { invitation: ScopeInvitation; invite_url: string }
+/** c25: the folder or presentation invite answer. A colleague with an account is given folder access at once (delivery
+ * 'added', invite_url null); otherwise a single-use link, shown once. `email_sent` is set for a link. */
+export interface ScopeInviteResult { invitation: ScopeInvitation; invite_url: string | null; delivery: InviteDelivery; email_sent?: boolean }
 
 export interface ScopePerson {
   grant_id: string;
@@ -64,7 +68,7 @@ export interface InviteScopes {
 export interface SharedPresentation { id: string; title: string; expires_at: string | null; inviter_name: string | null; has_version: boolean }
 
 export interface AccessScopeOperations {
-  inviteToScope(actor: Actor, type: GrantScopeType, id: string, input: InviteCreate, context?: MutationContext): Promise<ScopeInvitationLink>;
+  inviteToScope(actor: Actor, type: GrantScopeType, id: string, input: InviteCreate, context?: MutationContext): Promise<ScopeInviteResult>;
   listScopeAccess(actor: Actor, type: GrantScopeType, id: string): Promise<ScopeAccess>;
   revokeAccessGrant(actor: Actor, grantId: string, input: MemberVersionInput, context?: MutationContext): Promise<ScopeAccess>;
   revokeScopeInvitation(actor: Actor, invitationId: string, input: MemberVersionInput, context?: MutationContext): Promise<ScopeInvitation>;
@@ -121,6 +125,15 @@ function shape(value: unknown, fields: Record<string, Check>): Record<string, un
 const invitationFields = { id, scope: scopeRef, email: text, label: choice('team', 'guest'), role, access_expires_at: nullable(date), invite_expires_at: date,
   status: choice('pending', 'accepted', 'revoked', 'expired'), message: nullable(text), invited_by: person, created_at: date, accepted_at: nullable(date), row_version: version };
 export function scopeInvitationDto(value: unknown): ScopeInvitation { return structuredClone(shape(value, invitationFields)) as unknown as ScopeInvitation; }
+/** c25: the invitation plus delivery ('added' | 'link'); before c25 (no delivery key) every invite was a link. */
+export function scopeInviteAnswerDto(value: unknown): { invitation: ScopeInvitation; delivery: InviteDelivery } {
+  if (!plain(value)) bad();
+  const { delivery, ...rest } = value as Record<string, unknown>;
+  if (Object.hasOwn(value, 'delivery') && delivery !== 'added' && delivery !== 'link') bad();
+  const invitation = scopeInvitationDto(rest);
+  if (delivery === 'added' && (invitation.status !== 'accepted' || invitation.scope.type !== 'folder')) bad();
+  return { invitation, delivery: (delivery ?? 'link') as InviteDelivery };
+}
 const personFields = { grant_id: id, principal_id: id, name: text, email: nullable(text), kind: choice('internal', 'external'), role, expires_at: nullable(date),
   status: choice('active', 'expired'), invited_by: nullable(person), row_version: version, is_self: bool, can_revoke: bool };
 export function scopeAccessDto(value: unknown, type?: GrantScopeType, scopeId?: string): ScopeAccess {

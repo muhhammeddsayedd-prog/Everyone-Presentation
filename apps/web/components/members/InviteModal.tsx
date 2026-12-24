@@ -7,7 +7,9 @@ import { api, ApiError, errorMessage, mutation } from '../api';
 import { Icon, type IconName } from '../Icon';
 import { ResponsiveModal } from '../ui/ResponsiveModal';
 import { useToast } from '../ui/Toast';
-import { InviteLinkRow, SCOPE_HINT, inviteEndpoint, type AnyLink, type InviteTarget } from './InviteForm';
+import { AddedRow, InviteLinkRow, SCOPE_HINT, inviteEndpoint, type AnyLink, type InviteAnswer, type InviteTarget } from './InviteForm';
+import { accessMessage, isTeamEmail, type MembersWithOwner } from '../access/access-api';
+import { useMyAccess } from '../access/MyAccess';
 import { ProjectMembers } from './ProjectMembers';
 import { ScopeAccess } from './ScopeAccess';
 import { DURATIONS, MAX_INVITES, ROLE_HINT, ROLE_LABEL, accessEnd, formatDay, initialsOf, looksLikeEmail, takeEmails, type Duration } from './member-format';
@@ -32,21 +34,26 @@ const TYPE_LABEL: Record<ScopeType, string> = { folder: 'Folder', workspace: 'Wo
 const ORDER: Record<ScopeType, number> = { folder: 0, workspace: 1, presentation: 2 };
 const scopeBase = (type: 'folder' | 'presentation', id: string) => `/api/v1/${type === 'folder' ? 'folders' : 'presentation-series'}/${encode(id)}`;
 
-type Result = { email: string; link?: AnyLink; error?: string };
+type Result = { email: string; link?: AnyLink; added?: InviteAnswer; error?: string };
+/** c25: guests' access always ends (no "Never ends"); Team access never ends. */
+const GUEST_DURATIONS = DURATIONS.filter(item => item.value !== 'never');
 type People = { key: string; members?: Members; access?: Access };
-type Row = { key: string; name: string; detail: string; initials: string | null; guest: boolean; role: MemberRole; pending: boolean; expired: boolean; member?: ProjectMember };
+type Row = { key: string; name: string; detail: string; initials: string | null; guest: boolean; role: MemberRole; pending: boolean; expired: boolean; owner?: boolean; member?: ProjectMember };
 
 function rowsOf(people: People): Row[] {
   const invited = (people.members?.invitations ?? people.access?.invitations ?? []).map(item => ({ key: item.id, name: item.email, initials: null, guest: item.label === 'guest',
     role: item.role, pending: true, expired: item.status === 'expired',
     detail: item.status === 'expired' ? 'Invited · link expired' : `Invited · link valid until ${formatDay(item.invite_expires_at)}` }));
+  const ownerId = (people.members as MembersWithOwner | undefined)?.owner?.principal_id ?? undefined;
   const members: Row[] = people.members ? people.members.members.map(member => ({ key: member.principal_id, name: `${member.name}${member.is_self ? ' (you)' : ''}`, initials: initialsOf(member.name),
-    guest: member.kind !== 'internal', role: member.role, pending: false, expired: member.status === 'expired', member,
+    guest: member.kind !== 'internal', role: member.role, pending: false, expired: member.status === 'expired', member, owner: isOwner(member, ownerId),
     detail: member.status === 'expired' ? `Access ended ${formatDay(member.expires_at)}` : member.source === 'folder' && member.via_folder ? `Through folder ${member.via_folder.name}` : member.email ?? '' }))
     : (people.access?.people ?? []).map(person => ({ key: person.grant_id, name: `${person.name}${person.is_self ? ' (you)' : ''}`, initials: initialsOf(person.name), guest: person.kind !== 'internal',
       role: person.role, pending: false, expired: person.status === 'expired', detail: person.status === 'expired' ? `Access ended ${formatDay(person.expires_at)}` : person.email ?? '' }));
   return [...members, ...invited];
 }
+
+const isOwner = (member: ProjectMember, ownerId: string | undefined) => (member as ProjectMember & { is_owner?: boolean }).is_owner === true || (ownerId !== undefined && member.principal_id === ownerId);
 
 /** `projectId` opens from a project (the folder, the workspace or one of its presentations can be chosen); `scope` fixes
  * the target (a folder's own Invite people). */
@@ -63,6 +70,9 @@ export function InviteModal({ projectId, scope, onClose, onChanged }: { projectI
   const [refresh, setRefresh] = useState(0);
   const [rowBusy, setRowBusy] = useState<string | null>(null);
   const reload = useCallback(() => setRefresh(value => value + 1), []);
+  // c25: Team addresses with an account are added at once (no link); guests get a link and an end date (default 30
+  // days). Before c25 every invite is a copy-once link with an optional end.
+  const c25 = useMyAccess().status === 'ready';
 
   const [chips, setChips] = useState<string[]>([]);
   const [draft, setDraft] = useState('');
@@ -114,6 +124,13 @@ export function InviteModal({ projectId, scope, onClose, onChanged }: { projectI
   const viewOnly = target.type === 'presentation';
   const rows = loaded ? rowsOf(loaded) : [];
   const pending = takeEmails(chips, draft, true).chips;
+  const guests = c25 && pending.some(item => !isTeamEmail(item));
+  const teamOnly = c25 && pending.length > 0 && !guests;
+  // Guests are Viewer or Editor only; a Manager choice falls back to Editor while a guest address is in the list.
+  const roles: MemberRole[] = guests ? ['viewer', 'editor'] : ['viewer', 'editor', 'manager'];
+  const shownRole: MemberRole = guests && role === 'manager' ? 'editor' : role;
+  const durations = c25 ? GUEST_DURATIONS : DURATIONS;
+  const shownDuration: Duration = c25 && duration === 'never' ? '30' : duration;
   const inviteLabel = busy ? 'Inviting…' : pending.length > 1 ? `Invite ${pending.length}` : 'Invite';
 
   function choose(next: InviteTarget) { if (busy) return; setTarget(next); setView('invite'); }
@@ -140,22 +157,24 @@ export function InviteModal({ projectId, scope, onClose, onChanged }: { projectI
     if (invalid.length) { setError(`Check ${invalid.length === 1 ? 'this address' : 'these addresses'}: ${invalid.join(', ')}`); return; }
     if (list.length > MAX_INVITES) { setError(`Invite at most ${MAX_INVITES} people at a time.`); return; }
     let end: string | null;
-    try { end = accessEnd(duration, customDate); } catch (reason) { setError(errorMessage(reason)); return; }
+    try { end = c25 && !list.some(item => !isTeamEmail(item)) ? null : accessEnd(shownDuration, customDate); } catch (reason) { setError(errorMessage(reason)); return; }
     setBusy(true);
     const next: Result[] = [];
     for (const email of list) {
       try {
-        const body = { email, role: viewOnly ? 'viewer' : role, access_expires_at: end, ...(message.trim() ? { message: message.trim() } : {}) };
-        next.push({ email, link: (await api<AnyLink>(inviteEndpoint(target), mutation('POST', body))).data });
+        const team = c25 && isTeamEmail(email);
+        const body = { email, role: viewOnly ? 'viewer' : team ? role : shownRole, access_expires_at: team ? null : end, ...(message.trim() ? { message: message.trim() } : {}) };
+        const answer = (await api<InviteAnswer>(inviteEndpoint(target), mutation('POST', body))).data;
+        next.push(answer.delivery === 'added' ? { email, added: answer } : { email, link: answer as AnyLink });
       } catch (reason) {
-        next.push({ email, error: reason instanceof ApiError && reason.code === 'ALREADY_MEMBER' ? 'Already has access. Change their role in Manage access.' : errorMessage(reason) });
+        next.push({ email, error: accessMessage(reason) ?? errorMessage(reason) });
       }
     }
     setBusy(false);
     setResults(previous => [...next, ...previous.filter(old => !next.some(item => item.email === old.email))]);
     setChips(next.filter(item => item.error).map(item => item.email));
     // The message is kept for the next invite but folds away, so the new links have the room.
-    if (next.some(item => item.link)) { setMessageOpen(false); reload(); onChanged?.(); }
+    if (next.some(item => item.link || item.added)) { setMessageOpen(false); reload(); onChanged?.(); }
   }
 
   async function changeRole(member: ProjectMember, value: MemberRole) {
@@ -164,7 +183,7 @@ export function InviteModal({ projectId, scope, onClose, onChanged }: { projectI
       const next = (await api<Members>(`/api/v1/projects/${encode(target.id)}/members/${encode(member.principal_id)}`, mutation('PATCH', { row_version: member.row_version, role: value }))).data;
       setPeople({ key: targetKey, members: next }); onChanged?.();
       toast({ message: `${member.name} is now ${ROLE_LABEL[value].toLowerCase()}.` });
-    } catch (reason) { toast({ message: errorMessage(reason), tone: 'error' }); reload(); }
+    } catch (reason) { toast({ message: accessMessage(reason) ?? errorMessage(reason), tone: 'error' }); reload(); }
     finally { setRowBusy(null); }
   }
 
@@ -195,17 +214,18 @@ export function InviteModal({ projectId, scope, onClose, onChanged }: { projectI
           </div>
           {viewOnly ? <span className="invite-role-fixed" title={SCOPE_HINT.presentation}><Icon name="eye" />Can view</span>
             : <label className="invite-role"><span className="sr-only">Role</span>
-              <select value={role} onChange={event => setRole(event.target.value as MemberRole)} disabled={busy}>
-                {(['viewer', 'editor', 'manager'] as const).map(value => <option key={value} value={value} title={ROLE_HINT[value]}>{ROLE_LABEL[value]}</option>)}</select></label>}
+              <select value={shownRole} onChange={event => setRole(event.target.value as MemberRole)} disabled={busy}>
+                {roles.map(value => <option key={value} value={value} title={ROLE_HINT[value]}>{ROLE_LABEL[value]}</option>)}</select></label>}
           <button type="submit" className="button button-primary invite-row-submit" disabled={busy}>{inviteLabel}</button>
         </div>
         <p id={`${ids}-hint`} className="invite-hint" title="everyone.film addresses join as Team, others as Guests.">
-          {viewOnly ? 'View and comment only.' : ROLE_HINT[role]} Links are copied, not emailed.</p>
+          {viewOnly ? 'View and comment only.' : ROLE_HINT[shownRole]}{' '}{c25 ? guests ? 'Guests are Viewer or Editor and get a link by email.' : 'Colleagues are added at once and told by email.' : 'Links are copied, not emailed.'}</p>
         <div className="invite-meta">
-          <label className="invite-meta-field"><Icon name="clock" /><span>Access ends</span>
-            <select value={duration} onChange={event => setDuration(event.target.value as Duration)} disabled={busy}>
-              {DURATIONS.map(item => <option key={item.value} value={item.value}>{item.value === 'custom' || item.value === 'never' ? item.label : `In ${item.label}`}</option>)}</select></label>
-          {duration === 'custom' && <input type="date" className="invite-meta-date" value={customDate} onChange={event => setCustomDate(event.target.value)} aria-label="Last day of access" disabled={busy} required />}
+          {teamOnly || (c25 && !guests) ? <span className="invite-meta-field invite-meta-note"><Icon name="clock" />{teamOnly ? "Team access doesn't end" : 'Guests get 30 days by default'}</span>
+            : <label className="invite-meta-field"><Icon name="clock" /><span>{c25 ? 'Guest access ends' : 'Access ends'}</span>
+            <select value={shownDuration} onChange={event => setDuration(event.target.value as Duration)} disabled={busy}>
+              {durations.map(item => <option key={item.value} value={item.value}>{item.value === 'custom' || item.value === 'never' ? item.label : `In ${item.label}`}</option>)}</select></label>}
+          {shownDuration === 'custom' && (!c25 || guests) && <input type="date" className="invite-meta-date" value={customDate} onChange={event => setCustomDate(event.target.value)} aria-label="Last day of access" disabled={busy} required />}
           <button type="button" className="invite-meta-toggle" aria-expanded={messageOpen} aria-controls={`${ids}-message`} onClick={() => setMessageOpen(value => !value)}>
             <Icon name={messageOpen ? 'chevron-up' : 'comment'} />{messageOpen ? 'Hide message' : message.trim() ? 'Edit message' : 'Add a message'}</button>
         </div>
@@ -217,9 +237,10 @@ export function InviteModal({ projectId, scope, onClose, onChanged }: { projectI
       </form>}
 
       {results.length > 0 && <section className="invite-results" aria-labelledby={`${ids}-results`}>
-        <div className="invite-results-head"><h3 id={`${ids}-results`}>Invite links</h3>
-          <p className="small muted"><Icon name="lock" />Copy each now: it works once, lasts 14 days and is not shown again.</p></div>
-        <ul className="invite-link-list">{results.map(item => item.link ? <InviteLinkRow key={item.email} email={item.email} link={item.link} />
+        <div className="invite-results-head"><h3 id={`${ids}-results`}>{results.some(item => item.link) ? 'Invite links' : 'Added'}</h3>
+          {results.some(item => item.link) && <p className="small muted"><Icon name="lock" />Copy each now: it works once, lasts 14 days and is not shown again.</p>}</div>
+        <ul className="invite-link-list">{results.map(item => item.added ? <AddedRow key={item.email} email={item.email} answer={item.added} />
+          : item.link ? <InviteLinkRow key={item.email} email={item.email} link={item.link} />
           : <li key={item.email} className="invite-link-row invite-link-failed" role="alert"><strong>{item.email}</strong><span className="small">{item.error}</span></li>)}</ul>
       </section>}
 
@@ -235,11 +256,11 @@ export function InviteModal({ projectId, scope, onClose, onChanged }: { projectI
           : <ul className="invite-people-list" aria-label="People with access">
             {rows.slice(0, PREVIEW).map(row => <li key={row.key} className="invite-person" data-pending={row.pending || undefined} data-expired={row.expired || undefined} aria-busy={rowBusy === row.key || undefined}>
               <span className="invite-avatar" aria-hidden="true">{row.initials ?? <Icon name="clock" />}</span>
-              <span className="invite-person-main"><span className="invite-person-name"><span dir="auto">{row.name}</span>{row.guest && <span className="badge badge-outline">Guest</span>}</span>
+              <span className="invite-person-main"><span className="invite-person-name"><span dir="auto">{row.name}</span>{row.owner && <span className="badge badge-owner">Owner</span>}{row.guest && <span className="badge badge-outline">Guest</span>}</span>
                 {row.detail && <span className="invite-person-detail" dir="auto">{row.detail}</span>}</span>
-              {row.member?.can_change_role ? <label className="invite-role invite-role-small"><span className="sr-only">Role for {row.member.name}</span>
+              {row.member?.can_change_role && !row.owner ? <label className="invite-role invite-role-small"><span className="sr-only">Role for {row.member.name}</span>
                 <select value={row.role} disabled={rowBusy === row.key} onChange={event => { const member = row.member; if (member) void changeRole(member, event.target.value as MemberRole); }}>
-                  {(['viewer', 'editor', 'manager'] as const).map(value => <option key={value} value={value}>{ROLE_LABEL[value]}</option>)}</select></label>
+                  {(row.guest && c25 ? ['viewer', 'editor'] as const : ['viewer', 'editor', 'manager'] as const).map(value => <option key={value} value={value}>{ROLE_LABEL[value]}</option>)}</select></label>
                 : <span className="invite-person-role">{ROLE_LABEL[row.role]}</span>}
             </li>)}
           </ul>}

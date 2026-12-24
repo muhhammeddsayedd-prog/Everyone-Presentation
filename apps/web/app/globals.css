@@ -64,6 +64,7 @@
 /* Responsive foundation (package H): breakpoint tokens, ResponsiveModal, Floating, ActionBar, phone nav drawer. */
 @import './styles/responsive.css';
 @import './styles/invite-modal.css';
+@import './styles/private-access.css';
 @import './styles/add-to-role.css';
 /* Add a slide above / below (package M). */
 @import './styles/slide-insert.css';

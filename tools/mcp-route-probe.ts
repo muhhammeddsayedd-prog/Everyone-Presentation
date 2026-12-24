@@ -14,7 +14,7 @@ import { exampleFor } from './mcp-schema-example.ts';
 
 export const PROBE_CODE = 'PROBE_SERVICE_REACHED';
 const SERVICE_NAMES = ['specs', 'jobs', 'candidates', 'casting', 'review', 'presentation', 'sharing', 'settings', 'scenes', 'appearance',
-  'profile', 'home', 'onboarding', 'userProfile', 'preferences', 'claudeConnection', 'promptMemory', 'copies', 'availability', 'callLog', 'members', 'folders', 'teams'] as const;
+  'profile', 'home', 'onboarding', 'userProfile', 'preferences', 'claudeConnection', 'promptMemory', 'copies', 'availability', 'callLog', 'members', 'privateAccess', 'folders', 'teams'] as const;
 
 /** Tools whose handler answers from static data without calling a service. */
 export const ANSWERED_WITHOUT_SERVICE = new Set(['list_candidate_profile_fields', 'get_capabilities']);
@@ -36,6 +36,11 @@ export const INPUT_OVERRIDES: Record<string, Record<string, unknown>> = {
   // Invite scopes (cycle 14, m69g). A presentation invite is viewer only.
   invite_to_folder: { body: { email: 'person@example.com', role: 'editor', access_expires_at: null } },
   invite_to_presentation: { body: { email: 'person@example.com', role: 'viewer', access_expires_at: null } },
+  // Private projects (c25).
+  transfer_project_ownership: { body: { principal_id: OTHER_ID, row_version: 1 } },
+  mark_notifications_read: { body: { all: true } },
+  admin_remove_person: { body: { transfer_to: OTHER_ID } },
+  admin_transfer_projects: { body: { to_principal_id: OTHER_ID } },
   set_my_profile_photo: { body: { row_version: 1, image_base64: PNG_1X1 } },
   undo_slot_main: { body: { undo_event_id: OTHER_ID, slot_id: ID, expected_slot_row_version: 1, restore_assignment_positions: [{ assignment_id: OTHER_ID, position: 'main' }] } },
   update_comment: { body: { row_version: 1, body: 'Thanks, noted.' } },

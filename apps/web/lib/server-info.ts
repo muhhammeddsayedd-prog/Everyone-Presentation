@@ -87,6 +87,8 @@ export const REQUIRED_MIGRATIONS = [
   '20261220100000',
   // c23: one-time sign-in hand-overs for Studio inside Kylon's window (eps_frame_signin_*).
   '20261223100000',
+  // c25: private projects (owner, invites that add colleagues at once, the bell), private folders, notices + admin People page.
+  '20261225100000', '20261225110000', '20261225120000',
 ] as const;
 
 export interface ServerInfo {

@@ -28,7 +28,7 @@ function handlers(projectAccept: 'ok' | 'not-project' = 'not-project') {
   const calls: [string, ...unknown[]][] = [];
   const keyed = (context?: MutationContext) => { if (!context?.idempotencyKey) throw new DomainError('IDEMPOTENCY_KEY_REQUIRED', 'Synthetic', 400); return context.clientType; };
   const scopes: AccessScopeOperations = {
-    async inviteToScope(_a, type, id, input, context) { calls.push(['invite', type, id, input, keyed(context)]); return { invitation: scopeInvitation(type), invite_url: `http://127.0.0.1:3000/invite/${token}` }; },
+    async inviteToScope(_a, type, id, input, context) { calls.push(['invite', type, id, input, keyed(context)]); return { invitation: scopeInvitation(type), invite_url: `http://127.0.0.1:3000/invite/${token}`, delivery: 'link' as const }; },
     async listScopeAccess(_a, type, id) { calls.push(['list', type, id]); return access(type); },
     async revokeAccessGrant(_a, id, input, context) { calls.push(['revoke_grant', id, input, keyed(context)]); return access(); },
     async revokeScopeInvitation(_a, id, input, context) { calls.push(['revoke_invitation', id, input, keyed(context)]); return scopeInvitation('folder', 'revoked'); },

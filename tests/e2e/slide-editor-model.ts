@@ -96,8 +96,10 @@ export async function studio(page: Page, options: Options = {}) {
       if (path === '/api/session') return ok({ mode: 'supabase', actor: { id: 'synthetic-c16-guest', name: 'guest@example.invalid', kind: 'external',
         capabilities: ['projects.read', 'workspaces.read', 'workspaces.write', 'cast.read', 'cast.upload', 'cast.write', 'presentations.generate', 'review_links.manage'], upload_purposes: [] }, actors: [] });
       if (method === 'GET' && path === `/api/v1/projects/${P}/access`) return ok({ project_id: P, status: 'active', project_name: projectName, role: options.external, expires_at: null, inviter: { id: id(95), name: 'Synthetic Producer' } });
-      if (path === '/api/v1/candidates' || path.startsWith('/api/v1/library')) { refused.push(`${method} ${path}`); return fail(403, 'LIBRARY_UNAVAILABLE'); }
+      // The batch read (?ids=, m80) is not a Library call: row rules show an external only the people in their projects.
+      if ((path === '/api/v1/candidates' && !(method === 'GET' && url.searchParams.has('ids'))) || path.startsWith('/api/v1/library')) { refused.push(`${method} ${path}`); return fail(403, 'LIBRARY_UNAVAILABLE'); }
       if (path === '/api/v1/settings') return fail(403, 'CAPABILITY_REQUIRED'); // team settings; the draft falls back quietly
+      if (method === 'POST' && path === `/api/v1/projects/${P}/opened`) return ok({ recorded: true }); // c25 guest-audit visit note
       if (options.external === 'viewer' && method !== 'GET') { refused.push(`${method} ${path}`); return fail(404, 'RESOURCE_NOT_FOUND'); }
     }
     if (path === '/api/session') return ok({ mode: 'supabase', actor: { id: 'synthetic-c11-producer', name: 'Synthetic Producer', capabilities: options.readOnly ? ['projects.read', 'workspaces.read', 'cast.read'] : ['projects.read', 'workspaces.read', 'workspaces.write', 'cast.read', 'cast.write'], upload_purposes: [...options.uploadDelayMs !== undefined ? ['client_logo'] : [], ...options.briefUpload ? ['specs'] : []] }, ...options.briefUpload ? { storage_origin: 'http://127.0.0.1' } : {}, actors: [] });

@@ -60,7 +60,9 @@ import { handleInvitationLookup, handleMembersRequest, isInvitationLookupRoute, 
 import { handleIntakeTicketRequest, isIntakeTicketRoute } from '../../../../lib/intake-ticket-http';
 import { createCentralIntakeTicketHolder } from '@eps/central';
 import { getCentralClient } from '../../../../lib/central-client';
-import { callerHasNoCapability, getAccessHandlers, getInvitationLookup, getMembersService } from '../../../../lib/members';
+import { callerHasNoCapability, getAccessHandlers, getInvitationLookup, getMembersService, getPrivateAccessService } from '../../../../lib/members';
+import { handlePrivateAccessRequest, handleProjectCreateWithPeople, isPrivateAccessRoute } from '../../../../lib/private-access-http';
+import { hasProjectPeople } from '@eps/domain';
 import { concealRefusal, handleAccessScopeRequest, isAccessScopeRoute } from '../../../../lib/access-http';
 import { handleProjectFoldersRequest, isProjectFoldersRoute } from '../../../../lib/project-folders-http';
 import { getProjectFoldersService } from '../../../../lib/project-folders';
@@ -128,6 +130,8 @@ async function dispatch(request: Request, context: Context) {
     if (isCopiesRoute(s)) return await handleCopiesRequest(request, s, actor, await getCopiesService(), mutation);
     if (isProjectAvailabilityRoute(s)) return await handleProjectAvailabilityRequest(request, s, actor, await getProjectAvailabilityService(), mutation);
     if (isCallLogRoute(s)) return await handleCallLogRequest(request, s, actor, await getCallLogService(), mutation);
+    // c25 private projects: my access, ownership, the bell, guest opens and the admin People page.
+    if (isPrivateAccessRoute(s)) return await handlePrivateAccessRequest(request, s, actor, await getPrivateAccessService(), mutation);
     // Folder and presentation scopes, and the one accept route for every invitation (m69g), before the project members routes.
     if (isAccessScopeRoute(s)) return await handleAccessScopeRequest(request, s, actor, await getAccessHandlers(), mutation);
     if (isMembersRoute(s)) return await handleMembersRequest(request, s, actor, await getMembersService(), mutation);
@@ -164,7 +168,12 @@ async function dispatch(request: Request, context: Context) {
     if (s.length === 1 && s[0] === 'clients' && method === 'GET') return paged(await studio.listClients(actor, foundationListQuery(url)));
     if (s[0] === 'projects') {
       if (s.length === 1 && method === 'GET') return paged(await studio.listProjects(actor, foundationListQuery(url)));
-      if (s.length === 1 && method === 'POST') return json(await studio.createProject(actor, await body<ProjectCreate>('ProjectCreate'), mutation), requestId, 201);
+      if (s.length === 1 && method === 'POST') {
+        const created = validateContract<ProjectCreate>('ProjectCreate', await readJson(request));
+        // c25: with owner_email or members the project, its owner and its people are created in one transaction.
+        if (hasProjectPeople(created)) return await handleProjectCreateWithPeople(created, actor, await getPrivateAccessService(), mutation);
+        return json(await studio.createProject(actor, created, mutation), requestId, 201);
+      }
       if (s.length === 2 && method === 'GET') return json(await studio.getProject(actor, s[1]), requestId);
       if (s.length === 2 && method === 'PATCH') return json(await studio.updateProject(actor, s[1], await body<ProjectPatch>('ProjectPatch'), mutation), requestId);
     }

@@ -1,5 +1,6 @@
 import type { PresentationSeries } from '@eps/domain';
 import { laneSeries } from '../../components/workspace/lanes';
+import { GUEST_DEFAULT_DAYS } from '@eps/domain';
 import { invalid, LANE_NAME, laneId, listAll, mapLimit, parseLane, type JourneyContext, type Lane, type NextAction } from './context';
 import { failedWith, requireKey, stepKey } from './writes-common';
 
@@ -66,33 +67,45 @@ export async function shareWithClient(ctx: JourneyContext, workspaceId: string, 
     link: { id: link.id, series_id: link.series_id, label: link.label, expires_at: link.expires_at }, next_actions: [] as NextAction[] };
 }
 
-/** Invite several people to a project at once, with the same role and access end (a date in days, or never). */
+/** Invite several people to a project at once, with the same role. c25: a colleague with a Studio account is added at
+ * once (no link, they get a notice); anyone else gets a single-use link, emailed by the server. Team access never ends;
+ * a guest's always does: access_days (default 30) sets it, access_never_expires applies to team only (a guest is then
+ * refused with GUEST_END_REQUIRED). A guest can be a viewer or an editor (GUEST_ROLE_LIMIT for manager). */
 export async function invitePeople(ctx: JourneyContext, projectId: string, body: Record<string, unknown>, idempotencyKey?: string) {
   const key = requireKey(idempotencyKey);
   const emails = Array.isArray(body.emails) ? [...new Set(body.emails.map(value => String(value).trim().toLowerCase()).filter(Boolean))] : invalid('emails must be a list.');
   if (!emails.length || emails.length > 20) invalid('Invite 1 to 20 email addresses at a time.');
   const role = ['viewer', 'editor', 'manager'].includes(body.role as string) ? body.role : invalid('role is viewer, editor or manager.');
   const never = body.access_never_expires === true;
-  const days = body.access_days === undefined ? null : Number(body.access_days);
-  if (!never && (days === null || !Number.isInteger(days) || days < 1 || days > 1825)) invalid('Give access_days (1 to 1825) or access_never_expires: true.');
+  if (never && body.access_days !== undefined) invalid('Give access_days or access_never_expires, not both.');
+  const days = never ? null : body.access_days === undefined ? GUEST_DEFAULT_DAYS : Number(body.access_days);
+  if (!never && (days === null || !Number.isInteger(days) || days < 1 || days > 1825)) invalid('access_days is 1 to 1825 (default 30), or access_never_expires: true for team members.');
   // Cycle 15 (N2): the access end starts at the current hour, so a retry sends the same body (the replay check hashes it).
   const hour = Math.floor(Date.now() / HOUR) * HOUR;
   const accessEnd = (from: number) => never ? null : new Date(from + days! * DAY).toISOString();
+  type Row = { email: string; status: 'added' | 'invited' | 'not_invited'; invite_url?: string | null; invitation_id?: string | null; email_sent?: boolean; code?: string; detail?: string };
   // Cycle 15 (A11): up to 4 invitations at a time, each with its own key; the answer keeps the order given.
-  const results: { email: string; status: string; invite_url?: string | null; invitation_id?: string | null; detail?: string }[] = await mapLimit(emails, 4, async email => {
+  const results: Row[] = await mapLimit(emails, 4, async (email): Promise<Row> => {
     try {
-      // The single-use invite link is returned only here (the app sends no email): hand it back so it can be passed on.
-      const send = (from: number) => ctx.call<{ invitation?: { id?: string }; invite_url?: string }>('invite_to_project', { project_id: projectId, idempotency_key: stepKey(key, 'invite', email),
+      const send = (from: number) => ctx.call<{ invitation?: { id?: string }; invite_url?: string | null; delivery?: 'added' | 'link'; email_sent?: boolean }>('invite_to_project', {
+        project_id: projectId, idempotency_key: stepKey(key, 'invite', email),
         body: { email, role, access_expires_at: accessEnd(from), ...(typeof body.message === 'string' ? { message: body.message } : {}) } });
       const created = (await send(hour).catch(error => { if (!never && failedWith(error, 'IDEMPOTENCY_KEY_REUSED')) return send(hour - HOUR); throw error; })).data;
-      return { email, status: 'invited', invite_url: created?.invite_url ?? null, invitation_id: created?.invitation?.id ?? null };
+      if (created?.delivery === 'added') return { email, status: 'added', invite_url: null, invitation_id: created.invitation?.id ?? null };
+      return { email, status: 'invited', invite_url: created?.invite_url ?? null, invitation_id: created?.invitation?.id ?? null, email_sent: created?.email_sent === true };
     } catch (error) {
-      return { email, status: 'not_invited', detail: error instanceof Error ? error.message : 'Unknown error' };
+      const code = (error as { code?: unknown } | null)?.code;
+      return { email, status: 'not_invited', ...(typeof code === 'string' ? { code } : {}), detail: error instanceof Error ? error.message : 'Unknown error' };
     }
   });
-  const invited = results.filter(row => row.status === 'invited').length;
-  return { summary: `${invited} of ${emails.length} invited as ${String(role)}${never ? ', access never ends' : `, access for ${days} days`}. No email is sent: give each person their own invite_url (single use, valid for 14 days; it is not shown again).`,
-    results, next_actions: [] as NextAction[] };
+  const added = results.filter(row => row.status === 'added').length;
+  const invited = results.filter(row => row.status === 'invited');
+  const unsent = invited.filter(row => !row.email_sent).length;
+  const failed = results.length - added - invited.length;
+  const parts = [added ? `${added} colleague(s) added at once as ${String(role)} (team access never ends; they get a notice)` : '',
+    invited.length ? `${invited.length} invited with a link${never ? '' : `, access for ${days} days`}${unsent ? `; ${unsent} invite email(s) could not be sent: give each of those people their own invite_url (single use, valid for 14 days; it is not shown again)` : ', sent by email'}` : '',
+    failed ? `${failed} not invited (see results)` : ''].filter(Boolean);
+  return { summary: `${parts.join('. ')}.`, results, next_actions: [] as NextAction[] };
 }
 
 /** Answer a client: reply to a comment (or add a note), set a staff pick, or answer availability for a person on a lane's links. */

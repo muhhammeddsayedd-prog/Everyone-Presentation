@@ -41,7 +41,7 @@ test('a retained image retries a temporary failure without reading the live libr
   expect(imageReads).toBeGreaterThan(readsBeforeRetry);
   // The viewer reads only this version, its retained media and the feedback given on this same version. The studio
   // shell's own read of the signed-in user's tour state (/me/onboarding, 1c2f8acd) is not library data.
-  expect(unexpected.filter(path => !path.startsWith(`/api/v1/versions/${version.id}/feedback`) && path !== '/api/v1/me/onboarding')).toEqual([]);
+  expect(unexpected.filter(path => !path.startsWith(`/api/v1/versions/${version.id}/feedback`) && path !== '/api/v1/me/onboarding' && path !== '/api/v1/me/access')).toEqual([]);
 });
 
 test('a repeated series cursor reports the problem and reload starts from the first page', async ({ page }) => {
