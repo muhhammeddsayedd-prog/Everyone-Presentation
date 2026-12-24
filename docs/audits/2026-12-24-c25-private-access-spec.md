@@ -81,3 +81,33 @@ Invite-link emails are sent by the web request itself (the raw link exists only 
 ## Error codes added
 `OWNER_LOCKED` 409, `OWNER_REQUIRED` 403, `OWNER_TARGET_INVALID` 400, `GUEST_END_REQUIRED` 400, `GUEST_ROLE_LIMIT` 400,
 `GROUP_MANAGER_REQUIRED` 403, `ADMIN_REQUIRED` 403, `ADMIN_TARGET_FORBIDDEN` 403, `TRANSFER_TARGET_REQUIRED` 409.
+
+## Projects created for someone else (owner addendum 2026-12-24, Kylon agents)
+Spec: `d:/Everyone/Presentation/Everyone-Presentation-Studio/docs/audits/2026-12-24-agent-created-projects-addendum.md`.
+New RPC `eps_create_project_with_people(input, key)` (c25c). Input = the `eps_create_project` keys plus optional
+`owner_email` and `members` (≤ 20 rows `{email, role, access_expires_at?}`; guests default to now + 30 days, given by the
+server layer before the call). Allowed for an admin, or when `owner_email` is the caller's own address. When the owner is
+someone else the caller gets **no** membership (an admin keeps only the hidden admin row). One transaction; on any error
+nothing is created: `OWNER_NOT_FOUND` 404, `NOT_ALLOWED` 403, `INVALID_REQUEST` 400, `GUEST_ROLE_LIMIT` /
+`GUEST_END_REQUIRED` 400. Answer: the project DTO plus `people: [{email, delivery:'added'|'link', invitation_id}]`.
+Members needing a link need a `token_digest` each: the server layer sends `members[i].token_digest` and builds the
+`invite_url` itself (raw token never reaches the database), then emails it; the HTTP/MCP answer adds `invite_url` and
+`email_sent` per row. The `create_project` audit row records `on_behalf_of` (new nullable column on eps.audit_events).
+The plain `eps_create_project` is unchanged. API: `POST /api/v1/projects` with `owner_email`/`members` routes to the new
+RPC; Claude tool `start_presentation` takes the same two fields.
+
+## System account
+The banned, no-login system account `e0000000-0000-4000-8000-000000000001` (system@everyone-studio.invalid) owns cast
+attribution after the 2026-12-24 wipe. Never list it in admin People/Guests lists or invite pickers (filter
+`banned_until > now()` accounts out of people lists), never delete it.
+
+## c25c notes (as built)
+- `eps_create_project_with_people`: `members[i].token_digest` is needed only for people without a team account; team
+  accounts are added at once and get an unused digest internally. A guest without one is `INVALID_REQUEST`.
+  Members repeating the owner's address are skipped. Replays (same key and input) return the first answer.
+- Mailer functions are `public.eps_mailer_claim(int)`, `public.eps_mailer_finish(uuid,boolean,text)`,
+  `public.eps_mailer_tick()`; execute to `eps_mailer` only. A row is given up (`failed`) after 8 attempts; retry backoff
+  doubles from 2 minutes up to 64 minutes.
+- `eps_admin_remove_person` answer: `{moved, ended_projects, ended_grants}`. It ends access only; the account, its team
+  enrolment and its capabilities stay (it can still sign in and make its own projects).
+- Activity records only guests opening projects (`eps_note_project_open`); `activity[].presentation` is always null for now.
