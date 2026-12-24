@@ -1,0 +1,11 @@
+-- m72b: forward-fix of m72 (2026-12-20). m72's restrictive guards on storage.objects apply TO public and call
+-- eps.export_cache_allowed, which m72 granted to authenticated only. Postgres checks EXECUTE when a policy expression is
+-- initialised, even when `bucket_id <> 'eps-export-cache'` already decides the row, so every storage.objects query by anon
+-- (worker video reads with an asset grant, guest media, service capability reads) failed with 42501 from 2026-12-19 ~20:10 UTC.
+--
+-- Fix: let anon run the check (the other storage.objects policy roles either hold EXECUTE already or have no USAGE on
+-- schema storage, checked on the live database 2026-12-20). The function is security definer with an empty search_path and
+-- answers false at once without a signed-in user (anon) and for any name outside the cache bucket's exact shape, so no role
+-- gains access to eps-export-cache: anon still has no permissive policy on that bucket. Never PUBLIC
+-- (tests/server/worker-role-public-grants.test.ts); service_role bypasses RLS and keeps no grant.
+grant execute on function eps.export_cache_allowed(text,text,boolean)to anon;

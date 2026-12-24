@@ -101,15 +101,20 @@ async function sdkClient(): Promise<NativeSandboxClient> {
     return fail('NATIVE_CLEANUP_UNCONFIRMED');
   } };
 }
-export interface NativeCleanupIdentity { sandbox_name: string; run: string; session_id: string | null; source_sha256: string; task: NativeTask }
+const NATIVE_DELETE_ATTEMPTS = 6;
+const pause = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms); });
+export type NativeCleanupStep = 'find' | 'stop' | 'observe_stop' | 'delete' | 'absence';
+export interface NativeCleanupIdentity { sandbox_name: string; run: string; session_id: string | null; source_sha256: string; task: NativeTask; step: NativeCleanupStep }
 let active = 0; let poisoned = false; const fatalListeners = new Set<(identity: NativeCleanupIdentity) => void>();
 export function nativeSandboxCleanupUnconfirmed(): boolean { return poisoned; }
 export function onNativeSandboxUnconfirmed(callback: (identity: NativeCleanupIdentity) => void): () => void { fatalListeners.add(callback); return () => { fatalListeners.delete(callback); }; }
-export async function assertNativeSandboxIdle(observe: () => Promise<boolean> = async () => {
+/** True while any VM of ours is listed (any status). Provider errors throw; callers never read them as absence. */
+export async function nativeSandboxOutstanding(): Promise<boolean> {
   const { Sandbox } = await import('@vercel/sandbox');
   const found = await Sandbox.list({ namePrefix: 'eps-native-', sortBy: 'name', tags: { owner: 'eps-native' }, limit: 1, signal: AbortSignal.timeout(15_000) });
   for await (const row of found) { if (row) return true; } return false;
-}): Promise<void> { if (await observe()) fail('NATIVE_OUTSTANDING_SANDBOX'); }
+}
+export async function assertNativeSandboxIdle(observe: () => Promise<boolean> = nativeSandboxOutstanding): Promise<void> { if (await observe()) fail('NATIVE_OUTSTANDING_SANDBOX'); }
 async function boundedRead(stream: NodeJS.ReadableStream | null, maximum: number): Promise<Buffer> {
   if (!stream) fail('NATIVE_OUTPUT_INVALID'); const chunks: Buffer[] = []; let count = 0;
   for await (const raw of stream) { const chunk = Buffer.from(raw); count += chunk.length; if (count > maximum) { if ('destroy' in stream && typeof stream.destroy === 'function') stream.destroy(); fail('NATIVE_OUTPUT_INVALID'); } chunks.push(chunk); }
@@ -119,7 +124,7 @@ async function boundedRead(stream: NodeJS.ReadableStream | null, maximum: number
  * no snapshots/drives/ports, no supplied script, no retries after unknown work.
  * Cleanup has an independent deadline; unconfirmed ownership/absence stops the
  * hosted polling process. Injected client is an offline test seam only. */
-export async function executeNativeSandbox(task: NativeTask, input: Uint8Array, manifest: NativeManifest, options: { client?: NativeSandboxClient; signal?: AbortSignal; timeoutMs?: number; now?: () => number } = {}): Promise<string> {
+export async function executeNativeSandbox(task: NativeTask, input: Uint8Array, manifest: NativeManifest, options: { client?: NativeSandboxClient; signal?: AbortSignal; timeoutMs?: number; now?: () => number; pause?: (ms: number) => Promise<void> } = {}): Promise<string> {
   manifest = parseNativeManifest(manifest); const limits = Object.hasOwn(NATIVE_TASKS, task) ? NATIVE_TASKS[task] : undefined;
   if (!limits || !(input instanceof Uint8Array) || !input.length || input.length > limits.input) fail('NATIVE_INPUT_INVALID');
   if (options.signal?.aborted) fail('NATIVE_ABORTED'); if (poisoned && !options.client) fail('NATIVE_CLEANUP_UNCONFIRMED');
@@ -128,7 +133,7 @@ export async function executeNativeSandbox(task: NativeTask, input: Uint8Array, 
   if (active >= 2) fail('NATIVE_BUSY'); active++;
   const run = randomUUID(); const name = `eps-native-${run}`; const tags = { owner: 'eps-native', run, source: manifest.source_sha256 };
   const signal = options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(deadline + 60_000)]) : AbortSignal.timeout(deadline + 60_000);
-  let client: NativeSandboxClient | undefined; let attempted = false; let handle: NativeSandboxHandle | undefined; let sessionId: string | undefined;
+  let client: NativeSandboxClient | undefined; let attempted = false; let cleanupStep: NativeCleanupStep = 'find'; let handle: NativeSandboxHandle | undefined; let sessionId: string | undefined;
   // A task that used its whole time budget is reported as NATIVE_TIMEOUT (temporary), not as an unknown failure.
   const now = options.now ?? Date.now; let taskStarted: number | undefined; const timedOut = () => taskStarted !== undefined && now() - taskStarted >= deadline - 1000;
   const owned = (value: NativeSandboxHandle, activeSession = false) => {
@@ -161,7 +166,12 @@ export async function executeNativeSandbox(task: NativeTask, input: Uint8Array, 
   finally {
     try {
       if (attempted && client) {
-        const cleanupSignal = AbortSignal.timeout(30_000); const actual = await client.find(name, cleanupSignal);
+        // c22: one overall cleanup budget, a fresh bounded signal per provider call. Before, one 30 s signal covered the
+        // whole cleanup: a VM stopped by a cancelled job could stall its first delete past it, every later call then failed
+        // on the spent signal, and the hosted worker paused until a person deleted the stopped VM (2026-12-17, 2026-12-19).
+        const cleanupEnds = Date.now() + 120_000;
+        const step = () => AbortSignal.timeout(Math.max(1, Math.min(20_000, cleanupEnds - Date.now())));
+        const cleanupSignal = step(); const actual = await client.find(name, cleanupSignal);
         if (!actual && !handle) fail('NATIVE_CLEANUP_UNCONFIRMED');
         if (actual) {
           if (!/^[A-Za-z0-9_-]{1,200}$/u.test(actual.session_id) || sessionId && actual.session_id !== sessionId) fail('NATIVE_CLEANUP_UNCONFIRMED');
@@ -171,23 +181,45 @@ export async function executeNativeSandbox(task: NativeTask, input: Uint8Array, 
           if (!terminal) {
             sessionId ??= actual.session_id; owned(actual.handle, true);
             let stopped: { snapshot?: unknown } | undefined;
-            try { stopped = await actual.handle.stop({ signal: cleanupSignal }); }
+            cleanupStep = 'stop'; try { stopped = await actual.handle.stop({ signal: step() }); }
             catch {
               // An ACK can be lost after the VM stopped. Observe, never replay
               // stop or resume, before deciding whether deletion is safe.
-              const afterStop = await client.find(name, cleanupSignal);
-              if (!afterStop || !['stopped', 'failed', 'aborted'].includes(afterStop.status) || afterStop.session_id !== sessionId) fail('NATIVE_CLEANUP_UNCONFIRMED');
+              cleanupStep = 'observe_stop'; let afterStop = await client.find(name, step());
+              // c22: a stop still in progress is observed again (bounded), never replayed.
+              for (let wait = 1; afterStop?.status === 'stopping' && afterStop.session_id === sessionId && wait < NATIVE_DELETE_ATTEMPTS && Date.now() < cleanupEnds - 1000; wait++) {
+                await (options.pause ?? pause)(Math.min(1000 * wait, Math.max(0, cleanupEnds - Date.now() - 1000))); afterStop = await client.find(name, step());
+              }
+              if (!afterStop ||!['stopped', 'failed', 'aborted'].includes(afterStop.status) || afterStop.session_id !== sessionId) fail('NATIVE_CLEANUP_UNCONFIRMED');
               owned(afterStop.handle);
             }
             if (stopped?.snapshot !== undefined) fail('NATIVE_CLEANUP_UNCONFIRMED');
           }
-          try { await actual.handle.delete({ signal: cleanupSignal, deleteOrphanSnapshots: false }); }
-          catch { if (await client.find(name, cleanupSignal)) fail('NATIVE_CLEANUP_UNCONFIRMED'); }
+          // Exact delete of this owned VM only, retried while it is still observed as ours and not running again.
+          cleanupStep = 'delete';
+          for (let attempt = 1; ; attempt++) {
+            try { await actual.handle.delete({ signal: step(), deleteOrphanSnapshots: false }); break; }
+            catch {
+              const still = await client.find(name, step());
+              if (!still) break;
+              if (attempt >= NATIVE_DELETE_ATTEMPTS || Date.now() >= cleanupEnds - 1000 || !['stopped', 'failed', 'aborted', 'stopping'].includes(still.status)
+                || sessionId && still.session_id !== sessionId) fail('NATIVE_CLEANUP_UNCONFIRMED');
+              owned(still.handle); await (options.pause ?? pause)(Math.min(1000 * attempt, Math.max(0, cleanupEnds - Date.now() - 1000)));
+            }
+          }
         }
-        if (await client.find(name, cleanupSignal)) fail('NATIVE_CLEANUP_UNCONFIRMED');
+        // c22: absence right after a delete can lag (the provider may still answer for the name for a moment, which find
+        // reports as unconfirmed): observe again, bounded, and accept only an exact "not found".
+        cleanupStep = 'absence';
+        for (let look = 1; ; look++) {
+          const seen = await client.find(name, step()).then(value => value ? 'present' : 'absent', () => 'unknown');
+          if (seen === 'absent') break;
+          if (look >= NATIVE_DELETE_ATTEMPTS || Date.now() >= cleanupEnds - 1000) fail('NATIVE_CLEANUP_UNCONFIRMED');
+          await (options.pause ?? pause)(Math.min(1000 * look, Math.max(0, cleanupEnds - Date.now() - 1000)));
+        }
       }
     } catch { if (!options.client) {
-      poisoned = true; const identity = { sandbox_name: name, run, task, source_sha256: manifest.source_sha256, session_id: sessionId && /^[A-Za-z0-9_-]{1,200}$/u.test(sessionId) ? sessionId : null };
+      poisoned = true; const identity = { sandbox_name: name, run, task, source_sha256: manifest.source_sha256, session_id: sessionId && /^[A-Za-z0-9_-]{1,200}$/u.test(sessionId) ? sessionId : null, step: cleanupStep };
       for (const listener of fatalListeners) listener(identity);
     } fail('NATIVE_CLEANUP_UNCONFIRMED'); }
     finally { active--; }

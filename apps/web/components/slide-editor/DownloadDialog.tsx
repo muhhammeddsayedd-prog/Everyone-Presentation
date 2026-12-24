@@ -11,7 +11,7 @@ import type { DownloadFormat } from '../../../../packages/domain/src/download-fi
 interface PackageStatus {
   state: 'measuring' | 'rendering' | 'ready' | 'blocked' | 'failed'; format: DownloadFormat; version_id: string | null; version_no: number | null; job_id: string | null;
   download: { content_url: string; filename: string; download_url?: string; sha256?: string } | null; blocking: { code: string; message: string; entity_id: string | null }[];
-  attempt_id?: string | null;
+  attempt_id?: string | null; checked?: boolean;
 }
 type Phase = { kind: 'working'; label: string } | { kind: 'done'; filename: string } | { kind: 'blocked'; items: PackageStatus['blocking'] } | { kind: 'error'; message: string; maybeRunning: boolean };
 export const FORMATS: { format: DownloadFormat; title: string; description: string; extension: string; logo: string }[] = [
@@ -42,7 +42,9 @@ export async function waitForJob(id: string, signal: AbortSignal, onQueued: (lab
   const started = now(); let everStarted = false;
   for (let n = 0; n < 400; n++) {
     const job = await read(id, signal);
-    if (['succeeded', 'failed', 'cancelled'].includes(job.status)) return job;
+    // c22: a layout check whose slides changed while it measured stops at waiting_for_input (INPUT_CHANGED); that is an end
+    // too: the caller checks the new slides instead of waiting for a job that will not move again.
+    if (['succeeded', 'failed', 'cancelled', 'waiting_for_input'].includes(job.status)) return job;
     if (job.status !== 'queued' || (job.attempt ?? 0) > 0) everStarted = true;
     else if (!everStarted) {
       const waited = now() - started;
@@ -106,10 +108,28 @@ export async function packageAndDownload(seriesId: string, format: DownloadForma
     // A finished render (even a failed one) is read back through its version, which also records the outcome.
     if (status.state === 'rendering' && status.version_id) { follow = status.version_id; continue; }
     follow = null;
+    // c22: the slides changed while the layout was measured: measure what is there now.
+    if (job.status === 'waiting_for_input' || job.error_code === 'INPUT_CHANGED') { progress('The slides changed; checking the layout again…'); continue; }
     if (job.status !== 'succeeded') return { ...status, state: 'failed', blocking: [{ code: job.error_code ?? 'JOB_FAILED', entity_id: null,
       message: 'The layout could not be measured. Try again in a moment.' }] };
   }
   throw new Error('The presentation kept changing while it was being packaged. Try again.');
+}
+
+/** c22: when the dialog opens, review the draft and start measuring its layout (no version is made). What blocks a file
+ * shows before a format is chosen, and the download that follows skips the measuring wait. Never throws. */
+export async function checkBeforeDownload(seriesId: string, signal: AbortSignal, options: { wait?: typeof waitForJob } = {}): Promise<PackageStatus['blocking'] | null> {
+  const wait = options.wait ?? waitForJob;
+  try {
+    for (let round = 0; round < 3; round++) {
+      const status = (await api<PackageStatus>(`/api/v1/presentation-series/${encodeURIComponent(seriesId)}/packages`, { method: 'POST', signal,
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `download-check-${crypto.randomUUID()}` }, body: JSON.stringify({ format: 'pdf', check_only: true }) })).data;
+      if (status.state === 'blocked') return status.blocking;
+      if (status.checked || !status.job_id) return null;
+      await wait(status.job_id, signal, () => undefined);
+    }
+  } catch { /* a check is only a head start: the download itself reports every problem */ }
+  return null;
 }
 
 /* Background downloads (2026-12-06): a download belongs to the page, not to the dialog. Closing the dialog leaves it
@@ -178,6 +198,14 @@ export function DownloadDialog({ scope, seriesId, title, ensureSeries, onClose, 
   useEffect(() => watch(scope), [scope]);
   const visible = useDownloads(scope, openedAt);
   const working = visible.filter(job => job.state.kind === 'working');
+  const [check, setCheck] = useState<{ state: 'checking' } | { state: 'blocked'; items: PackageStatus['blocking'] } | { state: 'clear' } | null>(null);
+  useEffect(() => {
+    // Only when nothing for this lane is running already (a running download does the same work itself).
+    if (!seriesId || running()) return;
+    const abort = new AbortController(); setCheck({ state: 'checking' });
+    void checkBeforeDownload(seriesId, abort.signal).then(items => { if (!abort.signal.aborted) setCheck(items?.length ? { state: 'blocked', items } : { state: 'clear' }); });
+    return () => abort.abort();
+  }, [seriesId]);
   const close = () => {
     if (working.length) notify({ message: `${working.map(job => job.label).join(' and ')} ${working.length > 1 ? 'keep' : 'keeps'} downloading in the background. You will be told when ${working.length > 1 ? 'they are' : 'it is'} ready.`, timeout: 6000 });
     onClose();
@@ -198,6 +226,8 @@ export function DownloadDialog({ scope, seriesId, title, ensureSeries, onClose, 
       })}
     </div>
     <div className="download-status" role="status" aria-live="polite">
+      {check?.state === 'blocked' && !visible.length && <div className="notice notice-error download-blocked"><p><b>Fix these first, then download:</b></p>
+        <ul>{check.items.map((item, n) => <li key={`${item.code}:${n}`}>{item.message}</li>)}</ul><p className="small">These are also marked on the slides.</p></div>}
       {visible.map(job => <JobStatus key={job.key} job={job} named={visible.length > 1} />)}
       {working.length > 0 && <p className="download-background-hint">You can close this window. The download keeps going and you will be told when it is ready.</p>}
     </div>
