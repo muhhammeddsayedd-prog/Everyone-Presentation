@@ -74,6 +74,10 @@ Local only. Nothing applied live, nothing deployed.
 ## Next (each needs the owner's yes)
 1. DONE 2026-12-24 (owner yes): backup `Mostafa Database/backups/2026-12-24-pre-c25/live-full.dump`, then a rolled-back dry run on live, then c23 + c25a/b/c applied through `04-import/apply-migration.mjs --production` (sha-pinned steps). Live history 151, head 20261225120000. Read back: worker functions 12, admins 4, domain auto access off, both projects owned, eps_mailer exists (no password). The deployed web is still pre-c25: old clients keep the old screens; colleagues no longer see others' projects.
 2. Set a password for `eps_mailer` and set the Vercel env (Google app password for mohamed.abdelrahman@everyone.film, mailer DB URL + CA, CRON_SECRET).
-3. Deploy the slides + staging previews. Deploys need the Kylon embed env + APP_BASE_URL.
+3. DONE 2026-12-24 (owner yes), without email: branch `c25/previews` = c25/private-access + merge of c23/previews-downloads (c22 downloads dialog fix c666192d; the previews before this lacked the Kylon embed). tsc clean, unit 1199/1199, contracts 17/17, e2e downloads + private access + guest 18/18. Stage receipt tracking/evidence/m07/controlled-pilot/2026-12-24T20-19-23-765Z-52414d37-web-source.json (914 files, 0 private hits).
+   - slides pilot-nxgo098zs (rollback pilot-ca8yiye8v), with Kylon embed + slides MCP client env.
+   - staging pilot-hpkt66k4b (rollback pilot-fptv8egri), with staging APP_BASE_URL + MCP client env.
+   - Smoke on both: /projects 200, /api/session 200, /api/v1/me/access 401, /mcp 401, mail tick 401, Google start 200; slides frame-ancestors = Kylon hosts, staging 'none'.
+   - Email not configured (the owner signs in with Google, no app password yet): mail is skipped and logged as SMTP_NOT_CONFIGURED; the outbox keeps rows.
 4. Do a real two-account check (owner + colleague + a guest address), then production.
 5. Tell the Kylon peer session ("Kylon project visibility and invites") that `start_presentation` `owner_email` / `members` is on a preview.
