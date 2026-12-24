@@ -1202,7 +1202,8 @@
 .download-status { margin-top: 16px; min-height: 1.5em; }
 .download-status > p { display: flex; align-items: center; gap: 10px; color: var(--color-text-secondary); font-size: 14px; }
 .download-status > p .icon, .download-status > p svg { width: 16px; height: 16px; color: var(--color-accent); }
-.download-status ul { margin: 8px 0 0; padding-inline-start: 1.2em; }
+.download-status ul { margin: 8px 0 0; padding-inline-start: 1.2em; max-height: 220px; overflow-y: auto; overscroll-behavior: contain; }
+.download-status li + li { margin-top: 4px; }
 .download-status { display: grid; gap: 8px; }
 .download-status > p.download-background-hint { font-size: 12.5px; color: var(--color-text-muted); }
 @media (max-width: 560px) {

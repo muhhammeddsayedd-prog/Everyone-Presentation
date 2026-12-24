@@ -9,7 +9,18 @@ const lane = (name: string) => `/projects/${P}/casting/${W}/${name}`;
 const FILE = '%PDF-1.7 synthetic'; const ATTEMPT = '7a7a7a7a-0000-4000-8000-000000000001';
 
 // The stored lane 'selection' is printed Cast Shortlist since m69d (27231051); its URL and file names keep the id.
+// c22: the dialog checks the lane when it opens (check_only, no version). Answered here as clear unless a test answers it
+// itself, so each test's own route sees only the download rounds. Registered last, so it is asked first.
+const checked = new WeakSet<Page>();
+async function answerChecks(page: Page, answer: Record<string, unknown> = { state: 'measuring', checked: true }) {
+  checked.add(page);
+  await page.route(`**/api/v1/presentation-series/${SERIES}/packages`, route => {
+    if (!route.request().postDataJSON()?.check_only) return route.fallback();
+    return route.fulfill({ json: { request_id: 'synthetic-check', data: { format: 'pdf', series_id: SERIES, version_id: null, version_no: null, job_id: null, download: null, blocking: [], ...answer } } });
+  });
+}
 async function openDownload(page: Page) {
+  if (!checked.has(page)) await answerChecks(page);
   await page.getByRole('toolbar', { name: 'Project and sharing' }).getByRole('button', { name: /^Share the Cast Shortlist/ }).click();
   await page.getByRole('dialog', { name: 'Share options · Cast Shortlist' }).getByRole('button', { name: /^Download/ }).click();
   return page.getByRole('dialog', { name: 'Download · Cast Shortlist' });
@@ -138,4 +149,39 @@ test('c15: a ready PDF downloads straight from its signed Storage link, checked 
   download = page.waitForEvent('download'); await dialog.getByRole('button', { name: /^PDF/ }).click();
   expect((await download).suggestedFilename()).toBe('everyone-synthetic-summer-campaign-selection-2026-12-05.pdf');
   expect({ storage, app }).toEqual({ storage: 2, app: 1 });
+});
+
+test('c22: opening the dialog shows which texts do not fit before a format is chosen; no version is made', async ({ page }) => {
+  await studio(page, { series: true });
+  const blocking = [{ code: 'LAYOUT_OVERFLOW', entity_id: null, message: '2 texts do not fit on the slides. Shorten them to download.' },
+    { code: 'LAYOUT_OVERFLOW', entity_id: 'a-1', message: 'Mother · Sara Adel: Name under the portrait is too long (about 30 px over).' },
+    { code: 'LAYOUT_OVERFLOW', entity_id: null, message: 'Cover: Cover title is too long (about 3 px over).' }];
+  const bodies: Record<string, unknown>[] = [];
+  await answerChecks(page, { state: 'blocked', blocking });
+  await page.route(`**/api/v1/presentation-series/${SERIES}/packages`, route => { bodies.push(route.request().postDataJSON()); return route.fallback(); });
+  await page.goto(lane('selection'));
+  const dialog = await openDownload(page);
+  await expect(dialog.getByText('Fix these first, then download:')).toBeVisible();
+  for (const item of blocking) await expect(dialog.getByText(item.message)).toBeVisible();
+  // Development React runs the opening effect twice (the first is aborted); every request is a check, none a download.
+  expect(bodies.length).toBeGreaterThan(0); expect(bodies.every(body => JSON.stringify(body) === JSON.stringify({ format: 'pdf', check_only: true }))).toBe(true);
+});
+
+test('c22: a layout check stopped by an edit (waiting_for_input) is measured again, not waited on for minutes', async ({ page }) => {
+  await studio(page, { series: true });
+  let round = 0; const jobs: string[] = [];
+  const base = { format: 'pptx', series_id: SERIES, version_id: null, version_no: null, download: null, blocking: [], attempt_id: ATTEMPT };
+  await page.route(`**/api/v1/presentation-series/${SERIES}/packages`, route => { round++;
+    const data = round === 1 ? { ...base, state: 'measuring', job_id: 'fit-old' } : round === 2 ? { ...base, state: 'measuring', job_id: 'fit-new' }
+      : { ...base, state: 'ready', version_id: VERSION, version_no: 5, job_id: null, download: { content_url: `/api/v1/versions/${VERSION}/pptx/content`, filename: 'everyone-synthetic-summer-campaign-selection-2026-12-05.pptx' } };
+    return route.fulfill({ json: { request_id: 'synthetic-download', data } }); });
+  await page.route('**/api/v1/jobs/*', route => { const id = route.request().url().split('/').pop()!; jobs.push(id);
+    return route.fulfill({ json: { request_id: 'synthetic-download', data: id === 'fit-old' ? { id, status: 'waiting_for_input', attempt: 1, error_code: 'INPUT_CHANGED' } : { id, status: 'succeeded', attempt: 1 } } }); });
+  await page.route(`**/api/v1/versions/${VERSION}/pptx/content`, route => route.fulfill({ body: 'PK synthetic', headers: { 'content-type': 'application/vnd.openxmlformats-officedocument.presentationml.presentation' } }));
+  await page.goto(lane('selection'));
+  const dialog = await openDownload(page);
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: /^PowerPoint/ }).click();
+  expect((await download).suggestedFilename()).toBe('everyone-synthetic-summer-campaign-selection-2026-12-05.pptx');
+  expect(jobs).toEqual(['fit-old', 'fit-new']); expect(round).toBe(3);
 });
