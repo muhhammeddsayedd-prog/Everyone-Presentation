@@ -72,7 +72,7 @@ Local only. Nothing applied live, nothing deployed.
 - Create-with-people and invites can't be replayed with the same key, because the web makes a fresh link token each call. A replay gives IDEMPOTENCY_KEY_REUSED, as m47 invites already did.
 
 ## Next (each needs the owner's yes)
-1. Apply c23 `20261223100000`, then c25a, c25b and c25c, on the live DB. Back up first, use explicit targeting, and check the worker count = 12.
+1. DONE 2026-12-24 (owner yes): backup `Mostafa Database/backups/2026-12-24-pre-c25/live-full.dump`, then a rolled-back dry run on live, then c23 + c25a/b/c applied through `04-import/apply-migration.mjs --production` (sha-pinned steps). Live history 151, head 20261225120000. Read back: worker functions 12, admins 4, domain auto access off, both projects owned, eps_mailer exists (no password). The deployed web is still pre-c25: old clients keep the old screens; colleagues no longer see others' projects.
 2. Set a password for `eps_mailer` and set the Vercel env (Google app password for mohamed.abdelrahman@everyone.film, mailer DB URL + CA, CRON_SECRET).
 3. Deploy the slides + staging previews. Deploys need the Kylon embed env + APP_BASE_URL.
 4. Do a real two-account check (owner + colleague + a guest address), then production.
