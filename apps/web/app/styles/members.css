@@ -84,7 +84,7 @@
   .invite-facts dt { color: var(--bi-ink-3); font-size: 13px; }
   .invite-facts dd { margin: 0; overflow-wrap: anywhere; }
   .invite-facts dd .small { display: block; }
-  .invite-message { margin: 0; padding: 12px 14px; border-left: 3px solid var(--color-accent, #00cd6d); background: var(--color-surface-1, #f7f7f4); border-radius: 0 12px 12px 0; white-space: pre-wrap; }
+  .invite-message { margin: 0; padding: 12px 14px; border-left: 3px solid var(--color-accent, #00cd6d); /* The card is always white: tint from its own ink, not the theme surface (near-black in dark mode). */ background: color-mix(in srgb, var(--bi-ink) 5%, var(--brand-white)); color: var(--bi-ink); border-radius: 0 12px 12px 0; white-space: pre-wrap; }
   .invite-sign-in, .invite-email { display: grid; gap: 10px; }
   .invite-email input { width: 100%; }
   .invite-status { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--color-warning, #c98a00) 12%, transparent); }
