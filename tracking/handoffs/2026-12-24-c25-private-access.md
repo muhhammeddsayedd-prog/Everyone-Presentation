@@ -78,6 +78,7 @@ Local only. Nothing applied live, nothing deployed.
    - slides pilot-nxgo098zs (rollback pilot-ca8yiye8v), with Kylon embed + slides MCP client env.
    - staging pilot-hpkt66k4b (rollback pilot-fptv8egri), with staging APP_BASE_URL + MCP client env.
    - Smoke on both: /projects 200, /api/session 200, /api/v1/me/access 401, /mcp 401, mail tick 401, Google start 200; slides frame-ancestors = Kylon hosts, staging 'none'.
+   - Redeploy 2026-12-24 (owner yes) from c25/previews cc092b0e to add 66fa754f (invite message box readable): stage receipt 2026-12-24T20-30-47-765Z-87082e7a (914 files, 0 private hits). Slides pilot-30s85gpbz (dpl_HNgT1Xab, rollback pilot-nxgo098zs), staging pilot-hqg85dtw0 (dpl_56FuogNN, rollback pilot-hpkt66k4b). Same smoke results; served CSS has the fixed .invite-message.
    - Email not configured (the owner signs in with Google, no app password yet): mail is skipped and logged as SMTP_NOT_CONFIGURED; the outbox keeps rows.
 4. Do a real two-account check (owner + colleague + a guest address), then production.
 5. Tell the Kylon peer session ("Kylon project visibility and invites") that `start_presentation` `owner_email` / `members` is on a preview.
