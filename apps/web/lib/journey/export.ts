@@ -128,6 +128,8 @@ async function packageRounds(ctx: JourneyContext, workspaceId: string, series: P
     const ended = (value: string) => ['succeeded', 'failed', 'cancelled', 'waiting_for_input'].includes(value);
     while (!ended(job.status) && now() < deadline) { await sleep(Math.min(1000, Math.max(0, deadline - now()))); job = (await ctx.call<Job>('get_job', { job_id: status.job_id })).data; }
     recorder.add({ [status.state === 'measuring' ? 'wait_measure_ms' : 'wait_render_ms']: now() - waitStarted });
+    // c22: the slides changed while the layout was measured (INPUT_CHANGED): measure what is there now.
+    if (status.state === 'measuring' && (job.status === 'waiting_for_input' || job.error?.code === 'INPUT_CHANGED')) { follow = undefined; continue; }
     if (job.status === 'failed' || job.status === 'cancelled' || job.status === 'waiting_for_input') {
       return { summary: `Export stopped: ${job.error?.message ?? `the ${status.state === 'measuring' ? 'layout check' : 'render'} ${job.status}`}.`, status: 'failed', stage, error_code: job.error?.code ?? `JOB_${job.status.toUpperCase()}`,
         format, lane: laneId(lane), series_id: series.id, version_id: status.version_id, version_no: status.version_no, download_url: null, blocking: [], job_id: status.job_id, next_actions: [] as NextAction[] };

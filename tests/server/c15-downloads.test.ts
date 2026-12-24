@@ -111,3 +111,10 @@ test('queue patience: 3 minutes for a job nobody claimed; a claimed job (attempt
   const job = await waitForJob('j', new AbortController().signal, () => undefined, { read: async () => (++reads > 150 ? { id: 'j', status: 'succeeded', attempt: 1 } : { id: 'j', status: 'queued', attempt: 1 }), sleep, now: () => clock.now });
   assert.equal(job.status, 'succeeded'); assert.ok(clock.now > QUEUE_PATIENCE_MS);
 });
+
+// c22: a layout check whose slides changed while it measured ends at waiting_for_input; the dialog used to wait ~13 minutes on it.
+test('waitForJob ends on waiting_for_input instead of polling a job that will not move again', async () => {
+  let reads = 0;
+  const job = await waitForJob('j', new AbortController().signal, () => undefined, { read: async () => (++reads > 2 ? { id: 'j', status: 'waiting_for_input', attempt: 1, error_code: 'INPUT_CHANGED' } : { id: 'j', status: 'running', attempt: 1 }), sleep: async () => undefined });
+  assert.equal(job.status, 'waiting_for_input'); assert.equal(reads, 3);
+});

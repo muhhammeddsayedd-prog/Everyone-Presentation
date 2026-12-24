@@ -68,6 +68,8 @@ export const REQUIRED_MIGRATIONS = [
   '20261217150000',
   // c22 (c15 downloads): m72 private cache of built PowerPoint decks (the app works without it; the cache stays off).
   '20261219100000',
+  // c22: m72b lets anonymous guest reads pass the m72 storage guard (forward fix, live 2026-12-20).
+  '20261220100000',
 ] as const;
 
 export interface ServerInfo {
