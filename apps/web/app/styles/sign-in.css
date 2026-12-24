@@ -44,7 +44,8 @@
 }
 .si-box-in { display: grid; justify-items: center; gap: 18px; }
 .si-box-in > * { margin: 0; }
-.si-logo { width: auto; height: 96px; margin-bottom: 4px; }
+/* The real "everyone." wordmark (white, the dark stage), with room above and below it. */
+.si-logo { width: auto; height: 40px; margin: 10px 0 18px; }
 
 .si-title { font-size: 34px; line-height: 1.08; letter-spacing: -.03em; font-weight: var(--weight-medium, 500); text-wrap: balance; }
 .si-title .gradient-text { font-style: italic; font-weight: 700; padding-inline-end: .06em; }
@@ -208,6 +209,7 @@
 @media (max-width: 639px) {
   .si-box { padding: 32px 22px 22px; border-radius: 28px; }
   .si-title { font-size: 30px; }
+  .si-logo { height: 34px; margin: 6px 0 14px; }
 }
 
 /* c23: signing in inside Kylon's window (FrameSignIn): the same pill, a status line with Cancel, and the new-tab way. */

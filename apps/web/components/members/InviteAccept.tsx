@@ -76,7 +76,7 @@ export function InviteAccept({ entryToken }: { entryToken?: string }) {
 
   return <main className="invite-page" id="main-content">
     <div className="invite-card" aria-live="polite">
-      <p className="invite-brand"><span className="brand-mark">everyone<span>.</span></span> Presentation Studio</p>
+      <p className="invite-brand"><img className="invite-logo" src="/brand/everyone-wordmark-black.png" alt="everyone." width={800} height={143} /><span>Presentation Studio</span></p>
       {state.kind === 'loading' && <p className="muted" role="status">Opening your invitation…</p>}
       {state.kind === 'missing' && <><h1>No invitation here</h1><p>Open the invite link you were sent. If it does not work, ask the person who invited you for a new one.</p></>}
       {state.kind === 'error' && <><h1>This invitation can’t be opened</h1><p role="alert">{state.message}</p></>}
